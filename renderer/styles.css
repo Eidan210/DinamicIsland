@@ -4678,7 +4678,8 @@ code {
 .player {
   display: flex;
   align-items: center;
-  gap: 20px;
+  justify-content: center; /* sin letra, carátula + datos quedan centrados en vez de estirarse a lo ancho */
+  gap: 24px;
   width: 100%;
   height: 100%;
   padding: 0 12px 6px 10px;
@@ -4743,6 +4744,7 @@ code {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  max-width: 400px; /* con letra el espacio lo reparten; sin ella, no se estira */
 }
 
 .player-source {
@@ -4817,15 +4819,15 @@ code {
   text-align: right;
 }
 
-/* Barra de progreso con ola, como la del reproductor de los móviles Samsung:
-   lo que ya sonó es una ola que fluye hacia el tirador redondo y se aplana al
-   llegar; lo que falta, una línea gruesa y tenue. Las dos las dibuja wave.js
-   en un <canvas> (en pausa, la ola queda recta) y también coloca el tirador
-   (con translate). Así, al moverse, Chromium no tiene que recalcular estilos
-   ni maquetar nada: solo redibuja el canvas. */
+/* Barra de progreso gruesa, como la de la foto de referencia: lo que ya sonó es
+   un relleno claro (con el color de la carátula) y lo que falta, una pista
+   tenue. Al pasar el ratón se engorda con un muelle. El relleno lo desplaza
+   glide.js: una sola animación de transform, sin trabajo por segundo. */
 .bar {
   position: relative;
+  display: flex;
   flex: 1;
+  align-items: center;
   height: 16px;
   cursor: pointer;
 }
@@ -4836,42 +4838,30 @@ code {
   inset: -6px 0;
 }
 
-/* 4 px más grande por cada lado que la barra: las puntas redondas de la ola
-   se salen un poco (⚠️ igual que PAD en wave.js) */
-.bar-wave {
-  position: absolute;
-  inset: -4px;
-  width: calc(100% + 8px);
-  height: calc(100% + 8px);
-  pointer-events: none;
+.bar-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(var(--ink), 0.16);
+  transition: height calc(300ms * var(--motion-scale)) var(--spring-pop);
 }
 
-/* El tirador: una bolita blanca al final de la ola (wave.js lo mueve con translate) */
-.bar-knob {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 13px;
-  height: 13px;
-  margin: -6.5px 0 0 -6.5px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow:
-    0 1px 4px rgba(0, 0, 0, 0.35),
-    0 0 0 0.5px rgba(0, 0, 0, 0.08);
-  transition: scale 280ms var(--spring-bouncy);
+.player[data-can-seek="true"] .bar:hover .bar-track {
+  height: 12px;
 }
 
-.player[data-can-seek="true"] .bar:hover .bar-knob {
-  scale: 1.2;
+.bar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  translate: -100% 0; /* glide.js lo coloca y lo hace avanzar */
+  background: linear-gradient(90deg, var(--music-accent, #3dff8f), color-mix(in srgb, var(--music-accent, #3dff8f) 30%, #fff));
 }
 
 .player[data-can-seek="false"] .bar {
   cursor: default;
-}
-
-.player[data-can-seek="false"] .bar-knob {
-  display: none;
 }
 
 .player-controls {
@@ -8612,6 +8602,50 @@ code {
   opacity: 1;
 }
 
+/* 6. Música: un anillo fino que mezcla los colores de la carátula (cambia con cada canción),
+   sin glow de borde plano, y el progreso como una línea de luz en el borde inferior.
+   Nada se anima solo: la línea la mueve glide.js y el anillo hace un pulso al cambiar de canción. */
+.island-light[data-effect="music"] .light-edge {
+  padding: 1.5px;
+  box-shadow: none;
+  background: linear-gradient(
+    105deg,
+    var(--art-1, var(--light-color)),
+    var(--art-2, var(--light-color)) 52%,
+    var(--art-3, var(--light-color))
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.5;
+}
+
+.light-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2.5px;
+  translate: -100% 0; /* glide.js */
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--art-1, var(--light-color)) 45%,
+    color-mix(in srgb, var(--art-2, var(--light-color)) 30%, #fff)
+  );
+  box-shadow: 0 0 7px var(--art-1, var(--light-color));
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.island-light[data-effect="music"][data-progress="true"] .light-progress {
+  opacity: 1;
+}
+
+/* En el panel abierto solo queda el anillo: la línea de progreso es de las formas compactas */
+.island[data-shape="expanded"] .light-progress {
+  display: none;
+}
+
 /* 2. Respirar: pulsación de opacidad de 1.6s */
 .island-light[data-effect="breathe"] {
   animation: light-breathe 1.6s ease-in-out infinite;
@@ -9039,6 +9073,7 @@ code {
   font-size: 14px;
   line-height: 1.4;
   resize: none;
+  field-sizing: content; /* crece con el texto (p. ej. el que llega del dictado) hasta max-height */
   max-height: 64px;
 }
 .ai-quick-input::placeholder {
@@ -9073,7 +9108,6 @@ code {
 .ai-spinner i:nth-child(2) { animation-delay: 150ms; }
 .ai-spinner i:nth-child(3) { animation-delay: 300ms; }
 
-  field-sizing: content; /* crece con el texto (p. ej. el que llega del dictado) hasta max-height */
 @keyframes ai-dot-bounce {
   0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
   40% { transform: scale(1.1); opacity: 1; }

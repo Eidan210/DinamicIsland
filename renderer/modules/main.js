@@ -25,7 +25,7 @@
 //    note.js      la nota rápida
 //    theme.js     tema claro u oscuro del panel
 //    motion.js    animar siempre, como Windows o nunca (ajuste "animations")
-//    wave.js      la ola de la barra de progreso de la música
+//    glide.js     la barra de progreso de la música y la línea de luz del borde (una animación, sin trabajo por segundo)
 //    beat.js      el reloj de pasos de lo que se mueve sin parar (gasta poco)
 //    eq.js        las barritas del ecualizador (suaves, con muelle)
 //    backdrop.js  el fondo de la página Música (manchas que se mueven despacio)

@@ -18,11 +18,11 @@ import { $, animate, setText, formatTime, SPRING, SPRING_POP } from './utils.js'
 import { state } from './state.js';
 import { getActivity, onShapeChange, showBanner, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
-import { getCurrentTab, onTabChange } from './tabs.js';
+import { onTabChange } from './tabs.js';
 import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
-import { drawWave, initWave, updateWave } from './wave.js';
-import { testLight, stopLight, getCurrentLight } from './light.js';
+import { createGlide } from './glide.js';
+import { testLight, stopLight, getCurrentLight, syncMusicLight } from './light.js';
 
 const MEDIA_MESSAGES = {
   starting: ['Conectando…', 'Buscando qué suena en Windows'],
@@ -44,6 +44,7 @@ const playerTitle = $('player-title');
 const playerTitleText = $('player-title-text');
 const playerArtist = $('player-artist');
 const playerBar = $('player-bar');
+const barGlide = createGlide($('player-fill'));
 const playerElapsed = $('player-elapsed');
 const playerRemaining = $('player-remaining');
 const mediaPrev = $('media-prev');
@@ -116,6 +117,7 @@ function onMediaState(newState) {
   renderMedia({ trackChanged: key !== previousKey });
   if (isPlaying()) {
     testLight('music');
+    syncMusicLight({ trackChanged: key !== previousKey });
   } else {
     const cur = getCurrentLight();
     if (cur && cur.name === 'music') stopLight();
@@ -185,33 +187,20 @@ export function renderMedia({ trackChanged = false } = {}) {
   setText(bannerArtist, media.artist);
 
   renderMediaProgress();
-  updateWave(); // al reproducir, la ola se levanta; al pausar, se calma
   if (titleChanged) updateTitleMarquee();
   if (trackChanged && track) animateTrackChange();
 }
 
 /**
  * Barra de progreso y tiempos (los tiempos cambian una vez por segundo).
- * Mientras suena con la página Música a la vista, wave.js además hace avanzar
- * la barra de forma continua (no a saltos) y mueve la ola.
+ * La barra avanza sola entre avisos (glide.js), no a saltos.
  */
 function renderMediaProgress() {
   const { duration } = state.media;
   const position = getMediaPosition();
-  drawWave();
+  barGlide.sync(state.media, { playing: isPlaying() });
   setText(playerElapsed, formatTime(position));
   setText(playerRemaining, duration > 0 ? `-${formatTime(duration - position)}` : '');
-}
-
-/** Por dónde va la canción, de 0 a 1 (para la barra); null si no se sabe cuánto dura. */
-export function getMediaProgress() {
-  const { duration } = state.media;
-  return duration > 0 ? getMediaPosition() / duration : null;
-}
-
-/** ¿Se ve la página Música? (solo entonces se mueve la ola) */
-function isMusicPageVisible() {
-  return state.isExpanded && getCurrentTab() === 'music';
 }
 
 /**
@@ -335,7 +324,6 @@ export function seekTo(seconds) {
   media.position = media.duration > 0 ? Math.min(Math.max(seconds, 0), media.duration) : Math.max(seconds, 0);
   media.timestamp = Date.now();
   renderMediaProgress();
-  updateWave();
   window.notch.media.seek(media.position);
   notifyMediaChange();
 }
@@ -457,30 +445,18 @@ export function initMusic() {
     ignoreDragFrom: (target) => Boolean(target.closest('button, .bar, .lyrics')),
   });
 
-  // La ola de la barra de progreso (wave.js)
-  initWave({
-    bar: playerBar,
-    canvas: $('player-wave'),
-    knob: $('player-knob'),
-    getProgress: getMediaProgress,
-    isPlaying,
-    isVisible: isMusicPageVisible,
-  });
-
   window.notch.media.onChange(onMediaState);
   onPanelChange((expanded) => {
     if (expanded) {
       renderMediaProgress();
       updateTitleMarquee();
     }
-    updateWave({ instant: true }); // con el panel cerrado, la ola se para
   });
   onTabChange((tab) => {
     if (tab === 'music') {
       renderMediaProgress();
       updateTitleMarquee();
     }
-    updateWave({ instant: true }); // en otra página, la ola se para
   });
   // Cada vez que la isla cambia de forma, la barra se enciende o se apaga.
   onShapeChange(updateMediaTicker);

@@ -16,9 +16,10 @@
 //    testLight(nombreEvento)
 // =============================================================================
 
-import { $, isMotionReduced } from './utils.js';
+import { $, animate, isMotionReduced } from './utils.js';
 import { runOnFrames, stopOnBeat } from './beat.js';
 import { state } from './state.js';
+import { createGlide } from './glide.js';
 
 const PRIORITIES = {
   critical: 1,
@@ -34,6 +35,7 @@ let fillEl = null;
 let haloEl = null; // halo de escucha (F1): fuera de la isla, sigue el nivel del micrófono
 let haloCoreEl = null;
 let agentSweepTimer = null; // barrido opcional (F2) mientras un agente trabaja
+let progressGlide = null; // la línea de progreso de la música (glide.js)
 
 let currentLight = null; // { id, name, effect, priority, priorityNum, color, timer }
 let savedAmbient = null; // para restaurar la música o la IA tras un aviso de más prioridad
@@ -47,6 +49,7 @@ export function initLight() {
   spillEl = $('island-spill');
   sweepEl = lightEl ? lightEl.querySelector('.light-sweep') : null;
   fillEl = lightEl ? lightEl.querySelector('.light-fill') : null;
+  progressGlide = createGlide(lightEl ? lightEl.querySelector('.light-progress') : null);
   haloEl = $('island-halo');
   haloCoreEl = haloEl ? haloEl.querySelector('.halo-core') : null;
 
@@ -133,6 +136,8 @@ export function playLight(effect, options = {}) {
   if (effectRecord.breaths > 0) lightEl.style.setProperty('--breath-halves', String(2 * effectRecord.breaths - 1));
   if (effect === 'agent') scheduleAgentSweep();
   else clearAgentSweep();
+  if (effect === 'music') syncMusicLight(); // también al volver tras un aviso de más prioridad
+  else progressGlide?.cancel();
 
   if (spillAllowed) {
     spillEl.style.setProperty('--spill-color', color);
@@ -162,6 +167,7 @@ export function stopLight(id) {
   clearTimeout(currentLight.timer);
   currentLight = null;
   clearAgentSweep();
+  progressGlide?.cancel();
 
   // Si teníamos un efecto de ambiente pausado (música o IA), lo reanudamos
   if (savedAmbient) {
@@ -327,7 +333,7 @@ export const LIGHT_EVENTS = {
     spill: true,
   },
   music: {
-    effect: 'border',
+    effect: 'music',
     color: 'var(--music-accent, #3dff8f)',
     priority: 'ambient',
     durationMs: Infinity,
@@ -353,6 +359,21 @@ export function testLight(eventName) {
  */
 export function getCurrentLight() {
   return currentLight ? { ...currentLight } : null;
+}
+
+// -----------------------------------------------------------------------------
+// Música: el progreso de la canción como una línea de luz en el borde inferior
+// (la anima glide.js: una sola animación de transform, cero trabajo por segundo).
+// -----------------------------------------------------------------------------
+
+/** Sitúa la línea según state.media. Llámala en cada aviso de música sonando. */
+export function syncMusicLight({ trackChanged = false } = {}) {
+  if (!lightEl || !progressGlide) return;
+  lightEl.dataset.progress = state.media.duration > 0 ? 'true' : 'false';
+  progressGlide.sync(state.media);
+  // Un pulso al cambiar de canción: el anillo se enciende y se calma
+  const edge = lightEl.querySelector('.light-edge');
+  if (trackChanged && typeof edge?.animate === 'function') animate(edge, [{ opacity: 1 }, { opacity: 0.5 }], { duration: 1100, easing: 'ease-out' });
 }
 
 /** Quita un efecto por nombre, esté activo o guardado como ambiente a restaurar. */
