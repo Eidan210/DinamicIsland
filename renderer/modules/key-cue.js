@@ -82,7 +82,7 @@ export function handleKeyboardEvent(event) {
       if (!showKeyCue(event.active ? 'caps-on' : 'caps-off') && event.active) testLight('shiftCaps');
       return;
     case 'shift':
-      if (event.down && settings.keyboardShift !== false) testLight('shiftCaps');
+      if (event.down && settings.keyboardShift === true) testLight('shiftCaps');
       return;
     case 'copy':
     case 'cut':

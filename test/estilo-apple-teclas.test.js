@@ -193,7 +193,7 @@ describe('index.html y key-cue.js', () => {
   it('respeta los tres ajustes de teclado y no toca el contenido del portapapeles', () => {
     assert.match(cue, /settings\.keyboardCaps === false/);
     assert.match(cue, /settings\.keyboardShortcuts === false/);
-    assert.match(cue, /settings\.keyboardShift !== false/);
+    assert.match(cue, /settings\.keyboardShift === true/);
     assert.doesNotMatch(cue.replace(/\/\/.*$/gm, ''), /readText|navigator\.clipboard|clipboard\.read/);
   });
 
@@ -212,9 +212,10 @@ describe('index.html y key-cue.js', () => {
   it('la Casa tiene los tres interruptores y sus claves existen en los ajustes', () => {
     const { DEFAULT_SETTINGS } = require('../main/config');
     const casa = read('renderer/casa-clawd.html');
-    for (const key of ['keyboardCaps', 'keyboardShortcuts', 'keyboardShift']) {
-      assert.ok(casa.includes(`data-key="${key}"`), key);
-      assert.equal(DEFAULT_SETTINGS[key], true, key);
-    }
+    for (const key of ['keyboardCaps', 'keyboardShortcuts', 'keyboardShift']) assert.ok(casa.includes(`data-key="${key}"`), key);
+    // Caps y atajos avisan por defecto; el destello de Shift va apagado (saltaba con cada mayúscula)
+    assert.equal(DEFAULT_SETTINGS.keyboardCaps, true);
+    assert.equal(DEFAULT_SETTINGS.keyboardShortcuts, true);
+    assert.equal(DEFAULT_SETTINGS.keyboardShift, false);
   });
 });
