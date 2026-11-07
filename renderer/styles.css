@@ -8306,7 +8306,8 @@ code {
   cursor: pointer;
   transition:
     background-color 150ms ease,
-    color 150ms ease;
+    color 150ms ease,
+    scale calc(240ms * var(--motion-scale)) var(--spring-pop);
 }
 
 .tab svg {
@@ -8321,10 +8322,78 @@ code {
   color: var(--text);
 }
 
+.tab:not(.is-active):hover svg {
+  scale: 1.14;
+}
+
+.tab:active {
+  scale: 0.94;
+}
+
 .tab.is-active {
   background: transparent;
   color: var(--text-strong);
   font-weight: 600;
+}
+
+/* Cada página tiene su color: la pestaña activa lo lleva en el icono y en un halo suave del fondo
+   deslizante (la música usa el de la carátula). Se cambia con un fundido, sin animaciones sueltas. */
+.tabbar {
+  --tab-accent: var(--text-strong);
+  --tab-ink: var(--tab-accent);
+}
+
+.panel[data-tab="music"] .tabbar {
+  --tab-accent: var(--music-accent, #ff6b6b);
+}
+
+.panel[data-tab="ai"] .tabbar {
+  --tab-accent: #b69cff;
+}
+
+.panel[data-tab="focus"] .tabbar {
+  --tab-accent: #ff7a59;
+}
+
+.panel[data-tab="clipboard"] .tabbar {
+  --tab-accent: #5ac8fa;
+}
+
+.panel[data-tab="note"] .tabbar {
+  --tab-accent: #ffd25e;
+}
+
+:root[data-theme="light"] .tabbar {
+  --tab-ink: color-mix(in srgb, var(--tab-accent) 72%, #000);
+}
+
+.tab.is-active svg {
+  color: var(--tab-ink);
+  scale: 1.1;
+}
+
+.tab-indicator::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 16px -3px color-mix(in srgb, var(--tab-accent) 45%, transparent);
+  transition: box-shadow calc(300ms * var(--motion-scale)) ease;
+}
+
+/* Opción de Casa de Clawd: menú transparente. Sin pista de fondo; la pestaña activa queda
+   marcada con un óvalo de vidrio tenue y su halo de color. */
+:root[data-tabbar-transparent="true"] .tabbar {
+  --tab-track: transparent;
+  --tab-thumb: rgba(var(--ink), 0.12);
+}
+
+:root[data-tabbar-transparent="true"] .tab-indicator {
+  box-shadow: inset 0 0 0 1px rgba(var(--ink), 0.1);
+}
+
+:root[data-tabbar-transparent="true"] .tab:not(.is-active) {
+  color: var(--text);
 }
 
 /* Badges de contador en pestañas (ej. círculo naranja con «1» en IA) */
