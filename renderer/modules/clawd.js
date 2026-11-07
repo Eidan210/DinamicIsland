@@ -6,16 +6,18 @@
 //
 //  Lo que hace mientras dure (data-mode), de más a menos importante:
 //    working   Claude trabaja: teclea con las patitas (ojos ámbar)
-//    waiting   Claude te espera: ojos azules
-//    focused   Pomodoro en marcha: ojos entrecerrados, concentrado (aunque suene música)
+//    waiting   Claude te espera: ojos azules y una interrogación
+//    focused   Pomodoro en marcha: programa en su ordenador, con monitor y teclado
+//              (aunque suene música). Teclea sin parar hasta que se acaba el tiempo
 //    dancing   suena música: uno de sus 4 bailes (siempre el mismo con cada canción)
 //    sleeping  llevas un rato sin tocar el PC (o lo bloqueaste): duerme, con "z"
-//    tired     queda poca batería (20 % o menos) y no está cargando: ojos cansados
+//    tired     queda poca batería (20 % o menos) y no está cargando: ojos cansados y una gota de sudor
 //    idle      nada especial: ojos verdes, parpadea y mira al ratón
 //
 //  Acciones cortas, encima de lo anterior:
 //    salta contento cuando Claude termina · se sacude (y se enfada) con un
-//    error · celebra el Pomodoro · se despierta contento al volver · se
+//    error · celebra el Pomodoro · enchufas el cargador (contento, con un rayo al lado) ·
+//    se despierta contento al volver · se
 //    enfada si lo tocas (con el panel abierto) y se marea a los 6 toques ·
 //    da un paseíto de vez en cuando · se despide a la hora de "clawdByeTime".
 //  Y lleva disfraz en Halloween y en Navidad.
@@ -42,15 +44,17 @@ const DIZZY_MS = 2600; // mareado
 const DIZZY_TAPS = 6; // toques seguidos para marearlo...
 const TAP_WINDOW_MS = 4000; // ...en este tiempo
 const WAKE_HAPPY_MS = 1400; // contento al despertar
+const CHARGE_MS = 2400; // contento (con un rayo) al enchufar el cargador
 const BYE_MS = 6500; // lo que dura la despedida
 const WALK_MIN_MS = 50 * 1000; // un paseíto cada 50-110 s (si está tranquilo y se ve)
 const WALK_MAX_MS = 110 * 1000;
 const LOW_BATTERY = 0.2;
 // Los ojos según lo que hace (si no hay una expresión temporal)
-const EYES = { working: 'open', waiting: 'open', dancing: 'happy', sleeping: 'closed', tired: 'tired', focused: 'tired', idle: 'open' };
+const EYES = { working: 'open', waiting: 'open', dancing: 'happy', sleeping: 'closed', tired: 'tired', focused: 'open', idle: 'open' };
 // Lo que se mueve sin parar y en qué formas de la isla se ve (en las demás, quieto)
 const MOTION_SHAPES = {
   working: ['mini', 'pill', 'activity', 'expanded'],
+  focused: ['mini', 'pill', 'activity', 'expanded'],
   dancing: ['pill', 'activity', 'expanded'],
   sleeping: ['mini', 'pill', 'activity', 'expanded'],
 };
@@ -68,6 +72,8 @@ let mood = ''; // expresión temporal: 'happy' | 'angry' | 'dizzy'
 let moodUntil = 0;
 let moodTimer = null;
 let errorUntil = 0;
+let chargeUntil = 0;
+let wasCharging = null;
 const previousStatus = new Map(); // estado anterior de cada sesión de IA (para ver cuándo termina)
 let lastCelebration = 0;
 let wasSleeping = false;
@@ -151,6 +157,15 @@ function detectEvents() {
     jump(2);
   }
 
+  // Enchufas el cargador: contento, con un rayo a un lado (al arrancar no cuenta)
+  const charging = state.battery.charging === true;
+  if (state.initialized && wasCharging === false && charging) {
+    chargeUntil = Date.now() + CHARGE_MS;
+    setMood('happy', CHARGE_MS);
+    jump();
+  }
+  wasCharging = charging;
+
   // Vuelves al PC: se despierta contento
   if (wasSleeping && !state.clawdSleeping) {
     setMood('happy', WAKE_HAPPY_MS);
@@ -179,6 +194,10 @@ export function updateClawd() {
   clawdEl.classList.toggle('is-celebrating', celebrating);
   if (celebrating) extras.set('celebrating', state.celebrateUntil);
   else extras.delete('celebrating');
+  const plugged = now < chargeUntil;
+  clawdEl.classList.toggle('is-charging', plugged);
+  if (plugged) extras.set('charging', chargeUntil);
+  else extras.delete('charging');
   updateMotion(mode);
   scheduleWalk();
 }

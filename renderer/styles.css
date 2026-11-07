@@ -765,7 +765,9 @@ img {
   display: none;
   width: calc(18 * var(--clawd-px));
   height: calc(10 * var(--clawd-px));
-  transition: --clawd-px 420ms var(--spring-bouncy);
+  transition:
+    --clawd-px 420ms var(--spring-bouncy),
+    translate 320ms var(--ease-out);
 }
 
 :root[data-face="clawd"] .clawd {
@@ -856,11 +858,47 @@ img {
   --clawd-eye: #ff453a; /* error o enfadado: rojo */
 }
 
-/* Disfraces */
+/* Disfraces y escenas: cada grupo se ve solo en su momento */
 .clawd-hat,
 .clawd-zzz,
-.clawd-sparkles {
+.clawd-sparkles,
+.clawd-confetti,
+.clawd-desk,
+.clawd-ask,
+.clawd-bolt,
+.clawd-drop {
   display: none;
+}
+
+.clawd-ask {
+  fill: #79b8ff;
+}
+
+.clawd-bolt {
+  fill: #ffd60a;
+}
+
+.clawd-drop {
+  fill: #7fd7ff;
+}
+
+/* Claude te espera: una interrogación a un lado */
+.clawd[data-mode="waiting"] .clawd-ask {
+  display: inline;
+}
+
+/* Poca batería: una gota de sudor (quieta: no cuesta nada) */
+.clawd[data-mode="tired"] .clawd-drop {
+  display: inline;
+}
+
+/* Enchufas el cargador: un rayo que parpadea unos segundos (clawd.js pone .is-charging) */
+.clawd.is-charging .clawd-bolt {
+  display: inline;
+}
+
+.clawd.is-charging[data-f4="1"] .clawd-bolt {
+  opacity: 0.35;
 }
 
 .clawd[data-costume="halloween"] .hat-halloween,
@@ -907,6 +945,86 @@ img {
 .clawd[data-mode="working"][data-f2="1"] :is(.leg-a, .clawd-arm-l),
 .clawd[data-mode="working"][data-f2="0"] :is(.leg-b, .clawd-arm-r) {
   translate: 0 -1px;
+}
+
+/* Focus: Clawd programando. Se desplaza a la izquierda para dejar sitio al monitor, mira la pantalla
+   (1 píxel a la derecha, ojos celestes por su luz) y teclea sin parar con los dos bracitos sobre el teclado.
+   La línea de abajo del monitor se va escribiendo con data-z (7 posiciones: --t de 0,14 a 1). */
+.clawd[data-mode="focused"] {
+  --clawd-eye: #8fd3ff;
+  --t: 1;
+
+  translate: calc(-5 * var(--clawd-px)) 0;
+
+  .clawd-desk {
+    display: inline;
+  }
+
+  .clawd-eyes {
+    translate: 1px 0;
+  }
+
+  .clawd-arm {
+    translate: 0 3px;
+  }
+
+  &[data-f2="1"] .clawd-arm-l,
+  &[data-f2="0"] .clawd-arm-r {
+    translate: 0 2px;
+  }
+
+  &[data-z="0"] { --t: 0.14; }
+  &[data-z="1"] { --t: 0.28; }
+  &[data-z="2"] { --t: 0.43; }
+  &[data-z="3"] { --t: 0.57; }
+  &[data-z="4"] { --t: 0.71; }
+  &[data-z="5"] { --t: 0.86; }
+
+  &[data-f2="0"] .key-a,
+  &[data-f2="1"] .key-b {
+    opacity: 1;
+  }
+
+  &[data-f4="1"] .code-cursor {
+    opacity: 0;
+  }
+}
+
+.desk-metal {
+  fill: #3b4150;
+}
+
+.desk-screen {
+  fill: #0d1117;
+}
+
+.desk-keys {
+  fill: #2f3441;
+}
+
+.key {
+  fill: #8b93a5;
+  opacity: 0.35;
+}
+
+.code-1 {
+  fill: #7ee787;
+}
+
+.code-2 {
+  fill: #79c0ff;
+}
+
+.code-3 {
+  fill: #ffa657;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  scale: var(--t, 1) 1;
+}
+
+.code-cursor {
+  fill: #fff;
+  translate: calc(var(--t, 1) * 4px) 0;
 }
 
 /* Caminando (un paseíto de vez en cuando; el desplazamiento lo hace clawd.js) */
@@ -1029,7 +1147,7 @@ img {
   }
 }
 
-/* Celebrando (Pomodoro terminado): destellos que parpadean */
+/* Celebrando (Pomodoro terminado): destellos que parpadean y lluvia de confeti */
 .clawd.is-celebrating .clawd-sparkles {
   display: inline;
   fill: #fff2a8;
@@ -1037,6 +1155,29 @@ img {
 
 .clawd.is-celebrating[data-f4="1"] .clawd-sparkles {
   opacity: 0.25;
+}
+
+.clawd.is-celebrating .clawd-confetti {
+  display: inline;
+}
+
+/* El confeti cae a pasos con data-z (0..6, un paso cada 375 ms); dos tandas desfasadas en bucle */
+.clawd.is-celebrating {
+  &[data-z="0"] { --fall: 0; --fall-b: 3; }
+  &[data-z="1"] { --fall: 1; --fall-b: 4; }
+  &[data-z="2"] { --fall: 2; --fall-b: 5; }
+  &[data-z="3"] { --fall: 3; --fall-b: 6; }
+  &[data-z="4"] { --fall: 4; --fall-b: 0; }
+  &[data-z="5"] { --fall: 5; --fall-b: 1; }
+  &[data-z="6"] { --fall: 6; --fall-b: 2; }
+}
+
+.confetti-a {
+  translate: 0 calc(var(--fall, 0) * 1px);
+}
+
+.confetti-b {
+  translate: 0 calc(var(--fall-b, 0) * 1px);
 }
 
 /* ---------- 5. Actividad en vivo, volumen y avisos ---------- */
