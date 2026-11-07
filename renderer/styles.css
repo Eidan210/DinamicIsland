@@ -9738,7 +9738,7 @@ code {
   border-radius: 20px;
 }
 
-.island[data-shape="keys"][data-cue^="caps"] {
+.island[data-shape="keys"]:is([data-cue^="caps"], [data-cue="select-all"]) {
   width: 252px;
 }
 
@@ -9746,6 +9746,7 @@ code {
   --key-blue: #0a84ff;
   --key-green: #30d158;
   --key-red: #ff453a;
+  --key-purple: #bf5af2;
   --key-tint: #fff;
   position: absolute;
   inset: 0 14px 0 8px;
@@ -9782,6 +9783,9 @@ code {
   --key-tint: var(--key-green);
 }
 
+.island[data-cue="select-all"] .key-alert {
+  --key-tint: var(--key-purple);
+}
 .island[data-cue="caps-off"] .key-alert {
   --key-tint: rgba(235, 235, 245, 0.6);
 }
@@ -9814,8 +9818,8 @@ code {
   color: var(--key-tint);
 }
 
-/* Bloq Mayús activado: círculo blanco con la flecha negra, como una tecla encendida */
-.island[data-cue="caps-on"] .key-chip {
+/* Bloq Mayús activado y Shift pulsado: círculo blanco con la flecha negra, como una tecla encendida */
+.island:is([data-cue="caps-on"], [data-cue="shift"]) .key-chip {
   background: #fff;
   color: #000;
 }
@@ -9840,7 +9844,7 @@ code {
   letter-spacing: -0.01em;
 }
 
-.island[data-cue="caps-on"] .key-state {
+.island:is([data-cue="caps-on"], [data-cue="shift"]) .key-state {
   color: #fff;
 }
 

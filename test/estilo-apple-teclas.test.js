@@ -1,5 +1,5 @@
-// Estilo Apple · Bloque 6: aviso de teclas en la isla (Bloq Mayús, copiar, cortar, pegar).
-const { describe, it, before, beforeEach, mock } = require('node:test');
+// Estilo Apple · Bloque 6: aviso de teclas en la isla (Bloq Mayús, Shift solo, copiar, cortar, pegar, seleccionar todo).
+const { describe, it, before, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,7 +9,6 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').r
 // --- main/keyboard.js con sus dependencias de Electron sustituidas -------------------------------
 const sent = [];
 const helperHandlers = new Map();
-let watching = true;
 const stub = (rel, exports) => {
   const file = require.resolve(rel);
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
@@ -17,87 +16,70 @@ const stub = (rel, exports) => {
 stub('../main/helper', { onHelperMessage: (type, fn) => helperHandlers.set(type, fn), sendToHelper: () => {} });
 stub('../main/bridge', { sendToRenderer: (channel, payload) => sent.push({ channel, payload }) });
 stub('../main/window', { toggleExpanded: () => {} });
-stub('../main/clipboard', { isClipboardWatching: () => watching });
 const keyboard = require('../main/keyboard');
 
 const press = (message) => helperHandlers.get('keyboard')({ type: 'keyboard', ...message });
 const events = () => sent.map((s) => s.payload);
 
-describe('main/keyboard.js: copiar y cortar esperan a que el portapapeles cambie', () => {
-  before(() => {
-    keyboard.initKeyboard();
-    mock.timers.enable({ apis: ['setTimeout'] });
-  });
+describe('main/keyboard.js: reenvía al instante lo que dice el helper', () => {
+  before(() => keyboard.initKeyboard());
   beforeEach(() => {
-    watching = true;
-    keyboard.noteClipboardChange(); // deja limpio lo pendiente de la prueba anterior
     sent.length = 0;
   });
 
-  it('Ctrl+C no avisa hasta que el helper confirma el cambio, y entonces va con confirmed: true', () => {
-    press({ action: 'copy' });
-    assert.equal(sent.length, 0);
-    keyboard.noteClipboardChange();
-    assert.deepEqual(events(), [{ type: 'keyboard', action: 'copy', confirmed: true }]);
-  });
-
-  it('si en 500 ms nadie confirma (Ctrl+C en una terminal), va con confirmed: false', () => {
-    press({ action: 'copy' });
-    mock.timers.tick(keyboard.CONFIRM_MS - 1);
-    assert.equal(sent.length, 0);
-    mock.timers.tick(1);
-    assert.deepEqual(events(), [{ type: 'keyboard', action: 'copy', confirmed: false }]);
-    keyboard.noteClipboardChange(); // un cambio tardío ya no confirma nada
-    assert.equal(sent.length, 1);
-  });
-
-  it('mantener Ctrl+C pulsado (el evento se repite) manda un solo aviso', () => {
-    for (let i = 0; i < 10; i++) press({ action: 'copy' });
-    keyboard.noteClipboardChange();
-    mock.timers.tick(1000);
-    assert.equal(sent.length, 1);
-    assert.equal(events()[0].confirmed, true);
-  });
-
-  it('un Ctrl+X mientras espera un Ctrl+C sin confirmar cierra el primero como no confirmado', () => {
-    press({ action: 'copy' });
-    press({ action: 'cut' });
-    assert.deepEqual(events(), [{ type: 'keyboard', action: 'copy', confirmed: false }]);
-    keyboard.noteClipboardChange();
-    assert.deepEqual(events()[1], { type: 'keyboard', action: 'cut', confirmed: true });
-  });
-
-  it('sin el historial del portapapeles escuchando no hay confirmación posible: va enseguida con confirmed: false', () => {
-    watching = false;
-    press({ action: 'copy' });
-    assert.deepEqual(events(), [{ type: 'keyboard', action: 'copy', confirmed: false }]);
-  });
-
-  it('pegar, Bloq Mayús y Shift se reenvían tal cual y al instante', () => {
-    press({ action: 'paste' });
-    press({ action: 'caps-lock', active: true });
-    press({ action: 'shift', down: true });
+  it('copy y cut llegan con el confirmed del helper, sin esperar ni tocarlo', () => {
+    press({ action: 'copy', confirmed: true });
+    press({ action: 'cut', confirmed: false });
     assert.deepEqual(events(), [
-      { type: 'keyboard', action: 'paste' },
-      { type: 'keyboard', action: 'caps-lock', active: true },
-      { type: 'keyboard', action: 'shift', down: true },
+      { type: 'keyboard', action: 'copy', confirmed: true },
+      { type: 'keyboard', action: 'cut', confirmed: false },
     ]);
+    assert.ok(sent.every((s) => s.channel === 'keyboard:event'));
   });
 
-  it('un cambio del portapapeles sin Ctrl+C pendiente (copiar desde un menú) no inventa ningún aviso', () => {
-    keyboard.noteClipboardChange();
-    assert.equal(sent.length, 0);
+  it('paste, select-all, shift-alone y Bloq Mayús se reenvían tal cual', () => {
+    press({ action: 'paste' });
+    press({ action: 'select-all' });
+    press({ action: 'shift-alone' });
+    press({ action: 'caps-lock', active: true });
+    assert.deepEqual(events().map((e) => e.action), ['paste', 'select-all', 'shift-alone', 'caps-lock']);
+    assert.equal(events()[3].active, true);
+  });
+
+  it('ya no espera al portapapeles: ni temporizadores ni dependencia de clipboard.js', () => {
+    assert.doesNotMatch(read('main/keyboard.js'), /setTimeout|require\('\.\/clipboard'\)|pendingCopy/);
+    assert.doesNotMatch(read('main/clipboard.js'), /noteClipboardChange|isClipboardWatching/);
   });
 });
 
-describe('clipboard.js avisa a keyboard.js solo cuando el historial está escuchando', () => {
-  const clip = read('main/clipboard.js');
-  it('exporta isClipboardWatching y llama a noteClipboardChange después de comprobar isWanted', () => {
-    assert.match(clip, /function isClipboardWatching\(\) \{\s*return watch\.status === 'on';/);
-    assert.match(clip, /isClipboardWatching,/);
-    const handler = clip.slice(clip.indexOf("onHelperMessage('clipboard'"));
-    assert.ok(handler.indexOf('isWanted()') < handler.indexOf('noteClipboardChange()'));
-    assert.ok(handler.indexOf('noteClipboardChange()') < handler.indexOf('history.add'));
+// --- Lo que decide el helper (C#): se comprueba el código, el comportamiento se probó con teclas reales ----
+describe('KeyboardModule.cs', () => {
+  const cs = read('helpers/WinHelper/KeyboardModule.cs');
+
+  it('copy y cut se confirman con el número de secuencia del portapapeles, leído al pulsar Ctrl (antes de la C)', () => {
+    assert.match(cs, /_seqAtCtrl = GetClipboardSequenceNumber\(\);/);
+    assert.match(cs, /changed = GetClipboardSequenceNumber\(\) != baseline;/);
+    assert.match(cs, /action, confirmed = changed/);
+    assert.ok(cs.indexOf('_seqAtCtrl = GetClipboardSequenceNumber();') < cs.indexOf('ConfirmClipboardChange(vkey'), 'la línea base va antes de la comprobación');
+    assert.doesNotMatch(cs, /ReadText|GetClipboardData|Clipboard\.Get/, 'nunca se lee el contenido');
+  });
+
+  it('shift-alone solo sale con un toque corto, sin otra tecla y sin Ctrl, Alt o Win pulsados', () => {
+    assert.match(cs, /_shiftUsed = ModifierHeld\(\);/);
+    assert.match(cs, /if \(isDown && _shiftDown\) _shiftUsed = true;/);
+    assert.match(cs, /if \(!_shiftUsed && now - _shiftDownAt <= ShiftTapMaxMs\) Program\.Send\(new \{ type = "keyboard", action = "shift-alone" \}\);/);
+    assert.match(cs, /_shiftDownAt = now;/);
+    for (const key of ['VkControl', 'VkMenu', 'VkLWin', 'VkRWin']) assert.match(cs, new RegExp(`KeyDown\\(${key}\\)`), key);
+  });
+
+  it('Ctrl+A no avisa con una terminal delante', () => {
+    assert.match(cs, /if \(!ForegroundIsTerminal\(\)\) Program\.Send\(new \{ type = "keyboard", action = "select-all" \}\);/);
+    for (const name of ['WindowsTerminal', 'powershell', 'pwsh', 'cmd']) assert.ok(cs.includes(`"${name}"`), name);
+  });
+
+  it('mantener C, X o A pulsada no repite la comprobación', () => {
+    assert.ok(cs.split('if (vkey == _comboHeld) return;').length - 1 >= 2);
+    assert.match(cs, /if \(!isDown && vkey == _comboHeld\) _comboHeld = 0;/);
   });
 });
 
@@ -135,9 +117,9 @@ describe('styles.css: aviso de teclas', () => {
   const start = css.indexOf('Estilo Apple · Bloque 6');
   const block = css.slice(start);
 
-  it('la isla se hace una píldora de 38 px y la de Bloq Mayús es más ancha', () => {
+  it('la isla se hace una píldora de 38 px y las de Bloq Mayús y Todo seleccionado son más anchas', () => {
     assert.match(block, /\.island\[data-shape="keys"\] \{\s*width: 208px;\s*height: 38px;/);
-    assert.match(block, /\[data-cue\^="caps"\] \{\s*width: 252px;/);
+    assert.match(block, /:is\(\[data-cue\^="caps"\], \[data-cue="select-all"\]\) \{\s*width: 252px;/);
   });
 
   it('el aviso no recibe el ratón y no tiene animaciones infinitas', () => {
@@ -155,7 +137,12 @@ describe('styles.css: aviso de teclas', () => {
     }
   });
 
-  it('cada tecla tiene su color: copiar azul, cortar rojo, pegar verde', () => {
+  it('Shift se enciende como Bloq Mayús activado: círculo blanco con la flecha negra', () => {
+    assert.match(block, /:is\(\[data-cue="caps-on"\], \[data-cue="shift"\]\) \.key-chip \{\s*background: #fff;/);
+  });
+
+  it('cada tecla tiene su color: copiar azul, cortar rojo, pegar verde, seleccionar todo morado', () => {
+    assert.match(block, /\[data-cue="select-all"\] \.key-alert \{\s*--key-tint: var\(--key-purple\);/);
     assert.match(block, /\[data-cue="copy"\] \.key-alert \{\s*--key-tint: var\(--key-blue\);/);
     assert.match(block, /\[data-cue="cut"\] \.key-alert \{\s*--key-tint: var\(--key-red\);/);
     assert.match(block, /\[data-cue="paste"\] \.key-alert \{\s*--key-tint: var\(--key-green\);/);
@@ -182,19 +169,28 @@ describe('index.html y key-cue.js', () => {
   });
 
   it('los textos son los de cada tecla y Bloq Mayús avisa al activar y al desactivar', () => {
-    for (const text of ['Mayúsculas', 'Activadas', 'Desactivadas', 'Copiado', 'Cortado', 'Pegado']) assert.ok(cue.includes(`'${text}'`), text);
+    for (const text of ['Mayúsculas', 'Activadas', 'Desactivadas', 'Shift', 'Pulsada', 'Copiado', 'Cortado', 'Pegado', 'Todo seleccionado']) assert.ok(cue.includes(`'${text}'`), text);
     assert.match(cue, /event\.active \? 'caps-on' : 'caps-off'/);
   });
 
-  it('copiar y cortar solo muestran el aviso si main lo confirmó; si no, queda la luz', () => {
-    assert.match(cue, /if \(!\(event\.confirmed && showKeyCue\(event\.action\)\)\) testLight\(event\.action\);/);
+  it('copiar y cortar sin nada copiado (confirmed: false) no avisan de nada; sin sitio en la isla caen a la luz', () => {
+    const body = cue.slice(cue.indexOf("case 'copy':"), cue.indexOf("case 'paste':"));
+    assert.match(body, /if \(event\.confirmed === false\) return;\s*if \(!showKeyCue\(event\.action\)\) testLight\(event\.action\);/);
   });
 
   it('respeta los tres ajustes de teclado y no toca el contenido del portapapeles', () => {
     assert.match(cue, /settings\.keyboardCaps === false/);
     assert.match(cue, /settings\.keyboardShortcuts === false/);
-    assert.match(cue, /settings\.keyboardShift === true/);
+    assert.match(cue, /settings\.keyboardShift !== false/);
     assert.doesNotMatch(cue.replace(/\/\/.*$/gm, ''), /readText|navigator\.clipboard|clipboard\.read/);
+  });
+
+  it('Shift solo y Ctrl+A tienen aviso pero no luz: sin sitio en la isla no hacen nada (el borde blanco molestaba)', () => {
+    const body = (action) => cue.slice(cue.indexOf(`case '${action}':`), cue.indexOf('return;', cue.indexOf(`case '${action}':`)));
+    assert.match(body('shift-alone'), /showKeyCue\('shift'\)/);
+    assert.match(body('select-all'), /showKeyCue\('select-all'\)/);
+    assert.doesNotMatch(body('shift-alone') + body('select-all'), /testLight/);
+    assert.doesNotMatch(cue, /case 'shift':/, 'el Shift pulsado sin más (dentro de una mayúscula) ya no avisa');
   });
 
   it('mantener una tecla pulsada no rehace el aviso', () => {
@@ -213,9 +209,6 @@ describe('index.html y key-cue.js', () => {
     const { DEFAULT_SETTINGS } = require('../main/config');
     const casa = read('renderer/casa-clawd.html');
     for (const key of ['keyboardCaps', 'keyboardShortcuts', 'keyboardShift']) assert.ok(casa.includes(`data-key="${key}"`), key);
-    // Caps y atajos avisan por defecto; el destello de Shift va apagado (saltaba con cada mayúscula)
-    assert.equal(DEFAULT_SETTINGS.keyboardCaps, true);
-    assert.equal(DEFAULT_SETTINGS.keyboardShortcuts, true);
-    assert.equal(DEFAULT_SETTINGS.keyboardShift, false);
+    for (const key of ['keyboardCaps', 'keyboardShortcuts', 'keyboardShift']) assert.equal(DEFAULT_SETTINGS[key], true, key);
   });
 });

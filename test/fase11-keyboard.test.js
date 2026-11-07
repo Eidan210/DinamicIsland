@@ -13,7 +13,7 @@ describe('Fase 11 — Teclado y Mejoras Visuales', () => {
   describe('Ajustes de configuración (main/config.js)', () => {
     it('DEFAULT_SETTINGS incluye las opciones de teclado por defecto', () => {
       assert.strictEqual(DEFAULT_SETTINGS.keyboard, true);
-      assert.strictEqual(DEFAULT_SETTINGS.keyboardShift, false);
+      assert.strictEqual(DEFAULT_SETTINGS.keyboardShift, true);
       assert.strictEqual(DEFAULT_SETTINGS.keyboardCaps, true);
       assert.strictEqual(DEFAULT_SETTINGS.keyboardShortcuts, true);
       assert.strictEqual(DEFAULT_SETTINGS.keyboardRightCtrl, true);
@@ -38,7 +38,7 @@ describe('Fase 11 — Teclado y Mejoras Visuales', () => {
         keyboardShift: 1,
       });
       assert.strictEqual(fallback.keyboard, true);
-      assert.strictEqual(fallback.keyboardShift, false);
+      assert.strictEqual(fallback.keyboardShift, true);
     });
   });
 

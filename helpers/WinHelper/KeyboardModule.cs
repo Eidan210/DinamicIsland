@@ -3,9 +3,14 @@
 // -----------------------------------------------------------------------------
 //  Detecta combinaciones clave del teclado sin interponerse en el camino de las
 //  pulsaciones ni registrar texto (privacidad total: NUNCA se guardan teclas):
-//    • shift-down y shift-up (Shift izquierdo o derecho)
+//    • shift-down y shift-up (Shift izquierdo o derecho) y shift-alone (Shift pulsado y
+//      soltado deprisa sin tocar nada más: escribir una mayúscula o un atajo con Shift no cuenta)
 //    • caps-lock (estado activo/inactivo de Bloq Mayús)
-//    • copy (Ctrl+C), cut (Ctrl+X) y paste (Ctrl+V)
+//    • copy (Ctrl+C), cut (Ctrl+X) y paste (Ctrl+V). Copy y cut llevan confirmed: true si el
+//      portapapeles cambió de verdad en el medio segundo siguiente (Ctrl+C en una terminal sin
+//      selección es "interrumpir" y no copia nada). Se mira el número de secuencia del portapapeles,
+//      no su contenido: sirve para texto, archivos e imágenes y no depende del historial.
+//    • select-all (Ctrl+A), salvo con una terminal delante, donde no selecciona nada
 //    • right-ctrl-double-tap (dos pulsaciones de Ctrl derecho en < 350 ms)
 //
 //  Usa Raw Input con RIDEV_INPUTSINK en un hilo STA dedicado y ventana oculta.
@@ -30,10 +35,15 @@ internal static class KeyboardModule
     // Teclas virtuales
     private const ushort VkShift = 0x10;
     private const ushort VkControl = 0x11;
+    private const ushort VkMenu = 0x12; // Alt
+    private const ushort VkLControl = 0xA2;
+    private const ushort VkLWin = 0x5B;
+    private const ushort VkRWin = 0x5C;
     private const ushort VkCapital = 0x14; // Bloq Mayús
     private const ushort VkLShift = 0xA0;
     private const ushort VkRShift = 0xA1;
     private const ushort VkRControl = 0xA3;
+    private const ushort VkKeyA = 0x41;
     private const ushort VkKeyC = 0x43;
     private const ushort VkKeyX = 0x58;
     private const ushort VkKeyV = 0x56;
@@ -42,6 +52,16 @@ internal static class KeyboardModule
     private const ushort RiKeyBreak = 1; // Soltada (up)
 
     private const long DoubleTapThresholdMs = 350;
+    private const long ShiftTapMaxMs = 400; // un Shift+clic casi siempre dura más; un toque a propósito, mucho menos
+    private const int ClipboardConfirmMs = 500; // lo que se espera a que la app copie tras Ctrl+C / Ctrl+X
+    private const int ClipboardPollMs = 30;
+
+    // Con una de estas delante, Ctrl+A no selecciona nada (en una shell es "ir al principio de la línea").
+    // shortcut: el terminal integrado de VS Code no se distingue de su editor y cuenta como editor.
+    private static readonly HashSet<string> Terminals = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "WindowsTerminal", "OpenConsole", "conhost", "cmd", "powershell", "pwsh", "mintty", "wezterm-gui", "alacritty",
+    };
 
     private static readonly IntPtr HwndMessage = new(-3);
     private static readonly WindowProc Procedure = WindowProcedure;
@@ -53,6 +73,11 @@ internal static class KeyboardModule
 
     // Estado de detección
     private static bool _shiftDown;
+    private static bool _shiftUsed; // desde que se pulsó Shift se tocó otra tecla (o ya había un modificador)
+    private static long _shiftDownAt;
+    private static ushort _comboHeld; // C, X o A mantenida: la repetición de la tecla no cuenta como otra pulsación
+    private static volatile uint _seqAtCtrl; // número de secuencia del portapapeles al pulsar Ctrl, antes de la C
+    private static long _ctrlDownAt;
     private static long _lastRightCtrlTime;
     private static bool _interveningKey;
 
@@ -205,14 +230,30 @@ internal static class KeyboardModule
             if (isDown && !_shiftDown)
             {
                 _shiftDown = true;
+                // Con Ctrl, Alt o Win ya pulsados es un atajo (Win+Shift+S, cambio de idioma...), no un Shift solo
+                _shiftUsed = ModifierHeld();
+                _shiftDownAt = now;
                 Program.Send(new { type = "keyboard", action = "shift", down = true });
             }
             else if (!isDown && _shiftDown)
             {
                 _shiftDown = false;
                 Program.Send(new { type = "keyboard", action = "shift", down = false });
+                // shortcut: el ratón no se mira (su Raw Input costaría CPU en cada movimiento); un Shift+clic rápido
+                // cuenta como Shift solo. Si molesta, bajar ShiftTapMaxMs.
+                if (!_shiftUsed && now - _shiftDownAt <= ShiftTapMaxMs) Program.Send(new { type = "keyboard", action = "shift-alone" });
             }
             return;
+        }
+
+        // Cualquier otra tecla con Shift pulsado (una mayúscula, Shift+Tab...) lo deja en "usado"
+        if (isDown && _shiftDown) _shiftUsed = true;
+
+        // Ctrl pulsado: el número de secuencia del portapapeles se lee ahora, antes de que la app reaccione a la C
+        if (isDown && (vkey is VkControl or VkLControl or VkRControl))
+        {
+            _seqAtCtrl = GetClipboardSequenceNumber();
+            _ctrlDownAt = now;
         }
 
         // 2. Bloq Mayús (Caps Lock)
@@ -242,23 +283,28 @@ internal static class KeyboardModule
             return;
         }
 
-        // 4. Atajos con Ctrl (Copy, Cut, Paste)
+        // 4. Atajos con Ctrl (Copy, Cut, Paste, Select all)
+        if (!isDown && vkey == _comboHeld) _comboHeld = 0;
         var ctrlHeld = (GetKeyState(VkControl) & 0x8000) != 0;
         if (ctrlHeld && isDown)
         {
-            if (vkey == VkKeyC)
+            if (vkey is VkKeyC or VkKeyX)
             {
-                Program.Send(new { type = "keyboard", action = "copy" });
-                return;
-            }
-            if (vkey == VkKeyX)
-            {
-                Program.Send(new { type = "keyboard", action = "cut" });
+                if (vkey == _comboHeld) return; // mantener pulsado repite la tecla: una sola comprobación
+                _comboHeld = vkey;
+                ConfirmClipboardChange(vkey == VkKeyC ? "copy" : "cut", now);
                 return;
             }
             if (vkey == VkKeyV)
             {
                 Program.Send(new { type = "keyboard", action = "paste" });
+                return;
+            }
+            if (vkey == VkKeyA)
+            {
+                if (vkey == _comboHeld) return;
+                _comboHeld = vkey;
+                if (!ForegroundIsTerminal()) Program.Send(new { type = "keyboard", action = "select-all" });
                 return;
             }
         }
@@ -267,6 +313,44 @@ internal static class KeyboardModule
         if (isDown && vkey != VkControl && vkey != VkRControl)
         {
             _interveningKey = true;
+        }
+    }
+
+    private static bool KeyDown(int vkey) => (GetKeyState(vkey) & 0x8000) != 0;
+
+    private static bool ModifierHeld() => KeyDown(VkControl) || KeyDown(VkMenu) || KeyDown(VkLWin) || KeyDown(VkRWin);
+
+    /// <summary>
+    /// Avisa de copy / cut con confirmed: true si el portapapeles cambió en el medio segundo siguiente.
+    /// Corre aparte para no frenar el bucle de mensajes de Raw Input.
+    /// </summary>
+    private static void ConfirmClipboardChange(string action, long now)
+    {
+        var baseline = now - _ctrlDownAt < 2000 ? _seqAtCtrl : GetClipboardSequenceNumber();
+        _ = Task.Run(async () =>
+        {
+            var changed = false;
+            for (var waited = 0; waited < ClipboardConfirmMs && !changed; waited += ClipboardPollMs)
+            {
+                await Task.Delay(ClipboardPollMs);
+                changed = GetClipboardSequenceNumber() != baseline;
+            }
+            _seqAtCtrl = GetClipboardSequenceNumber(); // otra C con Ctrl aún pulsado parte de aquí
+            Program.Send(new { type = "keyboard", action, confirmed = changed });
+        });
+    }
+
+    private static bool ForegroundIsTerminal()
+    {
+        try
+        {
+            GetWindowThreadProcessId(GetForegroundWindow(), out var pid);
+            using var process = Process.GetProcessById((int)pid);
+            return Terminals.Contains(process.ProcessName);
+        }
+        catch
+        {
+            return false; // sin permiso para mirarlo (una app elevada): se trata como un editor
         }
     }
 
@@ -366,4 +450,13 @@ internal static class KeyboardModule
 
     [DllImport("user32.dll")]
     private static extern short GetKeyState(int nVirtKey);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
 }

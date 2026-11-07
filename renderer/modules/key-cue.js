@@ -1,14 +1,18 @@
 // =============================================================================
 //  renderer/modules/key-cue.js — Aviso de teclas en la isla
 // -----------------------------------------------------------------------------
-//  Bloq Mayús (al activarlo y al desactivarlo), copiar, cortar y pegar: la isla se hace una píldora
-//  con un icono, el texto y la combinación de teclas, como el aviso de carga (forma 'keys').
+//  Bloq Mayús (al activarlo y al desactivarlo), Shift solo, copiar, cortar, pegar y seleccionar todo: la
+//  isla se hace una píldora con un icono, el texto y la combinación de teclas, como el aviso de carga
+//  (forma 'keys').
 //  Nunca muestra el contenido del portapapeles: puede ser una contraseña.
 //
 //  Si la isla no puede mostrarlo (panel abierto, un aviso o una decisión encima), copiar/cortar/pegar
-//  caen en la luz de siempre, para que la tecla tenga respuesta.
+//  y el "activado" de Bloq Mayús caen en la luz de siempre, para que la tecla tenga respuesta. Un copiar
+//  o cortar que no copió nada (confirmed: false) no avisa de nada.
 //
-//  Shift no usa esto: salta con cada mayúscula y la isla estaría siempre abriéndose.
+//  Shift y Ctrl+A no tienen luz: Shift sin sitio no avisa (era el borde blanco que molestaba).
+//  El helper manda shift-alone solo si Shift se pulsó y se soltó sin otra tecla: escribir una mayúscula
+//  no lo dispara.
 // =============================================================================
 
 import { $ } from './utils.js';
@@ -39,11 +43,13 @@ const stateText = (text) => {
 };
 
 const CUES = {
+  shift: { icon: 'i-shift', label: 'Shift', trailing: () => stateText('Pulsada'), ms: 900 },
   'caps-on': { icon: 'i-caps', label: 'Mayúsculas', trailing: () => stateText('Activadas'), ms: 1800 },
   'caps-off': { icon: 'i-caps', label: 'Mayúsculas', trailing: () => stateText('Desactivadas'), ms: 1500 },
   copy: { icon: 'i-copy', label: 'Copiado', trailing: () => keys('Ctrl', 'C'), ms: 1300 },
   cut: { icon: 'i-scissors', label: 'Cortado', trailing: () => keys('Ctrl', 'X'), ms: 1300 },
   paste: { icon: 'i-clipboard', label: 'Pegado', trailing: () => keys('Ctrl', 'V'), ms: 1300 },
+  'select-all': { icon: 'i-select-all', label: 'Todo seleccionado', trailing: () => keys('Ctrl', 'A'), ms: 1300 },
 };
 
 let lastKind = '';
@@ -81,18 +87,23 @@ export function handleKeyboardEvent(event) {
       // Sin sitio para el aviso, solo el "activado" conserva su luz de antes
       if (!showKeyCue(event.active ? 'caps-on' : 'caps-off') && event.active) testLight('shiftCaps');
       return;
-    case 'shift':
-      if (event.down && settings.keyboardShift === true) testLight('shiftCaps');
+    case 'shift-alone':
+      if (settings.keyboardShift !== false) showKeyCue('shift');
       return;
     case 'copy':
     case 'cut':
       if (settings.keyboardShortcuts === false) return;
-      // main solo confirma si el portapapeles cambió de verdad (Ctrl+C en una terminal no copia nada)
-      if (!(event.confirmed && showKeyCue(event.action))) testLight(event.action);
+      // El helper pone confirmed: false si el portapapeles no cambió (Ctrl+C en una terminal no copia nada):
+      // no hay nada que avisar. Sin el campo (un helper viejo, sin recompilar) se avisa como antes.
+      if (event.confirmed === false) return;
+      if (!showKeyCue(event.action)) testLight(event.action);
       return;
     case 'paste':
       if (settings.keyboardShortcuts === false) return;
       if (!showKeyCue('paste')) testLight('paste');
+      return;
+    case 'select-all':
+      if (settings.keyboardShortcuts !== false) showKeyCue('select-all');
       return;
     default:
   }

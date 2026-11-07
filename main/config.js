@@ -67,7 +67,7 @@ const DEFAULT_SETTINGS = {
   lightSpill: true, // derrame difuso hacia abajo
   // Fase 11: Teclado («Keyboard Module»)
   keyboard: true,
-  keyboardShift: false, // destello blanco al pulsar Shift: saltaba con cada mayúscula, así que va apagado
+  keyboardShift: true,
   keyboardCaps: true,
   keyboardShortcuts: true,
   keyboardRightCtrl: true,
@@ -244,7 +244,7 @@ function validateSettings(data) {
 
   // Fase 11: Teclado («Keyboard Module»)
   result.keyboard = result.keyboard !== false;
-  result.keyboardShift = result.keyboardShift === true;
+  result.keyboardShift = result.keyboardShift !== false;
   result.keyboardCaps = result.keyboardCaps !== false;
   result.keyboardShortcuts = result.keyboardShortcuts !== false;
   result.keyboardRightCtrl = result.keyboardRightCtrl !== false;
