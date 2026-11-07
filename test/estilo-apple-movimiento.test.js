@@ -54,7 +54,7 @@ describe('movimiento: play/pausa', () => {
 
   it('la duración respeta --motion-scale', () => {
     const uses = css.match(/animation: icon-swap [^;]+;/g);
-    assert.equal(uses.length, 2);
+    assert.ok(uses.length >= 2, 'play/pausa del panel y del botón redondo, como mínimo');
     for (const use of uses) assert.match(use, /var\(--motion-scale\)/);
   });
 });

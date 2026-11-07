@@ -60,6 +60,7 @@ import { initLinks, setLinks } from './links.js';
 import { initVolume, loadInitialVolume } from './volume.js';
 import { initNotices, loadInitialNotices } from './notices.js';
 import { initBattery } from './battery.js';
+import { handleKeyboardEvent, handleClipboardEvent } from './key-cue.js';
 import { initNote, loadNote } from './note.js';
 import { initTheme, setTheme } from './theme.js';
 import { initMotion, applyMotionSetting } from './motion.js';
@@ -201,20 +202,13 @@ async function init() {
   initBattery();
   // 5. Escucha de teclado y portapapeles global (Fase 11)
   if (window.notch.keyboard?.onEvent) {
-    window.notch.keyboard.onEvent((event) => {
-      if (!event) return;
-      if (event.action === 'copy') testLight('copy');
-      else if (event.action === 'cut') testLight('cut');
-      else if (event.action === 'paste') testLight('paste');
-      else if (event.action === 'caps-lock' && event.active) testLight('shiftCaps');
-      else if (event.action === 'shift' && event.down) testLight('shiftCaps');
-    });
+    window.notch.keyboard.onEvent(handleKeyboardEvent);
   }
 
   // Respaldos directos de eventos del navegador para cuando Notch tiene el foco
-  window.addEventListener('copy', () => testLight('copy'), true);
-  window.addEventListener('cut', () => testLight('cut'), true);
-  window.addEventListener('paste', () => testLight('paste'), true);
+  window.addEventListener('copy', () => handleClipboardEvent('copy'), true);
+  window.addEventListener('cut', () => handleClipboardEvent('cut'), true);
+  window.addEventListener('paste', () => handleClipboardEvent('paste'), true);
 
   // Escucha de eventos de luz disparados desde backend (Fase 12: tareas, agua, etc.)
   if (window.notch.light?.onTrigger) {

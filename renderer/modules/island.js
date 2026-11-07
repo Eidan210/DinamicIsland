@@ -32,7 +32,7 @@ const bubbleEls = [...document.querySelectorAll('.bubble')];
 const bubblePomodoro = $('bubble-pomodoro');
 
 // De menor a mayor (al crecer la isla rebota; al encoger, no)
-const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'banner', 'alert', 'drop', 'decision', 'ai-input', 'voice', 'expanded'];
+const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'alert', 'drop', 'decision', 'ai-input', 'voice', 'expanded'];
 let lastInteractionTime = Date.now();
 let hoverOpenTimer = null;
 let hoverCloseTimer = null;
@@ -45,6 +45,7 @@ const NEAR_DISTANCE = 28; // px alrededor de la píldora que cuentan como "cerca
 let awake = false; // ¿la despertaste pasando el ratón?
 let keepAwakeUntil = 0; // saludo al arrancar
 let chargingUntil = 0;
+let keysUntil = 0; // aviso de teclas: Bloq Mayús, copiar, cortar, pegar (key-cue.js)
 let volumeUntil = 0; // barra de volumen
 let bannerUntil = 0; // aviso de canción nueva
 let alertUntil = 0; // aviso importante
@@ -130,6 +131,8 @@ function computeShape(activities) {
   // Los avisos no se van mientras tengas el ratón encima (para que te dé tiempo a leerlos).
   if (now < alertUntil || (state.shape === 'alert' && state.mouseInteractive)) return 'alert';
   if (now < bannerUntil || (state.shape === 'banner' && state.mouseInteractive)) return 'banner';
+  // Debajo de los avisos y la decisión: una tecla nunca los tapa.
+  if (now < keysUntil) return 'keys';
   if (activities.length) return 'activity';
   if (awake || now < keepAwakeUntil || !state.settings.autoHide) return 'pill';
   if (state.settings.autoHideIdle && (now - lastInteractionTime >= (state.settings.autoHideIdleSeconds || 30) * 1000)) return 'bar';
@@ -246,7 +249,7 @@ function updateBubbles(activities) {
 function scheduleShapeTimer() {
   clearTimeout(shapeTimer);
   const now = Date.now();
-  const upcoming = [keepAwakeUntil, chargingUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil].filter(
+  const upcoming = [keepAwakeUntil, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil].filter(
     (time) => time > now
   );
   if (state.settings.autoHideIdle && !activities.length && !state.isExpanded && !awake) {
@@ -269,6 +272,18 @@ export function keepAwakeFor(ms) {
 export function showCharging(ms) {
   chargingUntil = Date.now() + ms;
   updateShape();
+}
+
+/**
+ * Muestra el aviso de teclas durante `ms` milisegundos. Devuelve true si la isla lo está mostrando;
+ * con el panel abierto, un aviso o una decisión encima no gana y se descarta (no aparece tarde).
+ */
+export function showKeys(ms) {
+  keysUntil = Date.now() + ms;
+  updateShape();
+  if (state.shape === 'keys') return true;
+  keysUntil = 0;
+  return false;
 }
 
 /** Muestra la barra de volumen durante `ms` milisegundos. */
@@ -321,6 +336,7 @@ export function handlePanelToggle(expanded) {
     // El panel sustituye a lo que hubiera (el volumen sale en su barra superior
     // y los avisos, en la campana).
     volumeUntil = 0;
+    keysUntil = 0;
     bannerUntil = 0;
     alertUntil = 0;
     dropUntil = 0;

@@ -487,6 +487,12 @@ img {
   --size-easing: var(--ease-spring);
 }
 
+/* El aviso de teclas crece con el mismo muelle que el de carga */
+.island[data-motion="grow"][data-shape="keys"] {
+  --size-duration: calc(320ms * var(--motion-scale));
+  --size-easing: var(--ease-spring);
+}
+
 .island[data-motion="shrink"][data-shape="charging"] {
   --size-duration: 300ms;
   --size-easing: cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -709,7 +715,7 @@ img {
 }
 
 /* En el volumen y en los avisos, los ojos dejan sitio al contenido */
-.island:is([data-shape="volume"], [data-shape="banner"], [data-shape="alert"], [data-shape="drop"], [data-shape="decision"], [data-shape="charging"]) .face {
+.island:is([data-shape="volume"], [data-shape="banner"], [data-shape="alert"], [data-shape="drop"], [data-shape="decision"], [data-shape="charging"], [data-shape="keys"]) .face {
   opacity: 0;
   scale: 0.65;
 }
@@ -8857,7 +8863,7 @@ code {
   height: 340px;
 }
 
-.island[data-shape="ai-input"] :is(.face, .activity, .panel, .charging-alert, .volume-bar, .banner, .alert, .drop, .decision) {
+.island[data-shape="ai-input"] :is(.face, .activity, .panel, .charging-alert, .key-alert, .volume-bar, .banner, .alert, .drop, .decision) {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -9172,7 +9178,7 @@ code {
   border-radius: 30px;
 }
 
-.island[data-shape="voice"] :is(.face, .status, .activity, .panel, .charging-alert, .volume, .volume-bar, .banner, .alert, .drop, .decision, .ai-input-view) {
+.island[data-shape="voice"] :is(.face, .status, .activity, .panel, .charging-alert, .key-alert, .volume, .volume-bar, .banner, .alert, .drop, .decision, .ai-input-view) {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -9718,4 +9724,157 @@ code {
   white-space: pre-wrap;
   user-select: text;
   scrollbar-width: thin;
+}
+
+/* =============================================================================
+   Estilo Apple · Bloque 6: aviso de teclas (Bloq Mayús, copiar, cortar, pegar)
+   La isla se hace una píldora con un icono en un círculo a la izquierda y, a la derecha, el estado
+   (Bloq Mayús) o la combinación en teclas (Ctrl C). La isla siempre es negra: colores propios, no los
+   del tema. Sin animaciones infinitas, y nunca se muestra el contenido del portapapeles.
+   ============================================================================= */
+.island[data-shape="keys"] {
+  width: 208px;
+  height: 38px;
+  border-radius: 20px;
+}
+
+.island[data-shape="keys"][data-cue^="caps"] {
+  width: 252px;
+}
+
+.key-alert {
+  --key-blue: #0a84ff;
+  --key-green: #30d158;
+  --key-red: #ff453a;
+  --key-tint: #fff;
+  position: absolute;
+  inset: 0 14px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.94;
+  transition:
+    opacity calc(100ms * var(--motion-scale)) var(--ease-out),
+    scale calc(120ms * var(--motion-scale)) var(--ease-out);
+}
+
+.island[data-shape="keys"] .key-alert {
+  opacity: 1;
+  scale: 1;
+  /* Entra cuando la isla ya va por la mitad, como el contenido del panel */
+  transition:
+    opacity calc(200ms * var(--motion-scale)) var(--ease-out) calc(60ms * var(--motion-scale)),
+    scale calc(320ms * var(--motion-scale)) var(--ease-spring) calc(60ms * var(--motion-scale));
+}
+
+.island[data-cue="copy"] .key-alert {
+  --key-tint: var(--key-blue);
+}
+
+.island[data-cue="cut"] .key-alert {
+  --key-tint: var(--key-red);
+}
+
+.island[data-cue="paste"] .key-alert {
+  --key-tint: var(--key-green);
+}
+
+.island[data-cue="caps-off"] .key-alert {
+  --key-tint: rgba(235, 235, 245, 0.6);
+}
+
+.key-leading,
+.key-trailing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.island[data-shape="keys"] .key-leading {
+  animation: charging-slide-l calc(320ms * var(--motion-scale)) var(--ease-out) calc(60ms * var(--motion-scale)) backwards;
+}
+
+.island[data-shape="keys"] .key-trailing {
+  animation: charging-slide-r calc(320ms * var(--motion-scale)) var(--ease-out) calc(60ms * var(--motion-scale)) backwards;
+}
+
+.key-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--key-tint) 24%, transparent);
+  color: var(--key-tint);
+}
+
+/* Bloq Mayús activado: círculo blanco con la flecha negra, como una tecla encendida */
+.island[data-cue="caps-on"] .key-chip {
+  background: #fff;
+  color: #000;
+}
+
+.key-chip svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+.key-label {
+  color: #f5f5f7;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.key-state {
+  color: rgba(235, 235, 245, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.island[data-cue="caps-on"] .key-state {
+  color: #fff;
+}
+
+.key-trailing {
+  gap: 4px;
+}
+
+.key-trailing kbd {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  color: rgba(235, 235, 245, 0.7);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+/* Cada aviso nuevo (aunque la isla ya esté así) hace saltar el icono y cambia el texto con un fundido corto.
+   key-cue.js quita y vuelve a poner is-pulse para repetirlo. */
+.key-alert.is-pulse .key-chip svg {
+  animation: icon-swap calc(320ms * var(--motion-scale)) var(--ease-spring);
+}
+
+.key-alert.is-pulse :is(.key-label, .key-state, .key-trailing kbd) {
+  animation: key-swap calc(220ms * var(--motion-scale)) var(--ease-out);
+}
+
+@keyframes key-swap {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }

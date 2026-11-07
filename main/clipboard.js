@@ -48,6 +48,11 @@ function isWanted() {
   return state.settings.clipboard !== false && !watch.paused;
 }
 
+/** ¿El helper está mirando el portapapeles ahora mismo? (keyboard.js lo usa para confirmar Ctrl+C / Ctrl+X) */
+function isClipboardWatching() {
+  return watch.status === 'on';
+}
+
 /** Lo que ve la página. */
 function getClipboardState() {
   return {
@@ -116,6 +121,7 @@ function logoFor(item) {
 
 onHelperMessage('clipboard', (message) => {
   if (!isWanted()) return; // llegó justo al pausar
+  require('./keyboard').noteClipboardChange(); // el Ctrl+C / Ctrl+X que acaba de pulsarse sí copió algo
   const result = history.add(message.text, message.source);
   if (!result) return;
   if (result.isNew && result.item.kind === 'link') {
@@ -180,6 +186,7 @@ function onSettingsChanged(previous) {
 }
 
 module.exports = {
+  isClipboardWatching,
   getClipboardState,
   copyClip,
   pinClip,
