@@ -84,7 +84,8 @@ export function initAiQuick() {
     setTimeout(() => {
       if (inputEl) {
         inputEl.focus();
-        inputEl.select();
+        if (data?.prompt) inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+        else inputEl.select();
       }
     }, 60);
   });

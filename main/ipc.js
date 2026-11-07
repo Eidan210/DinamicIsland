@@ -168,7 +168,9 @@ function registerIpcHandlers() {
 
   // IA Rápida (Fase 14)
   const aiQuick = require('./ai-quick');
-  onRendererMessage('ai:quick-open', () => aiQuick.openAiQuick());
+  onRendererMessage('ai:quick-open', (data) =>
+    aiQuick.openAiQuick({ prompt: typeof data?.prompt === 'string' ? data.prompt.slice(0, 20000) : '' })
+  );
   onRendererMessage('ai:quick-close', () => aiQuick.closeAiQuick());
   onRendererMessage('ai:paste-to-app', (text) => aiQuick.pasteToApp(String(text || '')));
   onRendererRequest('ai:capture-screen', () => aiQuick.captureScreen());

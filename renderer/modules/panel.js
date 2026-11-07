@@ -46,9 +46,12 @@ function isTyping(target) {
 
 export function initPanel() {
   // Clic en la isla → abrir. Si muestra una actividad, se abre en su página.
-  island.addEventListener('click', () => {
+  island.addEventListener('click', (event) => {
     // Con una decisión pendiente, los clics son para sus botones (ai.js).
     if (state.isExpanded || state.shape === 'decision') return;
+    // La tarjeta del dictado y la caja de IA rápida tienen sus propios botones y texto: un clic ahí no abre el panel
+    // (antes Copiar, IA y Pegar lo abrían por encima y la caja de IA quedaba tapada).
+    if (event.target instanceof Element && event.target.closest('.voice-banner, .ai-input-view')) return;
     const activity = getActivity();
     if (state.shape === 'banner' || (state.shape === 'activity' && activity === 'music')) showTab('music');
     else if (state.shape === 'activity' && activity === 'pomodoro') showTab('focus');

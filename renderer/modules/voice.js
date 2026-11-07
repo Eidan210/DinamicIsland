@@ -259,14 +259,11 @@ export function pasteToApp(text) {
 export function openInAiQuick(text) {
   const content = text || currentTranscript;
   dismissVoice();
-  // Insertar en el textarea de ai-quick si existe
-  const aiInput = $('ai-quick-input');
-  if (aiInput) {
-    aiInput.value = content;
-    aiInput.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-  // Abrir la caja de comandos
-  window.notch.aiQuick?.open();
+  // Con el ratón encima, el panel abierto tapa la caja: se cierra primero (los mensajes IPC llegan en orden),
+  // como hace el botón ✦ de la barra superior. El texto viaja con la apertura: si lo escribiéramos antes,
+  // onShow lo vaciaría.
+  window.notch.collapse();
+  window.notch.aiQuick?.open(content);
 }
 
 /** Copia la transcripción al portapapeles. */

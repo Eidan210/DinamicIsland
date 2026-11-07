@@ -296,7 +296,7 @@ contextBridge.exposeInMainWorld('notch', {
 
   // ---------- IA Rápida (Fase 14) ----------
   aiQuick: {
-    open: () => ipcRenderer.send('ai:quick-open'),
+    open: (prompt) => ipcRenderer.send('ai:quick-open', typeof prompt === 'string' && prompt ? { prompt } : undefined),
     close: () => ipcRenderer.send('ai:quick-close'),
     pasteToApp: (text) => ipcRenderer.send('ai:paste-to-app', String(text || '')),
     captureScreen: () => ipcRenderer.invoke('ai:capture-screen'),
