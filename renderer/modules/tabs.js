@@ -67,14 +67,14 @@ export function showTab(name) {
   syncTallState();
 
   if (state.isExpanded) {
-    // Cambio de página tipo Dynamic Island (~400 ms en total), con un leve zoom y un
+    // Cambio de página tipo Dynamic Island (~300 ms en total), con un leve zoom y un
     // deslizamiento corto en vertical, sin movimiento lateral brusco.
-    // Sale la vieja (140 ms, --ease-in) y SOLO cuando termina entra la nueva (260 ms,
-    // --ease-out): si se solapan, los textos de las dos páginas se pisan y se ve sucio.
+    // La vieja sale ya (100 ms, --ease-out: a los 60 ms apenas se ve) y entonces entra la nueva
+    // (240 ms, --ease-out): así no hay textos pisados ni los ~100 ms quietos que daba --ease-in.
     const scale = getMotionScale();
-    const exitDuration = Math.round(140 * scale);
-    const enterDuration = Math.round(260 * scale);
-    const enterDelay = exitDuration;
+    const exitDuration = Math.round(100 * scale);
+    const enterDuration = Math.round(240 * scale);
+    const enterDelay = Math.round(60 * scale);
 
     // Si cambias de página muy rápido, se corta lo anterior en vez de apilar animaciones.
     oldView.getAnimations().forEach((a) => a.cancel());
@@ -102,7 +102,7 @@ export function showTab(name) {
         { opacity: 1, transform: 'translateY(0) scale(1)', visibility: 'visible' },
         { opacity: 0, transform: 'translateY(-4px) scale(0.985)', visibility: 'visible' },
       ],
-      { duration: exitDuration, easing: cssEasing('--ease-in') }
+      { duration: exitDuration, easing: cssEasing('--ease-out') }
     );
   }
 

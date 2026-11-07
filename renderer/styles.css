@@ -246,8 +246,8 @@ img {
 }
 
 /* Iconos de reproducir/pausar (rellenos y redondeados, como los de Apple):
-   se cambia uno por otro con data-running. El que aparece entra girando con
-   un rebote (la animación se repite cada vez que pasa de oculto a visible). */
+   se cambia uno por otro con data-running. El que aparece entra con un muelle
+   suave (la animación se repite cada vez que pasa de oculto a visible). */
 .icon-play,
 .icon-pause {
   fill: currentColor;
@@ -260,14 +260,14 @@ img {
 
 .icon-play,
 .icon-pause {
-  animation: icon-swap 340ms var(--spring-pop);
+  animation: icon-swap calc(320ms * var(--motion-scale)) var(--ease-spring);
 }
 
+/* Como el "reemplazar" de los SF Symbols: crece desde un poco menos y se funde, sin girar. */
 @keyframes icon-swap {
   from {
     opacity: 0;
-    scale: 0.45;
-    rotate: -30deg;
+    scale: 0.6;
   }
 }
 
@@ -447,12 +447,15 @@ img {
   --size-easing: var(--ease-spring);
 }
 
+/* Ancho, alto y radio crecen a la vez con el mismo muelle, como la isla de Apple. Antes el
+   ancho terminaba en 120 ms y el alto no empezaba hasta los 140: se veía una barra plana que
+   luego caía. El alto va solo 30 ms detrás para que el borde inferior "caiga" un poco. */
 .island[data-motion="grow"][data-shape="expanded"] {
   --size-duration: var(--d-open);
   transition:
-    width calc(250ms * var(--motion-scale)) var(--ease-spring),
-    height calc(330ms * var(--motion-scale)) var(--ease-spring) calc(90ms * var(--motion-scale)),
-    border-radius calc(250ms * var(--motion-scale)) var(--ease-spring),
+    width calc(500ms * var(--motion-scale)) var(--ease-spring),
+    height calc(500ms * var(--motion-scale)) var(--ease-spring) calc(30ms * var(--motion-scale)),
+    border-radius calc(500ms * var(--motion-scale)) var(--ease-spring),
     background-color var(--d-base) ease,
     box-shadow var(--d-close) ease;
 }
@@ -2469,26 +2472,28 @@ img {
   transform-origin: 50% 100%;
 }
 
-/* B1: Al abrir: cascada escalonada (180ms, 220ms, 260ms) con --ease-out y duración --d-base (220ms) */
+/* B1: Al abrir: cascada escalonada (100 ms, 130 ms, 160 ms) con --ease-out y 260 ms cada bloque.
+   Entra mientras la isla aún crece (a los 100 ms lleva la mitad), no cuando ya está abierta:
+   antes empezaba a los 180 ms y se veía la caja vacía y luego el contenido. */
 .island[data-shape="expanded"] :is(.topbar, .views, .tabbar) {
   opacity: 1;
   translate: 0 0;
   scale: 1;
   filter: none;
-  transition-duration: var(--d-base);
+  transition-duration: calc(260ms * var(--motion-scale));
   transition-timing-function: var(--ease-out);
 }
 
 .island[data-shape="expanded"] .topbar {
-  transition-delay: calc(180ms * var(--motion-scale));
+  transition-delay: calc(100ms * var(--motion-scale));
 }
 
 .island[data-shape="expanded"] .views {
-  transition-delay: calc(220ms * var(--motion-scale));
+  transition-delay: calc(130ms * var(--motion-scale));
 }
 
 .island[data-shape="expanded"] .tabbar {
-  transition-delay: calc(260ms * var(--motion-scale));
+  transition-delay: calc(160ms * var(--motion-scale));
 }
 
 /* B2: Al cerrar: el contenido del panel se va primero (0-120 ms, --ease-in, translateY -4px) */
@@ -7481,7 +7486,7 @@ code {
 
 .round-btn[aria-pressed="true"] .icon-play-solid {
   display: block;
-  animation: icon-swap 340ms var(--spring-pop);
+  animation: icon-swap calc(320ms * var(--motion-scale)) var(--ease-spring);
 }
 
 /* En pausa: amarillo (como el Pomodoro en pausa) */

@@ -23,21 +23,22 @@ describe('Fase B: El morph de la isla (la animación más importante)', () => {
       assert.ok(styles.includes('calc(60ms * var(--motion-scale))'), 'debe desvanecerse en 60ms');
     });
 
-    it('el ancho crece primero (250 ms) y el alto después (90-420 ms) con --ease-spring', () => {
+    it('ancho, alto y radio crecen a la vez (500 ms, --ease-spring); el alto va solo 30 ms detrás', () => {
       assert.ok(styles.includes('.island[data-motion="grow"][data-shape="expanded"]'));
-      assert.ok(styles.includes('width calc(250ms * var(--motion-scale)) var(--ease-spring)'), 'ancho debe crecer primero en 250ms con --ease-spring');
-      assert.ok(styles.includes('height calc(330ms * var(--motion-scale)) var(--ease-spring) calc(90ms * var(--motion-scale))'), 'alto debe comenzar a los 90ms y durar 330ms');
+      assert.ok(styles.includes('width calc(500ms * var(--motion-scale)) var(--ease-spring)'), 'ancho: 500ms con --ease-spring');
+      assert.ok(styles.includes('height calc(500ms * var(--motion-scale)) var(--ease-spring) calc(30ms * var(--motion-scale))'), 'alto: mismo muelle con 30ms de retraso');
+      assert.ok(styles.includes('border-radius calc(500ms * var(--motion-scale)) var(--ease-spring)'), 'radio: mismo muelle que el ancho');
     });
 
-    it('el contenido del panel entra escalonado a 40 ms (180ms, 220ms, 260ms) con --ease-out', () => {
+    it('el contenido del panel entra escalonado (100ms, 130ms, 160ms) mientras la isla crece, con --ease-out', () => {
       assert.ok(styles.includes('.island[data-shape="expanded"] .topbar'), 'debe definir retraso para .topbar');
-      assert.ok(styles.includes('transition-delay: calc(180ms * var(--motion-scale))'), '.topbar debe tener delay de 180ms');
+      assert.ok(styles.includes('transition-delay: calc(100ms * var(--motion-scale))'), '.topbar debe tener delay de 100ms');
       assert.ok(styles.includes('.island[data-shape="expanded"] .views'), 'debe definir retraso para .views');
-      assert.ok(styles.includes('transition-delay: calc(220ms * var(--motion-scale))'), '.views debe tener delay de 220ms (+40ms)');
+      assert.ok(styles.includes('transition-delay: calc(130ms * var(--motion-scale))'), '.views debe tener delay de 130ms (+30ms)');
       assert.ok(styles.includes('.island[data-shape="expanded"] .tabbar'), 'debe definir retraso para .tabbar');
-      assert.ok(styles.includes('transition-delay: calc(260ms * var(--motion-scale))'), '.tabbar debe tener delay de 260ms (+40ms)');
+      assert.ok(styles.includes('transition-delay: calc(160ms * var(--motion-scale))'), '.tabbar debe tener delay de 160ms (+30ms)');
       assert.ok(styles.includes('transition-timing-function: var(--ease-out)'), 'el contenido debe entrar con --ease-out');
-      assert.ok(styles.includes('transition-duration: var(--d-base)'), 'duración de entrada de 220ms (--d-base)');
+      assert.ok(styles.includes('transition-duration: calc(260ms * var(--motion-scale))'), 'cada bloque entra en 260ms');
     });
   });
 
@@ -92,14 +93,14 @@ describe('Fase B: El morph de la isla (la animación más importante)', () => {
   // B4. Cambiar de página en el panel · 220 ms
   // ---------------------------------------------------------------------------
   describe('B4: Cambiar de página en el panel', () => {
-    it('tabs.js cruza las páginas: sale en 140ms (--ease-in) y entra en 260ms (--ease-out, tras la salida, fill backwards)', () => {
+    it('tabs.js cruza las páginas: sale en 100ms (--ease-out) y entra en 240ms (--ease-out, a los 60ms, fill backwards)', () => {
       assert.ok(!tabsCode.includes('translateX'), 'ya no hay deslizamiento lateral brusco');
       assert.ok(tabsCode.includes("fill: 'backwards'"), 'la página nueva no debe pintarse durante el retraso (evita el parpadeo)');
       assert.ok(tabsCode.includes('exitDuration'), 'debe calcular exitDuration con motionScale');
       assert.ok(tabsCode.includes('enterDuration'), 'debe calcular enterDuration con motionScale');
       assert.ok(tabsCode.includes('enterDelay'), 'debe calcular enterDelay con motionScale');
-      assert.ok(tabsCode.includes("cssEasing('--ease-out')"), 'entrada debe usar --ease-out');
-      assert.ok(tabsCode.includes("cssEasing('--ease-in')"), 'salida debe usar --ease-in');
+      assert.ok(tabsCode.includes("cssEasing('--ease-out')"), 'entrada y salida usan --ease-out');
+      assert.ok(!tabsCode.includes("cssEasing('--ease-in')"), '--ease-in dejaba la página vieja quieta ~100ms antes de empezar a irse');
     });
 
     it('el fondo deslizante de la pestaña activa (.tab-indicator) se mueve en 220 ms con --ease-drawer', () => {
