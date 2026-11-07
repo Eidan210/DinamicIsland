@@ -2709,6 +2709,23 @@ img {
   height: 14.5px;
 }
 
+/* La pila grande: el cuerpo lleva un borde fino (se ve aunque esté vacía), el "botón" se nota y la
+   carga lleva un brillo arriba que crece con ella (--level). La de la mini-muesca queda lisa. */
+.battery-big .battery-shell {
+  fill-opacity: 0.14;
+  stroke: currentColor;
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.battery-big .battery-nub {
+  fill-opacity: 0.55;
+}
+
+.battery-level.battery-sheen {
+  fill: url(#battery-sheen);
+}
+
 .battery-number {
   fill: var(--text-strong);
   stroke: none;
@@ -2725,9 +2742,9 @@ img {
 
 .battery-bolt {
   display: none;
-  width: 12px;
-  height: 12px;
-  color: var(--text);
+  width: 13px;
+  height: 13px;
+  color: #30d158;
 }
 
 .battery[data-state="charging"] {
