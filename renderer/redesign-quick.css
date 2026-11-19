@@ -70,6 +70,12 @@
 #island[data-shape="ai-input"] {
   width: 644px;
   border-radius: 26px;
+  background-color: var(--glass);
+  background-image: radial-gradient(280px 150px at 50% 114%, rgba(99, 102, 241, 0.14), transparent 72%);
+  box-shadow:
+    0 14px 28px var(--panel-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px var(--stroke);
 }
 
 #island[data-shape="ai-input"][data-ai-expanded="true"] {
@@ -85,6 +91,11 @@
   width: 544px;
   height: 74px;
   border-radius: 37px;
+  background-color: var(--glass);
+  box-shadow:
+    0 12px 24px var(--panel-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px var(--stroke);
 }
 
 #island[data-shape="voice"][data-voice-state="done"],
@@ -92,6 +103,15 @@
   width: 580px;
   height: var(--voice-card-h, 190px);
   border-radius: 26px;
+  background-image: radial-gradient(280px 140px at 50% 114%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
+}
+
+#island[data-shape="ai-input"][data-ai-mode="translate"] {
+  background-image: radial-gradient(280px 150px at 50% 114%, rgba(96, 165, 250, 0.13), transparent 72%);
+}
+
+#island[data-shape="ai-input"][data-ai-mode="ocr"] {
+  background-image: radial-gradient(280px 150px at 50% 114%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
 }
 
 :root[data-theme="light"] #island[data-shape="ai-input"],
@@ -151,23 +171,23 @@
 #ai-input-view .ai-quick-glyph {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--r-pill);
 }
 
 #ai-input-view .ai-input-app-chip {
   flex: 0 1 170px;
   min-width: 108px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--r-pill);
   max-width: 170px;
 }
 
 #ai-input-view .ai-input-attach-btn {
   width: auto;
   height: 30px;
-  padding: 0 10px;
+  padding: 0 11px;
   gap: 5px;
-  border-radius: 9px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   color: var(--text);
@@ -182,8 +202,8 @@
 #ai-input-view .ai-mode-toggle,
 #ai-input-view .ai-input-close-btn {
   height: 30px;
-  padding: 0 10px;
-  border-radius: 9px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   color: var(--text);
@@ -194,9 +214,9 @@
   align-items: center;
   gap: 6px;
   height: 30px;
-  padding: 2px 6px 2px 4px;
+  padding: 2px 8px 2px 6px;
   margin-left: 0;
-  border-radius: 9px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
@@ -240,10 +260,39 @@
 }
 
 #ai-input-view .ai-quick-compose {
-  padding: 8px 10px;
-  border-radius: 14px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 22px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
+}
+
+#ai-input-view .quick-submit,
+#ai-input-view[data-provider="both"] .quick-submit,
+:root[data-theme="light"] #ai-input-view .quick-submit,
+:root[data-theme="light"] #ai-input-view[data-provider="both"] .quick-submit {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+}
+
+#ai-input-view .quick-submit:disabled {
+  opacity: 0.35;
+}
+
+#ai-input-view .ai-btn {
+  border-radius: var(--r-pill);
+}
+
+#ai-input-view .ai-btn.is-primary,
+#ai-input-view[data-provider="both"] .ai-btn.is-primary,
+:root[data-theme="light"] #ai-input-view .ai-btn.is-primary,
+:root[data-theme="light"] #ai-input-view[data-provider="both"] .ai-btn.is-primary {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  font-weight: 650;
 }
 
 #ai-input-view .quick-prompts button {
@@ -460,15 +509,15 @@
 
 #voice-banner[data-state="done"] .voice-btn {
   height: 32px;
-  padding: 0 12px;
-  border-radius: 10px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
   font-size: 11.5px;
   font-weight: 580;
 }
 
 #voice-banner[data-state="done"] #voice-btn-paste.is-primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
   font-weight: 650;
 }
 

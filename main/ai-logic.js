@@ -28,6 +28,8 @@ const BUILD_RE =
 
 const MAX_FILES = 12; // archivos cambiados que guardamos por sesión
 const MAX_ERROR_LINES = 3;
+const MAX_DIFF_LINES = 14;
+const MAX_DIFF_LINE_LEN = 110;
 const TEXT_LIMIT = 300; // recortamos los textos largos (resúmenes, comandos...)
 
 /** El nombre de la carpeta del proyecto ("C:\\Users\\yo\\Notch" → "Notch"), sea Windows o no. */
@@ -103,6 +105,91 @@ function describeTool(toolName, input = {}, cwd = '') {
   return { verb: 'Usando', target: clip(name, 60), detail: clip(JSON.stringify(input), 500) };
 }
 
+/** Extrae un diff compacto y acotado desde herramientas de edición/escritura. */
+function diffPair(oldText, newText) {
+  const before = String(oldText ?? '').replace(/\r\n/g, '\n').split('\n');
+  const after = String(newText ?? '').replace(/\r\n/g, '\n').split('\n');
+  if (before.length === 1 && before[0] === '') before.length = 0;
+  if (after.length === 1 && after[0] === '') after.length = 0;
+  let head = 0;
+  while (head < before.length && head < after.length && before[head] === after[head]) head++;
+  let tail = 0;
+  while (
+    tail < before.length - head &&
+    tail < after.length - head &&
+    before[before.length - 1 - tail] === after[after.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  const delLines = before.slice(head, before.length - tail);
+  const addLines = after.slice(head, after.length - tail);
+  const ctx = head > 0 ? before[head - 1] : null;
+  return { ctx, delLines, addLines };
+}
+
+function extractDiff(toolName, input = {}, cwd = '') {
+  const name = String(toolName || '');
+  if (!EDIT_TOOLS.has(name)) return null;
+  const relPath = relativePath(input.file_path || input.notebook_path || '', cwd);
+  if (!relPath) return null;
+  const file = relPath.split('/').at(-1) || relPath;
+  const rawExt = file.includes('.') ? file.split('.').at(-1) : 'TXT';
+  const ext = (rawExt || 'TXT').toUpperCase().slice(0, 5);
+
+  const pairs = [];
+  if (name === 'Write') {
+    const content = input.content ?? input.Content ?? input.CodeContent ?? '';
+    if (content) pairs.push(['', content]);
+  } else if (name === 'MultiEdit') {
+    const list = Array.isArray(input.edits)
+      ? input.edits
+      : Array.isArray(input.ReplacementChunks)
+        ? input.ReplacementChunks
+        : [];
+    for (const chunk of list) {
+      if (!chunk || typeof chunk !== 'object') continue;
+      const o = chunk.old_string ?? chunk.TargetContent ?? chunk.Target ?? '';
+      const n = chunk.new_string ?? chunk.ReplacementContent ?? chunk.Replacement ?? '';
+      if (o || n) pairs.push([o, n]);
+    }
+  } else {
+    const o = input.old_string ?? input.Target ?? input.TargetContent ?? '';
+    const n = input.new_string ?? input.Replacement ?? input.ReplacementContent ?? '';
+    if (o || n) pairs.push([o, n]);
+  }
+
+  if (!pairs.length) return null;
+  let added = 0;
+  let removed = 0;
+  const lines = [];
+  for (let i = 0; i < pairs.length; i++) {
+    const { ctx, delLines, addLines } = diffPair(pairs[i][0], pairs[i][1]);
+    removed += delLines.length;
+    added += addLines.length;
+    if (lines.length >= MAX_DIFF_LINES) continue;
+    if (i === 0 && ctx !== null && ctx.trim() && lines.length < MAX_DIFF_LINES) {
+      lines.push({ kind: 'ctx', text: clip(ctx, MAX_DIFF_LINE_LEN) });
+    }
+    for (const text of delLines) {
+      if (lines.length >= MAX_DIFF_LINES) break;
+      lines.push({ kind: 'del', text: clip(text, MAX_DIFF_LINE_LEN) });
+    }
+    for (const text of addLines) {
+      if (lines.length >= MAX_DIFF_LINES) break;
+      lines.push({ kind: 'add', text: clip(text, MAX_DIFF_LINE_LEN) });
+    }
+  }
+  if (!lines.length && !added && !removed) return null;
+  return {
+    file: clip(file, 48),
+    path: clip(relPath, 160),
+    ext,
+    added,
+    removed,
+    lines,
+  };
+}
+
 /** Las líneas de error interesantes de una compilación que falló (máximo 3). */
 function errorLines(text) {
   return String(text || '')
@@ -128,6 +215,7 @@ function createSession(payload, source = 'claude') {
     startedAt: 0, // cuándo empezó el turno actual (para el cronómetro)
     endedAt: 0,
     tool: null, // { name, verb, target, detail } lo que hace ahora mismo
+    diff: null, // { file, path, ext, added, removed, lines } última edición compacta
     step: null, // 'read' | 'edit' | 'test' | 'done'
     steps: { read: false, edit: false, test: false },
     files: [], // archivos que cambió en este turno (relativos al proyecto)
@@ -149,6 +237,7 @@ function startTurn(session, prompt, now) {
     startedAt: now,
     endedAt: 0,
     tool: null,
+    diff: null,
     step: null,
     steps: { read: false, edit: false, test: false },
     files: [],
@@ -210,6 +299,10 @@ function applyEvent(session, payload, now = Date.now()) {
       if (session.status !== 'working' && session.status !== 'waiting') startTurn(session, '', now);
       session.status = 'working';
       session.tool = { name: toolName, ...describeTool(toolName, input, session.cwd) };
+      if (EDIT_TOOLS.has(toolName)) {
+        const diff = extractDiff(toolName, input, session.cwd);
+        if (diff) session.diff = diff;
+      }
       const step = stepOf(toolName, input);
       if (step) {
         session.step = step;
@@ -234,7 +327,11 @@ function applyEvent(session, payload, now = Date.now()) {
 
     case 'PostToolUse': {
       if (session.status === 'waiting') session.status = 'working';
-      if (EDIT_TOOLS.has(toolName)) addFile(session, input.file_path || input.notebook_path, session.cwd);
+      if (EDIT_TOOLS.has(toolName)) {
+        addFile(session, input.file_path || input.notebook_path, session.cwd);
+        const diff = extractDiff(toolName, input, session.cwd);
+        if (diff) session.diff = diff;
+      }
       if (SHELL_TOOLS.has(toolName)) {
         const command = String(input.command || '');
         if (TEST_RE.test(command)) session.tests = 'passed';
@@ -523,6 +620,7 @@ module.exports = {
   relativePath,
   stepOf,
   describeTool,
+  extractDiff,
   errorLines,
   createSession,
   applyEvent,

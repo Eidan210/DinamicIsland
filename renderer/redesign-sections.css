@@ -32,6 +32,15 @@
   .msg-meta,
   .msg-role,
   .msg-state,
+  .msg-code-lang,
+  .msg-code-copy,
+  .session-stage-ext,
+  .session-stage-file,
+  .session-stage-stats,
+  .session-stage-stats span,
+  .session-diff-line,
+  .session-diff-sign,
+  .session-diff-text,
   .composer-tools-caption,
   #chat-status,
   .composer-status,
@@ -275,10 +284,18 @@
   min-width: 0;
   padding: 15px 18px;
   gap: 18px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--music-color) 11%, var(--surface-1)), var(--surface-1) 68%);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.06);
+  background:
+    radial-gradient(240px 140px at 16% 114%, color-mix(in srgb, var(--music-color) 16%, transparent), transparent 72%),
+    var(--surface-1);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+}
+
+:root[data-theme="light"] .panel .player-main {
+  background:
+    radial-gradient(240px 140px at 16% 114%, color-mix(in srgb, var(--music-color) 10%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 .panel .player-art-wrap,
@@ -287,7 +304,7 @@
   height: 126px;
   border-radius: 14px;
   flex: none;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.30);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
 }
 
 :root[data-theme="light"] .panel .player-art-wrap,
@@ -345,7 +362,7 @@
 .panel .ctrl {
   width: 34px;
   height: 34px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-pill);
   color: var(--text);
 }
 
@@ -357,7 +374,7 @@
 .panel .ctrl-main {
   width: 42px;
   height: 42px;
-  border-radius: 13px;
+  border-radius: 50%;
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
 }
@@ -369,7 +386,7 @@
 .panel .player-options .ctrl {
   width: 32px;
   height: 32px;
-  border-radius: 10px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--workspace-stroke);
   background: var(--surface-2);
   color: var(--text);
@@ -393,7 +410,7 @@
   min-width: 0;
   margin: 0;
   padding: 14px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
@@ -421,7 +438,7 @@
   font-weight: 620;
 }
 
-/* ---------- 3. AI (#view-ai) ---------- */
+/* ---------- 3. AI (#view-ai) — Coucou Split-Stage Sessions & Obsidian Chat ---------- */
 .panel .ai {
   gap: 10px;
 }
@@ -431,79 +448,441 @@
   gap: 10px;
 }
 
+.panel .ai-head :is(.segmented, .chat-model-trigger, .ai-hook-btn, .ai-server) {
+  border-radius: var(--r-pill);
+}
+
+.panel .ai-head .segment {
+  border-radius: var(--r-pill);
+}
+
+.panel .ai-head .segmented-indicator {
+  border-radius: var(--r-pill);
+}
+
 .panel .sessions {
+  grid-auto-columns: minmax(348px, 1fr);
   gap: 12px;
   padding: 2px;
 }
 
+.panel .sessions[data-count="1"] {
+  grid-auto-columns: 1fr;
+}
+
 .panel .session {
-  padding: 15px 17px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
-  border-radius: var(--r-card);
+  gap: 8px;
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.04);
+  overflow: hidden;
+}
+
+.panel .session::after {
+  display: none;
+}
+
+.panel .session-aura {
+  inset: 0;
+  opacity: 1;
+  background: radial-gradient(260px 130px at 50% 115%, color-mix(in srgb, var(--session-color) 16%, transparent), transparent 72%);
+}
+
+.panel .session[data-status="waiting"] .session-aura {
+  --session-color: var(--warning);
+  opacity: 1;
+}
+
+.panel .session[data-status="done"] .session-aura {
+  --session-color: var(--accent);
+  opacity: 1;
+}
+
+.panel .session[data-status="error"] .session-aura {
+  --session-color: var(--danger);
+  opacity: 1;
+}
+
+:root[data-theme="light"] .panel .session-aura {
+  opacity: 0.65;
 }
 
 .panel .session:hover {
   background: var(--surface-1-hover);
-  border-color: color-mix(in srgb, var(--ai-color) 32%, var(--stroke));
+  border-color: color-mix(in srgb, var(--session-color) 30%, var(--stroke));
 }
 
-.panel .session-name {
+.panel .session-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: none;
+}
+
+.panel .session-project {
   color: var(--text-strong);
-  font-size: 14px;
-  font-weight: 620;
+  font-size: 13.5px;
+  font-weight: 650;
 }
 
 .panel .session-task {
   color: var(--text-dim);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 11.5px;
+  line-height: 15.5px;
+}
+
+.panel .session-steps {
+  gap: 6px;
+  margin: 0;
+}
+
+.panel .session-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
+  overflow: hidden;
+}
+
+.panel .session-stage-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 10px;
+  background: var(--code-well-bar);
+  border-bottom: 1px solid var(--code-well-stroke);
+}
+
+.panel .session-stage-ext {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--session-color) 16%, transparent);
+  color: var(--session-color);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.panel .session-stage-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.panel .session-stage-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-weight: 650;
+}
+
+.panel .session-stage-stats .is-add {
+  color: var(--diff-add-fg);
+}
+
+.panel .session-stage-stats .is-del {
+  color: var(--diff-del-fg);
+}
+
+.panel .session-stage-code {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.panel .session[data-has-diff="true"] .session-stage-code {
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+
+.panel .session-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.panel .session-diff-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 10px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.panel .session-diff-line.is-add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+
+.panel .session-diff-line.is-del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
+
+.panel .session-diff-line.is-ctx {
+  color: var(--text-dim);
+}
+
+.panel .session-diff-sign {
+  flex: none;
+  width: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.panel .session-diff-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel .session-stage .session-work {
+  padding: 8px 12px;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+  border-radius: 0;
+}
+
+/* Coucou 2-Column Split-Stage Mode when 1 session is active */
+.panel .sessions[data-count="1"] .session {
+  display: grid;
+  grid-template-columns: 226px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.panel .sessions[data-count="1"] .session-rail {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.panel .sessions[data-count="1"] .session-steps {
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+}
+
+.panel .sessions[data-count="1"] .session-steps li {
+  flex: none;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: left;
+}
+
+.panel .sessions[data-count="1"] .session-steps li::before {
+  display: none;
+}
+
+.panel .ai-setup {
+  border-radius: 18px;
+  border: 1px solid var(--stroke);
+  background:
+    radial-gradient(280px 140px at 50% 115%, color-mix(in srgb, var(--info) 14%, transparent), transparent 72%),
+    var(--surface-1);
+  box-shadow: none;
+}
+
+.panel .ai-setup-btn {
+  border-radius: var(--r-pill);
 }
 
 .panel .ai-chat {
   gap: 10px;
 }
 
-/* Open, borderless chat canvas with clean elevated message bubbles */
+.panel .ai-chat-body {
+  padding: 4px;
+  border-radius: 16px;
+  background: radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.12), transparent 72%);
+}
+
+:root[data-theme="light"] .panel .ai-chat-body {
+  background: radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.06), transparent 72%);
+}
+
+/* Calm monochrome user bubbles + obsidian code blocks in assistant replies */
 .panel .chat-log {
-  gap: 12px;
-  padding: 4px 4px 8px;
+  gap: 9px;
+  padding: 4px 4px 6px;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
 
 .panel .msg {
-  padding: 11px 14px;
-  border-radius: 15px;
+  padding: 10px 14px;
+  border-radius: 16px;
   font-size: 12.5px;
   line-height: 18px;
 }
 
+.panel .msg-user,
 .panel .msg.is-user {
-  background: color-mix(in srgb, var(--ai-color) 16%, var(--surface-2));
-  border: 1px solid color-mix(in srgb, var(--ai-color) 32%, var(--stroke));
-  color: var(--text-strong);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.panel .msg-user .msg-bubble {
+  padding: 8px 14px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--user-bubble-bg);
+  border: 1px solid var(--user-bubble-stroke);
+  box-shadow: none;
+  color: var(--user-bubble-fg);
 }
 
 .panel .msg.is-assistant,
 .panel .msg-ai {
+  padding: 10px 13px;
+  border-radius: 16px;
   background: var(--surface-1);
   border: 1px solid var(--stroke);
   color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.04);
+}
+
+.panel .msg-ai .msg-head {
+  margin-bottom: 4px;
+}
+
+.panel .msg-code-block {
+  margin: 5px 0 0;
+  border-radius: 11px;
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
+  overflow: hidden;
+}
+
+.panel .msg-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 10px;
+  background: var(--code-well-bar);
+  border-bottom: 1px solid var(--code-well-stroke);
+}
+
+.panel .msg-code-lang {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+}
+
+.panel .msg-code-copy {
+  padding: 2px 9px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.panel .msg-code-copy:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.panel .msg-code-block pre {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-strong);
+}
+
+.panel .chat-chip {
+  border-radius: var(--r-pill);
+  background: var(--surface-1);
+  border: 1px solid var(--stroke);
+  box-shadow: none;
+  color: var(--text);
 }
 
 .panel .composer {
-  padding: 8px 10px 8px 14px;
+  padding: 6px 8px 6px 16px;
   gap: 8px;
-  border-radius: 16px;
+  border-radius: 24px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.panel .composer::before {
+  display: none;
+}
+
+.panel .composer-radiance {
+  opacity: 0;
+}
+
+.panel .composer:focus-within {
+  background: var(--surface-1);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.panel .composer-send {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+}
+
+.panel .composer[data-empty="true"]:not([data-busy="true"]) .composer-send {
+  background: rgba(var(--ink), 0.10);
+  color: var(--text-dim);
+}
+
+.panel .ai[data-chat-busy="true"] .composer-send {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+:root[data-theme="light"] .panel .composer {
+  box-shadow: 0 4px 12px rgba(17, 19, 24, 0.08);
 }
 
 .panel .composer:focus-within,
@@ -576,27 +955,29 @@
 }
 
 .panel #pomo-toggle {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--r-pill);
   font-weight: 650;
 }
 
 .panel #pomo-toggle:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--text-strong));
+  background: var(--ctrl-main-bg);
+  opacity: 0.9;
 }
 
 .panel #pomo-toggle.is-running {
   background: var(--accent-soft);
   color: var(--accent);
+  opacity: 1;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
 .panel .focus .focus-presets {
   background: var(--surface-2);
   padding: 3px;
-  border-radius: 11px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--workspace-stroke);
   gap: 3px;
 }
@@ -604,7 +985,7 @@
 .panel .focus .focus-presets button {
   height: 26px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-dim);
   font-size: 11px;
@@ -622,15 +1003,15 @@
 .panel .focus .links {
   padding: 14px 16px;
   gap: 10px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
 
 .panel .links .workspace-search {
   min-height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--stroke);
   background: var(--surface-2);
 }
@@ -642,9 +1023,9 @@
 }
 
 .panel .link-card {
-  padding: 8px 11px;
-  border-radius: var(--r-nested);
-  border: 1px solid var(--workspace-stroke);
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
   background: var(--surface-2);
   transition:
     background-color calc(150ms * var(--motion-scale, 1)) ease,
@@ -689,7 +1070,7 @@
   padding: 12px 13px;
   justify-content: space-between;
   gap: 8px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
@@ -701,10 +1082,26 @@
   background: var(--surface-2);
 }
 
+.panel .agenda-action-btn {
+  border-radius: var(--r-pill);
+}
+
+.panel .agenda-action-btn.is-primary {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  border-color: transparent;
+}
+
+.panel .agenda-action-btn.is-secondary {
+  background: var(--surface-2);
+  border-color: var(--stroke);
+  color: var(--text-strong);
+}
+
 .panel .agenda-center {
   padding: 12px 14px;
   gap: 8px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
@@ -712,7 +1109,7 @@
 .panel .agenda-right {
   padding: 12px 14px;
   gap: 8px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
@@ -776,6 +1173,11 @@
   gap: 10px;
 }
 
+.panel .clip-head :is(.segmented, .segment, .segmented-indicator, .clip-search, .text-btn),
+.panel .clip-filter-bar button {
+  border-radius: var(--r-pill);
+}
+
 .panel .clips {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 104px;
@@ -787,7 +1189,7 @@
   min-height: 0;
   height: 100%;
   padding: 11px 14px;
-  border-radius: var(--r-nested);
+  border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
@@ -810,9 +1212,17 @@
 
 .panel #clip-detail {
   padding: 14px 16px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--popover-bg);
+}
+
+.panel .files-empty {
+  border: 1.5px dashed rgba(var(--ink), 0.14);
+  border-radius: 18px;
+  background:
+    radial-gradient(240px 120px at 50% 114%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 .panel .file-tools {
@@ -820,6 +1230,16 @@
   border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
+}
+
+.panel .file-tools .workspace-primary {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  border-radius: var(--r-pill);
+}
+
+.panel .file-tools .workspace-secondary {
+  border-radius: var(--r-pill);
 }
 
 .panel .files {
@@ -841,10 +1261,14 @@
   gap: 10px;
 }
 
+.panel .note-head :is(.segmented, .segment, .segmented-indicator) {
+  border-radius: var(--r-pill);
+}
+
 .panel .note-page .note {
   padding: 0;
   gap: 0;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   overflow: hidden;
@@ -857,8 +1281,12 @@
 .panel .note-toolbar {
   min-height: 38px;
   padding: 6px 12px;
-  background: var(--surface-2);
+  background: var(--code-well-bar);
   border-bottom: 1px solid var(--workspace-stroke);
+}
+
+.panel .note-toolbar .note-tool-text {
+  border-radius: var(--r-pill);
 }
 
 .panel #note-text,
@@ -880,15 +1308,26 @@
 .panel .note .note-foot {
   border-top: 1px solid var(--workspace-stroke);
   padding: 7px 16px;
-  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  background: var(--code-well-bar);
 }
 
 .panel .tasks-container {
   padding: 14px 16px;
   gap: 10px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
+}
+
+.panel .tasks-composer {
+  border-radius: var(--r-pill);
+  padding: 4px 6px 4px 14px;
+}
+
+.panel .tasks-add {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  border-radius: var(--r-pill);
 }
 
 .panel .tasks-composer:focus-within {
@@ -901,7 +1340,7 @@
 
 .panel .task-item {
   padding: 9px 12px;
-  border-radius: 11px;
+  border-radius: 12px;
 }
 
 /* ---------- 8. Gaming (#view-gaming) ---------- */
@@ -914,8 +1353,26 @@
   flex-direction: column;
   padding: 15px 18px 14px;
   gap: 4px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
+  background:
+    radial-gradient(280px 140px at 78% 108%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+.panel .gaming[data-phase="active"] .gaming-hero {
+  background:
+    radial-gradient(280px 140px at 78% 108%, rgba(244, 80, 94, 0.16), transparent 72%),
+    var(--surface-1);
+  border-color: color-mix(in srgb, var(--danger) 36%, var(--stroke));
+}
+
+.panel .gaming-hero::before {
+  opacity: 0.35;
+}
+
+.panel .gaming-hero-grid {
+  opacity: 0.12;
 }
 
 .panel .gaming-hero h2 {
@@ -942,6 +1399,37 @@
   margin-top: auto;
 }
 
+.panel .gaming-launch {
+  border-radius: var(--r-pill);
+  border-color: transparent;
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  box-shadow: none;
+}
+
+.panel .gaming-launch:hover:not(:disabled) {
+  background: var(--ctrl-main-bg);
+  opacity: 0.92;
+  box-shadow: none;
+}
+
+.panel .gaming-launch svg:first-child {
+  fill: currentColor;
+}
+
+.panel .gaming[data-phase="active"] .gaming-launch {
+  background: color-mix(in srgb, var(--danger) 20%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--stroke));
+  color: var(--text-strong);
+}
+
+.panel .gaming-info {
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border-color: var(--stroke);
+  color: var(--text);
+}
+
 .panel .gaming-hero-foot {
   position: relative;
   inset: auto;
@@ -949,10 +1437,12 @@
 }
 
 .panel .gaming-metric,
-.panel .gaming-metric-card {
+.panel .gaming-metric-card,
+.panel .gaming-insight {
   padding: 9px 12px;
-  border-radius: var(--r-nested);
+  border-radius: 14px;
   border: 1px solid var(--stroke);
+  background: var(--surface-1);
 }
 
 .panel .gaming-meter {
@@ -963,14 +1453,17 @@
 
 .panel .gaming-tools button {
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--r-pill);
+  border-color: var(--stroke);
+  background: var(--surface-1);
 }
 
 .panel #gaming-details,
 .panel .gaming-details {
   padding: 14px 16px;
-  border-radius: var(--r-card);
+  border-radius: 18px;
   border: 1px solid var(--stroke);
+  background: var(--popover-bg);
 }
 
 :root[data-theme="light"] .panel .gaming-hero {

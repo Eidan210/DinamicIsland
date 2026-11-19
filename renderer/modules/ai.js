@@ -360,6 +360,23 @@ function createSessionCard(id) {
   meta.append(statusEl, timeEl);
   head.append(badge, identity, meta);
 
+  const rail = document.createElement('div');
+  rail.className = 'session-rail';
+  const stage = document.createElement('div');
+  stage.className = 'session-stage';
+  const stageBar = document.createElement('div');
+  stageBar.className = 'session-stage-bar';
+  const stageExt = span('session-stage-ext', 'AI');
+  const stageFile = span('session-stage-file', '');
+  const stageStats = span('session-stage-stats', '');
+  stageBar.append(stageExt, stageFile, stageStats);
+
+  const stageCode = document.createElement('div');
+  stageCode.className = 'session-stage-code';
+  const diffList = document.createElement('div');
+  diffList.className = 'session-diff-list';
+  diffList.hidden = true;
+
   const taskEl = span('session-task', '');
   const workEl = document.createElement('div');
   workEl.className = 'session-work';
@@ -372,6 +389,8 @@ function createSessionCard(id) {
   const targetEl = span('session-target', '');
   nowEl.append(verbEl, targetEl);
   workEl.append(workIcon, nowEl);
+  stageCode.append(diffList, workEl);
+  stage.append(stageBar, stageCode);
 
   const stepsEl = document.createElement('ol');
   stepsEl.className = 'session-steps';
@@ -389,8 +408,13 @@ function createSessionCard(id) {
   const footEl = document.createElement('footer');
   footEl.className = 'session-foot';
 
-  card.append(aura, head, taskEl, workEl, stepsEl, footEl);
-  return { card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl, taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl };
+  rail.append(head, taskEl, stepsEl, footEl);
+  card.append(aura, rail, stage);
+  return {
+    card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl,
+    taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl,
+    stageExt, stageFile, stageStats, diffList,
+  };
 }
 
 /** Actualiza las tarjetas en su sitio (sin recrear el DOM en cada evento de herramienta). */
@@ -406,7 +430,11 @@ function renderSessions(sessions) {
       sessionCards.set(session.id, entry);
     }
 
-    const { card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl, taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl } = entry;
+    const {
+      card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl,
+      taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl,
+      stageExt, stageFile, stageStats, diffList,
+    } = entry;
     const source = SOURCE[session.source] || SOURCE.claude;
     const previousStatus = card.dataset.status;
     const previousVerb = verbEl.textContent;
@@ -448,6 +476,55 @@ function renderSessions(sessions) {
     } else {
       setText(verbEl, 'Lista');
       setText(targetEl, 'Esperando una nueva tarea');
+    }
+
+    const maxDiff = sessions.length === 1 ? 8 : 5;
+    const diffLines = Array.isArray(session.diff?.lines) ? session.diff.lines.slice(0, maxDiff) : [];
+    const hasDiff = diffLines.length > 0;
+    card.dataset.hasDiff = String(hasDiff);
+    diffList.hidden = !hasDiff;
+    workEl.hidden = hasDiff;
+    if (hasDiff) {
+      setText(stageExt, session.diff.ext || 'CODE');
+      setText(stageFile, session.diff.file || session.tool?.target || 'Cambios');
+      stageFile.title = session.diff.path || '';
+      const statsParts = [];
+      if (Number(session.diff.added) > 0) statsParts.push(span('is-add', `+${session.diff.added}`));
+      if (Number(session.diff.removed) > 0) statsParts.push(span('is-del', `-${session.diff.removed}`));
+      stageStats.replaceChildren(...statsParts);
+      const diffKey = JSON.stringify([session.diff.file, session.diff.added, session.diff.removed, diffLines]);
+      if (diffList.dataset.diffKey !== diffKey) {
+        diffList.dataset.diffKey = diffKey;
+        const rows = diffLines.map((line) => {
+          const kind = line?.kind === 'add' || line?.kind === 'del' ? line.kind : 'ctx';
+          const row = document.createElement('div');
+          row.className = `session-diff-line is-${kind}`;
+          row.append(
+            span('session-diff-sign', kind === 'add' ? '+' : kind === 'del' ? '−' : ' '),
+            span('session-diff-text', String(line?.text ?? ''))
+          );
+          return row;
+        });
+        diffList.replaceChildren(...rows);
+      }
+    } else {
+      diffList.dataset.diffKey = '';
+      const fallbackExt = session.status === 'done'
+        ? 'OK'
+        : session.status === 'error'
+          ? 'ERR'
+          : session.status === 'waiting'
+            ? 'WAIT'
+            : session.step === 'test' || session.tool?.name === 'Bash' || session.tool?.name === 'PowerShell'
+              ? 'SH'
+              : 'AI';
+      setText(stageExt, fallbackExt);
+      const fallbackFile = session.tool?.target || session.files?.[0]?.split('/').at(-1) || verbOf(session);
+      setText(stageFile, fallbackFile);
+      stageFile.title = session.tool?.detail || session.files?.[0] || '';
+      const detail = session.tool?.detail && session.tool.detail !== session.tool.target ? session.tool.detail : '';
+      stageStats.replaceChildren();
+      if (detail) setText(stageStats, detail);
     }
 
     for (const item of stepItems) {
@@ -580,13 +657,13 @@ function renderPermission(decision) {
   if (decision.description) parts.push(span('decision-note', decision.description));
   decisionBody.replaceChildren(...parts);
 
-  const buttons = [button('Denegar', 'decision-btn is-deny', () => decide('deny'))];
+  const buttons = [buttonWithKey('Denegar', 'N', 'decision-btn is-deny', () => decide('deny'))];
   if (decision.canAlways) {
     const always = button(`Siempre: ${decision.alwaysLabel}`, 'decision-btn is-always', () => decide('always'));
     always.title = `Permitir y no volver a preguntar por «${decision.alwaysLabel}»`;
     buttons.push(always);
   }
-  buttons.push(button('Permitir', 'decision-btn is-allow', () => decide('allow')));
+  buttons.push(buttonWithKey('Permitir', 'Y', 'decision-btn is-allow', () => decide('allow')));
   setActions(buttons);
 }
 
@@ -722,8 +799,8 @@ function renderPlan(decision) {
   }
   decisionBody.replaceChildren(plan);
   setActions([
-    button('Rechazar', 'decision-btn is-deny', () => decide('reject')),
-    button('Aprobar', 'decision-btn is-allow', () => decide('approve')),
+    buttonWithKey('Rechazar', 'N', 'decision-btn is-deny', () => decide('reject')),
+    buttonWithKey('Aprobar', 'Y', 'decision-btn is-allow', () => decide('approve')),
   ]);
 }
 
@@ -793,6 +870,23 @@ function button(text, className, onClick) {
   element.textContent = text;
   element.addEventListener('click', (event) => {
     event.stopPropagation(); // que el clic no abra el panel
+    onClick();
+  });
+  return element;
+}
+
+function buttonWithKey(text, keyLabel, className, onClick) {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = className;
+  const label = document.createElement('span');
+  label.textContent = text;
+  const kbd = document.createElement('kbd');
+  kbd.className = 'decision-kbd';
+  kbd.textContent = keyLabel;
+  element.append(label, kbd);
+  element.addEventListener('click', (event) => {
+    event.stopPropagation();
     onClick();
   });
   return element;
@@ -934,6 +1028,32 @@ export function initAi() {
 
   // Los clics dentro de la tarjeta de decisión no abren el panel.
   decisionEl.addEventListener('click', (event) => event.stopPropagation());
+
+  document.addEventListener('keydown', (event) => {
+    if (!state.ai.pending.length || deciding || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (state.shape !== 'decision' && !(state.isExpanded && decisionEl.dataset.kind)) return;
+    const active = document.activeElement;
+    if (active && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) return;
+    const kind = state.ai.pending[0]?.kind;
+    const key = event.key.toLowerCase();
+    if (kind === 'permission') {
+      if (key === 'y') {
+        event.preventDefault();
+        decide('allow');
+      } else if (key === 'n') {
+        event.preventDefault();
+        decide('deny');
+      }
+    } else if (kind === 'plan') {
+      if (key === 'y') {
+        event.preventDefault();
+        decide('approve');
+      } else if (key === 'n') {
+        event.preventDefault();
+        decide('reject');
+      }
+    }
+  });
 
   moveModeIndicator(false);
   window.notch.ai.onChange(setAiState);

@@ -105,11 +105,43 @@ function formatText(text) {
   parts.forEach((part, index) => {
     if (index % 2 === 1) {
       // Dentro de ```: la primera línea puede ser el lenguaje (```js)
+      const langMatch = /^([\w+-]+)\n/.exec(part);
+      const lang = langMatch ? langMatch[1].toUpperCase() : 'CODE';
+      const codeText = part.replace(/^[\w+-]*\n/, '').replace(/\n$/, '');
+
+      const wrap = document.createElement('div');
+      wrap.className = 'msg-code-block';
+
+      const head = document.createElement('div');
+      head.className = 'msg-code-head';
+      const langEl = document.createElement('span');
+      langEl.className = 'msg-code-lang';
+      langEl.textContent = lang;
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'msg-code-copy';
+      copyBtn.textContent = 'Copiar';
+      copyBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        navigator.clipboard?.writeText?.(codeText).then(
+          () => {
+            copyBtn.textContent = 'Copiado';
+            clearTimeout(copyBtn._codeTimer);
+            copyBtn._codeTimer = setTimeout(() => {
+              copyBtn.textContent = 'Copiar';
+            }, 1300);
+          },
+          () => {}
+        );
+      });
+      head.append(langEl, copyBtn);
+
       const pre = document.createElement('pre');
       const code = document.createElement('code');
-      code.textContent = part.replace(/^[\w+-]*\n/, '').replace(/\n$/, '');
+      code.textContent = codeText;
       pre.append(code);
-      fragment.append(pre);
+      wrap.append(head, pre);
+      fragment.append(wrap);
       return;
     }
     const lines = part.split('\n');

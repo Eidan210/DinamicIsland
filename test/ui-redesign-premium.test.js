@@ -66,3 +66,70 @@ test('UI redesign light-theme tokens, Smart OCR light parity, and non-overflowin
   assert.match(quickCss, /textarea\.voice-transcript[\s\S]*?padding:\s*10px\s+14px/);
   assert.match(quickCss, /:root\[data-theme="light"\]\s+#ai-ocr-pane[\s\S]*?background-color:\s*transparent\s*!important/);
 });
+
+test('Coucou-inspired obsidian tokens, Split-Stage sessions & fenced chat code blocks', () => {
+  const shellCss = stripCssComments(read('renderer/redesign-shell.css'));
+  const sectionsCss = stripCssComments(read('renderer/redesign-sections.css'));
+
+  assert.match(shellCss, /--glass:\s*#070709;/);
+  assert.match(shellCss, /--surface-1:\s*#131418;/);
+  assert.match(shellCss, /--code-well-bg:\s*#090a0d;/);
+  assert.match(sectionsCss, /\.panel\s+\.session-stage\s*\{/);
+  assert.match(sectionsCss, /\.panel\s+\.sessions\[data-count="1"\]\s+\.session\s*\{/);
+  assert.match(sectionsCss, /\.panel\s+\.msg-code-block\s*\{/);
+});
+
+test('ai-logic extractDiff & applyEvent capture bounded live diffs and reset on UserPromptSubmit', () => {
+  const aiLogic = require('../main/ai-logic');
+  const session = aiLogic.createSession({ session_id: 's-diff', cwd: 'C:\\Repo' }, 'claude');
+  assert.equal(session.diff, null);
+
+  aiLogic.applyEvent(session, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Edit',
+    tool_input: {
+      file_path: 'C:\\Repo\\renderer\\redesign-shell.css',
+      old_string: '  --glass: #0e1015;\n  --stroke: rgba(255,255,255,0.12);',
+      new_string: '  --glass: #070709;\n  --surface-1: #131418;\n  --stroke: rgba(255,255,255,0.075);',
+    },
+  });
+
+  assert.ok(session.diff);
+  assert.equal(session.diff.file, 'redesign-shell.css');
+  assert.equal(session.diff.path, 'renderer/redesign-shell.css');
+  assert.equal(session.diff.ext, 'CSS');
+  assert.equal(session.diff.removed, 2);
+  assert.equal(session.diff.added, 3);
+  assert.ok(session.diff.lines.some((line) => line.kind === 'del' && line.text.includes('#0e1015')));
+  assert.ok(session.diff.lines.some((line) => line.kind === 'add' && line.text.includes('#070709')));
+
+  const multi = aiLogic.extractDiff(
+    'MultiEdit',
+    {
+      file_path: 'C:\\Repo\\main\\app.js',
+      edits: [
+        { old_string: 'const a = 1;', new_string: 'const a = 2;' },
+        { old_string: 'const b = 3;', new_string: 'const b = 4;\nconst c = 5;' },
+      ],
+    },
+    'C:\\Repo'
+  );
+  assert.equal(multi.file, 'app.js');
+  assert.equal(multi.ext, 'JS');
+  assert.equal(multi.removed, 2);
+  assert.equal(multi.added, 3);
+
+  const manyLines = Array.from({ length: 30 }, (_, i) => `const x${i} = '${'k'.repeat(150)}';`).join('\n');
+  const writeDiff = aiLogic.extractDiff(
+    'Write',
+    { file_path: 'C:\\Repo\\docs\\new.ts', content: manyLines },
+    'C:\\Repo'
+  );
+  assert.equal(writeDiff.ext, 'TS');
+  assert.equal(writeDiff.added, 30);
+  assert.ok(writeDiff.lines.length <= 14);
+  assert.ok(writeDiff.lines.every((line) => line.text.length <= 110));
+
+  aiLogic.applyEvent(session, { hook_event_name: 'UserPromptSubmit', prompt: 'Nuevo turno' });
+  assert.equal(session.diff, null);
+});

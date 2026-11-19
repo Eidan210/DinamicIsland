@@ -3,26 +3,26 @@
    ============================================================================= */
 
 :root {
-  --bg-main: #0e1015;
-  --bg-sidebar: #13161e;
-  --bg-card: #171a21;
-  --bg-card-hover: #1f232c;
-  --nav-active: #222630;
-  --btn-fill: rgba(255, 255, 255, 0.1);
-  --btn-fill-hover: rgba(255, 255, 255, 0.16);
-  --border: rgba(255, 255, 255, 0.10);
+  --bg-main: #090a0d;
+  --bg-sidebar: #060709;
+  --bg-card: #131418;
+  --bg-card-hover: #1a1c22;
+  --nav-active: #1d1f25;
+  --btn-fill: rgba(255, 255, 255, 0.085);
+  --btn-fill-hover: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.075);
   --border-focus: #60a5fa;
   --text-primary: #f6f7fb;
-  --text-secondary: #b3b8c7;
-  --text-muted: #9da2b6;
+  --text-secondary: #aeb3c2;
+  --text-muted: #989eb0;
   --accent: #b7e8d0;
   --accent-hover: #c8f0dd;
   --clawd-orange: #f59e0b; /* el logo de Clawd conserva su naranja; el acento de los controles es el verde de la isla */
   --danger: #ff7b7b;
   --danger-hover: #ff5c5c;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 }
 
 @font-face {
@@ -747,7 +747,7 @@ body {
 .range-slider { width: 100%; max-width: none; }
 .field-hint { font-size: 10.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .form-actions-box, .info-card, .about-card, .server-status-card, .claude-setup-box { max-width: none; box-shadow: none; }
-.btn-primary, .btn-secondary, .btn-danger { font-family: inherit; border-radius: 9px; }
+.btn-primary, .btn-secondary, .btn-danger { font-family: inherit; border-radius: 999px; }
 button:disabled { opacity: .5; cursor: default; }
 .appearance-card { border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 22px; background: var(--bg-card); }
 .appearance-screen {
@@ -959,7 +959,7 @@ button:disabled { opacity: .5; cursor: default; }
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--bg-sidebar);
+  background: var(--bg-card);
 }
 
 .casa-pages-head {
