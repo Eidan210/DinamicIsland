@@ -1,1 +1,237 @@
-/* Milestone 3 — Quick Surfaces redesign layer */
+/* =============================================================================
+   Milestone 3 — Quick Surfaces & Compact Status Redesign
+   Surfaces: Ask Notch, Traductor, Smart OCR, Dictado (#voice-banner), #computer-status
+   Cascade position: loaded last in index.html (after redesign-sections.css).
+   Rules: finite/stepped motion only, no blur filters, >=10px text floor.
+   ============================================================================= */
+
+/* ---------- 1. Typography Floor (>=10px) across Quick Surfaces ---------- */
+#ai-input-view :is(
+  select#ai-quick-provider,
+  .quick-provider,
+  #ai-input-close-btn,
+  .quick-cancel,
+  #ai-quick-prompts button,
+  .quick-prompts button,
+  .ai-attach-btn,
+  .ai-attach-text,
+  .ai-calc-badge,
+  .ai-calc-hint,
+  #ai-translate-count,
+  .ai-translate-count,
+  #ai-translate-meta,
+  .ai-translate-meta,
+  .ai-translate-tab-hint,
+  .ai-translate-detected,
+  .ai-translate-copy,
+  #ai-ocr-status,
+  .ai-ocr-status,
+  .ai-ocr-btn
+),
+#voice-banner :is(
+  #voice-shortcut-hint,
+  .voice-shortcut-hint,
+  .voice-state-label,
+  .voice-timer,
+  .voice-btn
+) {
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+/* Keep voice error hint & meta strictly bounded within #voice-banner */
+#voice-banner .voice-banner-left,
+#voice-banner #voice-meta {
+  min-width: 0;
+  overflow: hidden;
+}
+
+#voice-banner #voice-shortcut-hint,
+#voice-banner .voice-shortcut-hint {
+  font-size: 10px;
+  line-height: 13px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 2. Quick Surfaces Light & Dark Shell Polish ---------- */
+#island[data-shape="ai-input"],
+#island[data-shape="voice"] {
+  border-radius: 24px;
+}
+
+:root[data-theme="light"] #island[data-shape="ai-input"],
+:root[data-theme="light"] #island[data-shape="ai-input"]:has(.ai-input-view[data-mode="ocr"]),
+:root[data-theme="light"] #island[data-shape="ai-input"]:has(.ai-input-view[data-mode="translate"]),
+:root[data-theme="light"] #island[data-shape="voice"] {
+  background-color: var(--glass) !important;
+  color: var(--text) !important;
+  box-shadow:
+    0 14px 26px var(--panel-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 0 0 1px var(--stroke) !important;
+}
+
+:root[data-theme="light"] #ai-input-view,
+:root[data-theme="light"] #voice-banner {
+  color-scheme: light;
+  --ink: 0, 0, 0;
+  color: var(--text);
+}
+
+/* Focus rings across Quick Surfaces */
+#ai-input-view :is(button, select, input, textarea):focus-visible,
+#voice-banner :is(button, input, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Framed wrapper inputs use their parent card border ring instead of an inner box outline */
+#ai-input-view :is(#ai-quick-input, #ai-translate-source, #ai-translate-target, #ai-ocr-ask-input):focus-visible {
+  outline: none;
+}
+
+#ai-input-view :is(.ai-input-row, .ai-translate-col, .ai-ocr-bar):focus-within {
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+/* ---------- 3. Ask Notch (#ai-ask-pane & #ai-input-head) ---------- */
+#ai-input-view .quick-provider,
+#ai-input-view .quick-cancel,
+#ai-input-view .ai-attach-btn {
+  border-radius: var(--r-control);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text);
+}
+
+#ai-input-view :is(.quick-provider, .quick-cancel, .ai-attach-btn):hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+#ai-input-view .quick-prompts button {
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+}
+
+#ai-input-view .quick-prompts button:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+#ai-input-view #ai-calc-card {
+  border-radius: var(--r-nested);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--stroke));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-1));
+}
+
+#ai-input-view .ai-input-response-wrap {
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+}
+
+/* ---------- 4. Traductor (#ai-translate-pane) ---------- */
+#ai-translate-pane .ai-translate-card,
+#ai-translate-pane .ai-translate-col {
+  border-radius: var(--r-nested);
+}
+
+:root[data-theme="light"] #ai-translate-pane :is(.ai-translate-source-wrap, .ai-translate-target-wrap, #ai-translate-source, #ai-translate-target) {
+  background: var(--surface-1);
+  color: var(--text-strong);
+  border-color: var(--stroke);
+}
+
+:root[data-theme="light"] #ai-translate-pane :is(#ai-translate-count, #ai-translate-meta, .ai-translate-tab-hint) {
+  color: var(--text-dim);
+}
+
+/* ---------- 5. Smart OCR (#ai-ocr-pane) ---------- */
+#ai-ocr-pane .ai-ocr-bar {
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+}
+
+#ai-ocr-pane .ai-ocr-bar:focus-within {
+  border-color: var(--focus-ring);
+}
+
+#ai-ocr-pane .ai-ocr-body {
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+}
+
+/* Full Light-Theme parity for Smart OCR (surfaceLum > 0.5, bodyContrast >= 4.5, statusContrast >= 3.0) */
+:root[data-theme="light"] #ai-ocr-pane {
+  background-color: var(--glass) !important;
+  color: var(--text-strong) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-bar {
+  background-color: var(--surface-1) !important;
+  border-color: var(--stroke) !important;
+  color: var(--text-strong) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane #ai-ocr-ask-input {
+  color: var(--text-strong) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane #ai-ocr-ask-input::placeholder {
+  color: var(--text-dim) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-eyes i,
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-eyes span {
+  background: var(--text-strong) !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane :is(.ai-ocr-action-btn, .ai-ocr-icon-btn, .ai-ocr-btn) {
+  background-color: var(--surface-2) !important;
+  border: 1px solid var(--stroke) !important;
+  color: var(--text-strong) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane :is(.ai-ocr-action-btn, .ai-ocr-icon-btn, .ai-ocr-btn):hover:not(:disabled) {
+  background-color: var(--surface-3) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-body,
+:root[data-theme="light"] #ai-ocr-pane #ai-ocr-text {
+  background-color: #ffffff !important;
+  color: #111318 !important;
+  border-color: var(--stroke) !important;
+}
+
+:root[data-theme="light"] #ai-ocr-pane #ai-ocr-status,
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-status {
+  color: #4b505e !important;
+}
+
+/* ---------- 6. Dictado (#voice-banner) & #computer-status ---------- */
+#voice-banner textarea.voice-transcript {
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text-strong);
+}
+
+:root[data-theme="light"] #voice-banner :is(.voice-title, .voice-timer, #voice-transcript) {
+  color: var(--text-strong);
+}
+
+:root[data-theme="light"] #voice-banner :is(#voice-shortcut-hint, .voice-shortcut-hint, .voice-sub) {
+  color: var(--text-dim);
+}

@@ -45,7 +45,7 @@
   --text-strong: #f6f7fb;
   --text: #e4e6ef;
   --text-dim: #b3b8c7;
-  --text-faint: #979cb0;
+  --text-faint: #9da2b6;
 
   /* Dark strokes & borders */
   --stroke: rgba(255, 255, 255, 0.12);
@@ -58,7 +58,7 @@
   --on-accent: #081a0f;
   --info: #60a5fa;
   --warning: #fbbf24;
-  --danger: #ff6b6b;
+  --danger: #ff7b7b;
   --focus-ring: #60a5fa;
 
   --ai-color: #c3b2ff;
@@ -131,13 +131,32 @@
   --ctrl-cut: #f3f4f8;
 }
 
+/* Preserve dark tokens on always-dark compact island shapes & bubbles in light theme */
+:root[data-theme="light"] .island:not([data-shape="expanded"], [data-shape="ai-input"], [data-shape="voice"], [data-shape="game-prompt"]) > :is(.face, .status, .activity, .volume, .banner, .gaming-invitation, .alert, .charging-alert, .key-alert, .drop, .decision, .call-card),
+:root[data-theme="light"] .bubbles {
+  color-scheme: dark;
+  --ink: 255, 255, 255;
+  --text-strong: #f6f7fb;
+  --text: #e4e6ef;
+  --text-dim: #b3b8c7;
+  --text-faint: #9da2b6;
+  --accent: #4ade80;
+  --accent-soft: rgba(74, 222, 128, 0.14);
+  --on-accent: #081a0f;
+  --info: #60a5fa;
+  --warning: #fbbf24;
+  --danger: #ff7b7b;
+  --focus-ring: #60a5fa;
+  --claude-color: #e99560;
+}
+
 /* ---------- 3. Glass, Floating & Contrast Modes ---------- */
 :root:not([data-theme="light"])[data-island-glass="true"],
 :root:not([data-theme="light"])[data-island-style="floating"] {
   --surface-1: rgba(255, 255, 255, 0.06);
   --surface-1-hover: rgba(255, 255, 255, 0.10);
   --surface-2: rgba(255, 255, 255, 0.11);
-  --surface-3: rgba(255, 255, 255, 0.16);
+  --surface-3: rgba(255, 255, 255, 0.13);
   --tab-track: rgba(0, 0, 0, 0.28);
   --tab-thumb: rgba(255, 255, 255, 0.18);
 }
@@ -174,7 +193,9 @@
 }
 
 /* ---------- 4. Unified Interactive States & Focus Rings ---------- */
-.panel :is(button, [role="tab"], input, select, textarea):focus-visible {
+.panel :is(button, [role="tab"], input, select, textarea):focus-visible,
+.island[data-shape="expanded"] .call-card button:focus-visible,
+.island[data-shape="expanded"] .decision :is(button, input):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -339,7 +360,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  background: var(--danger);
+  background: #c81e1e;
   color: #ffffff;
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -372,7 +393,8 @@
 
 /* ---------- 7. Tabbar, Collapse, Customize & Editbar ---------- */
 /* Width 780px allows all 8 tabs with >=11.5px text & zero dense compression */
-.panel .tabbar,
+:root .panel .tabbar,
+:root[data-theme="light"] .panel .tabbar,
 :root[data-tabbar-transparent="true"] .panel .tabbar {
   width: max-content;
   max-width: calc(100% - 72px);
@@ -383,6 +405,7 @@
   border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--tab-track);
+  background-image: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   overflow: visible;
 }
@@ -795,7 +818,7 @@
 /* 8c. #outputs */
 .panel .popover.outputs {
   width: 316px;
-  max-height: 228px;
+  max-height: min(216px, calc(100% - 144px));
   padding: 12px;
 }
 
@@ -962,7 +985,8 @@
   font-size: 10.5px;
 }
 
-.panel .layouts-footer button {
+:root .panel .layouts-footer button,
+:root .panel .layouts-footer button.workspace-primary {
   min-height: 30px;
   padding: 5px 14px;
   border-radius: var(--r-control);
@@ -970,6 +994,16 @@
   color: var(--on-accent);
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+
+:root .panel .layouts-footer button.workspace-primary:hover:not(:disabled) {
+  filter: none;
+  background: color-mix(in srgb, var(--accent) 88%, var(--text-strong));
+}
+
+:root .panel .layouts-footer button.workspace-primary:disabled {
+  background: var(--surface-3);
+  color: var(--text-faint);
 }
 
 .panel .workspace-icon {
@@ -982,13 +1016,13 @@
   color: var(--text-strong);
 }
 
-/* 8e. #decision (expanded overlay clears 64px topbar & supports light/dark) */
+/* 8e. #decision (expanded overlay clears 64px topbar & 58px tabbar & supports light/dark) */
 .island[data-shape="expanded"][data-decision="true"] .decision {
   color-scheme: inherit;
   inset: 72px auto auto 50%;
   width: 580px;
-  height: 244px;
-  max-height: calc(100% - 88px);
+  height: min(244px, calc(100% - 140px));
+  max-height: calc(100% - 140px);
   margin-left: -290px;
   padding: 16px 18px;
   gap: 10px;
@@ -1070,8 +1104,9 @@
 }
 
 .island[data-shape="expanded"][data-decision="true"] .decision-btn.is-deny:not(:disabled):hover {
-  background: color-mix(in srgb, var(--danger) 20%, var(--surface-2));
-  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface-2));
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent);
 }
 
 /* 8f. #call-card (expanded card clears 64px topbar & supports light/dark) */
@@ -1152,7 +1187,11 @@
 :root[data-reduce-motion="true"] *::before,
 :root[data-reduce-motion="true"] *::after,
 :root[data-animations="off"] *,
-.stage[data-light-suspended="true"] * {
+:root[data-animations="off"] *::before,
+:root[data-animations="off"] *::after,
+.stage[data-light-suspended="true"] *,
+.stage[data-light-suspended="true"] *::before,
+.stage[data-light-suspended="true"] *::after {
   animation: none !important;
   transition-duration: 1ms !important;
   transition-delay: 0s !important;
