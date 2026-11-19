@@ -53,6 +53,8 @@
   .focus-status,
   #pomo-label,
   .ring-label,
+  #pomo-count,
+  .pomo-count,
   #pomo-plan,
   .pomo-plan,
   .focus-goal span,
@@ -62,6 +64,8 @@
   #link-editor label,
   #link-editor button,
   #link-editor span,
+  #link-delete,
+  .agenda-todo-eyebrow,
   #agenda-date-weekday,
   .agenda-date-weekday,
   #agenda-sync-status,
@@ -69,8 +73,12 @@
   #agenda-center-counts,
   .agenda-center-counts,
   .agenda-event-tag,
+  .agenda-item-time,
   .agenda-mode-btn,
+  .agenda-cal-period,
+  .agenda-cal-weekdays,
   .agenda-weekday,
+  .agenda-time-scale,
   .agenda-time-strip span,
   .agenda-drawer label,
   .agenda-ical-hint,
@@ -914,33 +922,99 @@
   color: var(--text-strong);
 }
 
-/* ---------- 4. Focus (#view-focus) ---------- */
+/* ---------- 4. Focus (#view-focus) — Coucou Obsidian Stage & Colored-Outline Pills ---------- */
 .panel .focus {
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 350px minmax(0, 1fr);
   gap: 14px;
+  padding: 0;
 }
 
 .panel .focus .pomodoro {
-  padding: 14px 16px;
-  gap: 8px;
-  border-radius: var(--r-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 15px 17px;
+  gap: 10px;
+  border-radius: 18px;
   border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  background:
+    radial-gradient(290px 150px at 50% 116%, color-mix(in srgb, var(--pomo-color, var(--accent)) 18%, transparent), transparent 72%),
+    var(--surface-1);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
   overflow-x: hidden;
 }
 
+:root[data-theme="light"] .panel .focus .pomodoro {
+  background:
+    radial-gradient(290px 150px at 50% 116%, color-mix(in srgb, var(--pomo-color, var(--accent)) 10%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+.panel .focus .focus-card-head h2 {
+  font-size: 15px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+}
+
+.panel .focus .focus-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--pomo-color, var(--accent)) 14%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--pomo-color, var(--accent)) 36%, var(--stroke));
+  color: var(--text-strong);
+  font-size: 10.5px;
+  font-weight: 620;
+}
+
+.panel .focus .focus-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pomo-color, var(--accent));
+}
+
 .panel .focus .pomo-core {
-  gap: 12px;
+  flex: 1 0 112px;
+  min-height: 112px;
+  gap: 14px;
 }
 
 .panel .focus .ring-wrap {
-  width: 104px;
-  height: 104px;
+  width: 112px;
+  height: 112px;
   flex: none;
+  border-radius: 50%;
+  background: var(--code-well-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--code-well-stroke),
+    0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+:root[data-theme="light"] .panel .focus .ring-wrap {
+  box-shadow:
+    inset 0 0 0 1px var(--code-well-stroke),
+    0 6px 14px rgba(17, 19, 24, 0.08);
+}
+
+.panel .focus .ring-time {
+  color: var(--text-strong);
+  font-size: 27px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+
+.panel .focus .ring-label {
+  color: var(--text-dim);
+  font-size: 10.5px;
 }
 
 .panel .focus .pomo-side {
-  gap: 7px 8px;
+  gap: 8px 10px;
 }
 
 .panel .focus .pomo-side .section-title {
@@ -950,140 +1024,517 @@
   color: var(--text-dim);
 }
 
-.panel .focus .stepper-value {
-  min-width: 42px;
+.panel .focus .stepper {
+  padding: 2px 3px;
+  gap: 4px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
 }
 
-.panel #pomo-toggle {
-  background: var(--ctrl-main-bg);
-  color: var(--ctrl-main-fg);
+.panel .focus .step-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.panel .focus .step-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  transform: scale(1.06);
+}
+
+.panel .focus .stepper-value {
+  min-width: 46px;
+  color: var(--text-strong);
+}
+
+.panel .focus .pomo-actions {
+  gap: 8px;
+}
+
+.panel .focus .pomo-actions #pomo-toggle:not(.is-running),
+:root[data-theme="light"] .panel .focus .pomo-actions #pomo-toggle:not(.is-running) {
+  height: 35px;
   border: 0;
   border-radius: var(--r-pill);
-  font-weight: 650;
-}
-
-.panel #pomo-toggle:hover:not(:disabled) {
   background: var(--ctrl-main-bg);
-  opacity: 0.9;
+  color: var(--ctrl-main-fg);
+  font-size: 12.5px;
+  font-weight: 650;
+  box-shadow: none;
 }
 
-.panel #pomo-toggle.is-running {
-  background: var(--accent-soft);
-  color: var(--accent);
-  opacity: 1;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
+.panel .focus .pomo-actions #pomo-toggle:not(.is-running):hover:not(:disabled),
+:root[data-theme="light"] .panel .focus .pomo-actions #pomo-toggle:not(.is-running):hover:not(:disabled) {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.panel .focus .pomo-actions #pomo-toggle.is-running,
+:root[data-theme="light"] .panel .focus .pomo-actions #pomo-toggle.is-running {
+  height: 35px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--pomo-color, var(--accent)) 16%, var(--surface-2));
+  color: var(--text-strong);
+  border: 1px solid color-mix(in srgb, var(--pomo-color, var(--accent)) 44%, var(--stroke));
+  font-size: 12.5px;
+  font-weight: 640;
+  box-shadow: none;
+}
+
+.panel .focus .pomo-actions #pomo-toggle.is-running:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pomo-color, var(--accent)) 22%, var(--surface-2));
+  transform: translateY(-1px);
+}
+
+.panel .focus .pomo-actions #pomo-reset {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border: 1px solid var(--stroke);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.panel .focus .pomo-actions #pomo-reset:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-strong);
+  transform: rotate(-18deg) scale(1.04);
+}
+
+.panel .focus .pomo-count {
+  color: var(--text-dim);
 }
 
 .panel .focus .focus-presets {
-  background: var(--surface-2);
+  background: var(--code-well-bg);
   padding: 3px;
   border-radius: var(--r-pill);
-  border: 1px solid var(--workspace-stroke);
+  border: 1px solid var(--code-well-stroke);
   gap: 3px;
 }
 
 .panel .focus .focus-presets button {
-  height: 26px;
+  height: 27px;
   border: 0;
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-dim);
   font-size: 11px;
-  font-weight: 550;
+  font-weight: 560;
+}
+
+.panel .focus .focus-presets button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--hover-overlay);
+  color: var(--text-strong);
 }
 
 .panel .focus .focus-presets button[aria-pressed="true"] {
-  background: var(--surface-1);
+  background: var(--surface-2);
   color: var(--text-strong);
+  font-weight: 620;
   box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.14),
-    inset 0 0 0 1px var(--page-line);
+    inset 0 0 0 1px color-mix(in srgb, var(--pomo-color, var(--accent)) 38%, var(--stroke)),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme="light"] .panel .focus .focus-presets button[aria-pressed="true"] {
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pomo-color, var(--accent)) 40%, var(--stroke)),
+    0 1px 4px rgba(17, 19, 24, 0.08);
+}
+
+.panel .focus .focus-session-plan {
+  gap: 5px;
+}
+
+.panel .focus .focus-timeline {
+  height: 6px;
+  gap: 5px;
+}
+
+.panel .focus .focus-plan-phase {
+  border-radius: var(--r-pill);
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+}
+
+.panel .focus .focus-goal {
+  padding: 9px 11px;
+  margin-top: 2px;
+  border-top: 0;
+  border-radius: 12px;
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
+}
+
+.panel .focus .focus-goal strong {
+  color: var(--text-strong);
+  font-size: 11px;
+}
+
+.panel .focus .focus-goal-track {
+  height: 6px;
+  margin-top: 6px;
+  background: var(--surface-2);
 }
 
 .panel .focus .links {
-  padding: 14px 16px;
-  gap: 10px;
+  padding: 15px 17px;
+  gap: 11px;
   border-radius: 18px;
   border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  background:
+    radial-gradient(280px 140px at 80% 116%, color-mix(in srgb, var(--links-color) 12%, transparent), transparent 72%),
+    var(--surface-1);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+}
+
+:root[data-theme="light"] .panel .focus .links {
+  background:
+    radial-gradient(280px 140px at 80% 116%, color-mix(in srgb, var(--links-color) 7%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+.panel .focus .links-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+}
+
+.panel .focus #links-total:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.panel .focus #link-add {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+}
+
+.panel .focus #link-add:hover:not(:disabled) {
+  opacity: 0.9;
+  transform: scale(1.06);
 }
 
 .panel .links .workspace-search {
+  height: 34px;
   min-height: 34px;
   padding: 0 12px;
   border-radius: var(--r-pill);
-  border: 1px solid var(--stroke);
-  background: var(--surface-2);
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .focus .links-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 50px;
-  gap: 9px;
+  grid-auto-rows: 58px;
+  gap: 10px;
+  padding: 2px 2px 4px;
 }
 
-.panel .link-card {
-  padding: 8px 12px;
+.panel .focus .link-tile {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+}
+
+.panel .focus .link-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  gap: 10px;
   border-radius: 14px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--link-color, var(--links-color)) 28%, var(--stroke));
+  background:
+    radial-gradient(120px 64px at 0% 50%, color-mix(in srgb, var(--link-color, var(--links-color)) 13%, transparent), transparent 72%),
+    var(--surface-2);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.04);
   transition:
-    background-color calc(150ms * var(--motion-scale, 1)) ease,
-    border-color calc(150ms * var(--motion-scale, 1)) ease,
-    transform calc(140ms * var(--motion-scale, 1)) var(--ease-out, ease);
+    background-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    border-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    transform calc(210ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
 }
 
-.panel .link-card:hover {
-  background: var(--surface-3);
-  border-color: color-mix(in srgb, var(--links-color) 35%, var(--stroke));
-  transform: translateY(-1px);
+.panel .focus .link-btn:hover {
+  background-color: var(--surface-3);
+  border-color: color-mix(in srgb, var(--link-color, var(--links-color)) 54%, var(--stroke));
+  transform: translateY(-2px) scale(1.01);
 }
 
-.panel .link-name {
+.panel .focus .link-btn:active {
+  transform: scale(0.97);
+}
+
+.panel .focus .link-tile:hover .link-btn,
+.panel .focus .link-tile:focus-within .link-btn {
+  padding-right: 32px;
+}
+
+:root[data-theme="light"] .panel .focus .link-btn {
+  border-color: color-mix(in srgb, var(--link-color, var(--links-color)) 26%, var(--stroke));
+  background:
+    radial-gradient(120px 64px at 0% 50%, color-mix(in srgb, var(--link-color, var(--links-color)) 7%, transparent), transparent 72%),
+    var(--surface-1-hover);
+  box-shadow: 0 2px 6px rgba(17, 19, 24, 0.05);
+}
+
+:root[data-theme="light"] .panel .focus .link-btn:hover {
+  background-color: #ffffff;
+  border-color: color-mix(in srgb, var(--link-color, var(--links-color)) 48%, var(--stroke));
+  box-shadow: 0 6px 14px rgba(17, 19, 24, 0.09);
+}
+
+.panel .focus .link-circle {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  font-size: 13px;
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--link-color, #000) 24%, transparent);
+}
+
+.panel .focus .link-logo {
+  width: 16px;
+  height: 16px;
+}
+
+.panel .focus .link-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+}
+
+.panel .focus .link-name {
+  width: 100%;
   color: var(--text-strong);
-  font-size: 12px;
-  font-weight: 560;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.panel .link-host {
+.panel .focus .link-host {
+  width: 100%;
   color: var(--text-dim);
   font-size: 10.5px;
+  line-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel .focus .link-edit {
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--popover-bg);
+  border: 1px solid var(--stroke);
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.panel .focus .link-edit:hover {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
 }
 
 .panel #link-editor {
-  padding: 14px;
-  border-radius: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
   border: 1px solid var(--stroke);
   background: var(--popover-bg);
   box-shadow: 0 14px 30px var(--panel-shadow);
 }
 
-/* ---------- 5. Agenda (#view-agenda) ---------- */
+.panel #link-editor input {
+  border-radius: 10px;
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+}
+
+.panel #link-save {
+  border-radius: var(--r-pill);
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  border: 0;
+  padding: 0 14px;
+  height: 30px;
+  font-weight: 620;
+}
+
+.panel #link-cancel {
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  color: var(--text-strong);
+  padding: 0 12px;
+  height: 30px;
+}
+
+.panel #link-delete {
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--danger) 36%, var(--stroke));
+  padding: 0 10px;
+  height: 28px;
+}
+
+/* ---------- 5. Agenda (#view-agenda) — Coucou Command Board & Progress ---------- */
 .panel .agenda-board {
   position: relative;
-  grid-template-columns: 162px minmax(0, 1fr) 224px;
+  grid-template-columns: 176px minmax(0, 1fr) 246px;
   gap: 12px;
 }
 
 .panel .agenda-left {
   position: static;
-  padding: 12px 13px;
-  justify-content: space-between;
-  gap: 8px;
+  padding: 13px 14px;
+  justify-content: flex-start;
+  gap: 12px;
   border-radius: 18px;
   border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  background:
+    radial-gradient(200px 120px at 50% 116%, color-mix(in srgb, var(--info) 16%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+.panel .agenda-left[data-all-done="true"] {
+  background:
+    radial-gradient(200px 110px at 50% 116%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+:root[data-theme="light"] .panel .agenda-left {
+  background:
+    radial-gradient(200px 110px at 50% 116%, color-mix(in srgb, var(--info) 9%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+:root[data-theme="light"] .panel .agenda-left[data-all-done="true"] {
+  background:
+    radial-gradient(200px 110px at 50% 116%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+.panel .agenda-todo-stat {
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.panel .agenda-todo-eyebrow {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.panel .agenda-todo-ratio {
+  font-size: 27px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .agenda-progress-track {
+  width: 100%;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: var(--r-pill);
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+  overflow: hidden;
+}
+
+.panel .agenda-progress-track > i {
+  display: block;
+  height: 100%;
+  width: calc(var(--agenda-progress, 0) * 100%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--info), var(--accent));
+  transition: width calc(320ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
+}
+
+.panel .agenda-cal-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--stroke);
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.panel .agenda-cal-icon-btn:hover {
+  background: var(--surface-3);
+  transform: scale(1.06);
 }
 
 .panel .agenda-date-card {
-  padding: 10px 12px;
-  border-radius: var(--r-nested);
-  border: 1px solid var(--workspace-stroke);
-  background: var(--surface-2);
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
+  gap: 3px;
+}
+
+.panel .agenda-date-label {
+  font-size: 15px;
+  font-weight: 660;
+  line-height: 19px;
+  color: var(--text-strong);
+}
+
+.panel .agenda-todo-actions {
+  gap: 7px;
 }
 
 .panel .agenda-action-btn {
+  height: 31px;
   border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 620;
+}
+
+.panel .agenda-action-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 .panel .agenda-action-btn.is-primary {
@@ -1098,47 +1549,283 @@
   color: var(--text-strong);
 }
 
+.panel .agenda-action-btn.is-secondary:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
 .panel .agenda-center {
-  padding: 12px 14px;
+  padding: 11px 13px;
   gap: 8px;
   border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
 
-.panel .agenda-right {
-  padding: 12px 14px;
+.panel .agenda-center-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-strong);
+}
+
+.panel .agenda-center-counts {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+  color: var(--text-dim);
+  font-weight: 560;
+}
+
+.panel .agenda-list {
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.panel .agenda-item,
+.panel .agenda-event-row,
+.panel .agenda-task-row {
+  min-height: 36px;
+  padding: 6px 10px;
   gap: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-2);
+  transition:
+    background-color calc(150ms * var(--motion-scale, 1)) ease,
+    border-color calc(150ms * var(--motion-scale, 1)) ease,
+    transform calc(190ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
+}
+
+.panel .agenda-item:hover {
+  background: var(--surface-3);
+  transform: translateX(2px);
+}
+
+.panel .agenda-item.is-event.is-ical {
+  background: color-mix(in srgb, var(--info) 9%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--info) 28%, var(--stroke));
+}
+
+.panel .agenda-item.is-event.is-schedule {
+  background: color-mix(in srgb, var(--ai-color) 9%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--ai-color) 28%, var(--stroke));
+}
+
+.panel .agenda-event-tag {
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.panel .agenda-item.is-task.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--stroke));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+}
+
+.panel .agenda-item.is-task.is-urgent {
+  border-color: color-mix(in srgb, var(--danger) 44%, var(--stroke));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface-2));
+}
+
+:root[data-theme="light"] .panel .agenda-item {
+  background: var(--surface-1-hover);
+  border-color: var(--stroke);
+}
+
+:root[data-theme="light"] .panel .agenda-item:hover {
+  background: var(--surface-2);
+}
+
+.panel .agenda-task-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform calc(190ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
+}
+
+.panel .agenda-task-check:hover {
+  transform: scale(1.12);
+}
+
+.panel .agenda-item-title {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--text-strong);
+}
+
+.panel .agenda-item-time {
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.panel .agenda-right {
+  padding: 12px 13px;
+  gap: 7px;
+  justify-content: space-between;
   border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
 
 .panel .agenda-cal-top {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.panel .agenda-cal-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+}
+
+.panel .agenda-mode-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+.panel .agenda-mode-btn.is-active {
+  background: var(--surface-2);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+
+:root[data-theme="light"] .panel .agenda-mode-btn.is-active {
+  background: #ffffff;
+}
+
+.panel .agenda-cal-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 6px;
 }
 
+.panel .agenda-nav-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--workspace-stroke);
+  color: var(--text-dim);
+}
+
+.panel .agenda-nav-btn:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+  transform: scale(1.06);
+}
+
+.panel .agenda-cal-period {
+  max-width: none;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 15px;
+}
+
+.panel .agenda-cal-weekdays {
+  color: var(--text-dim);
+  line-height: 14px;
+}
+
+.panel .agenda-cal-grid {
+  gap: 2px;
+}
+
 .panel .agenda-cal-grid[data-mode="month"] .agenda-day-cell {
-  height: 24px;
-  font-size: 10.5px;
+  height: 27px;
+  font-size: 11px;
   border-radius: 8px;
 }
 
+.panel .agenda-cal-grid[data-mode="month"]:has(> :nth-child(36)) .agenda-day-cell {
+  height: 24px;
+  border-radius: 7px;
+}
+
+.panel .agenda-cal-grid[data-mode="week"] .agenda-day-cell {
+  height: 52px;
+  border-radius: 12px;
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+  font-size: 12.5px;
+}
+
+.panel .agenda-day-cell:hover {
+  background: var(--surface-2);
+  transform: scale(1.06);
+}
+
+.panel .agenda-day-cell.is-today {
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--accent) 62%, transparent);
+}
+
+.panel .agenda-day-cell.is-selected {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.panel .agenda-day-cell.is-selected.is-today {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
 .panel .agenda-time-strip {
-  margin-top: 4px;
-  padding-top: 6px;
+  margin-top: 2px;
+  padding-top: 4px;
+  gap: 2px;
   border-top: 1px solid var(--workspace-stroke);
+}
+
+.panel .agenda-time-scale {
+  color: var(--text-dim);
+  line-height: 12px;
+}
+
+.panel .agenda-time-track {
+  height: 9px;
+  border-radius: var(--r-pill);
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+}
+
+.panel .agenda-time-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--info) 14%, transparent), color-mix(in srgb, var(--info) 36%, transparent));
+}
+
+.panel .agenda-time-marker-dot {
+  background: var(--ctrl-main-bg);
+  box-shadow: 0 0 0 2px var(--info);
 }
 
 /* Floating drawer sized snugly to its form content instead of full-column void */
 .panel .agenda-drawer {
-  inset: 12px auto auto 12px;
+  inset: 10px auto auto 10px;
   width: 344px;
   height: auto;
-  max-height: calc(100% - 24px);
-  padding: 16px 18px;
-  gap: 12px;
-  border-radius: var(--r-card);
+  max-height: calc(100% - 20px);
+  padding: 14px 16px;
+  gap: 10px;
+  border-radius: 18px;
   border: 1px solid var(--stroke);
   background: var(--popover-bg);
   box-shadow: 0 16px 34px var(--panel-shadow);
@@ -1147,20 +1834,68 @@
 
 .panel .agenda-drawer :is(.agenda-task-form, .agenda-ical-form) {
   height: auto;
-  gap: 10px;
+  gap: 9px;
+}
+
+.panel .agenda-drawer-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.panel .agenda-drawer-close:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.panel .agenda-input,
+.panel .agenda-time-input {
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
+  font-size: 11.5px;
+}
+
+.panel .agenda-urgent-toggle {
+  height: 31px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.panel .agenda-btn-save,
+.panel .agenda-btn-secondary,
+.panel .agenda-btn-danger {
+  height: 29px;
+  padding: 0 13px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.panel .agenda-btn-save {
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+}
+
+.panel .agenda-btn-secondary {
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  color: var(--text-strong);
+}
+
+.panel .agenda-btn-danger {
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--danger) 36%, var(--stroke));
+  color: var(--danger);
 }
 
 .panel .agenda-drawer-actions {
-  margin-top: 4px;
-}
-
-.panel .agenda-item,
-.panel .agenda-event-row,
-.panel .agenda-task-row {
-  padding: 8px 10px;
-  border-radius: var(--r-control);
-  border: 1px solid var(--workspace-stroke);
-  background: var(--surface-2);
+  margin-top: 2px;
 }
 
 .panel .agenda-day {

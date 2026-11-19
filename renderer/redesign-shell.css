@@ -33,6 +33,10 @@
   --active-overlay: rgba(var(--ink), 0.11);
   --disabled-opacity: 0.42;
 
+  /* Coucou-inspired tactile spring curves (finite transitions only) */
+  --ease-coucou: cubic-bezier(0.3, 1.2, 0.4, 1);
+  --ease-coucou-close: cubic-bezier(0.45, 0, 0.2, 1);
+
   /* Dark surface hierarchy — Obsidian Hardware-Notch */
   --glass: #070709;
   --surface-1: #131418;
@@ -242,15 +246,15 @@
   outline: none;
 }
 
-.panel :is(.bell, .panel-collapse, .home-customize, .panel-clawd, .editbar-btn, .text-btn, .workspace-primary, .workspace-secondary, .workspace-icon, .workspace-add, .output, .catalog-size, .layout-option, .airpods-modes button, .airpods-actions button, .airpods-close, .decision-btn, .choice, .live-activity) {
+.panel :is(.bell, .panel-collapse, .home-customize, .panel-clawd, .tab, .editbar-btn, .text-btn, .workspace-primary, .workspace-secondary, .workspace-icon, .workspace-add, .output, .catalog-size, .layout-option, .airpods-modes button, .airpods-actions button, .airpods-close, .decision-btn, .choice, .live-activity, #pomo-toggle, .step-btn, .focus-presets button, .link-btn, .agenda-action-btn, .agenda-mode-btn, .agenda-nav-btn, .agenda-day-cell) {
   transition:
-    background-color calc(160ms * var(--motion-scale, 1)) ease,
-    border-color calc(160ms * var(--motion-scale, 1)) ease,
-    color calc(160ms * var(--motion-scale, 1)) ease,
-    transform calc(120ms * var(--motion-scale, 1)) var(--ease-out, ease);
+    background-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    border-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    transform calc(210ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
 }
 
-.panel :is(.bell, .panel-collapse, .home-customize, .editbar-btn, .text-btn, .workspace-secondary, .workspace-icon, .workspace-add, .airpods-actions button, .airpods-close, .decision-btn, .choice):active:not(:disabled) {
+.panel :is(.bell, .panel-collapse, .home-customize, .tab, .editbar-btn, .text-btn, .workspace-secondary, .workspace-icon, .workspace-add, .airpods-actions button, .airpods-close, .decision-btn, .choice, #pomo-toggle, .step-btn, .agenda-action-btn, .agenda-mode-btn, .agenda-nav-btn):active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -316,6 +320,11 @@
 .panel .panel-clawd:hover {
   background: var(--surface-2);
   border-color: color-mix(in srgb, var(--page-tone) 32%, var(--stroke));
+  transform: scale(1.04);
+}
+
+.panel .panel-clawd:active:not(:disabled) {
+  transform: scale(1.06, 0.90);
 }
 
 .panel .topbar-copy {

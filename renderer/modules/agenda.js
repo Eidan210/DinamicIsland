@@ -16,6 +16,7 @@ import { $, setText, capitalize } from './utils.js';
 import { state } from './state.js';
 import { onClockTick } from './clock.js';
 import { setTasks as syncNoteTasks } from './tasks.js';
+import { reactClawd } from './clawd.js';
 
 let selectedDateStr = formatLocalDate(new Date());
 let calendarCursor = new Date();
@@ -144,6 +145,10 @@ function renderLeftBlock() {
   const totalCount = dayTasks.length;
 
   setText(ratioEl, `${doneCount}/${totalCount}`);
+  const progress = totalCount > 0 ? doneCount / totalCount : 0;
+  $('agenda-progress-fill')?.style?.setProperty('--agenda-progress', String(progress));
+  const leftEl = $('agenda-left');
+  if (leftEl) leftEl.dataset.allDone = String(totalCount > 0 && doneCount === totalCount);
 
   const { eyebrow, label } = formatDateHeader(selectedDateStr);
   setText(weekdayEl, eyebrow);
@@ -281,7 +286,9 @@ function renderCenterList() {
       checkBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         try {
+          const completing = !task.completed;
           await window.notch.tasks.toggle(task.id);
+          if (completing && typeof reactClawd === 'function') reactClawd('taskDone');
         } catch (err) {
           console.warn('[agenda] Error alternando tarea:', err);
         }

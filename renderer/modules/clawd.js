@@ -87,6 +87,7 @@ const WORK_GAZES = {
   thinking: ['up', 'up', 'left', 'up', 'right', 'screen', 'up', 'up'],
   testing: ['screen', 'check', 'screen', 'check', 'screen', 'keys', 'screen', 'check'],
 };
+const COUCOU_SPRING = 'cubic-bezier(0.3, 1.2, 0.4, 1)';
 // Los ojos según lo que hace (si no hay una expresión temporal)
 const EYES = { working: 'open', waiting: 'open', dancing: 'happy', sleeping: 'closed', tired: 'tired', focused: 'open', idle: 'open', resting: 'happy' };
 EYES.calling = 'open';
@@ -140,6 +141,7 @@ const eyeGroups = clawdEl.querySelectorAll('.clawd-eyes');
 let mood = ''; // expresión temporal: 'happy' | 'angry' | 'dizzy'
 let moodUntil = 0;
 let moodTimer = null;
+let blushTimer = null;
 let errorUntil = 0;
 let chargeUntil = 0;
 let wasCharging = null;
@@ -208,6 +210,9 @@ function animateClawd(element, keyframes, options) {
 
 function cancelGestures() {
   for (const effect of [...gestures]) effect.cancel();
+  clearTimeout(blushTimer);
+  blushTimer = null;
+  clawdEl.classList.remove('is-loving', 'is-blushing');
 }
 
 // -----------------------------------------------------------------------------
@@ -426,6 +431,10 @@ function detectEvents() {
       if (session.status === 'done') {
         setMood('happy', DONE_MS);
         jump();
+        sparkle();
+        blushFor(DONE_MS);
+      } else if (session.status === 'waiting') {
+        approvalBounce();
       } else if (session.status === 'error') {
         errorUntil = Date.now() + ERROR_MS; // ¡se lo toma personal!
         setMood('angry', ERROR_MS);
@@ -443,6 +452,7 @@ function detectEvents() {
     lastCelebration = state.celebrateUntil;
     setMood('happy', state.celebrateUntil - Date.now());
     jump(2);
+    loveEmote();
   }
 
   // Enchufas el cargador: contento, con un rayo a un lado (al arrancar no cuenta)
@@ -748,15 +758,106 @@ export function wakeClawd() {
   });
 }
 
+/** Rubor rosado estilo Coucou durante unos instantes. */
+function blushFor(ms = ACK_MS) {
+  clearTimeout(blushTimer);
+  blushTimer = null;
+  if (!isVisible()) return;
+  clawdEl.classList.add('is-blushing');
+  if (isMotionReduced()) {
+    clawdEl.classList.remove('is-blushing');
+    return;
+  }
+  blushTimer = setTimeout(() => {
+    blushTimer = null;
+    clawdEl.classList.remove('is-blushing');
+  }, ms);
+}
+
+/** Aplastamiento y rebote elástico estilo Coucou (funciona en Clawd y Gatito). */
+function squash() {
+  animateClawd(
+    allEl,
+    [
+      { transform: 'translateY(0) scale(1, 1)' },
+      { transform: 'translateY(0.8px) scale(1.16, 0.80)', offset: 0.24 },
+      { transform: 'translateY(-1px) scale(0.94, 1.10)', offset: 0.62 },
+      { transform: 'translateY(0) scale(1, 1)' },
+    ],
+    { duration: 360, easing: COUCOU_SPRING }
+  );
+}
+
+/** Saltito ansioso de aprobación cuando la IA o Focus esperan confirmación. */
+function approvalBounce() {
+  animateClawd(
+    allEl,
+    [
+      { transform: 'translateY(0) scale(1, 1)' },
+      { transform: 'translateY(-2.5px) scale(0.95, 1.08)', offset: 0.35 },
+      { transform: 'translateY(0.5px) scale(1.08, 0.90)', offset: 0.72 },
+      { transform: 'translateY(0) scale(1, 1)' },
+    ],
+    { duration: 380, easing: COUCOU_SPRING }
+  );
+}
+
+/** Emoción cariñosa estilo Coucou: rubor, squash y corazones flotantes. */
+function loveEmote() {
+  squash();
+  const hearts = clawdEl.querySelector?.('.clawd-hearts');
+  const effect = hearts && animateClawd(
+    hearts,
+    [
+      { opacity: 0, transform: 'translateY(1px) scale(0.7)' },
+      { opacity: 1, transform: 'translateY(-2px) scale(1.06)', offset: 0.32 },
+      { opacity: 1, transform: 'translateY(-4px) scale(1)', offset: 0.72 },
+      { opacity: 0, transform: 'translateY(-6px) scale(0.85)' },
+    ],
+    { duration: 920, easing: 'ease-out' }
+  );
+  if (!effect) {
+    clawdEl.classList.remove('is-loving');
+    return;
+  }
+  clawdEl.classList.add('is-loving');
+  const stop = () => clawdEl.classList.remove('is-loving');
+  effect.finished.then(stop, stop);
+}
+
+/** Pose orgullosa estilo Coucou: inclinación juguetona + rubor + destellos. */
+function proudEmote() {
+  blushFor(WAKE_HAPPY_MS);
+  animateClawd(
+    allEl,
+    [
+      { transform: 'translateY(0) rotate(0deg) scale(1, 1)' },
+      { transform: 'translateY(-1.5px) rotate(-9deg) scale(1.06, 0.96)', offset: 0.35 },
+      { transform: 'translateY(-0.5px) rotate(4deg) scale(0.98, 1.04)', offset: 0.72 },
+      { transform: 'translateY(0) rotate(0deg) scale(1, 1)' },
+    ],
+    { duration: 620, easing: COUCOU_SPRING }
+  );
+  sparkle();
+}
+
 /** Al abrir el panel viene contigo y saluda desde su rincón. */
 export function popClawd() {
   if (!isClawdOn()) return;
   syncMount();
   setMood('happy', WAKE_HAPPY_MS);
   updateClawd();
-  animateClawd(panelStage || allEl, [{ transform: 'translateY(5px) scale(.8)', opacity: .2 }, { transform: 'translateY(-2px) scale(1.05)', opacity: 1, offset: .65 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], {
-    duration: 650, delay: 140, easing: SPRING_POP,
-  });
+  animateClawd(
+    panelStage || allEl,
+    [
+      { transform: 'translateY(6px) scale(.84, .78)', opacity: .2 },
+      { transform: 'translateY(-2.5px) scale(.94, 1.10)', opacity: 1, offset: .52 },
+      { transform: 'translateY(.5px) scale(1.09, .90)', opacity: 1, offset: .78 },
+      { transform: 'translateY(0) scale(1, 1)', opacity: 1 },
+    ],
+    { duration: 580, delay: 110, easing: COUCOU_SPRING }
+  );
+  blushFor(WAKE_HAPPY_MS);
   wave(2);
 }
 
@@ -822,7 +923,18 @@ function sparkle() {
   effect.finished.then(stop, stop);
 }
 
-const REACTIONS = { home: () => wave(1), music: shimmy, ai: () => nod(2), focus: () => nod(1), agenda: () => nod(1), clipboard: peek, note: () => nod(1), hover: () => { setMood('happy', ACK_MS); updateClawd(); jump(); } };
+const REACTIONS = {
+  home: () => wave(1),
+  music: shimmy,
+  ai: () => nod(2),
+  focus: () => approvalBounce(),
+  agenda: () => { squash(); nod(1); },
+  clipboard: peek,
+  note: () => nod(1),
+  hover: () => { setMood('happy', ACK_MS); updateClawd(); loveEmote(); },
+  focusStart: () => { setMood('happy', ACK_MS); updateClawd(); approvalBounce(); },
+  taskDone: () => { setMood('happy', DONE_MS); updateClawd(); squash(); sparkle(); blushFor(DONE_MS); },
+};
 let lastReaction = 0;
 
 /** Un gesto corto por algo que pasa en el panel (cambias de página, acercas el ratón). Solo si está tranquilo. */
@@ -838,7 +950,9 @@ export function reactClawd(kind) {
     return;
   }
   const now = Date.now();
-  if (!REACTIONS[kind] || !isVisible() || !['idle', 'browsing'].includes(clawdEl.dataset.mode) || gestures.size || now - lastReaction < 700) return;
+  const allowMode = ['idle', 'browsing'].includes(clawdEl.dataset.mode) || ((kind === 'taskDone' || kind === 'focusStart') && clawdEl.dataset.mode === 'focused');
+  const cooldown = kind === 'taskDone' ? 350 : 700;
+  if (!REACTIONS[kind] || !isVisible() || !allowMode || gestures.size || now - lastReaction < cooldown) return;
   lastReaction = now;
   REACTIONS[kind]();
 }
@@ -863,12 +977,14 @@ function interact() {
   } else if (clawdEl.dataset.mode === 'browsing') {
     sectionOffset++;
     setMood('happy', ACK_MS);
+    squash();
     wave(1);
   } else if (clawdEl.dataset.mode === 'gaming') {
     cycleGamingScene();
   } else if (clawdEl.dataset.mode === 'focused') {
     nextFocusScene();
     setMood('happy', ACK_MS);
+    squash();
     wave(1);
   } else if (clawdEl.dataset.mode === 'working') {
     setMood('happy', ACK_MS);
@@ -876,6 +992,7 @@ function interact() {
   } else if (clawdEl.dataset.mode === 'resting') {
     nextRestScene();
     setMood('happy', ACK_MS);
+    squash();
   } else if (clawdEl.dataset.mode === 'dancing') {
     if (clawdEl.dataset.musicScene) advanceMusicScene();
     else if (now < previewDanceUntil) previewDance = String(Number(previewDance) % DANCE_NAMES.length + 1);
@@ -883,13 +1000,15 @@ function interact() {
     setMood('happy', WAKE_HAPPY_MS);
     if (!clawdEl.dataset.musicScene) jump();
   } else {
-    const action = interaction++ % 7;
+    const action = interaction++ % 9;
     setMood('happy', action === 1 || action === 3 ? 6000 : WAKE_HAPPY_MS);
     if (action === 0) wave();
     else if (action === 2) stretch();
     else if (action === 4) { flip(); sparkle(); }
     else if (action === 5) shimmy();
     else if (action === 6) spin();
+    else if (action === 7) loveEmote();
+    else if (action === 8) proudEmote();
     else {
       previewDance = action === 1 ? '5' : '6';
       previewDanceUntil = now + 6000;

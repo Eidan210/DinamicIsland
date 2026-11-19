@@ -14,6 +14,7 @@ import { getActivities, onShapeChange, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
 import { testLight } from './light.js';
 import { addLocalNotice } from './notices.js';
+import { reactClawd } from './clawd.js';
 export const POMODORO_LABELS = { idle: 'Listo', running: 'Enfocado', paused: 'En pausa', finished: '¡Hecho!' };
 const POMODORO_BUTTON = { idle: 'Iniciar', running: 'Pausar', paused: 'Seguir', finished: 'Otra vez' };
 const STEP_MINUTES = 5;
@@ -277,8 +278,16 @@ function celebrate() {
 
 /** Empieza o pausa (si ya terminó, empieza otro). */
 export function togglePomodoro() {
-  if (state.pomodoro.status === 'running') window.notch.pomodoro.pause();
-  else window.notch.pomodoro.start();
+  if (state.pomodoro.status === 'running') {
+    window.notch.pomodoro.pause();
+  } else {
+    window.notch.pomodoro.start();
+    if (typeof reactClawd === 'function') reactClawd('focusStart');
+    animate(pomoRingWrap, [{ scale: '1' }, { scale: '1.045' }, { scale: '1' }], {
+      duration: 320,
+      easing: 'cubic-bezier(0.3, 1.2, 0.4, 1)',
+    });
+  }
 }
 
 /** Botones − / +: de 5 en 5 minutos (entre 5 y 180). */
@@ -306,7 +315,12 @@ export function initPomodoro() {
   pomoMinus.addEventListener('click', () => changeMinutes(-1));
   pomoPlus.addEventListener('click', () => changeMinutes(1));
   document.querySelectorAll('[data-focus-minutes]').forEach(button => button.addEventListener('click', () => {
-    if (!button.disabled) window.notch.pomodoro.setMinutes(Number(button.dataset.focusMinutes));
+    if (button.disabled) return;
+    window.notch.pomodoro.setMinutes(Number(button.dataset.focusMinutes));
+    animate(pomoRingWrap, [{ scale: '0.97' }, { scale: '1.02' }, { scale: '1' }], {
+      duration: 280,
+      easing: 'cubic-bezier(0.3, 1.2, 0.4, 1)',
+    });
   }));
   const renderGoal = stats => {
     if (!stats || !Number.isFinite(stats.todayMinutes) || !Number.isFinite(stats.dailyTargetMinutes)) return;

@@ -133,3 +133,34 @@ test('ai-logic extractDiff & applyEvent capture bounded live diffs and reset on 
   aiLogic.applyEvent(session, { hook_event_name: 'UserPromptSubmit', prompt: 'Nuevo turno' });
   assert.equal(session.diff, null);
 });
+
+test('Coucou spring curves, adapted Clawd/Kitten emotes, and upgraded Focus & Agenda', () => {
+  const shellCss = stripCssComments(read('renderer/redesign-shell.css'));
+  const sectionsCss = stripCssComments(read('renderer/redesign-sections.css'));
+  const companionCss = stripCssComments(read('renderer/companion.css'));
+  const kittenCss = stripCssComments(read('renderer/kitten.css'));
+  const html = read('renderer/index.html');
+  const clawdJs = read('renderer/modules/clawd.js');
+
+  assert.match(shellCss, /--ease-coucou:\s*cubic-bezier\(0\.3,\s*1\.2,\s*0\.4,\s*1\);/);
+  assert.match(shellCss, /--ease-coucou-close:\s*cubic-bezier\(0\.45,\s*0,\s*0\.2,\s*1\);/);
+
+  assert.match(html, /class="clawd-blush"/);
+  assert.match(html, /class="clawd-hearts"/);
+  assert.match(html, /class="section-calendar"/);
+  assert.match(html, /id="agenda-progress-fill"/);
+
+  assert.match(companionCss, /\[data-section="agenda"\]\s+\.section-calendar/);
+  assert.match(companionCss, /\.clawd-blush\s*\{/);
+  assert.match(companionCss, /\.clawd-hearts\s*\{/);
+  assert.match(kittenCss, /\.clawd\[data-mascot="kitten"\]\s+\.clawd-blush/);
+  assert.match(kittenCss, /\.clawd\[data-mascot="kitten"\]\s+\.clawd-hearts/);
+
+  for (const fn of ['squash', 'loveEmote', 'proudEmote', 'approvalBounce', 'taskDone', 'focusStart']) {
+    assert.match(clawdJs, new RegExp(`\\b${fn}\\b`), `clawd.js must define ${fn}`);
+  }
+
+  assert.match(sectionsCss, /\.panel\s+\.focus\s+\.link-btn\s*\{/);
+  assert.doesNotMatch(sectionsCss, /\.panel\s+\.link-card\b/);
+  assert.match(sectionsCss, /\.panel\s+\.agenda-progress-track\s*\{/);
+});

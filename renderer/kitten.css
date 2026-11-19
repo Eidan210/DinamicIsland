@@ -175,3 +175,10 @@
 }
 .clawd[data-mascot="kitten"][data-motion-active="false"] .kitten-art * { transition: none !important; }
 :root[data-reduce-motion="true"] .kitten-art * { transition: none !important; }
+
+/* Coucou-inspired playful reactions, blush & hearts alignment for Kitten */
+.clawd[data-mascot="kitten"] .clawd-blush { transform-origin: 9px 4px; scale: .84 1; translate: .8px -4px; }
+.clawd[data-mascot="kitten"] .clawd-hearts { translate: 0 -3px; }
+.clawd[data-mascot="kitten"][data-mode="waiting"] .kitten-head { rotate: 7deg; }
+.clawd[data-mascot="kitten"][data-mode="dancing"][data-f2="0"] .kitten-head { translate: 0 .35px; rotate: -3deg; }
+.clawd[data-mascot="kitten"][data-mode="dancing"][data-f2="1"] .kitten-head { translate: 0 -.25px; rotate: 3deg; }
