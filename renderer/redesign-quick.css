@@ -23,10 +23,15 @@
   .ai-translate-meta,
   .ai-translate-tab-hint,
   .ai-translate-detected,
+  .ai-lang-detected,
   .ai-translate-copy,
+  .ai-calc-copy,
+  .ai-calc-tip,
+  .ai-translate-copy-tip,
   #ai-ocr-status,
   .ai-ocr-status,
-  .ai-ocr-btn
+  .ai-ocr-btn,
+  .ai-ocr-copy-tip
 ),
 #voice-banner :is(
   #voice-shortcut-hint,
@@ -46,10 +51,14 @@
   overflow: hidden;
 }
 
+#voice-banner[data-state="error"] .voice-banner-left {
+  flex: 1 1 auto;
+}
+
 #voice-banner #voice-shortcut-hint,
 #voice-banner .voice-shortcut-hint {
-  font-size: 10px;
-  line-height: 13px;
+  font-size: 10.5px;
+  line-height: 14px;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -58,9 +67,31 @@
 }
 
 /* ---------- 2. Quick Surfaces Light & Dark Shell Polish ---------- */
-#island[data-shape="ai-input"],
+#island[data-shape="ai-input"] {
+  width: 644px;
+  border-radius: 26px;
+}
+
+#island[data-shape="ai-input"][data-ai-expanded="true"] {
+  height: 424px;
+}
+
+#island[data-shape="ai-input"] .ai-input-view {
+  padding: 16px 20px;
+  gap: 12px;
+}
+
 #island[data-shape="voice"] {
-  border-radius: 24px;
+  width: 544px;
+  height: 74px;
+  border-radius: 37px;
+}
+
+#island[data-shape="voice"][data-voice-state="done"],
+#island[data-shape="voice"]:has(.voice-banner[data-state="done"]) {
+  width: 580px;
+  height: var(--voice-card-h, 190px);
+  border-radius: 26px;
 }
 
 :root[data-theme="light"] #island[data-shape="ai-input"],
@@ -71,8 +102,14 @@
   color: var(--text) !important;
   box-shadow:
     0 14px 26px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
     inset 0 0 0 1px var(--stroke) !important;
+}
+
+:root[data-theme="light"] #island[data-shape="ai-input"]:has(.ai-input-view[data-mode="ocr"]) {
+  background-image:
+    radial-gradient(62% 48% at 24% 106%, rgba(56, 189, 248, 0.16), transparent 72%),
+    radial-gradient(60% 48% at 74% 108%, rgba(139, 92, 246, 0.16), transparent 72%) !important;
 }
 
 :root[data-theme="light"] #ai-input-view,
@@ -82,36 +119,131 @@
   color: var(--text);
 }
 
-/* Focus rings across Quick Surfaces */
+/* Unified focus rings across Quick Surfaces */
 #ai-input-view :is(button, select, input, textarea):focus-visible,
 #voice-banner :is(button, input, textarea):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* Framed wrapper inputs use their parent card border ring instead of an inner box outline */
+/* Framed wrapper inputs use parent card focus-within ring cleanly without inner double box */
 #ai-input-view :is(#ai-quick-input, #ai-translate-source, #ai-translate-target, #ai-ocr-ask-input):focus-visible {
   outline: none;
 }
 
-#ai-input-view :is(.ai-input-row, .ai-translate-col, .ai-ocr-bar):focus-within {
+#ai-input-view :is(.ai-quick-compose, .ai-input-row, .ai-translate-box, .ai-translate-col, .ai-ocr-bar):focus-within {
   border-color: var(--focus-ring) !important;
   box-shadow: 0 0 0 1px var(--focus-ring);
 }
 
 /* ---------- 3. Ask Notch (#ai-ask-pane & #ai-input-head) ---------- */
-#ai-input-view .quick-provider,
-#ai-input-view .quick-cancel,
-#ai-input-view .ai-attach-btn {
-  border-radius: var(--r-control);
+#ai-input-view .ai-input-head {
+  min-height: 32px;
+  gap: 6px;
+}
+
+#ai-input-view .ai-input-spacer {
+  display: block !important;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#ai-input-view .ai-quick-glyph {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+#ai-input-view .ai-input-app-chip {
+  flex: 0 1 170px;
+  min-width: 108px;
+  height: 30px;
+  border-radius: 9px;
+  max-width: 170px;
+}
+
+#ai-input-view .ai-input-attach-btn {
+  width: auto;
+  height: 30px;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 9px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   color: var(--text);
 }
 
-#ai-input-view :is(.quick-provider, .quick-cancel, .ai-attach-btn):hover:not(:disabled) {
+#ai-input-view .ai-attach-text {
+  display: inline !important;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+#ai-input-view .ai-mode-toggle,
+#ai-input-view .ai-input-close-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text);
+}
+
+#ai-input-view .ai-input-models {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 2px 6px 2px 4px;
+  margin-left: 0;
+  border-radius: 9px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+}
+
+#ai-input-view .quick-provider {
+  height: 24px;
+  max-width: 96px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-strong);
+  font-weight: 560;
+}
+
+#ai-input-view .ai-input-model-badge {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+#ai-input-view :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn):hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text-strong);
+}
+
+#ai-input-view .ai-screen-preview-wrap {
+  width: 64px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+#ai-input-view .ai-screen-preview-remove {
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--stroke);
+  font-size: 11px;
+}
+
+#ai-input-view .ai-quick-compose {
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
 }
 
 #ai-input-view .quick-prompts button {
@@ -128,25 +260,73 @@
 }
 
 #ai-input-view #ai-calc-card {
+  padding: 10px 14px;
   border-radius: var(--r-nested);
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--stroke));
+  border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, var(--surface-1));
 }
 
 #ai-input-view .ai-input-response-wrap {
-  border-radius: var(--r-nested);
+  margin-top: 0 !important;
+  padding: 12px 14px;
+  border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
 
 /* ---------- 4. Traductor (#ai-translate-pane) ---------- */
-#ai-translate-pane .ai-translate-card,
-#ai-translate-pane .ai-translate-col {
-  border-radius: var(--r-nested);
+#island[data-shape="ai-input"][data-ai-mode="translate"] {
+  width: 660px;
+  height: 296px;
+}
+
+#ai-translate-pane {
+  gap: 10px;
+}
+
+#ai-translate-pane .ai-lang-pill,
+#ai-translate-pane .ai-lang-swap {
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+
+#ai-translate-pane .ai-lang-detected {
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--quick-accent, var(--info)) 14%, transparent);
+}
+
+#ai-translate-pane .ai-translate-panes {
+  gap: 12px;
+}
+
+#ai-translate-pane .ai-translate-box {
+  padding: 12px 14px 34px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+}
+
+#ai-translate-pane .ai-translate-box.is-source {
+  background: var(--surface-1);
+}
+
+#ai-translate-pane .ai-translate-box.is-target {
+  background: color-mix(in srgb, var(--surface-1) 62%, var(--glass));
+}
+
+#ai-translate-pane .ai-translate-copy-tip {
+  right: calc(100% + 8px);
+  bottom: 50%;
+  transform: translateY(50%);
+}
+
+:root[data-theme="light"] #ai-translate-pane .ai-translate-box.is-target {
+  background: #f8f9fc;
 }
 
 :root[data-theme="light"] #ai-translate-pane :is(.ai-translate-source-wrap, .ai-translate-target-wrap, #ai-translate-source, #ai-translate-target) {
-  background: var(--surface-1);
   color: var(--text-strong);
   border-color: var(--stroke);
 }
@@ -156,25 +336,41 @@
 }
 
 /* ---------- 5. Smart OCR (#ai-ocr-pane) ---------- */
-#ai-ocr-pane .ai-ocr-bar {
-  border-radius: var(--r-nested);
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+#island[data-shape="ai-input"][data-ai-mode="ocr"] {
+  width: 560px;
+  height: 268px;
 }
 
-#ai-ocr-pane .ai-ocr-bar:focus-within {
-  border-color: var(--focus-ring);
+#ai-ocr-pane {
+  gap: 10px;
+  padding: 0;
+}
+
+#ai-ocr-pane .ai-ocr-bar {
+  height: 38px;
+  padding: 0 6px 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
 }
 
 #ai-ocr-pane .ai-ocr-body {
-  border-radius: var(--r-nested);
+  padding: 12px 15px;
+  border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
 }
 
-/* Full Light-Theme parity for Smart OCR (surfaceLum > 0.5, bodyContrast >= 4.5, statusContrast >= 3.0) */
+#ai-ocr-pane .ai-ocr-btn {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 9px;
+  font-weight: 560;
+}
+
+/* Full Light-Theme parity for Smart OCR (transparent pane over light --glass island; high text contrast) */
 :root[data-theme="light"] #ai-ocr-pane {
-  background-color: var(--glass) !important;
+  background-color: transparent !important;
   color: var(--text-strong) !important;
 }
 
@@ -221,17 +417,77 @@
 }
 
 /* ---------- 6. Dictado (#voice-banner) & #computer-status ---------- */
-#voice-banner textarea.voice-transcript {
-  border-radius: var(--r-nested);
+#voice-banner {
+  padding: 12px 18px;
+  gap: 12px;
+}
+
+#voice-banner[data-state="done"] {
+  padding: 16px 20px;
+  row-gap: 12px;
+}
+
+#voice-banner .voice-cancel {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+}
+
+#voice-banner:is([data-state="done"], [data-state="idle"]) .voice-cancel {
+  display: none;
+}
+
+#voice-banner .voice-cancel:hover {
+  background: color-mix(in srgb, var(--danger) 16%, var(--surface-2));
+  color: var(--danger);
+}
+
+/* Override companion.css:505 padding: 0 12px clobber so multi-line text has 10px vertical breathing room */
+#island[data-shape="voice"] .voice-banner[data-state="done"] textarea.voice-transcript {
+  padding: 10px 14px;
+  border-radius: 13px;
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   color: var(--text-strong);
+  line-height: 21px;
 }
 
-:root[data-theme="light"] #voice-banner :is(.voice-title, .voice-timer, #voice-transcript) {
+#voice-banner[data-state="done"] .voice-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 580;
+}
+
+#voice-banner[data-state="done"] #voice-btn-paste.is-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+#voice-banner[data-state="done"] .voice-btn[data-copied="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+:root[data-theme="light"] #voice-banner :is(.voice-title, .voice-timer, .voice-status-text, #voice-transcript) {
   color: var(--text-strong);
 }
 
 :root[data-theme="light"] #voice-banner :is(#voice-shortcut-hint, .voice-shortcut-hint, .voice-sub) {
   color: var(--text-dim);
+}
+
+:root[data-theme="light"] #voice-banner .voice-btn:not(.is-primary):not([data-copied="true"]) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+  border: 1px solid var(--stroke);
 }

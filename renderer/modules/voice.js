@@ -114,7 +114,7 @@ function syncTranscript(text) {
   if (state.voice) state.voice.transcript = currentTranscript;
   if (transcriptEl && transcriptEl.value !== currentTranscript) transcriptEl.value = currentTranscript;
   const rows = Math.min(CARD_MAX_ROWS, Math.max(2, currentTranscript.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 52)), 0)));
-  if (transcriptEl) transcriptEl.style.height = `${rows * CARD_ROW_PX}px`;
+  if (transcriptEl) transcriptEl.style.height = `${rows * CARD_ROW_PX + 22}px`;
   $('island')?.style.setProperty('--voice-card-h', `${CARD_BASE_PX + rows * CARD_ROW_PX}px`);
   for (const button of [pasteBtnEl, aiBtnEl, copyBtnEl]) if (button) button.disabled = !currentTranscript.trim();
 }
@@ -134,7 +134,7 @@ function syncDuration() {
 
 /** Inicializa los listeners y enlaces de la interfaz de voz. */
 // Altura de la tarjeta del resultado: cabecera + botones + filas de texto (hasta 6, luego hay scroll).
-const CARD_BASE_PX = 122;
+const CARD_BASE_PX = 148;
 const CARD_ROW_PX = 21;
 const CARD_MAX_ROWS = 6;
 
@@ -527,9 +527,11 @@ export async function copyTranscript() {
 
   if (copyBtnEl) {
     clearTimeout(copyResetTimer);
+    copyBtnEl.dataset.copied = 'true';
     const label = copyBtnEl.querySelector('span');
-    if (label) label.textContent = 'Copiado';
+    if (label) label.textContent = '¡Copiado!';
     copyResetTimer = setTimeout(() => {
+      delete copyBtnEl.dataset.copied;
       if (label) label.textContent = 'Copiar';
     }, 1500);
   }

@@ -227,16 +227,18 @@
 .island[data-shape="expanded"] {
   border-radius: var(--panel-radius);
   background-color: var(--glass);
+  background-image: radial-gradient(68% 42% at 50% 0%, color-mix(in srgb, var(--page-tone, var(--accent)) 7%, transparent), transparent 72%);
   box-shadow:
     0 14px 26px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
     inset 0 0 0 1px var(--stroke);
 }
 
 :root[data-theme="light"] .island[data-shape="expanded"] {
+  background-image: radial-gradient(68% 42% at 50% 0%, color-mix(in srgb, var(--page-tone, var(--accent)) 5.5%, transparent), transparent 72%);
   box-shadow:
     0 14px 26px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
     inset 0 0 0 1px var(--stroke);
 }
 
@@ -315,6 +317,7 @@
   height: 24px;
   padding: 0 9px;
   border-radius: 8px;
+  border: 1px solid var(--workspace-stroke);
   font-size: 10.5px;
 }
 
@@ -334,6 +337,7 @@
   border-radius: var(--r-nested);
   border: 1px solid var(--stroke);
   background: var(--surface-1);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
 }
 
 .panel .topbar-tools > .bell {
@@ -458,17 +462,21 @@
   width: var(--indicator-width, 0px);
   height: 32px;
   border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--page-tone) 13%, var(--surface-1));
+  background: color-mix(in srgb, var(--page-tone) 15%, var(--surface-1));
   border: 1px solid var(--page-line);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 4px rgba(0, 0, 0, 0.16);
   translate: var(--indicator-x, 0px) 0;
   transform-origin: left center;
 }
 
 :root[data-theme="light"] .panel .tabbar .tab-indicator,
 :root[data-theme="light"][data-tabbar-transparent="true"] .panel .tabbar .tab-indicator {
-  background: color-mix(in srgb, var(--page-tone) 10%, var(--surface-1));
-  box-shadow: 0 1px 4px rgba(17, 19, 24, 0.08);
+  background: color-mix(in srgb, var(--page-tone) 12%, var(--surface-1));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 4px rgba(17, 19, 24, 0.09);
 }
 
 .panel .tabbar .tab-indicator::after {

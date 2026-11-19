@@ -197,10 +197,10 @@ function syncAskContainerHeight() {
   const optsEl = quickViewEl?.querySelector('.quick-options');
   if (!quickViewEl || !headEl?.offsetHeight || !composeWrap?.offsetHeight) return;
 
-  const baseMin = currentCalcResult ? 244 : (isWorking ? 204 : 188);
-  const previewH = screenPreviewWrapEl && !screenPreviewWrapEl.hidden ? (screenPreviewWrapEl.offsetHeight || 38) + 8 : 0;
-  const calcH = calcCardEl && !calcCardEl.hidden ? (calcCardEl.offsetHeight || 46) + 8 : 0;
-  const optsH = optsEl ? (optsEl.offsetHeight || 28) + 8 : 36;
+  const baseMin = currentCalcResult ? 252 : (isWorking ? 208 : 196);
+  const previewH = screenPreviewWrapEl && !screenPreviewWrapEl.hidden ? (screenPreviewWrapEl.offsetHeight || 44) + 10 : 0;
+  const calcH = calcCardEl && !calcCardEl.hidden ? (calcCardEl.offsetHeight || 46) + 10 : 0;
+  const optsH = optsEl ? (optsEl.offsetHeight || 28) + 10 : 38;
   const statusH = statusEl && !statusEl.hidden ? (statusEl.offsetHeight || 28) + 12 : 0;
 
   // Padding vertical de .ai-input-view (32px) + gap entre bloques (12px) + margen inferior respirable (14px)

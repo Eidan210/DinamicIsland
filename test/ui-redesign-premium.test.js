@@ -56,7 +56,13 @@ test('UI redesign light-theme tokens, Smart OCR light parity, and non-overflowin
 
   assert.match(shellCss, /:root\[data-theme="light"\][\s\S]*?--ink:\s*0,\s*0,\s*0/);
   assert.match(shellCss, /:root\[data-theme="light"\]\s+\.bubbles[\s\S]*?--ink:\s*255,\s*255,\s*255/);
-  assert.match(sectionsCss, /\.panel\s+\.home\s+\.widget-remove[\s\S]*?top:\s*5px[\s\S]*?left:\s*5px/);
-  assert.match(sectionsCss, /\.panel\s+\.home\s+\.widget-resize[\s\S]*?right:\s*5px[\s\S]*?bottom:\s*5px/);
-  assert.match(quickCss, /:root\[data-theme="light"\]\s+#ai-ocr-pane[\s\S]*?background-color:\s*var\(--glass\)\s*!important/);
+  assert.match(sectionsCss, /\.panel\s+\.home\[data-editing="true"\]\s+\.widgets[\s\S]*?padding:\s*8px/);
+  assert.match(sectionsCss, /\.panel\s+\.home\s+\.widget-remove[\s\S]*?top:\s*-7px[\s\S]*?left:\s*-7px/);
+  assert.match(sectionsCss, /\.panel\s+\.home\s+\.widget-resize[\s\S]*?right:\s*-7px[\s\S]*?bottom:\s*-7px/);
+  assert.match(quickCss, /#island\[data-shape="ai-input"\][\s\S]*?width:\s*644px/);
+  assert.match(quickCss, /#island\[data-shape="ai-input"\]\[data-ai-mode="translate"\][\s\S]*?width:\s*660px/);
+  assert.match(quickCss, /#island\[data-shape="ai-input"\]\[data-ai-mode="ocr"\][\s\S]*?width:\s*560px/);
+  assert.match(quickCss, /#island\[data-shape="voice"\][\s\S]*?width:\s*544px/);
+  assert.match(quickCss, /textarea\.voice-transcript[\s\S]*?padding:\s*10px\s+14px/);
+  assert.match(quickCss, /:root\[data-theme="light"\]\s+#ai-ocr-pane[\s\S]*?background-color:\s*transparent\s*!important/);
 });
