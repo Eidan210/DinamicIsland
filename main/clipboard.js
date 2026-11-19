@@ -150,6 +150,11 @@ function copyClip(id) {
   return true;
 }
 
+function readClip(id) {
+  const item = history.get(String(id));
+  return item ? { id: item.id, text: item.text } : null;
+}
+
 /** Fijar (true) o soltar (false). Devuelve { ok, error? }. */
 function pinClip(id, pinned) {
   const result = history.setPinned(String(id), pinned === true);
@@ -182,6 +187,7 @@ function onSettingsChanged(previous) {
 module.exports = {
   getClipboardState,
   copyClip,
+  readClip,
   pinClip,
   removeClip,
   clearClips,

@@ -199,16 +199,24 @@ internal static class FullscreenModule
         uint dwEventThread,
         uint dwmsEventTime)
     {
+        if (OcrModule.IsCapturing || IsOcrOverlayWindow(hwnd)) return;
         // Al cambiar de ventana, verificamos si la ventana activa está en pantalla completa
         CheckFullscreenState(null);
         ActiveAppModule.OnForegroundChanged(hwnd);
     }
 
+    public static void RefreshState() => CheckFullscreenState(null);
+
     private static void CheckFullscreenState(bool? hintEntering)
     {
         try
         {
+            if (OcrModule.IsCapturing) return;
+            var currentFg = GetForegroundWindow();
+            if (currentFg != IntPtr.Zero && IsOcrOverlayWindow(currentFg)) return;
+
             bool fullscreen = false;
+            bool quietTime = false;
 
             // 1. Verificar notificación del sistema (QUNS)
             if (SHQueryUserNotificationState(out var state) == 0)
@@ -218,6 +226,11 @@ internal static class FullscreenModule
                     or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE)
                 {
                     fullscreen = true;
+                }
+                if (state is QUERY_USER_NOTIFICATION_STATE.QUNS_QUIET_TIME
+                    or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE)
+                {
+                    quietTime = true;
                 }
             }
 
@@ -266,11 +279,21 @@ internal static class FullscreenModule
                     Program.Send(new { type = "fullscreen", active = fullscreen });
                 }
             }
+
+            NotificationsModule.OnSystemStateChanged(fullscreen, quietTime);
         }
         catch
         {
             // Fallo silencioso y defensivo
         }
+    }
+
+    private static bool IsOcrOverlayWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return false;
+        var className = new StringBuilder(64);
+        return GetClassName(hwnd, className, className.Capacity) > 0 &&
+               className.ToString() == "NotchOcrOverlayClass";
     }
 
     private static bool IsDesktopOrShellWindow(IntPtr hwnd)
@@ -279,7 +302,7 @@ internal static class FullscreenModule
         if (GetClassName(hwnd, className, className.Capacity) > 0)
         {
             var name = className.ToString();
-            return name is "Progman" or "WorkerW" or "Shell_TrayWnd" or WindowClassName;
+            return name is "Progman" or "WorkerW" or "Shell_TrayWnd" or WindowClassName or "NotchOcrOverlayClass";
         }
         return false;
     }

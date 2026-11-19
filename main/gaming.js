@@ -1,0 +1,371 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+
+const BUSY = new Set(['starting', 'active', 'restoring']);
+const PROFILE = Object.freeze({ menu: 1, cpuProfile: 3, name: 'Alto FPS CPU + Anti-Picos', pCoreMHz: 3500, eCoreMHz: 2700, gpuTargetW: 50 });
+const num = (value, max = 100000) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
+const clean = (value, length = 160) => typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').slice(0, length) : '';
+const gameName = value => clean(value, 80).trim().replace(/\.exe$/i, '').toLowerCase();
+
+function probeGameProcess(name, options = {}) {
+  return new Promise(resolve => {
+    let output = '', finished = false;
+    const child = (options.spawn || spawn)(options.powershell || 'powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', options.bridgePath,
+      '-Mode', 'Detect', '-GameName', name,
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const finish = result => { if (finished) return; finished = true; clearTimeout(timeout); resolve(result); };
+    const timeout = setTimeout(() => { child.kill(); finish([]); }, 6000);
+    timeout.unref?.();
+    child.stdout?.setEncoding?.('utf8');
+    child.stdout?.on('data', data => { if (output.length < 65536) output += data; });
+    child.on('error', () => finish([]));
+    child.on('exit', code => {
+      try { finish(code === 0 ? JSON.parse(output.replace(/^\uFEFF/, '')).games || [] : []); }
+      catch { finish([]); }
+    });
+  });
+}
+
+function inspectSource(batPath, io = fs) {
+  try {
+    if (path.extname(batPath).toLowerCase() !== '.bat') throw new Error('Elige MODO_BESTIA_PRO.bat.');
+    const sourcePath = path.join(path.dirname(batPath), 'MODO_BESTIA_PRO.ps1');
+    if (!io.statSync(batPath).isFile() || io.statSync(sourcePath).size > 1024 * 1024) throw new Error('No se encontró el script de MODO BESTIA.');
+    const source = io.readFileSync(sourcePath, 'utf8');
+    const required = ['Start-GameSession', 'Restore-GameSession', 'Invoke-GameMonitor', 'Get-GpuTelemetry', 'Read-Config'];
+    if (!required.every(name => source.includes(`function ${name} `)) || !/InvocationName\s+-ne\s+'\.'/.test(source)) {
+      throw new Error('Esta versión del script no permite la integración de Gaming.');
+    }
+    const version = source.match(/\$script:Version\s*=\s*'([^']+)'/)?.[1];
+    if (version !== '11.3') throw new Error('Gaming admite MODO BESTIA PRO 11.3. Selecciona tu script original.');
+    let configuredGames = 0;
+    let gameNames = [];
+    let configStamp = 0;
+    try {
+      const cfg = JSON.parse(io.readFileSync(path.join(path.dirname(batPath), 'games_config.json'), 'utf8').replace(/^\uFEFF/, ''));
+      gameNames = [...new Set([...(Array.isArray(cfg.esports) ? cfg.esports : []), ...(Array.isArray(cfg.aaa) ? cfg.aaa : [])]
+        .filter(name => typeof name === 'string' && name.length <= 80).map(gameName))];
+      configuredGames = gameNames.length;
+      configStamp = io.statSync(path.join(path.dirname(batPath), 'games_config.json')).mtimeMs;
+    } catch { /* The original script supplies its own default list. */ }
+    return {
+      available: true, version, sourcePath, batPath, configuredGames, gameNames, configStamp,
+      hash: crypto.createHash('sha256').update(source).digest('hex').toUpperCase(),
+      recoveryNeeded: io.existsSync(path.join(path.dirname(batPath), 'state', 'session.json')),
+    };
+  } catch (error) {
+    return { available: false, batPath, configuredGames: 0, recoveryNeeded: false, error: clean(error.message || 'No se encontró MODO_BESTIA_PRO.bat.') };
+  }
+}
+
+function normalizeTelemetry(value) {
+  if (!value || typeof value !== 'object') return null;
+  const g = value.gpu;
+  return {
+    at: Date.now(), acOnline: typeof value.acOnline === 'boolean' ? value.acOnline : null,
+    gpu: g && typeof g === 'object' ? {
+      name: clean(g.Name, 90), utilization: num(g.Util, 100), temperature: num(g.Temp, 150),
+      power: num(g.Power, 2000), powerLimit: num(g.PowerLimit, 2000), clockMHz: num(g.ClockGr, 10000),
+      vramUsedMB: num(g.VramUsed, 1000000), vramTotalMB: num(g.VramTotal, 1000000), reasons: num(g.Reasons, Number.MAX_SAFE_INTEGER),
+    } : null,
+    games: (Array.isArray(value.games) ? value.games : []).slice(0, 12)
+      .filter(game => game && typeof game.name === 'string' && Number.isInteger(game.pid) && game.pid > 0)
+      .map(game => ({ name: clean(game.name, 80), pid: game.pid, memory: num(game.memory, Number.MAX_SAFE_INTEGER) || 0 }))
+      .sort((a, b) => b.memory - a.memory),
+  };
+}
+
+function createGamingController(options) {
+  const io = options.fs || fs;
+  const launch = options.spawn || spawn;
+  const clock = options.now || Date.now;
+  const emit = options.emit || (() => {});
+  const timers = options.timers || { setInterval, clearInterval };
+  let selectedPath = options.sourcePath;
+  const preferencePath = path.join(options.dataDir, 'source.json');
+  try {
+    const saved = JSON.parse(io.readFileSync(preferencePath, 'utf8'));
+    if (typeof saved.path === 'string') selectedPath = saved.path;
+  } catch { }
+  let source = inspectSource(selectedPath, io);
+  let status = { phase: 'idle', message: '', startedAt: null, events: [], warnings: [], telemetry: null, prompt: null };
+  let observer = null;
+  let job = null;
+  let visible = false;
+  let disposed = false;
+  let poll = null;
+  let lastCpu = os.cpus();
+  let lastStatusAt = 0;
+  let promptTimer = null;
+  const seenLaunches = new Set();
+  const probes = new Set();
+  let latestForeground = '';
+  const later = timers.setTimeout || setTimeout;
+  const cancelLater = timers.clearTimeout || clearTimeout;
+
+  function clearPrompt() {
+    if (promptTimer) cancelLater(promptTimer);
+    promptTimer = null;
+    status.prompt = null;
+  }
+  async function handleForeground(message) {
+    const raw = typeof message?.rawName === 'string' ? message.rawName.trim().replace(/\.exe$/i, '') : '';
+    const name = gameName(raw);
+    latestForeground = name;
+    if (!disposed && source.available) {
+      try {
+        if (io.statSync(path.join(path.dirname(selectedPath), 'games_config.json')).mtimeMs !== source.configStamp) source = inspectSource(selectedPath, io);
+      } catch { }
+      source.recoveryNeeded = io.existsSync(path.join(path.dirname(selectedPath), 'state', 'session.json'));
+    }
+    if (status.prompt && gameName(status.prompt.processName) !== name) { clearPrompt(); publish(); }
+    if (disposed || job || BUSY.has(status.phase) || source.recoveryNeeded || options.canOffer?.() === false) return;
+    if (!source.available || !/^[\p{L}\p{N} ._!()+-]{1,80}$/u.test(raw) || /launcher$/i.test(raw) || !source.gameNames?.includes(name) || probes.has(name)) return;
+    probes.add(name);
+    let instances;
+    try { instances = await (options.probeGame || (value => probeGameProcess(value, options)))(raw); }
+    catch { return; }
+    finally { probes.delete(name); }
+    if (disposed || latestForeground !== name || job || BUSY.has(status.phase) || options.canOffer?.() === false || !Array.isArray(instances)) return;
+    const running = instances.filter(game => gameName(game?.name) === name && Number.isInteger(game.pid) && game.pid > 0)
+      .sort((a, b) => (Number(b.memory) || 0) - (Number(a.memory) || 0))[0];
+    if (!running) return;
+    const key = `${name}:${running.pid}:${num(running.startedAt, Number.MAX_SAFE_INTEGER) || 0}`;
+    if (seenLaunches.has(key)) return;
+    seenLaunches.add(key);
+    if (seenLaunches.size > 128) seenLaunches.delete(seenLaunches.values().next().value);
+    clearPrompt();
+    status.prompt = {
+      id: crypto.randomBytes(12).toString('hex'), name: clean(message.title, 64).trim() || raw,
+      processName: raw, pid: running.pid, expiresAt: clock() + 30000,
+    };
+    promptTimer = later(() => { clearPrompt(); publish(); }, 30000);
+    promptTimer?.unref?.();
+    publish();
+  }
+  function respondToPrompt(id, accept) {
+    if (!status.prompt || typeof id !== 'string' || id !== status.prompt.id) return getState();
+    if (clock() >= status.prompt.expiresAt) { clearPrompt(); publish(); return getState(); }
+    clearPrompt();
+    if (accept) return start();
+    publish();
+    return getState();
+  }
+
+  function getState() {
+    return {
+      ...status, profile: { ...PROFILE }, source: {
+        available: source.available, name: 'MODO BESTIA PRO', version: source.version || '',
+        path: source.batPath, configuredGames: source.configuredGames, recoveryNeeded: source.recoveryNeeded,
+        error: source.error || '',
+      },
+    };
+  }
+  function publish() { if (!disposed) emit(getState()); }
+  function withSystem(sample) {
+    const next = os.cpus();
+    let total = 0; let idle = 0;
+    next.forEach((cpu, index) => {
+      const prev = lastCpu[index]?.times;
+      if (!prev) return;
+      for (const key of Object.keys(cpu.times)) total += Math.max(0, cpu.times[key] - prev[key]);
+      idle += Math.max(0, cpu.times.idle - prev.idle);
+    });
+    lastCpu = next;
+    const totalBytes = os.totalmem();
+    return { ...sample, cpu: total ? Math.round(100 * (1 - idle / total)) : null, ramUsedGB: (totalBytes - os.freemem()) / 2 ** 30, ramTotalGB: totalBytes / 2 ** 30 };
+  }
+  function stopObserver() {
+    if (!observer) return;
+    const previous = observer;
+    observer = null;
+    previous.kill(); // Read-only observer; never the elevated session worker.
+  }
+  function startObserver() {
+    if (observer || job || !visible || !source.available || disposed) return;
+    let buffered = '';
+    const child = launch(options.powershell || 'powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', options.bridgePath,
+      '-Mode', 'Observe', '-SourcePath', source.sourcePath, '-HostProcessId', String(process.pid),
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    observer = child;
+    child.stdout?.setEncoding?.('utf8');
+    child.stdout?.on('data', chunk => {
+      if (observer !== child) return;
+      buffered += chunk.toString('utf8');
+      if (buffered.length > 131072) { buffered = ''; return; }
+      let split;
+      while ((split = buffered.indexOf('\n')) >= 0) {
+        const line = buffered.slice(0, split).trim(); buffered = buffered.slice(split + 1);
+        try {
+          const sample = normalizeTelemetry(JSON.parse(line));
+          if (sample) { status.telemetry = withSystem(sample); publish(); }
+        } catch { }
+      }
+    });
+    child.on('error', () => { if (observer === child) { observer = null; status.message = 'No se pudo leer la telemetría. Vuelve a abrir Gaming.'; publish(); } });
+    child.on('exit', () => { if (observer === child) observer = null; });
+  }
+  function tick() {
+    if (!job) return;
+    try { io.writeFileSync(job.requestPath + '.pulse', String(clock()), 'utf8'); } catch { }
+    try {
+      const data = JSON.parse(io.readFileSync(job.requestPath + '.status', 'utf8').replace(/^\uFEFF/, ''));
+      if (data.token !== job.token || !['starting', 'active', 'restoring', 'idle', 'error'].includes(data.phase) || !num(data.at, Number.MAX_SAFE_INTEGER) || data.at <= lastStatusAt) return;
+      lastStatusAt = data.at;
+      status.phase = job.stopRequested && ['starting', 'active'].includes(data.phase) ? 'restoring' : data.phase;
+      status.message = clean(data.message, 260);
+      status.startedAt = num(data.startedAt, Number.MAX_SAFE_INTEGER);
+      status.events = (Array.isArray(data.events) ? data.events : []).slice(-8).map(event => ({ text: clean(event?.text, 200), kind: clean(event?.kind, 12) }));
+      status.warnings = (Array.isArray(data.warnings) ? data.warnings : []).slice(-4).map(event => ({ text: clean(event?.text, 200), kind: clean(event?.kind, 12) }));
+      if (data.telemetry) {
+        const telemetry = normalizeTelemetry(data.telemetry);
+        if (telemetry) status.telemetry = withSystem(telemetry);
+      }
+      source.recoveryNeeded = io.existsSync(path.join(path.dirname(source.sourcePath), 'state', 'session.json'));
+      publish();
+    } catch { /* An atomic rename may race a read; next tick retries. */ }
+  }
+  function finishJob(child, code, failed = false) {
+    if (!job || job.child !== child) return;
+    tick();
+    const wasBusy = BUSY.has(status.phase);
+    job = null;
+    if (poll) timers.clearInterval(poll);
+    poll = null;
+    source = inspectSource(selectedPath, io);
+    if (wasBusy) {
+      status.phase = 'error';
+      status.message = code === 1223 ? 'Inicio cancelado en Windows. Puedes volver a intentarlo.'
+        : failed ? 'No se pudo iniciar PowerShell.'
+          : source.recoveryNeeded ? 'La sesión se interrumpió. Recupera los ajustes antes de continuar.' : 'El script terminó sin confirmar la sesión. Vuelve a intentarlo.';
+    }
+    publish();
+    startObserver();
+  }
+  function start(action = 'start') {
+    if (disposed || job || BUSY.has(status.phase)) return getState();
+    clearPrompt();
+    source = inspectSource(selectedPath, io);
+    if (!source.available) { status.phase = 'error'; status.message = source.error; publish(); return getState(); }
+    stopObserver();
+    io.mkdirSync(options.dataDir, { recursive: true });
+    const token = crypto.randomBytes(16).toString('hex');
+    const requestPath = path.join(options.dataDir, token + '.json');
+    io.writeFileSync(requestPath, JSON.stringify({ token, action, sourcePath: source.sourcePath, sourceHash: source.hash, parentPid: process.pid }), { encoding: 'utf8', flag: 'wx' });
+    io.writeFileSync(requestPath + '.pulse', String(clock()), 'utf8');
+    status = { ...status, phase: action === 'restore' ? 'restoring' : 'starting', message: 'Autoriza MODO BESTIA en la ventana de Windows…', startedAt: null, events: [], warnings: [] };
+    lastStatusAt = 0;
+    const child = launch(options.powershell || 'powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', options.bridgePath,
+      '-Mode', 'Launch', '-RequestPath', requestPath,
+    ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    job = { child, token, requestPath };
+    child.on('error', () => finishJob(child, null, true));
+    child.on('exit', code => finishJob(child, code));
+    poll = timers.setInterval(tick, 1000);
+    poll?.unref?.();
+    publish();
+    return getState();
+  }
+  function stop() {
+    if (!job) return getState();
+    io.writeFileSync(job.requestPath + '.stop', job.token, 'utf8');
+    job.stopRequested = true;
+    status.phase = 'restoring';
+    status.message = 'Terminando la sesión y restaurando los ajustes…';
+    publish();
+    return getState();
+  }
+  return {
+    getState, start, stop, handleForeground,
+    acceptOffer: id => respondToPrompt(id, true),
+    declineOffer: id => respondToPrompt(id, false),
+    restore: () => start('restore'),
+    setVisible(value) { visible = value === true; if (visible) { source = inspectSource(selectedPath, io); startObserver(); } else stopObserver(); },
+    selectSource(value) {
+      if (job || BUSY.has(status.phase)) return getState();
+      const checked = inspectSource(value, io);
+      if (!checked.available) throw new Error(checked.error);
+      stopObserver(); selectedPath = value; source = checked;
+      clearPrompt(); seenLaunches.clear();
+      io.mkdirSync(options.dataDir, { recursive: true });
+      io.writeFileSync(preferencePath, JSON.stringify({ path: value }), 'utf8');
+      status.phase = 'idle'; status.message = ''; publish(); startObserver();
+      return getState();
+    },
+    dispose() {
+      if (disposed) return;
+      if (job) { try { stop(); } catch { /* Missing heartbeat still triggers the worker's restoration watchdog. */ } }
+      disposed = true; stopObserver();
+      clearPrompt();
+      if (poll) timers.clearInterval(poll);
+      poll = null; // Worker watchdog independently restores on parent exit.
+    },
+  };
+}
+
+let controller;
+function getController() {
+  if (!controller) {
+    const { app } = require('electron');
+    const { sendToRenderer } = require('./bridge');
+    controller = createGamingController({
+      sourcePath: path.join(app.getPath('desktop'), 'hp config+ (1)', 'MODO_BESTIA_PRO.bat'),
+      dataDir: path.join(app.getPath('userData'), 'gaming'),
+      bridgePath: app.isPackaged ? path.join(process.resourcesPath, 'GamingBridge.ps1') : path.join(__dirname, '..', 'helpers', 'GamingBridge.ps1'),
+      canOffer: () => { const { state } = require('./state'); return !state.isPaused && !state.isQuitting; },
+      emit: value => {
+        require('./window').setGamingPromptVisible(Boolean(value.prompt));
+        sendToRenderer('gaming:state', value);
+      },
+    });
+  }
+  return controller;
+}
+let initialized = false;
+function initGaming() {
+  if (initialized) return;
+  initialized = true;
+  const helper = require('./helper');
+  helper.onHelperMessage('foreground', message => { getController().handleForeground(message).catch(() => {}); });
+  helper.onHelperStatus(status => { if (status === 'ok') helper.sendToHelper('foreground on'); });
+  if (helper.getHelperStatus() === 'ok') helper.sendToHelper('foreground on');
+}
+async function chooseScript() {
+  const { dialog } = require('electron');
+  const { state } = require('./state');
+  state.dialogOpen = true;
+  try {
+    const result = await dialog.showOpenDialog(state.win, { title: 'Seleccionar MODO BESTIA PRO', filters: [{ name: 'MODO BESTIA PRO', extensions: ['bat'] }], properties: ['openFile'] });
+    return result.canceled ? getController().getState() : getController().selectSource(result.filePaths[0]);
+  } finally { state.dialogOpen = false; }
+}
+async function openTool(kind) {
+  const { shell } = require('electron');
+  const current = getController().getState();
+  if (kind === 'steam') return shell.openExternal('steam://open/games');
+  if (kind === 'graphics') return shell.openExternal('ms-settings:display-advancedgraphics');
+  if (kind === 'source' && current.source.available) return shell.showItemInFolder(current.source.path);
+  if (kind === 'config' && current.source.available) {
+    const file = path.join(path.dirname(current.source.path), 'games_config.json');
+    if (!fs.existsSync(file)) throw new Error('La lista se creará al iniciar tu primera sesión.');
+    const error = await shell.openPath(file);
+    if (error) throw new Error(error);
+    return;
+  }
+  throw new Error('Acceso no disponible.');
+}
+module.exports = {
+  createGamingController, inspectSource, normalizeTelemetry, probeGameProcess, PROFILE, initGaming,
+  getState: () => getController().getState(), start: () => getController().start(), stop: () => getController().stop(),
+  restore: () => getController().restore(), setVisible: value => getController().setVisible(value),
+  acceptOffer: id => getController().acceptOffer(id), declineOffer: id => getController().declineOffer(id),
+  chooseScript, openTool, shutdown: () => controller?.dispose(),
+};

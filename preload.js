@@ -9,16 +9,37 @@
 
 'use strict';
 
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webUtils, webFrame } = require('electron');
 
 /**
  * Escucha un mensaje que manda main.js.
  * @returns {() => void} función para dejar de escuchar
  */
+const subscriptions = new Map();
 function subscribe(channel, callback) {
-  const listener = (_event, data) => callback(data);
-  ipcRenderer.on(channel, listener);
-  return () => ipcRenderer.removeListener(channel, listener);
+  if (typeof callback !== 'function') throw new TypeError('Se esperaba una función para la suscripción');
+  let subscription = subscriptions.get(channel);
+  if (!subscription) {
+    subscription = { callbacks: new Set(), listener: null };
+    subscription.listener = (_event, data) => {
+      for (const entry of [...subscription.callbacks]) {
+        if (!subscription.callbacks.has(entry)) continue;
+        try { entry.callback(data); }
+        catch (error) { console.error(`[preload:${channel}]`, error); }
+      }
+    };
+    subscriptions.set(channel, subscription);
+    ipcRenderer.on(channel, subscription.listener);
+  }
+  const entry = { callback };
+  subscription.callbacks.add(entry);
+  return () => {
+    subscription.callbacks.delete(entry);
+    if (!subscription.callbacks.size && subscriptions.get(channel) === subscription) {
+      ipcRenderer.removeListener(channel, subscription.listener);
+      subscriptions.delete(channel);
+    }
+  };
 }
 
 contextBridge.exposeInMainWorld('notch', {
@@ -28,6 +49,7 @@ contextBridge.exposeInMainWorld('notch', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSetting: (key, value) => ipcRenderer.invoke('settings:save-key', String(key), value),
   openCasaDeClawd: () => ipcRenderer.send('casa:open'),
+  openFileTray: () => ipcRenderer.send('casa:open-tray'),
   openDataFolder: () => ipcRenderer.send('app:open-data-folder'),
   getVersion: () => ipcRenderer.invoke('app:get-version'),
 
@@ -68,6 +90,20 @@ contextBridge.exposeInMainWorld('notch', {
   /** Le cuenta a main.js qué página se ve (para que el atajo de esa página cierre el panel). */
   setCurrentTab: (tab) => ipcRenderer.send('notch:tab-changed', String(tab)),
 
+  // ---------- Gaming ----------
+  gaming: {
+    getState: () => ipcRenderer.invoke('gaming:get'),
+    start: () => ipcRenderer.invoke('gaming:start'),
+    stop: () => ipcRenderer.invoke('gaming:stop'),
+    restore: () => ipcRenderer.invoke('gaming:restore'),
+    acceptOffer: (id) => ipcRenderer.invoke('gaming:accept-offer', String(id)),
+    declineOffer: (id) => ipcRenderer.invoke('gaming:decline-offer', String(id)),
+    chooseScript: () => ipcRenderer.invoke('gaming:choose-script'),
+    openTool: (kind) => ipcRenderer.invoke('gaming:open-tool', String(kind)),
+    setVisible: (visible) => ipcRenderer.send('gaming:visible', visible === true),
+    onChange: (callback) => subscribe('gaming:state', callback),
+  },
+
   // ---------- Pomodoro ----------
   pomodoro: {
     /** Devuelve (Promise) el estado actual del Pomodoro. */
@@ -85,6 +121,9 @@ contextBridge.exposeInMainWorld('notch', {
   links: {
     /** Devuelve (Promise) la lista de links (nombre, inicial, color y logo). */
     getAll: () => ipcRenderer.invoke('links:get'),
+    details: (id) => ipcRenderer.invoke('links:details', String(id)),
+    save: (id, value) => ipcRenderer.invoke('links:save', typeof id === 'string' ? id : '', value),
+    remove: (id) => ipcRenderer.invoke('links:remove', String(id)),
     /** Abre el link número `index` de la lista (la url la pone main.js, no la página). */
     open: (index) => ipcRenderer.send('links:open', Number(index)),
     /** Avisa cuando guardas config/links.json: callback(links). */
@@ -142,6 +181,22 @@ contextBridge.exposeInMainWorld('notch', {
   },
 
   // ---------- Volumen de Windows ----------
+  airpods: {
+    getState: () => ipcRenderer.invoke('airpods:get'),
+    refresh: () => ipcRenderer.invoke('airpods:refresh'),
+    stopScan: () => ipcRenderer.send('airpods:stop-scan'),
+    setMode: mode => ipcRenderer.invoke('airpods:set-mode', String(mode)),
+    repair: () => ipcRenderer.invoke('airpods:repair'),
+    openSetup: () => ipcRenderer.invoke('airpods:setup'),
+    openBluetooth: () => ipcRenderer.invoke('airpods:bluetooth-settings'),
+    onChange: callback => subscribe('airpods:state', callback),
+  },
+  calls: {
+    getState: () => ipcRenderer.invoke('calls:get'),
+    open: id => ipcRenderer.invoke('calls:open', String(id)),
+    onChange: callback => subscribe('calls:state', callback),
+  },
+
   volume: {
     /** Devuelve (Promise) el último volumen conocido: { level (0 a 1 o null), muted }. */
     getState: () => ipcRenderer.invoke('volume:get'),
@@ -165,6 +220,7 @@ contextBridge.exposeInMainWorld('notch', {
     onChange: (callback) => subscribe('clipboard:state', callback),
     /** Vuelve a copiar el texto entero de un elemento. Devuelve (Promise) true si se copió. */
     copy: (id) => ipcRenderer.invoke('clipboard:copy', String(id)),
+    read: (id) => ipcRenderer.invoke('clipboard:read', String(id)),
     /** Fijar (true) o soltar (false). Devuelve (Promise) { ok, error? }. */
     pin: (id, pinned) => ipcRenderer.invoke('clipboard:pin', String(id), pinned === true),
     remove: (id) => ipcRenderer.send('clipboard:remove', String(id)),
@@ -210,6 +266,11 @@ contextBridge.exposeInMainWorld('notch', {
     /** Abre el Explorador con el archivo marcado. */
     open: (id) => ipcRenderer.invoke('tray:open', String(id)),
     showInFolder: (id) => ipcRenderer.send('tray:show', String(id)),
+    onOpen: (callback) => subscribe('notch:show-tray', callback),
+    readConversion: (id, format) => ipcRenderer.invoke('tray:read-conversion', String(id), String(format)),
+    saveConversion: (id, format, bytes) => ipcRenderer.invoke('tray:save-conversion', String(id), String(format), bytes),
+    startShare: (ids) => ipcRenderer.invoke('tray:start-share', Array.from(ids || [], String)),
+    stopShare: () => ipcRenderer.invoke('tray:stop-share'),
   },
 
   // ---------- IA: Claude Code y Antigravity ----------
@@ -246,6 +307,11 @@ contextBridge.exposeInMainWorld('notch', {
     /** Avisa cuando se borra la conversación. */
     onClear: (callback) => subscribe('chat:cleared', callback),
   },
+  computer: {
+    getState: () => ipcRenderer.invoke('computer:get'),
+    stop: () => ipcRenderer.send('computer:stop'),
+    onStatus: callback => subscribe('computer:status', callback),
+  },
 
   // ---------- Clawd ----------
   clawd: {
@@ -258,13 +324,22 @@ contextBridge.exposeInMainWorld('notch', {
   /** Tras responder en la isla con el panel cerrado: devolver el foco a tu app. */
   releaseFocus: () => ipcRenderer.send('notch:release-focus'),
 
-  // ---------- Tareas (Fase 12) ----------
+  // ---------- Tareas (Fase 12 + Hito 3) ----------
   tasks: {
     get: () => ipcRenderer.invoke('tasks:get'),
     add: (data) => ipcRenderer.invoke('tasks:add', data),
+    update: (id, changes) => ipcRenderer.invoke('tasks:update', String(id), changes ?? {}),
     toggle: (id) => ipcRenderer.invoke('tasks:toggle', String(id)),
     remove: (id) => ipcRenderer.invoke('tasks:remove', String(id)),
     onChange: (callback) => subscribe('tasks:state', callback),
+  },
+
+  // ---------- Calendario iCal / Agenda (Hito 3 · Imagen 6) ----------
+  calendar: {
+    get: () => ipcRenderer.invoke('calendar:get'),
+    sync: (options) => ipcRenderer.invoke('calendar:sync', options ?? {}),
+    setUrl: (url) => ipcRenderer.invoke('calendar:set-url', String(url || '')),
+    onChange: (callback) => subscribe('calendar:state', callback),
   },
 
   // ---------- Agua / Hidratación (Fase 12) ----------
@@ -294,16 +369,20 @@ contextBridge.exposeInMainWorld('notch', {
     get: () => ipcRenderer.invoke('weather:get'),
   },
 
-  // ---------- IA Rápida (Fase 14) ----------
+  // ---------- IA Rápida (Fase 14 + Hito 1) ----------
   aiQuick: {
     open: (prompt) => ipcRenderer.send('ai:quick-open', typeof prompt === 'string' && prompt ? { prompt } : undefined),
     close: () => ipcRenderer.send('ai:quick-close'),
     pasteToApp: (text) => ipcRenderer.send('ai:paste-to-app', String(text || '')),
     captureScreen: () => ipcRenderer.invoke('ai:capture-screen'),
     getActiveApp: () => ipcRenderer.invoke('ai:get-active-app'),
+    getCurrencyRates: () => ipcRenderer.invoke('currency:get-rates'),
+    translate: (payload) => ipcRenderer.invoke('ai:translate', payload),
+    cancelTranslate: () => ipcRenderer.send('ai:translate-cancel'),
     onShow: (callback) => subscribe('ai:quick-show', callback),
     onHide: (callback) => subscribe('ai:quick-hide', callback),
     onActiveApp: (callback) => subscribe('ai:active-app', callback),
+    onEditAction: (callback) => subscribe('ai-quick:edit', callback),
   },
 
   // ---------- Motor de luz (Fase 10 / 12) ----------
@@ -359,4 +438,34 @@ contextBridge.exposeInMainWorld('notch', {
     /** "Borrar todo". */
     clear: () => ipcRenderer.send('notices:clear'),
   },
+
+  // ---------- Smart OCR local (Hito 2 · Imagen 4) ----------
+  ocr: {
+    start: (options) => ipcRenderer.invoke('ocr:start', options ?? {}),
+    cancel: () => ipcRenderer.send('ocr:cancel'),
+    getStatus: () => ipcRenderer.invoke('ocr:status'),
+    copy: (text) => ipcRenderer.invoke('ocr:copy', String(text || '')),
+    openLanguageSettings: () => ipcRenderer.send('ocr:open-language-settings'),
+    onStatus: (callback) => subscribe('ocr:status', callback),
+    onResult: (callback) => subscribe('ocr:result', callback),
+  },
 });
+
+// ---------- Memoria ----------
+// Blink (el motor de la página) acumula estilos desechados y tarda mucho en recogerlos: medido, el
+// proceso de la página pasaba de ~180 MB a ~1 GB con música. Cada 30 s se mira su montón y, si pasa
+// del límite, se le pide que libere (clearCache avisa de presión de memoria: recoge esa basura y
+// vacía cachés que se rellenan solas). Es leer un número: no dibuja ni despierta a la página.
+const BLINK_LIMIT_KB = 64 * 1024;
+const MEMORY_CHECK_MS = 30 * 1000;
+if (webFrame && typeof setInterval === 'function' && typeof process !== 'undefined' && typeof process.getBlinkMemoryInfo === 'function') {
+  setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (process.getBlinkMemoryInfo().allocated > BLINK_LIMIT_KB) webFrame.clearCache();
+  }, MEMORY_CHECK_MS);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) webFrame.clearCache();
+    });
+  }
+}

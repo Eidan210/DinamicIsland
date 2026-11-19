@@ -27,17 +27,19 @@ import { state } from './state.js';
 import { wakeEyes, lookAt, resetLook, updateMood } from './eyes.js';
 
 const island = $('island');
+const stage = $('stage');
+const bottomSpill = $('island-bottom-spill');
 const activityEl = $('activity');
 const bubbleEls = [...document.querySelectorAll('.bubble')];
 const bubblePomodoro = $('bubble-pomodoro');
 
 // De menor a mayor (al crecer la isla rebota; al encoger, no)
-const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'alert', 'drop', 'decision', 'ai-input', 'voice', 'expanded'];
+const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'game-prompt', 'alert', 'drop', 'decision', 'call', 'ai-input', 'voice', 'expanded'];
 let lastInteractionTime = Date.now();
 let hoverOpenTimer = null;
 let hoverCloseTimer = null;
 const MAX_ACTIVITIES = 3; // 1 en la isla + 2 burbujas
-const WAKE_DELAY = 200; // ms con el ratón sobre la mini-muesca para que se despierte
+const WAKE_DELAY = 110; // ms con el ratón sobre la mini-muesca para que se despierte
 const SLEEP_DELAY = 800; // ms que espera antes de volver a encogerse cuando te alejas
 const WAKE_MARGIN = 8; // px alrededor de la mini-muesca que también cuentan
 const NEAR_DISTANCE = 28; // px alrededor de la píldora que cuentan como "cerca"
@@ -56,6 +58,7 @@ let dropUntil = 0; // "Guardado en la bandeja" tras soltar archivos
 let wakeTimer = null;
 let sleepTimer = null;
 let shapeTimer = null;
+let shapeDeadline = Infinity;
 const shapeListeners = [];
 
 // -----------------------------------------------------------------------------
@@ -71,6 +74,8 @@ export function setMouseInteractive(interactive) {
 
 /** ¿Está el ratón encima de la isla o de una burbuja visible? */
 function isPointerOnIsland() {
+  const computer = $('computer-status');
+  if (computer && !computer.hidden && computer.matches(':hover')) return true;
   if (state.shape === 'mini') return false; // la mini-muesca nunca "atrapa" el ratón
   if (state.shape === 'ai-input' || state.shape === 'voice') return true;
   return island.matches(':hover') || bubbleEls.some((bubble) => isBubbleVisible(bubble) && bubble.matches(':hover'));
@@ -93,21 +98,21 @@ export function onShapeChange(listener) {
  * Las actividades en vivo de ahora, de la más importante a la menos (hasta 3).
  * Para cambiar la prioridad, cambia el orden de los if.
  */
-export function getActivities() {
+export function getActivities(now = Date.now()) {
   const { pomodoro, media, settings, ai } = state;
   const activities = [];
 
   // Claude Code (o Antigravity) trabajando o esperándote; al terminar, se ve
   // "Hecho" unos segundos.
   const aiLive = ai.sessions.some((session) => session.status === 'working' || session.status === 'waiting');
-  if (aiLive || Date.now() < state.aiDoneUntil) activities.push('ai');
+  if (aiLive || now < state.aiDoneUntil) activities.push('ai');
 
-  const celebrating = Date.now() < state.celebrateUntil;
+  const celebrating = now < state.celebrateUntil;
   if (celebrating || pomodoro.status === 'running' || pomodoro.status === 'paused') activities.push('pomodoro');
 
   // Al cambiar de canción, algunas apps pasan un instante por "changing": la
   // actividad aguanta 1,5 s para no parpadear.
-  const musicOn = media.status === 'playing' || Date.now() < state.musicGraceUntil;
+  const musicOn = media.status === 'playing' || now < state.musicGraceUntil;
   if (settings.musicActivity && musicOn && media.title) activities.push('music');
 
   return activities.slice(0, MAX_ACTIVITIES);
@@ -118,11 +123,11 @@ export function getActivity() {
   return getActivities()[0] || null;
 }
 
-function computeShape(activities) {
-  const now = Date.now();
+function computeShape(activities, now) {
   if (state.isExpanded) return 'expanded';
   if (state.voice && state.voice.status && state.voice.status !== 'idle') return 'voice';
   if (state.aiQuickOpen) return 'ai-input';
+  if (['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed) return 'call';
   // Arrastrando archivos encima (o recién soltados): eso es lo que estás haciendo ahora
   if (state.fileDrag || now < dropUntil) return 'drop';
   if (state.ai.pending.length) return 'decision';
@@ -130,6 +135,7 @@ function computeShape(activities) {
   if (now < volumeUntil) return 'volume';
   // Los avisos no se van mientras tengas el ratón encima (para que te dé tiempo a leerlos).
   if (now < alertUntil || (state.shape === 'alert' && state.mouseInteractive)) return 'alert';
+  if (state.gaming?.prompt && now < state.gaming.prompt.expiresAt) return 'game-prompt';
   if (now < bannerUntil || (state.shape === 'banner' && state.mouseInteractive)) return 'banner';
   // Debajo de los avisos y la decisión: una tecla nunca los tapa.
   if (now < keysUntil) return 'keys';
@@ -154,16 +160,13 @@ export const transitionDirector = {
     const currentGen = transitionGen;
     activeTransition = { fromShape, toShape, gen: currentGen, startTime: Date.now() };
 
-    // will-change temporal solo durante la transición para liberar memoria GPU en reposo
-    if (island) {
-      island.style.willChange = 'width, height, border-radius, transform';
-    }
-
     clearTimeout(transitionSafetyTimer);
     let motionScale = 1;
     try {
       motionScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-scale')) || 1;
     } catch {}
+    // width, height y border-radius siguen necesitando layout y pintura.
+    if (island) island.style.willChange = 'transform';
     const safetyMs = Math.max(120, Math.round(700 * motionScale));
 
     transitionSafetyTimer = setTimeout(() => {
@@ -187,12 +190,16 @@ export const transitionDirector = {
 };
 
 export function updateShape() {
-  const activities = getActivities();
-  const next = computeShape(activities);
-  activityEl.dataset.kind = activities[0] || '';
-  activityEl.dataset.status = Date.now() < state.celebrateUntil ? 'finished' : state.pomodoro.status;
-  island.dataset.activity = activities[0] || ''; // p. ej. con música se tiñe con la carátula
-  island.dataset.decision = String(state.ai.pending.length > 0); // con el panel abierto, la tarjeta sale encima
+  const now = Date.now();
+  const activities = getActivities(now);
+  const next = computeShape(activities, now);
+  const kind = activities[0] || '';
+  const status = now < state.celebrateUntil ? 'finished' : state.pomodoro.status;
+  const decision = String(state.ai.pending.length > 0);
+  if (activityEl.dataset.kind !== kind) activityEl.dataset.kind = kind;
+  if (activityEl.dataset.status !== status) activityEl.dataset.status = status;
+  if (island.dataset.activity !== kind) island.dataset.activity = kind;
+  if (island.dataset.decision !== decision) island.dataset.decision = decision;
 
   if (next !== state.shape) {
     const previous = state.shape;
@@ -200,6 +207,9 @@ export function updateShape() {
     transitionDirector.start(previous, next);
     island.dataset.motion = SHAPE_ORDER.indexOf(next) > SHAPE_ORDER.indexOf(previous) ? 'grow' : 'shrink';
     island.dataset.shape = next; // ← esto dispara la animación CSS
+    if (island.scrollTop) island.scrollTop = 0;
+    if (stage) stage.dataset.shape = next;
+    bottomSpill?.style.setProperty('--spill-active', (next === 'voice' || next === 'ai-input') ? '1' : '0');
     if (previous === 'mini' || previous === 'bar') {
       if (state.pointerInside) lookAt(state.lastPointer.x, state.lastPointer.y);
       wakeEyes();
@@ -219,6 +229,7 @@ export function updateShape() {
     if (next === 'ai-input' || next === 'voice') {
       setMouseInteractive(true);
     }
+    if (previous === 'game-prompt' && next !== 'expanded' && !isPointerOnIsland()) setMouseInteractive(false);
     if (next === 'mini' || next === 'bar') {
       setMouseInteractive(false); // la mini y la bar dejan pasar los clics
       resetLook();
@@ -227,7 +238,7 @@ export function updateShape() {
 
   updateBubbles(activities);
   updateMood();
-  scheduleShapeTimer();
+  scheduleShapeTimer(activities, now);
   shapeListeners.forEach((listener) => listener(state.shape));
 }
 
@@ -240,24 +251,30 @@ function updateBubbles(activities) {
   for (const bubble of bubbleEls) {
     const slot = extra.indexOf(bubble.dataset.kind);
     bubble.classList.toggle('is-visible', slot !== -1);
-    if (slot !== -1) bubble.style.setProperty('--slot', String(slot));
+    if (slot !== -1 && bubble.style.getPropertyValue('--slot') !== String(slot)) bubble.style.setProperty('--slot', String(slot));
   }
-  bubblePomodoro.dataset.status = activityEl.dataset.status;
+  if (bubblePomodoro.dataset.status !== activityEl.dataset.status) bubblePomodoro.dataset.status = activityEl.dataset.status;
 }
 
 /** Revisa la forma justo cuando caduque el saludo, un aviso, la celebración... */
-function scheduleShapeTimer() {
-  clearTimeout(shapeTimer);
-  const now = Date.now();
-  const upcoming = [keepAwakeUntil, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil].filter(
-    (time) => time > now
+function scheduleShapeTimer(activities = getActivities(), now = Date.now()) {
+  // isFinite: un aviso congelado por el cursor tiene alertUntil = Infinity y setTimeout(Infinity) salta al instante.
+  const upcoming = [keepAwakeUntil, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt].filter(
+    (time) => Number.isFinite(time) && time > now
   );
   if (state.settings.autoHideIdle && !activities.length && !state.isExpanded && !awake) {
     const idleMs = (state.settings.autoHideIdleSeconds || 30) * 1000;
     const barAt = lastInteractionTime + idleMs;
     if (barAt > now) upcoming.push(barAt);
   }
-  if (upcoming.length) shapeTimer = setTimeout(updateShape, Math.min(...upcoming) - now + 20);
+  const deadline = Math.min(...upcoming);
+  if (deadline === shapeDeadline) return;
+  clearTimeout(shapeTimer);
+  shapeDeadline = deadline;
+  shapeTimer = Number.isFinite(deadline) ? setTimeout(() => {
+    shapeDeadline = Infinity;
+    updateShape();
+  }, deadline - now + 20) : null;
 }
 
 /** La isla se queda como píldora `ms` milisegundos (saludo al arrancar). */
@@ -407,7 +424,7 @@ export function initIsland() {
         alertUntil = Infinity;
       }
 
-      if (state.settings.hoverToOpen && !state.isExpanded && state.shape !== 'mini' && state.shape !== 'bar') {
+      if (state.settings.hoverToOpen && !state.isExpanded && state.shape !== 'mini' && state.shape !== 'bar' && state.shape !== 'game-prompt') {
         clearTimeout(hoverOpenTimer);
         hoverOpenTimer = setTimeout(() => {
           if (!state.isExpanded && isPointerOnIsland() && !state.fileDrag) {
@@ -475,13 +492,11 @@ export function initIsland() {
 
   // Solo recibimos movimientos cuando el ratón pasa por la zona de la ventana
   // (820x318 px arriba en el centro); el resto de la pantalla no nos llega.
-  document.addEventListener('mousemove', (event) => {
-    state.pointerInside = true;
-    lastInteractionTime = Date.now();
-    const x = event.clientX;
-    const y = event.clientY;
-    state.lastPointer = { x, y };
-    if (state.shape !== 'mini' && state.shape !== 'bar') lookAt(x, y);
+  let pointerFrame = 0;
+  const updatePointer = () => {
+    pointerFrame = 0;
+    const { x, y } = state.lastPointer;
+    if (state.shape === 'pill' || state.shape === 'activity') lookAt(x, y);
 
     if (state.shape === 'bar') {
       const rect = island.getBoundingClientRect();
@@ -498,7 +513,7 @@ export function initIsland() {
       } else {
         cancelWake();
       }
-    } else if (awake) {
+    } else if (awake && !state.isExpanded) {
       if (isNearIsland(x, y)) cancelSleep(); // sigues cerca: que no se encoja
       else if (!sleepTimer) scheduleSleep(); // te alejaste: se encoge en un momento
     }
@@ -506,12 +521,21 @@ export function initIsland() {
     // Por si el ratón ya estaba encima sin "entrar" (p. ej. al volver de
     // arrastrar archivos fuera de la isla): que la isla vuelva a atraparlo.
     if (!state.mouseInteractive && state.shape !== 'mini' && isPointerOnIsland()) setMouseInteractive(true);
-  });
+  };
+  document.addEventListener('mousemove', (event) => {
+    state.pointerInside = true;
+    lastInteractionTime = Date.now();
+    state.lastPointer.x = event.clientX;
+    state.lastPointer.y = event.clientY;
+    if (!pointerFrame) pointerFrame = requestAnimationFrame(updatePointer);
+  }, { passive: true });
 
   // El ratón salió de la ventana entera (relatedTarget vacío = fuera de la página).
   document.addEventListener('mouseout', (event) => {
     if (event.relatedTarget) return;
     state.pointerInside = false;
+    cancelAnimationFrame(pointerFrame);
+    pointerFrame = 0;
     cancelWake();
     resetLook();
     scheduleSleep();
@@ -520,8 +544,10 @@ export function initIsland() {
   if (window.notch.onFullscreenChange) {
     window.notch.onFullscreenChange((isFullscreen) => {
       if (isFullscreen) {
-        clearTimeout(wakeTimer);
-        clearTimeout(sleepTimer);
+        cancelAnimationFrame(pointerFrame);
+        pointerFrame = 0;
+        cancelWake();
+        cancelSleep();
         clearTimeout(hoverOpenTimer);
         clearTimeout(hoverCloseTimer);
       }

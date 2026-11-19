@@ -24,9 +24,9 @@ function openCasaClawd() {
   }
 
   casaWindow = new BrowserWindow({
-    width: 840,
-    height: 640,
-    minWidth: 700,
+    width: 980,
+    height: 740,
+    minWidth: 760,
     minHeight: 520,
     title: 'Casa de Clawd — Ajustes de Notch',
     backgroundColor: '#0c0c10',
@@ -41,6 +41,11 @@ function openCasaClawd() {
   });
 
   casaWindow.loadFile(path.join(__dirname, '..', 'renderer', 'casa-clawd.html'));
+
+  // Seguridad, igual que la isla: esta ventana puede guardar ajustes, así que nunca navega a otra
+  // página (un enlace, un archivo soltado encima) ni abre ventanas nuevas.
+  casaWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+  casaWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   casaWindow.once('ready-to-show', () => {
     if (casaWindow && !casaWindow.isDestroyed()) {

@@ -1,0 +1,224 @@
+// La misma ilustración del archivo del usuario, con piezas articuladas y el reloj de la isla.
+import { KITTEN_PALETTE, KITTEN_POSES } from '../mascots/kitten-data.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const POSE_NAMES = { sentado: 'sit', saludando: 'wave', acostado: 'loaf', durmiendo: 'sleep', caminando_1: 'walk-1', caminando_2: 'walk-2', caminando_3: 'walk-3', caminando_4: 'walk-4' };
+
+// La banda descansa sobre la frente, con la misma referencia anatómica en cada pose.
+const HEAD_SEATS = {
+  sentado: [14.5, 3.4], saludando: [14.5, 3.4],
+  caminando_1: [20.5, 4.4], caminando_2: [20.5, 3.4],
+  caminando_3: [20.5, 4.4], caminando_4: [20.5, 3.4],
+  acostado: [18.5, 8.4], durmiendo: [20, 10.4],
+};
+
+function node(doc, name, attrs = {}) {
+  const el = doc.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  return el;
+}
+
+/** Gorros propios del gato. La banda y la tela comparten coordenadas y apoyo. */
+function makeHat(doc, pose, costume) {
+  const [x, y] = HEAD_SEATS[pose] || HEAD_SEATS.sentado;
+  const hat = node(doc, 'g', { class: `kitten-hat kitten-hat-${costume}`, transform: `translate(${x} ${y})` });
+  if (costume === 'christmas') {
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-fabric', d: 'M-5 .3V-1.2H-3.8V-2.6H-1.7V-3.8H1.5V-2.8H4.1V-1.4H5.8V1.1H4V-.2H1.8V-.8H.2V.3Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-fold', d: 'M.2-3.8H1.5V-2.8H4.1V-1.4H5.8V1.1H4V-.2H1.8V-.8H.2Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-hat-brim kitten-cap-band', d: 'M-5.5 0H3.9V1.8H-5.5Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-pom', d: 'M4.4.3H6.4V1H7V2.7H6.4V3.4H4.4V2.7H3.8V1H4.4Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-stitch', d: 'M-4.1.6H-2.3M-.8.6H1M4.7 1.4H5.9' }));
+  } else {
+    hat.appendChild(node(doc, 'path', { class: 'kitten-witch-crown', d: 'M-4 .3-1.8-2.8.4-4.1 2.4-3.1 1.4-2.8 3.8.3Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-witch-fold', d: 'M.4-4.1 2.4-3.1 1.4-2.8 3.8.3H.6L-.2-2.7Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-witch-ribbon', d: 'M-3.2-.7H3V.4H-3.2Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-hat-brim kitten-witch-brim', d: 'M-6 .2H5.5V1.6H-6Z' }));
+    hat.appendChild(node(doc, 'rect', { class: 'kitten-witch-buckle', x: '-.8', y: '-.65', width: '1.5', height: '1.2', rx: '.15' }));
+  }
+  return hat;
+}
+
+function makeHeadphones(doc) {
+  const headphones = node(doc, 'g', { class: 'kitten-headphones' });
+  headphones.appendChild(node(doc, 'path', { class: 'kitten-headphone-band', d: 'M8 6V4.7C8-.2 21-.2 21 4.7V6' }));
+  headphones.appendChild(node(doc, 'path', { class: 'kitten-headphone-cushion', d: 'M9.1 4.5C9.1 1.1 19.9 1.1 19.9 4.5' }));
+  for (const x of [7, 20.1]) {
+    headphones.appendChild(node(doc, 'rect', { class: 'kitten-headphone-pad', x, y: '5.6', width: '3', height: '4.2', rx: '1' }));
+    headphones.appendChild(node(doc, 'rect', { class: 'kitten-headphone-shell', x: x + .3, y: '6.2', width: '2.4', height: '3', rx: '.65' }));
+  }
+  headphones.appendChild(node(doc, 'path', { class: 'kitten-headphone-detail', d: 'M7.9 6.9v1.3m13.2-1.3v1.3' }));
+  headphones.appendChild(node(doc, 'circle', { class: 'kitten-headphone-led', cx: '21.8', cy: '8.8', r: '.3' }));
+  return headphones;
+}
+
+function makeWorkspace(doc) {
+  const workspace = node(doc, 'g', { class: 'kitten-workspace', 'aria-hidden': 'true' });
+  // Todo el equipo comparte el encuadre del gato, también con la isla cerrada.
+  function monitor(className, x, width) {
+    const screen = node(doc, 'g', { class: `kitten-monitor ${className}` });
+    screen.appendChild(node(doc, 'path', { class: 'kitten-monitor-stand', d: `M${x + width / 2} 4.6v2.8m-2 0h4` }));
+    screen.appendChild(node(doc, 'rect', { class: 'kitten-monitor-frame', x, y: '-5.7', width, height: '10.6', rx: '.7' }));
+    screen.appendChild(node(doc, 'rect', { class: 'kitten-monitor-glass', x: x + .7, y: '-5', width: width - 1.4, height: '8.7', rx: '.2' }));
+    screen.appendChild(node(doc, 'path', { class: 'kitten-monitor-toolbar', d: `M${x + .7}-5h${width - 1.4}v1.3H${x + .7}Z` }));
+    for (let i = 0; i < 3; i++) screen.appendChild(node(doc, 'circle', { class: `kitten-monitor-dot kitten-monitor-dot-${i}`, cx: x + 1.5 + i * .9, cy: '-4.35', r: '.23' }));
+    for (let i = 0; i < 3; i++) screen.appendChild(node(doc, 'path', { class: `kitten-code kitten-code-${i}`, d: `M${x + 1.6 + (i % 2) * .8} ${-2.3 + i * 1.6}h${(width - 4) * [.8, .58, 1][i]}` }));
+    screen.appendChild(node(doc, 'path', { class: 'kitten-terminal', d: `m${x + 1.5} 2.6.7.5-.7.5m1.8-.1h1` }));
+    screen.appendChild(node(doc, 'rect', { class: 'kitten-monitor-led', x: x + width - 1.5, y: '4.1', width: '.6', height: '.3', rx: '.1' }));
+    workspace.appendChild(screen);
+  }
+  monitor('kitten-monitor-main', 21, 14.5);
+  monitor('kitten-monitor-left', 20, 8.2);
+  monitor('kitten-monitor-right', 29, 8.2);
+  workspace.appendChild(node(doc, 'path', { class: 'kitten-desk-legs', d: 'M.5 8v3m36-3v3' }));
+  workspace.appendChild(node(doc, 'rect', { class: 'kitten-desk-top', x: '-1', y: '7.4', width: '39', height: '.7', rx: '.3' }));
+  const keyboard = node(doc, 'g', { class: 'kitten-keyboard' });
+  keyboard.appendChild(node(doc, 'path', { class: 'kitten-keyboard-base', d: 'M3 6.2h11.5l1 1.2H2Z' }));
+  keyboard.appendChild(node(doc, 'path', { class: 'kitten-keyboard-keys', d: 'M4.1 6.6h1m1.1 0h1m1.1 0h1m1.1 0h1m1.1 0h1' }));
+  workspace.appendChild(keyboard);
+  const paper = node(doc, 'g', { class: 'kitten-work-paper' });
+  paper.appendChild(node(doc, 'path', { class: 'kitten-paper-page', d: 'M18 1.8h7l1.3 5.6h-7Z' }));
+  paper.appendChild(node(doc, 'path', { class: 'kitten-paper-lines', d: 'M19.4 3.2h4m-3.7 1.4h3.6m-3.3 1.3h2.4' }));
+  paper.appendChild(node(doc, 'path', { class: 'kitten-paper-pencil', d: 'm17 5.8 4.3-2.1' }));
+  workspace.appendChild(paper);
+  const thought = node(doc, 'g', { class: 'kitten-work-thought' });
+  for (let i = 0; i < 3; i++) thought.appendChild(node(doc, 'circle', { cx: 19.4 + i * 1.5, cy: '-8', r: '.45' }));
+  workspace.appendChild(thought);
+  workspace.appendChild(node(doc, 'path', { class: 'kitten-work-check', d: 'm28-.1 1.5 1.5 3-3' }));
+  return workspace;
+}
+
+/** Agrupa los píxeles de cada pieza en trazos fijos: ningún canvas ni bucle adicional. */
+function makePose(doc, pose, articulated = true) {
+  const rows = KITTEN_POSES[pose] || KITTEN_POSES.sentado;
+  const front = pose === 'sentado' || pose === 'saludando';
+  const group = node(doc, 'g', { class: `kitten-pose kitten-pose-${POSE_NAMES[pose] || 'sit'}`, 'data-pose': pose });
+  const head = node(doc, 'g', { class: 'kitten-head' });
+  const parts = new Map();
+  for (const [name, classes] of [
+    ['tail', 'kitten-tail'], ['chest', 'kitten-chest'], ['head', 'kitten-face'],
+    ['ear-l', 'kitten-ear kitten-ear-l'], ['ear-r', 'kitten-ear kitten-ear-r'],
+    ['paw-l', 'kitten-paw kitten-paw-l clawd-arm clawd-arm-l'],
+    ['paw-r', 'kitten-paw kitten-paw-r clawd-arm clawd-arm-r'],
+    ['greeting', 'kitten-greeting-paw'],
+    ['foot-l', 'kitten-foot leg-a'], ['foot-r', 'kitten-foot leg-b'],
+  ]) {
+    const part = node(doc, 'g', { class: classes });
+    parts.set(name, part);
+    (['head', 'ear-l', 'ear-r'].includes(name) ? head : group).appendChild(part);
+  }
+  group.appendChild(head);
+  const eyes = node(doc, 'g', { class: 'kitten-eyes' });
+  const open = node(doc, 'g', { class: 'kitten-eye kitten-eye-open' });
+  eyes.appendChild(open);
+  head.appendChild(eyes);
+  const eyePixels = [];
+  rows.forEach((row, y) => [...row].forEach((token, x) => { if (token === 'E') eyePixels.push({ x, y }); }));
+  const eyeHighlight = (x, y) => rows[y][x] === 'L' && eyePixels.some(p => Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1);
+  const partFor = (x, y) => {
+    if (!articulated) return 'chest';
+    if (pose === 'saludando' && y >= 7 && y <= 12 && x >= 20) return 'greeting';
+    if (front && x >= 21 && y >= 11) return 'tail';
+    if (front && y <= 4 && x <= 12) return 'ear-l';
+    if (front && y <= 4 && x >= 17) return 'ear-r';
+    if (y <= 11) return 'head';
+    if (front && y >= 13 && y <= 16 && x >= 9 && x <= 12) return 'paw-l';
+    if (front && y >= 13 && y <= 16 && x >= 17 && x <= 20) return 'paw-r';
+    if (front && y >= 17 && x >= 11 && x <= 15) return 'foot-l';
+    if (front && y >= 17 && x >= 16 && x <= 19) return 'foot-r';
+    return 'chest';
+  };
+  const paths = new Map();
+  function pixel(part, color, x, y) {
+    const key = `${part}:${color}`;
+    paths.set(key, (paths.get(key) || '') + `M${x} ${y}h1v1h-1Z`);
+  }
+  rows.forEach((row, y) => [...row].forEach((token, x) => {
+    if (token === '.' || token === 'Z') return; // las z usan el reloj y las piezas originales
+    const eye = token === 'E' || eyeHighlight(x, y);
+    const part = partFor(x, y);
+    // Los flancos pertenecen también al torso. Su silueta queda debajo de las
+    // patitas para conservar la barriga cuando las levantan o giran al bailar.
+    // En reposo ambas capas coinciden píxel a píxel con el dibujo original.
+    if (part === 'paw-l' || part === 'paw-r') pixel('chest', token, x, y);
+    // Un cuello de dos píxeles bajo la cabeza articulada evita abrir un hueco
+    // al cabecear. En reposo coincide exactamente con los píxeles originales.
+    if (front && part === 'head' && y >= 10) pixel('chest', token, x, y);
+    pixel(part, eye ? 'B' : token, x, y);
+    if (eye) pixel('eye', token, x, y);
+  }));
+  for (const [key, d] of paths) {
+    const [part, color] = key.split(':');
+    (part === 'eye' ? open : parts.get(part)).appendChild(node(doc, 'path', {
+      d, fill: color === 'E' ? '#3a302c' : KITTEN_PALETTE[color],
+    }));
+  }
+  if (articulated && eyePixels.length) {
+    const xs = [...new Set(eyePixels.map(p => p.x))].sort((a, b) => a - b);
+    const clusters = [];
+    for (const x of xs) {
+      if (!clusters.length || x - clusters.at(-1).at(-1) > 2) clusters.push([]);
+      clusters.at(-1).push(x);
+    }
+    for (const expression of ['happy', 'closed', 'angry', 'dizzy', 'tired']) {
+      const face = node(doc, 'g', { class: `kitten-eye kitten-eye-${expression}` });
+      clusters.forEach((cluster, index) => {
+        const points = eyePixels.filter(p => cluster.includes(p.x));
+        const x = Math.min(...cluster), y = Math.max(...points.map(p => p.y));
+        const w = Math.max(2, Math.max(...cluster) - x + 1);
+        let d = `M${x} ${y}h${w}v1h-${w}Z`;
+        if (expression === 'happy') d = `M${x - 1} ${y}h1v-1h${w}v1h1v1h-1v-1h-${w}v1h-1Z`;
+        if (expression === 'angry') d = index ? `M${x} ${y - 1}h1v-1h${w - 1}v1h-1v1h-${w - 1}Z` : `M${x} ${y - 2}h1v1h${w - 1}v1h-${w - 1}v-1h-1Z`;
+        if (expression === 'dizzy') d = `M${x - 1} ${y - 2}h1v1h1v-1h1v1h-1v1h1v1h-1v-1h-1v1h-1v-1h1v-1h-1Z`;
+        face.appendChild(node(doc, 'path', { d, fill: expression === 'angry' ? '#aa4050' : KITTEN_PALETTE.K }));
+      });
+      eyes.appendChild(face);
+    }
+    // Ojos oscuros con iris de estado y brillo pequeño: se leen sobre el pelaje blanco.
+    for (const cluster of clusters) {
+      const points = eyePixels.filter(p => cluster.includes(p.x));
+      const x = Math.min(...cluster), y = Math.max(...points.map(p => p.y));
+      open.appendChild(node(doc, 'rect', { class: 'kitten-iris', x: x + .25, y: y + .3, width: '.9', height: '.65', rx: '.15', fill: 'var(--kitten-eye, #4ade80)' }));
+      open.appendChild(node(doc, 'rect', { class: 'kitten-eye-shine', x: x + .85, y: y - .6, width: '.55', height: '.55', fill: '#fff' }));
+    }
+  }
+  return group;
+}
+
+export function createKittenPreview(doc = document, pose = 'sentado', { costume = 'none' } = {}) {
+  const svg = node(doc, 'svg', { viewBox: '6 -1 23 21', 'aria-hidden': 'true', class: 'kitten-preview', 'shape-rendering': 'crispEdges' });
+  const art = makePose(doc, pose, false);
+  if (costume === 'auto') {
+    const now = new Date(), month = now.getMonth() + 1, day = now.getDate();
+    costume = month === 10 && day >= 24 ? 'halloween' : month === 12 && day >= 20 && day <= 26 ? 'christmas' : 'none';
+  }
+  if (costume === 'christmas' || costume === 'halloween') art.querySelector('.kitten-head').appendChild(makeHat(doc, pose, costume));
+  svg.appendChild(art);
+  return svg;
+}
+
+export function initKitten() {
+  const host = document.getElementById('clawd');
+  const body = host?.querySelector('.clawd-body');
+  if (!body || body.querySelector('.kitten-art')) return;
+  const all = host.querySelector('.clawd-all');
+  all.insertBefore(makeWorkspace(document), body.nextSibling);
+  const art = node(document, 'g', { class: 'kitten-art', 'aria-hidden': 'true', transform: 'translate(-5.5 -9)' });
+  for (const pose of Object.keys(KITTEN_POSES)) {
+    const sprite = makePose(document, pose);
+    const head = sprite.querySelector('.kitten-head');
+    const front = pose === 'sentado' || pose === 'saludando';
+    head.appendChild(makeHat(document, pose, 'christmas'));
+    head.appendChild(makeHat(document, pose, 'halloween'));
+    if (front) head.appendChild(makeHeadphones(document));
+    for (const [selector, classes] of [
+      ...(front ? [['.clawd-anonymous', 'kitten-mask']] : []),
+    ]) {
+      const accessory = body.querySelector(selector)?.cloneNode(true);
+      if (!accessory) continue;
+      accessory.setAttribute('class', classes);
+      head.appendChild(accessory);
+    }
+    art.appendChild(sprite);
+  }
+  body.insertBefore(art, body.querySelector('.clawd-anonymous'));
+}

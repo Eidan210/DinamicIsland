@@ -80,6 +80,10 @@ internal static class KeyboardModule
     private static long _ctrlDownAt;
     private static long _lastRightCtrlTime;
     private static bool _interveningKey;
+    private static bool _capsDown;
+    private static bool _capsSentForPress;
+    private static int _capsCheckSeq;
+    private static bool? _lastSentCaps;
 
     public static void Start()
     {
@@ -192,7 +196,13 @@ internal static class KeyboardModule
 
     private static void HandleRawInput(IntPtr hRawInput)
     {
-        if (!_enabled || FullscreenModule.IsFullscreen) return;
+        if (!_enabled || FullscreenModule.IsFullscreen)
+        {
+            _capsDown = false;
+            _shiftDown = false;
+            _comboHeld = 0;
+            return;
+        }
 
         uint size = 0;
         var headerSize = (uint)Marshal.SizeOf<RawInputHeader>();
@@ -257,10 +267,42 @@ internal static class KeyboardModule
         }
 
         // 2. Bloq Mayús (Caps Lock)
-        if (vkey == VkCapital && isDown)
+        if (vkey == VkCapital)
         {
-            var isCapsActive = (GetKeyState(VkCapital) & 1) != 0;
-            Program.Send(new { type = "keyboard", action = "caps-lock", active = isCapsActive });
+            if (isDown)
+            {
+                // Al mantener pulsada la tecla Windows manda autorepetición: solo cuenta la primera bajada.
+                if (_capsDown) return;
+                _capsDown = true;
+                _capsSentForPress = false;
+                var seq = Interlocked.Increment(ref _capsCheckSeq);
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(25);
+                    if (Volatile.Read(ref _capsCheckSeq) != seq) return;
+                    var isCapsActive = ReadCapsLockState();
+                    _capsSentForPress = true;
+                    _lastSentCaps = isCapsActive;
+                    Program.Send(new { type = "keyboard", action = "caps-lock", active = isCapsActive });
+                });
+            }
+            else
+            {
+                _capsDown = false;
+                var seq = Interlocked.Increment(ref _capsCheckSeq);
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(15);
+                    if (Volatile.Read(ref _capsCheckSeq) != seq) return;
+                    var isCapsActive = ReadCapsLockState();
+                    if (!_capsSentForPress || _lastSentCaps != isCapsActive)
+                    {
+                        _capsSentForPress = true;
+                        _lastSentCaps = isCapsActive;
+                        Program.Send(new { type = "keyboard", action = "caps-lock", active = isCapsActive });
+                    }
+                });
+            }
             return;
         }
 
@@ -448,8 +490,32 @@ internal static class KeyboardModule
     [DllImport("user32.dll")]
     private static extern IntPtr DefWindowProcW(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam);
 
+    private static bool ReadCapsLockState()
+    {
+        var foreground = GetForegroundWindow();
+        var foregroundThread = foreground != IntPtr.Zero ? GetWindowThreadProcessId(foreground, out _) : 0;
+        var currentThread = GetCurrentThreadId();
+        var attached = foregroundThread != 0 && foregroundThread != currentThread &&
+            AttachThreadInput(currentThread, foregroundThread, true);
+        try
+        {
+            return (GetKeyState(VkCapital) & 1) != 0;
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(currentThread, foregroundThread, false);
+        }
+    }
+
     [DllImport("user32.dll")]
     private static extern short GetKeyState(int nVirtKey);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();

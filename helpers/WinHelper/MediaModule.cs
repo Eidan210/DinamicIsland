@@ -21,6 +21,7 @@
 // =============================================================================
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
@@ -86,6 +87,7 @@ internal static class MediaModule
     private static byte[]? _lastArtBytes;
     private static string _lastArtBase64 = "";
     private static MediaMessage? _lastSent;
+    private static int _mediaTimeoutRetries;
 
     /// <summary>Empieza a escuchar la música. Devuelve false si Windows no lo permite.</summary>
     public static async Task<bool> StartAsync()
@@ -139,18 +141,28 @@ internal static class MediaModule
                 Program.LogError("No se pudo obtener la sesión actual: " + ex.Message);
             }
 
+            if (ReferenceEquals(previous, current)) return;
+
             if (previous is not null)
             {
-                previous.MediaPropertiesChanged -= OnMediaPropertiesChanged;
-                previous.PlaybackInfoChanged -= OnPlaybackInfoChanged;
-                previous.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
+                try { previous.MediaPropertiesChanged -= OnMediaPropertiesChanged; } catch { }
+                try { previous.PlaybackInfoChanged -= OnPlaybackInfoChanged; } catch { }
+                try { previous.TimelinePropertiesChanged -= OnTimelinePropertiesChanged; } catch { }
             }
 
             if (current is not null)
             {
-                current.MediaPropertiesChanged += OnMediaPropertiesChanged;
-                current.PlaybackInfoChanged += OnPlaybackInfoChanged;
-                current.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
+                try
+                {
+                    current.MediaPropertiesChanged += OnMediaPropertiesChanged;
+                    current.PlaybackInfoChanged += OnPlaybackInfoChanged;
+                    current.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
+                }
+                catch (Exception ex)
+                {
+                    Program.LogError("La sesión multimedia se cerró al conectar eventos: " + ex.Message);
+                    current = null;
+                }
             }
 
             Volatile.Write(ref _session, current);
@@ -197,6 +209,29 @@ internal static class MediaModule
         }
     }
 
+    private static void ResetMediaState(bool force, ref string? art)
+    {
+        if (_lastArtBytes is not null || !string.IsNullOrEmpty(_lastArtBase64) || force) art = "";
+        _title = _artist = _album = "";
+        _lastArtBytes = null;
+        _lastArtBase64 = "";
+        _mediaTimeoutRetries = 0;
+    }
+
+    private static void DetachDeadSession(Session dead)
+    {
+        lock (SessionLock)
+        {
+            if (ReferenceEquals(_session, dead))
+            {
+                try { dead.MediaPropertiesChanged -= OnMediaPropertiesChanged; } catch { }
+                try { dead.PlaybackInfoChanged -= OnPlaybackInfoChanged; } catch { }
+                try { dead.TimelinePropertiesChanged -= OnTimelinePropertiesChanged; } catch { }
+                Volatile.Write(ref _session, null);
+            }
+        }
+    }
+
     private static async Task PublishAsync(Refresh what)
     {
         var session = Volatile.Read(ref _session);
@@ -205,11 +240,46 @@ internal static class MediaModule
 
         if (session is null)
         {
-            // No suena nada en ninguna app.
-            if (_lastArtBytes is not null || force) art = "";
-            _title = _artist = _album = "";
-            _lastArtBytes = null;
-            _lastArtBase64 = "";
+            ResetMediaState(force, ref art);
+            SendIfChanged(new MediaMessage { Status = "none", Timestamp = Program.Now(), Art = art }, force);
+            return;
+        }
+
+        Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackInfo? playback;
+        Windows.Media.Control.GlobalSystemMediaTransportControlsSessionTimelineProperties timeline;
+        string appId;
+        try
+        {
+            playback = session.GetPlaybackInfo();
+            timeline = session.GetTimelineProperties();
+            appId = session.SourceAppUserModelId ?? "";
+        }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException)
+        {
+            // El reproductor se cerró justo al leer su estado: limpiamos sin bloquear ni dejar datos viejos.
+            DetachDeadSession(session);
+            ListenToCurrentSession();
+            if (Volatile.Read(ref _session) is not null)
+            {
+                Request(Refresh.Media | Refresh.Playback);
+                return;
+            }
+            ResetMediaState(force, ref art);
+            SendIfChanged(new MediaMessage { Status = "none", Timestamp = Program.Now(), Art = art }, force);
+            return;
+        }
+
+        var status = StatusName(playback?.PlaybackStatus);
+        if (status == "closed")
+        {
+            DetachDeadSession(session);
+            ListenToCurrentSession();
+            if (Volatile.Read(ref _session) is not null)
+            {
+                Request(Refresh.Media | Refresh.Playback);
+                return;
+            }
+            ResetMediaState(force, ref art);
             SendIfChanged(new MediaMessage { Status = "none", Timestamp = Program.Now(), Art = art }, force);
             return;
         }
@@ -217,27 +287,54 @@ internal static class MediaModule
         // Título, artista, álbum y carátula: solo cuando la app avisa de que cambiaron.
         if (what.HasFlag(Refresh.Media) || force)
         {
-            var properties = await session.TryGetMediaPropertiesAsync();
-            _title = properties?.Title ?? "";
-            _artist = string.IsNullOrWhiteSpace(properties?.Artist) ? properties?.AlbumArtist ?? "" : properties.Artist;
-            _album = properties?.AlbumTitle ?? "";
+            try
+            {
+                var properties = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                _mediaTimeoutRetries = 0;
+                _title = properties?.Title ?? "";
+                _artist = string.IsNullOrWhiteSpace(properties?.Artist) ? properties?.AlbumArtist ?? "" : properties.Artist;
+                _album = properties?.AlbumTitle ?? "";
 
-            var artBytes = await ReadThumbnailAsync(properties?.Thumbnail);
-            if (!SameBytes(artBytes, _lastArtBytes))
-            {
-                _lastArtBytes = artBytes;
-                _lastArtBase64 = artBytes is null ? "" : await ToSmallJpegBase64Async(artBytes);
-                art = _lastArtBase64;
+                var artBytes = await ReadThumbnailAsync(properties?.Thumbnail);
+                if (!SameBytes(artBytes, _lastArtBytes))
+                {
+                    _lastArtBytes = artBytes;
+                    _lastArtBase64 = artBytes is null ? "" : await ToSmallJpegBase64Async(artBytes);
+                    art = _lastArtBase64;
+                }
+                else if (force)
+                {
+                    art = _lastArtBase64;
+                }
             }
-            else if (force)
+            catch (TimeoutException)
             {
-                art = _lastArtBase64;
+                // Un cambio de canción o cierre lento no debe congelar ni ciclar el bucle multimedia.
+                if (_mediaTimeoutRetries < 2)
+                {
+                    _mediaTimeoutRetries++;
+                    Program.LogError($"Tiempo agotado leyendo metadatos de canción; reintento {_mediaTimeoutRetries}/2.");
+                    _ = Task.Delay(250).ContinueWith(_ => Request(Refresh.Media | Refresh.Playback));
+                }
+                else
+                {
+                    Program.LogError("Tiempo agotado leyendo metadatos de canción; esperando próximo evento multimedia.");
+                }
+            }
+            catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException)
+            {
+                DetachDeadSession(session);
+                ListenToCurrentSession();
+                if (Volatile.Read(ref _session) is not null)
+                {
+                    Request(Refresh.Media | Refresh.Playback);
+                    return;
+                }
+                ResetMediaState(force, ref art);
+                SendIfChanged(new MediaMessage { Status = "none", Timestamp = Program.Now(), Art = art }, force);
+                return;
             }
         }
-
-        var playback = session.GetPlaybackInfo();
-        var timeline = session.GetTimelineProperties();
-        var status = StatusName(playback?.PlaybackStatus);
 
         var rate = playback?.PlaybackRate ?? 1.0;
         if (rate <= 0) rate = 1.0;
@@ -262,7 +359,7 @@ internal static class MediaModule
             Title = _title,
             Artist = _artist,
             Album = _album,
-            App = session.SourceAppUserModelId ?? "",
+            App = appId,
             Position = Math.Round(position, 3),
             Duration = Math.Round(duration, 3),
             Rate = rate,
@@ -313,11 +410,11 @@ internal static class MediaModule
         if (thumbnail is null) return null;
         try
         {
-            using var stream = await thumbnail.OpenReadAsync();
+            using var stream = await thumbnail.OpenReadAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
             if (stream.Size == 0 || stream.Size > 20_000_000) return null;
             using var input = stream.AsStreamForRead();
             using var memory = new MemoryStream();
-            await input.CopyToAsync(memory);
+            await input.CopyToAsync(memory).WaitAsync(TimeSpan.FromMilliseconds(1500));
             return memory.ToArray();
         }
         catch (Exception ex)
@@ -337,7 +434,9 @@ internal static class MediaModule
         {
             using var source = new MemoryStream(original);
             var decoder = await BitmapDecoder.CreateAsync(source.AsRandomAccessStream());
-            var scale = Math.Min(1.0, (double)MaxArtSize / Math.Max(decoder.PixelWidth, decoder.PixelHeight));
+            var maxDim = Math.Max(decoder.PixelWidth, decoder.PixelHeight);
+            if (maxDim == 0) return "";
+            var scale = Math.Min(1.0, (double)MaxArtSize / maxDim);
             var transform = new BitmapTransform
             {
                 ScaledWidth = (uint)Math.Max(1, Math.Round(decoder.PixelWidth * scale)),
@@ -376,7 +475,7 @@ internal static class MediaModule
         catch (Exception ex)
         {
             Program.LogError("No se pudo reducir la carátula, mando la original: " + ex.Message);
-            return Convert.ToBase64String(original);
+            return original.Length <= 512_000 ? Convert.ToBase64String(original) : "";
         }
     }
 
@@ -396,37 +495,48 @@ internal static class MediaModule
             return true;
         }
 
+        if (command is not ("play" or "pause" or "toggle" or "next" or "previous" or "seek")) return false;
         var session = Volatile.Read(ref _session);
-        switch (command)
+        if (session is null) return true;
+        try
         {
-            case "play":
-                if (session is not null) await session.TryPlayAsync();
-                return true;
-            case "pause":
-                if (session is not null) await session.TryPauseAsync();
-                return true;
-            case "toggle":
-                if (session is not null) await session.TryTogglePlayPauseAsync();
-                return true;
-            case "next":
-                if (session is not null) await session.TrySkipNextAsync();
-                return true;
-            case "previous":
-                if (session is not null) await session.TrySkipPreviousAsync();
-                return true;
-            case "seek":
-                if (session is not null &&
-                    double.TryParse(argument, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) &&
-                    seconds >= 0)
-                {
-                    // Windows mide la posición en "ticks" (diezmillonésimas de segundo).
-                    var start = session.GetTimelineProperties().StartTime;
-                    await session.TryChangePlaybackPositionAsync((start + TimeSpan.FromSeconds(seconds)).Ticks);
-                }
-                return true;
-            default:
-                return false;
+            switch (command)
+            {
+                case "play":
+                    await session.TryPlayAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    return true;
+                case "pause":
+                    await session.TryPauseAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    return true;
+                case "toggle":
+                    await session.TryTogglePlayPauseAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    return true;
+                case "next":
+                    await session.TrySkipNextAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    return true;
+                case "previous":
+                    await session.TrySkipPreviousAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    return true;
+                case "seek":
+                    if (double.TryParse(argument, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) &&
+                        seconds >= 0 && double.IsFinite(seconds))
+                    {
+                        // Windows mide la posición en "ticks" (diezmillonésimas de segundo).
+                        var start = session.GetTimelineProperties().StartTime;
+                        await session.TryChangePlaybackPositionAsync((start + TimeSpan.FromSeconds(seconds)).Ticks)
+                            .AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    }
+                    return true;
+            }
         }
+        catch (Exception ex)
+        {
+            Program.LogError($"Orden multimedia \"{command}\" interrumpida al cambiar/cerrar reproductor: {ex.Message}");
+            DetachDeadSession(session);
+            ListenToCurrentSession();
+            Request(Refresh.Media | Refresh.Playback);
+        }
+        return true;
     }
 
     private static string StatusName(PlaybackStatus? status) => status switch

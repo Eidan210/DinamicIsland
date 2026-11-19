@@ -129,19 +129,17 @@ function toggleEvent(id) {
   return { ok: true, enabled: event.enabled };
 }
 
-function scheduleNextUpcoming() {
-  clearTimeout(nextEventTimer);
-  const now = new Date();
+function findNextOccurrence(events, now = new Date()) {
   let earliestDiffMs = null;
   let nextEvent = null;
 
-  for (const event of scheduleData.events) {
+  for (const event of events || []) {
     if (!event.enabled || !Array.isArray(event.days) || !event.days.length || !event.time) continue;
 
     const [h, m] = event.time.split(':').map(Number);
 
-    // Revisamos los próximos 7 días para encontrar la siguiente ocurrencia
-    for (let offset = 0; offset < 7; offset++) {
+    // Revisamos hoy + los próximos 7 días (incluyendo +7 si la hora de hoy ya pasó)
+    for (let offset = 0; offset <= 7; offset++) {
       const candidate = new Date(now);
       candidate.setDate(candidate.getDate() + offset);
       candidate.setHours(h, m, 0, 0);
@@ -161,24 +159,42 @@ function scheduleNextUpcoming() {
     }
   }
 
-  if (earliestDiffMs !== null && nextEvent) {
-    nextEventTimer = setTimeout(() => {
-      addNotice({
-        key: `schedule:${nextEvent.id}`,
-        kind: 'schedule',
-        tone: 'info',
-        title: `Horario · ${nextEvent.title}`,
-        text: `Son las ${nextEvent.time}`,
-        alert: true,
-      });
-      sendToRenderer('light:focusDone');
-      scheduleNextUpcoming();
-    }, earliestDiffMs);
-  }
+  return nextEvent ? { event: nextEvent, diffMs: earliestDiffMs } : null;
+}
+
+function scheduleNextUpcoming() {
+  clearTimeout(nextEventTimer);
+  const found = findNextOccurrence(scheduleData.events, new Date());
+  if (!found) return;
+
+  const { event: nextEvent, diffMs: earliestDiffMs } = found;
+  nextEventTimer = setTimeout(() => {
+    addNotice({
+      key: `schedule:${nextEvent.id}`,
+      kind: 'schedule',
+      tone: 'info',
+      title: `Horario · ${nextEvent.title}`,
+      text: `Son las ${nextEvent.time}`,
+      alert: true,
+    });
+    sendToRenderer('light:focusDone');
+    scheduleNextUpcoming();
+  }, earliestDiffMs);
+}
+
+function onSystemResume() {
+  scheduleNextUpcoming();
+  broadcast();
 }
 
 function initSchedule() {
   loadSchedule();
+  try {
+    const { powerMonitor } = require('electron');
+    if (powerMonitor && typeof powerMonitor.on === 'function') {
+      powerMonitor.on('resume', onSystemResume);
+    }
+  } catch {}
 }
 
 module.exports = {
@@ -188,4 +204,6 @@ module.exports = {
   addEvent,
   removeEvent,
   toggleEvent,
+  findNextOccurrence,
+  onSystemResume,
 };

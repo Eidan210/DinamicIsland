@@ -370,6 +370,8 @@ describe('Milestone 2 Adversarial & Empirical Challenge Suite', () => {
     });
 
     it('processes "transcript" event, updates state to done (result card), and forwards to renderer', () => {
+      registeredHelperHandler({ type: 'voice', event: 'status', status: 'transcribing' });
+      capturedRendererEvents.length = 0;
       registeredHelperHandler({
         type: 'voice',
         event: 'transcript',
@@ -406,6 +408,7 @@ describe('Milestone 2 Adversarial & Empirical Challenge Suite', () => {
 
       // Case A: voicePasteOnFinish = false
       state.settings.voicePasteOnFinish = false;
+      registeredHelperHandler({ type: 'voice', event: 'status', status: 'transcribing' });
       registeredHelperHandler({
         type: 'voice',
         event: 'transcript',
@@ -418,6 +421,7 @@ describe('Milestone 2 Adversarial & Empirical Challenge Suite', () => {
       helper.sendToHelper = (cmd) => helperCommands.push(cmd);
 
       state.settings.voicePasteOnFinish = true;
+      registeredHelperHandler({ type: 'voice', event: 'status', status: 'transcribing' });
       registeredHelperHandler({
         type: 'voice',
         event: 'transcript',
@@ -533,6 +537,7 @@ describe('Milestone 2 Adversarial & Empirical Challenge Suite', () => {
     it('pasteToApp() falls back to lastTranscript if argument is empty or omitted', async () => {
       // Simulate received transcript via the registered handler
       assert.strictEqual(typeof registeredHelperHandler, 'function', 'registeredHelperHandler must be registered');
+      registeredHelperHandler({ type: 'voice', event: 'status', status: 'transcribing' });
       registeredHelperHandler({
         type: 'voice',
         event: 'transcript',

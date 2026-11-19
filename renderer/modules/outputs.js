@@ -9,8 +9,10 @@
 // =============================================================================
 
 import { $ } from './utils.js';
-import { onPanelChange } from './panel.js';
+import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
 import { onTabChange } from './tabs.js';
+import { state } from './state.js';
+import { updateShape } from './island.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -23,12 +25,29 @@ const ENTER_MS = 700; // lo que dura la entrada en cascada de la lista
 
 let audio = { devices: [], pendingId: null };
 let enterTimer = null;
+const changeListeners = [];
 
-/** Un icono según el nombre: auriculares, pantalla (HDMI) o altavoz. */
-function iconFor(name = '') {
-  if (/auricular|headphone|headset|casco|earbud|buds|airpods/i.test(name)) return 'i-headphones';
-  if (/hdmi|displayport|monitor|pantalla|display|\btv\b|televisor/i.test(name)) return 'i-monitor';
-  return 'i-speaker';
+export function getCurrentOutput() {
+  return audio.devices.find(device => device.isDefault) || null;
+}
+
+export function onAudioChange(listener) {
+  changeListeners.push(listener);
+}
+
+/** El selector y el aviso de volumen comparten el modelo y el icono de la salida. */
+export function describeOutput(device = getCurrentOutput()) {
+  const name = device?.name || 'Volumen';
+  if (/airpods/i.test(name) && !/airpods\s*max/i.test(name)) {
+    return { kind: 'airpods', name: 'AirPods Pro 2', icon: 'i-airpods-pro-2' };
+  }
+  if (device?.kind === 'headphones' || /auricular|headphone|headset|casco|earbud|buds|airpods|\bbeats\b/i.test(name)) {
+    return { kind: 'headphones', name, icon: 'i-headphones' };
+  }
+  if (/hdmi|displayport|monitor|pantalla|display|\btv\b|televisor/i.test(name)) {
+    return { kind: 'monitor', name, icon: 'i-monitor' };
+  }
+  return { kind: 'speaker', name, icon: 'i-speaker' };
 }
 
 function createIcon(id, className) {
@@ -48,7 +67,10 @@ export function setAudioState(next) {
     devices: Array.isArray(next?.devices) ? next.devices : [],
     pendingId: next?.pendingId || null,
   };
+  state.audio = audio;
   renderOutputs();
+  changeListeners.forEach(listener => listener());
+  updateShape();
 }
 
 function renderOutputs() {
@@ -72,7 +94,7 @@ function createOutputItem(device, index) {
   const name = document.createElement('span');
   name.className = 'output-name';
   name.textContent = device.name; // textContent: el nombre nunca se interpreta como HTML
-  item.append(createIcon(iconFor(device.name), 'output-icon'), name, createIcon('i-check-mark', 'output-check'));
+  item.append(createIcon(describeOutput(device).icon, 'output-icon'), name, createIcon('i-check-mark', 'output-check'));
 
   item.addEventListener('click', (event) => {
     // La lista se vuelve a dibujar al cambiar la salida: que el clic no llegue
@@ -96,16 +118,24 @@ function placeOutputs() {
 }
 
 function openOutputs() {
+  claimPanelPopover(closeOutputs);
   placeOutputs();
   popover.classList.add('is-open', 'is-entering');
+  popover.inert = false;
+  popover.setAttribute('aria-hidden', 'false');
   button.setAttribute('aria-expanded', 'true');
   clearTimeout(enterTimer);
   enterTimer = setTimeout(() => popover.classList.remove('is-entering'), ENTER_MS);
+  popover.focus({ preventScroll: true });
 }
 
 function closeOutputs() {
   if (!isOpen()) return;
-  popover.classList.remove('is-open');
+  releasePanelPopover(closeOutputs);
+  clearTimeout(enterTimer);
+  popover.classList.remove('is-open', 'is-entering');
+  popover.inert = true;
+  popover.setAttribute('aria-hidden', 'true');
   button.setAttribute('aria-expanded', 'false');
 }
 
@@ -128,7 +158,7 @@ export function initOutputs() {
       if (event.key === 'Escape' && isOpen()) {
         event.preventDefault();
         closeOutputs();
-        button.blur();
+        button.focus({ preventScroll: true });
       }
     },
     true

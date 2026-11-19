@@ -17,11 +17,12 @@
 //  encima, al tocarlo o al abrir su página.
 // =============================================================================
 
-import { $, animate, cssEasing, isMotionReduced } from './utils.js';
+import { $, animate, cssEasing, getMotionScale, isMotionReduced, setText } from './utils.js';
 import { state } from './state.js';
 import { onShapeChange } from './island.js';
 import { onPanelChange } from './panel.js';
-import { getCurrentTab, onTabChange, showTab } from './tabs.js';
+import { onClockTick } from './clock.js';
+import { getCurrentTab, onTabChange, showTab, syncTallState } from './tabs.js';
 import { addLocalNotice } from './notices.js';
 import { CELLS, COLUMNS, ROWS, dropIndex, fits, freeCells, placeWidgets, usedCells } from './home-grid.js';
 import { DEFAULT_LAYOUT, LAYOUT_PRESETS, WIDGETS, WIDGET_BY_TYPE } from '../widgets/index.js';
@@ -40,6 +41,10 @@ const panelEl = document.querySelector('.panel');
 const homeEl = $('home');
 const grid = $('widgets');
 const emptyEl = $('home-empty');
+const greetingEl = $('home-greeting');
+const customizeButton = $('home-customize');
+const customizeLabel = $('home-customize-label');
+const emptyAddButton = $('home-empty-add');
 const addButton = $('home-add');
 const layoutsButton = $('home-layouts');
 const doneButton = $('home-done');
@@ -49,6 +54,7 @@ const catalogList = $('catalog-list');
 const catalogFree = $('catalog-free');
 const layoutsEl = $('layouts');
 const layoutsList = $('layouts-list');
+let selectedPreset = null;
 
 const elements = new Map(); // tipo → <article> del widget
 const slots = []; // los huecos con "+" del modo edición
@@ -62,6 +68,38 @@ let suppressClick = false; // tras la pulsación larga, el clic al soltar no abr
 let saveTimer = null;
 let hintTimer = null;
 let newsReady = false; // hasta arrancar, lo que haya cuenta como visto
+let homeWasVisible = false;
+let entryTimer = null;
+let editStart = null;
+const editHistory = [];
+let saveQueue = Promise.resolve();
+
+function rememberLayout() {
+  if (!editing) return;
+  const snapshot = cloneLayout(layout);
+  if (JSON.stringify(editHistory.at(-1)) !== JSON.stringify(snapshot)) editHistory.push(snapshot);
+  if (editHistory.length > 24) editHistory.shift();
+}
+
+function undoLayout() {
+  if (!editing || !editHistory.length) return;
+  cancelDrag();
+  layout = editHistory.pop();
+  closePopovers();
+  applyLayout({ flip: true });
+  scheduleSave();
+  showHint('Cambio deshecho');
+}
+
+function cancelEditing() {
+  if (!editing || !editStart) return;
+  cancelDrag();
+  layout = cloneLayout(editStart);
+  applyLayout({ flip: true });
+  scheduleSave();
+  exitEditMode();
+  customizeButton.focus({ preventScroll: true });
+}
 
 // -----------------------------------------------------------------------------
 // Utilidades
@@ -74,6 +112,44 @@ function cloneLayout(list) {
 /** ¿Se ve Home? (panel abierto en la página Home) */
 function isHomeVisible() {
   return state.isExpanded && getCurrentTab() === 'home';
+}
+
+function updateGreeting(now = new Date()) {
+  const hour = now.getHours();
+  setText(greetingEl, hour >= 5 && hour < 12 ? 'Buenos días' : hour >= 12 && hour < 19 ? 'Buenas tardes' : 'Buenas noches');
+}
+
+function finishEntry() {
+  clearTimeout(entryTimer);
+  entryTimer = null;
+  panelEl.dataset.homeEntering = 'false';
+}
+
+function syncPresentation() {
+  const visible = isHomeVisible() && !document.hidden;
+  panelEl.dataset.homeVisible = String(visible);
+  if (visible) updateGreeting();
+  if (visible && !homeWasVisible && !isMotionReduced()) {
+    finishEntry();
+    panelEl.dataset.homeEntering = 'true';
+    entryTimer = setTimeout(finishEntry, Math.round(500 * getMotionScale()));
+  }
+  if (!visible || isMotionReduced()) {
+    finishEntry();
+  }
+  homeWasVisible = visible;
+}
+
+function syncEditControls() {
+  customizeButton.setAttribute('aria-pressed', String(editing));
+  customizeButton.title = editing ? 'Terminar de personalizar Home' : 'Personalizar los widgets de Home';
+  setText(customizeLabel, editing ? 'Listo' : 'Personalizar');
+  for (const widget of WIDGETS) {
+    const el = elements.get(widget.type);
+    el.tabIndex = editing || widget.goto || widget.tap ? 0 : -1;
+    el.querySelectorAll('.widget-badge').forEach((button) => { button.tabIndex = editing ? 0 : -1; });
+  }
+  renderSlots();
 }
 
 /**
@@ -174,6 +250,7 @@ function playFlip(before, skip) {
 
 /** Los huecos libres (solo se ven en el modo edición): un "+" que abre el catálogo. */
 function renderSlots() {
+  if ($('home-undo')) $('home-undo').disabled = !editHistory.length;
   const free = freeCells(layout);
   while (slots.length < free.length) {
     const slot = document.createElement('button');
@@ -192,6 +269,7 @@ function renderSlots() {
   slots.forEach((slot, index) => {
     const cell = free[index];
     slot.hidden = !cell;
+    slot.tabIndex = editing && cell ? 0 : -1;
     if (!cell) return;
     slot.style.gridColumn = String(cell.col);
     slot.style.gridRow = String(cell.row);
@@ -240,9 +318,14 @@ function markSeen(type) {
 
 function enterEditMode() {
   if (editing) return;
+  editStart = cloneLayout(layout);
+  editHistory.length = 0;
   editing = true;
   homeEl.dataset.editing = 'true';
   panelEl.dataset.editing = 'true';
+  syncTallState();
+  finishEntry();
+  syncEditControls();
   showHint(DEFAULT_HINT, { sticky: true });
 }
 
@@ -253,6 +336,8 @@ function exitEditMode() {
   editing = false;
   homeEl.dataset.editing = 'false';
   panelEl.dataset.editing = 'false';
+  syncTallState();
+  syncEditControls();
   flushSave();
 }
 
@@ -276,6 +361,7 @@ function refuse(el, text) {
 function removeWidget(type) {
   const index = layout.findIndex((widget) => widget.type === type);
   if (index < 0) return;
+  rememberLayout();
   layout.splice(index, 1);
   const el = elements.get(type);
   // Se encoge y desaparece; después los demás se recolocan
@@ -301,6 +387,7 @@ function toggleSize(type) {
     refuse(elements.get(type), NO_ROOM);
     return;
   }
+  rememberLayout();
   layout = next;
   applyLayout({ flip: true });
   scheduleSave();
@@ -313,6 +400,7 @@ function addWidget(type, size) {
     showHint(NO_ROOM, { tone: 'warning' });
     return;
   }
+  rememberLayout();
   layout = next;
   closePopovers();
   applyLayout({ flip: true });
@@ -321,6 +409,7 @@ function addWidget(type, size) {
 }
 
 function applyPreset(preset) {
+  rememberLayout();
   layout = sanitize(preset.widgets) || cloneLayout(DEFAULT_LAYOUT);
   closePopovers();
   applyLayout({ flip: true });
@@ -345,9 +434,12 @@ function flushSave() {
 
 async function saveNow() {
   saveTimer = null;
+  const snapshot = cloneLayout(layout);
   let result = null;
   try {
-    result = await window.notch.home.save(cloneLayout(layout));
+    const job = saveQueue.then(() => window.notch.home.save(snapshot));
+    saveQueue = job.catch(() => {});
+    result = await job;
   } catch {
     result = null;
   }
@@ -366,11 +458,13 @@ async function saveNow() {
 // -----------------------------------------------------------------------------
 
 function renderCatalog() {
-  const missing = WIDGETS.filter((widget) => !layout.some((entry) => entry.type === widget.type));
+  const normalize = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+  const query = normalize($('catalog-search')?.value || '');
+  const missing = WIDGETS.filter(widget => !layout.some(entry => entry.type === widget.type) && normalize(widget.name + ' ' + widget.description).includes(query));
   const free = CELLS - usedCells(layout);
   catalogFree.textContent = free === 1 ? 'Queda 1 hueco' : `Quedan ${free} huecos`;
   if (!missing.length) {
-    catalogList.replaceChildren(textSpan('catalog-empty', 'Ya tienes todos los widgets en Home'));
+    catalogList.replaceChildren(textSpan('catalog-empty', query ? 'No hay widgets que coincidan. Prueba otro nombre.' : 'Ya tienes todos los widgets en Home'));
     return;
   }
   catalogList.replaceChildren(
@@ -405,15 +499,21 @@ function renderCatalog() {
 
 function renderLayouts() {
   const current = JSON.stringify(layout);
+  selectedPreset = LAYOUT_PRESETS.find(preset => JSON.stringify(sanitize(preset.widgets)) === current) || null;
   layoutsList.replaceChildren(
     ...LAYOUT_PRESETS.map((preset, index) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'layout-option';
+      button.dataset.preset = String(index);
       button.style.setProperty('--i', String(index));
+      button.setAttribute('aria-label', `${preset.name}: ${preset.description}`);
+      const isCurrent = JSON.stringify(sanitize(preset.widgets)) === current;
+      button.dataset.current = String(isCurrent);
       // La miniatura: la misma rejilla de 4×2 en pequeño, con el icono de cada widget
       const preview = document.createElement('span');
       preview.className = 'layout-preview';
+      preview.setAttribute('aria-hidden', 'true');
       const places = placeWidgets(preset.widgets) || new Map();
       for (const entry of preset.widgets) {
         const widget = WIDGET_BY_TYPE.get(entry.type);
@@ -425,17 +525,31 @@ function renderLayouts() {
         block.style.gridRow = String(place.row);
         block.style.setProperty('--widget-accent', widget.accent);
         block.append(iconSvg(widget.icon, 'layout-block-icon'));
+        block.title = widget.name;
         preview.append(block);
       }
-      button.append(preview, textSpan('layout-name', preset.name));
-      button.setAttribute('aria-pressed', String(JSON.stringify(sanitize(preset.widgets)) === current));
+      const heading = textSpan('layout-heading', '');
+      heading.append(textSpan('layout-name', preset.name), textSpan('layout-badge', isCurrent ? 'Actual' : `${preset.widgets.length} widgets`));
+      button.append(preview, heading, textSpan('layout-description', preset.description));
+      button.setAttribute('aria-pressed', String(preset === selectedPreset));
       button.addEventListener('click', (event) => {
         event.stopPropagation();
-        applyPreset(preset);
+        selectedPreset = preset;
+        syncLayoutSelection();
       });
       return button;
     })
   );
+  syncLayoutSelection();
+}
+
+function syncLayoutSelection() {
+  layoutsList.querySelectorAll('.layout-option').forEach(button => {
+    button.setAttribute('aria-pressed', String(LAYOUT_PRESETS[Number(button.dataset.preset)] === selectedPreset));
+  });
+  const current = selectedPreset && JSON.stringify(sanitize(selectedPreset.widgets)) === JSON.stringify(layout);
+  $('layouts-apply').disabled = !selectedPreset || current;
+  setText($('layouts-selection'), current ? 'Este es tu diseño actual' : selectedPreset ? `${selectedPreset.name} · Puedes deshacer el cambio` : 'Elige un diseño para tu Home');
 }
 
 function isPopoverOpen() {
@@ -451,6 +565,8 @@ function openPopover(popover, button, { toggle = true } = {}) {
   else renderLayouts();
   popover.classList.add('is-open', 'is-entering');
   button.setAttribute('aria-expanded', 'true');
+  if (popover === catalogEl) $('catalog-search')?.focus({ preventScroll: true });
+  else (layoutsList.querySelector('[aria-pressed="true"]') || layoutsList.querySelector('.layout-option'))?.focus({ preventScroll: true });
   setTimeout(() => popover.classList.remove('is-entering'), 700);
 }
 
@@ -471,7 +587,7 @@ function closePopovers() {
 function onPointerDown(event) {
   if (event.button !== 0) return;
   suppressClick = false;
-  if (event.target.closest('.widget-badge, .widget-slot')) return;
+  if (event.target.closest('.widget-badge, .widget-slot, .widget-ctrl, .widget-art-btn, .widget-wave-bar')) return;
   const el = event.target.closest('.widget');
   if (editing) {
     if (el) startDrag(el, event);
@@ -567,6 +683,7 @@ function moveDrag(event) {
   const index = dropIndex(layout, drag.type, cell);
   const currentIndex = layout.findIndex((widget) => widget.type === drag.type);
   if (index >= 0 && index !== currentIndex) {
+    if (!drag.moved) rememberLayout();
     const [moved] = layout.splice(currentIndex, 1);
     layout.splice(index, 0, moved);
     drag.moved = true;
@@ -613,6 +730,10 @@ function onGridClick(event) {
   const el = event.target.closest('.widget');
   const widget = el && WIDGET_BY_TYPE.get(el.dataset.widget);
   if (!widget) return;
+  activateWidget(widget);
+}
+
+function activateWidget(widget) {
   markSeen(widget.type);
   if (widget.tap) widget.tap();
   else if (widget.goto) showTab(widget.goto);
@@ -662,10 +783,18 @@ export function initHome() {
   for (const widget of WIDGETS) {
     const el = grid.querySelector(`.widget[data-widget="${widget.type}"]`);
     elements.set(widget.type, el);
+    el.style.setProperty('--widget-tint', widget.accent);
+    el.setAttribute('aria-label', widget.name);
     addBadges(el, widget);
     // Pasar el ratón por encima: sus novedades ya están vistas
     el.addEventListener('pointerenter', () => {
       if (el.dataset.news === 'true' && !editing) markSeen(widget.type);
+    });
+    el.addEventListener('keydown', (event) => {
+      if (event.target !== el || editing || event.repeat || !['Enter', ' '].includes(event.key)) return;
+      if (!widget.tap && !widget.goto) return;
+      event.preventDefault();
+      activateWidget(widget);
     });
     widget.init({ isVisible: () => isHomeVisible() && !el.hidden });
   }
@@ -691,13 +820,46 @@ export function initHome() {
     event.stopPropagation();
     openPopover(catalogEl, addButton);
   });
+  $('catalog-search')?.addEventListener('input', renderCatalog);
+  catalogEl.addEventListener('click', event => event.stopPropagation());
+  $('home-undo')?.addEventListener('click', event => { event.stopPropagation();undoLayout(); });
+  $('home-cancel')?.addEventListener('click', event => { event.stopPropagation();cancelEditing(); });
   layoutsButton.addEventListener('click', (event) => {
     event.stopPropagation();
     openPopover(layoutsEl, layoutsButton);
   });
+  $('layouts-close').addEventListener('click', () => { closePopovers(); layoutsButton.focus({ preventScroll: true }); });
+  $('layouts-apply').addEventListener('click', event => {
+    event.stopPropagation();
+    if (selectedPreset) applyPreset(selectedPreset);
+    layoutsButton.focus({ preventScroll: true });
+  });
+  layoutsList.addEventListener('keydown', event => {
+    const buttons = [...layoutsList.querySelectorAll('.layout-option')];
+    const index = buttons.indexOf(event.target);
+    if (index < 0) return;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[event.key];
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : step ? (index + step + buttons.length) % buttons.length : null;
+    if (next === null) return;
+    event.preventDefault();event.stopPropagation();buttons[next].focus({ preventScroll: true });
+  });
   doneButton.addEventListener('click', (event) => {
     event.stopPropagation();
     exitEditMode();
+    customizeButton.focus({ preventScroll: true });
+  });
+  customizeButton.addEventListener('click', () => {
+    cancelPress();
+    if (editing) exitEditMode();
+    else {
+      enterEditMode();
+      doneButton.focus({ preventScroll: true });
+    }
+  });
+  emptyAddButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    enterEditMode();
+    openPopover(catalogEl, addButton, { toggle: false });
   });
   // Clic fuera del catálogo o de los diseños → se cierran
   document.addEventListener('click', (event) => {
@@ -710,9 +872,26 @@ export function initHome() {
     'keydown',
     (event) => {
       if (!editing || event.defaultPrevented) return;
+      if (event.key !== 'Escape' && event.target instanceof Element && event.target.matches('input, textarea')) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault();undoLayout();return; }
+      if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        const type = event.target.closest('.widget')?.dataset.widget;
+        const index = layout.findIndex(item => item.type === type);
+        if (index >= 0) {
+          event.preventDefault();
+          const nextIndex = clamp(index + (event.key === 'ArrowRight' ? 1 : -1), 0, layout.length - 1);
+          const next = cloneLayout(layout);
+          const [entry] = next.splice(index, 1);next.splice(nextIndex, 0, entry);
+          if (nextIndex !== index && fits(next)) { rememberLayout();layout = next;applyLayout({ flip: true });scheduleSave();elements.get(type).focus({ preventScroll: true }); }
+        }
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (isPopoverOpen()) closePopovers();
+        if (isPopoverOpen()) {
+          const trigger = layoutsEl.classList.contains('is-open') ? layoutsButton : addButton;
+          closePopovers(); trigger.focus({ preventScroll: true });
+        }
         else exitEditMode();
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
@@ -727,18 +906,29 @@ export function initHome() {
       exitEditMode();
     }
     renderWidgets(); // p. ej. la barra de la música solo se anima con el panel abierto
+    syncPresentation();
   });
   onTabChange((tab, previousTab) => {
     if (tab !== 'home') exitEditMode();
     // Abrir la página de un widget = ver sus novedades
     for (const widget of WIDGETS) if (widget.goto === tab) markSeen(widget.type);
     if (tab === 'home' || previousTab === 'home') renderWidgets();
+    syncPresentation();
   });
   // Cada vez que cambia algo (la IA, la música, el Pomodoro, la batería...),
   // island.js revisa su forma y nos avisa: revisamos las novedades.
   onShapeChange(updateNews);
   // Si Notch se cierra a mitad de una edición, guardamos lo que haya.
   window.addEventListener('beforeunload', flushSave);
+  document.addEventListener('visibilitychange', syncPresentation);
+  onClockTick((now) => {
+    if (isHomeVisible() && now.getSeconds() === 0) updateGreeting(now);
+  });
+  new MutationObserver(syncPresentation).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-reduce-motion'],
+  });
 
   applyLayout();
+  syncEditControls();
+  syncPresentation();
 }

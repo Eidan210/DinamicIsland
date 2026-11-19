@@ -29,7 +29,7 @@ const WIDGET_SIZES = {
   focus: ['1x1', '2x1'],
   ai: ['1x1', '2x1'],
   links: ['2x1', '1x1'],
-  battery: ['1x1'],
+  battery: ['1x1', '2x1'],
   note: ['2x1', '1x1'],
   clipboard: ['2x1', '1x1'],
   week: ['2x1', '1x1'],

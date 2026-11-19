@@ -10,7 +10,7 @@
 
 import { $, animate, setText, setRollingText, formatCountdown, plural, SPRING_POP } from '../modules/utils.js';
 import { state } from '../modules/state.js';
-import { getProgress, getRemainingMs, onPomodoroRender, POMODORO_LABELS, setRing, togglePomodoro } from '../modules/pomodoro.js';
+import { getProgress, getRemainingMs, onPomodoroRender, getPomodoroLabel, setRing, togglePomodoro } from '../modules/pomodoro.js';
 
 const ACTIONS = { idle: 'Empezar', running: 'Pausar', paused: 'Seguir', finished: 'Empezar otro' };
 
@@ -26,9 +26,11 @@ function render({ animateRings = false } = {}) {
   const { pomodoro } = state;
   const { status } = pomodoro;
   widget.dataset.status = status;
+  widget.dataset.phase = pomodoro.phase || 'focus';
   setRollingText(timeEl, formatCountdown(getRemainingMs()), { countDown: true });
-  setText(labelEl, POMODORO_LABELS[status] || '');
-  setText(countEl, `${plural(pomodoro.completedToday, 'sesión', 'sesiones')} hoy · ${pomodoro.minutes} min`);
+  const resting = pomodoro.phase === 'break' && ['running', 'paused'].includes(status);
+  setText(labelEl, resting ? 'Descanso' : getPomodoroLabel());
+  setText(countEl, `${plural(pomodoro.completedToday, 'bloque', 'bloques')} hoy · ${pomodoro.minutes} min`);
   resetButton.disabled = status === 'idle';
   widget.title = `${ACTIONS[status] || 'Empezar'} el Pomodoro`;
   setRing(ring, getProgress(), animateRings);

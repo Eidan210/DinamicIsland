@@ -15,6 +15,11 @@ const fs = require('node:fs');
 const { ROOT_DIR, PAGES } = require('./state');
 const { addNotice, clearNotice } = require('./notices');
 
+const KNOWN_PAGES = Array.from(new Set([
+  ...(Array.isArray(PAGES) ? PAGES : []),
+  'home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming',
+]));
+
 // Valores por defecto de config/settings.json (si falta una clave, se usa esta).
 const DEFAULT_SETTINGS = {
   shortcut: 'Control+Alt+T', // atajo global para abrir/cerrar
@@ -26,7 +31,16 @@ const DEFAULT_SETTINGS = {
     focus: 'Control+Alt+4',
     clipboard: 'Control+Alt+5',
     note: 'Control+Alt+6',
+    gaming: 'Control+Alt+7',
+    agenda: 'Control+Alt+8',
   },
+  // Hito 3: Gestión de páginas (orden y visibilidad en el dock) y Agenda iCal
+  pageOrder: ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'],
+  hiddenPages: [],
+  calendarIcsUrl: '',
+  calendarSyncMinutes: 30,
+  calendarReminderMinutes: 10,
+  calendarReminders: true,
   theme: 'auto', // tema del panel: "auto" (como Windows), "light" (claro) o "dark" (oscuro)
   // "always": animar siempre | "system": como Windows (si tienes los "Efectos de
   // animación" apagados, no anima) | "off": nunca
@@ -43,6 +57,10 @@ const DEFAULT_SETTINGS = {
   clipboard: true, // historial del portapapeles: los últimos 30 textos que copias (solo en memoria)
   // Clawd (Fase 5)
   clawd: true, // Clawd vive en la isla en lugar de los ojos (false = los ojos de siempre)
+  mascot: 'clawd', // 'clawd' o 'kitten': conserva la mascota original en perfiles existentes
+  christmasDecor: false, // detalles navideños discretos en la isla y la Casa
+  islandClock: true, // hora junto a Clawd en la isla compacta; false vuelve a centrarlo
+  dockWhenMinimized: true, // recoger la mini isla contra el borde superior
   clawdSleepMinutes: 5, // se duerme tras estos minutos sin tocar el PC (o al bloquearlo)
   clawdByeTime: '18:00', // a esta hora se despide hasta mañana ("" = nunca)
   clawdCostume: 'auto', // disfraz: "auto" (según la fecha), "none", "halloween" o "christmas"
@@ -51,8 +69,8 @@ const DEFAULT_SETTINGS = {
   aiPort: 47823, // su puerto (si lo cambias, cambia también la URL en la configuración de Claude Code)
   chatProvider: 'gemini', // chat: "gemini", "claude" o "both" (los dos a la vez)
   claudeModel: 'sonnet', // modelo de Claude en el chat: "opus", "sonnet", "haiku" o "fable"
-  geminiModel: 'gemini-3.8-flash-high', // modelo exclusivo de Gemini en el chat
-  geminiCli: 'agy', // 'agy' (Antigravity para gemini-3.8-flash-high), 'auto' o 'gemini'
+  geminiModel: 'gemini-4-hydrogen-xhigh', // catálogo de Agy: Hydrogen, esfuerzo XHigh
+  geminiCli: 'agy', // 'agy' (Antigravity), 'auto' o 'gemini'
   // Fase 9: La ventana
   startWithWindows: false, // iniciar con Windows
   monitor: 'primary', // monitor: 'primary' o ID numérico
@@ -67,7 +85,7 @@ const DEFAULT_SETTINGS = {
   lightSpill: true, // derrame difuso hacia abajo
   // Fase 11: Teclado («Keyboard Module»)
   keyboard: true,
-  keyboardShift: true,
+  keyboardShift: false,
   keyboardCaps: true,
   keyboardShortcuts: true,
   keyboardRightCtrl: true,
@@ -97,13 +115,19 @@ const DEFAULT_SETTINGS = {
   voiceMicDevice: 'default',
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
-  islandStyle: 'notch', // 'notch' (pegada al borde) o 'floating' (flota 14 px más abajo)
+  islandStyle: 'notch', // 'notch' (clásica), 'floating' o 'attached' (integrada al borde)
   glass: false, // cristal simulado (translúcido, con brillo en el borde)
   glassTint: '#101014', // tinte del cristal, #rrggbb
   tabbarTransparent: false, // menú de pestañas sin fondo (solo se ve la pestaña activa)
   agentSweep: false, // barrido de luz cada ~15 s mientras Claude Code/Antigravity trabajan
   lyricsOffset: 0, // desfase de la letra sincronizada en segundos (-2 a +2 s)
   lyricsVisible: true, // mostrar u ocultar la letra en la página Música (botón 💬)
+  // Hito 2: Smart OCR (Imagen 4) y Notificaciones de Windows (Imagen 7)
+  ocrShortcut: 'Control+Alt+O', // atajo global para capturar texto con Smart OCR
+  ocrLanguage: 'auto', // 'auto' (idiomas de Windows) o etiqueta BCP-47 (ej. 'es', 'en')
+  windowsNotifications: true, // mostrar notificaciones de Windows calmadamente en la isla
+  doNotDisturb: false, // silenciar avisos emergentes y notificaciones en la isla
+  respectSystemDnd: true, // respetar No Molestar / Asistente de concentración de Windows
 };
 
 const THEMES = ['auto', 'light', 'dark'];
@@ -117,6 +141,7 @@ const POMODORO_MAX_MINUTES = 180;
 
 /** Carpeta donde viven settings.json y links.json. */
 function getConfigDir() {
+  if (app?.commandLine?.hasSwitch?.('studio-preview')) return path.join(app.getPath('userData'), 'config');
   // En desarrollo usamos la carpeta config/ del proyecto. En la app empaquetada
   // (npm run dist), electron-builder la copia a resources/config (ver package.json).
   return (app && app.isPackaged) ? path.join(process.resourcesPath, 'config') : path.join(ROOT_DIR, 'config');
@@ -133,9 +158,36 @@ function parseJsonFile(filePath) {
   return JSON.parse(stripBom(fs.readFileSync(filePath, 'utf8')));
 }
 
+function getLinksConfigPath() {
+  return app?.isPackaged && typeof app.getPath === 'function'
+    ? path.join(app.getPath('userData'), 'links.json')
+    : path.join(getConfigDir(), 'links.json');
+}
+
+/** Edita enlaces sin sobrescribir un JSON roto ni perder los datos si falla la escritura. */
+function updateLinksConfig(update) {
+  const destination = getLinksConfigPath();
+  const legacy = path.join(getConfigDir(), 'links.json');
+  let data;
+  try {
+    const source = fs.existsSync(destination) ? destination : legacy;
+    data = fs.existsSync(source) ? parseJsonFile(source) : [];
+    if (!Array.isArray(data)) return { ok: false, error: 'invalid-file' };
+  } catch { return { ok: false, error: 'invalid-file' }; }
+  const next = update(data);
+  if (!Array.isArray(next)) return { ok: false, error: next?.error || 'invalid' };
+  try {
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(`${destination}.tmp`, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    fs.renameSync(`${destination}.tmp`, destination);
+    return { ok: true };
+  } catch { return { ok: false, error: 'write' }; }
+}
+
 /** Lee un JSON de config/. Si falta o está mal escrito, avisa y devuelve undefined. */
 function readConfigJson(fileName) {
-  const filePath = path.join(getConfigDir(), fileName);
+  const savedLinks = fileName === 'links.json' ? getLinksConfigPath() : '';
+  const filePath = savedLinks && fs.existsSync(savedLinks) ? savedLinks : path.join(getConfigDir(), fileName);
   const noticeKey = `config:${fileName}`;
   try {
     const data = parseJsonFile(filePath);
@@ -174,13 +226,53 @@ function clampMinutes(value) {
 function normalizePageShortcuts(value) {
   const result = { ...DEFAULT_SETTINGS.pageShortcuts };
   if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
-  for (const page of PAGES) {
+  for (const page of KNOWN_PAGES) {
     if (!(page in value)) continue;
     const accelerator = value[page];
     if (accelerator === '' || accelerator === false || accelerator === null) result[page] = '';
     else if (typeof accelerator === 'string' && accelerator.trim()) result[page] = accelerator.trim();
   }
   return result;
+}
+
+function normalizePageOrder(value) {
+  const seen = new Set();
+  const ordered = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const p = typeof item === 'string' ? item.trim() : '';
+      if (KNOWN_PAGES.includes(p) && !seen.has(p)) {
+        seen.add(p);
+        ordered.push(p);
+      }
+    }
+  }
+  for (const p of DEFAULT_SETTINGS.pageOrder) {
+    if (!seen.has(p)) {
+      seen.add(p);
+      ordered.push(p);
+    }
+  }
+  return ordered;
+}
+
+function normalizeHiddenPages(value, pageOrder = DEFAULT_SETTINGS.pageOrder) {
+  if (!Array.isArray(value)) return [];
+  const hidden = [];
+  const seen = new Set();
+  for (const item of value) {
+    const p = typeof item === 'string' ? item.trim() : '';
+    if (KNOWN_PAGES.includes(p) && !seen.has(p)) {
+      seen.add(p);
+      hidden.push(p);
+    }
+  }
+  // Al menos una página debe permanecer visible en la isla.
+  if (hidden.length >= KNOWN_PAGES.length) {
+    const keep = pageOrder[0] || 'home';
+    return hidden.filter((p) => p !== keep);
+  }
+  return hidden;
 }
 
 /** Valida y corrige cualquier objeto de ajustes asegurando tipos válidos. */
@@ -205,6 +297,10 @@ function validateSettings(data) {
   result.glow = result.glow !== false;
   result.clipboard = result.clipboard !== false;
   result.clawd = result.clawd !== false;
+  if (!['clawd', 'kitten'].includes(result.mascot)) result.mascot = DEFAULT_SETTINGS.mascot;
+  result.christmasDecor = result.christmasDecor === true;
+  result.islandClock = result.islandClock === true;
+  result.dockWhenMinimized = result.dockWhenMinimized !== false;
   const sleepMinutes = Math.round(Number(result.clawdSleepMinutes));
   result.clawdSleepMinutes =
     Number.isFinite(sleepMinutes) && sleepMinutes >= 1 && sleepMinutes <= 240 ? sleepMinutes : DEFAULT_SETTINGS.clawdSleepMinutes;
@@ -220,7 +316,7 @@ function validateSettings(data) {
   if (!CHAT_PROVIDERS.includes(result.chatProvider)) result.chatProvider = DEFAULT_SETTINGS.chatProvider;
   if (!CLAUDE_MODELS.includes(result.claudeModel)) result.claudeModel = DEFAULT_SETTINGS.claudeModel;
   // El modelo de Gemini va a la línea de comandos: solo letras, números y . _ : -
-  if (typeof result.geminiModel !== 'string' || !result.geminiModel || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel) || result.geminiModel === 'gemini-1.5-flash-8b') {
+  if (typeof result.geminiModel !== 'string' || !result.geminiModel || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel) || ['gemini-1.5-flash-8b', 'gemini-3.8-flash-high'].includes(result.geminiModel)) {
     result.geminiModel = DEFAULT_SETTINGS.geminiModel;
   }
   if (!GEMINI_CLIS.includes(result.geminiCli)) result.geminiCli = DEFAULT_SETTINGS.geminiCli;
@@ -245,7 +341,7 @@ function validateSettings(data) {
 
   // Fase 11: Teclado («Keyboard Module»)
   result.keyboard = result.keyboard !== false;
-  result.keyboardShift = result.keyboardShift !== false;
+  result.keyboardShift = result.keyboardShift === true;
   result.keyboardCaps = result.keyboardCaps !== false;
   result.keyboardShortcuts = result.keyboardShortcuts !== false;
   result.keyboardRightCtrl = result.keyboardRightCtrl !== false;
@@ -299,7 +395,7 @@ function validateSettings(data) {
   result.aiQuickReplyRightCtrl = result.aiQuickReplyRightCtrl === true;
 
   // Fase E: acabado visual
-  result.islandStyle = result.islandStyle === 'floating' ? 'floating' : DEFAULT_SETTINGS.islandStyle;
+  result.islandStyle = ['notch', 'floating', 'attached'].includes(result.islandStyle) ? result.islandStyle : DEFAULT_SETTINGS.islandStyle;
   result.glass = result.glass === true;
   result.tabbarTransparent = result.tabbarTransparent === true;
   result.agentSweep = result.agentSweep === true;
@@ -337,6 +433,46 @@ function validateSettings(data) {
     : DEFAULT_SETTINGS.lyricsOffset;
   result.lyricsVisible = result.lyricsVisible !== false;
 
+  // Hito 2: Smart OCR y Notificaciones de Windows
+  if (typeof result.ocrShortcut !== 'string' || !result.ocrShortcut.trim()) {
+    result.ocrShortcut = DEFAULT_SETTINGS.ocrShortcut;
+  }
+  result.ocrShortcut = result.ocrShortcut.trim();
+
+  if (typeof result.ocrLanguage !== 'string' || !result.ocrLanguage.trim()) {
+    result.ocrLanguage = DEFAULT_SETTINGS.ocrLanguage;
+  }
+  result.ocrLanguage = result.ocrLanguage.trim();
+
+  result.windowsNotifications = result.windowsNotifications !== false;
+  result.doNotDisturb = result.doNotDisturb === true;
+  result.respectSystemDnd = result.respectSystemDnd !== false;
+
+  // Hito 3: Gestión de Páginas (reordenar y ocultar) y Agenda (Google Calendar iCal)
+  result.pageOrder = normalizePageOrder(result.pageOrder);
+  result.hiddenPages = normalizeHiddenPages(result.hiddenPages, result.pageOrder);
+
+  if (typeof result.calendarIcsUrl === 'string') {
+    const trimmedUrl = result.calendarIcsUrl.trim().slice(0, 2048);
+    result.calendarIcsUrl = !trimmedUrl || /^(https?|webcals?):\/\/\S+$/i.test(trimmedUrl)
+      ? trimmedUrl
+      : '';
+  } else {
+    result.calendarIcsUrl = DEFAULT_SETTINGS.calendarIcsUrl;
+  }
+
+  const calSync = Math.round(Number(result.calendarSyncMinutes));
+  result.calendarSyncMinutes = Number.isFinite(calSync) && calSync >= 5 && calSync <= 720
+    ? calSync
+    : DEFAULT_SETTINGS.calendarSyncMinutes;
+
+  const calRem = Math.round(Number(result.calendarReminderMinutes));
+  result.calendarReminderMinutes = Number.isFinite(calRem) && calRem >= 0 && calRem <= 120
+    ? calRem
+    : DEFAULT_SETTINGS.calendarReminderMinutes;
+
+  result.calendarReminders = result.calendarReminders !== false;
+
   return result;
 }
 
@@ -359,8 +495,10 @@ function saveSetting(key, value) {
     }
     data[key] = value;
     fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+    return true;
   } catch (error) {
     console.warn(`[config] No se pudo guardar "${key}" en settings.json: ${error.message}`);
+    return false;
   }
 }
 
@@ -403,5 +541,6 @@ module.exports = {
   readConfigJson,
   loadSettings,
   saveSetting,
+  updateLinksConfig,
   watchConfigFolder,
 };

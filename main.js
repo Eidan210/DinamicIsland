@@ -54,6 +54,7 @@ const aiChat = require('./main/ai-chat');
 const idle = require('./main/idle');
 const clipboardHistory = require('./main/clipboard');
 const { registerIpcHandlers } = require('./main/ipc');
+const airpods = require('./main/airpods');
 const systemTray = require('./main/system-tray');
 const loginItem = require('./main/login-item');
 const keyboard = require('./main/keyboard');
@@ -63,10 +64,22 @@ const schedule = require('./main/schedule');
 const focusStats = require('./main/focus-stats');
 const aiQuick = require('./main/ai-quick');
 const voice = require('./main/voice');
+const gaming = require('./main/gaming');
+const ocr = require('./main/ocr');
+const windowsNotifications = require('./main/windows-notifications');
+const calendar = require('./main/calendar');
 
 /** ¿Cambió algún atajo? (comparamos el texto de todos) */
 function shortcutsKey(settings) {
-  return JSON.stringify([settings.shortcut, settings.pageShortcuts, settings.aiShortcut, settings.voiceShortcut]);
+  return JSON.stringify([
+    settings.shortcut,
+    settings.pageShortcuts,
+    settings.aiShortcut,
+    settings.voiceShortcut,
+    settings.ocrShortcut,
+    settings.pageOrder,
+    settings.hiddenPages,
+  ]);
 }
 
 /** Al guardar algo en config/, se aplica al momento (sin reiniciar). */
@@ -81,6 +94,8 @@ function onConfigChanged(changedFiles) {
     aiServer.onSettingsChanged(previous); // "ai" / "aiPort": encender, apagar o cambiar de puerto
     idle.onSettingsChanged(); // "clawd" / "clawdSleepMinutes"
     clipboardHistory.onSettingsChanged(previous); // "clipboard": encender o apagar el historial
+    windowsNotifications.onSettingsChanged(previous); // "windowsNotifications" / "doNotDisturb"
+    calendar.onSettingsChanged(previous); // "calendarIcsUrl" / "calendarSyncMinutes" / "calendarReminderMinutes"
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
     pomodoro.onSettingsChanged();
@@ -112,7 +127,11 @@ if (!hasSingleInstanceLock) {
   // Windows agrupa las notificaciones por este identificador.
   app.setAppUserModelId(APP_ID);
 
-  app.on('second-instance', () => notchWindow.setExpanded(true));
+  app.on('second-instance', (_event, argv = []) => {
+    if (!Array.isArray(argv) || !argv.includes('--hidden')) {
+      notchWindow.setExpanded(true);
+    }
+  });
 
   app.whenReady().then(() => {
     // Electron trae un corrector ortográfico que, al arrancar, descarga
@@ -136,14 +155,19 @@ if (!hasSingleInstanceLock) {
     notchWindow.createWindow();
     shortcuts.registerShortcuts();
     config.watchConfigFolder(onConfigChanged);
+    gaming.initGaming();
     helper.startHelper();
+    airpods.initAirPods();
     keyboard.initKeyboard();
     tasks.initTasks();
     water.initWater();
     schedule.initSchedule();
+    calendar.initCalendar();
     focusStats.initFocusStats();
     aiQuick.initAiQuick();
     voice.initVoice();
+    ocr.initOcr();
+    windowsNotifications.initWindowsNotifications();
     helper.onHelperMessage('fullscreen', (msg) => {
       notchWindow.setFullscreenHidden(Boolean(msg && msg.active));
     });
@@ -167,17 +191,57 @@ if (!hasSingleInstanceLock) {
 
     // Si el portátil se suspende, pausamos el Pomodoro: no estabas trabajando.
     powerMonitor.on('suspend', pomodoro.pausePomodoro);
+
+    // En reinicios/apagados de Windows (incluyendo Windows Update) no bloqueamos el cierre.
+    let shutdownHandled = false;
+    const onSystemShutdown = () => {
+      if (shutdownHandled) return;
+      shutdownHandled = true;
+      state.isSystemShutdown = true;
+      state.isQuitting = true;
+      shortcuts.unregisterShortcuts();
+      voice.stopVoiceModule();
+      systemTray.destroySystemTray();
+      airpods.stopAirPods();
+      helper.stopHelper({ forShutdown: true });
+      aiServer.stopAiServer();
+      aiChat.stopChat();
+      gaming.shutdown();
+      const { BrowserWindow } = require('electron');
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.destroy();
+      }
+      app.quit();
+    };
+    powerMonitor.on('shutdown', onSystemShutdown);
+    app.on('session-end', onSystemShutdown);
   });
 
+  let helperExitWaited = false;
   app.on('before-quit', () => {
     state.isQuitting = true;
+    require('./main/file-share').stopShare();
+    gaming.shutdown();
+    if (!state.isSystemShutdown) {
+      helper.stopHelper({ forShutdown: false });
+    }
   });
 
-  app.on('will-quit', () => {
+  app.on('will-quit', (event) => {
     shortcuts.unregisterShortcuts();
     voice.stopVoiceModule();
     systemTray.destroySystemTray();
-    helper.stopHelper(); // el helper se cierra con nosotros
+    airpods.stopAirPods();
+    if (state.isSystemShutdown) {
+      helper.stopHelper({ forShutdown: true });
+    } else {
+      helper.stopHelper({ forShutdown: false });
+      if (!helperExitWaited && helper.hasPendingStop?.() && typeof helper.waitForHelperStop === 'function') {
+        helperExitWaited = true;
+        event.preventDefault();
+        helper.waitForHelperStop(150).finally(() => app.quit());
+      }
+    }
     aiServer.stopAiServer(); // lo pendiente vuelve a la terminal
     aiChat.stopChat(); // ningún programa del chat se queda abierto
   });

@@ -38,16 +38,21 @@
 //    clip-page.js la página Portapapeles: sus dos partes (Copiado y Bandeja)
 //    clipboard.js lo que copiaste (tarjetas para volver a copiar)
 //    tray.js      la bandeja de archivos y soltar archivos sobre la isla
+//    studio.js    cómo entra cada página (cascadas de una vez)
+//    fx.js        destello de la isla, inclinación de los widgets y gestos de Clawd
 //  Y en renderer/widgets/, un archivo por widget de Home (index.js es el catálogo).
 //  Este archivo solo los pone en marcha, en orden.
 // =============================================================================
 
 import { state } from './state.js';
-import { initIsland, keepAwakeFor, updateShape } from './island.js';
+import { initIsland, keepAwakeFor, updateShape, onShapeChange } from './island.js';
 import { initPanel } from './panel.js';
 import { initTabs, moveTabIndicator, applyTabShortcuts } from './tabs.js';
 import { initTopbarActions, applyTopbarShortcuts } from './topbar-actions.js';
 import { applyIslandStyle } from './island-style.js';
+import { initStudio } from './studio.js';
+import { initLiveActivities } from './live-activities.js';
+import { initFx } from './fx.js';
 import { initClock, applyClockSettings } from './clock.js';
 import { startEyes } from './eyes.js';
 import { initPomodoro, renderPomodoro } from './pomodoro.js';
@@ -56,6 +61,8 @@ import { initEq } from './eq.js';
 import { initBackdrop } from './backdrop.js';
 import { initLyrics, setLyrics } from './lyrics.js';
 import { initOutputs, setAudioState } from './outputs.js';
+import { initAirPods } from './airpods.js';
+import { initCalls } from './calls.js';
 import { initLinks, setLinks } from './links.js';
 import { initVolume, loadInitialVolume } from './volume.js';
 import { initNotices, loadInitialNotices } from './notices.js';
@@ -69,12 +76,16 @@ import { initChat, loadChat, applyChatSettings } from './chat.js';
 import { initAiQuick } from './ai-quick.js';
 import { initGlow } from './glow.js';
 import { initClawd, scheduleBye, setClawdSleeping } from './clawd.js';
+import { initKitten } from './kitten.js';
 import { initClipPage } from './clip-page.js';
 import { initClipboard, loadClipboard } from './clipboard.js';
 import { initTray, loadTray } from './tray.js';
 import { initHome, loadHome, startHome } from './home.js';
-import { initLight, applyLightSettings, playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName } from './light.js';
+import { initLight, applyLightSettings, syncBottomLightState, playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName } from './light.js';
 import { initVoice } from './voice.js';
+import { initComputer } from './computer.js';
+import { initGaming, setGamingState } from './gaming.js';
+import { initAgenda, loadInitialAgenda } from './agenda.js';
 
 const HELLO_MS = 2400; // al arrancar, la isla se ve como píldora este tiempo
 
@@ -97,6 +108,7 @@ async function loadInitialState() {
     home: window.notch.home.get(),
     clipboard: window.notch.clipboard.getState(),
     tray: window.notch.tray.getState(),
+    gaming: window.notch.gaming?.getState(),
   };
   const names = Object.keys(requests);
   const results = await Promise.allSettled(Object.values(requests));
@@ -118,8 +130,11 @@ async function init() {
   initMotion();
   initLight();
   initIsland();
+  onShapeChange(syncBottomLightState);
   initPanel();
   initTabs();
+  initStudio();
+  initLiveActivities();
   initClock();
   initPomodoro();
   initMusic();
@@ -127,6 +142,8 @@ async function init() {
   initBackdrop();
   initLyrics();
   initOutputs();
+  initAirPods();
+  initCalls();
   initLinks();
   initVolume();
   initNotices();
@@ -134,13 +151,18 @@ async function init() {
   initChat();
   initAiQuick();
   initVoice();
+  initComputer();
+  initGaming();
+  initAgenda();
   initTopbarActions();
   initAi();
   initGlow();
+  initKitten();
   initClawd({ keepAwakeFor });
   initClipPage();
   initClipboard();
   initTray();
+  initFx(); // después de Clawd: le pide gestos
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo
 
   // Al guardar config/settings.json, se aplica al momento.
@@ -163,6 +185,7 @@ async function init() {
   // 2. Pedimos a main.js el estado actual de todo.
   const loaded = await loadInitialState();
   if (loaded.settings) state.settings = { ...state.settings, ...loaded.settings };
+  applyLightSettings(); // initLight() corrió antes con los valores por defecto
   applyMotionSetting();
   if (state.settings && typeof state.settings.topGap === "number") document.documentElement.style.setProperty("--top-gap", `${state.settings.topGap}px`);
   if (loaded.theme) setTheme(loaded.theme);
@@ -179,6 +202,8 @@ async function init() {
   scheduleBye();
   loadClipboard(loaded.clipboard);
   loadTray(loaded.tray);
+  if (loaded.gaming) setGamingState(loaded.gaming);
+  loadInitialAgenda();
   loadHome(loaded.home); // si no se pudo leer, el Home de por defecto
 
   // 3. Lo dibujamos todo.

@@ -14,15 +14,23 @@
 //  El widget de Home está en renderer/widgets/music.js (usa lo que exportamos aquí).
 // =============================================================================
 
-import { $, animate, setText, formatTime, SPRING, SPRING_POP } from './utils.js';
+import { $, animate, setText, formatTime, SPRING, SPRING_POP, getMotionScale, cssEasing } from './utils.js';
 import { state } from './state.js';
 import { getActivity, onShapeChange, showBanner, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
-import { onTabChange } from './tabs.js';
+import { getCurrentTab, onTabChange } from './tabs.js';
 import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
 import { createGlide } from './glide.js';
-import { testLight, stopLight, getCurrentLight, syncMusicLight } from './light.js';
+import { createWave } from './wave.js';
+import {
+  formatSongWavePath,
+  resolveMediaAppBadge,
+  sampleSongWave,
+} from './song-wave.js';
+import { runOnFrames, stopOnBeat } from './beat.js';
+import { testLight, stopLightByName, syncMusicLight } from './light.js';
+import { createSongProgress } from './song-progress.js';
 
 const MEDIA_MESSAGES = {
   starting: ['Conectando…', 'Buscando qué suena en Windows'],
@@ -39,12 +47,26 @@ const playerEl = $('player');
 const playerArtWrap = $('player-art-wrap');
 const playerArt = $('player-art');
 const playerArtGlow = $('player-art-glow');
+const playerArtBadge = $('player-art-badge');
+const playerArtBadgeIcon = $('player-art-badge-icon');
 const playerApp = $('player-app');
 const playerTitle = $('player-title');
 const playerTitleText = $('player-title-text');
 const playerArtist = $('player-artist');
 const playerBar = $('player-bar');
-const barGlide = createGlide($('player-fill'));
+const playerWavePath = $('player-wave-path');
+const playerFill = $('player-fill');
+const playerPlayheadGlide = $('player-playhead-glide');
+const songProgress = createSongProgress($('island-song-progress'));
+const playheadGlide = createGlide(playerPlayheadGlide);
+let progressClock = null;
+const barWave = createWave(playerBar, {
+  getMedia: () => state.media,
+  getProgress: () => state.media.duration > 0 ? getMediaPosition(progressClock ?? Date.now()) / state.media.duration : 0,
+  isPlaying: () => hasTrack() && isPlaying() && state.media.duration > 0,
+  isVisible: () => state.isExpanded && getCurrentTab() === 'music' && !document.hidden && !fullscreenHidden && !appPaused && !isScrubbing,
+  getNow: () => progressClock ?? Date.now(),
+});
 const playerElapsed = $('player-elapsed');
 const playerRemaining = $('player-remaining');
 const mediaPrev = $('media-prev');
@@ -60,17 +82,139 @@ const activityArt = $('activity-art');
 const bubbleMusic = $('bubble-music');
 const bubbleArt = $('bubble-art');
 const bannerArt = $('banner-art');
+const bannerArtWrap = bannerArt.parentElement;
 const bannerLabel = $('banner-label');
+const bannerApp = $('banner-app');
 const bannerTitle = $('banner-title');
 const bannerArtist = $('banner-artist');
+const bannerText = bannerEl.querySelector('.banner-text');
 
 let mediaArt = null; // carátula actual ("data URL") o null
 let mediaTicker = null;
 let skipDirection = 0; // +1 siguiente / -1 anterior: para animar la carátula hacia ese lado
 let skipUntil = 0;
 let lastBannerKey = ''; // última canción anunciada con el aviso "Ahora suena"
+let lastWaveSeed = ''; // última silueta calculada
+let baseWaveSamples = null;
+let baseWavePath = '';
+let lastWaveFrameAt = -Infinity;
+let isScrubbing = false;
+let ignoreClickUntil = 0;
 let artFling = null; // la carátula saliendo hacia un lado tras deslizar
 const mediaListeners = [];
+const trackEffects = new Set();
+const bannerEffects = new Set();
+let bannerLayoutKey = '';
+let bannerMeasure = null;
+let fullscreenHidden = false;
+let appPaused = false;
+
+function cancelEffects(effects) {
+  for (const effect of [...effects]) effect.cancel();
+  effects.clear();
+}
+
+function canAnimateMusic() {
+  return !document.hidden && !fullscreenHidden && !appPaused && getMotionScale() > 0;
+}
+
+function isPlayerVisible() { return state.isExpanded && getCurrentTab() === 'music'; }
+
+function animateMediaElement(effects, element, frames, options) {
+  if (!canAnimateMusic()) return;
+  const scale = getMotionScale();
+  const effect = animate(element, frames, { ...options, duration: options.duration * scale, delay: (options.delay || 0) * scale });
+  if (!effect) return;
+  effects.add(effect);
+  effect.onfinish = effect.oncancel = () => effects.delete(effect);
+}
+
+/** Mueve suavemente la cresta SVG como ola mientras suena y descansa al pausar. */
+function syncWaveMotion() {
+  const active = Boolean(
+    playerWavePath
+    && baseWaveSamples
+    && lastWaveSeed !== 'idle'
+    && hasTrack()
+    && isPlaying()
+    && Number(state.media?.duration) > 0
+    && !isScrubbing
+    && isPlayerVisible()
+    && canAnimateMusic()
+  );
+  if (!active) {
+    stopOnBeat('music-wave');
+    return;
+  }
+  runOnFrames('music-wave', (now) => {
+    if (isScrubbing) {
+      if (baseWavePath) playerWavePath?.setAttribute('d', baseWavePath);
+      return;
+    }
+    if (now - lastWaveFrameAt < 78) return;
+    lastWaveFrameAt = now;
+    playerWavePath?.setAttribute('d', formatSongWavePath(baseWaveSamples, {
+      phase: now * 0.0028,
+      ripple: 0.062,
+    }));
+  }, {
+    onStop() {
+      lastWaveFrameAt = -Infinity;
+      if (baseWavePath) playerWavePath?.setAttribute('d', baseWavePath);
+    },
+  });
+}
+
+/** No acumula efectos al saltar canciones ni anima superficies que ya no se ven. */
+function syncMusicMotion() {
+  const moving = canAnimateMusic();
+  if (!moving || !isPlayerVisible()) cancelEffects(trackEffects);
+  if (!moving || state.shape !== 'banner') cancelEffects(bannerEffects);
+  syncSongProgress();
+  syncWaveMotion();
+  refreshProgressGlides();
+  updateMediaTicker();
+}
+
+function syncSongProgress() {
+  songProgress.sync(state.media, {
+    visible: state.shape === 'activity' && getActivity() === 'music',
+    suspended: document.hidden || fullscreenHidden || appPaused,
+  });
+}
+
+function sizeBanner(appName) {
+  const key = [bannerTitle.textContent, bannerArtist.textContent, appName].join('|');
+  if (key === bannerLayoutKey) return;
+  bannerLayoutKey = key;
+  bannerMeasure ||= document.createElement('canvas').getContext('2d');
+  if (!bannerMeasure) return;
+  const widthOf = element => {
+    const style = getComputedStyle(element);
+    bannerMeasure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const spacing = parseFloat(style.letterSpacing) || 0;
+    return bannerMeasure.measureText(element.textContent).width + Math.max(0, element.textContent.length - 1) * spacing;
+  };
+  const heading = widthOf(bannerLabel) + (appName ? Math.min(114, widthOf(bannerApp) + 7) + 6 : 0);
+  // 52 px de carátula + 18 de ecualizador + 20 entre bloques + 28 de márgenes.
+  const width = Math.ceil(Math.min(404, Math.max(310, 118 + Math.max(heading, widthOf(bannerTitle), widthOf(bannerArtist)))));
+  island.style.setProperty('--music-banner-width', `${width}px`);
+}
+
+/** Si llega otra canción con el aviso abierto, reemplaza solo su contenido. */
+function animateBannerChange() {
+  cancelEffects(bannerEffects);
+  if (!canAnimateMusic() || state.shape !== 'banner') return;
+  bannerEl.getAnimations({ subtree: true }).forEach(effect => effect.cancel());
+  animateMediaElement(bannerEffects, bannerArtWrap, [
+    { opacity: 0.35, transform: 'translateX(-5px) scale(0.94)' },
+    { opacity: 1, transform: 'translateX(0) scale(1)' },
+  ], { duration: 280, easing: cssEasing('--ease-out') });
+  animateMediaElement(bannerEffects, bannerText, [
+    { opacity: 0.2, transform: 'translateY(5px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ], { duration: 240, delay: 20, easing: cssEasing('--ease-out') });
+}
 
 /** Avisa a `listener()` cada vez que cambia algo de la música (la usa la letra). */
 export function onMediaChange(listener) {
@@ -97,10 +241,10 @@ export function trackKey(media = state.media) {
 }
 
 /** Posición actual en segundos, interpolada mientras suena. */
-export function getMediaPosition() {
+export function getMediaPosition(now = Date.now()) {
   const { media } = state;
   let position = media.position;
-  if (isPlaying()) position += ((Date.now() - media.timestamp) / 1000) * (media.rate || 1);
+  if (isPlaying()) position += ((now - media.timestamp) / 1000) * (media.rate || 1);
   return media.duration > 0 ? Math.min(Math.max(position, 0), media.duration) : Math.max(position, 0);
 }
 
@@ -115,22 +259,26 @@ function onMediaState(newState) {
 
   const key = trackKey(state.media);
   renderMedia({ trackChanged: key !== previousKey });
-  if (isPlaying()) {
+  if (isPlaying() && state.settings.musicActivity) {
     testLight('music');
     syncMusicLight({ trackChanged: key !== previousKey });
   } else {
-    const cur = getCurrentLight();
-    if (cur && cur.name === 'music') stopLight();
+    stopLightByName('music');
   }
 
   // Suena una canción que aún no hemos anunciado → aviso "Ahora suena", como
   // la isla dinámica. (Comparamos con la última anunciada y no con el estado
   // anterior porque entre canciones algunas apps pasan por "changing".)
+  let replaceBanner = false;
   if (key && isPlaying() && key !== lastBannerKey) {
     lastBannerKey = key;
-    if (state.initialized && state.settings.musicActivity && !state.isExpanded) showBanner(BANNER_MS);
+    if (state.initialized && state.settings.musicActivity && !state.isExpanded) {
+      replaceBanner = state.shape === 'banner';
+      showBanner(BANNER_MS);
+    }
   }
   updateShape();
+  if (replaceBanner) animateBannerChange();
   notifyMediaChange();
 }
 
@@ -148,7 +296,7 @@ function setMediaArt(dataUrl) {
     if (mediaArt) img.src = mediaArt;
     else img.removeAttribute('src');
   }
-  for (const element of [playerEl, bubbleMusic]) element.dataset.hasArt = String(Boolean(mediaArt));
+  for (const element of [playerEl, bubbleMusic, bannerEl]) element.dataset.hasArt = String(Boolean(mediaArt));
   updateMusicColors();
 }
 
@@ -171,7 +319,26 @@ export function renderMedia({ trackChanged = false } = {}) {
   playerEl.dataset.state = status;
   playerEl.dataset.playing = String(playing);
   playerEl.dataset.canSeek = String(media.canSeek && media.duration > 0);
+  playerBar.setAttribute('aria-disabled', String(!track || !media.canSeek || media.duration <= 0));
+  playerBar.tabIndex = track && media.canSeek && media.duration > 0 ? 0 : -1;
   setText(playerApp, media.appName || 'Música');
+  if (playerArtBadge) {
+    playerArtBadge.hidden = !track;
+    if (track) {
+      const badge = resolveMediaAppBadge(media.appName);
+      playerArtBadge.dataset.app = badge.app;
+      playerArtBadge.title = badge.label;
+      playerArtBadgeIcon?.setAttribute('href', badge.href);
+    }
+  }
+  const waveSeed = track ? trackKey(media) : 'idle';
+  if (waveSeed !== lastWaveSeed) {
+    lastWaveSeed = waveSeed;
+    baseWaveSamples = sampleSongWave(waveSeed);
+    baseWavePath = formatSongWavePath(baseWaveSamples);
+    playerWavePath?.setAttribute('d', baseWavePath);
+  }
+  syncWaveMotion();
   const titleChanged = playerTitleText.textContent !== (track ? media.title : emptyTitle);
   setText(playerTitleText, track ? media.title : emptyTitle);
   setText(playerArtist, track ? subtitle : emptyHint);
@@ -182,25 +349,85 @@ export function renderMedia({ trackChanged = false } = {}) {
   mediaNext.disabled = !media.canNext;
 
   // Aviso "Ahora suena"
-  setText(bannerLabel, media.appName ? `Ahora suena en ${media.appName}` : 'Ahora suena');
+  setText(bannerLabel, 'Ahora sonando');
+  setText(bannerApp, media.appName || '');
+  bannerApp.hidden = !media.appName;
   setText(bannerTitle, media.title);
   setText(bannerArtist, media.artist);
+  bannerTitle.title = media.title || '';
+  bannerArtist.title = media.artist || '';
+  sizeBanner(media.appName || '');
 
   renderMediaProgress();
-  if (titleChanged) updateTitleMarquee();
+  if (titleChanged && isPlayerVisible()) updateTitleMarquee();
   if (trackChanged && track) animateTrackChange();
 }
 
 /**
  * Barra de progreso y tiempos (los tiempos cambian una vez por segundo).
- * La barra avanza sola entre avisos (glide.js), no a saltos.
+ * La onda interpola la posición entre avisos y solo se mueve si Música se ve.
  */
-function renderMediaProgress() {
+function glideOptions() {
+  return {
+    playing: hasTrack() && isPlaying() && state.media.duration > 0,
+    visible: isPlayerVisible() && !document.hidden && !fullscreenHidden && !appPaused && !isScrubbing,
+  };
+}
+
+function fractionFromPointer(event) {
+  const rect = playerBar.getBoundingClientRect();
+  if (rect.width <= 0) return 0;
+  return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+}
+
+function applyDirectProgress(fraction) {
   const { duration } = state.media;
-  const position = getMediaPosition();
-  barGlide.sync(state.media, { playing: isPlaying() });
+  const clamped = Math.min(1, Math.max(0, fraction));
+  const translate = `${((clamped - 1) * 100).toFixed(3)}% 0`;
+  if (playerFill) playerFill.style.translate = translate;
+  if (playerPlayheadGlide) playerPlayheadGlide.style.translate = translate;
+  const seconds = clamped * Math.max(0, duration || 0);
+  playerBar.setAttribute('aria-valuemax', String(Math.max(0, duration || 0)));
+  playerBar.setAttribute('aria-valuenow', String(Math.floor(seconds)));
+  playerBar.setAttribute('aria-valuetext', `${formatTime(seconds)} de ${formatTime(duration || 0)}`);
+  setText(playerElapsed, formatTime(seconds));
+  setText(playerRemaining, duration > 0 ? formatTime(duration) : '');
+}
+
+function refreshProgressGlides(now = Date.now()) {
+  progressClock = now;
+  try {
+    barWave.refresh();
+    if (!isScrubbing) {
+      const opts = glideOptions();
+      if (!opts.visible) {
+        playheadGlide.cancel();
+        if (playerPlayheadGlide) {
+          const { duration } = state.media;
+          const fraction = duration > 0 ? Math.min(1, Math.max(0, getMediaPosition(now) / duration)) : 0;
+          playerPlayheadGlide.style.translate = `${((fraction - 1) * 100).toFixed(3)}% 0`;
+        }
+        return;
+      }
+      playheadGlide.sync(state.media, { playing: opts.playing, now });
+    }
+  } finally {
+    progressClock = null;
+  }
+}
+
+function renderMediaProgress() {
+  if (isScrubbing) return;
+  const now = Date.now();
+  const { duration } = state.media;
+  const position = getMediaPosition(now);
+  refreshProgressGlides(now);
+  playerBar.setAttribute('aria-valuemax', String(Math.max(0, duration)));
+  playerBar.setAttribute('aria-valuenow', String(Math.floor(position)));
+  playerBar.setAttribute('aria-valuetext', `${formatTime(position)} de ${formatTime(duration)}`);
   setText(playerElapsed, formatTime(position));
-  setText(playerRemaining, duration > 0 ? `-${formatTime(duration - position)}` : '');
+  setText(playerRemaining, duration > 0 ? formatTime(duration) : '');
+  syncSongProgress();
 }
 
 /**
@@ -211,14 +438,17 @@ function updateTitleMarquee() {
   playerTitle.classList.remove('is-marquee');
   const overflow = playerTitleText.scrollWidth - playerTitle.clientWidth;
   if (overflow <= 4) return;
+  const seconds = Math.max(5, overflow / 22 + 3);
   playerTitle.style.setProperty('--marquee', `${-overflow - 12}px`);
-  playerTitle.style.setProperty('--marquee-time', `${Math.max(5, overflow / 22 + 3).toFixed(1)}s`);
+  playerTitle.style.setProperty('--marquee-time', `${seconds.toFixed(1)}s`);
+  // El tramo que se mueve dura el 64 % del ciclo: ~20 saltos por segundo (motion.css), no un dibujo por fotograma.
+  playerTitle.style.setProperty('--marquee-steps', String(Math.round(seconds * 0.64 * 20)));
   playerTitle.classList.add('is-marquee');
 }
 
 /** La barra avanza una vez por segundo, solo con el panel abierto y mientras suena. */
 function updateMediaTicker() {
-  if (!isPlaying() || !state.isExpanded) {
+  if (!isPlaying() || (!state.isExpanded && !(state.shape === 'activity' && getActivity() === 'music')) || document.hidden || fullscreenHidden || appPaused) {
     clearTimeout(mediaTicker);
     mediaTicker = null;
     return;
@@ -240,17 +470,19 @@ function animateTrackChange() {
   skipDirection = 0;
   artFling?.cancel(); // la carátula que salió al deslizar deja paso a la nueva
   artFling = null;
+  cancelEffects(trackEffects);
+  if (!isPlayerVisible() || !canAnimateMusic()) return;
   const from = direction ? `translateX(${direction * 28}px) scale(0.92)` : 'scale(0.86)';
-  animate(playerArtWrap, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], {
+  animateMediaElement(trackEffects, playerArtWrap, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], {
     duration: 560,
     easing: SPRING_POP,
   });
-  animate(playerTitle, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
+  animateMediaElement(trackEffects, playerTitle, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
     duration: 400,
     delay: 60,
     easing: SPRING,
   });
-  animate(playerArtist, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
+  animateMediaElement(trackEffects, playerArtist, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
     duration: 400,
     delay: 110,
     easing: SPRING,
@@ -298,7 +530,9 @@ export function toggleMedia() {
   media.timestamp = Date.now();
   media.status = isPlaying() ? 'paused' : 'playing';
   window.notch.media.toggle();
-  renderMedia(); // (rehace también la barra continua)
+  renderMedia(); // actualiza también el movimiento de la onda
+  if (isPlaying() && state.settings.musicActivity) testLight('music');
+  else stopLightByName('music');
   updateShape();
   notifyMediaChange();
 }
@@ -323,6 +557,8 @@ export function seekTo(seconds) {
   if (!media.canSeek || !Number.isFinite(seconds)) return;
   media.position = media.duration > 0 ? Math.min(Math.max(seconds, 0), media.duration) : Math.max(seconds, 0);
   media.timestamp = Date.now();
+  barWave.cancel();
+  playheadGlide.cancel();
   renderMediaProgress();
   window.notch.media.seek(media.position);
   notifyMediaChange();
@@ -383,22 +619,29 @@ export function renderIslandToggle() {
   const on = state.settings.musicActivity;
   mediaIsland.setAttribute('aria-pressed', String(on));
   mediaIsland.title = on ? 'Se muestra en la isla (pulsa para ocultarla)' : 'No se muestra en la isla (pulsa para mostrarla)';
+  if (on && isPlaying()) testLight('music');
+  else stopLightByName('music');
 }
 
 /** El botón "Mostrar letra" refleja el ajuste lyricsVisible. */
 export function renderLyricsToggle() {
   if (!mediaLyrics) return;
   const on = state.settings.lyricsVisible !== false;
+  playerEl.dataset.lyricsVisible = String(on);
   mediaLyrics.setAttribute('aria-pressed', String(on));
   mediaLyrics.title = on ? 'Ocultar letra' : 'Mostrar letra';
   const lyricsEl = $('lyrics');
   if (lyricsEl) {
     lyricsEl.dataset.visible = String(on);
-    lyricsEl.hidden = !on;
+    lyricsEl.hidden = false; // el grid y el fundido cierran la columna sin saltar
+    lyricsEl.inert = !on;
+    lyricsEl.setAttribute('aria-hidden', String(!on));
   }
 }
 
 export function initMusic() {
+  barWave.init();
+  new ResizeObserver(updateTitleMarquee).observe(playerTitle);
   renderLyricsToggle();
   if (mediaLyrics) {
     mediaLyrics.addEventListener('click', () => {
@@ -414,13 +657,70 @@ export function initMusic() {
   mediaNext.addEventListener('click', () => skipTrack(1));
   mediaPrev.addEventListener('click', () => skipTrack(-1));
 
-  // Clic en la barra de progreso → saltar a ese punto (si la app lo permite).
+  // Arrastrar el cabezal o hacer clic en la silueta → saltar al instante (drag scrubbing).
+  let dragPointerId = null;
+  let dragStartX = 0;
+  let dragMoved = false;
+  let lastFraction = 0;
+
+  const endScrub = (event, commit) => {
+    if (!isScrubbing || (event && dragPointerId !== null && event.pointerId !== dragPointerId)) return;
+    isScrubbing = false;
+    delete playerBar.dataset.scrubbing;
+    if (event && playerBar.hasPointerCapture?.(event.pointerId)) {
+      try { playerBar.releasePointerCapture(event.pointerId); } catch {}
+    }
+    dragPointerId = null;
+    if (commit && state.media.canSeek && state.media.duration > 0) {
+      ignoreClickUntil = Date.now() + 260;
+      const fraction = event ? fractionFromPointer(event) : lastFraction;
+      seekTo(fraction * state.media.duration);
+    } else {
+      renderMediaProgress();
+    }
+  };
+
+  playerBar.addEventListener('pointerdown', (event) => {
+    const { media } = state;
+    if (event.button !== 0 || !media.canSeek || media.duration <= 0) return;
+    event.preventDefault();
+    dragPointerId = event.pointerId;
+    dragStartX = event.clientX;
+    dragMoved = false;
+    isScrubbing = true;
+    playerBar.dataset.scrubbing = 'true';
+    barWave.cancel();
+    playheadGlide.cancel();
+    try { playerBar.setPointerCapture?.(event.pointerId); } catch {}
+    lastFraction = fractionFromPointer(event);
+    applyDirectProgress(lastFraction);
+  });
+
+  playerBar.addEventListener('pointermove', (event) => {
+    if (!isScrubbing || (dragPointerId !== null && event.pointerId !== dragPointerId)) return;
+    if (Math.abs(event.clientX - dragStartX) > 3) dragMoved = true;
+    lastFraction = fractionFromPointer(event);
+    applyDirectProgress(lastFraction);
+  });
+
+  playerBar.addEventListener('pointerup', (event) => endScrub(event, true));
+  playerBar.addEventListener('pointercancel', (event) => endScrub(event, false));
+  playerBar.addEventListener('lostpointercapture', (event) => endScrub(event, false));
+
   playerBar.addEventListener('click', (event) => {
+    if (Date.now() < ignoreClickUntil) return;
     const { media } = state;
     if (!media.canSeek || media.duration <= 0) return;
-    const rect = playerBar.getBoundingClientRect();
-    const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    seekTo(fraction * media.duration);
+    seekTo(fractionFromPointer(event) * media.duration);
+  });
+  playerBar.addEventListener('keydown', (event) => {
+    const { media } = state;
+    if (!media.canSeek || media.duration <= 0) return;
+    const position = getMediaPosition();
+    const seconds = { ArrowLeft: position - 5, ArrowRight: position + 5, Home: 0, End: media.duration }[event.key];
+    if (seconds === undefined) return;
+    event.preventDefault(); // las flechas ajustan la canción sin cambiar de pestaña
+    seekTo(seconds);
   });
 
   // "Mostrar en la isla": se guarda en settings.json (musicActivity).
@@ -447,17 +747,25 @@ export function initMusic() {
 
   window.notch.media.onChange(onMediaState);
   onPanelChange((expanded) => {
+    syncMusicMotion();
+    refreshProgressGlides();
     if (expanded) {
       renderMediaProgress();
-      updateTitleMarquee();
+      if (isPlayerVisible()) updateTitleMarquee();
     }
   });
   onTabChange((tab) => {
+    syncMusicMotion();
+    refreshProgressGlides();
     if (tab === 'music') {
       renderMediaProgress();
       updateTitleMarquee();
     }
   });
   // Cada vez que la isla cambia de forma, la barra se enciende o se apaga.
-  onShapeChange(updateMediaTicker);
+  onShapeChange(() => { updateMediaTicker(); syncMusicMotion(); refreshProgressGlides(); });
+  document.addEventListener('visibilitychange', () => { syncMusicMotion(); refreshProgressGlides(); });
+  new MutationObserver(() => { syncMusicMotion(); refreshProgressGlides(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+  window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; syncMusicMotion(); refreshProgressGlides(); });
+  window.notch.onPausedChange?.(paused => { appPaused = paused; syncMusicMotion(); refreshProgressGlides(); });
 }

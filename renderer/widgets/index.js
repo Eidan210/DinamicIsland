@@ -59,10 +59,11 @@ export const WIDGETS = [
 
 export const WIDGET_BY_TYPE = new Map(WIDGETS.map((widget) => [widget.type, widget]));
 
-/** Los 3 diseños que se pueden elegir en el modo edición. */
+/** Diseños completos que se pueden explorar antes de aplicarlos. */
 export const LAYOUT_PRESETS = [
   {
     name: 'Clásico',
+    description: 'Música, foco e ideas a mano',
     widgets: [
       { type: 'music', size: '2x1' },
       { type: 'focus', size: '1x1' },
@@ -73,6 +74,7 @@ export const LAYOUT_PRESETS = [
   },
   {
     name: 'Trabajo',
+    description: 'Más espacio para IA y notas',
     widgets: [
       { type: 'ai', size: '2x1' },
       { type: 'focus', size: '2x1' },
@@ -83,6 +85,7 @@ export const LAYOUT_PRESETS = [
   },
   {
     name: 'Todo a la vista',
+    description: 'Lo esencial en un solo vistazo',
     widgets: [
       { type: 'clock', size: '1x1' },
       { type: 'music', size: '2x1' },
@@ -91,6 +94,39 @@ export const LAYOUT_PRESETS = [
       { type: 'ai', size: '1x1' },
       { type: 'links', size: '1x1' },
       { type: 'note', size: '1x1' },
+    ],
+  },
+  {
+    name: 'Concentración',
+    description: 'Tu sesión, tareas y progreso',
+    widgets: [
+      { type: 'focus', size: '2x1' },
+      { type: 'tasks', size: '2x1' },
+      { type: 'focus-today', size: '1x1' },
+      { type: 'water', size: '1x1' },
+      { type: 'note', size: '2x1' },
+    ],
+  },
+  {
+    name: 'Mi día',
+    description: 'Tu agenda y lo que viene',
+    widgets: [
+      { type: 'clock', size: '1x1' },
+      { type: 'weather', size: '1x1' },
+      { type: 'next-event', size: '2x1' },
+      { type: 'week', size: '2x1' },
+      { type: 'tasks', size: '2x1' },
+    ],
+  },
+  {
+    name: 'En calma',
+    description: 'Tiempo, música y una idea',
+    widgets: [
+      { type: 'clock', size: '1x1' },
+      { type: 'music', size: '2x1' },
+      { type: 'battery', size: '1x1' },
+      { type: 'note', size: '2x1' },
+      { type: 'water', size: '1x1' },
     ],
   },
 ];

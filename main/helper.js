@@ -134,13 +134,85 @@ function onHelperGone(child) {
   helper.restartDelay = Math.min(helper.restartDelay * 2, RESTART_MAX_MS);
 }
 
-function stopHelper() {
+function getRelaunchPayload() {
+  try {
+    const exe = process.execPath;
+    const args = app.isPackaged ? ['--hidden'] : [ROOT_DIR, '--hidden'];
+    return JSON.stringify({ exe, args });
+  } catch {
+    return '';
+  }
+}
+
+let pendingStopPromise = null;
+
+function stopHelper({ forShutdown = false } = {}) {
   clearTimeout(helper.restartTimer);
   helper.restartTimer = null;
-  if (helper.process) {
-    helper.process.kill();
-    helper.process = null;
+  const proc = helper.process;
+  if (!proc) return pendingStopPromise || Promise.resolve();
+  helper.process = null;
+
+  if (forShutdown) {
+    try { proc.kill(); } catch { /* ignorar en apagado */ }
+    return Promise.resolve();
   }
+
+  // Enviar unregister-restart + EOF para que WinHelper ejecute UnregisterApplicationRestart() antes de salir.
+  let usedEnd = false;
+  try {
+    proc.stdin?.on?.('error', () => {});
+    if (proc.stdin?.writable) {
+      if (typeof proc.stdin.end === 'function') {
+        proc.stdin.end('unregister-restart\n');
+        usedEnd = true;
+      } else if (typeof proc.stdin.write === 'function') {
+        proc.stdin.write('unregister-restart\n');
+      }
+    }
+  } catch { /* ignorar en cierre */ }
+
+  if (!usedEnd || typeof proc.once !== 'function') {
+    try { proc.kill(); } catch { /* ignorar en cierre */ }
+    return Promise.resolve();
+  }
+
+  pendingStopPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killFallback);
+      pendingStopPromise = null;
+      resolve();
+    };
+    const killFallback = setTimeout(() => {
+      try {
+        if (!proc.killed && proc.exitCode === null) proc.kill();
+      } catch { /* ignorar */ }
+      finish();
+    }, 150);
+    killFallback.unref?.();
+    proc.once('exit', finish);
+    proc.once('error', finish);
+  });
+
+  return pendingStopPromise;
+}
+
+function hasPendingStop() {
+  return Boolean(pendingStopPromise);
+}
+
+function waitForHelperStop(timeoutMs = 150) {
+  if (!pendingStopPromise) return Promise.resolve();
+  return Promise.race([
+    pendingStopPromise,
+    new Promise((resolve) => {
+      const t = setTimeout(resolve, timeoutMs);
+      t.unref?.();
+    }),
+  ]);
 }
 
 /** Manda una línea de texto (una orden) al helper. */
@@ -162,6 +234,8 @@ function handleHelperLine(line) {
     helper.restartDelay = RESTART_MIN_MS; // arrancó bien: la próxima espera vuelve a ser corta
     setStatus('ok');
     console.log('[helper] Listo.');
+    const payload = getRelaunchPayload();
+    if (payload && !state.isQuitting) sendToHelper(`register-restart ${payload}`);
   } else if (message.type === 'error') {
     console.warn(`[helper] ${message.message}`);
   } else {
@@ -169,4 +243,4 @@ function handleHelperLine(line) {
   }
 }
 
-module.exports = { startHelper, stopHelper, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus };
+module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus };

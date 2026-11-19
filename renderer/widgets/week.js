@@ -15,6 +15,7 @@ const eventEl = $('home-week-event');
 const DAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 let cachedSchedule = [];
+let cachedCalendar = [];
 
 async function loadSchedule() {
   if (window.notch?.schedule?.get) {
@@ -23,6 +24,16 @@ async function loadSchedule() {
       cachedSchedule = state?.events || [];
     } catch {
       cachedSchedule = [];
+    }
+  }
+  if (window.notch?.calendar?.get) {
+    try {
+      const calState = await window.notch.calendar.get();
+      cachedCalendar = Array.isArray(calState?.events)
+        ? calState.events.filter((e) => e && e.source === 'ical')
+        : [];
+    } catch {
+      cachedCalendar = [];
     }
   }
 }
@@ -35,17 +46,27 @@ function getMonday(d) {
 }
 
 function formatNextEvent(now) {
-  if (!cachedSchedule || cachedSchedule.length === 0) return 'Todo listo por hoy';
-  const todayDow = (now.getDay() + 6) % 7; // 0=Lunes..6=Domingo
+  const todayDow = now.getDay(); // 0=Domingo..6=Sábado (mismo formato que main/schedule.js)
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  const icalToday = (cachedCalendar || [])
+    .filter((e) => e.date === todayStr && !e.allDay && e.time && /^\d{1,2}:\d{2}$/.test(e.time))
+    .map((e) => {
+      const [h, m] = e.time.split(':').map(Number);
+      return { ...e, minutes: h * 60 + m };
+    });
 
   // Buscar eventos activos hoy que aún no hayan pasado
-  const upcomingToday = cachedSchedule
-    .filter((e) => e.enabled && Array.isArray(e.days) && e.days.includes(todayDow))
-    .map((e) => {
-      const [h, m] = (e.time || '00:00').split(':').map(Number);
-      return { ...e, minutes: h * 60 + m };
-    })
+  const upcomingToday = [
+    ...(cachedSchedule || [])
+      .filter((e) => e.enabled && Array.isArray(e.days) && e.days.includes(todayDow))
+      .map((e) => {
+        const [h, m] = (e.time || '00:00').split(':').map(Number);
+        return { ...e, minutes: h * 60 + m };
+      }),
+    ...icalToday,
+  ]
     .filter((e) => e.minutes >= nowMinutes)
     .sort((a, b) => a.minutes - b.minutes);
 
@@ -95,11 +116,16 @@ export const weekWidget = {
   icon: 'i-w-week',
   accent: 'var(--info)',
   sizes: ['2x1', '1x1'],
-  goto: null,
+  goto: 'agenda',
   init() {
-    loadSchedule();
+    loadSchedule().then(() => render());
     if (window.notch?.schedule?.onChange) {
       window.notch.schedule.onChange(() => {
+        loadSchedule().then(() => render());
+      });
+    }
+    if (window.notch?.calendar?.onChange) {
+      window.notch.calendar.onChange(() => {
         loadSchedule().then(() => render());
       });
     }

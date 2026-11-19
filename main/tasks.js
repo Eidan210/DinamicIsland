@@ -22,6 +22,8 @@ const { stripBom } = require('./config');
 
 const MAX_TASK_CHARS = 240;
 const MAX_TASKS = 100;
+const MAX_DELAY = 2 ** 31 - 1;
+const TIME_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/;
 
 let tasksData = {
   version: 1,
@@ -31,7 +33,7 @@ let tasksData = {
 
 let saveQueue = Promise.resolve();
 let dueTimer = null;
-const notifiedDue = new Set(); // ids de tareas ya avisadas hoy
+const notifiedDue = new Map(); // id → vencimiento que ya generó un aviso
 
 function getTasksPath() {
   const base = (app && typeof app.getPath === 'function')
@@ -40,8 +42,7 @@ function getTasksPath() {
   return path.join(base, 'tareas.json');
 }
 
-function getTodayDateString() {
-  const d = new Date();
+function getTodayDateString(d = new Date()) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -74,9 +75,11 @@ async function loadTasks() {
 function purgeOldCompleted() {
   const today = getTodayDateString();
   if (tasksData.lastPurgeDate !== today) {
-    tasksData.tasks = tasksData.tasks.filter((t) => !t.completed);
+    tasksData.tasks = tasksData.tasks.filter((task) => {
+      if (task.completed) notifiedDue.delete(task.id);
+      return !task.completed;
+    });
     tasksData.lastPurgeDate = today;
-    notifiedDue.clear();
     saveTasks();
   }
 }
@@ -97,6 +100,7 @@ function getTasksState() {
   return {
     tasks: [...active, ...completed],
     urgentCount: active.filter((t) => t.priority === 'urgent').length,
+    completedCount: completed.length,
     totalCount: tasksData.tasks.length,
   };
 }
@@ -121,15 +125,20 @@ async function saveTasks() {
   return job;
 }
 
-function addTask({ text, priority = 'normal', dueTime = null }) {
+function addTask({ text, priority = 'normal', dueTime = null, date = null }) {
   const cleanText = String(text || '').trim();
   if (!cleanText) return { ok: false, error: 'empty' };
   if (cleanText.length > MAX_TASK_CHARS) return { ok: false, error: 'too-long' };
   if (tasksData.tasks.length >= MAX_TASKS) return { ok: false, error: 'full' };
 
   let validDueTime = null;
-  if (typeof dueTime === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(dueTime.trim())) {
+  if (typeof dueTime === 'string' && TIME_PATTERN.test(dueTime.trim())) {
     validDueTime = dueTime.trim();
+  }
+
+  let validDate = getTodayDateString();
+  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+    validDate = date.trim();
   }
 
   const newTask = {
@@ -137,6 +146,7 @@ function addTask({ text, priority = 'normal', dueTime = null }) {
     text: cleanText,
     priority: priority === 'urgent' ? 'urgent' : 'normal',
     dueTime: validDueTime,
+    date: validDate,
     completed: false,
     completedAt: null,
     createdAt: Date.now(),
@@ -147,6 +157,49 @@ function addTask({ text, priority = 'normal', dueTime = null }) {
   scheduleNextDueCheck();
   broadcast();
   return { ok: true, task: newTask };
+}
+
+function updateTask(id, changes = {}) {
+  if (!changes || typeof changes !== 'object') return { ok: false, error: 'invalid' };
+  const task = tasksData.tasks.find((t) => t.id === id);
+  if (!task) return { ok: false, error: 'not-found' };
+
+  if (Object.prototype.hasOwnProperty.call(changes, 'text')) {
+    const cleanText = String(changes.text || '').trim();
+    if (!cleanText) return { ok: false, error: 'empty' };
+    if (cleanText.length > MAX_TASK_CHARS) return { ok: false, error: 'too-long' };
+    task.text = cleanText;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, 'priority')) {
+    task.priority = changes.priority === 'urgent' ? 'urgent' : 'normal';
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, 'dueTime')) {
+    if (changes.dueTime === null || changes.dueTime === '') {
+      task.dueTime = null;
+    } else if (typeof changes.dueTime === 'string' && TIME_PATTERN.test(changes.dueTime.trim())) {
+      task.dueTime = changes.dueTime.trim();
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, 'date')) {
+    if (changes.date === null || changes.date === '') {
+      task.date = getTodayDateString();
+    } else if (typeof changes.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(changes.date.trim())) {
+      task.date = changes.date.trim();
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(changes, 'completed')) {
+    task.completed = Boolean(changes.completed);
+    task.completedAt = task.completed ? (task.completedAt || Date.now()) : null;
+  }
+
+  saveTasks();
+  scheduleNextDueCheck();
+  broadcast();
+  return { ok: true, task };
 }
 
 function toggleTask(id) {
@@ -164,6 +217,7 @@ function removeTask(id) {
   const index = tasksData.tasks.findIndex((t) => t.id === id);
   if (index === -1) return { ok: false };
   tasksData.tasks.splice(index, 1);
+  notifiedDue.delete(id);
   saveTasks();
   scheduleNextDueCheck();
   broadcast();
@@ -173,46 +227,50 @@ function removeTask(id) {
 function scheduleNextDueCheck() {
   clearTimeout(dueTimer);
   const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-  let nextTargetMinutes = null;
-  let hasPendingDueNow = false;
+  const today = getTodayDateString(now);
+  let nextAt = Infinity;
 
   for (const task of tasksData.tasks) {
-    if (task.completed || task.priority !== 'urgent' || !task.dueTime) continue;
-
-    const [h, m] = task.dueTime.split(':').map(Number);
-    const taskMinutes = h * 60 + m;
-
-    if (taskMinutes <= currentMinutes) {
-      if (!notifiedDue.has(task.id)) {
-        notifiedDue.add(task.id);
-        hasPendingDueNow = true;
-        addNotice({
-          key: `task:${task.id}`,
-          kind: 'task',
-          tone: 'danger',
-          title: 'Tarea urgente vencida',
-          text: task.text,
-          alert: true,
-        });
-        sendToRenderer('light:urgentTask', { taskId: task.id, text: task.text });
-      }
-    } else {
-      if (nextTargetMinutes === null || taskMinutes < nextTargetMinutes) {
-        nextTargetMinutes = taskMinutes;
-      }
+    if (task.completed || task.priority !== 'urgent' || typeof task.dueTime !== 'string' || !TIME_PATTERN.test(task.dueTime)) continue;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(task.date || '') ? task.date : today;
+    const dueAt = new Date(date + 'T' + task.dueTime.padStart(5, '0') + ':00').getTime();
+    if (!Number.isFinite(dueAt) || notifiedDue.get(task.id) === dueAt) continue;
+    if (dueAt > now.getTime()) {
+      nextAt = Math.min(nextAt, dueAt);
+      continue;
     }
+    notifiedDue.set(task.id, dueAt);
+    addNotice({
+      key: 'task:' + task.id,
+      kind: 'task',
+      tone: 'danger',
+      title: 'Tarea urgente vencida',
+      text: task.text,
+      alert: true,
+    });
+    sendToRenderer('light:urgentTask', { taskId: task.id, text: task.text });
   }
 
-  if (nextTargetMinutes !== null) {
-    const diffMs = (nextTargetMinutes - currentMinutes) * 60 * 1000 - (now.getSeconds() * 1000 + now.getMilliseconds());
-    dueTimer = setTimeout(scheduleNextDueCheck, Math.max(1000, diffMs + 500));
+  if (Number.isFinite(nextAt)) {
+    dueTimer = setTimeout(scheduleNextDueCheck, Math.min(MAX_DELAY, Math.max(100, nextAt - now.getTime() + 100)));
+    dueTimer?.unref?.();
   }
 }
 
+function onSystemResume() {
+  purgeOldCompleted();
+  scheduleNextDueCheck();
+  broadcast();
+}
+
 function initTasks() {
-  loadTasks();
+  loadTasks().then(broadcast);
+  try {
+    const { powerMonitor } = require('electron');
+    if (powerMonitor && typeof powerMonitor.on === 'function') {
+      powerMonitor.on('resume', onSystemResume);
+    }
+  } catch {}
 }
 
 module.exports = {
@@ -220,6 +278,8 @@ module.exports = {
   loadTasks,
   getTasksState,
   addTask,
+  updateTask,
   toggleTask,
   removeTask,
+  onSystemResume,
 };

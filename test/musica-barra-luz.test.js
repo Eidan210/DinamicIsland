@@ -1,7 +1,7 @@
 // =============================================================================
-//  test/musica-barra-luz.test.js — Barra de progreso gruesa y luz de la música
-//  glide.js: una sola animación lineal; solo se recoloca si la posición real
-//  se aparta de lo previsto. Comprobado con un elemento falso.
+//  test/musica-barra-luz.test.js — Progreso de música y luz de la isla
+//  glide.js: una sola animación a saltos (2 por segundo); solo se recoloca si
+//  la posición real se aparta de lo previsto. Comprobado con un elemento falso.
 // =============================================================================
 
 const { describe, it, beforeEach } = require('node:test');
@@ -30,18 +30,20 @@ describe('glide.js — barra que avanza sola', () => {
   let glide;
   const media = (over = {}) => ({ title: 'T', artist: 'A', duration: 200, position: 50, rate: 1, timestamp: Date.now(), ...over });
 
-  beforeEach(async () => {
+  beforeEach(async (context) => {
+    context.mock.method(Date, 'now', () => 1_700_000_000_000);
     globalThis.document = { documentElement: { dataset: {} } };
     ({ createGlide } = await import('../renderer/modules/glide.js'));
     el = fakeElement();
     glide = createGlide(el);
   });
 
-  it('sonando: una animación lineal de la posición actual hasta el final de la canción', () => {
+  it('sonando: una animación a saltos de la posición actual hasta el final de la canción', () => {
     glide.sync(media({ position: 50 }));
     assert.equal(el.runs.length, 1);
     const [run] = el.runs;
-    assert.equal(run.options.easing, 'linear');
+    // 150 s a 2 saltos por segundo: lineal redibujaba la ventana en cada fotograma (240 Hz).
+    assert.equal(run.options.easing, 'steps(300, end)');
     assert.equal(run.frames[0].translate, '-75% 0'); // 50/200 = 25 % → falta el 75 %
     assert.equal(run.frames[1].translate, '0% 0');
     assert.ok(Math.abs(run.options.duration - 150000) < 50, 'dura lo que falta (150 s)');
@@ -94,19 +96,13 @@ describe('glide.js — barra que avanza sola', () => {
   });
 });
 
-describe('Barra gruesa y luz de la música: marcado y estilos', () => {
-  it('index.html: barra con pista y relleno (sin canvas ni tirador de la ola) y línea de luz', () => {
+describe('Progreso Studio y luz de la música: marcado y estilos', () => {
+  it('index.html: progreso accesible con relleno HTML y línea de luz', () => {
     const html = read('renderer/index.html');
-    assert.ok(html.includes('class="bar-track"') && html.includes('id="player-fill"'));
+    assert.ok(html.includes('class="bar-progress-track"') && html.includes('id="player-fill"'));
     assert.ok(!html.includes('id="player-wave"') && !html.includes('id="player-knob"'));
-    assert.ok(html.includes('class="light-progress"'));
-  });
-
-  it('wave.js ya no existe y nadie lo importa', () => {
-    assert.ok(!fs.existsSync(path.join(__dirname, '../renderer/modules/wave.js')));
-    for (const file of fs.readdirSync(path.join(__dirname, '../renderer/modules'))) {
-      assert.ok(!read(`renderer/modules/${file}`).includes("from './wave.js'"), file);
-    }
+    assert.match(html, /id="player-bar"[^>]*role="slider"/);
+    assert.match(html, /id="island-song-progress"[^>]*role="progressbar"/);
   });
 
   it('light.js: el evento music usa el efecto "music" y exporta syncMusicLight', async () => {
@@ -118,14 +114,15 @@ describe('Barra gruesa y luz de la música: marcado y estilos', () => {
   it('music.js sincroniza la barra y la luz con cada aviso', () => {
     const music = read('renderer/modules/music.js');
     assert.match(music, /syncMusicLight\(\{ trackChanged: key !== previousKey \}\)/);
-    assert.match(music, /barGlide\.sync\(state\.media, \{ playing: isPlaying\(\) \}\)/);
+    assert.match(music, /barWave\.refresh\(\)/);
   });
 
-  it('styles.css: anillo con los colores de la carátula, línea de progreso y barra que engorda', () => {
+  it('styles.css: colores de carátula, progreso compacto y relleno claro', () => {
     const css = read('renderer/styles.css');
-    assert.match(css, /\.island-light\[data-effect="music"\] \.light-edge \{[^}]*var\(--art-1/);
-    assert.match(css, /\.light-progress \{[^}]*translate: -100% 0/);
-    assert.match(css, /\.island\[data-shape="expanded"\] \.light-progress \{\s*display: none/);
-    assert.match(css, /\.player\[data-can-seek="true"\] \.bar:hover \.bar-track \{\s*height: 12px/);
+    assert.match(css, /\.outline-start \{[^}]*var\(--art-1/);
+    assert.match(css, /\.song-progress \{[^}]*overflow: hidden/);
+    assert.match(css, /\.song-progress-fill \{[^}]*translate: -100% 0/);
+    assert.match(css, /\.bar-fill \{[^}]*var\(--music-accent/);
+    assert.match(css, /\.bar-fill \{[^}]*fill: color-mix\([^;]*var\(--text-strong\)/);
   });
 });

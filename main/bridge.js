@@ -14,7 +14,7 @@ const { ipcMain } = require('electron');
 const { state } = require('./state');
 
 // Avisos que la Casa de Clawd también necesita (para reflejar ajustes editados a mano).
-const CASA_BROADCASTS = new Set(['settings:changed']);
+const CASA_BROADCASTS = new Set(['settings:changed', 'calendar:state']);
 
 /** Manda un mensaje a la página (si la ventana sigue viva). */
 function sendToRenderer(channel, data) {

@@ -1,0 +1,177 @@
+/* Gatito del archivo del usuario, con proporciones y accesorios propios.
+   Todos los pasos dependen de clawd.js/beat.js; no hay relojes ni bucles CSS nuevos. */
+.kitten-art { display: none; --kitten-eye: #4ade80; }
+.clawd[data-mascot="kitten"] {
+  --clawd-body: #f6f2ec;
+  --clawd-light: #fff;
+  --clawd-shade: #ec9248;
+  --pet-view-w: 22;
+  --pet-view-h: 20;
+  width: calc(var(--pet-view-w) * var(--clawd-px));
+  height: calc(var(--pet-view-h) * var(--clawd-px));
+}
+.clawd[data-mascot="kitten"] .kitten-art { display: inline; }
+.panel-clawd:has(.clawd[data-mascot="kitten"]) { width: 86px; height: 52px; border-radius: 16px; background: transparent; }
+.panel-clawd:has(.clawd[data-mascot="kitten"]):hover { background: rgba(var(--ink), .04); }
+.panel-clawd:has(.clawd[data-mascot="kitten"]) .panel-clawd-stage { translate: 0 0; }
+.panel-clawd:has(.clawd[data-mascot="kitten"])::after { width: 34px; left: calc(50% - 17px); bottom: 2px; translate: 0 0; }
+.panel-clawd .clawd[data-mascot="kitten"] { --clawd-px: 2.25px; }
+#call-clawd-stage .clawd[data-mascot="kitten"] { --clawd-px: 1.9px; translate: -3px 0; }
+:root:not([data-island-clock="true"]) .island[data-shape="mini"] .clawd[data-mascot="kitten"] { --clawd-px: .65px; }
+.clawd[data-mascot="kitten"] .clawd-legs,
+.clawd[data-mascot="kitten"] .clawd-body > :is(rect.clawd-arm, .clawd-torso, .clawd-light, .clawd-shade, .clawd-eyes, .section-headphones, .clawd-hat, .clawd-anonymous) { display: none; }
+.kitten-art .kitten-pose, .kitten-art .kitten-eye { display: none; }
+.kitten-art .kitten-pose-sit,
+.clawd[data-eyes="open"] .kitten-eye-open,
+.clawd[data-eyes="happy"] .kitten-eye-happy,
+.clawd[data-eyes="closed"] .kitten-eye-closed,
+.clawd[data-eyes="angry"] .kitten-eye-angry,
+.clawd[data-eyes="dizzy"] .kitten-eye-dizzy,
+.clawd[data-eyes="tired"] .kitten-eye-tired { display: inline; }
+.clawd:is([data-mode="working"], [data-mode="focused"]) .kitten-art { --kitten-eye: #f5a524; }
+.clawd:is([data-mode="waiting"], [data-mode="calling"]) .kitten-art { --kitten-eye: #5ac8fa; }
+.clawd:is([data-eyes="angry"], .is-error) .kitten-art { --kitten-eye: #e86578; }
+.kitten-art :is(.kitten-head, .kitten-tail, .kitten-ear, .kitten-paw, .kitten-foot, .kitten-eyes, .kitten-eye, .kitten-greeting-paw) { transform-box: fill-box; transform-origin: 50% 100%; }
+.kitten-art .kitten-tail { transform-origin: 25% 100%; }
+.kitten-art .kitten-paw { transform-origin: 50% 15%; }
+.kitten-art .kitten-eye { transform-origin: 50% 60%; }
+.kitten-eyes { translate: clamp(-.6px, calc(var(--look-x, 0px) / 5), .6px) clamp(-.4px, calc(var(--look-y, 0px) / 5), .4px); }
+.clawd:is([data-mode="focused"], [data-mode="working"]) .kitten-eyes { translate: var(--work-eye-x, .3px) var(--work-eye-y, 0px); }
+.clawd[data-work-blink="true"] .kitten-eye-open,
+.clawd[data-mode="browsing"][data-section-beat="7"] .kitten-eye-open { scale: 1 .15; }
+
+/* Las cinco poses originales: sentado, saludo, cuatro pasos, pan y bolita. */
+.clawd[data-mascot="kitten"]:is([data-mode="sleeping"], [data-mode="tired"], [data-rest-scene="lounge"], [data-rest-scene="breathe"], .is-walking, .is-waving) .kitten-pose-sit { display: none; }
+.clawd[data-mascot="kitten"][data-mode="sleeping"] .kitten-pose-sleep { display: inline; }
+.clawd[data-mascot="kitten"]:is([data-mode="tired"], [data-rest-scene="lounge"], [data-rest-scene="breathe"]) .kitten-pose-loaf { display: inline; }
+.clawd[data-mascot="kitten"].is-waving .kitten-pose { display: none; }
+.clawd[data-mascot="kitten"].is-waving .kitten-pose-wave { display: inline; }
+.clawd[data-mascot="kitten"].is-walking .kitten-pose { display: none; }
+.clawd[data-mascot="kitten"].is-walking:not([data-f8]) .kitten-pose-walk-1,
+.clawd[data-mascot="kitten"].is-walking:is([data-f8="0"], [data-f8="1"]) .kitten-pose-walk-1,
+.clawd[data-mascot="kitten"].is-walking:is([data-f8="2"], [data-f8="3"]) .kitten-pose-walk-2,
+.clawd[data-mascot="kitten"].is-walking:is([data-f8="4"], [data-f8="5"]) .kitten-pose-walk-3,
+.clawd[data-mascot="kitten"].is-walking:is([data-f8="6"], [data-f8="7"]) .kitten-pose-walk-4 { display: inline; }
+.clawd[data-mascot="kitten"][data-mode="sleeping"] .clawd-body { translate: 0 0; }
+.clawd[data-mascot="kitten"][data-mode="sleeping"][data-f4="1"] .kitten-pose-sleep { scale: 1.015 .98; transform-origin: 50% 100%; }
+
+/* Los accesorios están dentro de su cabeza: acompañan cada mirada y cabeceo. */
+.kitten-headphones, .kitten-hat, .kitten-mask { display: none; }
+.kitten-headphones { fill: none; stroke-linecap: round; }
+.kitten-headphone-band { stroke: #91a6bd; stroke-width: 1.1; }
+.kitten-headphone-cushion { stroke: #324454; stroke-width: .85; }
+.kitten-headphone-pad { fill: #222e3a; stroke: #71889a; stroke-width: .35; }
+.kitten-headphone-shell { fill: #a5bacb; stroke: #d8e0e4; stroke-width: .3; }
+.kitten-headphone-detail { stroke: #e0e8ec; stroke-width: .35; }
+.kitten-headphone-led { fill: #a6d6bc; stroke: none; }
+.kitten-hat { stroke-linejoin: round; shape-rendering: geometricPrecision; }
+.kitten-preview .kitten-hat { display: inline; }
+.kitten-cap-fabric { fill: #e34d58; stroke: #9b3542; stroke-width: .35; }
+.kitten-cap-fold { fill: #bc3346; }
+.kitten-cap-band, .kitten-cap-pom { fill: #fff9ed; stroke: #b7a18d; stroke-width: .4; }
+.kitten-cap-stitch { fill: none; stroke: #e2d4bd; stroke-width: .32; stroke-linecap: round; }
+.kitten-witch-crown { fill: #71569c; stroke: #40314e; stroke-width: .4; }
+.kitten-witch-fold, .kitten-witch-brim { fill: #453450; }
+.kitten-witch-ribbon { fill: #eaa65e; }
+.kitten-witch-buckle { fill: #ffe2a0; stroke: #b88745; stroke-width: .25; }
+.kitten-witch-brim { stroke: #9274b7; stroke-width: .4; }
+.clawd[data-mode="browsing"][data-section="music"] .kitten-headphones,
+.clawd[data-mode="dancing"]:is([data-music-scene="dj"], [data-music-scene="synth"]) .kitten-headphones,
+.clawd[data-costume="christmas"] .kitten-hat-christmas,
+.clawd[data-costume="halloween"] .kitten-hat-halloween { display: inline; }
+.clawd[data-mascot="kitten"]:is([data-costume="halloween"], [data-costume="christmas"]) .clawd-svg { translate: 0 0; }
+.kitten-mask { transform: translate(5.5px, 5px) scale(1, .8); shape-rendering: geometricPrecision; }
+.clawd[data-mascot="kitten"][data-mode="focused"][data-focus-scene="dual"] .kitten-eyes { visibility: visible; }
+
+/* Un solo accesorio sobre la cabeza; la banda de audio sigue las orejas. */
+#clawd[data-mascot="kitten"][data-mode="browsing"][data-section="music"] .kitten-hat,
+#clawd[data-mascot="kitten"][data-mode="dancing"]:is([data-music-scene="dj"], [data-music-scene="synth"]) .kitten-hat { display: none; }
+
+/* La actuación incluye suelo, instrumentos y luces dentro de su encuadre. */
+#clawd[data-mascot="kitten"][data-mode="dancing"][data-music-scene]:not([data-music-scene=""]) { --pet-view-w: 26; --pet-view-h: 27; }
+.panel-clawd:has(.clawd[data-mascot="kitten"][data-mode="dancing"][data-music-scene]:not([data-music-scene=""])) { height: 56px; }
+.panel-clawd #clawd[data-mascot="kitten"][data-mode="dancing"][data-music-scene]:not([data-music-scene=""]) { --clawd-px: 2px; }
+.island:not([data-shape="expanded"]) #clawd[data-mascot="kitten"][data-mode="dancing"][data-music-scene]:not([data-music-scene=""]) { --clawd-px: 1.35px; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-base { fill: #333750; stroke: #7f8bad; stroke-width: .3; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles { opacity: .95; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path { stroke: #252a3d; stroke-width: .25; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path:nth-child(3n+1) { fill: #a194c5; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path:nth-child(3n+2) { fill: #82c3b8; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path:nth-child(3n) { fill: #d79fae; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="1"] .floor-tiles path:nth-child(odd),
+#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="0"] .floor-tiles path:nth-child(even) { fill: #c6ddd7; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-beam { opacity: .1; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="1"] .floor-beam-a,
+#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="0"] .floor-beam-b { opacity: .18; }
+
+/* La barriga conserva su silueta en los ocho bailes; las patitas giran desde
+   el hombro y el robot usa gestos cortos, acordes al cuerpo del gato. */
+#clawd[data-mascot="kitten"][data-mode="dancing"] .clawd-body { scale: 1; }
+#clawd[data-mascot="kitten"][data-mode="dancing"][data-dance="6"] .kitten-paw-l { rotate: -28deg; translate: -.3px -.4px; }
+#clawd[data-mascot="kitten"][data-mode="dancing"][data-dance="6"] .kitten-paw-r { rotate: 28deg; translate: .3px -.4px; }
+#clawd[data-mascot="kitten"][data-mode="dancing"][data-dance="6"][data-f2="0"] .kitten-paw-l { translate: -.3px -.8px; }
+#clawd[data-mascot="kitten"][data-mode="dancing"][data-dance="6"][data-f2="1"] .kitten-paw-r { translate: .3px -.8px; }
+#clawd[data-mascot="kitten"][data-mode="dancing"]:is([data-music-scene="dj"], [data-music-scene="guitar"], [data-music-scene="drums"], [data-music-scene="synth"]) .kitten-paw { rotate: 0deg; translate: 0 .8px; }
+#clawd[data-mascot="kitten"][data-mode="dancing"]:is([data-music-scene="dj"], [data-music-scene="guitar"], [data-music-scene="drums"], [data-music-scene="synth"])[data-f4="1"] .kitten-paw-l,
+#clawd[data-mascot="kitten"][data-mode="dancing"]:is([data-music-scene="dj"], [data-music-scene="guitar"], [data-music-scene="drums"], [data-music-scene="synth"])[data-f4="0"] .kitten-paw-r { translate: 0 .3px; }
+
+/* Un escritorio a la altura de las patitas, sin balancear todo el cuerpo. */
+.kitten-workspace { display: none; }
+.kitten-desk-top { fill: #7e8f91; stroke: #b0bcb4; stroke-width: .2; }
+.kitten-desk-legs { fill: none; stroke: #66747c; stroke-width: .65; }
+.kitten-keyboard-base { fill: #435565; stroke: #8a9aa6; stroke-width: .25; }
+.kitten-keyboard-keys { fill: none; stroke: #c9d6d5; stroke-width: .35; }
+#clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"]) .kitten-workspace { display: inline; }
+#clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"]) { --pet-view-w: 41; --pet-view-h: 23; translate: 0 0; }
+.panel-clawd #clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"]) { --clawd-px: 2px; }
+.island:not([data-shape="expanded"]) #clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"]) { --clawd-px: 1.35px; }
+:root[data-island-clock="true"] .island:not([data-shape="expanded"]) .face:has(#clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"])) { left: calc(50% - 34px); }
+#clawd[data-mascot="kitten"] :is(.clawd-desk, .clawd-focus-wide, .clawd-focus-dual, .clawd-notebook, .clawd-thought) { display: none; }
+.kitten-monitor { fill: none; stroke-linecap: round; shape-rendering: geometricPrecision; }
+.kitten-monitor-left, .kitten-monitor-right, .kitten-work-paper, .kitten-work-thought, .kitten-work-check { display: none; }
+#clawd[data-mascot="kitten"][data-focus-scene="wide"] .kitten-monitor-main { transform-box: fill-box; transform-origin: center bottom; scale: 1.08; }
+.kitten-monitor-frame { fill: #536579; stroke: #b2c5cf; stroke-width: .3; }
+.kitten-monitor-glass { fill: #101f30; }
+.kitten-monitor-toolbar { fill: #293c50; }
+.kitten-monitor-stand { stroke: #91a0ae; stroke-width: .8; }
+.kitten-monitor-dot-0 { fill: #fba398; }.kitten-monitor-dot-1 { fill: #eec989; }.kitten-monitor-dot-2 { fill: #97d6b4; }
+.kitten-code { fill: none; stroke-width: .65; }
+.kitten-code-0 { stroke: #9cddba; }.kitten-code-1 { stroke: #a9caff; }
+.kitten-code-2 { stroke: #c5b0ef; transform-box: fill-box; transform-origin: left; scale: var(--t, .7) 1; }
+.kitten-terminal { fill: none; stroke: #9ee3d3; stroke-width: .4; }
+.kitten-monitor-led { fill: #b5f8ca; }
+.kitten-paper-page { fill: #e7dfca; stroke: #a5987f; stroke-width: .25; }
+.kitten-paper-lines { fill: none; stroke: #77849b; stroke-width: .4; }
+.kitten-paper-pencil { fill: none; stroke: #efb866; stroke-width: .7; stroke-linecap: round; transform-origin: 18px 5px; }
+.kitten-work-check { fill: none; stroke: #b6f4bf; stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; }
+.kitten-work-thought { fill: #b8b0e4; }
+#clawd[data-mascot="kitten"][data-focus-scene="dual"] .kitten-monitor-main { display: none; }
+#clawd[data-mascot="kitten"][data-focus-scene="dual"] :is(.kitten-monitor-left, .kitten-monitor-right),
+#clawd[data-mascot="kitten"]:is([data-focus-scene="notes"], [data-work="reading"]) .kitten-work-paper,
+#clawd[data-mascot="kitten"][data-work="thinking"] .kitten-work-thought { display: inline; }
+#clawd[data-mascot="kitten"][data-work="thinking"][data-f4="1"] .kitten-work-thought circle:nth-child(2) { opacity: .3; }
+#clawd[data-mascot="kitten"][data-work="testing"]:is([data-f8="4"], [data-f8="5"], [data-f8="6"], [data-f8="7"]) .kitten-work-check { display: inline; }
+#clawd[data-mascot="kitten"][data-work="testing"]:is([data-f8="4"], [data-f8="5"], [data-f8="6"], [data-f8="7"]) .kitten-code { opacity: .2; }
+#clawd[data-mascot="kitten"]:is([data-work="reading"], [data-focus-scene="notes"])[data-f4="1"] .kitten-paper-pencil { translate: .4px -.2px; }
+#clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"]) .clawd-body { translate: 0 0; rotate: 0deg; scale: 1; }
+#clawd[data-mascot="kitten"]:is([data-mode="focused"], [data-mode="working"]) .kitten-paw { translate: 0 .6px; rotate: 0deg; scale: 1; }
+#clawd[data-mascot="kitten"][data-motion-active="true"]:is([data-mode="focused"], [data-mode="working"]):is([data-work-beat="0"], [data-work-beat="1"], [data-work-beat="4"], [data-work-beat="5"])[data-f4="1"] .kitten-paw-l,
+#clawd[data-mascot="kitten"][data-motion-active="true"]:is([data-mode="focused"], [data-mode="working"]):is([data-work-beat="0"], [data-work-beat="1"], [data-work-beat="4"], [data-work-beat="5"])[data-f4="0"] .kitten-paw-r { translate: 0 .15px; rotate: -3deg; }
+#clawd[data-mascot="kitten"][data-mode="focused"][data-focus-scene="notes"] .kitten-keyboard { display: none; }
+#clawd[data-mascot="kitten"][data-mode="focused"][data-focus-scene="notes"] .kitten-paw-r { translate: 3px .6px; rotate: -5deg; }
+
+/* Cola y orejas se anticipan al gesto; patas y equipos heredan las coreografías. */
+.clawd[data-mascot="kitten"][data-motion-active="true"] {
+  &:is([data-f8="1"], [data-f8="2"], [data-section-beat="1"], [data-section-beat="2"]) .kitten-tail { rotate: -8deg; }
+  &:is([data-f8="5"], [data-f8="6"], [data-section-beat="5"], [data-section-beat="6"]) .kitten-tail { rotate: 7deg; }
+  &:is([data-f8="3"], [data-section-beat="3"]) .kitten-ear-r { rotate: 8deg; }
+  &:is([data-f8="7"], [data-section-beat="6"]) .kitten-ear-l { rotate: -6deg; }
+  &[data-mode="browsing"][data-section="music"]:is([data-section-beat="2"], [data-section-beat="6"]) .kitten-head { translate: 0 -.15px; rotate: -2deg; }
+  &[data-mode="browsing"][data-section="ai"]:is([data-section-beat="1"], [data-section-beat="3"]) .kitten-head { rotate: -5deg; }
+  &[data-mode="browsing"][data-section="focus"]:is([data-section-beat="2"], [data-section-beat="4"]) .kitten-paw-r { translate: 1px -1px; }
+  &[data-mode="browsing"][data-section="note"]:is([data-section-beat="1"], [data-section-beat="3"], [data-section-beat="5"]) .kitten-head { rotate: 3deg; }
+  &[data-mode="resting"][data-rest-scene="stretch"][data-rest-beat="2"] .kitten-head { translate: 0 -1px; }
+  &[data-mode="calling"][data-call-status="ringing"][data-f4="1"] .kitten-ear-r { rotate: 12deg; }
+}
+.clawd[data-mascot="kitten"][data-motion-active="false"] .kitten-art * { transition: none !important; }
+:root[data-reduce-motion="true"] .kitten-art * { transition: none !important; }

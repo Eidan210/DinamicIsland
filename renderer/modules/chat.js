@@ -13,11 +13,12 @@
 //  solo damos formato a los bloques de código, al `código` y a la **negrita**.
 // =============================================================================
 
-import { $, setText, shortModel } from './utils.js';
+import { $, setText, shortModel, animate, cssEasing, getMotionScale } from './utils.js';
 import { state } from './state.js';
 import { getCurrentTab } from './tabs.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
 import { updateAiBackdrop } from './backdrop.js';
+import { initChatModels, renderChatModels, closeChatModels } from './chat-models.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const NAMES = { claude: 'Claude', gemini: 'Gemini' };
@@ -29,9 +30,9 @@ const PLACEHOLDERS = {
   both: 'Escribe a los dos… (va a Google y a Anthropic)',
 };
 const EMPTY_COPIES = {
-  gemini: 'Habla directo con Google. No se guarda la conversación.',
-  claude: 'Habla directo con Anthropic. No se guarda la conversación.',
-  both: 'Gemini y Claude, lado a lado. No se guarda la conversación.',
+  gemini: 'Con Agy y tu cuenta. También puedes pedirle que use tu PC.',
+  claude: 'Con Claude y tu cuenta. También puedes pedirle que use tu PC.',
+  both: 'Compara las respuestas de Gemini y Claude, lado a lado.',
 };
 const ERRORS = {
   busy: 'Espera a que termine la respuesta (o párala).',
@@ -49,11 +50,21 @@ const sendButton = $('chat-send');
 const providerEl = $('chat-provider');
 const providerIndicator = $('chat-provider-indicator');
 const providerButtons = [...document.querySelectorAll('#chat-provider .segment')];
-const claudeSelect = $('chat-model') || $('chat-model-claude');
-const geminiSelect = $('chat-model-gemini');
 const newButton = $('chat-new');
+const statusEl = $('chat-status');
 
 const nodes = new Map(); // id del mensaje → su elemento
+const chatAnimations = new Set();
+let fullscreenHidden = false;
+let appPaused = false;
+
+function animateChat(element, keyframes, duration = 300) {
+  if (!isChatVisible() || !getMotionScale()) return;
+  const effect = animate(element, keyframes, { duration: duration * getMotionScale(), easing: cssEasing('--ease-out') });
+  if (!effect) return;
+  chatAnimations.add(effect);
+  effect.onfinish = effect.oncancel = () => chatAnimations.delete(effect);
+}
 
 function createSvgIcon(href, className) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -116,7 +127,7 @@ function formatText(text) {
 // -----------------------------------------------------------------------------
 
 function isChatVisible() {
-  return state.isExpanded && getCurrentTab() === 'ai' && aiEl.dataset.mode === 'chat';
+  return !document.hidden && !fullscreenHidden && !appPaused && state.isExpanded && getCurrentTab() === 'ai' && aiEl.dataset.mode === 'chat';
 }
 
 function moveProviderIndicator(withAnimation) {
@@ -133,10 +144,12 @@ function syncStreamingBeat() {
       'chat-stream',
       (step) => {
         log.dataset.beat = String(step % 4);
+        log.dataset.signalStep = String(step % 8);
       },
       {
         onStop: () => {
           delete log.dataset.beat;
+          delete log.dataset.signalStep;
         },
       }
     );
@@ -147,6 +160,11 @@ function syncStreamingBeat() {
 
 /** Llamado por ai.js cuando se abre el panel, cambia la pestaña o pasa a Chat. */
 export function syncChatVisibility() {
+  log.dataset.motionActive = String(isChatVisible() && Boolean(getMotionScale()));
+  if (!isChatVisible() || !getMotionScale()) {
+    for (const effect of [...chatAnimations]) effect.cancel();
+  }
+  if (!isChatVisible()) closeChatModels();
   moveProviderIndicator(false);
   syncStreamingBeat();
   updateAiBackdrop();
@@ -194,6 +212,8 @@ function messageNode(message) {
     name.className = 'msg-name';
     const meta = document.createElement('span');
     meta.className = 'msg-meta';
+    const phase = document.createElement('span');
+    phase.className = 'msg-state';
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'msg-copy';
@@ -202,13 +222,17 @@ function messageNode(message) {
     copyBtn.hidden = true;
     copyBtn.append(createSvgIcon('#i-copy', ''));
     copyBtn.addEventListener('click', () => copyReply(message.id, copyBtn));
-    head.append(providerIcon, name, meta, copyBtn);
+    head.append(providerIcon, name, meta, phase, copyBtn);
 
     const body = document.createElement('div');
     body.className = 'msg-body';
+    const thinking = document.createElement('span');
+    thinking.className = 'msg-thinking activity-signal';
+    thinking.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 4; i++) thinking.append(document.createElement('i'));
     const status = document.createElement('div');
     status.className = 'msg-status';
-    node.append(head, body, status);
+    node.append(head, thinking, body, status);
     // Con "Ambos", las respuestas del mismo mensaje van juntas, lado a lado.
     let pair = log.querySelector(`.msg-pair[data-group="${CSS.escape(message.group || message.id)}"]`);
     if (!pair) {
@@ -221,6 +245,7 @@ function messageNode(message) {
     pair.dataset.count = String(pair.children.length);
   }
   nodes.set(message.id, node);
+  animateChat(node, [{ opacity: 0, transform: 'translateY(5px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }]);
   return node;
 }
 
@@ -230,8 +255,10 @@ function renderMessage(message) {
     setText(node.firstChild, message.text);
     return;
   }
+  const previousStatus = node.dataset.status;
   node.dataset.provider = message.provider;
   node.dataset.status = message.status;
+  node.setAttribute('aria-busy', String(message.status === 'streaming'));
   const iconUse = node.querySelector('.msg-icon use');
   const expectedIcon = ICONS[message.provider] || '#i-w-ai';
   if (iconUse && iconUse.getAttribute('href') !== expectedIcon) iconUse.setAttribute('href', expectedIcon);
@@ -240,6 +267,15 @@ function renderMessage(message) {
   const cli = CLI_NAMES[message.cli] || '';
   const modelText = shortModel(message.model);
   setText(node.querySelector('.msg-meta'), [modelText, message.provider === 'gemini' ? cli : ''].filter(Boolean).join(' · '));
+  const phase = node.querySelector('.msg-state');
+  setText(phase, { streaming: message.text ? 'Escribiendo' : 'Pensando', done: 'Listo', cancelled: 'Detenida', error: 'Error' }[message.status] || '');
+  node.querySelector('.msg-thinking').hidden = message.status !== 'streaming' || Boolean(message.text);
+  if (previousStatus === 'streaming' && message.status !== previousStatus) {
+    animateChat(phase, [{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], 260);
+  }
+  if (previousStatus === 'streaming' && message.status === 'done') {
+    animateChat(node.querySelector('.msg-icon'), [{ scale: '.8' }, { scale: '1.12', offset: .65 }, { scale: '1' }], 420);
+  }
 
   const copyBtn = node.querySelector('.msg-copy');
   if (copyBtn) copyBtn.hidden = !message.text || message.status === 'streaming';
@@ -247,11 +283,14 @@ function renderMessage(message) {
   const body = node.querySelector('.msg-body');
   // Solo rehacemos el texto si cambió (llega a trozos mientras se escribe).
   if (body.dataset.text !== message.text) {
+    const firstText = !body.dataset.text && Boolean(message.text);
     body.dataset.text = message.text;
     body.replaceChildren(formatText(message.text));
+    if (firstText) animateChat(body, [{ opacity: 0, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], 280);
   }
   const status = node.querySelector('.msg-status');
   const notes = [];
+  if (message.activity && message.status === 'streaming') notes.push(message.activity);
   if (message.note) notes.push(message.note);
   if (message.status === 'error') notes.push(message.error || 'No se pudo responder');
   if (message.status === 'cancelled') notes.push('Respuesta detenida');
@@ -269,35 +308,11 @@ function scrollToBottom() {
 
 function syncComposerEmpty() {
   form.dataset.empty = String(!input.value.trim());
-}
-
-/** Deshabilita modelos o backends no disponibles en el entorno local. */
-function updateModelAvailability() {
-  const available = state.chat.available;
-  if (!available) return;
-
-  if (claudeSelect) {
-    claudeSelect.disabled = !available.claude;
-    claudeSelect.title = available.claude ? 'Modelo de Claude' : 'Claude CLI no detectado en el sistema';
-  }
-
-  if (geminiSelect) {
-    const autoOption = geminiSelect.querySelector('option[value="auto"]');
-    const agyOption = geminiSelect.querySelector('option[value="agy"]');
-    const geminiOption = geminiSelect.querySelector('option[value="gemini"]');
-
-    if (autoOption) autoOption.disabled = !available.agy && !available.gemini;
-    if (agyOption) agyOption.disabled = !available.agy;
-    if (geminiOption) geminiOption.disabled = !available.gemini;
-
-    const anyGeminiAvailable = available.agy || available.gemini;
-    geminiSelect.disabled = !anyGeminiAvailable;
-    geminiSelect.title = anyGeminiAvailable ? 'Backend de Antigravity / Gemini' : 'Ni Antigravity (agy) ni Gemini CLI detectados';
-  }
+  sendButton.disabled = !state.chat.busy && !input.value.trim();
 }
 
 function renderComposer({ animateProvider = false } = {}) {
-  const { busy, provider, claudeModel, geminiCli } = state.chat;
+  const { busy, provider } = state.chat;
   aiEl.dataset.chatBusy = String(busy);
   aiEl.dataset.provider = provider;
   form.dataset.busy = String(busy);
@@ -311,20 +326,29 @@ function renderComposer({ animateProvider = false } = {}) {
     const active = segment.dataset.provider === provider;
     segment.classList.toggle('is-active', active);
     segment.setAttribute('aria-checked', String(active));
+    segment.tabIndex = active ? 0 : -1;
   });
   moveProviderIndicator(animateProvider && isChatVisible());
 
-  updateModelAvailability();
-  if (claudeSelect && claudeSelect.value !== (claudeModel || 'sonnet')) {
-    claudeSelect.value = claudeModel || 'sonnet';
-  }
-  if (geminiSelect && geminiSelect.value !== (geminiCli || 'auto')) {
-    geminiSelect.value = geminiCli || 'auto';
+  renderChatModels();
+  const computer = $('chat-computer');
+  if (computer) {
+    const supported = provider !== 'both' && (provider === 'claude' || state.chat.geminiCli !== 'gemini');
+    computer.disabled = busy || !supported;
+    computer.closest('label').title = supported
+      ? 'Usa tu computador cuando lo pidas. Detener: Ctrl+Alt+Esc.'
+      : 'Elige Agy o Claude para usar el computador. Esta opción permite conversar.';
   }
   const hasMessages = state.chat.messages.length > 0;
   empty.hidden = hasMessages;
   newButton.disabled = !hasMessages && !busy;
+  setText(statusEl, busy ? 'La IA está respondiendo…' : 'Listo para ayudarte');
+  form.setAttribute('aria-busy', String(busy));
+  if (animateProvider && !empty.hidden && isChatVisible()) {
+    animateChat(empty.querySelector('.chat-empty-intro'), [{ opacity: 0.35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], 300);
+  }
   syncStreamingBeat();
+  updateAiBackdrop();
 }
 
 /** main.js manda un mensaje nuevo o actualizado. */
@@ -341,6 +365,7 @@ function onUpdate({ message, busy } = {}) {
 }
 
 function onClear() {
+  for (const effect of [...chatAnimations]) effect.cancel();
   state.chat.messages = [];
   state.chat.busy = false;
   nodes.clear();
@@ -399,6 +424,7 @@ async function submit() {
       claudeModel: state.chat.claudeModel,
       geminiCli: state.chat.geminiCli,
       geminiModel: state.chat.geminiModel,
+      computer: $('chat-computer')?.checked === true && !$('chat-computer').disabled,
     });
   } catch {
     result = { ok: false };
@@ -418,11 +444,14 @@ async function submit() {
 export function focusChatInput() {
   requestAnimationFrame(() => {
     if (!isChatVisible()) return;
+    // Keep arrow-key navigation in the tablist until the user enters the page.
+    if (document.activeElement?.closest?.('#tabbar')) return;
     input.focus({ preventScroll: true });
   });
 }
 
 export function initChat() {
+  initChatModels(() => renderComposer());
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     submit();
@@ -447,6 +476,17 @@ export function initChat() {
       input.focus({ preventScroll: true });
     });
   });
+  providerEl.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const index = providerButtons.findIndex(button => button.dataset.provider === state.chat.provider);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? providerButtons.length - 1
+      : (index + (event.key === 'ArrowRight' ? 1 : -1) + providerButtons.length) % providerButtons.length;
+    state.chat.provider = providerButtons[next].dataset.provider;
+    renderComposer({ animateProvider: true });
+    providerButtons[next].focus({ preventScroll: true });
+  });
   empty.querySelectorAll('.chat-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       const promptText = chip.dataset.prompt || '';
@@ -459,14 +499,6 @@ export function initChat() {
       input.setSelectionRange(promptText.length, promptText.length);
     });
   });
-  claudeSelect?.addEventListener('change', () => {
-    state.chat.claudeModel = claudeSelect.value;
-    renderComposer();
-  });
-  geminiSelect?.addEventListener('change', () => {
-    state.chat.geminiCli = geminiSelect.value;
-    renderComposer();
-  });
   newButton.addEventListener('click', () => {
     window.notch.chat.clear();
     input.focus({ preventScroll: true });
@@ -475,5 +507,10 @@ export function initChat() {
   autosize();
   window.notch.chat.onUpdate(onUpdate);
   window.notch.chat.onClear(onClear);
+  document.addEventListener('visibilitychange', syncChatVisibility);
+  const motionObserver = new MutationObserver(syncChatVisibility);
+  motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+  window.notch.onFullscreenChange?.((hidden) => { fullscreenHidden = hidden; syncChatVisibility(); });
+  window.notch.onPausedChange?.((paused) => { appPaused = paused; syncChatVisibility(); });
   renderComposer();
 }

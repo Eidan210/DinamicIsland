@@ -1,0 +1,229 @@
+/* Panel, navigation and workspace surfaces. Compact effects keep their own geometry. */
+[hidden] { display: none !important; }
+
+.panel {
+  --page-tone: var(--info);
+  --page-line: color-mix(in srgb, var(--page-tone) 17%, var(--stroke));
+  --page-surface: color-mix(in srgb, var(--page-tone) 3%, var(--surface-1));
+  --page-tint: color-mix(in srgb, var(--page-tone) 9%, transparent);
+  --control-edge: color-mix(in srgb, var(--text-dim) 15%, transparent);
+}
+.panel[data-tab="music"] { --page-tone: var(--music-color); }
+.panel[data-tab="ai"] { --page-tone: var(--ai-color); }
+.panel:is([data-tab="home"], [data-tab="focus"]) { --page-tone: var(--accent); }
+.panel[data-tab="agenda"] { --page-tone: var(--info); }
+.panel[data-tab="clipboard"] { --page-tone: var(--links-color); }
+.panel[data-tab="note"] { --page-tone: var(--warning); }
+.panel[data-tab="gaming"] { --page-tone: var(--ai-color); }
+
+.panel :is(.topbar, .topbar-copy, .topbar-end) { min-width: 0; }
+.panel .topbar {
+  flex-basis: 66px;
+  gap: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--stroke);
+  padding-inline: 0;
+}
+.panel .topbar-copy { gap: 3px; }
+.panel .topbar :is(.panel-section, .home-greeting) {
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 670;
+  letter-spacing: -.038em;
+}
+.panel .topbar :is(.date, .live-activity) { font-size: 10.5px; }
+.panel .panel-clawd {
+  width: 64px;
+  height: 38px;
+  background: var(--page-tint);
+  border: 1px solid var(--page-line);
+  border-radius: 11px;
+}
+.panel .topbar-end { gap: 10px; }
+.topbar-tools, .topbar-glance {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.topbar-tools {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: rgba(var(--ink), .035);
+}
+.topbar-glance { gap: 4px; }
+.panel .topbar-tools > .bell { width: 28px; height: 28px; border-radius: 9px; }
+.panel .topbar-tools > .bell[aria-expanded="true"] {
+  background: var(--page-tint);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--page-line);
+}
+.panel .topbar .clock { margin-inline: 0; padding-inline: 0; }
+
+.panel .tabbar {
+  border-radius: 13px;
+  background: var(--glass-track);
+  border-color: var(--control-edge);
+  backdrop-filter: none;
+  box-shadow: 0 4px 10px var(--glass-shadow), inset 0 1px 0 var(--stroke);
+}
+.panel .tabbar .tab { border-radius: 9px; }
+.panel .tabbar .tab-indicator {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--page-tone) 12%, var(--surface-1));
+  border-color: var(--page-line);
+  box-shadow: none;
+}
+.panel .tabbar .tab-indicator::after {
+  inset: auto 35% 0;
+  height: 2px;
+  opacity: .9;
+  background: var(--page-tone);
+}
+.panel .tabbar .tab.is-active svg { color: var(--page-tone); }
+.panel .tabbar .tab:focus-visible { outline-offset: 0; }
+.panel .views { margin-bottom: 12px; }
+.panel :is(select, button, a, [tabindex="0"]):focus-visible { outline-offset: 2px; }
+
+/* Inicio */
+.panel .widgets .widget {
+  border-radius: 16px;
+  border-color: color-mix(in srgb, var(--widget-tint, var(--page-tone)) 17%, var(--stroke));
+  background-color: var(--page-surface);
+}
+.panel .widgets .widget-label { color: var(--text-dim); }
+.panel .widgets .widget-big { letter-spacing: -.045em; }
+.panel .widget-links[data-size="2x1"] .widget-link { width: auto; flex: 1 1 0; }
+.panel .widget-links[data-size="2x1"] .widget-link-name { font-size: 10px; }
+.panel .widget-notepad .notepad-text { -webkit-line-clamp: 2; }
+.panel .widgets .widget:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--widget-tint, var(--page-tone)) 43%, var(--stroke));
+}
+
+/* Música */
+.panel .player { gap: 12px; padding: 0; }
+.panel .player-main {
+  min-height: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--page-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--page-surface) 78%, transparent);
+}
+.panel .player-art-wrap { border-radius: 15px; }
+.panel .player-title { font-size: 22px; font-weight: 665; line-height: 1.15; }
+.panel .player-artist { color: var(--text-dim); }
+.panel .player-options { gap: 5px; }
+.panel .player-options .ctrl[aria-pressed="true"] {
+  color: var(--text-strong);
+  background: var(--page-tint);
+  box-shadow: inset 0 0 0 1px var(--page-line);
+}
+.panel .lyrics {
+  --lyric-dim: color-mix(in srgb, var(--text) 67%, var(--glass));
+  margin: 0;
+  border: 1px solid var(--page-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--page-surface) 72%, transparent);
+  mask-image: none;
+}
+.panel .lyrics-lines { left: 11px; right: auto; width: 214px; }
+.panel .lyric {
+  opacity: clamp(.46, calc(.82 - var(--d, 1) * .10), .82);
+  filter: none;
+  transition-property: translate, opacity, scale;
+}
+.panel .lyric.is-current { opacity: 1; }
+
+/* Inteligencia */
+.panel .ai-head { margin-bottom: 2px; }
+.panel .chat-empty-title { color: var(--text-strong); font-size: 24px; font-weight: 665; }
+.panel :is(.chat-chip, .ai-setup) {
+  border-color: var(--page-line);
+  border-radius: 12px;
+  background: var(--page-surface);
+}
+.panel .chat-chip:hover { background: color-mix(in srgb, var(--page-tone) 11%, var(--surface-1)); }
+.panel .composer { border-color: var(--page-line); background: var(--page-surface); border-radius: 13px; }
+
+/* Focus, Agenda */
+.panel :is(.focus .pomodoro, .focus .links, .agenda-left, .agenda-center, .agenda-right) {
+  border: 1px solid var(--page-line);
+  border-radius: 16px;
+  background: var(--page-surface);
+}
+.panel :is(.focus-card-head, .links-head) {
+  min-height: 28px;
+  align-items: center;
+}
+.panel :is(.focus-card-head, .links-head) h2 { margin: 0; font-size: 14px; font-weight: 655; }
+.panel .focus-status { color: var(--text-dim); border: 1px solid var(--page-line); background: var(--page-tint); }
+.panel .focus-presets button:not([aria-pressed="true"]) { border-color: var(--page-line); }
+.panel .agenda-board { grid-template-columns: minmax(145px, .75fr) minmax(224px, 1.2fr) minmax(185px, 1fr); }
+.panel .agenda-todo-eyebrow { font-size: 11px; font-weight: 630; }
+.panel .agenda-cal-top { align-items: stretch; flex-direction: column; gap: 5px; }
+.panel .agenda-cal-modes { align-self: flex-start; }
+.panel .agenda-cal-nav { justify-content: space-between; width: 100%; }
+.panel .agenda-cal-period { max-width: none; font-size: 11px; }
+.panel .agenda-cal-weekdays { padding-block: 0; }
+.panel .agenda-cal-grid[data-mode="month"] .agenda-day-cell { height: 20px; }
+.panel .agenda-item { min-height: 36px; }
+.panel .agenda-item-title { font-weight: 560; }
+.panel .agenda-empty { flex: 1; min-height: 80px; }
+.agenda-task-feedback { margin: 0; color: var(--danger); font-size: 10px; line-height: 1.45; }
+#agenda-task-when { margin: 2px 0 0; color: var(--text-dim); font-size: 10px; }
+
+/* Portapapeles y Nota */
+.panel :is(.clip-head, .note-head) { padding-inline: 1px; min-height: 32px; }
+.panel .clip-filter-bar button[aria-pressed="true"] {
+  background: var(--page-tint);
+  box-shadow: inset 0 0 0 1px var(--page-line);
+}
+.panel .clips .clip { border-radius: 12px; }
+.panel .file-tools { border-color: var(--page-line); }
+.panel .note-page .note {
+  border-color: var(--page-line);
+  border-radius: 14px;
+  background: var(--page-surface);
+}
+.panel .note-toolbar {
+  min-height: 36px;
+  border-color: var(--page-line);
+  background: var(--page-tint);
+}
+.panel .note-toolbar .note-tool-text { font-size: 11px; }
+.panel .note .note-text, .panel .note .note-preview { font-size: 13px; line-height: 1.65; }
+.note-save-state { min-width: 0; display: flex; align-items: center; gap: 7px; }
+.note-save-state > button {
+  border: 1px solid var(--page-line);
+  border-radius: 6px;
+  background: var(--page-tint);
+  color: var(--text-strong);
+  padding: 2px 5px;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Gaming */
+.panel .gaming-hero {
+  border-radius: 16px;
+  background: linear-gradient(158deg, #25203b, #161a29 75%);
+}
+.panel .gaming-hero h2 { width: 176px; margin-block: 17px 9px; font-size: 26px; letter-spacing: -.04em; }
+.panel .gaming-overline { font-size: 10px; letter-spacing: 0; }
+.panel .gaming-status { font-size: 9px; line-height: 12px; }
+.panel .gaming-preset { width: 145px; font-size: 11px; line-height: 1.45; }
+.panel .gaming-preset > span:last-child { font-size: 9.5px; }
+.panel .gaming-metric, .panel .gaming-insight {
+  border-color: var(--page-line);
+  background: var(--page-surface);
+}
+.panel .gaming-live-label { font-size: 9px; letter-spacing: 0; }
+
+/* Quick tools retain the shared voice and provider light. */
+.island[data-shape="voice"] .voice-status-text { font-weight: 670; letter-spacing: -.02em; }
+.island[data-shape="voice"] .voice-duration { font-variant-numeric: tabular-nums; }
+.island[data-shape="ai-input"] .ai-input-model-badge { font-weight: 620; }
+.island[data-shape="ai-input"] .ai-input-close-btn:focus-visible { outline-offset: 2px; }
+.island[data-shape="ai-input"] .ai-input-response { line-height: 1.65; }
+.island[data-shape="activity"] .activity-label { font-weight: 620; }

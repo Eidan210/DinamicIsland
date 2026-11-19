@@ -1,0 +1,95 @@
+/* A single battery gauge, stable numbers and event-driven charge changes. */
+#home-battery {
+  --battery-ink: #79d5a9;
+  --widget-accent: var(--battery-ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background-image: linear-gradient(125deg, rgba(var(--ink), .018), transparent 75%);
+}
+.home:not([data-editing="true"]) #home-battery { overflow: hidden; }
+.home[data-editing="true"] #home-battery { overflow: visible; }
+#home-battery[data-state="low"] { --battery-ink: #e5b773; }
+#home-battery[data-state="critical"] { --battery-ink: #ed9696; }
+#home-battery[data-state="unknown"] { --battery-ink: #8b929e; }
+
+#home-battery .widget-text { grid-column: 1; grid-row: 1; min-width: 0; gap: 0; }
+.battery-caption {
+  display: block;
+  color: var(--text-dim);
+  font-size: 9px;
+  line-height: 12px;
+  font-weight: 500;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+}
+.battery-value { display: flex; align-items: baseline; gap: 2px; }
+#home-battery .widget-big {
+  color: var(--text-strong);
+  font-size: 29px;
+  line-height: 32px;
+  font-weight: 550;
+  letter-spacing: -.065em;
+  font-variant-numeric: tabular-nums;
+}
+.battery-value small { color: var(--text-dim); font-size: 11px; line-height: 14px; font-weight: 450; }
+#home-battery .widget-sub {
+  color: var(--text-faint);
+  font-size: 8px;
+  line-height: 11px;
+  font-weight: 450;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+
+#home-battery .battery-gauge {
+  display: grid;
+  place-items: center;
+  grid-column: 2;
+  grid-row: 1;
+  width: 44px;
+  height: 32px;
+}
+.battery-device { display: block; width: 44px; height: auto; overflow: visible; }
+.battery-device-shell { fill: rgba(var(--ink), .025); stroke: rgba(var(--ink), .24); stroke-width: 1.4; }
+.battery-device-cap { fill: rgba(var(--ink), .3); }
+.battery-tint-top { stop-color: color-mix(in srgb, var(--battery-ink) 76%, white); }
+.battery-tint-bottom { stop-color: var(--battery-ink); }
+.battery-device-fill {
+  fill: url(#battery-device-gradient);
+  width: calc(50px * var(--battery-level, 0));
+  transition: width calc(650ms * var(--motion-scale)) cubic-bezier(.22,1,.36,1);
+}
+.battery-device-bolt { display: none; fill: #f4fff8; stroke: #163b2620; stroke-width: .5; }
+.battery-device-check { display: none; fill: none; stroke: #f4fff8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#home-battery[data-state="charging"] .battery-device-bolt { display: block; }
+#home-battery[data-state="full"] .battery-device-check { display: block; }
+#home-battery[data-state="unknown"] .battery-device { opacity: .45; }
+#home-battery[data-state="unknown"] .battery-value small { display: none; }
+#home-battery:is([data-state="low"], [data-state="critical"]) .battery-caption { color: var(--battery-ink); }
+
+.battery-detail { display: none; min-width: 0; }
+#home-battery[data-size="2x1"] {
+  grid-template-columns: 78px 64px minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px 14px;
+}
+#home-battery[data-size="2x1"] .battery-gauge { width: 64px; height: 40px; }
+#home-battery[data-size="2x1"] .battery-device { width: 64px; }
+#home-battery[data-size="2x1"] .widget-big { font-size: 31px; line-height: 34px; }
+#home-battery[data-size="2x1"] #home-battery-note { display: none; }
+#home-battery[data-size="2x1"] .battery-detail { display: grid; align-content: center; grid-column: 3; grid-row: 1; gap: 3px; padding-left: 12px; border-left: 1px solid var(--stroke); }
+.battery-detail > span:first-child { color: var(--text-faint); font-size: 7px; line-height: 10px; letter-spacing: .035em; font-weight: 550; white-space: nowrap; }
+.battery-detail strong { color: var(--text-strong); font-size: 15px; line-height: 19px; letter-spacing: -.035em; font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.battery-detail > span:last-child { color: var(--text-faint); font-size: 7px; line-height: 10px; letter-spacing: -.015em; white-space: nowrap; }
+
+:root[data-theme="light"] #home-battery { --battery-ink: #3ba77a; }
+:root[data-theme="light"] #home-battery[data-state="low"] { --battery-ink: #b78130; }
+:root[data-theme="light"] #home-battery[data-state="critical"] { --battery-ink: #c66670; }
+:root[data-theme="light"] #home-battery[data-state="unknown"] { --battery-ink: #8b929e; }
+:root[data-theme="light"] .battery-device-shell { fill: #f0f3f2; stroke: #8a96938c; }
+:root[data-theme="light"] .battery-device-cap { fill: #8a96938c; }
+:root[data-reduce-motion="true"] .battery-device-fill, .stage[data-light-suspended="true"] .battery-device-fill { transition: none; }

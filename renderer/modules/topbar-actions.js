@@ -27,20 +27,16 @@ export function initTopbarActions() {
   const quickBtn = $('topbar-ai-quick');
   const casaBtn = $('topbar-casa');
 
-  // Micrófono: si ya graba, para; si no, empieza. Con el panel abierto la forma 'expanded'
-  // tapa a 'voice' (se grababa sin verse nada), así que se cierra primero, como en la IA rápida.
+  // Main cambia de superficie de forma atómica, sin soltar el foco entre ambas.
   voiceBtn?.addEventListener('click', () => {
     if (!window.notch.voice) return;
-    window.notch.collapse();
     if (state.voice?.status === 'recording') window.notch.voice.stop();
     else window.notch.voice.start();
   });
 
-  // IA rápida: con el panel abierto la forma 'expanded' tiene prioridad, así que se
-  // cierra primero (los mensajes IPC llegan en orden) y luego se abre la caja.
+  // La apertura repetida conserva el borrador y la respuesta de IA rápida.
   quickBtn?.addEventListener('click', () => {
-    window.notch.collapse();
-    window.notch.aiQuick.open();
+    window.notch.aiQuick?.open();
   });
 
   casaBtn?.addEventListener('click', () => window.notch.openCasaDeClawd());

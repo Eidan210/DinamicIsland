@@ -108,11 +108,30 @@ test('Decisiones: buildResponse para question pasa respuestas y evita bloqueo de
 
   assert.ok(resp);
   assert.strictEqual(resp.hookSpecificOutput.hookEventName, 'PreToolUse');
-  assert.strictEqual(resp.hookSpecificOutput.permissionDecision, 'deny');
-  assert.ok(resp.hookSpecificOutput.permissionDecisionReason.includes('Sí, ejecútalo'));
-  assert.ok(resp.hookSpecificOutput.additionalContext.includes('Sí, ejecútalo'));
+  assert.strictEqual(resp.hookSpecificOutput.permissionDecision, 'allow');
+  assert.equal(resp.hookSpecificOutput.permissionDecisionReason, undefined);
+  assert.deepEqual(resp.hookSpecificOutput.updatedInput.questions, payload.tool_input.questions);
   assert.strictEqual(
     resp.hookSpecificOutput.updatedInput.answers['¿Me das permiso para ejecutar `java -version` en tu terminal?'],
     'Sí, ejecútalo'
   );
+});
+
+test('Decisiones: una respuesta negativa también llega como respuesta y no como error del hook', () => {
+  const payload = { tool_input: { questions: [{ question: '¿Ejecutar el comando?' }] } };
+  const resp = logic.buildResponse('question', payload, 'answer', { answers: { 0: 'No, cancélalo' } });
+  assert.deepEqual(resp.hookSpecificOutput, {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'allow',
+    updatedInput: { ...payload.tool_input, answers: { '¿Ejecutar el comando?': 'No, cancélalo' } },
+  });
+  assert.equal(logic.buildResponse('permission', { tool_name: 'Bash' }, 'answer'), null);
+});
+
+test('Decisiones: respuestas incompletas no desbloquean la pregunta y terminal no autoriza nada', () => {
+  const payload = { tool_input: { questions: [{ question: 'Una' }, { question: 'Otra' }] } };
+  assert.equal(logic.buildResponse('question', payload, 'answer', { answers: { 0: 'Sí' } }), null);
+  assert.equal(logic.buildResponse('question', payload, 'answer', { answers: { 0: 'Sí', 1: ' ' } }), null);
+  assert.equal(logic.buildResponse('question', payload, 'terminal'), null);
+  assert.equal(logic.buildResponse('permission', { tool_name: 'Bash' }, 'terminal'), null);
 });

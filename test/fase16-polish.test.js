@@ -160,7 +160,7 @@ describe('Fase 16 — Pulido y Ajustes', () => {
       const html = fs.readFileSync(htmlPath, 'utf8');
 
       const expectedSections = [
-        'General',
+        'Ajustes de la isla',
         'Pantalla',
         'Apariencia y luz',
         'Música y letras',
@@ -169,7 +169,7 @@ describe('Fase 16 — Pulido y Ajustes', () => {
         'Tareas',
         'Focus',
         'Agua',
-        'Bandeja',
+        'Bandeja de archivos',
         'Avisos',
         'Claude Code',
         'IA',

@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="es" data-festive="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta
+    name="description"
+    content="Michi v0.22.0 Edición Navidad Beta: Isla dinámica para Windows 11 con nuestro gatito pixelado, acabado Cristal Vivo, IA rápida que ve y usa tu PC en tiempo real, música con onda viva, dictado local y Pase Beta."
+  />
+  <title>Michi Beta v0.22.0 Navidad · Tu Isla Dinámica para Windows 11</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 10 9.5 4.5 13 8.5h6L22.5 4.5 25 10c1.4 1.3 2 3 2 5.2v3.3A7.5 7.5 0 0 1 19.5 26h-7A7.5 7.5 0 0 1 5 18.5v-3.3C5 13 5.6 11.3 7 10Z' fill='%2310131a'/%3E%3Ccircle cx='12.2' cy='16.2' r='2.1' fill='%232ee57b'/%3E%3Ccircle cx='19.8' cy='16.2' r='2.1' fill='%232ee57b'/%3E%3C/svg%3E" />
+  <link rel="preload" href="assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('michi-landing-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+        var festive = localStorage.getItem('michi-landing-festive');
+        if (festive === 'off' || festive === 'on') {
+          document.documentElement.setAttribute('data-festive', festive);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido principal</a>
+
+  <!-- Reutilización interna de iconos de Michi, Gatito 30x20 y adornos navideños -->
+  <svg class="svg-sprite" aria-hidden="true">
+    <symbol id="i-michi-mark" viewBox="0 0 32 32">
+      <path d="M7.2 10.6 9.8 5.2 13.3 8.8h5.4l3.5-3.6 2.6 5.4c1.3 1.2 1.9 2.8 1.9 4.9v2.8a7.4 7.4 0 0 1-7.4 7.4h-6.6a7.4 7.4 0 0 1-7.4-7.4v-2.8c0-2.1.6-3.7 1.9-4.9Z" fill="#0d1017" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
+      <rect x="10.2" y="14.2" width="3.2" height="4.2" rx="1.6" fill="#2ee57b" />
+      <rect x="18.6" y="14.2" width="3.2" height="4.2" rx="1.6" fill="#2ee57b" />
+      <path d="M15.1 19.6h1.8l-.9 1.1-.9-1.1Z" fill="#ec9b7e" />
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4.5 7.5h15M4.5 12h15M4.5 16.5h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24">
+      <path d="M12 5v14m0 0-5.5-5.5M12 19l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M20.35 15.35A9 9 0 0 1 8.65 3.65a9 9 0 1 0 11.7 11.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24">
+      <path d="M10 3.5c1.3 4.5 2.2 5.4 6.7 6.7-4.5 1.3-5.4 2.2-6.7 6.7-1.3-4.5-2.2-5.4-6.7-6.7 4.5-1.3 5.4-2.2 6.7-6.7Z" fill="currentColor" />
+      <path d="M19 3v4m-2-2h4m-2.5 11.5v3M17 18h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-claude-burst" viewBox="0 0 24 24">
+      <path d="M12 3v5.2m0 7.6V21M3 12h5.2m7.6 0H21M5.6 5.6l3.7 3.7m5.4 5.4 3.7 3.7m0-12.8-3.7 3.7m-5.4 5.4-3.7 3.7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="12.5" rx="2.4" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M8.5 20h7M12 16.5V20M10.5 8.2l5 2.3-2.2.8-.8 2.2-2-5.3Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-snowflake" viewBox="0 0 24 24">
+      <path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="i-card" viewBox="0 0 24 24">
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M3 10h18M7 14.5h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-music" viewBox="0 0 24 24">
+      <path d="M9 17V6l11-2v11M9 9l11-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <ellipse cx="6.2" cy="17.8" rx="2.8" ry="2.2" fill="currentColor" />
+      <ellipse cx="17.2" cy="15.8" rx="2.8" ry="2.2" fill="currentColor" />
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+    </symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24">
+      <path d="M4.5 15.2v-3a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <rect x="3" y="13" width="4.8" height="7.5" rx="2" fill="currentColor" />
+      <rect x="16.2" y="13" width="4.8" height="7.5" rx="2" fill="currentColor" />
+    </symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24">
+      <path d="M13.8 2.8 5.8 13c-.38.5-.02 1.2.6 1.2h4.4l-1.1 6.2c-.15.8.85 1.25 1.35.6l8-10.2c.38-.5.02-1.2-.6-1.2h-4.4l1.1-6.2c.15-.8-.85-1.25-1.35-.6Z" fill="currentColor" />
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.9" />
+      <path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24">
+      <rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" />
+      <rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" />
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M7 5.5v13l11-6.5-11-6.5Z" fill="currentColor" />
+    </symbol>
+
+    <!-- Adornos navideños reales de Michi (copiados de assets/seasonal/*.svg) -->
+    <symbol id="i-pine-sprig" viewBox="0 0 54 22" shape-rendering="geometricPrecision">
+      <path d="M2 6C16 7 28 14 51 15" fill="none" stroke="#83966e" stroke-width="1.1" stroke-linecap="round" />
+      <g fill="none" stroke="#567e61" stroke-width="1.8" stroke-linecap="round"><path d="m7 7-3-5m5 6-7 3m12-2-3-6m4 7-8 4m13-2-2-7m4 8-9 4m15-3-1-7m3 8-8 4m15-3 2-6m1 6-5 4m13-3 3-4" /></g>
+      <g fill="none" stroke="#89a080" stroke-width=".65" stroke-linecap="round"><path d="m8 7-3-4m9 6-2-4m10 7-2-5m10 7v-5m10 6 2-4" /></g>
+      <path d="M34 14v3" fill="none" stroke="#c9ac76" stroke-width=".65" />
+      <rect x="32.9" y="16.3" width="2.2" height="1.3" rx=".4" fill="#b59a6a" />
+      <circle cx="34" cy="19" r="2.7" fill="#b46c64" />
+      <path d="M32.8 18.3a1.5 1.5 0 0 1 .9-.7" fill="none" stroke="#e3b6a3" stroke-width=".7" stroke-linecap="round" />
+      <circle cx="18" cy="11" r="1.3" fill="#ddbf7f" />
+    </symbol>
+    <g id="i-wreath-branch" stroke-linecap="round" fill="none">
+      <path d="M29 115C20 99 20 80 29 62" stroke="#79916b" stroke-width="1.1" />
+      <g fill="#4f775d" stroke="#789272" stroke-width=".5">
+        <path d="M24 100q-13-2-12-13 11 2 12 13Zm0-13q-9-8-4-17 9 5 4 17Zm3-14q-4-11 4-18 6 9-4 18Z" />
+        <path d="M24 102q11-7 16-1-6 10-16 1Zm0-14q13-4 16 4-10 6-16-4Zm4-14q13 0 14 8-11 3-14-8Z" />
+      </g>
+      <g stroke="#adc29a" stroke-width=".55" opacity=".6"><path d="m23 96-6-6m8-10-1-6m2 18 8 1" /></g>
+    </g>
+    <symbol id="i-christmas-wreath" viewBox="0 0 180 180" shape-rendering="geometricPrecision">
+      <circle cx="90" cy="88" r="66" fill="none" stroke="#526e54" stroke-width="2.2" />
+      <circle cx="90" cy="88" r="69" fill="none" stroke="#a4ad7838" stroke-width=".8" />
+      <use href="#i-wreath-branch" />
+      <use href="#i-wreath-branch" transform="rotate(45 90 88)" />
+      <use href="#i-wreath-branch" transform="rotate(90 90 88)" />
+      <use href="#i-wreath-branch" transform="rotate(135 90 88)" />
+      <use href="#i-wreath-branch" transform="rotate(180 90 88)" />
+      <use href="#i-wreath-branch" transform="rotate(225 90 88)" />
+      <use href="#i-wreath-branch" transform="rotate(270 90 88)" />
+      <use href="#i-wreath-branch" transform="rotate(315 90 88)" />
+      <g fill="#bd786b"><circle cx="31" cy="55" r="3" /><circle cx="36" cy="58" r="2.7" /><circle cx="32" cy="61" r="2.6" /><circle cx="149" cy="111" r="3" /><circle cx="144" cy="114" r="2.7" /><circle cx="149" cy="117" r="2.6" /></g>
+      <g fill="#e5c789"><circle cx="65" cy="23" r="2.8" /><circle cx="146" cy="57" r="2.4" /><circle cx="46" cy="136" r="2.4" /></g>
+      <g stroke="#f7e4b1" stroke-width=".8" stroke-linecap="round"><path d="m64 21-1 .6m82 34-.8.5m-100 78-.7.5" /></g>
+      <path d="m90 12 2.4 4.6 5.2.8-3.8 3.6.9 5.1L90 23.7l-4.7 2.4.9-5.1-3.8-3.6 5.2-.8Z" fill="#ead09a" />
+      <g fill="#a96059" stroke="#d4967d" stroke-width=".65">
+        <path d="M88 151q-16-13-19-4-2 10 19 8Zm4 0q16-13 19-4 2 10-19 8Z" />
+        <path d="m85 155-6 16 8-3 3-12m5-1 6 16-8-3-3-12" />
+        <rect x="86" y="148" width="8" height="9" rx="2" />
+      </g>
+    </symbol>
+
+    <!-- Gatito pixel-art oficial de Michi (cuadrícula 30x20 + gorro navideño + auriculares DJ + escenas de música/DJ) -->
+    <symbol id="i-kitten-santa-hat" viewBox="-7 -5 16 10" shape-rendering="geometricPrecision">
+      <path fill="#e34d58" stroke="#9b3542" stroke-width=".35" stroke-linejoin="round" d="M-5 .3V-1.2H-3.8V-2.6H-1.7V-3.8H1.5V-2.8H4.1V-1.4H5.8V1.1H4V-.2H1.8V-.8H.2V.3Z" />
+      <path fill="#bc3346" d="M.2-3.8H1.5V-2.8H4.1V-1.4H5.8V1.1H4V-.2H1.8V-.8H.2Z" />
+      <path fill="#fff9ed" stroke="#b7a18d" stroke-width=".4" stroke-linejoin="round" d="M-5.5 0H3.9V1.8H-5.5Z" />
+      <path fill="#fff9ed" stroke="#b7a18d" stroke-width=".4" stroke-linejoin="round" d="M4.4.3H6.4V1H7V2.7H6.4V3.4H4.4V2.7H3.8V1H4.4Z" />
+      <path fill="none" stroke="#e2d4bd" stroke-width=".32" stroke-linecap="round" d="M-4.1.6H-2.3M-.8.6H1M4.7 1.4H5.9" />
+    </symbol>
+    <symbol id="i-kitten-headphones" viewBox="4 -1.5 26 21.5" shape-rendering="geometricPrecision">
+      <path d="M8 6V4.7C8-.2 21-.2 21 4.7V6" fill="none" stroke="#91a6bd" stroke-width="1.1" stroke-linecap="round" />
+      <path d="M9.1 4.5C9.1 1.1 19.9 1.1 19.9 4.5" fill="none" stroke="#324454" stroke-width=".85" stroke-linecap="round" />
+      <rect x="7" y="5.6" width="3" height="4.2" rx="1" fill="#222e3a" stroke="#71889a" stroke-width=".35" />
+      <rect x="7.3" y="6.2" width="2.4" height="3" rx=".65" fill="#a5bacb" stroke="#d8e0e4" stroke-width=".3" />
+      <rect x="20.1" y="5.6" width="3" height="4.2" rx="1" fill="#222e3a" stroke="#71889a" stroke-width=".35" />
+      <rect x="20.4" y="6.2" width="2.4" height="3" rx=".65" fill="#a5bacb" stroke="#d8e0e4" stroke-width=".3" />
+      <path d="M7.9 6.9v1.3m13.2-1.3v1.3" fill="none" stroke="#e0e8ec" stroke-width=".35" stroke-linecap="round" />
+      <circle cx="21.8" cy="8.8" r=".3" fill="#a6d6bc" />
+    </symbol>
+    <symbol id="i-kitten-dj-booth" viewBox="1.5 -1.5 27 24.5" shape-rendering="geometricPrecision">
+      <g transform="translate(5.5 9)">
+        <rect x="-3" y="4" width="4" height="9" rx=".5" fill="#202630" stroke="#566173" stroke-width=".3" />
+        <rect x="17" y="4" width="4" height="9" rx=".5" fill="#202630" stroke="#566173" stroke-width=".3" />
+        <circle cx="-1" cy="6" r=".65" fill="#85e7b2" fill-opacity=".75" />
+        <circle cx="19" cy="6" r=".65" fill="#85e7b2" fill-opacity=".75" />
+        <circle cx="-1" cy="9.5" r="1.35" fill="#111723" stroke="#ffb164" stroke-width=".5" />
+        <circle cx="19" cy="9.5" r="1.35" fill="#111723" stroke="#ffb164" stroke-width=".5" />
+        <rect x="-2.3" y="11.8" width="2.6" height=".55" fill="#ffb164" />
+        <rect x="17.7" y="11.8" width="2.6" height=".55" fill="#ffb164" />
+        <rect x=".5" y="7" width="17" height="6" rx=".6" fill="#af6b45" />
+        <rect x="1" y="7.4" width="16" height="3.3" rx=".4" fill="#25303c" />
+        <rect x="1" y="10.7" width="16" height="2" fill="#503426" />
+        <rect x="2" y="12.1" width="14" height=".45" fill="#ffb164" />
+        <g transform="translate(4.5 8.9) scale(1 .48)">
+          <circle r="2.5" fill="#111722" />
+          <circle r="1.8" fill="none" stroke="#657585" stroke-width=".4" />
+          <path d="M.7-.7 1.9-1.9" fill="none" stroke="#85e7b2" stroke-width=".6" stroke-linecap="square" />
+          <circle r=".65" fill="#ffb164" />
+        </g>
+        <g transform="translate(13.5 8.9) scale(1 .48)">
+          <circle r="2.5" fill="#111722" />
+          <circle r="1.8" fill="none" stroke="#657585" stroke-width=".4" />
+          <path d="M-.7-.7-1.9-1.9" fill="none" stroke="#85e7b2" stroke-width=".6" stroke-linecap="square" />
+          <circle r=".65" fill="#ffb164" />
+        </g>
+        <rect x="8" y="7.9" width=".5" height="2.2" fill="#8394a3" />
+        <rect x="9.5" y="7.9" width=".5" height="2.2" fill="#8394a3" />
+        <rect x="7.5" y="8.6" width="1.4" height=".55" fill="#ffb164" />
+        <rect x="9" y="9.4" width="1.4" height=".55" fill="#ffb164" />
+        <g fill="#85e7b2">
+          <rect x="5" y="11.2" width="1" height=".6" />
+          <rect x="6.7" y="10.9" width="1" height=".9" />
+          <rect x="8.4" y="11.1" width="1" height=".7" />
+          <rect x="10.1" y="10.8" width="1" height="1" />
+          <rect x="11.8" y="11.2" width="1" height=".6" />
+        </g>
+        <rect x="3.4" y="7.1" width="2.2" height="1" rx=".2" fill="#ffffff" />
+        <rect x="12" y="7.1" width="2.2" height="1" rx=".2" fill="#ffffff" />
+      </g>
+    </symbol>
+    <symbol id="i-kitten-dj-neon" viewBox="1.5 -1.5 27 24.5" shape-rendering="geometricPrecision">
+      <g transform="translate(5.5 9)">
+        <rect x="-3" y="4" width="4" height="9" rx=".5" fill="#202630" stroke="#566173" stroke-width=".3" />
+        <rect x="17" y="4" width="4" height="9" rx=".5" fill="#202630" stroke="#566173" stroke-width=".3" />
+        <circle cx="-1" cy="6" r=".65" fill="#b899ff" fill-opacity=".85" />
+        <circle cx="19" cy="6" r=".65" fill="#b899ff" fill-opacity=".85" />
+        <circle cx="-1" cy="9.5" r="1.35" fill="#111723" stroke="#6ce5ff" stroke-width=".5" />
+        <circle cx="19" cy="9.5" r="1.35" fill="#111723" stroke="#6ce5ff" stroke-width=".5" />
+        <rect x="-2.3" y="11.8" width="2.6" height=".55" fill="#6ce5ff" />
+        <rect x="17.7" y="11.8" width="2.6" height=".55" fill="#6ce5ff" />
+        <rect x=".5" y="7" width="17" height="6" rx=".6" fill="#487ea9" />
+        <rect x="1" y="7.4" width="16" height="3.3" rx=".4" fill="#25303c" />
+        <rect x="1" y="10.7" width="16" height="2" fill="#1c3a57" />
+        <rect x="2" y="12.1" width="14" height=".45" fill="#6ce5ff" />
+        <rect x="2" y="8" width="1.6" height=".8" fill="#e8fbff" />
+        <rect x="4.2" y="8" width="1.6" height=".8" fill="#b899ff" />
+        <rect x="6.4" y="8" width="1.6" height=".8" fill="#f5bd79" />
+        <rect x="2" y="9.3" width="1.6" height=".8" fill="#b899ff" />
+        <rect x="4.2" y="9.3" width="1.6" height=".8" fill="#f5bd79" />
+        <rect x="6.4" y="9.3" width="1.6" height=".8" fill="#6ce5ff" />
+        <g transform="translate(12.7 8.9) scale(1 .48)">
+          <circle r="2.6" fill="#111722" />
+          <circle r="1.9" fill="none" stroke="#657585" stroke-width=".4" />
+          <path d="M.7-.7 1.9-1.9" fill="none" stroke="#b899ff" stroke-width=".6" stroke-linecap="square" />
+          <circle r=".65" fill="#6ce5ff" />
+        </g>
+        <g fill="#b899ff">
+          <rect x="5" y="10.9" width="1" height=".9" />
+          <rect x="6.7" y="11.1" width="1" height=".7" />
+          <rect x="8.4" y="10.8" width="1" height="1" />
+          <rect x="10.1" y="11.1" width="1" height=".7" />
+          <rect x="11.8" y="10.9" width="1" height=".9" />
+        </g>
+        <rect x="3.4" y="7.1" width="2.2" height="1" rx=".2" fill="#ffffff" />
+        <rect x="12" y="7.1" width="2.2" height="1" rx=".2" fill="#ffffff" />
+      </g>
+    </symbol>
+    <symbol id="i-kitten-dj-radio" viewBox="1.5 -1.5 27 24.5" shape-rendering="geometricPrecision">
+      <g transform="translate(5.5 9)">
+        <rect x="-3" y="4" width="4" height="9" rx=".5" fill="#202630" stroke="#566173" stroke-width=".3" />
+        <rect x="17" y="4" width="4" height="9" rx=".5" fill="#202630" stroke="#566173" stroke-width=".3" />
+        <circle cx="-1" cy="6" r=".65" fill="#ffd487" fill-opacity=".85" />
+        <circle cx="19" cy="6" r=".65" fill="#ffd487" fill-opacity=".85" />
+        <circle cx="-1" cy="9.5" r="1.35" fill="#111723" stroke="#b8eb86" stroke-width=".5" />
+        <circle cx="19" cy="9.5" r="1.35" fill="#111723" stroke="#b8eb86" stroke-width=".5" />
+        <rect x="-2.3" y="11.8" width="2.6" height=".55" fill="#b8eb86" />
+        <rect x="17.7" y="11.8" width="2.6" height=".55" fill="#b8eb86" />
+        <rect x=".5" y="7" width="17" height="6" rx=".6" fill="#788b4c" />
+        <rect x="1" y="7.4" width="16" height="3.3" rx=".4" fill="#25303c" />
+        <rect x="1" y="10.7" width="16" height="2" fill="#35432b" />
+        <rect x="2" y="12.1" width="14" height=".45" fill="#b8eb86" />
+        <rect x="2" y="7.9" width="7" height="2.2" rx=".25" fill="#122a25" />
+        <path d="M2.6 9H3.4L4 8.3 4.7 9.6 5.4 8.6 6 9.2 6.7 8.4 7.4 9.3 8.4 9" fill="none" stroke="#b8eb86" stroke-width=".55" stroke-linecap="round" stroke-linejoin="round" />
+        <rect x="11" y="7.9" width=".5" height="2.2" fill="#8394a3" />
+        <rect x="13" y="7.9" width=".5" height="2.2" fill="#8394a3" />
+        <rect x="15" y="7.9" width=".5" height="2.2" fill="#8394a3" />
+        <rect x="10.5" y="8.4" width="1.4" height=".5" fill="#b8eb86" />
+        <rect x="12.5" y="9.4" width="1.4" height=".5" fill="#b8eb86" />
+        <rect x="14.5" y="8.8" width="1.4" height=".5" fill="#b8eb86" />
+        <g fill="#ffd487">
+          <rect x="5" y="11.1" width="1" height=".7" />
+          <rect x="6.7" y="10.8" width="1" height="1" />
+          <rect x="8.4" y="11" width="1" height=".8" />
+          <rect x="10.1" y="10.9" width="1" height=".9" />
+          <rect x="11.8" y="11.1" width="1" height=".7" />
+        </g>
+        <rect x="3.4" y="7.1" width="2.2" height="1" rx=".2" fill="#ffffff" />
+        <rect x="12" y="7.1" width="2.2" height="1" rx=".2" fill="#ffffff" />
+      </g>
+    </symbol>
+    <symbol id="i-kitten-music-notes" viewBox="1.5 -1.5 27 24.5" shape-rendering="geometricPrecision">
+      <g transform="translate(2.5 8.5)">
+        <path d="M21 2v4m0-4 4-1v4" fill="none" stroke="#a798d6" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round" />
+        <ellipse cx="20" cy="6" rx="1.15" ry=".75" fill="#b6acd8" />
+        <ellipse cx="24" cy="5" rx="1.15" ry=".75" fill="#b6acd8" />
+      </g>
+      <path d="M25.5 4.8v2.6m0-2.6 2-.6v2.5" fill="none" stroke="#8fd3ff" stroke-width=".6" stroke-linecap="round" stroke-linejoin="round" />
+      <ellipse cx="24.9" cy="7.5" rx=".75" ry=".5" fill="#8fd3ff" />
+      <ellipse cx="26.9" cy="6.8" rx=".75" ry=".5" fill="#8fd3ff" />
+    </symbol>
+    <symbol id="i-kitten-sentado" viewBox="4 -1.5 26 21.5">
+      <g shape-rendering="crispEdges">
+        <path fill="#3a2c28" d="M11 0h1v1h-1ZM18 0h1v1h-1ZM10 1h1v1h-1ZM12 1h1v1h-1ZM17 1h1v1h-1ZM19 1h1v1h-1ZM9 2h1v1h-1ZM13 2h1v1h-1ZM14 2h1v1h-1ZM15 2h1v1h-1ZM16 2h1v1h-1ZM20 2h1v1h-1ZM9 3h1v1h-1ZM20 3h1v1h-1ZM9 4h1v1h-1ZM20 4h1v1h-1ZM9 5h1v1h-1ZM20 5h1v1h-1ZM8 6h1v1h-1ZM21 6h1v1h-1ZM8 7h1v1h-1ZM21 7h1v1h-1ZM9 8h1v1h-1ZM20 8h1v1h-1ZM9 9h1v1h-1ZM20 9h1v1h-1ZM10 10h1v1h-1ZM19 10h1v1h-1ZM11 11h1v1h-1ZM18 11h1v1h-1ZM22 11h1v1h-1ZM23 11h1v1h-1ZM10 12h1v1h-1ZM19 12h1v1h-1ZM21 12h1v1h-1ZM24 12h1v1h-1ZM9 13h1v1h-1ZM20 13h1v1h-1ZM21 13h1v1h-1ZM25 13h1v1h-1ZM9 14h1v1h-1ZM20 14h1v1h-1ZM21 14h1v1h-1ZM25 14h1v1h-1ZM9 15h1v1h-1ZM20 15h1v1h-1ZM21 15h1v1h-1ZM24 15h1v1h-1ZM10 16h1v1h-1ZM24 16h1v1h-1ZM11 17h1v1h-1ZM23 17h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM18 18h1v1h-1ZM19 18h1v1h-1ZM20 18h1v1h-1ZM21 18h1v1h-1ZM22 18h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1Z"/>
+        <path fill="#f6f2ec" d="M11 1h1v1h-1ZM18 1h1v1h-1ZM10 2h1v1h-1ZM11 2h1v1h-1ZM12 2h1v1h-1ZM17 2h1v1h-1ZM18 2h1v1h-1ZM19 2h1v1h-1ZM10 3h1v1h-1ZM12 3h1v1h-1ZM13 3h1v1h-1ZM14 3h1v1h-1ZM15 3h1v1h-1ZM16 3h1v1h-1ZM17 3h1v1h-1ZM19 3h1v1h-1ZM10 4h1v1h-1ZM12 4h1v1h-1ZM13 4h1v1h-1ZM17 4h1v1h-1ZM19 4h1v1h-1ZM10 5h1v1h-1ZM11 5h1v1h-1ZM12 5h1v1h-1ZM13 5h1v1h-1ZM14 5h1v1h-1ZM15 5h1v1h-1ZM16 5h1v1h-1ZM17 5h1v1h-1ZM18 5h1v1h-1ZM19 5h1v1h-1ZM9 6h1v1h-1ZM10 6h1v1h-1ZM11 6h1v1h-1ZM12 6h1v1h-1ZM13 6h1v1h-1ZM14 6h1v1h-1ZM15 6h1v1h-1ZM16 6h1v1h-1ZM17 6h1v1h-1ZM18 6h1v1h-1ZM19 6h1v1h-1ZM20 6h1v1h-1ZM9 7h1v1h-1ZM10 7h1v1h-1ZM11 7h1v1h-1ZM14 7h1v1h-1ZM15 7h1v1h-1ZM16 7h1v1h-1ZM19 7h1v1h-1ZM20 7h1v1h-1ZM10 8h1v1h-1ZM11 8h1v1h-1ZM14 8h1v1h-1ZM15 8h1v1h-1ZM16 8h1v1h-1ZM19 8h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM13 9h1v1h-1ZM14 9h1v1h-1ZM16 9h1v1h-1ZM17 9h1v1h-1ZM18 9h1v1h-1ZM11 10h1v1h-1ZM12 10h1v1h-1ZM13 10h1v1h-1ZM15 10h1v1h-1ZM17 10h1v1h-1ZM18 10h1v1h-1ZM12 11h1v1h-1ZM13 11h1v1h-1ZM14 11h1v1h-1ZM15 11h1v1h-1ZM16 11h1v1h-1ZM17 11h1v1h-1ZM11 12h1v1h-1ZM12 12h1v1h-1ZM13 12h1v1h-1ZM16 12h1v1h-1ZM17 12h1v1h-1ZM18 12h1v1h-1ZM22 12h1v1h-1ZM10 13h1v1h-1ZM12 13h1v1h-1ZM17 13h1v1h-1ZM18 13h1v1h-1ZM22 13h1v1h-1ZM24 13h1v1h-1ZM10 14h1v1h-1ZM12 14h1v1h-1ZM17 14h1v1h-1ZM18 14h1v1h-1ZM22 14h1v1h-1ZM23 14h1v1h-1ZM10 15h1v1h-1ZM11 15h1v1h-1ZM12 15h1v1h-1ZM13 15h1v1h-1ZM16 15h1v1h-1ZM17 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM22 15h1v1h-1ZM23 15h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM13 16h1v1h-1ZM14 16h1v1h-1ZM15 16h1v1h-1ZM16 16h1v1h-1ZM17 16h1v1h-1ZM18 16h1v1h-1ZM19 16h1v1h-1ZM20 16h1v1h-1ZM21 16h1v1h-1ZM22 16h1v1h-1ZM23 16h1v1h-1ZM14 17h1v1h-1ZM18 17h1v1h-1ZM19 17h1v1h-1ZM20 17h1v1h-1ZM21 17h1v1h-1ZM22 17h1v1h-1Z"/>
+        <path fill="#f2a0b6" d="M11 3h1v1h-1ZM18 3h1v1h-1ZM11 4h1v1h-1ZM18 4h1v1h-1ZM11 9h1v1h-1ZM19 9h1v1h-1Z"/>
+        <path fill="#ec9248" d="M14 4h1v1h-1ZM15 4h1v1h-1ZM16 4h1v1h-1ZM23 12h1v1h-1ZM11 13h1v1h-1ZM19 13h1v1h-1ZM23 13h1v1h-1ZM11 14h1v1h-1ZM19 14h1v1h-1ZM24 14h1v1h-1Z"/>
+        <path fill="#ffffff" d="M12 7h1v1h-1ZM17 7h1v1h-1ZM14 12h1v1h-1ZM15 12h1v1h-1ZM13 13h1v1h-1ZM14 13h1v1h-1ZM15 13h1v1h-1ZM16 13h1v1h-1ZM13 14h1v1h-1ZM14 14h1v1h-1ZM15 14h1v1h-1ZM16 14h1v1h-1ZM14 15h1v1h-1ZM15 15h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM15 17h1v1h-1ZM16 17h1v1h-1ZM17 17h1v1h-1Z"/>
+        <path fill="#3a302c" d="M13 7h1v1h-1ZM18 7h1v1h-1ZM12 8h1v1h-1ZM13 8h1v1h-1ZM17 8h1v1h-1ZM18 8h1v1h-1Z"/>
+        <path fill="#ec7092" d="M15 9h1v1h-1Z"/>
+      </g>
+      <g shape-rendering="geometricPrecision">
+        <rect class="kitten-iris" fill="var(--kitten-eye, #4ade80)" x="12.25" y="8.3" width=".9" height=".65" rx=".15"/>
+        <rect class="kitten-iris" fill="var(--kitten-eye, #4ade80)" x="17.25" y="8.3" width=".9" height=".65" rx=".15"/>
+        <rect fill="#ffffff" x="12.85" y="7.4" width=".55" height=".55"/>
+        <rect fill="#ffffff" x="17.85" y="7.4" width=".55" height=".55"/>
+      </g>
+    </symbol>
+    <symbol id="i-kitten-sentado-happy" viewBox="4 -1.5 26 21.5">
+      <g shape-rendering="crispEdges">
+        <path fill="#3a2c28" d="M11 0h1v1h-1ZM18 0h1v1h-1ZM10 1h1v1h-1ZM12 1h1v1h-1ZM17 1h1v1h-1ZM19 1h1v1h-1ZM9 2h1v1h-1ZM13 2h1v1h-1ZM14 2h1v1h-1ZM15 2h1v1h-1ZM16 2h1v1h-1ZM20 2h1v1h-1ZM9 3h1v1h-1ZM20 3h1v1h-1ZM9 4h1v1h-1ZM20 4h1v1h-1ZM9 5h1v1h-1ZM20 5h1v1h-1ZM8 6h1v1h-1ZM21 6h1v1h-1ZM8 7h1v1h-1ZM21 7h1v1h-1ZM9 8h1v1h-1ZM20 8h1v1h-1ZM9 9h1v1h-1ZM20 9h1v1h-1ZM10 10h1v1h-1ZM19 10h1v1h-1ZM11 11h1v1h-1ZM18 11h1v1h-1ZM22 11h1v1h-1ZM23 11h1v1h-1ZM10 12h1v1h-1ZM19 12h1v1h-1ZM21 12h1v1h-1ZM24 12h1v1h-1ZM9 13h1v1h-1ZM20 13h1v1h-1ZM21 13h1v1h-1ZM25 13h1v1h-1ZM9 14h1v1h-1ZM20 14h1v1h-1ZM21 14h1v1h-1ZM25 14h1v1h-1ZM9 15h1v1h-1ZM20 15h1v1h-1ZM21 15h1v1h-1ZM24 15h1v1h-1ZM10 16h1v1h-1ZM24 16h1v1h-1ZM11 17h1v1h-1ZM23 17h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM18 18h1v1h-1ZM19 18h1v1h-1ZM20 18h1v1h-1ZM21 18h1v1h-1ZM22 18h1v1h-1ZM14 10h1v1h-1ZM16 10h1v1h-1Z"/>
+        <path fill="#f6f2ec" d="M11 1h1v1h-1ZM18 1h1v1h-1ZM10 2h1v1h-1ZM11 2h1v1h-1ZM12 2h1v1h-1ZM17 2h1v1h-1ZM18 2h1v1h-1ZM19 2h1v1h-1ZM10 3h1v1h-1ZM12 3h1v1h-1ZM13 3h1v1h-1ZM14 3h1v1h-1ZM15 3h1v1h-1ZM16 3h1v1h-1ZM17 3h1v1h-1ZM19 3h1v1h-1ZM10 4h1v1h-1ZM12 4h1v1h-1ZM13 4h1v1h-1ZM17 4h1v1h-1ZM19 4h1v1h-1ZM10 5h1v1h-1ZM11 5h1v1h-1ZM12 5h1v1h-1ZM13 5h1v1h-1ZM14 5h1v1h-1ZM15 5h1v1h-1ZM16 5h1v1h-1ZM17 5h1v1h-1ZM18 5h1v1h-1ZM19 5h1v1h-1ZM9 6h1v1h-1ZM10 6h1v1h-1ZM11 6h1v1h-1ZM12 6h1v1h-1ZM13 6h1v1h-1ZM14 6h1v1h-1ZM15 6h1v1h-1ZM16 6h1v1h-1ZM17 6h1v1h-1ZM18 6h1v1h-1ZM19 6h1v1h-1ZM20 6h1v1h-1ZM9 7h1v1h-1ZM10 7h1v1h-1ZM11 7h1v1h-1ZM12 7h2v1h-2ZM14 7h1v1h-1ZM15 7h1v1h-1ZM16 7h1v1h-1ZM17 7h2v1h-2ZM19 7h1v1h-1ZM20 7h1v1h-1ZM10 8h1v1h-1ZM11 8h1v1h-1ZM12 8h2v1h-2ZM14 8h1v1h-1ZM15 8h1v1h-1ZM16 8h1v1h-1ZM17 8h2v1h-2ZM19 8h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM13 9h1v1h-1ZM14 9h1v1h-1ZM16 9h1v1h-1ZM17 9h1v1h-1ZM18 9h1v1h-1ZM11 10h1v1h-1ZM12 10h1v1h-1ZM13 10h1v1h-1ZM15 10h1v1h-1ZM17 10h1v1h-1ZM18 10h1v1h-1ZM12 11h1v1h-1ZM13 11h1v1h-1ZM14 11h1v1h-1ZM15 11h1v1h-1ZM16 11h1v1h-1ZM17 11h1v1h-1ZM11 12h1v1h-1ZM12 12h1v1h-1ZM13 12h1v1h-1ZM16 12h1v1h-1ZM17 12h1v1h-1ZM18 12h1v1h-1ZM22 12h1v1h-1ZM10 13h1v1h-1ZM12 13h1v1h-1ZM17 13h1v1h-1ZM18 13h1v1h-1ZM22 13h1v1h-1ZM24 13h1v1h-1ZM10 14h1v1h-1ZM12 14h1v1h-1ZM17 14h1v1h-1ZM18 14h1v1h-1ZM22 14h1v1h-1ZM23 14h1v1h-1ZM10 15h1v1h-1ZM11 15h1v1h-1ZM12 15h1v1h-1ZM13 15h1v1h-1ZM16 15h1v1h-1ZM17 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM22 15h1v1h-1ZM23 15h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM13 16h1v1h-1ZM14 16h1v1h-1ZM15 16h1v1h-1ZM16 16h1v1h-1ZM17 16h1v1h-1ZM18 16h1v1h-1ZM19 16h1v1h-1ZM20 16h1v1h-1ZM21 16h1v1h-1ZM22 16h1v1h-1ZM23 16h1v1h-1ZM14 17h1v1h-1ZM18 17h1v1h-1ZM19 17h1v1h-1ZM20 17h1v1h-1ZM21 17h1v1h-1ZM22 17h1v1h-1Z"/>
+        <path fill="#f2a0b6" d="M11 3h1v1h-1ZM18 3h1v1h-1ZM11 4h1v1h-1ZM18 4h1v1h-1ZM11 9h1v1h-1ZM19 9h1v1h-1Z"/>
+        <path fill="#ec9248" d="M14 4h1v1h-1ZM15 4h1v1h-1ZM16 4h1v1h-1ZM23 12h1v1h-1ZM11 13h1v1h-1ZM19 13h1v1h-1ZM23 13h1v1h-1ZM11 14h1v1h-1ZM19 14h1v1h-1ZM24 14h1v1h-1Z"/>
+        <path fill="#ffffff" d="M14 12h1v1h-1ZM15 12h1v1h-1ZM13 13h1v1h-1ZM14 13h1v1h-1ZM15 13h1v1h-1ZM16 13h1v1h-1ZM13 14h1v1h-1ZM14 14h1v1h-1ZM15 14h1v1h-1ZM16 14h1v1h-1ZM14 15h1v1h-1ZM15 15h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM15 17h1v1h-1ZM16 17h1v1h-1ZM17 17h1v1h-1Z"/>
+        <path fill="#3a2c28" d="M11 8h1v-1h2v1h1v1h-1v-1h-2v1h-1ZM16 8h1v-1h2v1h1v1h-1v-1h-2v1h-1Z"/>
+        <path fill="#ec7092" d="M15 9h1v1h-1Z"/>
+      </g>
+    </symbol>
+    <symbol id="i-kitten-saludando" viewBox="4 -1.5 26 21.5">
+      <g shape-rendering="crispEdges">
+        <path fill="#3a2c28" d="M11 0h1v1h-1ZM18 0h1v1h-1ZM10 1h1v1h-1ZM12 1h1v1h-1ZM17 1h1v1h-1ZM19 1h1v1h-1ZM9 2h1v1h-1ZM13 2h1v1h-1ZM14 2h1v1h-1ZM15 2h1v1h-1ZM16 2h1v1h-1ZM20 2h1v1h-1ZM9 3h1v1h-1ZM20 3h1v1h-1ZM9 4h1v1h-1ZM20 4h1v1h-1ZM9 5h1v1h-1ZM20 5h1v1h-1ZM8 6h1v1h-1ZM21 6h1v1h-1ZM8 7h1v1h-1ZM21 7h1v1h-1ZM22 7h1v1h-1ZM23 7h1v1h-1ZM9 8h1v1h-1ZM20 8h1v1h-1ZM21 8h1v1h-1ZM24 8h1v1h-1ZM9 9h1v1h-1ZM20 9h1v1h-1ZM24 9h1v1h-1ZM10 10h1v1h-1ZM19 10h1v1h-1ZM20 10h1v1h-1ZM24 10h1v1h-1ZM11 11h1v1h-1ZM18 11h1v1h-1ZM19 11h1v1h-1ZM23 11h1v1h-1ZM10 12h1v1h-1ZM24 12h1v1h-1ZM9 13h1v1h-1ZM21 13h1v1h-1ZM25 13h1v1h-1ZM9 14h1v1h-1ZM20 14h1v1h-1ZM21 14h1v1h-1ZM25 14h1v1h-1ZM9 15h1v1h-1ZM20 15h1v1h-1ZM21 15h1v1h-1ZM24 15h1v1h-1ZM10 16h1v1h-1ZM24 16h1v1h-1ZM11 17h1v1h-1ZM23 17h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM18 18h1v1h-1ZM19 18h1v1h-1ZM20 18h1v1h-1ZM21 18h1v1h-1ZM22 18h1v1h-1ZM14 10h1v1h-1Z"/>
+        <path fill="#f6f2ec" d="M11 1h1v1h-1ZM18 1h1v1h-1ZM10 2h1v1h-1ZM11 2h1v1h-1ZM12 2h1v1h-1ZM17 2h1v1h-1ZM18 2h1v1h-1ZM19 2h1v1h-1ZM10 3h1v1h-1ZM12 3h1v1h-1ZM13 3h1v1h-1ZM14 3h1v1h-1ZM15 3h1v1h-1ZM16 3h1v1h-1ZM17 3h1v1h-1ZM19 3h1v1h-1ZM10 4h1v1h-1ZM12 4h1v1h-1ZM13 4h1v1h-1ZM17 4h1v1h-1ZM19 4h1v1h-1ZM10 5h1v1h-1ZM11 5h1v1h-1ZM12 5h1v1h-1ZM13 5h1v1h-1ZM14 5h1v1h-1ZM15 5h1v1h-1ZM16 5h1v1h-1ZM17 5h1v1h-1ZM18 5h1v1h-1ZM19 5h1v1h-1ZM9 6h1v1h-1ZM10 6h1v1h-1ZM11 6h1v1h-1ZM12 6h1v1h-1ZM13 6h1v1h-1ZM14 6h1v1h-1ZM15 6h1v1h-1ZM16 6h1v1h-1ZM17 6h1v1h-1ZM18 6h1v1h-1ZM19 6h1v1h-1ZM20 6h1v1h-1ZM9 7h1v1h-1ZM10 7h1v1h-1ZM11 7h1v1h-1ZM14 7h1v1h-1ZM15 7h1v1h-1ZM16 7h1v1h-1ZM19 7h1v1h-1ZM20 7h1v1h-1ZM10 8h1v1h-1ZM11 8h1v1h-1ZM14 8h1v1h-1ZM15 8h1v1h-1ZM16 8h1v1h-1ZM19 8h1v1h-1ZM22 8h1v1h-1ZM23 8h1v1h-1ZM10 9h1v1h-1ZM12 9h1v1h-1ZM13 9h1v1h-1ZM14 9h1v1h-1ZM16 9h1v1h-1ZM17 9h1v1h-1ZM18 9h1v1h-1ZM21 9h1v1h-1ZM22 9h1v1h-1ZM11 10h1v1h-1ZM12 10h1v1h-1ZM13 10h1v1h-1ZM15 10h1v1h-1ZM17 10h1v1h-1ZM18 10h1v1h-1ZM21 10h1v1h-1ZM12 11h1v1h-1ZM13 11h1v1h-1ZM14 11h1v1h-1ZM15 11h1v1h-1ZM16 11h1v1h-1ZM17 11h1v1h-1ZM20 11h1v1h-1ZM21 11h1v1h-1ZM22 11h1v1h-1ZM11 12h1v1h-1ZM12 12h1v1h-1ZM13 12h1v1h-1ZM16 12h1v1h-1ZM17 12h1v1h-1ZM18 12h1v1h-1ZM19 12h1v1h-1ZM20 12h1v1h-1ZM21 12h1v1h-1ZM22 12h1v1h-1ZM10 13h1v1h-1ZM11 13h1v1h-1ZM12 13h1v1h-1ZM17 13h1v1h-1ZM18 13h1v1h-1ZM19 13h1v1h-1ZM20 13h1v1h-1ZM22 13h1v1h-1ZM24 13h1v1h-1ZM10 14h1v1h-1ZM11 14h1v1h-1ZM12 14h1v1h-1ZM17 14h1v1h-1ZM18 14h1v1h-1ZM19 14h1v1h-1ZM22 14h1v1h-1ZM23 14h1v1h-1ZM10 15h1v1h-1ZM11 15h1v1h-1ZM12 15h1v1h-1ZM13 15h1v1h-1ZM16 15h1v1h-1ZM17 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM22 15h1v1h-1ZM23 15h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM13 16h1v1h-1ZM14 16h1v1h-1ZM15 16h1v1h-1ZM16 16h1v1h-1ZM17 16h1v1h-1ZM18 16h1v1h-1ZM19 16h1v1h-1ZM20 16h1v1h-1ZM21 16h1v1h-1ZM22 16h1v1h-1ZM23 16h1v1h-1ZM14 17h1v1h-1ZM18 17h1v1h-1ZM19 17h1v1h-1ZM20 17h1v1h-1ZM21 17h1v1h-1ZM22 17h1v1h-1Z"/>
+        <path fill="#f2a0b6" d="M11 3h1v1h-1ZM18 3h1v1h-1ZM11 4h1v1h-1ZM18 4h1v1h-1ZM11 9h1v1h-1ZM19 9h1v1h-1ZM23 9h1v1h-1ZM16 10h1v1h-1Z"/>
+        <path fill="#ec9248" d="M14 4h1v1h-1ZM15 4h1v1h-1ZM16 4h1v1h-1ZM23 12h1v1h-1ZM23 13h1v1h-1ZM24 14h1v1h-1Z"/>
+        <path fill="#ffffff" d="M12 7h1v1h-1ZM17 7h1v1h-1ZM22 10h1v1h-1ZM23 10h1v1h-1ZM14 12h1v1h-1ZM15 12h1v1h-1ZM13 13h1v1h-1ZM14 13h1v1h-1ZM15 13h1v1h-1ZM16 13h1v1h-1ZM13 14h1v1h-1ZM14 14h1v1h-1ZM15 14h1v1h-1ZM16 14h1v1h-1ZM14 15h1v1h-1ZM15 15h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM15 17h1v1h-1ZM16 17h1v1h-1ZM17 17h1v1h-1Z"/>
+        <path fill="#3a302c" d="M13 7h1v1h-1ZM18 7h1v1h-1ZM12 8h1v1h-1ZM13 8h1v1h-1ZM17 8h1v1h-1ZM18 8h1v1h-1Z"/>
+        <path fill="#ec7092" d="M15 9h1v1h-1Z"/>
+      </g>
+      <g shape-rendering="geometricPrecision">
+        <rect class="kitten-iris" fill="var(--kitten-eye, #4ade80)" x="12.25" y="8.3" width=".9" height=".65" rx=".15"/>
+        <rect class="kitten-iris" fill="var(--kitten-eye, #4ade80)" x="17.25" y="8.3" width=".9" height=".65" rx=".15"/>
+        <rect fill="#ffffff" x="12.85" y="7.4" width=".55" height=".55"/>
+        <rect fill="#ffffff" x="17.85" y="7.4" width=".55" height=".55"/>
+      </g>
+    </symbol>
+    <symbol id="i-kitten-acostado" viewBox="4 -1.5 26 21.5">
+      <g shape-rendering="crispEdges">
+        <path fill="#3a2c28" d="M15 5h1v1h-1ZM20 5h1v1h-1ZM14 6h1v1h-1ZM16 6h1v1h-1ZM17 6h1v1h-1ZM18 6h1v1h-1ZM19 6h1v1h-1ZM21 6h1v1h-1ZM14 7h1v1h-1ZM22 7h1v1h-1ZM14 8h1v1h-1ZM22 8h1v1h-1ZM13 9h1v1h-1ZM23 9h1v1h-1ZM13 10h1v1h-1ZM23 10h1v1h-1ZM9 11h1v1h-1ZM10 11h1v1h-1ZM11 11h1v1h-1ZM12 11h1v1h-1ZM13 11h1v1h-1ZM23 11h1v1h-1ZM7 12h1v1h-1ZM8 12h1v1h-1ZM6 13h1v1h-1ZM5 14h1v1h-1ZM21 14h1v1h-1ZM5 15h1v1h-1ZM20 15h1v1h-1ZM6 16h1v1h-1ZM19 16h1v1h-1ZM7 17h1v1h-1ZM8 17h1v1h-1ZM17 17h1v1h-1ZM18 17h1v1h-1ZM9 18h1v1h-1ZM10 18h1v1h-1ZM11 18h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1Z"/>
+        <path fill="#f6f2ec" d="M15 6h1v1h-1ZM20 6h1v1h-1ZM15 7h1v1h-1ZM16 7h1v1h-1ZM17 7h1v1h-1ZM18 7h1v1h-1ZM19 7h1v1h-1ZM20 7h1v1h-1ZM15 8h1v1h-1ZM17 8h1v1h-1ZM20 8h1v1h-1ZM21 8h1v1h-1ZM14 9h1v1h-1ZM15 9h1v1h-1ZM16 9h1v1h-1ZM18 9h1v1h-1ZM19 9h1v1h-1ZM20 9h1v1h-1ZM21 9h1v1h-1ZM22 9h1v1h-1ZM14 10h1v1h-1ZM15 10h1v1h-1ZM16 10h1v1h-1ZM17 10h1v1h-1ZM18 10h1v1h-1ZM19 10h1v1h-1ZM20 10h1v1h-1ZM21 10h1v1h-1ZM22 10h1v1h-1ZM14 11h1v1h-1ZM15 11h1v1h-1ZM16 11h1v1h-1ZM17 11h1v1h-1ZM18 11h1v1h-1ZM19 11h1v1h-1ZM22 11h1v1h-1ZM9 12h1v1h-1ZM11 12h1v1h-1ZM12 12h1v1h-1ZM14 12h1v1h-1ZM15 12h1v1h-1ZM16 12h1v1h-1ZM17 12h1v1h-1ZM18 12h1v1h-1ZM19 12h1v1h-1ZM22 12h1v1h-1ZM7 13h1v1h-1ZM8 13h1v1h-1ZM9 13h1v1h-1ZM11 13h1v1h-1ZM12 13h1v1h-1ZM14 13h1v1h-1ZM15 13h1v1h-1ZM16 13h1v1h-1ZM17 13h1v1h-1ZM18 13h1v1h-1ZM19 13h1v1h-1ZM20 13h1v1h-1ZM21 13h1v1h-1ZM6 14h1v1h-1ZM7 14h1v1h-1ZM8 14h1v1h-1ZM9 14h1v1h-1ZM10 14h1v1h-1ZM11 14h1v1h-1ZM12 14h1v1h-1ZM13 14h1v1h-1ZM14 14h1v1h-1ZM15 14h1v1h-1ZM16 14h1v1h-1ZM17 14h1v1h-1ZM18 14h1v1h-1ZM19 14h1v1h-1ZM20 14h1v1h-1ZM6 15h1v1h-1ZM7 15h1v1h-1ZM8 15h1v1h-1ZM9 15h1v1h-1ZM10 15h1v1h-1ZM11 15h1v1h-1ZM12 15h1v1h-1ZM13 15h1v1h-1ZM14 15h1v1h-1ZM15 15h1v1h-1ZM16 15h1v1h-1ZM17 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM10 16h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM13 16h1v1h-1ZM16 16h1v1h-1ZM17 16h1v1h-1ZM18 16h1v1h-1Z"/>
+        <path fill="#f2a0b6" d="M21 7h1v1h-1ZM16 8h1v1h-1ZM22 13h1v1h-1Z"/>
+        <path fill="#ec9248" d="M18 8h1v1h-1ZM19 8h1v1h-1ZM17 9h1v1h-1ZM10 12h1v1h-1ZM13 12h1v1h-1ZM10 13h1v1h-1ZM13 13h1v1h-1ZM7 16h1v1h-1ZM8 16h1v1h-1ZM9 16h1v1h-1ZM14 16h1v1h-1ZM15 16h1v1h-1ZM9 17h1v1h-1ZM10 17h1v1h-1ZM11 17h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM14 17h1v1h-1ZM15 17h1v1h-1Z"/>
+        <path fill="#ffffff" d="M20 11h1v1h-1ZM16 17h1v1h-1Z"/>
+        <path fill="#3a302c" d="M21 11h1v1h-1ZM20 12h1v1h-1ZM21 12h1v1h-1Z"/>
+        <path fill="#ec7092" d="M23 12h1v1h-1Z"/>
+      </g>
+      <g shape-rendering="geometricPrecision">
+        <rect class="kitten-iris" fill="var(--kitten-eye, #4ade80)" x="20.25" y="12.3" width=".9" height=".65" rx=".15"/>
+        <rect fill="#ffffff" x="20.85" y="11.4" width=".55" height=".55"/>
+      </g>
+    </symbol>
+    <symbol id="i-kitten-durmiendo" viewBox="4 -1.5 26 21.5">
+      <g shape-rendering="crispEdges">
+        <path fill="var(--kitten-zzz, #bfe3ff)" d="M20.5 1.2h4v1h-4Zm2 1h1v1h-1Zm-1 1h1v1h-1Zm-1 1h4v1h-4ZM25.5 3h3v.8h-3Zm1.4.8h.8v.8h-.8Zm-.8.8h.8v.8h-.8Zm-.6.8h3v.8h-3Z"/>
+        <path fill="#3a2c28" d="M16 7h1v1h-1ZM21 7h1v1h-1ZM22 7h1v1h-1ZM15 8h1v1h-1ZM17 8h1v1h-1ZM20 8h1v1h-1ZM23 8h1v1h-1ZM12 9h1v1h-1ZM13 9h1v1h-1ZM14 9h1v1h-1ZM15 9h1v1h-1ZM18 9h1v1h-1ZM19 9h1v1h-1ZM23 9h1v1h-1ZM9 10h1v1h-1ZM10 10h1v1h-1ZM11 10h1v1h-1ZM23 10h1v1h-1ZM8 11h1v1h-1ZM23 11h1v1h-1ZM7 12h1v1h-1ZM24 12h1v1h-1ZM6 13h1v1h-1ZM24 13h1v1h-1ZM6 14h1v1h-1ZM7 15h1v1h-1ZM23 15h1v1h-1ZM8 16h1v1h-1ZM21 16h1v1h-1ZM22 16h1v1h-1ZM9 17h1v1h-1ZM10 17h1v1h-1ZM18 17h1v1h-1ZM19 17h1v1h-1ZM20 17h1v1h-1ZM11 18h1v1h-1ZM12 18h1v1h-1ZM13 18h1v1h-1ZM14 18h1v1h-1ZM15 18h1v1h-1ZM16 18h1v1h-1ZM17 18h1v1h-1ZM18 13h1v1h-1ZM19 13h1v1h-1ZM21 13h1v1h-1ZM22 13h1v1h-1Z"/>
+        <path fill="#f6f2ec" d="M16 8h1v1h-1ZM21 8h1v1h-1ZM22 8h1v1h-1ZM16 9h1v1h-1ZM17 9h1v1h-1ZM20 9h1v1h-1ZM21 9h1v1h-1ZM22 9h1v1h-1ZM12 10h1v1h-1ZM13 10h1v1h-1ZM14 10h1v1h-1ZM15 10h1v1h-1ZM17 10h1v1h-1ZM18 10h1v1h-1ZM22 10h1v1h-1ZM9 11h1v1h-1ZM10 11h1v1h-1ZM12 11h1v1h-1ZM13 11h1v1h-1ZM15 11h1v1h-1ZM16 11h1v1h-1ZM17 11h1v1h-1ZM18 11h1v1h-1ZM19 11h1v1h-1ZM20 11h1v1h-1ZM21 11h1v1h-1ZM22 11h1v1h-1ZM8 12h1v1h-1ZM9 12h1v1h-1ZM10 12h1v1h-1ZM12 12h1v1h-1ZM13 12h1v1h-1ZM15 12h1v1h-1ZM16 12h1v1h-1ZM17 12h1v1h-1ZM18 12h1v1h-1ZM19 12h1v1h-1ZM20 12h1v1h-1ZM21 12h1v1h-1ZM22 12h1v1h-1ZM23 12h1v1h-1ZM7 13h1v1h-1ZM8 13h1v1h-1ZM9 13h1v1h-1ZM10 13h1v1h-1ZM11 13h1v1h-1ZM12 13h1v1h-1ZM13 13h1v1h-1ZM14 13h1v1h-1ZM15 13h1v1h-1ZM16 13h1v1h-1ZM17 13h1v1h-1ZM20 13h1v1h-1ZM23 13h1v1h-1ZM7 14h1v1h-1ZM8 14h1v1h-1ZM9 14h1v1h-1ZM10 14h1v1h-1ZM11 14h1v1h-1ZM12 14h1v1h-1ZM13 14h1v1h-1ZM14 14h1v1h-1ZM15 14h1v1h-1ZM16 14h1v1h-1ZM18 14h1v1h-1ZM19 14h1v1h-1ZM21 14h1v1h-1ZM22 14h1v1h-1ZM8 15h1v1h-1ZM9 15h1v1h-1ZM10 15h1v1h-1ZM11 15h1v1h-1ZM12 15h1v1h-1ZM13 15h1v1h-1ZM14 15h1v1h-1ZM15 15h1v1h-1ZM16 15h1v1h-1ZM17 15h1v1h-1ZM18 15h1v1h-1ZM19 15h1v1h-1ZM20 15h1v1h-1ZM21 15h1v1h-1ZM11 16h1v1h-1ZM12 16h1v1h-1ZM13 16h1v1h-1ZM14 16h1v1h-1ZM15 16h1v1h-1ZM16 16h1v1h-1ZM17 16h1v1h-1Z"/>
+        <path fill="#f2a0b6" d="M16 10h1v1h-1ZM21 10h1v1h-1ZM17 14h1v1h-1ZM23 14h1v1h-1Z"/>
+        <path fill="#ec9248" d="M19 10h1v1h-1ZM20 10h1v1h-1ZM11 11h1v1h-1ZM14 11h1v1h-1ZM11 12h1v1h-1ZM14 12h1v1h-1ZM22 15h1v1h-1ZM9 16h1v1h-1ZM10 16h1v1h-1ZM18 16h1v1h-1ZM19 16h1v1h-1ZM20 16h1v1h-1ZM11 17h1v1h-1ZM12 17h1v1h-1ZM13 17h1v1h-1ZM14 17h1v1h-1ZM15 17h1v1h-1ZM16 17h1v1h-1ZM17 17h1v1h-1Z"/>
+        <path fill="#ec7092" d="M20 14h1v1h-1Z"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <header class="site-header" id="site-header">
+    <div class="nav-shell" id="nav-shell">
+      <div class="brand-group">
+        <a class="brand" href="#top" aria-label="Michi inicio">
+          <svg class="brand-icon" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-michi-mark"></use></svg>
+          <span class="brand-name">Michi</span>
+        </a>
+        <span class="beta-tag" title="Edición Navidad · Beta Pública v0.22.0">BETA</span>
+      </div>
+
+      <nav class="site-nav" aria-label="Principal">
+        <button
+          id="menu-button"
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg class="icon-14" aria-hidden="true"><use href="#i-menu"></use></svg>
+          <span class="menu-label">Menú</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#productos">Productos</a></li>
+          <li><a href="#mascota">Gatito</a></li>
+          <li><a href="#acabados">Acabados</a></li>
+          <li><a href="#pago-beta">Precios</a></li>
+          <li><a href="#como-funciona">Setup</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <button
+          id="festive-toggle"
+          class="icon-pill festive-pill"
+          type="button"
+          aria-pressed="true"
+          aria-label="Decoración navideña"
+          title="Alternar decoración navideña"
+        >
+          <svg class="icon-14" aria-hidden="true"><use href="#i-snowflake"></use></svg>
+          <span class="sr-only pill-label">Navidad</span>
+        </button>
+
+        <button
+          id="motion-toggle"
+          class="icon-pill"
+          type="button"
+          aria-label="Pausar animaciones"
+          title="Pausar o reanudar animaciones continuas"
+        >
+          <svg class="icon-14" aria-hidden="true"><use href="#i-pause"></use></svg>
+          <span class="sr-only pill-label">Pausar animaciones</span>
+        </button>
+
+        <div class="theme-group" role="group" aria-label="Tema visual">
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false" title="Modo claro">
+            <svg class="icon-14" aria-hidden="true"><use href="#i-sun"></use></svg>
+            <span class="sr-only">Claro</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme-choice="auto" aria-pressed="true" title="Seguir sistema">
+            Auto
+          </button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false" title="Modo oscuro">
+            <svg class="icon-14" aria-hidden="true"><use href="#i-moon"></use></svg>
+            <span class="sr-only">Oscuro</span>
+          </button>
+        </div>
+
+        <a class="cta-split cta-sm" href="#pago-beta">
+          <span class="cta-badge" aria-hidden="true">
+            <svg class="icon-14"><use href="#i-chevron"></use></svg>
+          </span>
+          <span class="cta-text">Pase Beta</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- =========================================================
+         HERO: Marco arquitectónico Apple + TwoCode + Navidad + Preview vivo
+         ========================================================= -->
+    <section id="top" class="hero-section">
+      <div class="hero-frame">
+        <div class="hero-atmosphere" aria-hidden="true"></div>
+
+        <!-- Nieve sutil de ambiente navideño (respeta prefers-reduced-motion y botón Pausar) -->
+        <div class="snow-layer" aria-hidden="true">
+          <span class="flake f-1"></span>
+          <span class="flake f-2"></span>
+          <span class="flake f-3"></span>
+          <span class="flake f-4"></span>
+          <span class="flake f-5"></span>
+          <span class="flake f-6"></span>
+          <span class="flake f-7"></span>
+          <span class="flake f-8"></span>
+          <span class="flake f-9"></span>
+          <span class="flake f-10"></span>
+          <span class="flake f-11"></span>
+          <span class="flake f-12"></span>
+        </div>
+
+        <!-- Guirnalda navideña (pino, luces cálidas y estrella sobre la muesca) -->
+        <div class="hero-garland" aria-hidden="true">
+          <svg class="garland-sprig garland-sprig-l" viewBox="0 0 54 22"><use href="#i-pine-sprig"></use></svg>
+          <span class="hero-strand hero-strand-l">
+            <i class="bulb b-gold"></i><i class="bulb b-red"></i><i class="bulb b-gold"></i><i class="bulb b-green"></i>
+          </span>
+          <span class="hero-star" aria-hidden="true">★</span>
+          <span class="hero-strand hero-strand-r">
+            <i class="bulb b-green"></i><i class="bulb b-gold"></i><i class="bulb b-red"></i><i class="bulb b-gold"></i>
+          </span>
+          <svg class="garland-sprig garland-sprig-r" viewBox="0 0 54 22"><use href="#i-pine-sprig"></use></svg>
+        </div>
+
+        <!-- Píldora interactiva nativa en el labio superior del marco (despierta al pasar o clicar) -->
+        <div class="hero-top-lip">
+          <button
+            type="button"
+            class="hero-mini-island"
+            id="hero-mini-island"
+            aria-expanded="false"
+            aria-label="Vista previa interactiva de Michi edición Navidad con gatito esperando"
+          >
+            <span class="mini-pill-idle" aria-hidden="true">
+              <i></i><i></i>
+            </span>
+            <span class="mini-pill-expanded">
+              <svg class="kitten-inline" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+                <use href="#i-kitten-sentado"></use>
+                <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
+              </svg>
+              <span class="mini-pill-copy">Michi Navidad · Beta v0.22.0</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="hero-content">
+          <p class="hero-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            Michi Navidad · Windows 11 · Beta v0.22
+          </p>
+
+          <h1 class="hero-title">
+            Tu Isla Dinámica.
+            <em>Ahora ve y usa tu PC.</em>
+          </h1>
+
+          <p class="hero-subtitle">
+            Una cápsula arriba de tu pantalla con nuestro <strong>gatito pixelado navideño</strong>,
+            <strong>IA rápida que controla tu equipo en tiempo real</strong>, música con onda viva, dictado Whisper local y widgets 4×2.
+          </p>
+
+          <div class="hero-actions">
+            <a class="cta-split cta-lg" href="#pago-beta">
+              <span class="cta-badge" aria-hidden="true">
+                <svg class="icon-16"><use href="#i-chevron"></use></svg>
+              </span>
+              <span class="cta-text">Pase Beta · Desde 0 € / 10 €</span>
+            </a>
+
+            <a class="btn-ghost" href="#productos">
+              <span>Ver cómo baja la isla</span>
+              <svg class="icon-16" aria-hidden="true"><use href="#i-arrow-down"></use></svg>
+            </a>
+          </div>
+
+          <p class="hero-meta">
+            Edición Navidad Beta · Electron + WinHelper C# (.NET 8) · Usar mi PC con Ctrl+Alt+Esc · MIT &amp; Beta Pro
+          </p>
+        </div>
+
+        <!-- Mini diorama del escritorio al pie del hero para anclar el scroll -->
+        <div class="hero-stage-peek">
+          <img
+            src="assets/home-music-2x1-dark.png"
+            alt="Panel Home de Michi con el gatito con gorro de Navidad, guirnalda superior, ola musical animada, enfoque 25:00 e Inteligencia"
+            width="820"
+            height="478"
+            class="hero-peek-img"
+            fetchpriority="high"
+            decoding="async"
+          />
+          <div class="hero-peek-caption">
+            <span>Ctrl + Alt + Espacio (IA en PC) · Doble Ctrl Dcho</span>
+            <span>Captura real Navidad · v0.22.0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TIRA DE INTEGRACIONES CON PAUSA ACCESIBLE
+         ========================================================= -->
+    <section class="marquee-section" aria-label="Integraciones y capacidades">
+      <div class="marquee-header">
+        <p class="eyebrow-muted">Funciona de forma nativa con tu escritorio</p>
+        <button id="marquee-toggle" class="marquee-pause-btn" type="button">
+          <svg class="icon-12" aria-hidden="true"><use href="#i-pause"></use></svg>
+          <span>Pausar cinta</span>
+        </button>
+      </div>
+
+      <div class="marquee-viewport">
+        <ul class="marquee-track">
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-monitor"></use></svg><span>IA Usa tu PC en vivo</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-snowflake"></use></svg><span>Gatito &amp; Edición Navidad</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-claude-burst"></use></svg><span>Claude Code Hooks</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-sparkle"></use></svg><span>Antigravity &amp; Gemini CLI</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-music"></use></svg><span>Spotify &amp; Apple Music</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-mic"></use></svg><span>Whisper.net Local</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-headphones"></use></svg><span>AirPods Pro 2 &amp; Core Audio</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-grid"></use></svg><span>Bento 4×2 · Tray &amp; Focus</span></li>
+          <!-- Duplicado visual aria-hidden para bucle continuo -->
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-monitor"></use></svg><span>IA Usa tu PC en vivo</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-snowflake"></use></svg><span>Gatito &amp; Edición Navidad</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-claude-burst"></use></svg><span>Claude Code Hooks</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-sparkle"></use></svg><span>Antigravity &amp; Gemini CLI</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-music"></use></svg><span>Spotify &amp; Apple Music</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-mic"></use></svg><span>Whisper.net Local</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-headphones"></use></svg><span>AirPods Pro 2 &amp; Core Audio</span></li>
+          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-grid"></use></svg><span>Bento 4×2 · Tray &amp; Focus</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECCIÓN ESTRELLA APPLE: "La isla baja y ves sus productos"
+         Scrollytelling CSS Scroll-Driven + fallback IntersectionObserver
+         ========================================================= -->
+    <section id="productos" class="descent-section">
+      <div class="container">
+        <div class="section-head centered">
+          <p class="eyebrow">Experiencia interactiva · Modelo Beta v0.22</p>
+          <h2 class="section-title">
+            Baja con tu cursor.
+            <em>Revela cada producto.</em>
+          </h2>
+          <p class="section-sub">
+            Desplázate por los 6 capítulos o selecciona un módulo abajo: observa cómo la mini-muesca superior
+            desciende, abre su muelle elástico y despliega todas las herramientas reales de Michi.
+          </p>
+        </div>
+
+        <!-- Selector accesible con teclado para saltar a cualquier módulo -->
+        <div class="stage-tablist" role="tablist" aria-label="Módulos de Michi en el visor">
+          <button type="button" class="stage-tab" role="tab" id="stage-tab-0" aria-selected="true" aria-controls="stage-panel-0" data-stage-target="0" tabindex="0">01 · Mini &amp; Gatito</button>
+          <button type="button" class="stage-tab" role="tab" id="stage-tab-1" aria-selected="false" aria-controls="stage-panel-1" data-stage-target="1" tabindex="-1">02 · Agentes IA</button>
+          <button type="button" class="stage-tab" role="tab" id="stage-tab-2" aria-selected="false" aria-controls="stage-panel-2" data-stage-target="2" tabindex="-1">03 · Música &amp; Onda</button>
+          <button type="button" class="stage-tab" role="tab" id="stage-tab-3" aria-selected="false" aria-controls="stage-panel-3" data-stage-target="3" tabindex="-1">04 · IA Usa tu PC</button>
+          <button type="button" class="stage-tab" role="tab" id="stage-tab-4" aria-selected="false" aria-controls="stage-panel-4" data-stage-target="4" tabindex="-1">05 · Suite Home 4×2</button>
+          <button type="button" class="stage-tab" role="tab" id="stage-tab-5" aria-selected="false" aria-controls="stage-panel-5" data-stage-target="5" tabindex="-1">06 · AirPods &amp; Luz</button>
+        </div>
+
+        <div class="descent-layout" data-stage="0">
+          <!-- MONITOR FIJO A LA IZQUIERDA DONDE BAJA LA ISLA DINÁMICA -->
+          <div class="sticky-monitor-col">
+            <div class="monitor-bezel" aria-live="polite">
+              <div class="monitor-wallpaper">
+                <div class="monitor-camera-dot" aria-hidden="true"></div>
+                <div class="monitor-hud-bar">
+                  <span class="hud-badge">WINDOWS 11 · NAVIDAD BETA v0.22</span>
+                  <span class="hud-stage-indicator" id="hud-stage-label">01 / 06 · Mini-muesca &amp; Gatito</span>
+                </div>
+
+                <!-- LA ISLA QUE BAJA Y SE TRANSFORMA SEGÚN EL SCROLL/TAB -->
+                <div class="island-rig" id="island-rig">
+                  <div class="island-spill" aria-hidden="true"></div>
+                  <div class="island-capsule">
+                    <div class="island-festive-rim" aria-hidden="true">
+                      <span class="rim-strand rim-strand-l"><i></i><i></i><i></i></span>
+                      <span class="rim-strand rim-strand-r"><i></i><i></i><i></i></span>
+                    </div>
+
+                    <!-- Vista 0: Mini-muesca + Gatito navideño -->
+                    <div class="rig-view rig-view-0 is-active" id="stage-panel-0" role="tabpanel" aria-labelledby="stage-tab-0">
+                      <div class="rig-mini-bar">
+                        <span class="rig-chip">
+                          <svg class="kitten-inline" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+                            <use href="#i-kitten-sentado"></use>
+                            <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
+                          </svg>
+                          <span>Gatito navideño · Pensando…</span>
+                        </span>
+                        <span class="rig-clock">18:31</span>
+                      </div>
+                      <figure class="rig-media">
+                        <img src="assets/general-dark-floating-activity.png" alt="Píldora flotante de Michi con el gatito con gorro de Navidad en su escritorio" width="820" height="478" />
+                        <figcaption>Mini-muesca de 120×6 px con luces festivas y nuestro gatito descansando arriba.</figcaption>
+                      </figure>
+                    </div>
+
+                    <!-- Vista 1: Agentes IA y aprobaciones -->
+                    <div class="rig-view rig-view-1" id="stage-panel-1" role="tabpanel" aria-labelledby="stage-tab-1" hidden>
+                      <div class="rig-mini-bar">
+                        <span class="rig-chip chip-amber">
+                          <svg class="icon-14" aria-hidden="true"><use href="#i-claude-burst"></use></svg>
+                          <span>Claude Code · ¿Ejecutar pruebas?</span>
+                        </span>
+                        <span class="rig-mini-actions" aria-hidden="true">
+                          <span class="fake-deny">Denegar</span>
+                          <span class="fake-allow">Permitir</span>
+                        </span>
+                      </div>
+                      <figure class="rig-media">
+                        <img src="assets/general-dark-notch-expanded.png" alt="Panel de sesiones e Inteligencia en Michi edición Navidad" width="820" height="478" />
+                        <figcaption>Servidor local 127.0.0.1:47823 · Aprobaciones y chat Dual Claude + Gemini.</figcaption>
+                      </figure>
+                    </div>
+
+                    <!-- Vista 2: Música con onda viva, DJ Gatito y letras -->
+                    <div class="rig-view rig-view-2" id="stage-panel-2" role="tabpanel" aria-labelledby="stage-tab-2" hidden>
+                      <div class="rig-mini-bar">
+                        <span class="rig-chip chip-warm">
+                          <svg class="icon-14" aria-hidden="true"><use href="#i-music"></use></svg>
+                          <span>Hunnids · Sainté (DJ Gatito)</span>
+                        </span>
+                        <span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                      </div>
+                      <figure class="rig-media">
+                        <img src="assets/music-playing-apple-dark.png" alt="Reproductor de Música de Michi con gatito DJ, luces navideñas y barra de progreso en onda animada" width="820" height="478" />
+                        <figcaption>Gatito DJ con auriculares, colores k-means de la portada y barra de onda viva.</figcaption>
+                      </figure>
+                    </div>
+
+                    <!-- Vista 3: IA rápida con control PC en tiempo real + Dictado -->
+                    <div class="rig-view rig-view-3" id="stage-panel-3" role="tabpanel" aria-labelledby="stage-tab-3" hidden>
+                      <div class="rig-mini-bar">
+                        <span class="rig-chip chip-teal">
+                          <svg class="icon-14" aria-hidden="true"><use href="#i-monitor"></use></svg>
+                          <span>IA rápida · Control de PC en vivo</span>
+                        </span>
+                        <span class="rig-badge-mini">Freno: Ctrl+Alt+Esc</span>
+                      </div>
+
+                      <div class="pc-sub-controls" role="group" aria-label="Vistas de IA rápida y control de PC">
+                        <button type="button" class="pc-sub-btn is-active" data-pc-view="live" aria-pressed="true">En vivo · Ve tu pantalla</button>
+                        <button type="button" class="pc-sub-btn" data-pc-view="toggle" aria-pressed="false">Interruptor Usar mi PC</button>
+                        <button type="button" class="pc-sub-btn" data-pc-view="voice" aria-pressed="false">Dictado local</button>
+                      </div>
+
+                      <figure class="rig-media rig-pc-frame" data-pc-panel="live">
+                        <img src="assets/ai-quick-pc-live.png" alt="Banner superior en tiempo real mostrando Gemini está viendo tu pantalla junto al botón Detener y Ctrl+Alt+Esc" width="820" height="478" />
+                        <figcaption>Banner en vivo: «Gemini está viendo tu pantalla» con cursor real y parada instantánea.</figcaption>
+                      </figure>
+
+                      <figure class="rig-media rig-pc-frame" data-pc-panel="toggle" hidden>
+                        <img src="assets/ai-quick-both-expanded-glass.png" alt="IA rápida de Michi con el interruptor Usar mi PC encendido" width="820" height="478" />
+                        <figcaption>Activa «Usar mi PC» al lanzar una orden rápida (Ctrl+Alt+Espacio).</figcaption>
+                      </figure>
+
+                      <figure class="rig-media rig-pc-frame" data-pc-panel="voice" hidden>
+                        <img src="assets/voice-recording-floating.png" alt="Dictado por voz local con halo turquesa y onda en vivo" width="820" height="478" />
+                        <figcaption>Whisper.net local en tu PC (Ctrl+Alt+D) · 100% sin subir tu audio.</figcaption>
+                      </figure>
+                    </div>
+
+                    <!-- Vista 4: Home 4x2 + Bandeja + Portapapeles -->
+                    <div class="rig-view rig-view-4" id="stage-panel-4" role="tabpanel" aria-labelledby="stage-tab-4" hidden>
+                      <div class="rig-mini-bar">
+                        <span class="rig-chip chip-green">
+                          <svg class="icon-14" aria-hidden="true"><use href="#i-grid"></use></svg>
+                          <span>Home Bento 4×2 · Edición Navidad</span>
+                        </span>
+                        <span class="rig-badge-mini">Tray + Nota</span>
+                      </div>
+                      <figure class="rig-media">
+                        <img src="assets/home-music-2x1-dark.png" alt="Panel Home 4x2 de Michi con el gatito con gorro de Navidad regando la planta, música 2x1 y enfoque" width="820" height="478" />
+                        <figcaption>Widgets arrastrables, Focus 25:00, onda musical y tu gatito con guirnalda festiva.</figcaption>
+                      </figure>
+                    </div>
+
+                    <!-- Vista 5: Auriculares BLE + Carga + Cristal Vivo -->
+                    <div class="rig-view rig-view-5" id="stage-panel-5" role="tabpanel" aria-labelledby="stage-tab-5" hidden>
+                      <div class="rig-mini-bar">
+                        <span class="rig-chip chip-silver">
+                          <svg class="icon-14" aria-hidden="true"><use href="#i-bolt"></use></svg>
+                          <span>Cargando 94% · AirPods Pro 2</span>
+                        </span>
+                        <span class="rig-badge-mini">Light Engine</span>
+                      </div>
+                      <div class="rig-airpods-stage">
+                        <div class="airpods-visual">
+                          <img src="assets/airpods-pro-2.png" alt="AirPods Pro 2 mostrados en el visor de batería y control de ruido de Michi" width="1000" height="1000" />
+                        </div>
+                        <div class="airpods-telemetry">
+                          <div class="telemetry-head">
+                            <strong>AirPods Pro 2 · Proximidad BLE</strong>
+                            <span class="beta-mini-pill">Beta experimental</span>
+                          </div>
+                          <div class="battery-pods">
+                            <div class="pod-pill"><span>Izquierdo</span><strong>90%</strong></div>
+                            <div class="pod-pill"><span>Derecho</span><strong>90%</strong></div>
+                            <div class="pod-pill"><span>Estuche</span><strong>80%</strong></div>
+                          </div>
+                          <p class="telemetry-note">
+                            Aviso de cargador flotante (2,6 s), modos de ruido via NTPods IPC y recogida automática en pantalla completa.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Barra de tareas simbólica al pie del monitor -->
+                <div class="monitor-taskbar" aria-hidden="true">
+                  <span class="taskbar-pill"></span>
+                  <span class="taskbar-dots"><i></i><i></i><i></i><i></i></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARRIL EDITORIAL SCROLLEABLE DE 6 PRODUCTOS -->
+          <div class="descent-chapters">
+            <article class="chapter-card is-active" data-chapter="0" id="chapter-0">
+              <div class="chapter-top">
+                <span class="chapter-num">01 / MINI-MUESCA Y GATITO</span>
+                <span class="chapter-shortcut">Hover · 120×6 px</span>
+              </div>
+              <h3>Siempre ahí arriba. Con ambiente navideño.</h3>
+              <p>
+                En reposo, Michi se encoge en una sutil línea pegada al borde superior con
+                <code>setIgnoreMouseEvents(forward: true)</code>: tus clics atraviesan sin estorbar.
+                Al acercar el cursor despierta con su gorro navideño, luces cálidas y nuestro nuevo gatito pixelado saludando.
+              </p>
+              <button type="button" class="chapter-focus-btn" data-jump-stage="0">Ver estado en el visor →</button>
+            </article>
+
+            <article class="chapter-card reveal-card" data-chapter="1" id="chapter-1">
+              <div class="chapter-top">
+                <span class="chapter-num">02 / IA AGENTES Y CHAT DUAL</span>
+                <span class="chapter-shortcut">Ctrl + Alt + 3</span>
+              </div>
+              <h3>Aprueba a Claude Code y Antigravity sin salir de tu código.</h3>
+              <p>
+                Un servidor local cifrado en <code>127.0.0.1:47823</code> recibe cada lectura, edición o comando.
+                Si tu agente pide permiso o lanza un plan, la isla respira en ámbar y te deja aceptar o rechazar en un clic,
+                además de conversar en paralelo con Claude y Gemini.
+              </p>
+              <button type="button" class="chapter-focus-btn" data-jump-stage="1">Mostrar módulo IA →</button>
+            </article>
+
+            <article class="chapter-card reveal-card" data-chapter="2" id="chapter-2">
+              <div class="chapter-top">
+                <span class="chapter-num">03 / MÚSICA Y LETRAS LRCLIB</span>
+                <span class="chapter-shortcut">Ctrl + Alt + 2</span>
+              </div>
+              <h3>Onda animada, colores de portada y gatito DJ.</h3>
+              <p>
+                Integración nativa con Windows SMTC via <code>WinHelper.exe</code> para Spotify, Apple Music o YouTube Music.
+                Extrae 3 colores de la carátula con k-means, dibuja una ola fluida en el progreso, el gatito se pone auriculares de DJ
+                y sincroniza letras desde LRCLIB o salida Core Audio.
+              </p>
+              <button type="button" class="chapter-focus-btn" data-jump-stage="2">Mostrar reproductor →</button>
+            </article>
+
+            <article class="chapter-card reveal-card" data-chapter="3" id="chapter-3">
+              <div class="chapter-top">
+                <span class="chapter-num">04 / IA QUE USA TU PC + DICTADO</span>
+                <span class="chapter-shortcut">Ctrl+Alt+Espacio · Esc</span>
+              </div>
+              <h3>Pídele algo y mira cómo controla tu equipo en tiempo real.</h3>
+              <p>
+                Activa el interruptor <strong>«Usar mi PC»</strong> en IA rápida: Gemini observa tu pantalla en vivo bajo un banner
+                superior permanente (<code>Gemini está viendo tu pantalla</code>), hace clics o escribe por ti y se detiene al instante con
+                <code>Ctrl+Alt+Esc</code>. También incluye dictado Whisper 100% local.
+              </p>
+              <button type="button" class="chapter-focus-btn" data-jump-stage="3">Ver control de PC →</button>
+            </article>
+
+            <article class="chapter-card reveal-card" data-chapter="4" id="chapter-4">
+              <div class="chapter-top">
+                <span class="chapter-num">05 / HOME BENTO, FOCUS, TRAY Y NOTA</span>
+                <span class="chapter-shortcut">Ctrl + Alt + 1…6</span>
+              </div>
+              <h3>Tu mesa de trabajo en 820 × 318 píxeles ordenados.</h3>
+              <p>
+                Rejilla Home de 4×2 con widgets arrastrables FLIP, temporizador Focus renovado, más de 3.000 logos Simple Icons offline,
+                historial de portapapeles de 30 copias en RAM, bandeja drag-and-drop de 24 archivos y nota Markdown rápida.
+              </p>
+              <button type="button" class="chapter-focus-btn" data-jump-stage="4">Mostrar suite Bento →</button>
+            </article>
+
+            <article class="chapter-card reveal-card" data-chapter="5" id="chapter-5">
+              <div class="chapter-top">
+                <span class="chapter-num">06 / AIRPODS, CARGA Y LIGHT ENGINE</span>
+                <span class="chapter-shortcut">Raw Input · Win32</span>
+              </div>
+              <h3>Hasta tu cargador y tus auriculares hablan el idioma de la isla.</h3>
+              <p>
+                Popup de batería BLE para AirPods Pro 2, destello verde al enchufar el portátil, barridos direccionales
+                al copiar o pegar detectados por Win32 Raw Input y pausa total (0% CPU) en juegos a pantalla completa.
+              </p>
+              <button type="button" class="chapter-focus-btn" data-jump-stage="5">Ver AirPods y luz →</button>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4 PILARES ARQUITECTÓNICOS (Inspirado en las 4 tarjetas twocode)
+         ========================================================= -->
+    <section id="por-que" class="pillars-section">
+      <div class="container">
+        <div class="section-head split">
+          <div>
+            <p class="eyebrow">Ingeniería Beta · Sin bloatware</p>
+            <h2 class="section-title">
+              Ligera en segundo plano.
+              <em>Presente justo a tiempo.</em>
+            </h2>
+          </div>
+          <p class="section-lead">
+            Diseñada por eventos nativos de Windows 11, sin bucles de sondeo periódicos y con presupuesto estricto de animaciones.
+          </p>
+        </div>
+
+        <div class="pillars-grid">
+          <article class="pillar-card reveal-card">
+            <span class="pillar-num">01.</span>
+            <div class="pillar-art pixel-matrix" aria-hidden="true">
+              <span></span><i></i><span></span><span></span><i></i><span></span>
+            </div>
+            <h3>Cero interrupciones en tus juegos</h3>
+            <p>
+              Un hook Win32 detecta pantalla completa exclusiva al instante y congela cada temporizador: 0% de carga gráfica mientras juegas.
+            </p>
+          </article>
+
+          <article class="pillar-card pillar-featured reveal-card">
+            <span class="pillar-num">02.</span>
+            <div class="pillar-art mascot-badge" aria-hidden="true">
+              <svg class="kitten-featured" viewBox="4 -1.5 26 21.5">
+                <use href="#i-kitten-sentado"></use>
+                <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
+              </svg>
+            </div>
+            <h3>Tú mantienes el control</h3>
+            <p>
+              Tanto al aprobar a Claude Code como cuando la IA usa tu PC en tiempo real, ves el aviso en vivo arriba y frenas en 1 clic o con <code>Ctrl+Alt+Esc</code>.
+            </p>
+          </article>
+
+          <article class="pillar-card reveal-card">
+            <span class="pillar-num">03.</span>
+            <div class="pillar-art pixel-matrix teal" aria-hidden="true">
+              <i></i><span></span><i></i><span></span><i></i><span></span>
+            </div>
+            <h3>Privacidad local verificable</h3>
+            <p>
+              Sin analíticas ocultas. Portapapeles volátil en RAM, dictado Whisper sin internet y captura de pantalla solo cuando activas «Usar mi PC».
+            </p>
+          </article>
+
+          <article class="pillar-card reveal-card">
+            <span class="pillar-num">04.</span>
+            <div class="pillar-art pixel-matrix amber" aria-hidden="true">
+              <span></span><span></span><i></i><i></i><span></span><span></span>
+            </div>
+            <h3>Casa de Gatito y Navidad</h3>
+            <p>
+              Configura la estética desde «Casa de Gatito»: activa o apaga luces festivas, gorro navideño, modo flotante y tinte <code>cristal-vivo</code>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         GATITO SHOWCASE (Estados pixel-art 30x20 + trajes interactivos)
+         ========================================================= -->
+    <section id="mascota" class="mascot-section">
+      <div class="container">
+        <div class="section-head centered">
+          <p class="eyebrow">Conoce al Gatito · 30 × 20 píxeles</p>
+          <h2 class="section-title">
+            Nuevo compañero pixelado.
+            <em>Espíritu navideño vivo.</em>
+          </h2>
+          <p class="section-sub">
+            El gatito toma el relevo en la barra superior: camina cuando trabajas, presume su gorro de Papá Noel en Navidad, se cala los auriculares de DJ con tu música y duerme si descansas.
+          </p>
+
+          <div class="costume-controls" role="group" aria-label="Atuendo del gatito en la vista previa">
+            <button type="button" class="costume-btn is-selected" data-costume-choice="christmas" aria-pressed="true">Gorro de Navidad</button>
+            <button type="button" class="costume-btn" data-costume-choice="headphones" aria-pressed="false">Auriculares DJ</button>
+            <button type="button" class="costume-btn" data-costume-choice="none" aria-pressed="false">Clásico</button>
+          </div>
+        </div>
+
+        <div class="mascot-cards" id="mascot-cards" data-costume="christmas">
+          <button
+            type="button"
+            class="mascot-state-card is-selected reveal-card"
+            data-msg-christmas="Sentado con su gorro navideño oficial de Michi, siguiendo el cursor."
+            data-msg-headphones="Cabina DJ · Vinilos retro: ojos felices (^ ^), auriculares plateados, altavoces y doble plato giratorio."
+            data-msg-none="Sentado atento en su aspecto clásico blanco y naranja, siguiendo el cursor."
+            data-title-default="Sentado"
+            data-title-dj="Cabina DJ · Vinilos"
+            data-desc-default="En reposo vigila el borde de tu pantalla con ojos esmeralda y sigue tus movimientos."
+            data-desc-dj="Al reproducir música se coloca detrás de su cabina con altavoces y platos girando al ritmo."
+            data-sub-default="Ojos esmeralda · Alerta"
+            data-sub-dj="Vinilos retro · Ojos ^ ^"
+          >
+            <p class="mascot-desc">En reposo vigila el borde de tu pantalla con ojos esmeralda y sigue tus movimientos.</p>
+            <div class="mascot-sprite-box">
+              <svg class="mascot-wreath-bg" viewBox="0 0 180 180" aria-hidden="true"><use href="#i-christmas-wreath"></use></svg>
+              <svg class="kitten-lg mascot-svg-stage eye-green" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+                <g class="mascot-pose-layer">
+                  <use href="#i-kitten-sentado"></use>
+                  <use class="mascot-prop-christmas" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
+                </g>
+                <g class="mascot-dj-layer">
+                  <use href="#i-kitten-sentado-happy" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use class="mascot-prop-headphones" href="#i-kitten-headphones" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use class="mascot-prop-dj" href="#i-kitten-dj-booth" x="1.5" y="-1.5" width="27" height="24.5"></use>
+                </g>
+              </svg>
+              <strong class="mascot-title">Sentado</strong>
+              <span class="mascot-sub">Ojos esmeralda · Alerta</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="mascot-state-card reveal-card"
+            data-msg-christmas="¡Miau! Saludando con su gorro navideño al abrir la isla."
+            data-msg-headphones="Escuchando música: gatito sentado con auriculares plateados y notas musicales flotando."
+            data-msg-none="¡Miau! Listo para ayudarte al desplegar la cápsula."
+            data-title-default="Saludando"
+            data-title-dj="Escuchando música"
+            data-desc-default="Cuando despliegas Michi o enciendes la isla, levanta la patita para darte la bienvenida."
+            data-desc-dj="En la pestaña de Música se cala sus auriculares plateados junto a las notas musicales."
+            data-sub-default="Saludo · Al desplegar"
+            data-sub-dj="Auriculares · Notas"
+          >
+            <p class="mascot-desc">Cuando despliegas Michi o enciendes la isla, levanta la patita para darte la bienvenida.</p>
+            <div class="mascot-sprite-box">
+              <svg class="mascot-wreath-bg" viewBox="0 0 180 180" aria-hidden="true"><use href="#i-christmas-wreath"></use></svg>
+              <svg class="kitten-lg mascot-svg-stage eye-teal" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+                <g class="mascot-pose-layer">
+                  <use href="#i-kitten-saludando"></use>
+                  <use class="mascot-prop-christmas" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
+                </g>
+                <g class="mascot-dj-layer">
+                  <use href="#i-kitten-sentado" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use class="mascot-prop-headphones" href="#i-kitten-headphones" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use class="mascot-prop-dj" href="#i-kitten-music-notes" x="1.5" y="-1.5" width="27" height="24.5"></use>
+                </g>
+              </svg>
+              <strong class="mascot-title">Saludando</strong>
+              <span class="mascot-sub">Saludo · Al desplegar</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="mascot-state-card reveal-card"
+            data-msg-christmas="Acurrucado con su gorro navideño exacto mientras Gemini y tus agentes compilan."
+            data-msg-headphones="Cabina Neón: controlador Launchpad en tonos cian y violeta con plato de vinilo."
+            data-msg-none="Acurrucado tranquilo en tu escritorio con ojos ámbar cálido."
+            data-title-default="Acurrucado"
+            data-title-dj="Cabina Neón · Pads"
+            data-desc-default="En sesiones largas o usando Focus, se acuesta tranquilo a tu lado con ojos ámbar cálido."
+            data-desc-dj="Cada canción alterna cabina: esta variante usa Launchpad iluminado y plato en cian y violeta."
+            data-sub-default="Ámbar · En foco"
+            data-sub-dj="Launchpad · Cian y violeta"
+          >
+            <p class="mascot-desc">En sesiones largas o usando Focus, se acuesta tranquilo a tu lado con ojos ámbar cálido.</p>
+            <div class="mascot-sprite-box">
+              <svg class="mascot-wreath-bg" viewBox="0 0 180 180" aria-hidden="true"><use href="#i-christmas-wreath"></use></svg>
+              <svg class="kitten-lg mascot-svg-stage eye-amber" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+                <g class="mascot-pose-layer">
+                  <use href="#i-kitten-acostado"></use>
+                  <use class="mascot-prop-christmas" href="#i-kitten-santa-hat" x="11.5" y="3.4" width="16" height="10"></use>
+                </g>
+                <g class="mascot-dj-layer">
+                  <use href="#i-kitten-sentado-happy" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use href="#i-kitten-headphones" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use href="#i-kitten-dj-neon" x="1.5" y="-1.5" width="27" height="24.5"></use>
+                </g>
+              </svg>
+              <strong class="mascot-title">Acurrucado</strong>
+              <span class="mascot-sub">Ámbar · En foco</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="mascot-state-card reveal-card"
+            data-msg-christmas="5 min en calma… echa una siesta zzz con el gorrito navideño sin tapar sus orejas."
+            data-msg-headphones="Estudio de Radio: mesa verde y oro con pantalla de onda en vivo y tres faders."
+            data-msg-none="5 min en calma… el gatito apaga sus ojos y echa una siesta zzz."
+            data-title-default="Dormido · zzz"
+            data-title-dj="Estudio de Radio"
+            data-desc-default="Sin actividad en tu escritorio, apaga sus ojos y duerme en paz consumiendo ~0,2 % de CPU."
+            data-desc-dj="La escena de Estudio de Radio muestra onda sonora en vivo, tres faders y monitores verde/oro."
+            data-sub-default="Reposo · 0,2 % CPU"
+            data-sub-dj="Onda en vivo · 3 faders"
+          >
+            <p class="mascot-desc">Sin actividad en tu escritorio, apaga sus ojos y duerme en paz consumiendo ~0,2 % de CPU.</p>
+            <div class="mascot-sprite-box">
+              <svg class="mascot-wreath-bg" viewBox="0 0 180 180" aria-hidden="true"><use href="#i-christmas-wreath"></use></svg>
+              <svg class="kitten-lg mascot-svg-stage eye-sleep" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+                <g class="mascot-pose-layer">
+                  <use href="#i-kitten-durmiendo"></use>
+                  <use class="mascot-prop-christmas" href="#i-kitten-santa-hat" x="13" y="5.4" width="16" height="10"></use>
+                </g>
+                <g class="mascot-dj-layer">
+                  <use href="#i-kitten-sentado-happy" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use href="#i-kitten-headphones" x="4" y="-1.5" width="26" height="21.5"></use>
+                  <use href="#i-kitten-dj-radio" x="1.5" y="-1.5" width="27" height="24.5"></use>
+                </g>
+              </svg>
+              <strong class="mascot-title">Dormido · zzz</strong>
+              <span class="mascot-sub">Reposo · 0,2 % CPU</span>
+            </div>
+          </button>
+        </div>
+
+        <p class="mascot-live-status" id="mascot-live-status" aria-live="polite">
+          Estado seleccionado: <strong>Sentado</strong> — «Sentado con su gorro festivo, siguiendo el cursor.»
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         GALERÍA DE ACABADOS: Studio Oscuro, Claro y Cristal Vivo
+         ========================================================= -->
+    <section id="acabados" class="finishes-section">
+      <div class="container">
+        <div class="section-head centered">
+          <p class="eyebrow">Estética Studio &amp; Cristal</p>
+          <h2 class="section-title">
+            Negro Studio, Claro puro
+            <em>o Cristal Vivo translúcido.</em>
+          </h2>
+        </div>
+
+        <div class="finishes-tabs" role="tablist" aria-label="Acabados visuales de Michi">
+          <button type="button" class="finish-tab" role="tab" id="finish-tab-dark" aria-selected="true" aria-controls="finish-panel-dark" tabindex="0">Grafito Studio</button>
+          <button type="button" class="finish-tab" role="tab" id="finish-tab-light" aria-selected="false" aria-controls="finish-panel-light" tabindex="-1">Modo Claro</button>
+          <button type="button" class="finish-tab" role="tab" id="finish-tab-glass" aria-selected="false" aria-controls="finish-panel-glass" tabindex="-1">Cristal Vivo Dual</button>
+        </div>
+
+        <div class="finishes-stage">
+          <div class="finish-panel" id="finish-panel-dark" role="tabpanel" aria-labelledby="finish-tab-dark">
+            <div class="finish-grid">
+              <figure class="finish-shot reveal-card">
+                <img src="assets/home-music-2x1-dark.png" alt="Panel Home en modo oscuro Studio con gatito navideño y luces de Navidad" width="820" height="478" loading="lazy" />
+                <figcaption>Home Studio · Gatito con gorro de Navidad, luces festivas y onda cálida</figcaption>
+              </figure>
+              <figure class="finish-shot reveal-card">
+                <img src="assets/music-playing-apple-dark.png" alt="Reproductor de Música en modo oscuro Studio con gatito DJ" width="820" height="478" loading="lazy" />
+                <figcaption>Música · Gatito DJ, tinte dinámico de portada y ola de progreso</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="finish-panel" id="finish-panel-light" role="tabpanel" aria-labelledby="finish-tab-light" hidden>
+            <div class="finish-grid finish-grid-light">
+              <figure class="finish-shot reveal-card">
+                <img src="assets/home-music-2x1-light.png" alt="Panel Home en modo claro de Windows con gatito navideño" width="820" height="478" loading="lazy" />
+                <figcaption>Home Claro · Adornos festivos y widgets 4×2 de alto contraste</figcaption>
+              </figure>
+              <figure class="finish-shot reveal-card">
+                <img src="assets/music-paused-spotify-light.png" alt="Vista de Música en tema claro con gatito DJ" width="820" height="478" loading="lazy" />
+                <figcaption>Spotify Claro · Onda de progreso limpia y contraste AA</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="finish-panel" id="finish-panel-glass" role="tabpanel" aria-labelledby="finish-tab-glass" hidden>
+            <div class="finish-grid">
+              <figure class="finish-shot reveal-card">
+                <img src="assets/ai-quick-both-expanded-glass.png" alt="IA rápida de Michi con acabado oscuro translúcido e interruptor Usar mi PC activado" width="820" height="478" loading="lazy" />
+                <figcaption>IA Rápida · Interruptor «Usar mi PC» encendido junto a Gemini y atajo Esc</figcaption>
+              </figure>
+              <figure class="finish-shot reveal-card">
+                <img src="assets/ai-quick-pc-live.png" alt="Banner superior en vivo de Michi indicando Gemini está viendo tu pantalla" width="820" height="478" loading="lazy" />
+                <figcaption>Control PC en vivo · Banner visible «Gemini está viendo tu pantalla» + Detener</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECCIÓN DE PAGO BETA (Licencias transparentes + Pasarela modal)
+         ========================================================= -->
+    <section id="pago-beta" class="pricing-section">
+      <div class="container">
+        <div class="section-head centered">
+          <p class="eyebrow">Acceso Beta &amp; Edición Navidad</p>
+          <h2 class="section-title">
+            Gratis para compilar.
+            <em>Pase Beta listo en un clic.</em>
+          </h2>
+          <p class="section-sub">
+            Compila el repositorio MIT por tu cuenta a costo cero, o apoya la Beta para recibir el instalador <code>.exe</code> firmado, actualizaciones automáticas y el pack completo del gatito navideño.
+          </p>
+
+          <fieldset class="billing-toggle" aria-label="Modalidad de pago Beta">
+            <legend class="sr-only">Elige entre pago único de Beta o mensual</legend>
+            <label class="billing-option">
+              <input type="radio" name="billingCycle" value="once" checked />
+              <span>Pago único Beta</span>
+              <em class="save-badge">Fundador -40%</em>
+            </label>
+            <label class="billing-option">
+              <input type="radio" name="billingCycle" value="monthly" />
+              <span>Suscripción mensual</span>
+            </label>
+          </fieldset>
+        </div>
+
+        <div class="pricing-grid" id="pricing-grid" data-billing="once">
+          <!-- Plan 1: MIT Open Source -->
+          <article class="pricing-card reveal-card">
+            <header class="pricing-head">
+              <span class="plan-kicker">Código Abierto · MIT</span>
+              <h3>Repositorio Manual</h3>
+              <p class="plan-summary">Ideal si ya tienes Node.js 22 y .NET 8 SDK listos en tu Windows.</p>
+            </header>
+
+            <div class="plan-price">
+              <div class="price-row">
+                <strong class="price-amount">0 €</strong>
+                <span class="price-unit">EUR · para siempre</span>
+              </div>
+              <p class="price-note">Descarga en GitHub y compilación local paso a paso.</p>
+            </div>
+
+            <ul class="plan-features">
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Código fuente completo MIT</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Gatito, luces navideñas y Focus</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>IA rápida + Usar mi PC con tus CLIs</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Dictado Whisper local offline</span></li>
+            </ul>
+
+            <footer class="pricing-foot">
+              <a class="btn-outline pricing-cta" href="#como-funciona">Ver comandos MIT ↓</a>
+            </footer>
+          </article>
+
+          <!-- Plan 2: Michi Beta Pro (Recomendado) -->
+          <article class="pricing-card pricing-card-featured reveal-card">
+            <header class="pricing-head">
+              <span class="plan-kicker plan-kicker-accent">Más elegido · Edición Navidad</span>
+              <h3>Michi Beta Pro</h3>
+              <p class="plan-summary">Instalador 1-clic sin consola, actualizaciones automáticas y acceso directo a la v1.0.</p>
+            </header>
+
+            <div class="plan-price">
+              <div class="price-row" data-price-once>
+                <strong class="price-amount">10 €</strong>
+                <span class="price-unit">EUR · pago único Beta</span>
+                <s class="price-compare">18 €</s>
+              </div>
+              <div class="price-row" data-price-monthly hidden>
+                <strong class="price-amount">4 €</strong>
+                <span class="price-unit">EUR / mes</span>
+                <s class="price-compare">6 €</s>
+              </div>
+              <p class="price-note" data-note-once>Incluye licencia definitiva al salir de Beta v1.0.</p>
+              <p class="price-note" data-note-monthly hidden>Cancela en cualquier momento sin permanencia.</p>
+            </div>
+
+            <ul class="plan-features">
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Instalador <code>Michi-Beta-Setup.exe</code> 1-clic</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Auto-updates semanales de toda la Beta</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Pack completo Gatito Navidad, Bruja &amp; DJ</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Perfiles seguros para IA Usar mi PC + Discord VIP</span></li>
+            </ul>
+
+            <footer class="pricing-foot">
+              <button type="button" class="cta-split pricing-cta pricing-cta-btn" data-open-checkout data-plan="pro">
+                <span class="cta-badge" aria-hidden="true">
+                  <svg class="icon-14"><use href="#i-chevron"></use></svg>
+                </span>
+                <span class="cta-text">Adquirir Pase Beta · 10 €</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- Plan 3: Estudio / Equipos -->
+          <article class="pricing-card reveal-card">
+            <header class="pricing-head">
+              <span class="plan-kicker">Multi-equipo · 5 PCs</span>
+              <h3>Michi Equipos</h3>
+              <p class="plan-summary">Para equipos de desarrollo, streaming o estudios que usan Michi en varias estaciones.</p>
+            </header>
+
+            <div class="plan-price">
+              <div class="price-row" data-price-once>
+                <strong class="price-amount">25 €</strong>
+                <span class="price-unit">EUR · hasta 5 equipos</span>
+              </div>
+              <div class="price-row" data-price-monthly hidden>
+                <strong class="price-amount">9 €</strong>
+                <span class="price-unit">EUR / mes · 5 equipos</span>
+              </div>
+              <p class="price-note" data-note-once>Un solo pago para todo el estudio en Windows 10/11.</p>
+              <p class="price-note" data-note-monthly hidden>Gestiona hasta 5 estaciones activas a la vez.</p>
+            </div>
+
+            <ul class="plan-features">
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>5 activaciones simultáneas Windows</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Plantilla exportable de atajos y enlaces</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Canal prioritario de bugs y peticiones Beta</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Factura simple + créditos en el lanzamiento</span></li>
+            </ul>
+
+            <footer class="pricing-foot">
+              <button type="button" class="btn-outline pricing-cta" data-open-checkout data-plan="team">Elegir Plan Equipos · 25 €</button>
+            </footer>
+          </article>
+        </div>
+
+        <p class="pricing-reassurance">
+          Garantía de reembolso de 14 días durante toda la Beta · Sin cobros ocultos · Vista previa interactiva de pasarela abajo sin cargo real.
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAMAPGNE METALLIC SETUP & ESTADO BETA PÚBLICA
+         ========================================================= -->
+    <section id="como-funciona" class="setup-section">
+      <div class="container">
+        <div class="section-head centered">
+          <p class="eyebrow">Programa Beta Pública · v0.22.0</p>
+          <h2 class="section-title">
+            Configúrala una vez.
+            <em>Acelera todo lo demás.</em>
+          </h2>
+        </div>
+
+        <div class="metallic-card">
+          <div class="setup-tablist" role="tablist" aria-label="Pasos de instalación en Beta">
+            <button type="button" class="setup-tab" role="tab" id="setup-tab-0" aria-selected="true" aria-controls="setup-panel-0" tabindex="0">01 · Instalar Beta</button>
+            <button type="button" class="setup-tab" role="tab" id="setup-tab-1" aria-selected="false" aria-controls="setup-panel-1" tabindex="-1">02 · Conectar tu IA</button>
+            <button type="button" class="setup-tab" role="tab" id="setup-tab-2" aria-selected="false" aria-controls="setup-panel-2" tabindex="-1">03 · Atajos clave</button>
+          </div>
+
+          <div class="setup-body">
+            <!-- Panel 0 -->
+            <div class="setup-panel" id="setup-panel-0" role="tabpanel" aria-labelledby="setup-tab-0">
+              <div class="setup-grid">
+                <div class="setup-copy">
+                  <span class="step-counter">01 / 03 · WINDOWS 10/11 BETA</span>
+                  <h3>Clona el código fuente, compila WinHelper y arranca.</h3>
+                  <p>
+                    Al estar en <strong>Beta activa (v0.22.0 Navidad)</strong>, puedes ejecutarla desde su repositorio abierto MIT o descargar el paquete listo con el <a href="#pago-beta">Pase Beta Pro</a>.
+                    Para compilar manualmente necesitas <strong>Node.js 22.12+</strong> y el <strong>SDK de .NET 8</strong>.
+                  </p>
+                  <div class="beta-notice">
+                    <strong>Estado actual de la Beta:</strong> el gatito pixelado, la decoración navideña y «Usar mi PC» están operativos; la compilación manual MIT es libre y el control BLE experimental de AirPods requiere NTPods externo.
+                  </div>
+                </div>
+
+                <div class="code-box">
+                  <div class="code-head">
+                    <span>PowerShell · Inicio rápido</span>
+                    <button type="button" class="copy-btn" data-copy-target="cmd-install">
+                      <svg class="icon-14" aria-hidden="true"><use href="#i-copy"></use></svg>
+                      <span>Copiar comandos</span>
+                    </button>
+                  </div>
+                  <pre id="cmd-install"><code>git clone https://github.com/Eidan210/DinamicIsland.git
+cd DinamicIsland
+npm install
+npm run build:helper
+npm start</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 1 -->
+            <div class="setup-panel" id="setup-panel-1" role="tabpanel" aria-labelledby="setup-tab-1" hidden>
+              <div class="setup-grid">
+                <div class="setup-copy">
+                  <span class="step-counter">02 / 03 · SERVIDOR LOCAL 127.0.0.1</span>
+                  <h3>Conecta Claude Code o Antigravity en dos clics.</h3>
+                  <p>
+                    Abre <strong>Casa de Gatito</strong> (botón de engranaje), copia el bloque de hooks generado con tu token local
+                    y pégalo en <code>%USERPROFILE%\.claude\settings.json</code>. Nunca abandona tu PC.
+                  </p>
+                  <div class="beta-notice">
+                    <strong>Seguridad local:</strong> escucha exclusivamente en <code>127.0.0.1:47823</code>, rechaza cabeceras web <code>Origin</code> y valida token Bearer en tiempo constante.
+                  </div>
+                </div>
+
+                <div class="code-box">
+                  <div class="code-head">
+                    <span>Comprobar conexión en vivo</span>
+                    <button type="button" class="copy-btn" data-copy-target="cmd-health">
+                      <svg class="icon-14" aria-hidden="true"><use href="#i-copy"></use></svg>
+                      <span>Copiar prueba</span>
+                    </button>
+                  </div>
+                  <pre id="cmd-health"><code>curl.exe -H "Authorization: Bearer TU_TOKEN" ^
+  http://127.0.0.1:47823/health
+# {"ok":true}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2 -->
+            <div class="setup-panel" id="setup-panel-2" role="tabpanel" aria-labelledby="setup-tab-2" hidden>
+              <div class="setup-grid">
+                <div class="setup-copy">
+                  <span class="step-counter">03 / 03 · FLUJO SIN RATÓN</span>
+                  <h3>Atajos globales listos desde el primer segundo.</h3>
+                  <p>
+                    Cada pestaña y función clave tiene su propio acelerador editable en <code>config/settings.json</code>.
+                    Si prefieres abrirla sin soltar el teclado, haz <strong>doble toque en Ctrl derecho</strong> (&lt; 350 ms).
+                  </p>
+                </div>
+
+                <div class="shortcuts-table-box">
+                  <ul class="shortcuts-list">
+                    <li><span>Abrir o cerrar isla</span><kbd>Ctrl + Alt + T</kbd></li>
+                    <li><span>Abrir al instante (Win32)</span><kbd>Doble Ctrl Dcho</kbd></li>
+                    <li><span>Cambiar de página (Home…Nota)</span><kbd>Ctrl + Alt + 1…6</kbd></li>
+                    <li><span>Dictado Whisper local</span><kbd>Ctrl + Alt + D</kbd></li>
+                    <li><span>IA rápida + Usar mi PC</span><kbd>Ctrl + Alt + Espacio</kbd></li>
+                    <li><span>Detener IA en PC en vivo</span><kbd>Ctrl + Alt + Esc</kbd></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="copy-feedback" id="copy-feedback" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FAQ BETA (Acordeón nativo <details>)
+         ========================================================= -->
+    <section id="faq" class="faq-section">
+      <div class="container faq-layout">
+        <div class="faq-intro">
+          <p class="eyebrow">Preguntas frecuentes</p>
+          <h2 class="section-title">
+            Dudas sobre la
+            <em>Beta abierta.</em>
+          </h2>
+          <p class="section-lead">
+            Transparencia total sobre requisitos, licencias Beta, decoración navideña y seguridad del control de PC en tiempo real.
+          </p>
+          <a class="btn-outline" href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">
+            Ver código en GitHub ↗
+          </a>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>
+              <span>¿Qué trae nuevo esta edición Beta de Navidad?</span>
+              <span class="faq-plus" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Michi v0.22.0 incorpora al nuevo <strong>gatito pixelado 30×20</strong> (con gorro de Navidad y modo DJ), guirnalda luminosa de fiestas activable desde Casa de Gatito, barra de progreso musical en forma de onda y <strong>«Usar mi PC»</strong> para que la IA rápida vea tu pantalla y ejecute acciones con parada instantánea.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>¿Cuál es la diferencia entre compilar gratis y el Pase Beta Pro?</span>
+              <span class="faq-plus" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                El código base sigue siendo abierto bajo <strong>licencia MIT (0 €)</strong> si compilas manualmente desde GitHub. El <a href="#pago-beta">Pase Beta Pro (10 € pago único o 4 €/mes)</a> y el <a href="#pago-beta">Plan Equipos (25 € para 5 PCs)</a> financian el desarrollo y te dan instalador 1-clic, actualizaciones automáticas y packs completos sin usar la consola.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>¿Qué necesita mi PC con Windows para ejecutarla?</span>
+              <span class="faq-plus" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Windows 10 (compilación 2004 o superior) o Windows 11. Si la ejecutas desde el repositorio necesitarás <strong>Node.js 22.12+</strong> y el <strong>.NET 8 SDK</strong> (o .NET 8 Runtime para binarios compilados) para compilar <code>WinHelper.exe</code>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>¿Consume mucha batería o CPU al usar Electron?</span>
+              <span class="faq-plus" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                No usa sondeos periódicos ni animaciones CSS infinitas en reposo: mide ~0,2 % de CPU inactiva, ~2 % con música/agentes trabajando cerrada y se detiene a 0 % al abrir cualquier aplicación o juego en pantalla completa.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>¿Cómo funciona la privacidad si activo «Usar mi PC» en IA rápida?</span>
+              <span class="faq-plus" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Está apagado por defecto. Solo captura y envía fotogramas a tu propio CLI de Gemini/Claude cuando enciendes explícitamente <strong>«Usar mi PC»</strong>; verás el aviso permanente <code>Gemini está viendo tu pantalla</code> en la parte superior y puedes cortarlo en microsegundos pulsando <code>Detener</code> o <code>Ctrl+Alt+Esc</code>.
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CTA DE CIERRE + FOOTER MARCA DE AGUA
+         ========================================================= -->
+    <section class="closing-section">
+      <div class="container">
+        <div class="closing-card">
+          <svg class="closing-sprig closing-sprig-l" viewBox="0 0 54 22" aria-hidden="true"><use href="#i-pine-sprig"></use></svg>
+          <svg class="closing-sprig closing-sprig-r" viewBox="0 0 54 22" aria-hidden="true"><use href="#i-pine-sprig"></use></svg>
+          <p class="hero-pill">Michi · Windows 11 · Edición Navidad Beta v0.22.0</p>
+          <h2 class="closing-title">
+            Tu isla te espera.
+            <em>Lista para estas fiestas.</em>
+          </h2>
+          <p class="closing-sub">
+            Asegura tu Pase Beta listo en un clic o clona el código MIT y estrena tu isla con el gatito navideño e IA en tu PC.
+          </p>
+          <div class="hero-actions">
+            <a class="cta-split cta-lg" href="#pago-beta">
+              <span class="cta-badge" aria-hidden="true">
+                <svg class="icon-16"><use href="#i-chevron"></use></svg>
+              </span>
+              <span class="cta-text">Adquirir Pase Beta · 10 €</span>
+            </a>
+            <a class="btn-ghost" href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">Ver repositorio MIT ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <a class="brand" href="#top">
+          <svg class="brand-icon" width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-michi-mark"></use></svg>
+          <span class="brand-name">Michi</span>
+        </a>
+        <span class="footer-beta">Windows 10 &amp; 11 · Edición Navidad Beta v0.22.0</span>
+      </div>
+
+      <hr class="footer-divider" />
+
+      <div class="footer-mid">
+        <p class="footer-blurb">
+          Isla Dinámica para Windows 11 creada por Eidan Cuadros con Electron, Win32 Raw Input, Core Audio, Whisper.net, IA que usa tu PC y nuestro gatito pixelado en la barra superior.
+        </p>
+        <div class="footer-cols">
+          <a href="#productos">Productos</a>
+          <a href="#mascota">Gatito</a>
+          <a href="#acabados">Acabados Studio</a>
+          <a href="#pago-beta">Precios Beta</a>
+          <a href="#como-funciona">Setup MIT</a>
+          <a href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+
+      <div class="footer-watermark" aria-hidden="true">Michi</div>
+
+      <div class="footer-bottom">
+        <span>Michi Beta v0.22.0 Navidad · MIT &amp; Pase Fundador</span>
+        <span>0 telemetría · Hecho para Windows</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Pasarela interactiva de pago Beta (Nativa <dialog closedby="any">) -->
+  <dialog id="beta-checkout-dialog" class="checkout-dialog" closedby="any" aria-labelledby="checkout-title">
+    <div class="checkout-surface">
+      <header class="checkout-head">
+        <div>
+          <span class="plan-kicker plan-kicker-accent">Edición Navidad · Pase Beta</span>
+          <h2 id="checkout-title">Activa tu licencia Beta</h2>
+        </div>
+        <button type="button" class="dialog-close" data-close-checkout aria-label="Cerrar ventana de pago Beta">
+          <svg class="icon-16" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="checkout-summary" id="checkout-summary">
+        <div>
+          <strong id="checkout-plan-label">Michi Beta Pro</strong>
+          <p id="checkout-plan-sub">Instalador 1-clic, auto-updates y trajes de Navidad.</p>
+        </div>
+        <div class="checkout-total">
+          <strong id="checkout-price-label">10 €</strong>
+          <span id="checkout-cycle-label">Pago único</span>
+        </div>
+      </div>
+
+      <form id="beta-checkout-form" class="checkout-form" novalidate>
+        <div class="checkout-field-row">
+          <label class="checkout-label" for="checkout-name">Nombre completo</label>
+          <input id="checkout-name" name="name" type="text" autocomplete="name" required placeholder="Eidan Cuadros" />
+        </div>
+
+        <div class="checkout-field-row">
+          <label class="checkout-label" for="checkout-email">Correo para tu clave Beta</label>
+          <input id="checkout-email" name="email" type="email" autocomplete="email" required placeholder="tu@correo.com" />
+        </div>
+
+        <fieldset class="pay-methods">
+          <legend class="checkout-label">Método de pago</legend>
+          <div class="pay-method-grid">
+            <label class="pay-choice">
+              <input type="radio" name="payMethod" value="card" checked />
+              <svg class="icon-16" aria-hidden="true"><use href="#i-card"></use></svg>
+              <span>Tarjeta · Visa / MC</span>
+            </label>
+            <label class="pay-choice">
+              <input type="radio" name="payMethod" value="paypal" />
+              <svg class="icon-16" aria-hidden="true"><use href="#i-bolt"></use></svg>
+              <span>PayPal Express</span>
+            </label>
+            <label class="pay-choice">
+              <input type="radio" name="payMethod" value="github" />
+              <svg class="icon-16" aria-hidden="true"><use href="#i-sparkle"></use></svg>
+              <span>GitHub Sponsors</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <p class="checkout-disclaimer">
+          Vista previa interactiva de pasarela Beta: en esta demostración no se realizan cargos ni se solicitan datos reales de tarjeta.
+        </p>
+
+        <p class="checkout-error" id="checkout-error" role="alert" hidden></p>
+
+        <div class="checkout-actions">
+          <button type="submit" class="cta-split checkout-submit-btn">
+            <span class="cta-badge" aria-hidden="true"><svg class="icon-14"><use href="#i-chevron"></use></svg></span>
+            <span class="cta-text" id="checkout-submit-label">Confirmar Pase Beta · 10 €</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="checkout-success" id="checkout-success" hidden>
+        <div class="success-badge" aria-hidden="true">
+          <svg class="icon-16"><use href="#i-check"></use></svg>
+        </div>
+        <h3>¡Pase Beta simulado con éxito!</h3>
+        <p id="checkout-success-copy">Tu código de vista previa para Michi Beta Pro está listo:</p>
+        <code class="license-preview-code" id="checkout-license-code">MICHI-BETA-NAVIDAD-2026</code>
+        <div class="checkout-success-actions">
+          <a class="btn-outline" href="#como-funciona" data-close-checkout>Ir a instalación y comandos</a>
+          <button type="button" class="btn-ghost" data-close-checkout>Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

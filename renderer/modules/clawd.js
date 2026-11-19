@@ -7,9 +7,9 @@
 //  Lo que hace mientras dure (data-mode), de más a menos importante:
 //    working   Claude trabaja: teclea con las patitas (ojos ámbar)
 //    waiting   Claude te espera: ojos azules y una interrogación
-//    focused   Pomodoro en marcha: programa en su ordenador, con monitor y teclado
-//              (aunque suene música). Teclea sin parar hasta que se acaba el tiempo
-//    dancing   suena música: uno de sus 4 bailes (siempre el mismo con cada canción)
+//    focused   Pomodoro en marcha: alterna PC, monitor grande, dos pantallas y apuntes
+//              (aunque suene música). Sigue concentrado hasta que se acaba el tiempo
+//    dancing   ocho bailes que se alternan con la música, incluido el moonwalk
 //    sleeping  llevas un rato sin tocar el PC (o lo bloqueaste): duerme, con "z"
 //    tired     queda poca batería (20 % o menos) y no está cargando: ojos cansados y una gota de sudor
 //    idle      nada especial: ojos verdes, parpadea y mira al ratón
@@ -18,7 +18,7 @@
 //    salta contento cuando Claude termina · se sacude (y se enfada) con un
 //    error · celebra el Pomodoro · enchufas el cargador (contento, con un rayo al lado) ·
 //    se despierta contento al volver · se
-//    enfada si lo tocas (con el panel abierto) y se marea a los 6 toques ·
+//    saluda y baila al tocarlo (se marea con seis toques rápidos) ·
 //    da un paseíto de vez en cuando · se despide a la hora de "clawdByeTime".
 //  Y lleva disfraz en Halloween y en Navidad.
 //
@@ -33,36 +33,105 @@
 //  (si duerme, es que no estás mirando).
 // =============================================================================
 
-import { $, animate, isMotionReduced, SPRING_POP } from './utils.js';
+import { $, animate, isMotionReduced, getMotionScale, SPRING_POP } from './utils.js';
 import { state } from './state.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
+import { initGamingScene } from './gaming-scene.js';
 
 const DONE_MS = 1600; // feliz al terminar Claude
 const ERROR_MS = 1800; // enfadado (ojos rojos) con un error
-const ANGRY_MS = 900; // al tocarlo
+const ACK_MS = 900; // responde un momento y vuelve al trabajo
 const DIZZY_MS = 2600; // mareado
 const DIZZY_TAPS = 6; // toques seguidos para marearlo...
 const TAP_WINDOW_MS = 4000; // ...en este tiempo
 const WAKE_HAPPY_MS = 1400; // contento al despertar
 const CHARGE_MS = 2400; // contento (con un rayo) al enchufar el cargador
 const BYE_MS = 6500; // lo que dura la despedida
-const WALK_MIN_MS = 50 * 1000; // un paseíto cada 50-110 s (si está tranquilo y se ve)
-const WALK_MAX_MS = 110 * 1000;
+const WALK_MIN_MS = 18 * 1000;
+const WALK_MAX_MS = 34 * 1000;
+const DANCE_NAMES = ['Rebote', 'Balanceo', 'Disco', 'Pasitos', 'Moonwalk', 'Robot', 'Shuffle', 'Onda'];
+const DANCE_CHANGE_MS = 12000;
+const DJ_SCENES = [
+  { id: 'vinyl', label: 'Vinilos retro' },
+  { id: 'neon', label: 'Cabina neón' },
+  { id: 'club', label: 'Club nocturno' },
+  { id: 'radio', label: 'Estudio de radio' },
+];
+const FOCUS_SCENES = [
+  { id: 'pc', label: 'En su PC', duration: 7000 },
+  { id: 'wide', label: 'En una pantalla grande', duration: 9000 },
+  { id: 'dual', label: 'Modo Anonymous · doble monitor', duration: 9000 },
+  { id: 'notes', label: 'Tomando apuntes', duration: 6000 },
+];
+const MUSIC_SCENES = [
+  { id: 'dj', label: 'Cabina DJ' }, { id: 'floor', label: 'Pista con luces' },
+  { id: 'guitar', label: 'Guitarra eléctrica y amplificador' }, { id: 'drums', label: 'A la batería' },
+  { id: 'karaoke', label: 'Noche de karaoke' }, { id: 'synth', label: 'Entre sintetizadores' },
+];
+const REST_SCENES = [
+  { id: 'coffee', label: 'Tomando un café', duration: 14000 },
+  { id: 'stretch', label: 'Estirando los brazos', duration: 10000 },
+  { id: 'lounge', label: 'Descansando en su sillón', duration: 20000 },
+  { id: 'breathe', label: 'Respirando tranquilo', duration: 16000 },
+];
+const REST_CYCLE_MS = REST_SCENES.reduce((total, scene) => total + scene.duration, 0);
+const FOCUS_CYCLE_MS = FOCUS_SCENES.reduce((total, scene) => total + scene.duration, 0);
 const LOW_BATTERY = 0.2;
+const WORK_GAZES = {
+  pc: ['screen', 'screen', 'keys', 'keys', 'screen', 'screen', 'check', 'screen'],
+  wide: ['screen', 'screen', 'right', 'right', 'screen', 'keys', 'screen', 'check'],
+  dual: ['screen', 'screen', 'right', 'right', 'keys', 'screen', 'right', 'check'],
+  notes: ['read-left', 'read-center', 'read-right', 'read-left', 'read-center', 'read-right', 'keys', 'read-center'],
+  typing: ['screen', 'screen', 'keys', 'keys', 'screen', 'check', 'screen', 'screen'],
+  reading: ['read-left', 'read-center', 'read-right', 'read-left', 'read-center', 'read-right', 'screen', 'check'],
+  thinking: ['up', 'up', 'left', 'up', 'right', 'screen', 'up', 'up'],
+  testing: ['screen', 'check', 'screen', 'check', 'screen', 'keys', 'screen', 'check'],
+};
 // Los ojos según lo que hace (si no hay una expresión temporal)
-const EYES = { working: 'open', waiting: 'open', dancing: 'happy', sleeping: 'closed', tired: 'tired', focused: 'open', idle: 'open' };
+const EYES = { working: 'open', waiting: 'open', dancing: 'happy', sleeping: 'closed', tired: 'tired', focused: 'open', idle: 'open', resting: 'happy' };
+EYES.calling = 'open';
+EYES.browsing = 'open';
+EYES.gaming = 'open';
+const GAMING_SCENES = [
+  { id: 'controller', label: 'PLAYER 01', title: 'Jugando con su mando' },
+  { id: 'arcade', label: 'ARCADE CLUB', title: 'Una partida en el arcade' },
+  { id: 'victory', label: 'GG · VICTORIA', title: 'Celebrando la victoria' },
+];
+let gamingSceneOffset = 0;
+const SECTION_LABELS = {
+  home: ['Cuidando su planta', 'Un café en casa'],
+  music: ['Escuchando con auriculares', 'Eligiendo un vinilo'],
+  ai: ['Preparando ideas', 'Revisando su pantalla'],
+  focus: ['Preparando el reloj', 'Respirando antes de empezar'],
+  agenda: ['Revisando tu agenda', 'Organizando el día'],
+  clipboard: ['Ordenando tarjetas', 'Revisando lo que copiaste'],
+  note: ['Escribiendo una idea', 'Pasando la página'],
+  gaming: ['Preparando la partida', 'Revisando su equipo'],
+};
+let section = 'home';
+let sectionOffset = 0;
+let sectionPoseAt = 0;
 // Lo que se mueve sin parar y en qué formas de la isla se ve (en las demás, quieto)
 const MOTION_SHAPES = {
+  gaming: ['mini', 'pill', 'activity', 'expanded'],
+  browsing: ['expanded'],
+  calling: ['call', 'mini', 'pill', 'activity', 'expanded'],
   working: ['mini', 'pill', 'activity', 'expanded'],
   focused: ['mini', 'pill', 'activity', 'expanded'],
-  dancing: ['pill', 'activity', 'expanded'],
+  dancing: ['mini', 'pill', 'activity', 'expanded'],
   sleeping: ['mini', 'pill', 'activity', 'expanded'],
+  resting: ['mini', 'pill', 'activity', 'expanded'],
 };
 const SLEEP_MOTION_MS = 12 * 1000; // las "z" suben 12 s y luego se quedan quietas
 const WALK_MS = 3600;
 
 const root = document.documentElement;
 const clawdEl = $('clawd');
+const faceHome = clawdEl.parentElement;
+const panelButton = $('panel-clawd');
+const panelStage = $('panel-clawd-stage');
+const callStage = $('call-clawd-stage');
+const gamingStage = $('gaming-clawd-stage');
 const allEl = clawdEl.querySelector('.clawd-all');
 const armRight = clawdEl.querySelector('.clawd-arm-r');
 const blinkable = clawdEl.querySelectorAll('.eyes-open, .eyes-tired');
@@ -82,11 +151,63 @@ let walkTimer = null;
 let byeTimer = null;
 let motion = ''; // lo que se mueve ahora: 'working' | 'dancing' | 'sleeping' | ''
 let motionSince = 0;
+let modeSince = 0;
+let focusElapsed = 0;
+let focusTickAt = 0;
+let songKey = '';
+let djSongKey = '';
+let djSceneIndex = 0;
+let platterRotation = 0;
+let platterFrameAt = 0;
+let musicSceneIndex = 0;
+let restElapsed = 0;
+let restTickAt = 0;
+let danceSince = 0;
+let danceOffset = 0;
+let previewDance = '';
+let previewDanceUntil = 0;
+let idleGesture = 0;
+let interaction = 0;
+let waveGeneration = 0;
+let fullscreenHidden = false;
+let appPaused = false;
+const gestures = new Set();
 const extras = new Map(); // movimientos cortos encima ('walking', 'celebrating') → hasta cuándo
 let keepAwakeFor = () => {}; // lo pone initClawd (de island.js)
 
 export function isClawdOn() {
   return state.settings.clawd !== false;
+}
+
+function isVisible() {
+  return isClawdOn() && !document.hidden && !fullscreenHidden && !appPaused &&
+    (state.isExpanded || ['mini', 'pill', 'activity', 'call'].includes(state.shape));
+}
+
+/** Un solo sprite: acompaña a la isla cerrada y se instala en la barra al abrir. */
+function syncMount() {
+  const inCall = ['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed;
+  const target = inCall && isClawdOn() && callStage ? callStage
+    : state.isExpanded && isClawdOn() && section === 'gaming' && gamingStage ? gamingStage
+      : state.isExpanded && isClawdOn() && panelStage ? panelStage : faceHome;
+  if (clawdEl.parentElement === target) return;
+  cancelGestures();
+  target.appendChild(clawdEl);
+}
+
+function animateClawd(element, keyframes, options) {
+  if (!isVisible() || isMotionReduced()) return null;
+  const scale = getMotionScale();
+  const effect = animate(element, keyframes, { ...options, duration: options.duration * scale, delay: (options.delay || 0) * scale });
+  if (!effect) return null;
+  gestures.add(effect);
+  const clear = () => gestures.delete(effect);
+  effect.finished.then(clear, clear);
+  return effect;
+}
+
+function cancelGestures() {
+  for (const effect of [...gestures]) effect.cancel();
 }
 
 // -----------------------------------------------------------------------------
@@ -95,20 +216,187 @@ export function isClawdOn() {
 
 function computeMode() {
   const { ai, media, pomodoro, battery } = state;
-  if (ai.sessions.some((session) => session.status === 'working')) return 'working';
+  if (['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed) return 'calling';
+  if (state.isExpanded) {
+    if (ai.pending.length || ai.sessions.some(session => session.status === 'waiting')) return 'waiting';
+    if (section === 'ai' && (state.chat.busy || ai.sessions.some(session => session.status === 'working'))) return 'working';
+    if (section === 'focus' && pomodoro.phase === 'break' && ['running', 'paused'].includes(pomodoro.status)) return 'resting';
+    if (section === 'focus' && pomodoro.status === 'running') return 'focused';
+    if (section === 'music' && media.status === 'playing' && media.title) return 'dancing';
+    if (section === 'gaming') return 'gaming';
+    return 'browsing';
+  }
+  if (ai.sessions.some((session) => session.status === 'working') || state.chat.busy) return 'working';
   if (ai.pending.length || ai.sessions.some((session) => session.status === 'waiting')) return 'waiting';
+  if (pomodoro.phase === 'break' && ['running', 'paused'].includes(pomodoro.status)) return 'resting';
   if (pomodoro.status === 'running') return 'focused';
+  if (state.gaming?.phase === 'active') return 'gaming';
+  if (Date.now() < previewDanceUntil) return 'dancing';
   if (media.status === 'playing' && media.title) return 'dancing';
   if (state.clawdSleeping) return 'sleeping';
   if (battery.level <= LOW_BATTERY && !battery.charging) return 'tired';
   return 'idle';
 }
 
-/** El baile de cada canción: siempre el mismo para la misma canción (1 a 4). */
+/** La canción elige el primer baile; después alterna entre ocho coreografías. */
 function danceFor(media) {
   let hash = 0;
   for (const char of `${media.title}\n${media.artist}`) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
-  return String((hash % 4) + 1);
+  return String((hash % DANCE_NAMES.length) + 1);
+}
+
+function workFor(session) {
+  const detail = `${session?.step || ''} ${session?.tool?.verb || ''} ${session?.tool?.name || ''}`.toLowerCase();
+  if (/test|prueb|probando|valid|compil|build|bash|terminal|ejecut/.test(detail)) return 'testing';
+  if (/read|leyendo|lectur|search|buscando|grep|explor/.test(detail)) return 'reading';
+  if (/think|pensando|plan|razon/.test(detail)) return 'thinking';
+  if (/edit|write|escrib|creando|modific|program/.test(detail)) return 'typing';
+  return '';
+}
+
+function focusSceneAt(elapsed) {
+  let remaining = elapsed % FOCUS_CYCLE_MS;
+  for (const scene of FOCUS_SCENES) {
+    if (remaining < scene.duration) return scene;
+    remaining -= scene.duration;
+  }
+  return FOCUS_SCENES[0];
+}
+
+/** El tiempo de la escena solo avanza mientras Clawd está concentrado y visible. */
+function syncFocusProgress(now) {
+  if (!['running', 'paused'].includes(state.pomodoro.status)) {
+    focusElapsed = 0;
+    focusTickAt = 0;
+    return;
+  }
+  if (clawdEl.dataset.mode === 'focused' && isVisible() && !isMotionReduced()) {
+    if (focusTickAt) focusElapsed += Math.max(0, now - focusTickAt);
+    focusTickAt = now;
+  } else focusTickAt = 0;
+}
+
+function nextFocusScene() {
+  syncFocusProgress(Date.now());
+  const current = focusSceneAt(focusElapsed);
+  const index = FOCUS_SCENES.indexOf(current);
+  focusElapsed = FOCUS_SCENES.slice(0, (index + 1) % FOCUS_SCENES.length).reduce((total, scene) => total + scene.duration, 0);
+  focusTickAt = Date.now();
+}
+
+function advanceMusicScene() {
+  musicSceneIndex = (musicSceneIndex + 1) % MUSIC_SCENES.length;
+  if (musicSceneIndex === 0) djSceneIndex = (djSceneIndex + 1) % DJ_SCENES.length;
+}
+
+function restSceneAt(elapsed) {
+  let remaining = elapsed % REST_CYCLE_MS;
+  for (const scene of REST_SCENES) { if (remaining < scene.duration) return scene;remaining -= scene.duration; }
+  return REST_SCENES[0];
+}
+
+function syncRestProgress(now) {
+  if (state.pomodoro.phase !== 'break' || !['running', 'paused'].includes(state.pomodoro.status)) { restElapsed = 0;restTickAt = 0;return; }
+  if (clawdEl.dataset.mode === 'resting' && state.pomodoro.status === 'running' && isVisible() && !isMotionReduced()) {
+    if (restTickAt) restElapsed += Math.max(0, now - restTickAt);
+    restTickAt = now;
+  } else restTickAt = 0;
+}
+
+function nextRestScene() {
+  syncRestProgress(Date.now());
+  const index = REST_SCENES.indexOf(restSceneAt(restElapsed));
+  restElapsed = REST_SCENES.slice(0, (index + 1) % REST_SCENES.length).reduce((total, scene) => total + scene.duration, 0);
+  restTickAt = Date.now();
+}
+
+function updatePanelLabel() {
+  if (!panelButton) return;
+  const mode = clawdEl.dataset.mode;
+  const work = { typing: 'Programando', reading: 'Leyendo', testing: 'Comprobando', thinking: 'Pensando' };
+  const dj = DJ_SCENES.find(scene => scene.id === clawdEl.dataset.dj);
+  const music = MUSIC_SCENES.find(scene => scene.id === clawdEl.dataset.musicScene);
+  const label = mode === 'browsing' ? SECTION_LABELS[section][Number(clawdEl.dataset.sectionAct) || 0]
+    : mode === 'dancing' ? dj ? `DJ · ${dj.label}` : music?.label || DANCE_NAMES[Number(clawdEl.dataset.dance) - 1]
+    : mode === 'working' ? work[clawdEl.dataset.work] || 'Trabajando'
+    : mode === 'focused' ? state.settings.mascot === 'kitten' && clawdEl.dataset.focusScene === 'dual' ? 'Revisando dos pantallas' : focusSceneAt(focusElapsed).label
+    : mode === 'resting' ? restSceneAt(restElapsed).label
+    : mode === 'gaming' ? GAMING_SCENES.find(scene => scene.id === clawdEl.dataset.gamingScene)?.title || 'Listo para jugar'
+    : ({ calling: state.call?.status === 'ringing' ? 'Te están llamando' : 'En llamada', focused: 'Concentrado', waiting: 'Esperando tu respuesta', sleeping: 'Descansando', tired: 'Con poca energía' }[mode] || 'Aquí contigo');
+  const action = music || ['focused', 'resting', 'browsing', 'gaming'].includes(mode) ? 'Toca para cambiar de escena' : mode === 'dancing' ? 'Toca para cambiar de baile' : 'Toca para saludar';
+  const name = state.settings.mascot === 'kitten' ? 'Gatito' : 'Clawd';
+  const title = `${name} · ${label}. ${action}`;
+  if (panelButton.title !== title) {
+    panelButton.title = title;
+    panelButton.setAttribute('aria-label', title);
+  }
+}
+
+function refreshScene(now = Date.now()) {
+  const mode = clawdEl.dataset.mode;
+  const gaming = mode === 'gaming' ? GAMING_SCENES[(Math.floor((now - modeSince) / 11000) + gamingSceneOffset) % GAMING_SCENES.length] : null;
+  setData('gamingScene', gaming?.id || '');
+  const gamingLabel = $('gaming-scene-label');
+  if (gamingLabel && gamingLabel.textContent !== (gaming?.label || 'PLAYER 01')) gamingLabel.textContent = gaming?.label || 'PLAYER 01';
+  const nextAct = mode === 'browsing' ? String((Math.floor((now - modeSince) / 10000) + sectionOffset) % 2) : '';
+  const changedAct = clawdEl.dataset.sectionAct !== nextAct;
+  const changedSection = clawdEl.dataset.section !== section;
+  if (mode === 'browsing' && (changedAct || changedSection)) {
+    sectionPoseAt = now;
+    setData('sectionBeat', '0');
+    if (changedAct && !changedSection && clawdEl.dataset.sectionAct) {
+      animateClawd(clawdEl.querySelector('.clawd-section-props'), [
+        { opacity: .2, translate: '1px 1px' }, { opacity: 1, translate: '0 0' },
+      ], { duration: 280, easing: 'ease-out' });
+    }
+  }
+  setData('section', state.isExpanded ? section : '');
+  setData('sectionAct', nextAct);
+  setData('callStatus', mode === 'calling' ? state.call.status : '');
+  const playing = state.media.status === 'playing' && String(state.media.title || '').trim();
+  if (playing) {
+    const key = `${state.media.title}\n${state.media.artist || ''}`;
+    if (key !== djSongKey) {
+      if (djSongKey) advanceMusicScene();
+      djSongKey = key;
+    }
+  }
+  const music = mode === 'dancing' && playing ? MUSIC_SCENES[musicSceneIndex].id : '';
+  if (music !== clawdEl.dataset.musicScene) {
+    setData('musicScene', music);
+    if (music) animateClawd(clawdEl, [
+      { opacity: .3, transform: 'translateX(-3px) scale(.96)' },
+      { opacity: 1, transform: 'translateX(1px) scale(1.015)', offset: .72 },
+      { opacity: 1, transform: 'translateX(0) scale(1)' },
+    ], { duration: 400, easing: 'ease-out' });
+  }
+  setData('dj', music === 'dj' ? DJ_SCENES[djSceneIndex].id : '');
+  syncRestProgress(now);
+  setData('restScene', mode === 'resting' ? restSceneAt(restElapsed).id : '');
+  if (mode === 'resting' && !(now < moodUntil && mood)) setData('eyes', ['lounge', 'breathe'].includes(clawdEl.dataset.restScene) ? 'closed' : 'happy');
+  syncFocusProgress(now);
+  setData('focusScene', mode === 'focused' ? focusSceneAt(focusElapsed).id : '');
+  if (mode === 'working') {
+    const session = state.ai.sessions.find(item => item.status === 'working');
+    const fallback = ['typing', 'thinking', 'reading', 'testing'][Math.floor((now - modeSince) / 8000) % 4];
+    setData('work', workFor(session) || fallback);
+  } else setData('work', '');
+  if (mode === 'dancing') {
+    const first = Number(danceFor(state.media)) - 1;
+    const dance = now < previewDanceUntil ? previewDance : String((first + danceOffset + Math.floor((now - danceSince) / DANCE_CHANGE_MS)) % DANCE_NAMES.length + 1);
+    setData('dance', dance);
+  } else setData('dance', '');
+  updatePanelLabel();
+  syncMascotFrame();
+}
+
+function syncMascotFrame() {
+  const kitten = state.settings.mascot === 'kitten';
+  const performing = clawdEl.dataset.mode === 'dancing' && clawdEl.dataset.musicScene;
+  const workspace = ['focused', 'working'].includes(clawdEl.dataset.mode);
+  const viewBox = clawdEl.dataset.mode === 'gaming' ? '-2 -11 41 24' : kitten ? performing ? '-4 -11 26 27' : workspace ? '-2 -11 41 23' : '-2 -10 22 20' : '0 0 18 10';
+  const sprite = clawdEl.querySelector('.clawd-svg');
+  if (sprite?.getAttribute?.('viewBox') !== viewBox) sprite?.setAttribute?.('viewBox', viewBox);
 }
 
 /** El disfraz: el de "clawdCostume" o, con "auto", según la fecha. */
@@ -177,17 +465,38 @@ function detectEvents() {
 /** Revisa qué hace Clawd (lo llama eyes.js cada vez que la isla revisa su forma). */
 export function updateClawd() {
   const on = isClawdOn();
+  const mascot = state.settings.mascot === 'kitten' ? 'kitten' : 'clawd';
+  if (clawdEl.dataset.mascot && clawdEl.dataset.mascot !== mascot) cancelGestures();
+  setData('mascot', mascot);
+  root.dataset.mascot = mascot;
   root.dataset.face = on ? 'clawd' : 'eyes';
+  syncMount();
   if (!on) {
+    focusTickAt = 0;
+    restTickAt = 0;
     stopOnBeat('clawd'); // con los ojos de siempre no hay nada que mover
+    cancelGestures();
+    clearTimeout(walkTimer);
+    walkTimer = null;
     return;
   }
   detectEvents();
   const now = Date.now();
   const mode = computeMode();
+  if (mode !== 'dancing') {
+    previewDanceUntil = 0;
+    previewDance = '';
+  }
+  if (mode !== clawdEl.dataset.mode) modeSince = now;
   clawdEl.dataset.mode = mode;
   clawdEl.dataset.eyes = now < moodUntil && mood ? mood : EYES[mode];
-  clawdEl.dataset.dance = mode === 'dancing' ? danceFor(state.media) : '';
+  const key = `${state.media.title}\n${state.media.artist}`;
+  if (key !== songKey || (mode === 'dancing' && motion !== 'dancing')) {
+    songKey = key;
+    danceSince = now;
+    danceOffset = 0;
+  }
+  refreshScene(now);
   clawdEl.dataset.costume = costumeFor();
   clawdEl.classList.toggle('is-error', now < errorUntil);
   const celebrating = now < state.celebrateUntil;
@@ -199,6 +508,7 @@ export function updateClawd() {
   if (plugged) extras.set('charging', chargeUntil);
   else extras.delete('charging');
   updateMotion(mode);
+  if (!isVisible() || isMotionReduced()) cancelGestures();
   scheduleWalk();
 }
 
@@ -208,7 +518,9 @@ export function updateClawd() {
 
 /** ¿Se mueve ahora (y se ve)? Arranca o para el reloj de sus pasos. */
 function updateMotion(mode) {
-  const next = MOTION_SHAPES[mode]?.includes(state.shape) ? mode : '';
+  const visible = isVisible() && !isMotionReduced();
+  const next = visible && !(mode === 'resting' && state.pomodoro.status === 'paused') && MOTION_SHAPES[mode]?.includes(state.shape) ? mode : '';
+  clawdEl.dataset.motionActive = String(visible);
   if (next !== motion) {
     motion = next;
     motionSince = Date.now();
@@ -218,23 +530,70 @@ function updateMotion(mode) {
   if (motion === 'sleeping') until = motionSince + SLEEP_MOTION_MS;
   else if (motion) until = Infinity;
   for (const end of extras.values()) until = Math.max(until, end);
-  if (until > now) runOnBeat('clawd', setFrame, { forMs: until - now, onStop: restPose });
+  if (visible && until > now) runOnBeat('clawd', setFrame, { forMs: until - now, onStop: restPose });
   else stopOnBeat('clawd');
 }
 
 /** Un paso: el CSS mira estos números para colocar patitas, bracitos y "z". */
 function setFrame(beat) {
+  if (clawdEl.dataset.mode === 'browsing') {
+    if (beat % 2) return;
+    refreshScene();
+    setData('sectionBeat', Math.floor(Math.max(0, Date.now() - sectionPoseAt) / 250) % 8);
+    return;
+  }
+  delete clawdEl.dataset.sectionBeat;
+  if (previewDanceUntil && Date.now() >= previewDanceUntil) {
+    previewDanceUntil = 0;
+    previewDance = '';
+    updateClawd();
+    return;
+  }
+  refreshScene();
+  updateWorkActing();
   setData('f2', beat % 2); // cambia en cada paso (125 ms)
   setData('f4', Math.floor(beat / 2) % 2); // cada 2 pasos (250 ms)
   setData('f8', beat % 8); // 8 posturas seguidas (un ciclo por segundo)
+  if (clawdEl.dataset.mode === 'resting') setData('restBeat', Math.floor(beat / 8) % 6);
+  else delete clawdEl.dataset.restBeat;
+  if (clawdEl.dataset.mode === 'dancing') {
+    clawdEl.style.setProperty('--clawd-drift', `${(Math.sin(beat * Math.PI / 8) * 2).toFixed(2)}px`);
+  }
+  if (clawdEl.dataset.dj) {
+    const now = Date.now();
+    const elapsed = platterFrameAt ? Math.min(250, Math.max(0, now - platterFrameAt)) : 125;
+    platterRotation += elapsed * .18;
+    platterFrameAt = now;
+    clawdEl.style.setProperty('--dj-turn', `${platterRotation.toFixed(1)}deg`);
+  } else platterFrameAt = 0;
   const z = Math.floor(beat / 3) % 7; // las "z": 7 posiciones, una cada 375 ms
   setData('z', z);
   setData('z2', (z + 4) % 7); // la segunda, desfasada
 }
 
+/** Miradas y parpadeos comparten el reloj de los gestos; no crean otro bucle. */
+function updateWorkActing() {
+  const mode = clawdEl.dataset.mode;
+  if (!['focused', 'working'].includes(mode)) {
+    for (const key of ['workLook', 'workBlink', 'workBeat']) delete clawdEl.dataset[key];
+    return;
+  }
+  const scene = mode === 'focused' ? clawdEl.dataset.focusScene : clawdEl.dataset.work;
+  const elapsed = Math.max(0, Date.now() - modeSince);
+  const phase = Math.floor(elapsed / 800) % 8;
+  setData('workBeat', phase);
+  setData('workLook', (WORK_GAZES[scene] || WORK_GAZES.pc)[phase]);
+  setData('workBlink', Math.floor(elapsed / 125) % 37 === 30);
+}
+
 /** Sin pasos: la postura de reposo (las "z" se quedan quietas a media altura). */
 function restPose() {
-  for (const key of ['f2', 'f4', 'f8', 'z', 'z2']) delete clawdEl.dataset[key];
+  delete clawdEl.dataset.sectionBeat;
+  for (const key of ['f2', 'f4', 'f8', 'z', 'z2', 'restBeat', 'workLook', 'workBlink', 'workBeat']) delete clawdEl.dataset[key];
+  clawdEl.style.removeProperty('--clawd-drift');
+  clawdEl.style.removeProperty('--dj-turn');
+  platterFrameAt = 0;
+  platterRotation = 0;
 }
 
 function setData(key, value) {
@@ -248,7 +607,7 @@ function setData(key, value) {
 
 /** Salta (estirándose y aplastándose al caer). */
 function jump(times = 1) {
-  animate(
+  animateClawd(
     allEl,
     [
       { transform: 'translateY(0) scale(1, 1)' },
@@ -265,12 +624,12 @@ function jump(times = 1) {
 function shake(times = 6) {
   const frames = [];
   for (let i = 0; i <= times; i++) frames.push({ transform: `translateX(${i === times ? 0 : i % 2 ? 1 : -1}px)` });
-  animate(allEl, frames, { duration: times * 70, easing: `steps(${times}, end)` });
+  animateClawd(allEl, frames, { duration: times * 70, easing: `steps(${times}, end)` });
 }
 
 /** Se tambalea, mareado. */
 function wobble() {
-  animate(
+  animateClawd(
     allEl,
     [
       { transform: 'rotate(0deg)' },
@@ -285,26 +644,37 @@ function wobble() {
 }
 
 /** Saluda con el brazo. */
-function wave() {
-  animate(armRight, [{ transform: 'translateY(0)' }, { transform: 'translateY(-3px)' }, { transform: 'translateY(0)' }], {
+function wave(times = 3) {
+  const generation = ++waveGeneration;
+  const kitten = state.settings.mascot === 'kitten';
+  if (kitten) clawdEl.classList.add('is-waving');
+  else clawdEl.classList.remove('is-waving');
+  const arm = kitten ? clawdEl.querySelector('.kitten-greeting-paw') : armRight;
+  const effect = animateClawd(arm, [{ transform: 'translateY(0) rotate(0deg)' }, { transform: `translateY(${kitten ? -1 : -3}px) rotate(-18deg)` }, { transform: `translateY(${kitten ? -1 : -2}px) rotate(12deg)` }, { transform: 'translateY(0) rotate(0deg)' }], {
     duration: 420,
-    iterations: 6,
-    easing: 'steps(2, jump-none)',
+    iterations: times,
+    easing: 'ease-in-out',
   });
+  if (kitten) {
+    const done = () => { if (generation === waveGeneration) clawdEl.classList.remove('is-waving'); };
+    if (effect) effect.finished.then(done, done);
+    else done();
+  }
 }
 
 /** Un paseíto: va a un lado y al otro moviendo las patitas. */
 function walk() {
-  if (isMotionReduced()) return;
+  if (!isVisible() || isMotionReduced()) return;
   clawdEl.classList.add('is-walking');
   extras.set('walking', Date.now() + WALK_MS);
   updateMotion(clawdEl.dataset.mode);
-  const steps = animate(
+  const distance = state.isExpanded ? 7 : 3;
+  const steps = animateClawd(
     clawdEl,
     [
       { transform: 'translateX(0)' },
-      { transform: 'translateX(-8px)', offset: 0.3 },
-      { transform: 'translateX(8px)', offset: 0.75 },
+      { transform: `translateX(${-distance}px)`, offset: 0.3 },
+      { transform: `translateX(${distance}px)`, offset: 0.75 },
       { transform: 'translateX(0)' },
     ],
     { duration: WALK_MS, easing: 'steps(18, end)' }
@@ -320,12 +690,27 @@ function walk() {
 
 /** Programa el siguiente paseíto (solo si está tranquilo y se ve). */
 function scheduleWalk() {
+  if (!isVisible() || isMotionReduced() || clawdEl.dataset.mode !== 'idle') {
+    clearTimeout(walkTimer);
+    walkTimer = null;
+    return;
+  }
   if (walkTimer) return;
   walkTimer = setTimeout(
     () => {
       walkTimer = null;
-      const visible = state.shape === 'pill' || state.shape === 'expanded';
-      if (isClawdOn() && visible && clawdEl.dataset.mode === 'idle') walk();
+      if (isVisible() && clawdEl.dataset.mode === 'idle') {
+        const action = idleGesture++ % 9;
+        if (action === 0) wave(2);
+        else if (action === 1) stretch();
+        else if (action === 2) glanceClawd(1);
+        else if (action === 3) walk();
+        else if (action === 4) jump();
+        else if (action === 5) peek();
+        else if (action === 6) spin();
+        else if (action === 7) nod(2);
+        else flip();
+      }
       scheduleWalk();
     },
     WALK_MIN_MS + Math.random() * (WALK_MAX_MS - WALK_MIN_MS)
@@ -338,8 +723,9 @@ function scheduleWalk() {
 
 /** Parpadeo (los ojos abiertos o cansados se cierran un instante). */
 export function blinkClawd(times = 1) {
-  blinkable.forEach((group) => {
-    animate(group, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }], {
+  const eyes = state.settings.mascot === 'kitten' ? clawdEl.querySelectorAll('.kitten-eye-open, .kitten-eye-tired') : blinkable;
+  eyes.forEach((group) => {
+    animateClawd(group, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }], {
       duration: 180,
       iterations: times,
       easing: 'steps(3, jump-none)',
@@ -349,30 +735,174 @@ export function blinkClawd(times = 1) {
 
 /** Al despertar la isla (o volver al PC), abre los ojos y da un saltito. */
 export function wakeClawd() {
-  blinkable.forEach((group) => {
-    animate(group, [{ transform: 'scaleY(0.1)' }, { transform: 'scaleY(0.1)', offset: 0.4 }, { transform: 'scaleY(1)' }], {
+  const eyes = state.settings.mascot === 'kitten' ? clawdEl.querySelectorAll('.kitten-eye-open, .kitten-eye-tired') : blinkable;
+  eyes.forEach((group) => {
+    animateClawd(group, [{ transform: 'scaleY(0.1)' }, { transform: 'scaleY(0.1)', offset: 0.4 }, { transform: 'scaleY(1)' }], {
       duration: 520,
       easing: SPRING_POP,
     });
   });
-  animate(allEl, [{ transform: 'translateY(0)' }, { transform: 'translateY(-2px)' }, { transform: 'translateY(0)' }], {
+  animateClawd(allEl, [{ transform: 'translateY(0)' }, { transform: 'translateY(-2px)' }, { transform: 'translateY(0)' }], {
     duration: 360,
     easing: 'steps(3, jump-none)',
   });
 }
 
-/** Al abrir el panel: un saltito de alegría. */
+/** Al abrir el panel viene contigo y saluda desde su rincón. */
 export function popClawd() {
-  animate(allEl, [{ transform: 'translateY(0)' }, { transform: 'translateY(-3px)' }, { transform: 'translateY(0)' }], {
-    duration: 420,
-    easing: 'ease-out',
+  if (!isClawdOn()) return;
+  syncMount();
+  setMood('happy', WAKE_HAPPY_MS);
+  updateClawd();
+  animateClawd(panelStage || allEl, [{ transform: 'translateY(5px) scale(.8)', opacity: .2 }, { transform: 'translateY(-2px) scale(1.05)', opacity: 1, offset: .65 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], {
+    duration: 650, delay: 140, easing: SPRING_POP,
   });
+  wave(2);
+}
+
+function stretch() {
+  animateClawd(allEl, [
+    { transform: 'scale(1,1)' }, { transform: 'translateY(-1px) scale(.92,1.12)', offset: .35 },
+    { transform: 'translateY(-1px) scale(.92,1.12)', offset: .65 }, { transform: 'scale(1,1)' },
+  ], { duration: 1200, easing: 'ease-in-out' });
+  clawdEl.querySelectorAll('.clawd-arm').forEach((arm, index) => animateClawd(arm, [
+    { transform: 'translateY(0)' }, { transform: `translateY(-3px) rotate(${index ? 20 : -20}deg)`, offset: .4 },
+    { transform: `translateY(-3px) rotate(${index ? 20 : -20}deg)`, offset: .65 }, { transform: 'translateY(0)' },
+  ], { duration: 1200, easing: 'ease-in-out' }));
+}
+
+/** Se da la vuelta sobre sí mismo (a saltos, como un sprite). */
+function spin() {
+  animateClawd(allEl, [
+    { transform: 'scaleX(1)' }, { transform: 'scaleX(.15)' }, { transform: 'scaleX(-1)' },
+    { transform: 'scaleX(-1)', offset: .6 }, { transform: 'scaleX(.15)' }, { transform: 'scaleX(1)' },
+  ], { duration: 760, easing: 'steps(2, end)' });
+}
+
+/** Se esconde bajo el borde y asoma despacio. */
+function peek() {
+  animateClawd(allEl, [
+    { transform: 'translateY(0)' }, { transform: 'translateY(9px)', offset: .18 },
+    { transform: 'translateY(9px)', offset: .5 }, { transform: 'translateY(4px)', offset: .62 },
+    { transform: 'translateY(4px)', offset: .82 }, { transform: 'translateY(-1px)', offset: .92 }, { transform: 'translateY(0)' },
+  ], { duration: 1500, easing: 'ease-out' });
+}
+
+/** Asiente (sí, sí). */
+function nod(times = 1) {
+  animateClawd(allEl, [{ transform: 'translateY(0)' }, { transform: 'translateY(1px) scale(1.04, .92)' }, { transform: 'translateY(0)' }], {
+    duration: 240, iterations: times, easing: 'steps(2, end)',
+  });
+}
+
+/** Un meneo contento a los lados. */
+function shimmy() {
+  animateClawd(allEl, [
+    { transform: 'rotate(0deg)' }, { transform: 'translateX(-1px) rotate(-8deg)' }, { transform: 'translateX(1px) rotate(8deg)' },
+    { transform: 'translateX(-1px) rotate(-6deg)' }, { transform: 'translateX(1px) rotate(6deg)' }, { transform: 'rotate(0deg)' },
+  ], { duration: 620, easing: 'ease-in-out' });
+}
+
+/** Voltereta: salta y da una vuelta entera. */
+function flip() {
+  animateClawd(allEl, [
+    { transform: 'translateY(0) rotate(0deg) scale(1.12, .88)' }, { transform: 'translateY(-5px) rotate(120deg) scale(1)', offset: .4 },
+    { transform: 'translateY(-5px) rotate(260deg) scale(1)', offset: .65 }, { transform: 'translateY(0) rotate(360deg) scale(1.1, .9)', offset: .88 },
+    { transform: 'translateY(0) rotate(360deg) scale(1)' },
+  ], { duration: 720, easing: 'ease-out' });
+}
+
+/** Unos destellos alrededor (los mismos píxeles de la celebración). */
+function sparkle() {
+  const stars = clawdEl.querySelector('.clawd-sparkles');
+  const effect = stars && animateClawd(stars, [{ opacity: 0 }, { opacity: 1 }, { opacity: .2 }, { opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: 'steps(4, end)' });
+  if (!effect) return;
+  clawdEl.classList.add('is-sparkling');
+  const stop = () => clawdEl.classList.remove('is-sparkling');
+  effect.finished.then(stop, stop);
+}
+
+const REACTIONS = { home: () => wave(1), music: shimmy, ai: () => nod(2), focus: () => nod(1), agenda: () => nod(1), clipboard: peek, note: () => nod(1), hover: () => { setMood('happy', ACK_MS); updateClawd(); jump(); } };
+let lastReaction = 0;
+
+/** Un gesto corto por algo que pasa en el panel (cambias de página, acercas el ratón). Solo si está tranquilo. */
+export function reactClawd(kind) {
+  if (SECTION_LABELS[kind] && section !== kind) {
+    section = kind;
+    sectionOffset = 0;
+    taps = [];
+    modeSince = Date.now();
+    cancelGestures();
+    updateClawd();
+    animateClawd(clawdEl, [{ opacity: .5, translate: '0 2px' }, { opacity: 1, translate: '0 0' }], { duration: 240, easing: 'ease-out' });
+    return;
+  }
+  const now = Date.now();
+  if (!REACTIONS[kind] || !isVisible() || !['idle', 'browsing'].includes(clawdEl.dataset.mode) || gestures.size || now - lastReaction < 700) return;
+  lastReaction = now;
+  REACTIONS[kind]();
+}
+
+export function cycleGamingScene() {
+  if (clawdEl.dataset.mode !== 'gaming') return;
+  gamingSceneOffset = (gamingSceneOffset + 1) % GAMING_SCENES.length;
+  refreshScene();
+  animateClawd(clawdEl.querySelector('.gaming-screen-glass'), [{ opacity: .25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+}
+
+function interact() {
+  if (!isVisible()) return;
+  const now = Date.now();
+  taps = taps.filter(time => now - time < TAP_WINDOW_MS);
+  taps.push(now);
+  cancelGestures();
+  if (taps.length >= DIZZY_TAPS) {
+    taps = [];
+    setMood('dizzy', DIZZY_MS);
+    wobble();
+  } else if (clawdEl.dataset.mode === 'browsing') {
+    sectionOffset++;
+    setMood('happy', ACK_MS);
+    wave(1);
+  } else if (clawdEl.dataset.mode === 'gaming') {
+    cycleGamingScene();
+  } else if (clawdEl.dataset.mode === 'focused') {
+    nextFocusScene();
+    setMood('happy', ACK_MS);
+    wave(1);
+  } else if (clawdEl.dataset.mode === 'working') {
+    setMood('happy', ACK_MS);
+    wave(1);
+  } else if (clawdEl.dataset.mode === 'resting') {
+    nextRestScene();
+    setMood('happy', ACK_MS);
+  } else if (clawdEl.dataset.mode === 'dancing') {
+    if (clawdEl.dataset.musicScene) advanceMusicScene();
+    else if (now < previewDanceUntil) previewDance = String(Number(previewDance) % DANCE_NAMES.length + 1);
+    else danceOffset = (danceOffset + 1) % DANCE_NAMES.length;
+    setMood('happy', WAKE_HAPPY_MS);
+    if (!clawdEl.dataset.musicScene) jump();
+  } else {
+    const action = interaction++ % 7;
+    setMood('happy', action === 1 || action === 3 ? 6000 : WAKE_HAPPY_MS);
+    if (action === 0) wave();
+    else if (action === 2) stretch();
+    else if (action === 4) { flip(); sparkle(); }
+    else if (action === 5) shimmy();
+    else if (action === 6) spin();
+    else {
+      previewDance = action === 1 ? '5' : '6';
+      previewDanceUntil = now + 6000;
+    }
+  }
+  updateClawd();
 }
 
 /** Mira a un lado y al otro (un píxel). */
 export function glanceClawd(side) {
-  eyeGroups.forEach((group) => {
-    animate(
+  const eyes = state.settings.mascot === 'kitten' ? clawdEl.querySelectorAll('.kitten-eyes') : eyeGroups;
+  eyes.forEach((group) => {
+    animateClawd(
       group,
       [
         { transform: 'translateX(0)' },
@@ -435,26 +965,22 @@ export function setClawdSleeping(sleeping) {
  *   keepAwakeFor: que la isla se quede como píldora un rato (para la despedida)
  */
 export function initClawd(options = {}) {
+  initGamingScene(clawdEl);
   if (typeof options.keepAwakeFor === 'function') keepAwakeFor = options.keepAwakeFor;
 
-  // Tocarlo (con el panel abierto): se enfada; a los 6 toques seguidos, se marea.
-  clawdEl.addEventListener('click', (event) => {
+  // El botón admite ratón, Enter y Espacio; el sprite cerrado deja abrir la isla.
+  panelButton?.addEventListener('click', (event) => {
     event.stopPropagation();
-    const now = Date.now();
-    taps = taps.filter((time) => now - time < TAP_WINDOW_MS);
-    taps.push(now);
-    if (taps.length >= DIZZY_TAPS) {
-      taps = [];
-      setMood('dizzy', DIZZY_MS);
-      wobble();
-    } else {
-      setMood('angry', ANGRY_MS);
-      shake();
-    }
-    updateClawd();
+    interact();
   });
 
   window.notch.clawd.onSleepChange(setClawdSleeping);
+  document.addEventListener('visibilitychange', updateClawd);
+  window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; updateClawd(); });
+  window.notch.onPausedChange?.(paused => { appPaused = paused; updateClawd(); });
+  window.notch.chat?.onUpdate?.(() => updateClawd());
+  window.notch.chat?.onClear?.(() => updateClawd());
+  new MutationObserver(updateClawd).observe(root, { attributes: true, attributeFilter: ['data-reduce-motion'] });
   scheduleBye();
   updateClawd();
 }

@@ -1,6 +1,6 @@
 # Notch
 
-Isla dinámica estilo iPhone para **Windows 11**. En reposo es una mini-muesca negra con dos ojos verdes, pegada al borde superior de la pantalla. Cuando pasa algo (un Pomodoro, una canción, cambias el volumen, se acaba la batería), se convierte en una píldora con información en vivo, como la isla dinámica de Apple; si pasan dos cosas a la vez, la segunda sale en una burbuja a su lado. Con **Ctrl + Alt + T** se despliega en un panel con 6 páginas (Home, Música, IA, Focus, Portapapeles y Nota), y con **Ctrl + Alt + 1…6** vas directo a cada una. En la página Música ves la **letra sincronizada**, los colores de la carátula y puedes cambiar la **salida de audio**; para pasar de canción basta con **deslizar** a los lados.
+Isla dinámica estilo iPhone para **Windows 11**. En reposo es una mini-muesca negra con dos ojos verdes, pegada al borde superior de la pantalla. Cuando pasa algo (un Pomodoro, una canción, cambias el volumen, se acaba la batería), se convierte en una píldora con información en vivo, como la isla dinámica de Apple; si pasan dos cosas a la vez, la segunda sale en una burbuja a su lado. Con **Ctrl + Alt + T** se despliega en un panel con 7 páginas (Home, Música, IA, Focus, Portapapeles, Nota y Gaming), y con **Ctrl + Alt + 1…7** vas directo a cada una. En la página Música ves la **letra sincronizada**, los colores de la carátula y puedes cambiar la **salida de audio**; para pasar de canción basta con **deslizar** a los lados.
 
 Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en **C#** (WinHelper) que habla con Windows: la música, el volumen, las salidas de audio y el portapapeles. Código comentado en español.
 
@@ -90,12 +90,12 @@ La isla cambia de forma según lo que pasa:
 | **Aviso importante** | Batería baja (20 % y 10 %), un error en `settings.json`, un atajo que no funciona, el helper que falta, Claude que se paró por un error… Si lo pulsas, se abre el panel con la lista de avisos. |
 | **Soltar archivos** | Al arrastrar archivos (del Explorador, del escritorio…) hasta la isla, se abre para recibirlos: «Suelta para guardarlo». Al soltar, confirma «Guardado en la bandeja» y, si la pulsas, abre la bandeja. Ver [Portapapeles y bandeja](#portapapeles-y-bandeja). |
 | **Decisión** | Claude Code te pide **permiso** (con el comando exacto), te hace una **pregunta** o tiene un **plan** listo: la isla salta por encima de todo con sus botones (Permitir, Denegar, Permitir siempre; las opciones de la pregunta; Aprobar o Rechazar). Con el panel abierto, sale como tarjeta encima. «En la terminal» deja que te pregunte la terminal, como siempre. |
-| **Panel** | Con `Ctrl + Alt + T`, con `Ctrl + Alt + 1…6` o al hacer clic en la isla. Si haces clic en una actividad o en una burbuja, el panel se abre en su página. |
+| **Panel** | Con `Ctrl + Alt + T`, con `Ctrl + Alt + 1…7` o al hacer clic en la isla. Si haces clic en una actividad o en una burbuja, el panel se abre en su página. |
 
 | Acción | Resultado |
 | --- | --- |
 | `Ctrl + Alt + T` | Abre o cierra el panel, desde cualquier app |
-| `Ctrl + Alt + 1` … `6` | Abre el panel directamente en Home, Música, IA, Focus, Portapapeles o Nota. Si esa página ya se ve, cierra el panel. |
+| `Ctrl + Alt + 1` … `7` | Abre el panel directamente en Home, Música, IA, Focus, Portapapeles, Nota o Gaming. Si esa página ya se ve, cierra el panel. |
 | Clic en la isla | Abre el panel |
 | `Esc` | Cierra el panel (o antes, la lista de avisos) y devuelve el foco a la app que estabas usando |
 | Clic fuera del panel | Cierra el panel |
@@ -106,6 +106,8 @@ La isla cambia de forma según lo que pasa:
 | `Alt + F4` con el panel abierto | Solo cierra el panel (no sale de la app) |
 
 ### Clawd
+
+En **Casa de Clawd → Apariencia y luz → Tu mascota** puedes elegir entre **Clawd** y el **Gatito bebé**. La elección se guarda y se aplica al momento. El gatito conserva las poses del archivo aportado (`gatito_bebe_poses.html`) y adapta las escenas de las seis secciones, los ocho bailes, los cuatro diseños de DJ, el trabajo de IA, Focus, descansos, llamadas, celebraciones y disfraces. Sus orejas, cola y patitas tienen gestos propios; los audífonos y gorros acompañan la cabeza. Las animaciones se detienen al ocultar la isla o desactivarlas.
 
 Clawd, el bichito naranja en pixel art, vive en la isla en lugar de los ojos (también en la mini-muesca, en pequeñito). Sus ojos se iluminan con el color de lo que pasa y hace cosas según el momento:
 
@@ -173,6 +175,8 @@ En la barra de arriba del panel están la **campana** (con el número de avisos 
   - Se guarda sola medio segundo después de que dejes de escribir (y al cerrar el panel o cambiar de página). Abajo ves «Guardado» y cuántas palabras llevas.
   - Vive en `%APPDATA%\Notch\nota.md`, un archivo de texto normal (Markdown) que puedes abrir con cualquier editor.
 
+- **Gaming**: tu zona de juego con telemetría real, escenas de mando, arcade y victoria, y acceso a MODO BESTIA PRO. El perfil predeterminado equivale a **opción 1 → perfil 3**, con inicio explícito y restauración al terminar. `Ctrl + Alt + 7`. Ver [Gaming y MODO BESTIA](docs/gaming.md).
+
 ### Home y sus widgets
 
 Home es una rejilla de **4 × 2 celdas**. Cada widget ocupa **1 celda (1×1)** o **2 seguidas (2×1)**, y en el ancho se ven más cosas:
@@ -184,7 +188,7 @@ Home es una rejilla de **4 × 2 celdas**. Cada widget ocupa **1 celda (1×1)** o
 | **Focus** | El anillo del Pomodoro, el tiempo y cómo va | Las sesiones de hoy y ↺ reiniciar | **Empieza o pausa el Pomodoro** |
 | **IA** | El proyecto y qué hace Claude («Editando home.js») | Los pasos Leer → Editar → Probar → Hecho | Abre IA |
 | **Links** | Hasta 8 logos | Hasta 6 logos con su nombre | Cada logo abre su web; fuera de ellos, Focus |
-| **Batería** | El nivel, si carga y cuánto queda | (solo 1×1) | — |
+| **Batería** | Nivel, estado de carga y barra de energía | Autonomía o tiempo de carga estimados por Windows | — |
 | **Nota** | El principio de tu nota | Más ancha | Abre Nota |
 | **Portapapeles** | El principio de lo último que copiaste | Los archivos de la bandeja (sus miniaturas y cuántos hay) | Abre Portapapeles |
 
@@ -269,9 +273,11 @@ Usa `curl.exe` (viene con Windows) y solo el evento de *después* de cada herram
 
 No necesita API keys: usa tus programas con su sesión iniciada.
 
-- **Claude**: `claude -p` sin herramientas (no puede tocar tus archivos), sin guardar la conversación (`--no-session-persistence`) y con un prompt de chat sencillo.
-- **Gemini**: primero Antigravity (`agy -p`); si no está instalado o falla, Gemini CLI (`gemini`). Lo eliges con `geminiCli`.
+- **Claude**: `claude -p`, sin guardar la conversación (`--no-session-persistence`). Con «Usar mi PC» puede operar el escritorio mediante la herramienta de Notch; al desmarcarlo se ejecuta sin esa herramienta.
+- **Gemini**: Antigravity (`agy -p`) usa Hydrogen xhigh (`gemini-4-hydrogen-xhigh`) como modelo predeterminado. En conversación puede recurrir a Gemini CLI (`gemini`); el control del equipo requiere Agy o Claude y no cambia de proveedor durante una tarea. Lo eliges con `geminiCli`.
 - Se ejecutan en una carpeta vacía de Notch (`%APPDATA%\Notch\chat`). Tu texto nunca pasa por la línea de comandos de `cmd.exe`: a Claude y a Gemini CLI se lo da por su entrada estándar, y a `agy.exe` directamente, sin pasar por ningún shell.
+- **Usar mi PC** está disponible en el chat y la IA rápida. Deja la opción marcada y pide una tarea concreta: la IA puede mirar la pantalla, mover el cursor real, hacer clic y escribir. La isla muestra la acción y permite detenerla con **Detener** o **Ctrl+Alt+Esc**. «Ambos» compara respuestas sin controlar el equipo. [Funcionamiento y comprobaciones](docs/computer-control.md).
+- El dictado permite corregir la transcripción antes de copiarla, pegarla o pasarla a IA. Muestra la duración, permite cancelar durante la transcripción y ofrece reintento o acceso a configuración según el error.
 
 ## Configuración
 
@@ -303,6 +309,7 @@ Todo está en la carpeta `config/`. **Al guardar un archivo, Notch lo aplica al 
   "glow": true,
   "clipboard": true,
   "clawd": true,
+  "mascot": "clawd",
   "clawdSleepMinutes": 5,
   "clawdByeTime": "18:00",
   "clawdCostume": "auto",
@@ -320,7 +327,7 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | Clave | Por defecto | Qué hace |
 | --- | --- | --- |
 | `shortcut` | `"Control+Alt+T"` | Atajo global para abrir y cerrar. Usa el [formato de atajos de Electron](https://www.electronjs.org/docs/latest/api/accelerator), por ejemplo `"Control+Shift+Space"` o `"Alt+N"`. |
-| `pageShortcuts` | `Ctrl+Alt+1…6` | Un atajo por página (`home`, `music`, `ai`, `focus`, `clipboard`, `note`). Solo pon las que quieras cambiar, p. ej. `{ "note": "Control+Alt+N" }`; `""` deja esa página sin atajo. |
+| `pageShortcuts` | `Ctrl+Alt+1…7` | Un atajo por página (`home`, `music`, `ai`, `focus`, `clipboard`, `note`, `gaming`). Solo pon las que quieras cambiar, p. ej. `{ "note": "Control+Alt+N" }`; `""` deja esa página sin atajo. |
 | `theme` | `"auto"` | Tema del panel abierto: `"auto"` (como el modo de las apps de Windows), `"light"` (claro) o `"dark"` (oscuro). La isla compacta siempre es negra. |
 | `animations` | `"always"` | `"always"`: anima siempre, aunque Windows tenga apagados los «Efectos de animación». `"system"`: hace caso a Windows (con los efectos apagados, no anima). `"off"`: no anima nada. |
 | `locale` | `"es-ES"` | Idioma de la fecha: `"es-MX"`, `"es-CO"`, `"en-US"`… |
@@ -333,7 +340,8 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | `volumeIndicator` | `true` | `true`: al cambiar el volumen, la isla enseña una barra 1,5 s. `false`: solo se ve el indicador de Windows. |
 | `glow` | `true` | `true`: brillo de color alrededor de la isla (ver [El brillo](#el-brillo-glow)). `false`: sin brillo. Los colores se cambian en `renderer/styles.css`, sección 1b. |
 | `clipboard` | `true` | `true`: guarda los últimos 30 textos que copias (solo en memoria; ver [Portapapeles y bandeja](#portapapeles-y-bandeja)). `false`: Notch ni mira el portapapeles (y olvida lo que había). La bandeja de archivos funciona igual. |
-| `clawd` | `true` | `true`: Clawd vive en la isla (ver [Clawd](#clawd)). `false`: los dos ojos verdes de siempre. |
+| `clawd` | `true` | Muestra la mascota elegida (ver [Clawd](#clawd)). `false`: los dos ojos verdes de siempre. |
+| `mascot` | `"clawd"` | `"clawd"` conserva la mascota original; `"kitten"` elige el gatito bebé. También se cambia desde Apariencia y luz. |
 | `clawdSleepMinutes` | `5` | Minutos sin tocar el PC para que Clawd se duerma (de 1 a 240). También se duerme al bloquear el PC. |
 | `clawdByeTime` | `"18:00"` | A esta hora Clawd se despide hasta mañana (formato `"HH:MM"`). `""` = nunca. |
 | `clawdCostume` | `"auto"` | `"auto"`: disfraz según la fecha (Halloween y Navidad). `"none"`: nunca. `"halloween"` o `"christmas"`: siempre ese. |
@@ -557,6 +565,8 @@ Sin telemetría ni analíticas. La **única** conexión a internet que hace Notc
 **Clawd.** Para saber si estás delante del PC, Notch solo pregunta a Windows cuántos segundos llevas sin tocar el ratón ni el teclado (no qué haces); no se guarda ni se manda a ningún sitio.
 
 **IA.** El servidor de la IA solo escucha en tu PC (`127.0.0.1`) y solo recibe lo que Claude Code (o Antigravity) le manda. **Notch no manda nada a Anthropic ni a Google por su cuenta.** El chat no lo hace Notch: lanza tus propios programas (`claude`, `agy` o `gemini`) solo cuando escribes, y lo que escribas va solo a quien elijas (**Claude → Anthropic**, **Gemini → Google**). La conversación vive en memoria (a Claude además se le pide que no la guarde) y se olvida al cerrar Notch. Con `"ai": false` no hay servidor.
+
+**Control del computador.** Al habilitar «Usar mi PC» y pedir una tarea, las capturas solicitadas por la IA se envían al proveedor elegido a través de su CLI. Notch las procesa en memoria, sin guardarlas como archivos. Cada turno tiene una conexión local con un token temporal que se revoca al terminar o cancelar. No hay capturas periódicas; consultar la capacidad del control tampoco captura la pantalla. Los CLI conservan sus propias políticas de datos e historial.
 
 El corrector ortográfico que trae Electron descargaba diccionarios de Google al arrancar: está desactivado (la nota no lo usa) y esa descarga se redirige a tu propio PC. Tu nota, tus avisos, tu configuración, tus widgets de Home (`%APPDATA%\Notch\home.json`) y la caché de letras (`%APPDATA%\Notch\lyrics\`, se puede borrar cuando quieras) se quedan en tu PC. Los logos de los links vienen dentro de Notch (Simple Icons): no se descarga ninguno.
 

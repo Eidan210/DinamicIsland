@@ -198,13 +198,13 @@ runTest('2.4 GEMINI_CLI_OPTIONS constant is strictly defined as ["auto", "agy", 
 // =============================================================================
 console.log('\n--- SUITE 3: Long Multiline Prompt & Chat Log Layout Overflow ---');
 
-runTest('3.1 CSS restricts composer to max-height: 84px and flex: none', () => {
-  const css = readProjectFile('renderer/styles.css');
+runTest('3.1 Studio caps composer height and keeps the chat log flexible', () => {
+  const css = readProjectFile('renderer/studio.css');
   const composerRules = findCssRules(css, /\.composer\b/);
   assert.ok(composerRules.length > 0, '.composer rule must exist in styles.css');
   
-  const mainRule = composerRules.find(r => ruleHasProperty(r.body, 'max-height', '84px'));
-  assert.ok(mainRule, '.composer rule must include max-height: 84px');
+  const mainRule = composerRules.find(r => ruleHasProperty(r.body, 'max-height', '94px'));
+  assert.ok(mainRule, '.composer rule must cap its height including padding');
   assert.ok(ruleHasProperty(mainRule.body, 'flex', 'none'), '.composer must have flex: none');
 });
 
@@ -290,11 +290,11 @@ console.log('\n--- SUITE 4: WINDOW_HEIGHT = 418 & Drop Shadow Margin ---');
 runTest('4.1 Window geometry constants in main/window.js match exact project specifications', () => {
   const geom = getWindowGeometry();
   assert.equal(geom.PANEL_WIDTH, 720, 'PANEL_WIDTH must be 720');
-  assert.equal(geom.PANEL_HEIGHT, 360, 'PANEL_HEIGHT must be 360');
+  assert.equal(geom.PANEL_HEIGHT, 420, 'PANEL_HEIGHT must match the Studio tall panel');
   assert.equal(geom.TOP_GAP, 8, 'TOP_GAP must be 8');
   assert.equal(geom.SHADOW_MARGIN, 50, 'SHADOW_MARGIN must be 50');
   assert.equal(geom.WINDOW_WIDTH, 820, 'WINDOW_WIDTH must be 720 + 50*2 = 820');
-  assert.equal(geom.WINDOW_HEIGHT, 418, 'WINDOW_HEIGHT must be 8 + 360 + 50 = 418');
+  assert.equal(geom.WINDOW_HEIGHT, 478, 'WINDOW_HEIGHT must be 8 + 420 + 50 = 478');
 });
 
 runTest('4.2 Resting box-shadow clearance: SHADOW_MARGIN (50px) strictly exceeds shadow reach (40px)', () => {

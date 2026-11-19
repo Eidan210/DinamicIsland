@@ -209,6 +209,7 @@ describe('index.html y key-cue.js', () => {
     const { DEFAULT_SETTINGS } = require('../main/config');
     const casa = read('renderer/casa-clawd.html');
     for (const key of ['keyboardCaps', 'keyboardShortcuts', 'keyboardShift']) assert.ok(casa.includes(`data-key="${key}"`), key);
-    for (const key of ['keyboardCaps', 'keyboardShortcuts', 'keyboardShift']) assert.equal(DEFAULT_SETTINGS[key], true, key);
+    for (const key of ['keyboardCaps', 'keyboardShortcuts']) assert.equal(DEFAULT_SETTINGS[key], true, key);
+    assert.equal(DEFAULT_SETTINGS.keyboardShift, false);
   });
 });

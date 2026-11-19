@@ -1,0 +1,4 @@
+AirPods Pro (2nd generation) — official Apple product image, MQD83_AV1.
+Source: https://store.storeimages.cdn-apple.com/8756/as-images.apple.com/is/MQD83_AV1?wid=1000&hei=1000&fmt=png-alpha
+Downloaded 2026-11-08. Copyright Apple Inc.
+The PNG is unmodified. Its transparent margins are framed by the SVG viewBox in renderer/index.html.

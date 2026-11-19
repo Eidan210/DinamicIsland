@@ -17,7 +17,7 @@ const ROOT = path.join(__dirname, '..');
 describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => {
 
   // ===========================================================================
-  // SUITE 1: State Machine Recovery & errorTimer Lifecycle (3000ms)
+  // SUITE 1: State Machine Recovery & errorTimer Lifecycle (12000ms)
   // ===========================================================================
   describe('Suite 1: errorTimer Lifecycle & Single/Multiple Error Auto-Recovery', () => {
     let voice;
@@ -76,7 +76,7 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
       }
     });
 
-    it('recovers from error to idle at exactly 3000ms (not at 2999ms)', (t) => {
+    it('recovers from error to idle at exactly 12000ms (not at 11999ms)', (t) => {
       t.mock.timers.enable();
 
       assert.strictEqual(voice.getVoiceStatus().state, 'idle');
@@ -91,19 +91,21 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
         (e) => e.channel === 'voice:status' && e.data.state === 'error'
       );
       assert.ok(errEvts.length >= 1, 'Must emit voice:status error');
+      assert.strictEqual(voice.getVoiceStatus().error, 'model_missing', 'El renderer puede recuperar la acción Configurar al reconectarse');
 
-      // Advance timers by 2999ms
-      t.mock.timers.tick(2999);
-      assert.strictEqual(voice.getVoiceStatus().state, 'error', 'Must still be in error state at 2999ms');
+      // Advance timers by 11999ms
+      t.mock.timers.tick(11999);
+      assert.strictEqual(voice.getVoiceStatus().state, 'error', 'Must still be in error state at 11999ms');
 
-      // Advance 1ms more (reaching 3000ms)
+      // Advance 1ms more (reaching 12000ms)
       t.mock.timers.tick(1);
-      assert.strictEqual(voice.getVoiceStatus().state, 'idle', 'Must recover to idle state at 3000ms');
+      assert.strictEqual(voice.getVoiceStatus().state, 'idle', 'Must recover to idle state at 12000ms');
 
       // Verify that voice:status idle was emitted
       const lastStatus = emittedRendererEvents[emittedRendererEvents.length - 1];
       assert.strictEqual(lastStatus.channel, 'voice:status');
       assert.strictEqual(lastStatus.data.state, 'idle');
+      assert.strictEqual(voice.getVoiceStatus().error, null);
     });
 
     it('handles 100 rapid error events without leaking timers, resetting countdown each time', (t) => {
@@ -123,17 +125,18 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
           t.mock.timers.tick(10); // 10ms between events
         }
         assert.strictEqual(voice.getVoiceStatus().state, 'error');
+        assert.strictEqual(voice.getVoiceStatus().message, `Attempt ${i}`);
       }
 
       // The 100th error occurred at the current tick.
-      // 3000ms timer from the 100th error should fire at +3000ms.
-      // At +2999ms after the 100th error, state must still be error:
-      t.mock.timers.tick(2999);
-      assert.strictEqual(voice.getVoiceStatus().state, 'error', 'Must still be in error 2999ms after last error');
+      // 12000ms timer from the 100th error should fire at +12000ms.
+      // At +11999ms after the 100th error, state must still be error:
+      t.mock.timers.tick(11999);
+      assert.strictEqual(voice.getVoiceStatus().state, 'error', 'Must still be in error 11999ms after last error');
 
-      // Tick 1ms more: exactly 3000ms after the 100th error
+      // Tick 1ms more: exactly 12000ms after the 100th error
       t.mock.timers.tick(1);
-      assert.strictEqual(voice.getVoiceStatus().state, 'idle', 'Must transition to idle exactly 3000ms after last error');
+      assert.strictEqual(voice.getVoiceStatus().state, 'idle', 'Must transition to idle exactly 12000ms after last error');
 
       // Tick an extra 5000ms to guarantee no duplicate/stray timers fire
       const eventsCountAtIdle = emittedRendererEvents.length;
@@ -160,8 +163,8 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
 
       const eventsCountAfterCancel = emittedRendererEvents.length;
 
-      // Advance beyond the original 3000ms mark (advance 2000ms more -> total 3500ms)
-      t.mock.timers.tick(2000);
+      // Advance beyond the original 12000ms mark (advance 11000ms more -> total 12500ms)
+      t.mock.timers.tick(11000);
       assert.strictEqual(voice.getVoiceStatus().state, 'idle');
       // No duplicate status events fired from an uncancelled timer
       assert.strictEqual(emittedRendererEvents.length, eventsCountAfterCancel);
@@ -256,13 +259,13 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
         }
       }
 
-      // After 50 toggles, advance 2999ms after the 50th toggle
-      t.mock.timers.tick(2999);
-      assert.strictEqual(voice.getVoiceStatus().state, 'error', 'Must still be in error at 2999ms after last toggle');
+      // After 50 toggles, advance 11999ms after the 50th toggle
+      t.mock.timers.tick(11999);
+      assert.strictEqual(voice.getVoiceStatus().state, 'error', 'Must still be in error at 11999ms after last toggle');
 
-      // Tick 1ms (exactly 3000ms after last toggle)
+      // Tick 1ms (exactly 12000ms after last toggle)
       t.mock.timers.tick(1);
-      assert.strictEqual(voice.getVoiceStatus().state, 'idle', 'Auto-recovery must restore state to idle at 3000ms');
+      assert.strictEqual(voice.getVoiceStatus().state, 'idle', 'Auto-recovery must restore state to idle at 12000ms');
     });
 
     it('startVoice() immediately recovers from error to recording when model is provided', (t) => {
@@ -286,8 +289,8 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
       assert.strictEqual(voice.getVoiceStatus().state, 'recording');
       assert.ok(helperCommands.some((c) => c.startsWith('voice start')));
 
-      // 5. Advance 2500ms (crossing the original 3000ms threshold from the initial error)
-      t.mock.timers.tick(2500);
+      // 5. Advance 11500ms (crossing the original 12000ms threshold from the initial error)
+      t.mock.timers.tick(11500);
 
       // State MUST remain 'recording' and NOT be pulled back to 'idle' by stale errorTimer!
       assert.strictEqual(
@@ -535,10 +538,10 @@ describe('Milestone 2 Adversarial Timer & State Machine Challenge Suite', () => 
       voice.toggleVoice();
       assert.strictEqual(voice.getVoiceStatus().state, 'recording');
 
-      // An empty transcript shows no card
+      // Empty speech leaves a useful, retryable error instead of disappearing.
       voice.stopVoice();
       registeredHelperHandler({ type: 'voice', event: 'transcript', text: '   ' });
-      assert.strictEqual(voice.getVoiceStatus().state, 'idle');
+      assert.strictEqual(voice.getVoiceStatus().state, 'error');
     });
   });
 });

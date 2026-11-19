@@ -37,6 +37,7 @@ function tryRegister(accelerator, action) {
 function registerShortcuts() {
   globalShortcut.unregisterAll();
   const failed = [];
+  if (!tryRegister('Control+Alt+Escape', () => require('./computer-control').stopComputer())) failed.push('Control+Alt+Escape');
 
   if (!tryRegister(state.settings.shortcut, notchWindow.toggleExpanded)) failed.push(state.settings.shortcut);
 
@@ -62,8 +63,18 @@ function registerShortcuts() {
     }
   }
 
+  // Hito 2: Atajo global de Smart OCR (Control+Alt+O por defecto)
+  if (state.settings.ocrShortcut) {
+    const ocr = require('./ocr');
+    if (!tryRegister(state.settings.ocrShortcut, () => ocr.startOcrCapture())) {
+      failed.push(state.settings.ocrShortcut);
+    }
+  }
+
+  const hiddenPages = new Set(Array.isArray(state.settings.hiddenPages) ? state.settings.hiddenPages : []);
   for (const page of PAGES) {
-    const accelerator = state.settings.pageShortcuts[page];
+    if (hiddenPages.has(page)) continue;
+    const accelerator = state.settings.pageShortcuts && state.settings.pageShortcuts[page];
     if (!accelerator) continue; // "" = esta página no tiene atajo
     if (!tryRegister(accelerator, () => notchWindow.togglePage(page))) failed.push(accelerator);
   }

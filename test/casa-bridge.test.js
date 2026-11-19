@@ -52,8 +52,13 @@ describe('bridge: remitentes permitidos', () => {
     assert.equal(registered.avisoRecibido, true);
   });
 
-  it('solo los 7 canales que la Casa necesita llevan casa:true en ipc.js', () => {
+  it('la Casa puede abrir la bandeja y las operaciones de archivos son exclusivas de la isla', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'main', 'ipc.js'), 'utf8');
-    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 7);
+    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 9);
+    assert.match(src, /onRendererMessage\('casa:open-tray',[^\n]+\{ casa: true \}/);
+    const trayHandlers = src.slice(src.indexOf("onRendererRequest('tray:get'"), src.indexOf('// Centro de avisos'));
+    assert.doesNotMatch(trayHandlers, /casa: true/);
+    assert.match(src, /onRendererRequest\('voice:status',[^\n]+\{ casa: true \}/);
+    assert.doesNotMatch(src, /onRenderer(?:Request|Message)\('voice:(?:start|stop|cancel)',[^\n]+casa: true/);
   });
 });

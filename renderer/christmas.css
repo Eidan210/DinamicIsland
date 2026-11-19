@@ -1,0 +1,74 @@
+/* Navidad: pino, latón y luz cálida. Decoración estática dentro de cada superficie. */
+.festive-lights, .christmas-sprig, .christmas-welcome-wreath { display: none; pointer-events: none; }
+:root[data-christmas="true"] .festive-lights { display: block; }
+.festive-lights {
+  --festive-cord: #899b72;
+  --festive-gold: #edcf96;
+  --festive-red: #cc9280;
+  --festive-green: #a3b58d;
+  position: absolute; overflow: hidden; z-index: 1;
+}
+.festive-strand { position: absolute; top: 0; height: 14px; background: url('../assets/seasonal/fairy-wire.svg') center / 100% 100% no-repeat; }
+.festive-strand i {
+  --bulb: var(--festive-gold);
+  position: absolute; left: 12%; top: 5px; display: block; width: 3px; height: 4px;
+  border-radius: 1px 1px 50% 50%; translate: -50% 0;
+  background: radial-gradient(circle at 36% 30%, #fff4d6 0 15%, var(--bulb) 55%);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--bulb) 46%, transparent);
+}
+.festive-strand i::before { content: ""; position: absolute; top: -1.5px; left: 25%; width: 50%; height: 1.5px; border-radius: .5px .5px 0 0; background: #a58e63; }
+.festive-strand i:nth-child(2) { --bulb: var(--festive-red); left: 37%; top: 9px; }
+.festive-strand i:nth-child(3) { left: 63%; top: 9px; }
+.festive-strand i:nth-child(4) { --bulb: var(--festive-green); left: 88%; }
+.festive-greenery { position: absolute; top: 1px; left: 8px; width: 32px; height: 13px; object-fit: contain; opacity: .94; }
+.festive-greenery-end { left: auto; right: 8px; scale: -1 1; }
+.festive-star { position: absolute; left: calc(50% - 4px); top: 1px; width: 8px; height: 11px; fill: var(--festive-gold); opacity: .84; }
+.festive-star line { stroke: var(--festive-cord); stroke-width: .7; }
+.festive-star path { fill: var(--festive-gold); stroke: none; }
+.festive-island { inset: 0; border-radius: inherit; opacity: .76; }
+.festive-island .festive-strand { left: 44px; width: 28%; max-width: 190px; }
+.festive-island .festive-strand:last-child { left: auto; right: 44px; }
+
+/* En la isla cerrada se reserva el espacio para mascota, hora y actividades. */
+.island:not([data-shape="expanded"]) .festive-island :is(.festive-greenery, .festive-star) { display: none; }
+.island:not([data-shape="expanded"]) .festive-island .festive-strand { left: 10px; width: 20px; height: 3px; top: 1px; }
+.island:not([data-shape="expanded"]) .festive-island .festive-strand:last-child { left: auto; right: 10px; }
+.island:not([data-shape="expanded"]) .festive-strand i { width: 2px; height: 2.5px; top: 1px; box-shadow: 0 0 3px color-mix(in srgb, var(--bulb) 35%, transparent); }
+.island:not([data-shape="expanded"]) .festive-strand i:nth-child(2) { top: 2.5px; }
+.island:not([data-shape="expanded"]) .festive-strand i:nth-child(3) { left: 88%; }
+.island:not([data-shape="expanded"]) .festive-strand i:last-child { display: none; }
+.island:is([data-shape="bar"], [data-shape="volume"]) .festive-island { display: none; }
+:root[data-theme="light"] .festive-lights { --festive-cord: #6c8264; --festive-gold: #bc9850; --festive-red: #b47569; --festive-green: #78936d; }
+:root[data-theme="light"] .festive-island { opacity: .78; }
+:root[data-theme="light"] .festive-strand i { background: var(--bulb); box-shadow: 0 0 3px color-mix(in srgb, var(--bulb) 18%, transparent); }
+
+/* Casa: coronas de pino y lazos de lino rojo. */
+.festive-house { top: 3px; left: 248px; right: 22px; height: 23px; opacity: .87; z-index: 6; }
+.festive-house .festive-strand { left: 48px; width: calc(50% - 62px); height: 16px; }
+.festive-house .festive-strand:last-child { left: auto; right: 48px; }
+.festive-house .festive-strand i { top: 6px; width: 4px; height: 5px; box-shadow: 0 0 7px color-mix(in srgb, var(--bulb) 42%, transparent); }
+.festive-house .festive-strand i:nth-child(2), .festive-house .festive-strand i:nth-child(3) { top: 11px; }
+.festive-house .festive-greenery { left: 0; top: 0; width: 54px; height: 20px; }
+.festive-house .festive-greenery-end { left: auto; right: 0; }
+:root[data-christmas="true"] .casa-brand { position: relative; }
+:root[data-christmas="true"] .christmas-sprig { display: block; position: absolute; left: 6px; top: 14px; width: 60px; height: 60px; opacity: .95; }
+.christmas-sprig img { display: block; width: 100%; height: 100%; }
+:root[data-christmas="true"] .casa-clawd-icon { position: relative; z-index: 1; }
+:root[data-christmas="true"] .casa-welcome { border-color: #b6a27452; background: radial-gradient(ellipse at 85% 50%, #d7bc7712, transparent 64%), linear-gradient(120deg, #365d4318, transparent 60%), var(--bg-card); }
+:root[data-christmas="true"] .welcome-copy .card-eyebrow { color: #dabd81; }
+:root[data-christmas="true"] .welcome-copy .card-eyebrow::after { content: " · FELICES FIESTAS"; color: #98b293; }
+:root[data-christmas="true"] .welcome-orbit { opacity: 0; }
+:root[data-christmas="true"] .christmas-welcome-wreath { display: block; position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; translate: -50% -55%; opacity: .84; }
+:root[data-christmas="true"] .welcome-clawd { z-index: 1; }
+:root[data-theme="light"][data-christmas="true"] .welcome-copy .card-eyebrow { color: #9a7836; }
+:root[data-theme="light"][data-christmas="true"] .welcome-copy .card-eyebrow::after { color: #65825e; }
+:root[data-theme="light"][data-christmas="true"] .casa-welcome { border-color: #b9a27454; background: radial-gradient(ellipse at 85% 50%, #dac48813, transparent 64%), linear-gradient(120deg, #76936c09, transparent 60%), var(--bg-card); }
+
+/* La misma luz en la vista previa del ajuste. */
+.festive-preview { inset: 0; border-radius: inherit; opacity: .8; }
+.festive-preview .festive-strand { left: 10px; top: 0; width: 25px; height: 6px; }
+.festive-preview .festive-strand:last-child { left: auto; right: 10px; }
+.festive-preview .festive-strand i { top: 3px; width: 2px; height: 3px; }
+.festive-preview .festive-strand i:nth-child(2) { left: 50%; top: 5px; }
+.festive-preview .festive-strand i:nth-child(3) { left: 88%; }
+@media (max-width: 700px) { .festive-house { left: 218px; } }

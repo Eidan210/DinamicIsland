@@ -58,6 +58,7 @@ function renderBattery() {
   // Barra superior del panel. Llena y enchufada no hay nada que contar (y así
   // tampoco sale en un PC de sobremesa, que no tiene batería).
   batteryEl.hidden = charging && percent >= 100;
+  if (state.battery.available === false) { batteryEl.hidden = true; statusBattery.classList.remove('is-on'); return; }
   batteryEl.dataset.state = batteryState;
   batteryEl.style.setProperty('--level', String(level));
   batteryEl.title = `Batería: ${percent} %${charging ? ' (cargando)' : ''}`;
@@ -75,6 +76,7 @@ function renderBattery() {
 }
 
 function checkWarnings() {
+  if (state.battery.available === false) return;
   const { level, charging } = state.battery;
   if (charging) {
     // Enchufado: la próxima vez que baje, volveremos a avisar.
@@ -118,7 +120,8 @@ function onBatteryChange() {
   }
   previousCharging = battery.charging;
   state.battery = {
-    level: battery.level,
+    available: Number.isFinite(battery.level),
+    level: Number.isFinite(battery.level) ? Math.max(0, Math.min(1, battery.level)) : 1,
     charging: battery.charging,
     // Segundos para llenarse o para vaciarse (Infinity si Windows aún no lo sabe)
     chargingTime: battery.chargingTime,

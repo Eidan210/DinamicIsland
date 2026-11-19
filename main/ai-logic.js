@@ -445,13 +445,12 @@ function buildResponse(kind, payload, decision, data = {}) {
   if (kind === 'question') {
     const answers = cleanAnswers(payload, data.answers);
     if (decision !== 'answer' || !answers) return null;
-    const formatted = Object.entries(answers)
-      .map(([q, a]) => `Pregunta: ${q}\nRespuesta elegida: ${a}`)
-      .join('\n\n');
+    // AskUserQuestion debe ejecutarse con las respuestas ya rellenadas.
+    // Denegarlo para inyectar texto convierte una respuesta válida en un error
+    // PreToolUse y puede hacer que Claude repita la pregunta indefinidamente.
+    // Esto solo responde a la pregunta: los permisos de Bash siguen su flujo.
     return preToolUse({
-      permissionDecision: 'deny',
-      permissionDecisionReason: `El usuario ya respondió a tu pregunta desde Notch:\n\n${formatted}`,
-      additionalContext: `Respuestas del usuario seleccionadas en Notch:\n${formatted}`,
+      permissionDecision: 'allow',
       updatedInput: { ...payload.tool_input, answers },
     });
   }

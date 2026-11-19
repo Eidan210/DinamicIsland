@@ -26,14 +26,14 @@ const COPIED_MS = 1100; // lo que dura el "Copiado" sobre la tarjeta
 const CONFIRM_MS = 3000; // "¿Borrar?" espera la confirmación este tiempo
 const HINT_MS = 2600;
 const KIND_ICONS = { link: 'i-w-links', email: 'i-k-mail', path: 'i-folder', code: 'i-k-code', text: 'i-k-text' };
-const KIND_NAMES = { link: 'Link', email: 'Correo', color: 'Color', path: 'Ruta', code: 'Código', text: 'Texto' };
+const KIND_NAMES = { link: 'Enlace', email: 'Correo', color: 'Color', path: 'Ruta', code: 'Código', text: 'Texto' };
 
 // Lo que se ve cuando no hay tarjetas (o en la cabecera, si las hay), según el estado
 const STATUS_TEXT = {
   paused: { chip: 'En pausa', title: 'En pausa', text: 'No se guarda lo que copias. Pulsa ▶ para seguir.' },
-  off: { chip: 'Apagado', title: 'Historial apagado', text: 'Actívalo con "clipboard": true en config/settings.json.' },
-  'old-helper': { chip: 'Recompila el helper', title: 'Hay que recompilar el helper', text: 'Cierra Notch, ejecuta npm run build:helper y vuelve a abrirlo.' },
-  'no-helper': { chip: 'Sin helper', title: 'Falta el helper de Windows', text: 'Compílalo con npm run build:helper (necesita el .NET 8 SDK).' },
+  off: { chip: 'Apagado', title: 'Historial desactivado', text: 'El historial está desactivado en los ajustes de Notch.' },
+  'old-helper': { chip: 'Actualizar', title: 'El historial necesita una actualización', text: 'Actualiza el servicio de Notch y vuelve a abrir la aplicación.' },
+  'no-helper': { chip: 'Sin conexión', title: 'El historial no está disponible', text: 'Comprueba la instalación del servicio de Notch para Windows.' },
   error: { chip: 'Error', title: 'No se pudo vigilar el portapapeles', text: '' },
 };
 
@@ -45,6 +45,11 @@ const stateChip = $('clip-state');
 const searchInput = $('clip-search');
 const pauseButton = $('clip-pause');
 const clearButton = $('clip-clear');
+const detail = $('clip-detail');
+let filter = 'all';
+let detailId = '';
+let detailGeneration = 0;
+let detailCopiedTimer = null;
 
 let clips = { status: 'starting', message: '', paused: false, items: [] };
 let query = '';
@@ -86,6 +91,10 @@ export function setClips(next) {
     testLight('copy');
   }
   dirty = true;
+  if (detailId) {
+    const item = clips.items.find(item => item.id === detailId);
+    if (!item) closeDetail(); else updateDetailMeta(item);
+  }
   if (isSegmentVisible('clips')) render({ flip: true, scrollToStart: clips.items[0]?.id !== previousTop });
   changeListeners.forEach((listener) => listener());
 }
@@ -93,7 +102,8 @@ export function setClips(next) {
 /** Lo que se ve con el filtro de "Buscar": los fijados primero. */
 function visibleItems() {
   const needle = normalize(query.trim());
-  const matches = needle ? clips.items.filter((item) => normalize(`${item.preview} ${item.source}`).includes(needle)) : clips.items;
+  const typed = clips.items.filter(item => filter === 'all' || (filter === 'pinned' ? item.pinned : filter === 'other' ? ['email', 'color', 'path'].includes(item.kind) : item.kind === filter));
+  const matches = needle ? typed.filter((item) => normalize(`${item.preview} ${item.source}`).includes(needle)) : typed;
   return [...matches.filter((item) => item.pinned), ...matches.filter((item) => !item.pinned)];
 }
 
@@ -138,7 +148,7 @@ function render({ flip = false, scrollToStart = false } = {}) {
   const moved = focusId && cards.get(focusId);
   focusId = null;
   if (moved) reveal(moved);
-  else if (scrollToStart && listEl.scrollLeft > 0) listEl.scrollTo({ left: 0, behavior: 'smooth' });
+  else if (scrollToStart && listEl.scrollTop > 0) listEl.scrollTo({ top: 0, behavior: 'smooth' });
   renderStatus(items.length);
   updateEdges();
 }
@@ -149,14 +159,15 @@ function render({ flip = false, scrollToStart = false } = {}) {
  */
 function reveal(card) {
   const margin = 8;
-  const start = card.offsetLeft - margin;
-  const end = card.offsetLeft + card.offsetWidth + margin;
-  if (start < listEl.scrollLeft) listEl.scrollTo({ left: Math.max(0, start), behavior: 'smooth' });
-  else if (end > listEl.scrollLeft + listEl.clientWidth) listEl.scrollTo({ left: end - listEl.clientWidth, behavior: 'smooth' });
+  const start = card.offsetTop - margin;
+  const end = card.offsetTop + card.offsetHeight + margin;
+  if (start < listEl.scrollTop) listEl.scrollTo({ top: Math.max(0, start), behavior: 'smooth' });
+  else if (end > listEl.scrollTop + listEl.clientHeight) listEl.scrollTo({ top: end - listEl.clientHeight, behavior: 'smooth' });
 }
 
 /** Lo de alrededor: el estado (pausa, sin helper...), "Buscar", vacío. */
 function renderStatus(visibleCount) {
+  if ($('clip-results')) setText($('clip-results'), plural(visibleCount, 'elemento', 'elementos'));
   const info = STATUS_TEXT[clips.status] || null;
   const total = clips.items.length;
   pauseButton.setAttribute('aria-pressed', String(clips.paused));
@@ -178,13 +189,13 @@ function renderStatus(visibleCount) {
   emptyEl.dataset.status = info ? clips.status : '';
   if (total > 0) {
     setText(emptyTitle, 'Nada coincide');
-    setText(emptyText, `No hay nada copiado con "${query.trim()}".`);
+    setText(emptyText, query.trim() ? `No hay nada copiado con "${query.trim()}".` : 'Prueba otro filtro o copia un texto para empezar.');
   } else if (info) {
     setText(emptyTitle, info.title);
     setText(emptyText, clips.status === 'error' ? clips.message || 'Windows no dejó escuchar el portapapeles.' : info.text);
   } else {
     setText(emptyTitle, 'Aún no has copiado nada');
-    setText(emptyText, 'Copia un texto (Ctrl+C) y aparecerá aquí. Solo texto, solo en memoria y nunca contraseñas.');
+    setText(emptyText, 'Copia un texto con Ctrl+C. Lo tendrás a mano durante esta sesión.');
   }
 }
 
@@ -211,7 +222,7 @@ function createCard(id) {
 
   // La chincheta, a la derecha del todo: en los fijados se ve siempre
   const actions = el('span', 'clip-actions');
-  actions.append(iconButton('clip-remove', 'i-close', 'Quitar'), iconButton('clip-pin', 'i-pin', 'Fijar'));
+  actions.append(iconButton('clip-preview', 'i-resize', 'Ver texto completo'), iconButton('clip-remove', 'i-close', 'Quitar'), iconButton('clip-pin', 'i-pin', 'Fijar'));
 
   const copied = el('span', 'clip-copied');
   copied.append(svgIcon('i-check-mark'), document.createTextNode('Copiado'));
@@ -298,7 +309,7 @@ function previewText(item, kind) {
 
 /** La línea de abajo: el dominio, cuántas líneas o cuántos caracteres. */
 function footText(item, kind) {
-  if (kind === 'link') return item.host || 'Link';
+  if (kind === 'link') return item.host || 'Enlace';
   if (kind === 'email') return 'Correo';
   if (kind === 'color') return 'Color';
   if (kind === 'path') return 'Ruta';
@@ -354,7 +365,7 @@ function iconButton(className, symbol, label) {
 
 function measure() {
   const positions = new Map();
-  for (const [id, card] of cards) if (card.isConnected) positions.set(id, card.getBoundingClientRect().left);
+  for (const [id, card] of cards) if (card.isConnected) {const rect=card.getBoundingClientRect();positions.set(id, {x:rect.left,y:rect.top});}
   return positions;
 }
 
@@ -362,9 +373,10 @@ function playFlip(before) {
   for (const [id, card] of cards) {
     const old = before.get(id);
     if (old === undefined) continue;
-    const dx = old - card.getBoundingClientRect().left;
-    if (Math.abs(dx) < 1) continue;
-    const animation = animate(card, [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], {
+    const rect = card.getBoundingClientRect();
+    const dx = old.x - rect.left, dy = old.y - rect.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    const animation = animate(card, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
       duration: 520,
       easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
     });
@@ -382,8 +394,9 @@ function playFlip(before) {
 
 async function copyCard(card) {
   focusId = card.dataset.id;
-  const ok = await window.notch.clipboard.copy(card.dataset.id);
-  if (!ok) return;
+  let ok = false;
+  try {ok = await window.notch.clipboard.copy(card.dataset.id);} catch {}
+  if (!ok) {showHint('No se pudo copiar. Vuelve a intentarlo.');return}
   card.classList.remove('is-copied');
   void card.offsetWidth; // para que la animación empiece otra vez si pulsas dos veces
   card.classList.add('is-copied');
@@ -392,11 +405,46 @@ async function copyCard(card) {
   card.copiedTimer = setTimeout(() => card.classList.remove('is-copied'), COPIED_MS);
 }
 
+function updateDetailMeta(item) {
+  detail.dataset.kind = item.kind;
+  setText($('clip-detail-title'), KIND_NAMES[item.kind] || 'Texto');
+  setText($('clip-detail-meta'), item.source || 'Portapapeles');
+  setText($('clip-detail-length'), `${Number(item.length || 0).toLocaleString('es-ES')} caracteres`);
+  setText($('clip-detail-pin'), item.pinned ? 'Soltar' : 'Fijar');
+  $('clip-detail-pin').setAttribute('aria-pressed', String(item.pinned));
+}
+
+async function openDetail(id) {
+  const item = clips.items.find(item => item.id === id);
+  if (!item) return;
+  const generation = ++detailGeneration;
+  detailId = id; detail.hidden = false; updateDetailMeta(item);
+  clearTimeout(detailCopiedTimer);
+  $('clip-pane-clips').inert = true;
+  $('clip-detail-text').textContent = 'Cargando texto…'; $('clip-detail-copy').disabled = true;
+  setText($('clip-detail-copy'), 'Copiar texto');
+  try {
+    const result = await window.notch.clipboard.read(id);
+    if (generation !== detailGeneration || detail.hidden) return;
+    $('clip-detail-text').textContent = result?.text ?? 'Este elemento ya no está disponible.';
+    $('clip-detail-copy').disabled = !result;
+    if (isSegmentVisible('clips')) $('clip-detail-text').focus();
+  } catch {if (generation === detailGeneration) $('clip-detail-text').textContent='No se pudo abrir. Cierra la vista previa e inténtalo otra vez.';}
+}
+
+function closeDetail() {
+  detailGeneration++;
+  const previousId = detailId; detailId = ''; detail.hidden = true;
+  $('clip-pane-clips').inert = false;
+  clearTimeout(detailCopiedTimer);
+  if (isSegmentVisible('clips')) cards.get(previousId)?.focus({preventScroll:true});
+}
+
 async function togglePin(card) {
   const pinned = card.dataset.pinned !== 'true';
   focusId = card.dataset.id;
-  const result = await window.notch.clipboard.pin(card.dataset.id, pinned);
-  if (result?.error === 'too-many') showHint('Como mucho 10 fijados');
+  try {const result = await window.notch.clipboard.pin(card.dataset.id, pinned);if (result?.error === 'too-many') showHint('Como mucho 10 fijados');}
+  catch {showHint('No se pudo fijar el texto');}
 }
 
 function removeCard(card) {
@@ -458,6 +506,7 @@ export function initClipboard() {
     const card = event.target.closest('.clip');
     if (!card || card.classList.contains('is-leaving')) return;
     if (event.target.closest('.clip-pin')) togglePin(card);
+    else if (event.target.closest('.clip-preview')) openDetail(card.dataset.id);
     else if (event.target.closest('.clip-remove')) removeCard(card);
     else copyCard(card);
   });
@@ -468,20 +517,33 @@ export function initClipboard() {
       event.preventDefault();
       copyCard(card);
     } else if (event.key === 'Delete') {
+      event.preventDefault();
       removeCard(card);
+    } else if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+      event.preventDefault();event.stopPropagation();
+      const list = [...listEl.querySelectorAll('.clip')], index = list.indexOf(card);
+      const delta = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-2,ArrowDown:2}[event.key];
+      const next = list[Math.max(0,Math.min(list.length-1,index+delta))];
+      next?.focus({preventScroll:true});if(next)reveal(next);
     }
   });
-
-  // La rueda del ratón desplaza la fila hacia los lados
-  listEl.addEventListener(
-    'wheel',
-    (event) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      listEl.scrollLeft += event.deltaY;
-      event.preventDefault();
-    },
-    { passive: false }
-  );
+  document.querySelectorAll('[data-clip-filter]').forEach(button=>button.addEventListener('click',()=>{
+    filter=button.dataset.clipFilter;
+    document.querySelectorAll('[data-clip-filter]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));
+    render();listEl.scrollTop=0;
+  }));
+  $('clip-detail-close')?.addEventListener('click',closeDetail);
+  $('clip-detail-pin')?.addEventListener('click',async()=>{
+    const item=clips.items.find(item=>item.id===detailId);if(!item)return;
+    try{const result=await window.notch.clipboard.pin(detailId,!item.pinned);if(result?.error==='too-many')showHint('Como mucho 10 fijados')}catch{showHint('No se pudo fijar el texto')}
+  });
+  $('clip-detail-copy')?.addEventListener('click',async()=>{
+    const id=detailId;
+    try{if(await window.notch.clipboard.copy(id)){if(id!==detailId)return;setText($('clip-detail-copy'),'Copiado');clearTimeout(detailCopiedTimer);detailCopiedTimer=setTimeout(()=>setText($('clip-detail-copy'),'Copiar texto'),COPIED_MS)}}catch{showHint('No se pudo copiar el texto')}
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&isSegmentVisible('clips')&&!detail.hidden){event.preventDefault();event.stopPropagation();closeDetail()}
+  },true);
 
   searchInput.addEventListener('input', () => {
     query = searchInput.value;
@@ -499,7 +561,7 @@ export function initClipboard() {
 
   // Empieza a escribir en la página y va directo a "Buscar"
   document.addEventListener('keydown', (event) => {
-    if (!isSegmentVisible('clips') || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!isSegmentVisible('clips') || !detail.hidden || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key.length !== 1 || event.key === ' ') return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return;
@@ -518,6 +580,7 @@ export function initClipboard() {
     if (tab === 'clipboard') onShow();
   });
   onSegmentChange((name) => {
+    if(name!=='clips' && !detail.hidden)closeDetail();
     if (name === 'clips') render();
   });
   window.notch.clipboard.onChange(setClips);

@@ -9,7 +9,9 @@
 'use strict';
 
 const { shell } = require('electron');
-const { readConfigJson } = require('./config');
+const { createHash } = require('node:crypto');
+const { readConfigJson, updateLinksConfig } = require('./config');
+const { sendToRenderer } = require('./bridge');
 const { findLogos } = require('./link-logos');
 
 // Por seguridad, los links solo pueden ser páginas web o correos.
@@ -91,6 +93,7 @@ function normalizeLink(entry, index) {
     : Array.from(name)[0].toUpperCase();
 
   return {
+    id: createHash('sha256').update(JSON.stringify([name, url?.href || localPath, color, initial, entry.icon])).digest('hex').slice(0, 20),
     name,
     url: url ? url.href : null,
     path: localPath,
@@ -123,7 +126,61 @@ function readIconField(entry, name, hasCustomInitial) {
 
 /** Lo que ve la página: todo menos la url (para abrir un link, pide su número). */
 function getLinksForRenderer() {
-  return links.map(({ name, color, initial, textColor, host, logo }) => ({ name, color, initial, textColor, host, logo }));
+  return links.map(({ id, name, color, initial, textColor, host, logo }) => ({ id, name, color, initial, textColor, host, logo }));
+}
+
+function getLinkDetails(id) {
+  const link = links.find(item => item.id === id);
+  return link ? { id: link.id, name: link.name, url: link.path || link.url, local: Boolean(link.path), color: link.hasColor ? link.color : '' } : null;
+}
+
+function saveLink(id, value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: 'invalid' };
+  const name = typeof value.name === 'string' ? value.name.trim() : '';
+  if (!name || name.length > 80) return { ok: false, error: 'invalid-name' };
+  if (typeof value.url !== 'string' || value.url.length > 2048) return { ok: false, error: 'invalid-url' };
+  if (value.color && !isHexColor(value.color)) return { ok: false, error: 'invalid-color' };
+  const result = updateLinksConfig(data => {
+    const normalized = data.map(normalizeLink);
+    const index = id ? normalized.findIndex(item => item?.id === id) : -1;
+    if (id && index < 0) return { error: 'not-found' };
+    if (!id && normalized.filter(Boolean).length >= 64) return { error: 'full' };
+    const previous = index >= 0 ? normalized[index] : null;
+    const local = previous?.path && value.url.trim() === previous.path;
+    let url = value.url.trim();
+    if (!local) {
+      if (!/^[a-z][a-z\d+.-]*:/i.test(url)) url = `https://${url}`;
+      try {
+        const parsed = new URL(url);
+        if (!ALLOWED_LINK_PROTOCOLS.includes(parsed.protocol) || parsed.username || parsed.password || (parsed.protocol !== 'mailto:' && !parsed.hostname) || (parsed.protocol === 'mailto:' && !parsed.pathname.includes('@'))) return { error: 'invalid-url' };
+        url = parsed.href;
+      } catch { return { error: 'invalid-url' }; }
+      if (normalized.some((item, at) => at !== index && item?.url === url)) return { error: 'duplicate' };
+    }
+    const entry = { ...(index >= 0 ? data[index] : {}), name };
+    if (!local) { entry.url = url; delete entry.path; }
+    if (value.color) entry.color = expandHex(value.color); else delete entry.color;
+    const next = [...data];
+    if (index >= 0) next[index] = entry; else next.push(entry);
+    return next;
+  });
+  if (!result.ok) return result;
+  loadLinks();
+  const list = getLinksForRenderer();
+  sendToRenderer('links:changed', list);
+  return { ok: true, links: list };
+}
+
+function removeLink(id) {
+  const result = updateLinksConfig(data => {
+    const index = data.findIndex((item, at) => normalizeLink(item, at)?.id === id);
+    return index < 0 ? { error: 'not-found' } : data.filter((_, at) => at !== index);
+  });
+  if (!result.ok) return result;
+  loadLinks();
+  const list = getLinksForRenderer();
+  sendToRenderer('links:changed', list);
+  return { ok: true, links: list };
 }
 
 function openLink(index) {
@@ -168,4 +225,4 @@ function isLightColor(hex) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62;
 }
 
-module.exports = { loadLinks, getLinksForRenderer, openLink };
+module.exports = { loadLinks, getLinksForRenderer, openLink, getLinkDetails, saveLink, removeLink };

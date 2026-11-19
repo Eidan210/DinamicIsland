@@ -16,6 +16,16 @@ import { popEyes } from './eyes.js';
 const stage = $('stage');
 const island = $('island');
 const panelListeners = [];
+let closePopover = null;
+
+export function claimPanelPopover(close) {
+  if (closePopover !== close) closePopover?.();
+  closePopover = close;
+}
+
+export function releasePanelPopover(close) {
+  if (closePopover === close) closePopover = null;
+}
 
 /** Avisa a `listener(abierto)` cada vez que el panel se abre o se cierra. */
 export function onPanelChange(listener) {
@@ -27,16 +37,14 @@ function onExpandedChange(expanded) {
   state.isExpanded = expanded;
   handlePanelToggle(expanded);
 
+  if (!expanded && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  updateShape();
   if (expanded) {
     moveTabIndicator(false);
     popEyes();
-  } else if (document.activeElement instanceof HTMLElement) {
-    // Quitamos el foco del botón pulsado, para que no quede marcado al reabrir.
-    document.activeElement.blur();
   }
 
   panelListeners.forEach((listener) => listener(expanded));
-  updateShape(); // ← la isla crece hasta ser el panel (o vuelve a su forma)
 }
 
 /** ¿Estás escribiendo en un cuadro de texto? (entonces las flechas son tuyas) */
@@ -45,6 +53,13 @@ function isTyping(target) {
 }
 
 export function initPanel() {
+  $('panel-collapse')?.addEventListener('click', event => {
+    event.stopPropagation();
+    window.notch.collapse();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (state.isExpanded && event.target instanceof Element && !event.target.closest('#stage')) window.notch.collapse();
+  });
   // Clic en la isla → abrir. Si muestra una actividad, se abre en su página.
   island.addEventListener('click', (event) => {
     // Con una decisión pendiente, los clics son para sus botones (ai.js).
@@ -72,6 +87,13 @@ export function initPanel() {
   // "Salir de Notch". En la nota no: ahí sale el de Cortar/Copiar/Pegar (main/window.js).
   stage.addEventListener('contextmenu', (event) => {
     if (isTyping(event.target)) return;
+    const selected = window.getSelection?.()?.toString?.() ?? '';
+    if (
+      selected.trim().length > 0 ||
+      event.target?.closest?.('#ai-input-view, [data-selectable="true"], .ai-input-response, .ai-translate-target, .ai-calc-value')
+    ) {
+      return;
+    }
     event.preventDefault();
     window.notch.showContextMenu();
   });
@@ -85,9 +107,12 @@ export function initPanel() {
       window.notch.collapse();
       return;
     }
-    if (isTyping(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key === 'ArrowRight') showTabByOffset(1);
-    else if (event.key === 'ArrowLeft') showTabByOffset(-1);
+    if (isTyping(event.target) || event.target?.closest?.('[role="dialog"], [role="grid"], [role="slider"]') ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      showTabByOffset(event.key === 'ArrowRight' ? 1 : -1);
+    }
   });
 
   window.notch.onExpandedChange(onExpandedChange);

@@ -22,6 +22,7 @@ import { setMouseInteractive, showDropResult, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange, showTab } from './tabs.js';
 import { isSegmentVisible, moveSegmentIndicator, onSegmentChange, setSegmentCount, showSegment } from './clip-page.js';
+import { initFileTools, setFileToolsSelection } from './file-tools.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RESULT_MS = 1900; // lo que se ve el "Guardado en la bandeja" en la isla
@@ -49,6 +50,8 @@ let stuckTimer = null;
 let hintTimer = null;
 let confirmTimer = null;
 let freshIds = new Set(); // los recién llegados (entran con una animación)
+let selectedIds = [];
+let dropRequest = 0;
 let updateEdges = () => {};
 const tiles = new Map(); // id → elemento (se reutilizan al redibujar)
 const changeListeners = [];
@@ -91,7 +94,8 @@ function render() {
     tiles.delete(id);
     tile.remove();
   }
-  const nodes = tray.items.map((item, index) => {
+  const hasFresh = freshIds.size > 0;
+  tray.items.forEach((item, index) => {
     let tile = tiles.get(item.id);
     if (!tile) {
       tile = createTile(item.id);
@@ -99,24 +103,48 @@ function render() {
     }
     if (freshIds.has(item.id)) {
       tile.classList.add('is-new');
-      tile.style.setProperty('--i', String(index));
+      tile.style.setProperty('--i', String(Math.min(index, 5)));
     }
     updateTile(tile, item);
-    return tile;
+    const current = listEl.children[index];
+    if (current !== tile) listEl.insertBefore(tile, current || null);
   });
-  freshIds = new Set();
-  listEl.replaceChildren(...nodes);
-  listEl.hidden = nodes.length === 0;
-  emptyEl.hidden = nodes.length > 0;
-  clearButton.disabled = nodes.length === 0;
+  freshIds.clear();
+  listEl.hidden = tray.items.length === 0;
+  emptyEl.hidden = tray.items.length > 0;
+  clearButton.disabled = tray.items.length === 0;
   addButton.disabled = tray.items.length >= tray.max;
   dragAllEl.hidden = tray.items.filter((item) => !item.missing).length < 2;
-  if (freshCount(nodes) && listEl.scrollLeft > 0) listEl.scrollTo({ left: 0, behavior: 'smooth' }); // los nuevos van delante
-  updateEdges();
+  renderSelection();
+  if (isSegmentVisible('files')) {
+    if (hasFresh && listEl.scrollLeft > 0) listEl.scrollTo({ left: 0, behavior: 'instant' });
+    updateEdges();
+  }
 }
 
-function freshCount(nodes) {
-  return nodes.filter((node) => node.classList.contains('is-new')).length;
+function renderSelection() {
+  const byId = new Map(tray.items.map((item) => [item.id, item]));
+  const matching = selectedIds.map((id) => byId.get(id)).filter(Boolean);
+  const first = tray.items.find((item) => !item.isDir && !item.missing) || tray.items[0];
+  const items = matching.length ? matching : first ? [first] : [];
+  const current = new Set(items.map(({ id }) => id));
+  for (const [id, tile] of tiles) {
+    const selected = String(current.has(id));
+    if (tile.dataset.selected === selected) continue;
+    tile.dataset.selected = selected;
+    tile.setAttribute('aria-current', selected);
+  }
+  setFileToolsSelection(items);
+}
+
+function selectFiles(ids) {
+  selectedIds = ids;
+  renderSelection();
+}
+
+function showFileTray() {
+  showSegment('files');
+  showTab('clipboard');
 }
 
 function createTile(id) {
@@ -155,15 +183,16 @@ function updateTile(tile, item) {
 
 /** La miniatura o el icono de Windows; si no hay, uno dibujado con su extensión. */
 function fillIcon(element, item) {
-  const key = `${item.icon ? item.icon.length : 0}:${item.icon.slice(-24)}:${item.isDir}:${item.ext}`;
+  const source = typeof item.icon === 'string' ? item.icon : '';
+  const key = `${source.length}:${source.slice(-24)}:${item.isDir}:${item.ext}:${item.thumbnail === true}`;
   if (element.dataset.key === key) return;
   element.dataset.key = key;
   element.dataset.thumbnail = String(item.thumbnail === true && Boolean(item.icon));
-  if (item.icon && item.icon.startsWith('data:image/')) {
+  if (source.startsWith('data:image/')) {
     const img = document.createElement('img');
     img.alt = '';
     img.draggable = false;
-    img.src = item.icon;
+    img.src = source;
     element.replaceChildren(img);
     return;
   }
@@ -252,10 +281,12 @@ function isFileDrag(event) {
 }
 
 /** ¿Está ese punto sobre la isla (o el panel abierto), con un pequeño margen? */
-function isOverDropZone(x, y) {
+function isOverDropZone(event) {
   if (state.shape === 'mini' && !state.fileDrag) return false;
+  if (island.contains(event.target)) return true;
   const rect = island.getBoundingClientRect();
-  return x >= rect.left - DROP_MARGIN && x <= rect.right + DROP_MARGIN && y >= rect.top - DROP_MARGIN && y <= rect.bottom + DROP_MARGIN;
+  return event.clientX >= rect.left - DROP_MARGIN && event.clientX <= rect.right + DROP_MARGIN &&
+    event.clientY >= rect.top - DROP_MARGIN && event.clientY <= rect.bottom + DROP_MARGIN;
 }
 
 /** Empieza o termina "hay archivos encima" (la isla se abre para recibirlos). */
@@ -267,7 +298,7 @@ function setFileDrag(over) {
   island.dataset.drop = over ? 'over' : '';
   if (over) {
     dropEl.dataset.state = 'over';
-    setText(dropTitle, 'Suelta para guardarlo');
+    setText(dropTitle, 'Suelta el archivo aquí');
     setText(dropSub, 'en la bandeja de Notch');
   }
   updateShape();
@@ -282,12 +313,12 @@ function onDragEnter(event) {
   if (!isFileDrag(event)) return;
   event.preventDefault();
   dragDepth++;
-  if (isOverDropZone(event.clientX, event.clientY)) setFileDrag(true);
+  if (isOverDropZone(event)) setFileDrag(true);
 }
 
 function onDragOver(event) {
   if (!hasFiles(event)) return;
-  if (!isOverDropZone(event.clientX, event.clientY)) {
+  if (!isOverDropZone(event)) {
     // Fuera de la isla: que el arrastre pase a las ventanas de abajo (el
     // escritorio, otra app...). Al volver a la isla, island.js la reactiva.
     // (También al sacar un archivo de la bandeja: así puedes soltarlo justo debajo.)
@@ -312,13 +343,13 @@ async function onDrop(event) {
   const types = Array.from(event.dataTransfer?.types || []);
   if (!types.includes('Files')) return;
   event.preventDefault(); // (si no, Chromium intentaría abrir el archivo)
-  const onIsland = state.fileDrag || isOverDropZone(event.clientX, event.clientY);
+  const onIsland = state.fileDrag || isOverDropZone(event);
   const files = Array.from(event.dataTransfer.files);
   if (draggingOut || !onIsland || !files.length) {
     endFileDrag(); // (lo que sacabas, soltado sobre la propia isla)
     return;
   }
-  // Mientras main.js los apunta (y saca las miniaturas), la isla sigue abierta
+  // Mientras main.js registra los archivos, la isla sigue abierta
   // diciendo "Guardando…": así no se encoge para volver a crecer enseguida.
   if (!state.isExpanded) {
     setText(dropTitle, 'Guardando…');
@@ -327,13 +358,14 @@ async function onDrop(event) {
   }
   endFileDrag();
 
+  const request = ++dropRequest;
   let result;
   try {
     result = await window.notch.tray.addFiles(files);
   } catch {
     result = null;
   }
-  showDropFeedback(result, files);
+  if (request === dropRequest) showDropFeedback(result, files);
 }
 
 /** Cuenta cómo fue: en la isla (cerrada) o llevándote a la bandeja (abierta). */
@@ -359,11 +391,11 @@ function showDropFeedback(result, files) {
     sub = 'Suelta archivos de una carpeta o del escritorio';
   }
 
-  if (state.isExpanded) {
-    // Con el panel abierto: a la bandeja, para verlos llegar
-    showTab('clipboard');
-    showSegment('files');
-    showHint(added > 0 ? `${title} ✓` : title);
+  if (result?.ids?.length || state.isExpanded) {
+    if (result?.ids?.length) selectFiles(result.ids);
+    showFileTray();
+    if (!state.isExpanded) window.notch.expand();
+    if (result?.full || !result?.ids?.length) showHint(result?.full && added ? sub : title);
     return;
   }
   dropEl.dataset.state = tone;
@@ -380,6 +412,7 @@ function showDropFeedback(result, files) {
 async function onAddClick() {
   const result = await window.notch.tray.pick();
   if (!result || !result.ok) return;
+  if (result.ids?.length) selectFiles(result.ids);
   if (result.full) showHint(`La bandeja está llena (caben ${tray.max})`);
   else if (result.duplicate && !result.added) showHint('Ya estaba en la bandeja');
 }
@@ -418,6 +451,8 @@ function checkFiles() {
 
 export function initTray() {
   updateEdges = trackScrollEdges(listEl);
+  initFileTools();
+  window.notch.tray.onOpen?.(showFileTray);
 
   // Soltar archivos: en toda la ventana (la isla decide si los recibe)
   document.addEventListener('dragenter', onDragEnter);
@@ -434,8 +469,7 @@ export function initTray() {
     'click',
     () => {
       if (state.shape !== 'drop' || state.isExpanded) return;
-      showTab('clipboard');
-      showSegment('files');
+      showFileTray();
     },
     true
   );
@@ -460,6 +494,7 @@ export function initTray() {
     if (!tile) return;
     if (event.target.closest('.file-remove')) removeTile(tile);
     else if (event.target.closest('.file-show')) window.notch.tray.showInFolder(tile.dataset.id);
+    else selectFiles([tile.dataset.id]);
   });
   listEl.addEventListener('dblclick', (event) => {
     const tile = event.target.closest('.file');
@@ -470,11 +505,15 @@ export function initTray() {
     if (!(tile instanceof HTMLElement) || !tile.classList.contains('file')) return;
     if (event.key === 'Enter') window.notch.tray.showInFolder(tile.dataset.id);
     else if (event.key === 'Delete') removeTile(tile);
+    else if (event.key === ' ') {
+      event.preventDefault();
+      selectFiles([tile.dataset.id]);
+    }
   });
   listEl.addEventListener(
     'wheel',
     (event) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || listEl.scrollWidth <= listEl.clientWidth) return;
       listEl.scrollLeft += event.deltaY;
       event.preventDefault();
     },

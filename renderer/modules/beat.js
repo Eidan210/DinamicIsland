@@ -34,6 +34,7 @@ const users = new Map(); // nombre → { onTick, onStop, until, everyFrame }
 let timer = null;
 let step = 0;
 let lastSlot = -1; // el último instante atendido (para no repetirlo)
+let lastBeatSlot = Math.floor(Date.now() / STEP_MS);
 
 function schedule() {
   clearTimeout(timer);
@@ -63,9 +64,16 @@ function tick() {
   }
   lastSlot = slot;
   for (const [name, user] of users) if (now >= user.until) stopOnBeat(name); // se acabó su tiempo
-  // ¿Este instante es también un paso? (los pasos caen en múltiplos de 125 ms)
-  const isStep = slot % 3 === 0;
-  if (isStep) step = (step + 1) % CYCLE;
+  // El temporizador puede llegar tarde. Un retraso de 21–40 ms hacía que
+  // slot % 3 nunca fuera cero y congelaba indefinidamente las escenas de 8 Hz.
+  // Atender el nuevo intervalo conserva la cadencia sin intentar recuperar
+  // fotogramas que ya no se pueden mostrar.
+  const beatSlot = Math.floor(now / STEP_MS);
+  const isStep = beatSlot !== lastBeatSlot;
+  if (isStep) {
+    lastBeatSlot = beatSlot;
+    step = (step + 1) % CYCLE;
+  }
   const time = performance.now();
   for (const user of [...users.values()]) {
     if (user.everyFrame) user.onTick(time);
@@ -82,7 +90,7 @@ function register(name, user) {
   const isNew = !users.has(name);
   const wasFast = [...users.values()].some((other) => other.everyFrame);
   users.set(name, user);
-  if (isNew) user.onTick(user.everyFrame ? performance.now() : step); // el primero, ya
+  if (isNew && !isSuspended) user.onTick(user.everyFrame ? performance.now() : step); // el primero, ya
   // Si ahora hace falta ir más deprisa, se reprograma; si no, sigue como iba.
   if (!timer || (user.everyFrame && !wasFast)) schedule();
 }
@@ -110,7 +118,7 @@ export function stopOnBeat(name) {
 }
 
 /**
- * Hace girar a pasos (15° cada paso: una vuelta cada 3 s) los elementos que
+ * Hace girar a 24 Hz (5° por fotograma: una vuelta cada 3 s) los elementos que
  * cumplan `selector`. El selector incluye cuándo se ven (p. ej. solo con la
  * isla en forma de actividad). Devuelve la función que revisa cuáles giran:
  * llámala cuando algo cambie (la forma de la isla, la página, el estado...).
@@ -118,23 +126,32 @@ export function stopOnBeat(name) {
 export function makeBeatSpinner(name, selector) {
   let spinning = [];
   const rest = (list) => list.forEach((element) => element.style.removeProperty('rotate'));
-  const onTick = (beat) => {
-    for (const element of spinning) element.style.rotate = `${(beat * 15) % 360}deg`;
+  const onTick = (now) => {
+    for (const element of spinning) element.style.rotate = `${(now * .12 % 360).toFixed(2)}deg`;
   };
   return function refreshSpinner() {
     const next = [...document.querySelectorAll(selector)];
     rest(spinning.filter((element) => !next.includes(element)));
     spinning = next;
-    if (spinning.length) runOnBeat(name, onTick, { onStop: () => rest(spinning) });
+    if (spinning.length) runOnFrames(name, onTick, { onStop: () => rest(spinning) });
     else stopOnBeat(name);
   };
 }
 
+const suspensionReasons = new Set();
 let isSuspended = false;
 
 /** Suspende o reanuda el reloj de animaciones (al estar en pantalla completa o pausado). */
-export function setBeatSuspended(suspended) {
-  isSuspended = Boolean(suspended);
+export function setBeatSuspended(suspended, reason = 'manual') {
+  if (suspended) suspensionReasons.add(reason);
+  else suspensionReasons.delete(reason);
+  isSuspended = suspensionReasons.size > 0;
+  if (typeof document !== 'undefined' && document.documentElement?.dataset) {
+    const value = String(isSuspended);
+    if (document.documentElement.dataset.animationSuspended !== value) {
+      document.documentElement.dataset.animationSuspended = value;
+    }
+  }
   if (isSuspended) {
     clearTimeout(timer);
     timer = null;
@@ -144,6 +161,12 @@ export function setBeatSuspended(suspended) {
 }
 
 if (typeof window !== 'undefined' && window.notch) {
-  window.notch.onFullscreenChange?.((fullscreen) => setBeatSuspended(fullscreen));
-  window.notch.onPausedChange?.((paused) => setBeatSuspended(paused));
+  window.notch.onFullscreenChange?.((fullscreen) => setBeatSuspended(fullscreen, 'fullscreen'));
+  window.notch.onPausedChange?.((paused) => setBeatSuspended(paused, 'paused'));
+}
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  const syncVisibility = () => setBeatSuspended(document.hidden, 'hidden');
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
 }

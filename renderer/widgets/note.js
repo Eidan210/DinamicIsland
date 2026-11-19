@@ -9,7 +9,7 @@
 import { $, setText } from '../modules/utils.js';
 import { getNoteStatus, getNoteText, onNoteChange } from '../modules/note.js';
 
-const PREVIEW_CHARS = 280; // de sobra para las 3 líneas que caben
+const PREVIEW_CHARS = 280;
 
 const widget = $('home-note');
 const textEl = $('home-note-text');
@@ -20,8 +20,12 @@ function render() {
   // Mientras escribes en la página Nota, Home no se ve: lo dibujamos al volver.
   if (!isVisible() && textEl.dataset.ready === 'true') return;
   textEl.dataset.ready = 'true';
-  // Sin líneas vacías de más (el widget es pequeño)
-  const preview = getNoteText().slice(0, PREVIEW_CHARS).replace(/\n{2,}/g, '\n').trim();
+  const preview = getNoteText().slice(0, PREVIEW_CHARS).split(/\r?\n/)
+    .filter((line) => line.trim() && !line.trimStart().startsWith('```'))
+    .slice(0, 2)
+    .map((line) => line.trim().replace(/^(?:#{1,3}|[-*](?:\s+\[[ xX]\])?)\s+/, '')
+      .replace(/\*\*([^*]+)\*\*|`([^`]+)`/g, (_, bold, code) => bold ?? code))
+    .join('\n');
   setText(textEl, preview);
   widget.dataset.empty = String(!preview);
 }

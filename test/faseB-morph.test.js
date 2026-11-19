@@ -90,15 +90,14 @@ describe('Fase B: El morph de la isla (la animación más importante)', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // B4. Cambiar de página en el panel · 220 ms
+  // B4. Cambiar de página en el panel
   // ---------------------------------------------------------------------------
   describe('B4: Cambiar de página en el panel', () => {
-    it('tabs.js cruza las páginas: sale en 100ms (--ease-out) y entra en 240ms (--ease-out, a los 60ms, fill backwards)', () => {
+    it('las páginas se cruzan desde el primer fotograma con duraciones breves y escalables', () => {
       assert.ok(!tabsCode.includes('translateX'), 'ya no hay deslizamiento lateral brusco');
-      assert.ok(tabsCode.includes("fill: 'backwards'"), 'la página nueva no debe pintarse durante el retraso (evita el parpadeo)');
-      assert.ok(tabsCode.includes('exitDuration'), 'debe calcular exitDuration con motionScale');
-      assert.ok(tabsCode.includes('enterDuration'), 'debe calcular enterDuration con motionScale');
-      assert.ok(tabsCode.includes('enterDelay'), 'debe calcular enterDelay con motionScale');
+      assert.match(tabsCode, /duration: Math\.round\(190 \* scale\), easing, fill: 'backwards'/);
+      assert.match(tabsCode, /duration: Math\.round\(85 \* scale\), easing/);
+      assert.doesNotMatch(tabsCode, /\bdelay:/);
       assert.ok(tabsCode.includes("cssEasing('--ease-out')"), 'entrada y salida usan --ease-out');
       assert.ok(!tabsCode.includes("cssEasing('--ease-in')"), '--ease-in dejaba la página vieja quieta ~100ms antes de empezar a irse');
     });

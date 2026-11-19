@@ -9,13 +9,15 @@
 'use strict';
 
 const { PAGES, state } = require('./state');
-const { onRendererMessage, onRendererRequest } = require('./bridge');
+const { onRendererMessage, onRendererRequest, sendToRenderer } = require('./bridge');
 const notchWindow = require('./window');
 const pomodoro = require('./pomodoro');
 const links = require('./links');
 const music = require('./music');
 const lyrics = require('./lyrics');
 const audio = require('./audio');
+const airpods = require('./airpods');
+const calls = require('./calls');
 const volume = require('./volume');
 const note = require('./note');
 const notices = require('./notices');
@@ -31,6 +33,7 @@ const tasks = require('./tasks');
 const water = require('./water');
 const schedule = require('./schedule');
 const focusStats = require('./focus-stats');
+const gaming = require('./gaming');
 const weather = require('./weather');
 const { app, clipboard, shell } = require('electron');
 const config = require('./config');
@@ -45,14 +48,27 @@ function registerIpcHandlers() {
   onRendererRequest('settings:get', () => state.settings, { casa: true });
   onRendererRequest('settings:save-key', (key, value) => {
     // Solo claves conocidas: la Casa (otra ventana) no puede escribir claves arbitrarias.
-    if (!Object.prototype.hasOwnProperty.call(config.DEFAULT_SETTINGS, String(key))) return { ok: false };
-    config.saveSetting(String(key), value);
-    return { ok: true };
+    const cleanKey = String(key);
+    if (!Object.prototype.hasOwnProperty.call(config.DEFAULT_SETTINGS, cleanKey)) return { ok: false };
+    const ok = config.saveSetting(cleanKey, value) !== false;
+    if (ok && state.settings && typeof state.settings === 'object') {
+      const previous = { ...state.settings };
+      state.settings = config.validateSettings({ ...state.settings, [cleanKey]: value });
+      if (['shortcut', 'pageShortcuts', 'aiShortcut', 'voiceShortcut', 'ocrShortcut', 'pageOrder', 'hiddenPages'].includes(cleanKey)) {
+        try { require('./shortcuts').registerShortcuts(); } catch {}
+      }
+      if (cleanKey.startsWith('calendar')) {
+        try { require('./calendar').onSettingsChanged(previous); } catch {}
+      }
+      sendToRenderer('settings:changed', state.settings);
+    }
+    return { ok };
   }, { casa: true });
   onRendererMessage('casa:open', () => {
     const casaClawd = require('./casa-clawd');
     casaClawd.openCasaClawd();
   });
+  onRendererMessage('casa:open-tray', () => notchWindow.openTab('clipboard', { files: true }), { casa: true });
   onRendererMessage('app:open-data-folder', () => {
     try {
       const dir = typeof app?.getPath === 'function' ? app.getPath('userData') : '';
@@ -72,6 +88,17 @@ function registerIpcHandlers() {
     if (PAGES.includes(tab)) state.currentTab = tab;
   });
 
+  // Gaming: fixed actions only; renderer cannot supply commands or worker paths.
+  onRendererRequest('gaming:get', () => gaming.getState());
+  onRendererRequest('gaming:start', () => gaming.start());
+  onRendererRequest('gaming:stop', () => gaming.stop());
+  onRendererRequest('gaming:restore', () => gaming.restore());
+  onRendererRequest('gaming:accept-offer', (id) => { const result = gaming.acceptOffer(id); notchWindow.releaseFocus(); return result; });
+  onRendererRequest('gaming:decline-offer', (id) => { const result = gaming.declineOffer(id); notchWindow.releaseFocus(); return result; });
+  onRendererRequest('gaming:choose-script', () => gaming.chooseScript());
+  onRendererRequest('gaming:open-tool', (kind) => gaming.openTool(kind));
+  onRendererMessage('gaming:visible', (visible) => gaming.setVisible(visible === true));
+
   // Pomodoro
   onRendererRequest('pomodoro:get', () => pomodoro.getPomodoroState());
   onRendererMessage('pomodoro:start', () => pomodoro.startPomodoro());
@@ -82,6 +109,9 @@ function registerIpcHandlers() {
   // Links
   onRendererRequest('links:get', () => links.getLinksForRenderer());
   onRendererMessage('links:open', (index) => links.openLink(index));
+  onRendererRequest('links:details', (id) => links.getLinkDetails(String(id)));
+  onRendererRequest('links:save', (id, value) => links.saveLink(typeof id === 'string' ? id : '', value));
+  onRendererRequest('links:remove', (id) => links.removeLink(String(id)));
 
   // Home: qué widgets se ven, en qué orden y de qué tamaño (userData/home.json)
   onRendererRequest('home:get', () => home.getHomeLayout());
@@ -96,6 +126,15 @@ function registerIpcHandlers() {
   onRendererRequest('lyrics:clear-cache', () => lyrics.clearCache(), { casa: true });
   onRendererRequest('audio:get', () => audio.getAudioState());
   onRendererMessage('audio:set-output', (id) => audio.setOutputDevice(String(id)));
+  onRendererRequest('airpods:get', () => airpods.getAirPodsState());
+  onRendererRequest('calls:get', () => calls.getCallState());
+  onRendererRequest('calls:open', id => calls.openCall(String(id)));
+  onRendererRequest('airpods:refresh', () => airpods.refreshAirPods());
+  onRendererRequest('airpods:set-mode', mode => airpods.setNoiseMode(String(mode)));
+  onRendererRequest('airpods:repair', () => airpods.repairConnection());
+  onRendererRequest('airpods:setup', () => require('electron').shell.openExternal('https://github.com/arctumn/ntpods/blob/main/windows/README.md#1-install-one-time'));
+  onRendererMessage('airpods:stop-scan', () => airpods.stopAirPodsScan());
+  onRendererRequest('airpods:bluetooth-settings', () => require('electron').shell.openExternal('ms-settings:bluetooth'));
   onRendererRequest('volume:get', () => volume.getVolumeState());
 
   // Nota rápida
@@ -105,6 +144,7 @@ function registerIpcHandlers() {
   // Portapapeles: lo que copiaste (solo en memoria)
   onRendererRequest('clipboard:get', () => clipboardHistory.getClipboardState());
   onRendererRequest('clipboard:copy', (id) => clipboardHistory.copyClip(String(id)));
+  onRendererRequest('clipboard:read', (id) => clipboardHistory.readClip(String(id)));
   onRendererRequest('clipboard:pin', (id, pinned) => clipboardHistory.pinClip(String(id), pinned === true));
   onRendererMessage('clipboard:remove', (id) => clipboardHistory.removeClip(String(id)));
   onRendererMessage('clipboard:clear', () => clipboardHistory.clearClips());
@@ -120,6 +160,22 @@ function registerIpcHandlers() {
   onRendererMessage('tray:drag', (ids) => tray.startDragOut(stringList(ids, tray.MAX_ITEMS)));
   onRendererMessage('tray:show', (id) => tray.showInFolder(String(id)));
   onRendererRequest('tray:open', (id) => tray.openFile(String(id)));
+  onRendererRequest('tray:read-conversion', async (id, format) => {
+    const [file] = await tray.getFiles([id]);
+    return require('./file-conversion').readConversion(file, format);
+  });
+  onRendererRequest('tray:save-conversion', async (id, format, bytes) => {
+    const [file] = await tray.getFiles([id]);
+    return require('./file-conversion').saveConversion(file, format, bytes);
+  });
+  onRendererRequest('tray:start-share', async (ids) => {
+    const wanted = [...new Set(stringList(ids, tray.MAX_ITEMS))];
+    const files = await tray.getFiles(wanted);
+    if (state.isQuitting) return { ok: false, canceled: true };
+    if (!wanted.length || files.length !== wanted.length) return { ok: false, error: 'missing' };
+    return require('./file-share').startShare(files);
+  });
+  onRendererRequest('tray:stop-share', () => require('./file-share').stopShare());
 
   // Centro de avisos
   onRendererRequest('notices:get', () => notices.getNotices());
@@ -143,12 +199,21 @@ function registerIpcHandlers() {
   onRendererRequest('chat:copy', (id) => aiChat.copyMessage(String(id)));
   onRendererMessage('chat:cancel', () => aiChat.cancelChat());
   onRendererMessage('chat:clear', () => aiChat.clearChat());
+  onRendererRequest('computer:get', () => require('./computer-control').getComputerState());
+  onRendererMessage('computer:stop', () => require('./computer-control').stopComputer());
 
-  // Tareas (Fase 12)
+  // Tareas (Fase 12 + Hito 3: edición en Agenda)
   onRendererRequest('tasks:get', () => tasks.getTasksState());
   onRendererRequest('tasks:add', (data) => tasks.addTask(data || {}));
+  onRendererRequest('tasks:update', (id, changes) => tasks.updateTask(String(id), changes && typeof changes === 'object' ? changes : {}));
   onRendererRequest('tasks:toggle', (id) => tasks.toggleTask(String(id)));
   onRendererRequest('tasks:remove', (id) => tasks.removeTask(String(id)));
+
+  // Calendario iCal / Agenda (Hito 3 · Imagen 6)
+  const calendar = require('./calendar');
+  onRendererRequest('calendar:get', () => calendar.getCalendarState());
+  onRendererRequest('calendar:sync', (opts) => calendar.syncCalendar(opts && typeof opts === 'object' ? opts : {}));
+  onRendererRequest('calendar:set-url', (url) => calendar.setCalendarUrl(typeof url === 'string' ? url : ''));
 
   // Agua / Hidratación (Fase 12)
   onRendererRequest('water:get', () => water.getWaterState());
@@ -166,8 +231,10 @@ function registerIpcHandlers() {
   // Clima (Fase 13)
   onRendererRequest('weather:get', () => weather.getWeather());
 
-  // IA Rápida (Fase 14)
+  // IA Rápida (Fase 14 + Hito 1: Divisas y Traductor paralelo)
   const aiQuick = require('./ai-quick');
+  const currency = require('./currency');
+  const aiTranslate = require('./ai-translate');
   onRendererMessage('ai:quick-open', (data) =>
     aiQuick.openAiQuick({ prompt: typeof data?.prompt === 'string' ? data.prompt.slice(0, 20000) : '' })
   );
@@ -175,16 +242,29 @@ function registerIpcHandlers() {
   onRendererMessage('ai:paste-to-app', (text) => aiQuick.pasteToApp(String(text || '')));
   onRendererRequest('ai:capture-screen', () => aiQuick.captureScreen());
   onRendererRequest('ai:get-active-app', () => aiQuick.getActiveApp());
+  onRendererRequest('currency:get-rates', () => currency.getCurrencyRates());
+  onRendererRequest('ai:translate', (payload) => aiTranslate.translateText(payload && typeof payload === 'object' ? payload : {}));
+  onRendererMessage('ai:translate-cancel', () => aiTranslate.cancelTranslation());
 
   // Dictado por voz (Fase 15)
   const voice = require('./voice');
   onRendererMessage('voice:start', () => voice.startVoice());
   onRendererMessage('voice:stop', () => voice.stopVoice());
   onRendererMessage('voice:cancel', () => voice.cancelVoice());
-  onRendererRequest('voice:status', () => voice.getVoiceStatus());
+  onRendererRequest('voice:status', () => voice.getVoiceStatus(), { casa: true });
   onRendererMessage('voice:paste', (text) => voice.pasteToApp(String(text || '')));
   onRendererMessage('voice:open-privacy', () => voice.openMicPrivacySettings());
   onRendererRequest('voice:download-model', () => voice.downloadModel());
+
+  // Smart OCR y Notificaciones de Windows (Hito 2)
+  const ocr = require('./ocr');
+  const windowsNotifications = require('./windows-notifications');
+  onRendererRequest('ocr:start', (opts) => ocr.startOcrCapture(opts && typeof opts === 'object' ? opts : {}));
+  onRendererMessage('ocr:cancel', () => ocr.cancelOcrCapture());
+  onRendererRequest('ocr:status', () => ocr.getOcrStatus());
+  onRendererRequest('ocr:copy', (text) => ocr.copyOcrText(typeof text === 'string' ? text : ''));
+  onRendererMessage('ocr:open-language-settings', () => ocr.openOcrLanguageSettings());
+  onRendererRequest('notifications:status', () => windowsNotifications.getNotificationsStatus());
 
 }
 

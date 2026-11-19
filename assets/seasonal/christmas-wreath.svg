@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none">
+  <circle cx="90" cy="88" r="66" stroke="#526e54" stroke-width="2.2"/>
+  <circle cx="90" cy="88" r="69" stroke="#a4ad7838" stroke-width=".8"/>
+  <g id="branch" stroke-linecap="round">
+    <path d="M29 115C20 99 20 80 29 62" stroke="#79916b" stroke-width="1.1"/>
+    <g fill="#4f775d" stroke="#789272" stroke-width=".5">
+      <path d="M24 100q-13-2-12-13 11 2 12 13Zm0-13q-9-8-4-17 9 5 4 17Zm3-14q-4-11 4-18 6 9-4 18Z"/>
+      <path d="M24 102q11-7 16-1-6 10-16 1Zm0-14q13-4 16 4-10 6-16-4Zm4-14q13 0 14 8-11 3-14-8Z"/>
+    </g>
+    <g stroke="#adc29a" stroke-width=".55" opacity=".6"><path d="m23 96-6-6m8-10-1-6m2 18 8 1"/></g>
+  </g>
+  <use href="#branch" transform="rotate(45 90 88)"/><use href="#branch" transform="rotate(90 90 88)"/><use href="#branch" transform="rotate(135 90 88)"/><use href="#branch" transform="rotate(180 90 88)"/><use href="#branch" transform="rotate(225 90 88)"/><use href="#branch" transform="rotate(270 90 88)"/><use href="#branch" transform="rotate(315 90 88)"/>
+  <g fill="#bd786b"><circle cx="31" cy="55" r="3"/><circle cx="36" cy="58" r="2.7"/><circle cx="32" cy="61" r="2.6"/><circle cx="149" cy="111" r="3"/><circle cx="144" cy="114" r="2.7"/><circle cx="149" cy="117" r="2.6"/></g>
+  <g fill="#e5c789"><circle cx="65" cy="23" r="2.8"/><circle cx="146" cy="57" r="2.4"/><circle cx="46" cy="136" r="2.4"/></g>
+  <g stroke="#f7e4b1" stroke-width=".8" stroke-linecap="round"><path d="m64 21-1 .6m82 34-.8.5m-100 78-.7.5"/></g>
+  <path d="m90 12 2.4 4.6 5.2.8-3.8 3.6.9 5.1L90 23.7l-4.7 2.4.9-5.1-3.8-3.6 5.2-.8Z" fill="#ead09a"/>
+  <g fill="#a96059" stroke="#d4967d" stroke-width=".65">
+    <path d="M88 151q-16-13-19-4-2 10 19 8Zm4 0q16-13 19-4 2 10-19 8Z"/>
+    <path d="m85 155-6 16 8-3 3-12m5-1 6 16-8-3-3-12"/><rect x="86" y="148" width="8" height="9" rx="2"/>
+  </g>
+</svg>

@@ -1,0 +1,414 @@
+/* =============================================================================
+   motion.css — Notch Motion: más movimiento con un presupuesto de fotogramas
+   -----------------------------------------------------------------------------
+   Se carga después de styles.css y studio.css. Medido en una pantalla de
+   240 Hz con la ventana transparente: cada fotograma dibujado cuesta ~2 ms de
+   CPU del proceso gráfico, así que una animación continua (aunque solo mueva
+   un transform) gasta medio núcleo, y si además repinta, más de uno y cientos
+   de MB de memoria. De ahí las tres reglas de este archivo:
+
+     1. Lo que responde a una acción (abrir, cambiar de página, pulsar) es una
+        animación corta y fluida: empieza y acaba en menos de un segundo.
+     2. Lo que dura (ambiente, esperas, progreso) va a saltos con steps(): la
+        ventana solo se redibuja en cada salto, no en cada fotograma.
+     3. Nada se mueve si no se ve: página inactiva, panel cerrado o app oculta
+        (studio.css pausa esos casos; aquí cada bucle lleva además su ámbito).
+
+   test/motion-budget.test.js comprueba la regla 2 en los tres archivos CSS.
+   ============================================================================= */
+
+/* ---------- 1. Presupuesto de fotogramas: lo que dura, a saltos ----------
+   El número es saltos por tramo entre dos keyframes. Con !important porque las
+   reglas originales fijan la curva dentro del atajo `animation`. */
+.island[data-glow="attention"]::before,
+.island[data-shape="expanded"] .view.is-active .widget[data-news="true"]::after {
+  animation-timing-function: steps(10, end) !important;
+}
+
+.island[data-shape="activity"] .activity[data-ai="waiting"] .activity-ai-icon,
+.island:is([data-shape="decision"], [data-decision="true"]) .decision-icon,
+.island[data-shape="drop"] .drop[data-state="over"] .drop-arrow,
+.island[data-shape="drop"] .drop[data-state="over"] .drop-doc-badge,
+.island[data-drop="over"] .drop-overlay-icon svg,
+.island[data-drop="over"] .drop-overlay-doc,
+.airpods-pane[data-scanning="true"] .airpods-product {
+  animation-timing-function: steps(8, end) !important;
+}
+
+.island[data-shape="drop"] .drop[data-state="over"]::before,
+.island[data-drop="over"][data-shape="expanded"] .drop-overlay-icon::before,
+.island-light[data-effect="breathe"],
+.island-light[data-effect="breathe"][data-breaths]:not([data-breaths=""]),
+.island[data-shape="charging"] .charging-bolt-wrap,
+.island-halo[data-active="true"][data-phase="processing"] .halo-core,
+.output.is-pending .output-check {
+  animation-timing-function: steps(8, end) !important;
+}
+
+/* La vuelta de luz de la IA sigue fluida (1,6 s, una vez); su respiración larga, a saltos. */
+.island-light[data-effect="agent"] .light-agent {
+  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1), steps(8, end) !important;
+}
+
+.island[data-shape="expanded"] .view.is-active .home[data-editing="true"] .widget {
+  animation-timing-function: steps(3, end) !important;
+}
+
+/* El título largo se desliza a ~20 saltos por segundo (music.js calcula cuántos). */
+.island[data-shape="expanded"] .view.is-active .player-title.is-marquee .marquee-text {
+  animation-timing-function: steps(var(--marquee-steps, 96), end) !important;
+}
+
+.island[data-shape="expanded"] .view.is-active .lyrics[data-status="loading"] #lyrics-message-text {
+  animation-timing-function: steps(16, end) !important;
+}
+
+.island[data-shape="voice"] .voice-banner[data-state="transcribing"] .voice-spinner:not([hidden]) {
+  animation-timing-function: steps(12, end) !important;
+}
+
+.island[data-shape="expanded"] .view.is-active .player[data-state="ok"][data-playing="true"] .progress-ripple,
+.island[data-shape="expanded"] .view.is-active .player[data-state="ok"][data-playing="true"] .bar:not([data-scrubbing="true"]) .bar-progress-track::before,
+.island[data-shape="expanded"] .view.is-active .home:not([data-editing="true"]) .widget-music[data-size="2x1"][data-playing="true"][data-has-progress="true"] .widget-wave-bar:not([data-scrubbing="true"]) .progress-ripple,
+.island[data-shape="expanded"] .view.is-active .player[data-state="ok"][data-playing="true"] .bar:not([data-scrubbing="true"]) .bar-playhead-line,
+:root[data-theme="light"] .island[data-shape="expanded"] .view.is-active .player[data-state="ok"][data-playing="true"] .bar:not([data-scrubbing="true"]) .bar-playhead-line {
+  animation-timing-function: steps(24, end) !important;
+}
+
+.ai-input-view[data-phase="working"] .ai-quick-glyph svg {
+  animation-timing-function: steps(9, end) !important;
+}
+
+.stage[data-shape="ai-input"][data-quick-phase="working"] .island-bottom-spill[data-active="true"] .bottom-spill-bloom,
+.stage[data-shape="ai-input"][data-quick-phase="working"] .island-bottom-spill[data-active="true"] .bottom-spill-core,
+.island[data-shape="ai-input"][data-quick-phase="working"] .island-halo[data-active="true"][data-phase="processing"] .halo-core,
+.island[data-shape="ai-input"][data-quick-phase="working"] .island-halo[data-active="true"]::after {
+  animation-timing-function: steps(12, end) !important;
+}
+
+.stage[data-shape="ai-input"][data-quick-phase="writing"] .island-bottom-spill[data-active="true"] .bottom-spill-bloom,
+.stage[data-shape="ai-input"][data-quick-phase="writing"] .island-bottom-spill[data-active="true"] .bottom-spill-core,
+.island[data-shape="ai-input"][data-quick-phase="writing"] .island-halo[data-active="true"][data-phase="processing"] .halo-core,
+.island[data-shape="ai-input"][data-quick-phase="writing"] .island-halo[data-active="true"]::after,
+.ai-input-view[data-phase="writing"] .ai-input-response-wrap:not([hidden])::before {
+  animation-timing-function: steps(16, end) !important;
+}
+
+/* Variables que hereda mucha gente: animarlas de forma continua recalcula el estilo de todos sus
+   descendientes en cada fotograma. Los colores de la carátula están en :root (toda la página:
+   ~300 MB de estilos desechados por canción); el tamaño de píxel de Clawd, en todo su dibujo. */
+:root {
+  transition-timing-function: steps(8, end);
+}
+
+.clawd {
+  transition-timing-function: steps(12, end), var(--ease-out);
+}
+
+/* ---------- 2. Piezas comunes ---------- */
+@keyframes motion-rise { from { opacity: 0; translate: 0 8px; scale: 0.96; } }
+@keyframes motion-pop { from { scale: 0.7; } 55% { scale: 1.14; } }
+@keyframes motion-float { to { translate: 0 -4px; } }
+@keyframes motion-spin { to { rotate: 360deg; } }
+
+/* Un destello cruza la isla cuando crece para contarte algo (fx.js lo lanza, una vez). */
+.island-glint {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.035) 50%, transparent 70%);
+}
+
+.clawd.is-sparkling .clawd-sparkles {
+  display: inline;
+  fill: #ffe9a8;
+}
+
+/* ---------- 3. Navegación: cada icono tiene su gesto al activarse ---------- */
+.tab[data-tab="home"].is-active svg { animation: tab-home calc(520ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="music"].is-active svg { animation: tab-music calc(620ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="ai"].is-active svg { animation: tab-ai calc(600ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="focus"].is-active svg { animation: tab-focus calc(640ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="clipboard"].is-active svg { animation: tab-clip calc(520ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="note"].is-active svg { animation: tab-note calc(600ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="agenda"].is-active svg { animation: tab-note calc(600ms * var(--motion-scale)) var(--ease-out); }
+.tab.is-active > span:not(.tab-badge) { animation: tab-label calc(360ms * var(--motion-scale)) var(--ease-out); }
+
+@keyframes tab-home { 0% { transform: translateY(3px) scale(0.8); } 45% { transform: translateY(-3px) scale(1.06, 1.14); } 72% { transform: translateY(0) scale(1.1, 0.9); } }
+@keyframes tab-music { 0% { transform: rotate(-20deg) scale(0.85); } 40% { transform: rotate(14deg) scale(1.12); } 70% { transform: rotate(-7deg); } }
+@keyframes tab-ai { 0% { transform: rotate(-90deg) scale(0.55); } 55% { transform: rotate(18deg) scale(1.22); } }
+@keyframes tab-focus { 0% { transform: rotate(-200deg) scale(0.8); } 70% { transform: rotate(12deg) scale(1.08); } }
+@keyframes tab-clip { 0% { transform: translateY(-7px) scale(0.9); } 55% { transform: translateY(1px) scale(1.1, 0.9); } 80% { transform: translateY(-1px); } }
+@keyframes tab-note { 0% { transform: translate(-2px, 2px) rotate(-16deg); } 35% { transform: translate(2px, -1px) rotate(12deg); } 65% { transform: translate(-1px, 1px) rotate(-6deg); } }
+@keyframes tab-label { from { opacity: 0.35; translate: -4px 0; } }
+
+/* ---------- 4. Barra superior: los iconos contestan al ratón ---------- */
+#notices-button svg { transform-origin: 50% 12%; }
+#topbar-voice:hover svg { animation: top-mic calc(520ms * var(--motion-scale)) var(--ease-out); }
+#topbar-ai-quick:hover svg { animation: tab-ai calc(600ms * var(--motion-scale)) var(--ease-out); }
+#topbar-casa:hover svg { animation: top-gear calc(700ms * var(--motion-scale)) var(--ease-out); }
+#airpods-button:hover svg { animation: top-tilt calc(560ms * var(--motion-scale)) var(--ease-out); }
+#notices-button:hover svg { animation: top-bell calc(760ms * var(--motion-scale)) var(--ease-out); }
+
+@keyframes top-mic { 35% { transform: translateY(-2px) scale(0.94, 1.12); } 65% { transform: translateY(1px) scale(1.08, 0.92); } }
+@keyframes top-gear { to { transform: rotate(120deg); } }
+@keyframes top-tilt { 30% { transform: rotate(-14deg); } 65% { transform: rotate(10deg); } }
+@keyframes top-bell { 15% { transform: rotate(16deg); } 35% { transform: rotate(-13deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
+
+/* ---------- 5. Home: los widgets se inclinan hacia el ratón ---------- */
+.widgets { perspective: 900px; }
+
+.home:not([data-editing="true"]) .widget {
+  transition:
+    transform calc(280ms * var(--motion-scale)) var(--ease-spring),
+    background-color calc(180ms * var(--motion-scale)) ease,
+    box-shadow calc(200ms * var(--motion-scale)) ease,
+    rotate calc(460ms * var(--motion-scale)) var(--ease-spring);
+}
+
+/* Mientras sigue al ratón (fx.js, 30 veces por segundo) la inclinación no lleva fundido. */
+.home:not([data-editing="true"]) .widget.is-tilting {
+  transition:
+    transform calc(280ms * var(--motion-scale)) var(--ease-spring),
+    background-color calc(180ms * var(--motion-scale)) ease,
+    box-shadow calc(200ms * var(--motion-scale)) ease;
+}
+
+.widget .mini-ring { transition: scale calc(320ms * var(--motion-scale)) var(--ease-spring); }
+.home:not([data-editing="true"]) .widget:hover .mini-ring { scale: 1.07; }
+.home-customize svg { transition: rotate calc(420ms * var(--motion-scale)) var(--ease-spring); }
+.home-customize:hover svg { rotate: 90deg; }
+
+/* Al entrar en Personalizar, los botones de la barra de edición llegan en cascada. */
+.island[data-shape="expanded"] .panel[data-editing="true"] .editbar > * {
+  animation: motion-rise calc(420ms * var(--motion-scale)) var(--ease-spring) backwards;
+}
+.panel[data-editing="true"] .editbar > :nth-child(1) { animation-delay: calc(90ms * var(--motion-scale)); }
+.panel[data-editing="true"] .editbar > :nth-child(2) { animation-delay: calc(130ms * var(--motion-scale)); }
+.panel[data-editing="true"] .editbar > :nth-child(3) { animation-delay: calc(170ms * var(--motion-scale)); }
+.panel[data-editing="true"] .editbar > :nth-child(4) { animation-delay: calc(210ms * var(--motion-scale)); }
+.panel[data-editing="true"] .editbar > :nth-child(5) { animation-delay: calc(250ms * var(--motion-scale)); }
+.panel[data-editing="true"] .editbar > :nth-child(6) { animation-delay: calc(290ms * var(--motion-scale)); }
+
+/* ---------- 6. Música ---------- */
+/* Luz de apoyo estable: el color acompaña a la portada sin latir ni escalar.
+   La entrada y el cambio de canción conservan sus efectos finitos existentes. */
+.island[data-shape="expanded"] .view.is-active .player[data-state="ok"] .player-art-wrap {
+  box-shadow:
+    0 6px 16px #00000028,
+    0 7px 26px color-mix(in srgb, var(--music-accent) 16%, transparent),
+    0 0 0 1px rgba(var(--ink), .065);
+  transition:
+    transform calc(480ms * var(--motion-scale)) var(--ease-out),
+    width calc(420ms * var(--motion-scale)) var(--ease-out),
+    height calc(420ms * var(--motion-scale)) var(--ease-out),
+    box-shadow calc(600ms * var(--motion-scale)) ease;
+}
+.island[data-shape="expanded"] .view.is-active .player[data-state="ok"][data-has-art="false"] .player-art-wrap {
+  box-shadow: 0 6px 16px #00000020, 0 0 0 1px rgba(var(--ink), .065);
+}
+:root[data-theme="light"] .island[data-shape="expanded"] .view.is-active .player[data-state="ok"] .player-art-wrap {
+  box-shadow: 0 5px 14px #17202c10, 0 7px 24px color-mix(in srgb, var(--music-accent) 12%, transparent), 0 0 0 1px #17202c0b;
+}
+:root[data-theme="light"] .island[data-shape="expanded"] .view.is-active .player[data-state="ok"][data-has-art="false"] .player-art-wrap {
+  box-shadow: 0 5px 14px #17202c10, 0 0 0 1px #17202c0b;
+}
+
+/* Al pulsar reproducir o pausar, un anillo sale del botón. */
+.ctrl-main { position: relative; }
+.ctrl-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--music-accent, currentColor);
+  opacity: 0;
+  pointer-events: none;
+}
+.ctrl-main[data-running="true"]::after { animation: ring-burst calc(620ms * var(--motion-scale)) var(--ease-out); }
+.ctrl-main[data-running="false"]::after { animation: ring-burst-back calc(620ms * var(--motion-scale)) var(--ease-out); }
+@keyframes ring-burst { from { opacity: 0.8; scale: 1; } to { opacity: 0; scale: 1.7; } }
+@keyframes ring-burst-back { from { opacity: 0.6; scale: 1.5; } to { opacity: 0; scale: 1; } }
+
+.ctrl svg { transition: scale calc(260ms * var(--motion-scale)) var(--ease-spring); }
+.ctrl:not(.ctrl-main):not(:disabled):hover svg { scale: 1.14; }
+.ctrl-small[aria-pressed="true"] svg { animation: motion-pop calc(380ms * var(--motion-scale)) var(--ease-out); }
+
+/* ---------- 7. IA ---------- */
+.island[data-shape="expanded"] .view.is-active .ai[data-mode="chat"] .ai-intelligence-mark {
+  animation: motion-float calc(3600ms * var(--motion-scale)) steps(14, end) infinite alternate;
+}
+.composer-send svg { animation: icon-swap calc(320ms * var(--motion-scale)) var(--ease-spring); }
+.segment.is-active svg { animation: motion-pop calc(380ms * var(--motion-scale)) var(--ease-out); }
+
+/* ---------- 8. Focus ---------- */
+/* El arco muestra el progreso real. Sin un segundo punto girando fuera del anillo. */
+
+.focus-presets button[aria-pressed="true"],
+.clip-filter-bar button[aria-pressed="true"] { animation: motion-pop calc(340ms * var(--motion-scale)) var(--ease-out); }
+.focus .link-btn {
+  transition: background-color var(--d-fast), border-color var(--d-fast), translate calc(260ms * var(--motion-scale)) var(--ease-spring);
+}
+.focus .link-btn:hover { translate: 0 -2px; }
+
+/* ---------- 9. Portapapeles y notas ---------- */
+.island[data-shape="expanded"] .view.is-active .clip-empty-icon {
+  animation: motion-float calc(3200ms * var(--motion-scale)) steps(12, end) infinite alternate;
+}
+.note { transition: box-shadow calc(220ms * var(--motion-scale)) ease; }
+.note:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-accent, var(--accent)) 45%, transparent); }
+.note-toolbar button {
+  transition: background-color var(--d-fast), color var(--d-fast), translate calc(220ms * var(--motion-scale)) var(--ease-spring), scale calc(160ms * var(--motion-scale)) var(--ease-out);
+}
+.note-toolbar button:hover { translate: 0 -1px; }
+.note-toolbar button:active { scale: 0.9; }
+.task-item { transition: translate calc(240ms * var(--motion-scale)) var(--ease-spring); }
+.task-item:hover { translate: 2px 0; }
+.task-item.is-completed .task-checkbox { animation: motion-pop calc(360ms * var(--motion-scale)) var(--ease-out); }
+
+/* ---------- 10. Dictado ---------- */
+/* Mientras escucha, una onda sale del micrófono (a saltos). */
+.island[data-shape="voice"] .voice-banner[data-state="recording"] .voice-mic-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid var(--voice-tone, currentColor);
+  pointer-events: none;
+  animation: voice-ping calc(1600ms * var(--motion-scale)) steps(12, end) infinite;
+}
+@keyframes voice-ping { from { opacity: 0.7; scale: 1; } to { opacity: 0; scale: 1.75; } }
+
+.voice-banner[data-state="recording"] .voice-stop { animation: motion-pop calc(420ms * var(--motion-scale)) var(--ease-out) calc(120ms * var(--motion-scale)) backwards; }
+/* El texto dictado se descubre de izquierda a derecha y sus acciones llegan una a una. */
+.voice-banner[data-state="done"] .voice-transcript { animation: transcript-wipe calc(620ms * var(--motion-scale)) var(--ease-out) calc(80ms * var(--motion-scale)) both; }
+@keyframes transcript-wipe { from { clip-path: inset(0 100% 0 0); translate: -6px 0; } to { clip-path: inset(0 0 0 0); } }
+.voice-banner[data-state="done"] .voice-actions .voice-btn { animation: motion-rise calc(380ms * var(--motion-scale)) var(--ease-spring) backwards; }
+.voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(1) { animation-delay: calc(160ms * var(--motion-scale)); }
+.voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(2) { animation-delay: calc(205ms * var(--motion-scale)); }
+.voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(3) { animation-delay: calc(250ms * var(--motion-scale)); }
+.voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(4) { animation-delay: calc(295ms * var(--motion-scale)); }
+
+/* ---------- 11. IA rápida ---------- */
+.island[data-shape="ai-input"] .ai-input-view > * { animation: motion-rise calc(420ms * var(--motion-scale)) var(--ease-out) backwards; }
+.island[data-shape="ai-input"] .ai-input-view > :nth-child(1) { animation-delay: calc(90ms * var(--motion-scale)); }
+.island[data-shape="ai-input"] .ai-input-view > :nth-child(2) { animation-delay: calc(140ms * var(--motion-scale)); }
+.quick-prompts button {
+  transition: background-color var(--d-fast), color var(--d-fast), translate calc(240ms * var(--motion-scale)) var(--ease-spring);
+}
+.quick-prompts button:hover { translate: 0 -2px; }
+
+/* Mientras piensa, un arco gira alrededor del icono (12 saltos por vuelta) y la flecha de enviar despega. */
+.ai-quick-glyph { position: relative; }
+.ai-input-view[data-phase="working"] .ai-quick-glyph::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--quick-accent, var(--ai-color));
+  pointer-events: none;
+  animation: motion-spin calc(900ms * var(--motion-scale)) steps(12, end) infinite;
+}
+.ai-input-view[data-phase="working"] .quick-submit svg { animation: quick-launch calc(560ms * var(--motion-scale)) var(--ease-out); }
+.island[data-shape="ai-input"][data-ai-expanded="true"] .ai-input-response-wrap:not([hidden]) { animation: motion-rise calc(360ms * var(--motion-scale)) var(--ease-out) backwards; }
+@keyframes quick-launch { 40% { translate: 0 -14px; opacity: 0; } 41% { translate: 0 12px; opacity: 0; } }
+
+/* ---------- 12. Dictado (transcribing), pegar y soltar documentos ---------- */
+.island[data-shape="voice"] .voice-banner[data-state="transcribing"] .voice-mic-icon::after {
+  animation: none;
+}
+
+/* Arrastrar archivos sobre la isla / panel abierto: el documento desciende hacia la bandeja a saltos. */
+.island[data-shape="drop"] .drop[data-state="over"] .drop-doc-badge {
+  animation: drop-doc-glide calc(960ms * var(--motion-scale)) steps(8, end) infinite;
+}
+.island[data-drop="over"][data-shape="expanded"] .drop-overlay-doc {
+  animation: drop-doc-glide calc(1050ms * var(--motion-scale)) steps(8, end) infinite;
+}
+.island[data-drop="over"][data-shape="expanded"] .drop-overlay-icon::before {
+  animation: drop-halo-pulse calc(1500ms * var(--motion-scale)) steps(8, end) infinite;
+}
+@keyframes drop-doc-glide {
+  0% { opacity: 0.78; translate: 0 -7px; scale: 0.88; rotate: -6deg; }
+  36% { opacity: 1; translate: 0 -2px; scale: 1; rotate: -1deg; }
+  72% { opacity: 0.92; translate: 0 3px; scale: 0.92; rotate: 3deg; }
+  100% { opacity: 0.78; translate: 0 -7px; scale: 0.88; rotate: -6deg; }
+}
+@keyframes drop-halo-pulse {
+  from { opacity: 0.65; scale: 0.96; }
+  50% { opacity: 0.22; scale: 1.2; }
+  to { opacity: 0.65; scale: 0.96; }
+}
+
+/* Al soltar: pop de confirmación y anillo efímero (animación finita). */
+.island[data-shape="drop"] .drop[data-state="done"] .drop-icon {
+  animation: drop-done-pop calc(460ms * var(--motion-scale)) var(--ease-spring) both;
+}
+.island[data-shape="drop"] .drop[data-state="done"] .drop-icon::after {
+  animation: drop-done-ring calc(620ms * var(--motion-scale)) var(--ease-out) both;
+}
+@keyframes drop-done-pop {
+  0% { scale: 0.76; }
+  55% { scale: 1.1; }
+  100% { scale: 1; }
+}
+@keyframes drop-done-ring {
+  from { opacity: 0.82; scale: 0.9; }
+  to { opacity: 0; scale: 1.75; }
+}
+
+/* Llegada de documentos a la bandeja: descienden suavemente desde arriba. */
+.island[data-shape="expanded"] .view.is-active .file.is-new {
+  animation: file-drop-in calc(620ms * var(--motion-scale)) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms * var(--motion-scale));
+}
+@keyframes file-drop-in {
+  0% { opacity: 0; translate: 0 -22px; rotate: -5deg; scale: .86; }
+  55% { opacity: 1; translate: 0 3px; rotate: 1.2deg; scale: 1.025; }
+  78% { translate: 0 -1px; rotate: -.4deg; scale: .995; }
+  100% { opacity: 1; translate: 0 0; rotate: 0deg; scale: 1; }
+}
+
+/* Pegar (Ctrl+V): barrido sutil de luz verde, sello del icono y pulso en teclas (finito). */
+.island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse::after {
+  animation: paste-sheen calc(560ms * var(--motion-scale)) var(--ease-out) both;
+}
+.island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse .key-chip {
+  animation: paste-chip-stamp calc(460ms * var(--motion-scale)) var(--ease-spring) both;
+}
+.island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse .key-trailing kbd {
+  animation: paste-kbd-tap calc(340ms * var(--motion-scale)) var(--ease-spring) both;
+}
+.island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse .key-trailing kbd:nth-child(2) {
+  animation-delay: calc(65ms * var(--motion-scale));
+}
+@keyframes paste-sheen {
+  from { opacity: 0.75; translate: -115% 0; }
+  to { opacity: 0; translate: 120% 0; }
+}
+@keyframes paste-chip-stamp {
+  0% { scale: 0.76; translate: 0 -3px; }
+  50% { scale: 1.1; translate: 0 1px; }
+  100% { scale: 1; translate: 0 0; }
+}
+@keyframes paste-kbd-tap {
+  0% { scale: 0.92; translate: 0 -2px; }
+  45% { scale: 1.04; translate: 0 1.5px; }
+  100% { scale: 1; translate: 0 0; }
+}
+
+/* Reducción de movimiento: sin animaciones de pegado/arrastre continuas ni bruscas. */
+:root:is([data-reduce-motion="true"], [data-animations="off"]) :is(.drop-doc-badge, .drop-overlay-doc, .drop-overlay-icon::before, .voice-banner[data-state="transcribing"] .voice-mic-icon::after) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .island[data-shape="drop"] .drop[data-state="over"] .drop-doc-badge,
+  .island[data-drop="over"] .drop-overlay-doc,
+  .island[data-drop="over"] .drop-overlay-icon::before,
+  .island[data-shape="voice"] .voice-banner[data-state="transcribing"] .voice-mic-icon::after {
+    animation: none !important;
+  }
+}

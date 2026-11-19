@@ -1,22 +1,28 @@
 // =============================================================================
 //  renderer/modules/clock.js — Fecha y hora en vivo (barra superior del panel)
 // -----------------------------------------------------------------------------
-//  Solo corre con el panel abierto. Se actualiza una vez por segundo, justo
-//  cuando cambia el segundo (así nunca va "atrasado" medio segundo).
-//  El widget Reloj de Home se mueve con este mismo segundo (onClockTick).
+//  El panel y el widget de Home comparten un pulso por segundo. El reloj junto
+//  a Clawd solo necesita un pulso por minuto, y se detiene si no está visible.
 // =============================================================================
 
 import { $, setText, setRollingText, capitalize } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
+import { onShapeChange } from './island.js';
 
 const dateEl = $('date');
 const clockMainEl = $('clock-main');
 const clockSecondsEl = $('clock-seconds');
+const islandClockEl = $('island-clock');
 
 let dateFormatter = null;
 let timeFormatter = null;
 let clockTimer = null;
+let clockMode = '';
+let compactFormatter = null;
+let compactMinute = -1;
+let fullscreenHidden = false;
+let appPaused = false;
 const tickListeners = [];
 
 /** Avisa a `listener(ahora)` en cada segundo, mientras el panel está abierto. */
@@ -37,6 +43,28 @@ function createFormatters() {
     dateFormatter = new Intl.DateTimeFormat('es-ES', dateOptions);
     timeFormatter = new Intl.DateTimeFormat('es-ES', timeOptions);
   }
+  compactFormatter = new Intl.DateTimeFormat(dateFormatter.resolvedOptions().locale, {
+    hour: '2-digit', minute: '2-digit', hour12: state.settings.hour12,
+  });
+  compactMinute = -1;
+}
+
+function compactVisible() {
+  return state.settings.islandClock === true && ['mini', 'pill', 'activity'].includes(state.shape);
+}
+
+function renderCompactClock(now) {
+  if (!islandClockEl || !compactVisible()) return;
+  const minute = Math.floor(now.getTime() / 60000);
+  if (minute === compactMinute) return;
+  compactMinute = minute;
+  const parts = compactFormatter.formatToParts(now);
+  const hour = parts.find(part => part.type === 'hour')?.value || '';
+  const minutes = parts.find(part => part.type === 'minute')?.value || '';
+  setText(islandClockEl, `${hour}:${minutes}`);
+  islandClockEl.dateTime = now.toISOString();
+  islandClockEl.setAttribute('aria-label', compactFormatter.format(now));
+  islandClockEl.title = compactFormatter.format(now);
 }
 
 function renderClock() {
@@ -57,14 +85,22 @@ function renderClock() {
   tickListeners.forEach((listener) => listener(now));
 }
 
-function startClock() {
+function syncClock(force = false) {
+  const visible = !document.hidden && !fullscreenHidden && !appPaused;
+  const mode = visible && (state.isExpanded ? 'panel' : compactVisible() ? 'compact' : '');
+  if (force !== true && clockTimer && mode === clockMode) return;
   stopClock();
-  const tick = () => {
-    renderClock();
-    // Esperamos justo hasta el siguiente cambio de segundo (1 vez por segundo).
-    clockTimer = setTimeout(tick, 1000 - (Date.now() % 1000));
-  };
-  tick();
+  clockMode = mode;
+  if (!mode) return;
+  if (!dateFormatter) createFormatters();
+  if (state.isExpanded) renderClock();
+  renderCompactClock(new Date());
+  // El panel usa segundos; con la isla cerrada basta un único despertar al minuto.
+  const period = state.isExpanded ? 1000 : 60000;
+  clockTimer = setTimeout(() => {
+    clockTimer = null;
+    syncClock();
+  }, period - (Date.now() % period) + 5);
 }
 
 function stopClock() {
@@ -75,10 +111,14 @@ function stopClock() {
 /** Al arrancar y cada vez que cambia settings.json (idioma, formato de 12 h). */
 export function applyClockSettings() {
   createFormatters();
-  if (state.isExpanded) renderClock();
+  document.documentElement.dataset.islandClock = String(state.settings.islandClock === true);
+  syncClock(true);
 }
 
 export function initClock() {
-  // Con el panel cerrado el reloj no se ve: no gastamos nada.
-  onPanelChange((expanded) => (expanded ? startClock() : stopClock()));
+  onPanelChange(() => syncClock());
+  onShapeChange(() => syncClock());
+  document.addEventListener('visibilitychange', syncClock);
+  window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; syncClock(); });
+  window.notch.onPausedChange?.(paused => { appPaused = paused; syncClock(); });
 }

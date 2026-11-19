@@ -13,7 +13,7 @@ const percentEl = $('home-water-percent');
 const fillEl = $('home-water-fill');
 const btnEl = $('home-water-btn');
 
-let waterData = { currentMl: 0, targetMl: 2000 };
+let waterData = { consumedMl: 0, targetMl: 2000 };
 
 async function loadWater() {
   if (window.notch?.water?.get) {
@@ -28,7 +28,7 @@ async function loadWater() {
 
 function render() {
   if (!amountEl) return;
-  const current = waterData.currentMl || 0;
+  const current = waterData.consumedMl || 0; // main/water.js lo llama consumedMl
   const target = waterData.targetMl || 2000;
   const ratio = Math.min(1, Math.max(0, current / target));
   const percent = Math.round(ratio * 100);

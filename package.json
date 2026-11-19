@@ -10,6 +10,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
+    "preview:studio": "electron scripts/preview-studio.cjs",
     "build:helper": "dotnet publish helpers/WinHelper -c Release -o helpers/WinHelper/publish",
     "pack": "npm run build:helper && electron-builder --win --dir",
     "dist": "npm run build:helper && electron-builder --win",
@@ -30,6 +31,10 @@
       "assets/**/*"
     ],
     "extraResources": [
+      {
+        "from": "helpers/GamingBridge.ps1",
+        "to": "GamingBridge.ps1"
+      },
       {
         "from": "config",
         "to": "config"
@@ -53,6 +58,7 @@
     }
   },
   "dependencies": {
+    "qrcode-generator": "2.0.4",
     "simple-icons": "^16.36.0"
   }
 }

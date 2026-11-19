@@ -54,7 +54,8 @@ describe('estilo Apple: Casa de Clawd', () => {
   const js = read('renderer/casa-clawd.js');
 
   it('usa el verde de la isla como acento y deja el naranja solo para el logo', () => {
-    assert.match(css, /--accent: #30d158;/);
+    assert.match(css, /--accent: #b7e8d0;/);
+    assert.match(read('renderer/studio.css'), /--accent: #b7e8d0;/);
     assert.match(css, /--clawd-orange: #f59e0b;/);
     assert.match(css, /data-theme="light"\] \{[^}]*--accent: #1f7a35;/); // AA con texto blanco en el botón primario
     assert.match(css, /\.casa-clawd-icon \{[^}]*background: var\(--clawd-orange\)/);
@@ -87,6 +88,20 @@ describe('tarjeta del dictado', () => {
 
   it('descartar la tarjeta le dice a main que vuelva a idle', () => {
     const fn = voice.slice(voice.indexOf('export function dismissVoice'), voice.indexOf('/** Manejo de cambios de estado'));
-    assert.match(fn, /status === 'done'\) window\.notch\.voice\?\.cancel\(\)/);
+    const executable = fn.replace('export function', 'function');
+    for (const status of ['recording', 'transcribing', 'done', 'error']) {
+      let cancelled = 0;
+      let animationsCancelled = 0;
+      const stopped = [];
+      const context = { state: { voice: { status } }, window: { notch: { voice: { cancel: () => cancelled++ } } },
+        clearTimeout() {}, clearInterval() {}, errorDismissTimer: null, durationTimer: null,
+        stopWaveformAnimation() {}, stopListenHalo() {}, stopOnBeat: name => stopped.push(name),
+        cancelVoiceAnimations: () => animationsCancelled++, $: () => null, bannerEl: null, isRecording: false, updateShape() {} };
+      require('node:vm').runInNewContext(executable + '\ndismissVoice();', context);
+      assert.equal(cancelled, 1, status);
+      assert.equal(context.state.voice.status, 'idle');
+      assert.deepEqual(stopped, ['voice-processing']);
+      assert.equal(animationsCancelled, 1);
+    }
   });
 });

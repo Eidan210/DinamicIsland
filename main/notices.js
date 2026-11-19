@@ -6,9 +6,8 @@
 //  se guardan aquí y se mandan a la página. Ella los enseña en el centro de
 //  avisos del panel y, si son importantes, también en la isla unos segundos.
 //
-//  Solo viven en memoria: al cerrar Notch se olvidan. Notch no lee las
-//  notificaciones de otras apps (Windows solo lo permite a apps instaladas
-//  desde la Microsoft Store).
+//  Solo viven en memoria: al cerrar Notch se olvidan. Los avisos de llamadas
+//  se generan aparte a partir de los controles de llamada que expone la app.
 // =============================================================================
 
 'use strict';
@@ -31,7 +30,21 @@ let nextId = 1;
  * @param {string} [notice.key]   si ya hay un aviso con esta clave, este lo sustituye
  *                                 (así un mismo error no se repite diez veces)
  */
-function addNotice({ title, text = '', kind = 'info', tone = 'info', alert = false, key = '' }) {
+function addNotice({
+  title,
+  text = '',
+  kind = 'info',
+  tone = 'info',
+  alert = false,
+  key = '',
+  mode = '',
+  variant = '',
+  appId = '',
+  appName = '',
+  appIcon = '',
+  appColor = '',
+  timeLabel = '',
+}) {
   if (key) removeFromList(key);
   const notice = {
     id: nextId++,
@@ -41,6 +54,13 @@ function addNotice({ title, text = '', kind = 'info', tone = 'info', alert = fal
     title: String(title),
     text: String(text),
     alert: alert === true,
+    ...(['off', 'cancellation', 'transparency', 'adaptive'].includes(mode) ? { mode } : {}),
+    ...(variant ? { variant: String(variant) } : {}),
+    ...(appId ? { appId: String(appId) } : {}),
+    ...(appName ? { appName: String(appName) } : {}),
+    ...(appIcon ? { appIcon: String(appIcon) } : {}),
+    ...(appColor ? { appColor: String(appColor) } : {}),
+    ...(timeLabel ? { timeLabel: String(timeLabel) } : {}),
     time: Date.now(),
   };
   notices.push(notice);

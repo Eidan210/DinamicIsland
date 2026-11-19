@@ -15,7 +15,8 @@
 import { $, animate, setText, getMotionScale } from './utils.js';
 import { state } from './state.js';
 import { showAlert, updateShape } from './island.js';
-import { onPanelChange } from './panel.js';
+import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
+import { onTabChange } from './tabs.js';
 
 const MAX_NOTICES = 50;
 const ALERT_MS = 4500; // lo que dura un aviso importante en la isla
@@ -23,7 +24,7 @@ const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Icono de cada tipo de aviso (están en index.html, al principio)
-const KIND_ICONS = { pomodoro: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check' };
+const KIND_ICONS = { pomodoro: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
 const TONES = ['info', 'success', 'warning', 'danger'];
 
@@ -37,12 +38,15 @@ const clearButton = $('notices-clear');
 const statusDot = $('status-dot');
 const alertEl = $('alert');
 const alertIcon = $('alert-icon');
+const alertAppImg = $('alert-app-img');
 const alertTitle = $('alert-title');
 const alertBody = $('alert-body');
+const alertTime = $('alert-time');
 
 let notices = []; // del más antiguo al más nuevo
 let localCount = 0;
 let openOnExpand = false; // pulsaste un aviso de la isla: al abrirse el panel, enseñamos la lista
+let alertSwapGeneration = 0;
 
 function iconFor(notice) {
   return KIND_ICONS[notice.kind] || TONE_ICONS[notice.tone] || 'i-info';
@@ -58,6 +62,13 @@ function cleanNotice(notice) {
     title: String(notice.title || ''),
     text: String(notice.text || ''),
     alert: notice.alert === true,
+    mode: ['off', 'cancellation', 'transparency', 'adaptive'].includes(notice.mode) ? notice.mode : '',
+    variant: typeof notice.variant === 'string' ? notice.variant : '',
+    appId: typeof notice.appId === 'string' ? notice.appId : '',
+    appName: typeof notice.appName === 'string' ? notice.appName : '',
+    appIcon: typeof notice.appIcon === 'string' && notice.appIcon.startsWith('data:image/') ? notice.appIcon : '',
+    appColor: typeof notice.appColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(notice.appColor) ? notice.appColor : '',
+    timeLabel: typeof notice.timeLabel === 'string' ? notice.timeLabel : '',
     time: Number(notice.time) || Date.now(),
     unread: true,
   };
@@ -79,7 +90,10 @@ function addNotice(rawNotice, { present = true } = {}) {
     ringBell();
   }
   renderCount();
-  if (present && notice.alert && !state.isExpanded) presentAlert(notice);
+  const suppressedByDnd =
+    state.settings?.doNotDisturb === true ||
+    (notice.kind === 'windows-notification' && state.settings?.windowsNotifications === false);
+  if (present && notice.alert && !state.isExpanded && !suppressedByDnd) presentAlert(notice);
 }
 
 /** Avisos que nacen en la página (p. ej. la batería). */
@@ -116,9 +130,11 @@ function clearAll() {
 // Dibujar
 // -----------------------------------------------------------------------------
 
-/** Determina si el aviso usa C2 (notch-drop) o C1 (pastilla corta). */
+/** Determina si el aviso usa C2 (notch-drop), notification (Hito 2) o C1 (pastilla corta). */
 export function getAlertVariant(notice) {
   if (notice.variant) return notice.variant;
+  if (notice.kind === 'windows-notification') return 'notification';
+  if (notice.kind === 'airpods' || notice.kind === 'headphones') return 'accessory';
   if (notice.kind === 'water' || notice.kind === 'pomodoro' || notice.kind === 'task') {
     return 'notch-drop';
   }
@@ -126,7 +142,46 @@ export function getAlertVariant(notice) {
 }
 
 export function getAlertDuration(variant) {
+  if (variant === 'accessory') return 4500;
+  if (variant === 'notification') return 4200;
   return variant === 'notch-drop' ? 5000 : 2500;
+}
+
+function renderAlert(notice) {
+  alertSwapGeneration++;
+  const accessory = notice.kind === 'airpods' || notice.kind === 'headphones';
+  const isWinNotif = notice.kind === 'windows-notification' || notice.variant === 'notification';
+  alertEl.dataset.tone = notice.tone;
+  alertEl.dataset.kind = notice.kind;
+  alertEl.dataset.mode = notice.mode || '';
+  if (notice.appColor) {
+    alertEl.style?.setProperty?.('--app-color', notice.appColor);
+  } else {
+    alertEl.style?.removeProperty?.('--app-color');
+  }
+  if (alertAppImg) {
+    if (isWinNotif && notice.appIcon) {
+      alertAppImg.src = notice.appIcon;
+      alertAppImg.hidden = false;
+      alertEl.dataset.hasAppIcon = 'true';
+    } else {
+      alertAppImg.removeAttribute?.('src');
+      alertAppImg.hidden = true;
+      delete alertEl.dataset.hasAppIcon;
+    }
+  }
+  if (alertTime) {
+    if (isWinNotif) {
+      alertTime.hidden = false;
+      setText(alertTime, notice.timeLabel || timeAgo(notice.time));
+    } else {
+      alertTime.hidden = true;
+      setText(alertTime, '');
+    }
+  }
+  alertIcon.setAttribute('href', `#${iconFor(notice)}`);
+  setText(alertTitle, accessory && !notice.mode ? notice.text : notice.title);
+  setText(alertBody, accessory && !notice.mode ? notice.title : notice.text);
 }
 
 /**
@@ -134,6 +189,7 @@ export function getAlertDuration(variant) {
  * sin contraer y reabrir la forma de la isla.
  */
 function animateAlertSwap(notice, duration, variant) {
+  const generation = ++alertSwapGeneration;
   const scale = typeof getMotionScale === 'function' ? getMotionScale() : 1;
   const exitDuration = Math.round(120 * scale);
   const enterDuration = Math.round(220 * scale);
@@ -157,10 +213,8 @@ function animateAlertSwap(notice, duration, variant) {
   );
 
   setTimeout(() => {
-    alertEl.dataset.tone = notice.tone;
-    alertIcon.setAttribute('href', `#${iconFor(notice)}`);
-    setText(alertTitle, notice.title);
-    setText(alertBody, notice.text);
+    if (generation !== alertSwapGeneration) return;
+    renderAlert(notice);
     showAlert(duration, { variant });
     updateShape();
 
@@ -192,10 +246,7 @@ function presentAlert(notice) {
     // Si ya hay un aviso en pantalla, animación B3 sin cerrar y reabrir
     animateAlertSwap(notice, duration, variant);
   } else {
-    alertEl.dataset.tone = notice.tone;
-    alertIcon.setAttribute('href', `#${iconFor(notice)}`);
-    setText(alertTitle, notice.title);
-    setText(alertBody, notice.text);
+    renderAlert(notice);
     showAlert(duration, { variant });
     updateShape();
   }
@@ -230,7 +281,16 @@ function createNoticeItem(notice, index) {
 
   const icon = document.createElement('span');
   icon.className = 'notice-icon';
-  icon.append(createIcon(iconFor(notice)));
+  if (notice.appColor) icon.style?.setProperty?.('--app-color', notice.appColor);
+  if (notice.appIcon) {
+    const img = document.createElement('img');
+    img.className = 'notice-app-img';
+    img.src = notice.appIcon;
+    img.alt = notice.appName || '';
+    icon.append(img);
+  } else {
+    icon.append(createIcon(iconFor(notice)));
+  }
 
   // textContent (no innerHTML): el texto nunca se interpreta como HTML.
   const title = document.createElement('span');
@@ -322,18 +382,25 @@ function isOpen() {
 }
 
 function openList() {
+  claimPanelPopover(closeList);
   renderList(); // con el punto azul en los que no habías visto...
   popover.classList.add('is-open');
+  popover.inert = false;
+  popover.setAttribute('aria-hidden', 'false');
   bellButton.setAttribute('aria-expanded', 'true');
   notices.forEach((notice) => {
     notice.unread = false; // ...que a partir de ahora cuentan como vistos
   });
   renderCount();
+  popover.focus({ preventScroll: true });
 }
 
 function closeList() {
   if (!isOpen()) return;
+  releasePanelPopover(closeList);
   popover.classList.remove('is-open');
+  popover.inert = true;
+  popover.setAttribute('aria-hidden', 'true');
   bellButton.setAttribute('aria-expanded', 'false');
 }
 
@@ -357,7 +424,7 @@ export function initNotices() {
       if (event.key === 'Escape' && isOpen()) {
         event.preventDefault();
         closeList();
-        bellButton.blur(); // sin el anillo de foco en la campana
+        bellButton.focus({ preventScroll: true });
       }
     },
     true
@@ -384,6 +451,7 @@ export function initNotices() {
     }
     openOnExpand = false;
   });
+  onTabChange(closeList);
 
   window.notch.notices.onAdd((notice) => addNotice(notice));
   window.notch.notices.onRemove(removeByKey);

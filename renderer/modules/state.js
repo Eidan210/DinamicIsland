@@ -7,6 +7,7 @@
 // =============================================================================
 
 export const state = {
+  gaming: { phase: 'idle', startedAt: null, telemetry: null },
   // config/settings.json (main.js lo rellena al arrancar y cada vez que lo guardas)
   settings: {
     shortcut: 'Control+Alt+T',
@@ -15,6 +16,9 @@ export const state = {
     animations: 'always',
     locale: 'es-ES',
     hour12: false,
+    islandClock: true,
+    dockWhenMinimized: true,
+    keyboardShift: false,
     autoHide: true,
     revealOnHover: true,
     pomodoroMinutes: 25,
@@ -24,11 +28,16 @@ export const state = {
     volumeIndicator: true,
     glow: true,
     clawd: true,
+    mascot: 'clawd',
+    christmasDecor: false,
     clawdSleepMinutes: 5,
     clawdByeTime: '18:00',
     clawdCostume: 'auto',
   },
   isExpanded: false, // ¿el panel está abierto?
+  airpodsOpen: false,
+  audio: { devices: [], pendingId: null },
+  call: { status: 'idle', available: 'starting', id: '', app: '', caller: '', startedAt: 0, canOpen: false, dismissed: false },
   initialized: false, // ¿terminó el arranque?
 
   // Ratón (solo nos llegan sus movimientos cuando pasa por la zona de la ventana)
@@ -45,6 +54,12 @@ export const state = {
   // Pomodoro (lo actualiza pomodoro.js con lo que manda main)
   pomodoro: {
     status: 'idle',
+    phase: 'focus',
+    blockIndex: 1,
+    blocksTotal: 1,
+    blocksCompleted: 0,
+    breaksCompleted: 0,
+    breakMinutes: 5,
     durationMs: 25 * 60 * 1000,
     remainingMs: 25 * 60 * 1000,
     endsAt: null,
@@ -76,7 +91,7 @@ export const state = {
   volume: { level: 0, muted: false },
 
   // Batería (la actualiza battery.js). En un PC de sobremesa: llena y "cargando".
-  battery: { level: 1, charging: true },
+  battery: { level: 1, charging: true, available: false },
 
   // IA: sesiones de Claude Code / Antigravity y decisiones pendientes (ai.js)
   ai: { server: { listening: false, port: 0, error: '' }, lastEventAt: 0, sessions: [], pending: [] },

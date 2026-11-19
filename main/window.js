@@ -21,7 +21,7 @@ const music = require('./music');
 // transparentes en Windows produce parpadeos.
 // ⚠️ Si cambias PANEL_* o TOP_GAP, cambia también las variables de renderer/styles.css.
 const PANEL_WIDTH = 720;
-const PANEL_HEIGHT = 360;
+const PANEL_HEIGHT = 420;
 const TOP_GAP = 8; // separación entre el borde de arriba de la pantalla y el notch
 const FLOAT_OFFSET = 14; // cuánto baja la isla en el estilo 'floating' (igual que --float-offset en styles.css)
 const SHADOW_MARGIN = 50; // espacio extra alrededor para que la sombra no se corte
@@ -57,6 +57,7 @@ function getWindowBounds() {
 }
 
 function createWindow() {
+  const studioPreview = app.commandLine?.hasSwitch?.('studio-preview') === true;
   const win = new BrowserWindow({
     ...getWindowBounds(),
     title: 'Notch',
@@ -71,8 +72,8 @@ function createWindow() {
     maximizable: false,
     fullscreenable: false,
     alwaysOnTop: true, // siempre por encima del resto de ventanas
-    skipTaskbar: true, // sin icono en la barra de tareas
-    type: 'toolbar', // en Windows es una "tool window": tampoco sale en Alt+Tab
+    skipTaskbar: !studioPreview, // la prueba puede encontrarse en Alt+Tab sin afectar a la app habitual
+    type: studioPreview ? 'normal' : 'toolbar',
     webPreferences: {
       preload: path.join(ROOT_DIR, 'preload.js'),
       contextIsolation: true, // la página no puede tocar el preload ni Node
@@ -102,9 +103,9 @@ function createWindow() {
     sendToRenderer('notch:expanded', state.isExpanded);
   });
 
-  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
-    if (level >= 2) {
-      console.warn(`[renderer] ${message} (${sourceId}:${line})`);
+  win.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+    if (level === 'warning' || level === 'error') {
+      console.warn(`[renderer] ${message} (${sourceId}:${lineNumber})`);
     }
   });
 
@@ -128,9 +129,16 @@ function createWindow() {
     }
   });
 
-  // Clic derecho en un cuadro de texto (la nota): menú de edición.
+  win.on('session-end', () => {
+    state.isSystemShutdown = true;
+    state.isQuitting = true;
+    if (!win.isDestroyed()) win.destroy();
+  });
+
+  // Clic derecho en cuadros de texto o selección en Ask Notch: menú contextual.
   win.webContents.on('context-menu', (_event, params) => {
     if (params.isEditable) showEditMenu();
+    else if ((params.selectionText || '').trim() || state.aiQuickOpen) showSelectionMenu(params);
   });
 
   // Seguridad: la página nunca navega a otra URL ni abre ventanas nuevas.
@@ -186,19 +194,33 @@ function stopDevMetricsLogger() {
 }
 
 let isFullscreenHidden = false;
+let gamingPromptVisible = false;
+
+function syncFullscreenPresentation() {
+  const { win } = state;
+  if (!win || win.isDestroyed()) return;
+  const hidden = isFullscreenHidden && !gamingPromptVisible && !state.aiQuickOpen;
+  if (hidden || state.isPaused) win.hide();
+  else win.showInactive();
+  sendToRenderer('notch:fullscreen', hidden);
+}
+
+/** The game invitation may briefly appear over a game, without taking focus. */
+function setGamingPromptVisible(visible) {
+  const next = visible === true;
+  if (gamingPromptVisible === next) return;
+  gamingPromptVisible = next;
+  if (isFullscreenHidden) syncFullscreenPresentation();
+}
 
 /** Oculta o muestra la ventana de Notch al entrar o salir de pantalla completa. */
 function setFullscreenHidden(active) {
   const { win } = state;
-  if (!win || win.isDestroyed()) return;
   isFullscreenHidden = Boolean(active);
-  if (isFullscreenHidden) {
-    if (state.isExpanded) setExpanded(false);
-    win.hide();
-  } else {
-    if (!state.isPaused) win.showInactive();
-  }
-  sendToRenderer('notch:fullscreen', isFullscreenHidden);
+  state.fullscreenHidden = isFullscreenHidden;
+  if (!win || win.isDestroyed()) return;
+  if (isFullscreenHidden && state.isExpanded) setExpanded(false);
+  syncFullscreenPresentation();
 }
 
 function isFullscreenActive() {
@@ -242,19 +264,24 @@ function releaseFocus() {
 }
 
 /** Abre el panel directamente en una página (atajos Ctrl+Alt+1…6, la notificación...). */
-function openTab(tabName) {
+function openTab(tabName, { files = false } = {}) {
   const { win } = state;
   if (!win || win.isDestroyed()) return;
+  const hidden = Array.isArray(state.settings?.hiddenPages) ? state.settings.hiddenPages : [];
+  if (hidden.includes(tabName) && !files) return;
   state.currentTab = tabName;
   // Primero cambiamos de página y después abrimos: así el panel se abre ya en
   // ella, sin verse antes la anterior.
-  sendToRenderer('notch:show-tab', tabName);
+  if (files) sendToRenderer('notch:show-tray');
+  else sendToRenderer('notch:show-tab', tabName);
   if (state.isExpanded) win.focus(); // ya abierto: el foco, para poder escribir (p. ej. en la Nota)
   else setExpanded(true);
 }
 
 /** Atajo de una página: la abre y, si ya se estaba viendo, cierra el panel. */
 function togglePage(tabName) {
+  const hidden = Array.isArray(state.settings?.hiddenPages) ? state.settings.hiddenPages : [];
+  if (hidden.includes(tabName)) return;
   if (state.isExpanded && state.currentTab === tabName) setExpanded(false, { restoreFocus: true });
   else openTab(tabName);
 }
@@ -352,16 +379,41 @@ function showContextMenu() {
 
 /** Menú de edición para los cuadros de texto (Ctrl+C, Ctrl+V... también funcionan). */
 function showEditMenu() {
+  const win = state.win;
+  if (!win || win.isDestroyed()) return;
+  const inQuick = Boolean(state.aiQuickOpen);
   Menu.buildFromTemplate([
-    { role: 'undo', label: 'Deshacer' },
-    { role: 'redo', label: 'Rehacer' },
+    inQuick
+      ? {
+          label: 'Deshacer',
+          accelerator: 'CmdOrCtrl+Z',
+          click: () => { if (!win.isDestroyed()) win.webContents.send('ai-quick:edit', 'undo'); },
+        }
+      : { role: 'undo', label: 'Deshacer' },
+    inQuick
+      ? {
+          label: 'Rehacer',
+          accelerator: 'CmdOrCtrl+Shift+Z',
+          click: () => { if (!win.isDestroyed()) win.webContents.send('ai-quick:edit', 'redo'); },
+        }
+      : { role: 'redo', label: 'Rehacer' },
     { type: 'separator' },
     { role: 'cut', label: 'Cortar' },
     { role: 'copy', label: 'Copiar' },
     { role: 'paste', label: 'Pegar' },
     { type: 'separator' },
     { role: 'selectAll', label: 'Seleccionar todo' },
-  ]).popup({ window: state.win });
+  ]).popup({ window: win });
+}
+
+function showSelectionMenu(params) {
+  const win = state.win;
+  if (!win || win.isDestroyed()) return;
+  const hasSelection = Boolean((params?.selectionText || '').trim());
+  Menu.buildFromTemplate([
+    { role: 'copy', label: 'Copiar', enabled: hasSelection },
+    { role: 'selectAll', label: 'Seleccionar todo' },
+  ]).popup({ window: win });
 }
 
 module.exports = {
@@ -379,4 +431,5 @@ module.exports = {
   showContextMenu,
   setFullscreenHidden,
   isFullscreenActive,
+  setGamingPromptVisible,
 };

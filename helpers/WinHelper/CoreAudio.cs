@@ -185,8 +185,8 @@ internal struct PropertyKey
 }
 
 /// <summary>
-/// Un valor de una propiedad (PROPVARIANT). Solo leemos textos: si ValueType es
-/// VT_LPWSTR, Pointer apunta al texto. Mide 24 bytes en Windows de 64 bits.
+/// Un valor de una propiedad (PROPVARIANT). Con VT_LPWSTR, Pointer apunta al texto;
+/// con VT_UI4, sus 32 bits bajos contienen el entero. Mide 24 bytes en Windows de 64 bits.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct PropVariant
@@ -270,6 +270,12 @@ internal static class CoreAudio
 
     /// <summary>VT_LPWSTR: el valor es un texto.</summary>
     public const ushort VtLpwstr = 31;
+
+    /// <summary>VT_UI4: el valor es un entero de 32 bits sin signo.</summary>
+    public const ushort VtUi4 = 19;
+
+    /// <summary>PKEY_AudioEndpoint_FormFactor, definido en mmdeviceapi.h.</summary>
+    public static readonly PropertyKey AudioEndpointFormFactor = new(new Guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"), 0);
 
     /// <summary>Grupo de propiedades con el nombre del dispositivo (PKEY_Device_*).</summary>
     public static readonly Guid DeviceNameProperties = new("A45C254E-DF1C-4EFD-8020-67D146A850E0");

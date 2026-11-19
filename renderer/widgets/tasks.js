@@ -26,11 +26,13 @@ async function loadTasks() {
 
 function render() {
   if (!listEl) return;
-  const pending = tasksData.filter((t) => !t.done);
+  // main/tasks.js guarda `completed` y `priority: 'urgent'` (no done/urgent).
+  const isUrgent = (t) => t.priority === 'urgent';
+  const pending = tasksData.filter((t) => !t.completed);
   // Ordenar: urgentes primero, luego por orden de creación
   const sorted = [...pending].sort((a, b) => {
-    if (a.urgent && !b.urgent) return -1;
-    if (!a.urgent && b.urgent) return 1;
+    if (isUrgent(a) && !isUrgent(b)) return -1;
+    if (!isUrgent(a) && isUrgent(b)) return 1;
     return 0;
   });
 
@@ -49,7 +51,7 @@ function render() {
   const preview = sorted.slice(0, 3);
   preview.forEach((task) => {
     const item = document.createElement('li');
-    item.className = `tasks-widget-item${task.urgent ? ' is-urgent' : ''}`;
+    item.className = `tasks-widget-item${isUrgent(task) ? ' is-urgent' : ''}`;
 
     const check = document.createElement('span');
     check.className = 'tasks-widget-check';

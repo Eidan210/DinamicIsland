@@ -1,0 +1,132 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const { validateAction, mapPoint } = require('../main/computer-protocol');
+
+function setup() {
+  const handlers = {}, events = [], native = [];
+  let captures = 0, deferNative = false, finishCapture;
+  const display = { id: 7, bounds: { x: -1280, y: 0, width: 1280, height: 720 }, scaleFactor: 1.5 };
+  const mock = {
+    helper: { getHelperStatus: () => 'ok', onHelperStatus: fn => { handlers.helper = fn; }, onHelperMessage: (name, fn) => { handlers[name] = fn; }, sendToHelper: line => {
+      const data = JSON.parse(line.slice(9));native.push(data);
+      if (data.action !== 'cancel' && !deferNative) queueMicrotask(() => handlers.computer({ id: data.id, ok: true }));
+    } },
+    electron: {
+      powerMonitor: { on: (name, fn) => { handlers[name] = fn; } },
+      screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, dipToScreenPoint: p => ({ x: p.x * 1.5, y: p.y * 1.5 }) },
+      desktopCapturer: { getSources: async () => { captures++;if (finishCapture) await new Promise(resolve => { finishCapture = resolve; });return [{ display_id: '7', thumbnail: { isEmpty: () => false, getSize: () => ({ width: 640, height: 360 }), toJPEG: () => Buffer.from('fixture-image') } }]; } },
+    },
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../main/computer-control.js'), 'utf8'), {
+    module, Buffer, console, setTimeout, clearTimeout,
+    require: id => id === 'electron' ? mock.electron : id === './helper' ? mock.helper : id === './bridge' ? { sendToRenderer: (name, data) => events.push({ name, data }) }
+      : id === './window' ? { setExpanded() {} } : id === './state' ? { state: {} } : id === './computer-protocol' ? require('../main/computer-protocol') : require(id),
+  });
+  const api = module.exports;
+  async function rpc(session, method, params = {}, authorization = `Bearer ${session.token}`) {
+    const response = await fetch(session.url, { method: 'POST', headers: { Authorization: authorization, 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    return { status: response.status, data: response.status === 200 ? await response.json() : null };
+  }
+  const call = (session, args) => rpc(session, 'tools/call', { name: 'computer', arguments: args });
+  return { api, rpc, call, handlers, events, native, display, captures: () => captures,
+    deferNative: () => { deferNative = true; }, deferCapture: () => { finishCapture = true; }, releaseCapture: () => finishCapture() };
+}
+
+test('validación estricta de acciones, teclas y coordenadas', () => {
+  assert.throws(() => validateAction({ action: 'status', constructor: 'unexpected' }));
+  for (const value of [{ action: 'shell', command: 'whoami' }, { action: 'click', snapshot: 'a', x: -1, y: 2 }, { action: 'key', keys: ['POWERSHELL'] }, { action: 'type', text: 'a'.repeat(4001) }, { action: 'scroll', snapshot: 'a', x: 1, y: 2, direction: 'down', amount: 99 }, { action: 'wait', ms: Infinity }]) assert.throws(() => validateAction(value));
+  assert.equal(validateAction({ action: 'type', text: '¡Mañana, café! 🦀' }).text, '¡Mañana, café! 🦀');
+  assert.deepEqual(validateAction({ action: 'key', keys: ['CTRL', 'L'] }).keys, ['CTRL', 'L']);
+});
+
+test('reserva el control durante el arranque y rechaza otra sesión simultánea', async t => {
+  const env = setup();
+  const starting = env.api.createComputerSession({ provider: 'claude' });
+  await assert.rejects(() => env.api.createComputerSession({ provider: 'gemini' }), /Ya hay/);
+  const session = await starting;
+  t.after(() => session.close());
+  assert.equal((await env.call(session, { action: 'status' })).data.result.isError, undefined);
+});
+
+test('cancelar durante el arranque revoca la sesión y permite una tarea nueva', async t => {
+  const env = setup();
+  let stopped = 0;
+  const starting = env.api.createComputerSession({ provider: 'claude', onStop: () => stopped++ });
+  env.api.stopComputer();
+  await assert.rejects(() => starting, /Control detenido/);
+  assert.equal(stopped, 1);
+  assert.equal(env.captures(), 0);
+  assert.deepEqual(env.native.map(action => action.action), ['cancel']);
+  const next = await env.api.createComputerSession({ provider: 'gemini' });
+  t.after(() => next.close());
+  assert.equal((await env.call(next, { action: 'status' })).status, 200);
+  assert.equal(next.closed, false);
+});
+
+test('cancelar una acción pendiente descarta su respuesta tardía sin afectar la tarea siguiente', async t => {
+  const env = setup();
+  let stopped = 0;
+  const session = await env.api.createComputerSession({ provider: 'claude', onStop: () => stopped++ });
+  t.after(() => session.close());
+  env.deferNative();
+  const request = env.call(session, { action: 'status' });
+  const cancelled = assert.rejects(() => request);
+  while (!env.native.length) await new Promise(resolve => setTimeout(resolve, 5));
+  const oldRequest = env.native[0];
+  env.api.stopComputer();
+  await cancelled;
+  const next = await env.api.createComputerSession({ provider: 'gemini' });
+  t.after(() => next.close());
+  env.handlers.computer({ id: oldRequest.id, ok: false, interrupted: true });
+  assert.equal(next.closed, false);
+  assert.equal(stopped, 1);
+});
+
+test('la conversión de píxeles respeta escala, monitores negativos y capturas caducadas', () => {
+  const display = { id: 1, bounds: { x: -1920, y: -100, width: 1920, height: 1080 }, scaleFactor: 1.5 };
+  const snapshot = { at: Date.now(), display: '1', bounds: { ...display.bounds }, scaleFactor: 1.5, width: 1280, height: 720 };
+  assert.deepEqual(mapPoint(snapshot, 640, 360, display, p => ({ x: p.x * 1.5, y: p.y * 1.5 })), { x: -1440, y: 660 });
+  assert.throws(() => mapPoint(snapshot, 1280, 1, display, p => p));
+  assert.throws(() => mapPoint({ ...snapshot, at: Date.now() - 61000 }, 1, 1, display, p => p));
+  assert.throws(() => mapPoint(snapshot, 1, 1, { ...display, scaleFactor: 2 }, p => p));
+});
+
+test('MCP exige autorización, y consultar capacidad no captura ni opera el escritorio', async t => {
+  const env = setup();const session = await env.api.createComputerSession({ provider: 'gemini' });t.after(() => session.close());
+  assert.equal((await env.rpc(session, 'tools/list', {}, 'Bearer incorrect')).status, 403);
+  const initialize = await env.rpc(session, 'initialize');assert.equal(initialize.data.result.serverInfo.name, 'notch-computer');
+  assert.equal((await env.rpc(session, 'tools/list')).data.result.tools[0].name, 'computer');
+  const status = await env.call(session, { action: 'status' });assert.equal(JSON.parse(status.data.result.content[0].text).ready, true);
+  assert.equal(env.captures(), 0);assert.deepEqual(env.native.map(a => a.action), ['status']);
+  const response = await fetch(session.url, { method: 'POST', headers: { Authorization: `Bearer ${session.token}`, Origin: 'https://untrusted.example' }, body: '{}' });assert.equal(response.status, 403);
+  await assert.rejects(() => env.api.createComputerSession({ provider: 'claude' }), /Ya hay/);
+});
+
+test('captura explícita, coordenadas reales y publicación de cada acción', async t => {
+  const env = setup();const session = await env.api.createComputerSession({ provider: 'claude' });t.after(() => session.close());
+  const shot = await env.call(session, { action: 'screenshot' });const meta = JSON.parse(shot.data.result.content[0].text);
+  assert.equal(env.captures(), 1);assert.equal(shot.data.result.content[1].type, 'image');
+  const bad = await env.call(session, { action: 'click', snapshot: 'old', x: 320, y: 180 });assert.equal(bad.data.result.isError, true);assert.equal(env.native.length, 0);
+  const moved = await env.call(session, { action: 'click', snapshot: meta.snapshot, x: 320, y: 180 });assert.equal(moved.data.result.isError, undefined);
+  assert.equal(env.native[0].x, -960);assert.equal(env.native[0].y, 540);
+  await env.call(session, { action: 'type', text: 'Café 🦀' });assert.equal(env.native[1].text, 'Café 🦀');
+  assert.equal(env.events.at(-1).data.detail, 'Escribiendo');
+  session.close();assert.equal(env.events.at(-1).data.active, false);
+  assert.equal(env.native.at(-1).action, 'cancel');
+});
+
+test('acciones simultáneas no compiten y cancelar revoca el control', async t => {
+  const env = setup();let stopped = 0;
+  const session = await env.api.createComputerSession({ provider: 'gemini', onStop: () => stopped++ });t.after(() => session.close());
+  env.deferCapture();const first = env.call(session, { action: 'screenshot' });
+  while (!env.captures()) await new Promise(resolve => setTimeout(resolve, 5));
+  const second = await env.call(session, { action: 'type', text: 'No debe escribirse' });assert.equal(second.data.result.isError, true);assert.equal(env.native.length, 0);
+  env.releaseCapture();await first;
+  env.handlers['lock-screen']();assert.equal(session.closed, true);assert.equal(stopped, 1);assert.equal(env.native.at(-1).action, 'cancel');
+  await assert.rejects(() => env.call(session, { action: 'screenshot' }));
+});

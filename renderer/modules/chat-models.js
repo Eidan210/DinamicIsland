@@ -1,0 +1,236 @@
+// Selector de modelos del Chat. Usa los modelos ya configurados, sin consultas
+// a proveedores ni catálogos remotos. Gemini conserva su ID y su ejecutor por separado.
+import { $, animate, cssEasing, getMotionScale, setText, shortModel } from './utils.js';
+import { state } from './state.js';
+import { onPanelChange } from './panel.js';
+import { onTabChange } from './tabs.js';
+
+const trigger = $('chat-model-trigger');
+const current = $('chat-model-current');
+const menu = $('chat-model-menu');
+const title = $('chat-model-menu-title');
+const closeButton = $('chat-model-menu-close');
+const claudeOptions = [...document.querySelectorAll('[data-claude-model]')];
+const geminiOptions = $('chat-gemini-models');
+const customForm = $('chat-gemini-model-form');
+const customInput = $('chat-gemini-model-id');
+const customApply = customForm.querySelector('button');
+const customError = $('chat-gemini-model-error');
+const backend = $('chat-model-gemini');
+const MODEL_ID = /^[A-Za-z0-9._:-]{1,60}$/;
+const CLAUDE_NAMES = { sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku', fable: 'Fable' };
+const SVG_NS = 'http://www.w3.org/2000/svg';
+let changed = () => {};
+let previousProvider = '';
+let currentSignature = '';
+let choicesSignature = '';
+let recentGemini = ['gemini-4-hydrogen-xhigh'];
+let entrance = null;
+
+function icon(href) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', href);
+  svg.append(use);
+  return svg;
+}
+
+function geminiModel() { return state.chat.geminiModel || state.settings.geminiModel || ''; }
+
+function clearError() {
+  customError.hidden = true;
+  customInput.removeAttribute('aria-invalid');
+  customInput.removeAttribute('aria-describedby');
+}
+
+export function closeChatModels({ focus = false } = {}) {
+  if (menu.hidden) return;
+  menu.hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  entrance?.cancel();
+  entrance = null;
+  if (focus) trigger.focus({ preventScroll: true });
+}
+
+function openMenu() {
+  renderChatModels();
+  menu.hidden = false;
+  trigger.setAttribute('aria-expanded', 'true');
+  customInput.value = geminiModel();
+  customApply.disabled = customInput.disabled || !customInput.value.trim();
+  clearError();
+  entrance?.cancel();
+  entrance = animate(menu, [
+    { opacity: 0, transform: 'translateY(-5px) scale(0.975)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ], { duration: 260 * getMotionScale(), easing: cssEasing('--ease-out') });
+  const selected = [...menu.querySelectorAll('[role="radio"][aria-checked="true"]')].find(item => !item.disabled && !item.closest('[hidden]') && getComputedStyle(item.closest('.model-section')).display !== 'none');
+  (selected || closeButton).focus({ preventScroll: true });
+}
+
+function finishSelection(provider) {
+  changed();
+  if (state.chat.provider !== 'both') closeChatModels({ focus: true });
+  else {
+    const group = provider === 'claude' ? $('chat-claude-models') : geminiOptions;
+    group.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+  }
+}
+
+function selectGemini(value) {
+  if (!MODEL_ID.test(value)) return;
+  state.chat.geminiModel = value;
+  customInput.value = value;
+  clearError();
+  finishSelection('gemini');
+}
+
+function renderCurrent() {
+  const provider = state.chat.provider;
+  const claudeName = CLAUDE_NAMES[state.chat.claudeModel] || 'Sonnet';
+  const geminiName = shortModel(geminiModel()) || 'Modelo configurado';
+  const signature = `${provider}|${claudeName}|${geminiName}`;
+  if (signature === currentSignature) return;
+  currentSignature = signature;
+  const parts = [];
+  for (const source of provider === 'both' ? ['claude', 'gemini'] : [provider]) {
+    const part = document.createElement('span');
+    part.className = `model-current-part is-${source}`;
+    const label = document.createElement('span');
+    label.textContent = source === 'claude' ? claudeName : (provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName);
+    part.append(icon(source === 'claude' ? '#i-claude' : '#i-gemini'), label);
+    parts.push(part);
+  }
+  current.replaceChildren(...parts);
+  const description = provider === 'both' ? `Claude ${claudeName} y ${geminiName}` : provider === 'claude' ? `Claude ${claudeName}` : geminiName;
+  trigger.title = `Elegir modelos: ${description}`;
+  trigger.setAttribute('aria-label', `Elegir modelos: ${description}`);
+}
+
+function renderGeminiOptions(unavailable) {
+  const value = geminiModel();
+  if (MODEL_ID.test(value) && !recentGemini.includes(value)) recentGemini = [...recentGemini, value].slice(-3);
+  const ids = [...new Set([state.settings.geminiModel, ...recentGemini, value])].filter(id => MODEL_ID.test(id || ''));
+  const signature = ids.join('|');
+  if (signature !== choicesSignature) {
+    choicesSignature = signature;
+    geminiOptions.replaceChildren(...ids.map(id => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'model-option';
+      option.dataset.geminiModel = id;
+      option.setAttribute('role', 'radio');
+      option.title = id;
+      const name = document.createElement('span');
+      name.textContent = shortModel(id) || id;
+      option.append(name, icon('#i-check-mark'));
+      option.addEventListener('click', () => selectGemini(id));
+      return option;
+    }));
+  }
+  for (const option of geminiOptions.children) {
+    const selected = option.dataset.geminiModel === value;
+    option.setAttribute('aria-checked', String(selected));
+    option.tabIndex = selected ? 0 : -1;
+    option.disabled = unavailable;
+  }
+  geminiOptions.hidden = !ids.length;
+}
+
+export function renderChatModels() {
+  if (previousProvider && previousProvider !== state.chat.provider) closeChatModels();
+  previousProvider = state.chat.provider;
+  menu.dataset.provider = state.chat.provider;
+  setText(title, state.chat.provider === 'both' ? 'Elige tus modelos' : state.chat.provider === 'claude' ? 'Modelo de Claude' : 'Modelo de Gemini');
+  renderCurrent();
+  const available = state.chat.available;
+  const noClaude = available ? !available.claude : false;
+  const noGemini = available ? !available.agy && !available.gemini : false;
+  for (const option of claudeOptions) {
+    const selected = option.dataset.claudeModel === (state.chat.claudeModel || 'sonnet');
+    option.setAttribute('aria-checked', String(selected));
+    option.tabIndex = selected ? 0 : -1;
+    option.disabled = noClaude;
+  }
+  $('chat-claude-unavailable').hidden = !noClaude;
+  $('chat-gemini-unavailable').hidden = !noGemini;
+  renderGeminiOptions(noGemini);
+  customInput.disabled = noGemini;
+  customApply.disabled = noGemini || !customInput.value.trim();
+  backend.disabled = noGemini;
+  if (available) for (const option of backend.options) {
+    option.disabled = option.value === 'auto' ? noGemini : !available[option.value];
+  }
+  backend.value = state.chat.geminiCli || 'auto';
+}
+
+export function initChatModels(onChange) {
+  changed = onChange;
+  trigger.addEventListener('click', () => menu.hidden ? openMenu() : closeChatModels({ focus: true }));
+  trigger.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault(); event.stopPropagation(); openMenu();
+  });
+  closeButton.addEventListener('click', () => closeChatModels({ focus: true }));
+  for (const option of claudeOptions) option.addEventListener('click', () => {
+    state.chat.claudeModel = option.dataset.claudeModel;
+    finishSelection('claude');
+  });
+  customForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const value = customInput.value.trim();
+    if (!MODEL_ID.test(value)) {
+      customError.textContent = 'Usa de 1 a 60 letras, números o los signos . _ : -';
+      customError.hidden = false;
+      customInput.setAttribute('aria-invalid', 'true');
+      customInput.setAttribute('aria-describedby', customError.id);
+      customInput.focus({ preventScroll: true });
+      return;
+    }
+    selectGemini(value);
+  });
+  customInput.addEventListener('input', () => { clearError(); customApply.disabled = customInput.disabled || !customInput.value.trim(); });
+  backend.addEventListener('change', () => { state.chat.geminiCli = backend.value; changed(); });
+  document.addEventListener('pointerdown', event => {
+    if (!menu.hidden && !menu.contains(event.target) && !trigger.contains(event.target)) closeChatModels();
+  });
+  document.addEventListener('keydown', event => {
+    if (menu.hidden || event.key !== 'Escape') return;
+    event.preventDefault(); event.stopPropagation(); closeChatModels({ focus: true });
+  }, true);
+  menu.addEventListener('keydown', event => {
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.stopPropagation();
+    const radio = event.target.closest('[role="radio"]');
+    if (!radio) return;
+    event.preventDefault();
+    const options = [...radio.parentElement.querySelectorAll('[role="radio"]:not(:disabled)')];
+    const index = options.indexOf(radio);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : (index + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1) + options.length) % options.length;
+    const selected = options[next];
+    if (!selected) return;
+    if (selected.dataset.claudeModel) state.chat.claudeModel = selected.dataset.claudeModel;
+    else {
+      state.chat.geminiModel = selected.dataset.geminiModel;
+      customInput.value = selected.dataset.geminiModel;
+      clearError();
+    }
+    changed();
+    selected.focus({ preventScroll: true });
+  });
+  menu.addEventListener('focusout', event => {
+    // Durante focusout, Chromium deja activeElement en <body> antes de enfocar
+    // la siguiente opción. relatedTarget indica el destino real del foco.
+    const next = event.relatedTarget;
+    if (!menu.hidden && next && !menu.contains(next) && next !== trigger) closeChatModels();
+  });
+  onPanelChange(expanded => { if (!expanded) closeChatModels(); });
+  onTabChange(() => closeChatModels());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeChatModels(); });
+  window.notch.onFullscreenChange?.(hidden => { if (hidden) closeChatModels(); });
+  window.notch.onPausedChange?.(paused => { if (paused) closeChatModels(); });
+  new MutationObserver(() => { if (!getMotionScale()) entrance?.cancel(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+}

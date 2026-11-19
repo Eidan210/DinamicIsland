@@ -21,12 +21,17 @@ const fs = require('node:fs');
 const { ROOT_DIR, state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { stripBom } = require('./config');
+const { conversionFormats } = require('./file-conversion');
 
 const MAX_ITEMS = 24;
 const MAX_PATH_CHARS = 4096;
 const MAX_FILE_BYTES = 256 * 1024; // bandeja.json: solo rutas, nunca debería pesar tanto
 const THUMB_SIZE = 96; // miniaturas de 96 px (se ven a 48: nítidas en pantallas con zoom)
 const DRAG_ICON_SIZE = 64;
+const ICON_BATCH = 3;
+const iconQueue = new Map();
+let loadingIcons = false;
+let mutations = Promise.resolve();
 
 const tray = {
   items: [], // de la más nueva a la más vieja (ver describe())
@@ -80,7 +85,7 @@ function folderName(dir) {
   return path.basename(dir) || dir;
 }
 
-/** Lee el archivo (tamaño, si es carpeta...) y su icono. Si no existe, missing: true. */
+/** Lee los metadatos para que el archivo pueda usarse antes de obtener su miniatura. */
 async function describe(filePath, addedAt) {
   const item = {
     id: String(tray.nextId++),
@@ -105,7 +110,6 @@ async function describe(filePath, addedAt) {
     item.missing = true;
     return item;
   }
-  await loadIcon(item);
   return item;
 }
 
@@ -116,11 +120,11 @@ async function describe(filePath, addedAt) {
  */
 async function loadIcon(item) {
   let image = null;
-  item.thumbnail = false;
+  let thumbnail = false;
   if (process.platform === 'win32' || process.platform === 'darwin') {
     try {
       image = await nativeImage.createThumbnailFromPath(item.path, { width: THUMB_SIZE, height: THUMB_SIZE });
-      item.thumbnail = !image.isEmpty();
+      thumbnail = !image.isEmpty();
     } catch {
       image = null; // no tiene miniatura (un .zip, un .txt...)
     }
@@ -134,8 +138,35 @@ async function loadIcon(item) {
       image = null;
     }
   }
-  item.icon = image && !image.isEmpty() ? image : null;
-  item.iconUrl = item.icon ? item.icon.toDataURL() : '';
+  const icon = image && !image.isEmpty() ? image : null;
+  return { icon, iconUrl: icon ? icon.toDataURL() : '', thumbnail };
+}
+
+function queueIcons(items) {
+  for (const item of items) {
+    if (!item.missing) iconQueue.set(item, item.modified);
+  }
+  if (loadingIcons || !iconQueue.size) return;
+  loadingIcons = true;
+  setImmediate(async () => {
+    try {
+      while (iconQueue.size) {
+        const batch = [...iconQueue].slice(0, ICON_BATCH);
+        for (const [item] of batch) iconQueue.delete(item);
+        const changed = await Promise.all(batch.map(async ([item, modified]) => {
+          if (item.missing || item.modified !== modified || !tray.items.includes(item)) return false;
+          const preview = await loadIcon(item).catch(() => null);
+          if (!preview || item.missing || item.modified !== modified || !tray.items.includes(item)) return false;
+          if (preview.iconUrl === item.iconUrl && preview.thumbnail === item.thumbnail) return false;
+          Object.assign(item, preview);
+          return true;
+        }));
+        if (changed.includes(true)) await sendState();
+      }
+    } finally {
+      loadingIcons = false;
+    }
+  });
 }
 
 /** Lo que ve la página de cada archivo (sin la ruta). */
@@ -150,6 +181,7 @@ function forRenderer(item) {
     missing: item.missing,
     icon: item.iconUrl,
     thumbnail: item.thumbnail,
+    formats: item.isDir || item.missing ? [] : conversionFormats(item.name),
   };
 }
 
@@ -187,6 +219,7 @@ async function readTrayFile() {
   }
   // Las que ya no existen se quedan marcadas ("no está"): quizá estaban en un USB.
   tray.items = await Promise.all(wanted.map(({ filePath, addedAt }) => describe(filePath, addedAt)));
+  queueIcons(tray.items);
 }
 
 /** Guarda la lista de rutas (de una en una y sin dejar el archivo a medias). */
@@ -230,38 +263,69 @@ async function sendState() {
 
 /**
  * Añade archivos (las rutas las saca preload.js de lo que sueltas).
- * @returns {Promise<{ ok: boolean, added: number, duplicate: number, missing: number, full: number }>}
+ * Devuelve también los ids de los archivos recibidos, incluidos los que ya estaban.
  */
-async function addPaths(paths) {
+function addPaths(paths) {
+  return changeTray(() => addToTray(paths));
+}
+
+function changeTray(change) {
+  const next = mutations.then(change);
+  // Un fallo no bloquea las siguientes operaciones sobre la bandeja.
+  mutations = next.catch(() => {});
+  return next;
+}
+
+async function addToTray(paths) {
   await ensureLoaded();
-  const result = { ok: true, added: 0, duplicate: 0, missing: 0, full: 0 };
+  const result = { ok: true, added: 0, duplicate: 0, missing: 0, full: 0, ids: [] };
   if (!Array.isArray(paths)) return { ...result, ok: false };
 
-  const known = new Set(tray.items.map((item) => keyOf(item.path)));
-  const fresh = [];
+  const known = new Map(tray.items.map((item) => [keyOf(item.path), item]));
+  const fresh = new Map();
+  const received = new Set();
   for (const value of paths.slice(0, 200)) {
     const filePath = cleanPath(value);
     if (!filePath) {
       result.missing++;
-    } else if (known.has(keyOf(filePath))) {
+      continue;
+    }
+    const key = keyOf(filePath);
+    if (known.has(key) || fresh.has(key)) {
       result.duplicate++;
-    } else if (tray.items.length + fresh.length >= MAX_ITEMS) {
+      received.add(key);
+    } else if (tray.items.length + fresh.size >= MAX_ITEMS) {
       result.full++;
     } else {
-      known.add(keyOf(filePath));
-      fresh.push(filePath);
+      fresh.set(key, filePath);
+      received.add(key);
     }
   }
 
   const now = Date.now();
-  const described = await Promise.all(fresh.map((filePath) => describe(filePath, now)));
+  const described = await Promise.all([...fresh.values()].map((filePath) => describe(filePath, now)));
   const added = described.filter((item) => !item.missing);
+  const updated = [];
+  for (const key of received) {
+    const item = known.get(key);
+    if (!item?.missing) continue;
+    const current = await describe(item.path, item.addedAt);
+    if (!current.missing) updated.push(Object.assign(item, current, { id: item.id }));
+  }
+  for (const item of added) known.set(keyOf(item.path), item);
+  for (const key of received) {
+    const item = known.get(key);
+    if (item && !item.missing) result.ids.push(item.id);
+  }
   result.missing += described.length - added.length;
   result.added = added.length;
   if (added.length) {
     tray.items = [...added, ...tray.items]; // las nuevas, delante
-    await sendState();
     saveTray();
+  }
+  if (added.length || updated.length) {
+    await sendState();
+    queueIcons([...added, ...updated]);
   }
   return result;
 }
@@ -269,7 +333,7 @@ async function addPaths(paths) {
 /** El botón "Añadir…": elegir archivos con la ventana de Windows. */
 async function pickFiles() {
   const { win } = state;
-  if (!win || win.isDestroyed()) return { ok: false };
+  if (!win || win.isDestroyed() || state.dialogOpen) return { ok: false };
   // Mientras la ventana de elegir está abierta, el panel no se cierra (main/window.js).
   state.dialogOpen = true;
   try {
@@ -286,22 +350,28 @@ async function pickFiles() {
   }
 }
 
-async function removeItem(id) {
-  await ensureLoaded();
-  const before = tray.items.length;
-  tray.items = tray.items.filter((item) => item.id !== String(id));
-  if (tray.items.length === before) return;
-  await sendState();
-  saveTray();
+function removeItem(id) {
+  return changeTray(async () => {
+    await ensureLoaded();
+    const item = tray.items.find((entry) => entry.id === String(id));
+    if (!item) return;
+    tray.items = tray.items.filter((entry) => entry !== item);
+    iconQueue.delete(item);
+    saveTray();
+    await sendState();
+  });
 }
 
 /** "Vaciar": quita todo de la bandeja (los archivos siguen en su sitio). */
-async function clearTray() {
-  await ensureLoaded();
-  if (!tray.items.length) return;
-  tray.items = [];
-  await sendState();
-  saveTray();
+function clearTray() {
+  return changeTray(async () => {
+    await ensureLoaded();
+    if (!tray.items.length) return;
+    tray.items = [];
+    iconQueue.clear();
+    saveTray();
+    await sendState();
+  });
 }
 
 /** Al abrir la página: ¿sigue todo en su sitio? (Solo entonces: no se vigila nada.) */
@@ -316,7 +386,7 @@ async function refreshTray() {
         if (item.missing || size !== item.size || stat.mtimeMs !== item.modified) {
           // Volvió a aparecer o cambió (p. ej. editaste la foto): icono nuevo
           Object.assign(item, { missing: false, size, isDir: stat.isDirectory(), modified: stat.mtimeMs });
-          await loadIcon(item);
+          queueIcons([item]);
           changed = true;
         }
       } catch {
@@ -328,6 +398,12 @@ async function refreshTray() {
     })
   );
   if (changed) await sendState();
+}
+
+async function getFiles(ids) {
+  await ensureLoaded();
+  const byId = new Map(tray.items.map((item) => [item.id, item]));
+  return [...new Set(ids)].map((id) => byId.get(id)).filter((item) => item && !item.isDir && !item.missing);
 }
 
 /** El icono que se ve bajo el cursor al arrastrar (como mucho de 64 px). */
@@ -399,5 +475,6 @@ module.exports = {
   startDragOut,
   showInFolder,
   openFile,
+  getFiles,
   MAX_ITEMS,
 };

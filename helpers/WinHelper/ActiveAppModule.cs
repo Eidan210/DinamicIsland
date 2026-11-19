@@ -164,6 +164,13 @@ internal static class ActiveAppModule
         SendKeyCombination(VkControl, VkKeyC);
     }
 
+    internal static bool FocusWindow(IntPtr targetHwnd)
+    {
+        if (targetHwnd == IntPtr.Zero || !IsWindow(targetHwnd)) return false;
+        ForceForeground(targetHwnd);
+        return GetForegroundWindow() == targetHwnd;
+    }
+
     private static void ForceForeground(IntPtr targetHwnd)
     {
         try

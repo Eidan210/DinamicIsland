@@ -15,6 +15,7 @@ const nowDot = $('home-event-now-dot');
 const pointsGroup = $('home-event-points');
 
 let cachedSchedule = [];
+let cachedCalendar = [];
 
 async function loadSchedule() {
   if (window.notch?.schedule?.get) {
@@ -23,6 +24,16 @@ async function loadSchedule() {
       cachedSchedule = state?.events || [];
     } catch {
       cachedSchedule = [];
+    }
+  }
+  if (window.notch?.calendar?.get) {
+    try {
+      const calState = await window.notch.calendar.get();
+      cachedCalendar = Array.isArray(calState?.events)
+        ? calState.events.filter((e) => e && e.source === 'ical')
+        : [];
+    } catch {
+      cachedCalendar = [];
     }
   }
 }
@@ -50,7 +61,7 @@ function formatRelative(minutesDiff) {
 
 function render(now = new Date()) {
   if (!titleEl) return;
-  const todayDow = (now.getDay() + 6) % 7;
+  const todayDow = now.getDay(); // 0=Domingo..6=Sábado (mismo formato que main/schedule.js)
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
   // Mover el punto brillante de la hora actual en el arco (de 0:00 a 24:00)
@@ -61,14 +72,23 @@ function render(now = new Date()) {
     nowDot.setAttribute('cy', String(nowPos.y));
   }
 
-  // Filtrar eventos de hoy
-  const todayEvents = cachedSchedule
-    .filter((e) => e.enabled && Array.isArray(e.days) && e.days.includes(todayDow))
+  // Filtrar eventos de hoy (horario semanal + Google Calendar iCal)
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const icalToday = cachedCalendar
+    .filter((e) => e.date === todayStr && !e.allDay && e.time && /^\d{1,2}:\d{2}$/.test(e.time))
     .map((e) => {
-      const [h, m] = (e.time || '00:00').split(':').map(Number);
+      const [h, m] = e.time.split(':').map(Number);
       return { ...e, minutes: h * 60 + m };
-    })
-    .sort((a, b) => a.minutes - b.minutes);
+    });
+  const todayEvents = [
+    ...cachedSchedule
+      .filter((e) => e.enabled && Array.isArray(e.days) && e.days.includes(todayDow))
+      .map((e) => {
+        const [h, m] = (e.time || '00:00').split(':').map(Number);
+        return { ...e, minutes: h * 60 + m };
+      }),
+    ...icalToday,
+  ].sort((a, b) => a.minutes - b.minutes);
 
   // Pintar puntos en el arco para cada evento de hoy
   if (pointsGroup) {
@@ -107,11 +127,16 @@ export const nextEventWidget = {
   icon: 'i-w-event',
   accent: 'var(--accent)',
   sizes: ['2x1', '1x1'],
-  goto: null,
+  goto: 'agenda',
   init() {
-    loadSchedule();
+    loadSchedule().then(() => render());
     if (window.notch?.schedule?.onChange) {
       window.notch.schedule.onChange(() => {
+        loadSchedule().then(() => render());
+      });
+    }
+    if (window.notch?.calendar?.onChange) {
+      window.notch.calendar.onChange(() => {
         loadSchedule().then(() => render());
       });
     }

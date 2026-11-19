@@ -42,7 +42,7 @@ function render() {
 
   if (!session) {
     setText(titleEl, 'Sin sesiones');
-    setText(noteEl, !server.listening ? 'Servidor apagado' : lastEventAt ? 'Esperando actividad' : 'Claude Code · Antigravity');
+    setText(noteEl, !server.listening ? 'Servidor apagado' : lastEventAt ? 'Esperando actividad' : 'Claude · Antigravity');
   } else {
     setText(titleEl, session.project);
     const target = session.status === 'working' && session.tool?.target ? ` ${session.tool.target}` : '';

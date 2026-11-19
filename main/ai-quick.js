@@ -41,18 +41,33 @@ function openAiQuick(data = {}) {
   const { win } = state;
   if (!win || win.isDestroyed()) return;
 
+  // Cambiar de superficie no debe devolver el foco a la aplicación anterior.
+  const { setExpanded } = require('./window');
+  setExpanded(false, { restoreFocus: false });
+  const voice = require('./voice');
+  voice.cancelVoice();
+  if (state.aiQuickOpen && !data.prompt && !data.ocr && !data.mode) {
+    win.setIgnoreMouseEvents(false);
+    win.focus();
+    return;
+  }
   state.aiQuickOpen = true;
 
   if (state.settings && state.settings.aiActiveAppChip) {
     sendToHelper('get-foreground');
   }
 
+  if (!state.isPaused && typeof win.isVisible === 'function' && !win.isVisible()) {
+    win.showInactive?.();
+  }
   win.setIgnoreMouseEvents(false);
   win.focus();
 
   sendToRenderer('ai:quick-show', {
     prompt: data.prompt || '',
     quoted: data.quoted || '',
+    mode: data.mode || '',
+    ocr: data.ocr || null,
     activeApp: (state.settings && state.settings.aiActiveAppChip) ? activeApp : null,
   });
 }
@@ -66,9 +81,11 @@ function closeAiQuick(options = { restoreFocus: true }) {
   sendToRenderer('ai:quick-hide');
 
   if (!state.isExpanded) {
-    try {
-      win.setIgnoreMouseEvents(true, { forward: true });
-    } catch {}
+    if (!options?.keepMouseInteractive) {
+      try {
+        win.setIgnoreMouseEvents(true, { forward: true });
+      } catch {}
+    }
 
     if (options && options.restoreFocus) {
       try {

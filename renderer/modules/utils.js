@@ -38,13 +38,44 @@ export function getMotionScale() {
 /** Atajo para buscar un elemento por su id. */
 export const $ = (id) => document.getElementById(id);
 
+export function bindSegmentKeys(buttons, activate) {
+  buttons.forEach((button, index) => {
+    button.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      let next;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      else if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+      activate(buttons[next]);
+      buttons[next].focus({ preventScroll: true });
+    });
+  });
+}
+
+export function syncSegmentTabs(buttons, name) {
+  buttons.forEach((button) => {
+    const active = button.dataset.segment === name;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-selected', String(active));
+    button.tabIndex = active ? 0 : -1;
+    const target = $(button.getAttribute('aria-controls'));
+    if (!target) return;
+    target.inert = !active;
+    target.setAttribute('aria-hidden', String(!active));
+  });
+}
+
 /**
  * Lanza una animación con la Web Animations API (como un @keyframes de CSS,
  * pero desde JS). No hace nada si las animaciones están desactivadas.
  * @returns {Animation | null}
  */
 export function animate(element, keyframes, options) {
-  if (!element || isMotionReduced()) return null;
+  if (!element || isMotionReduced() || document.hidden || document.documentElement.dataset.animationSuspended === 'true') return null;
   return element.animate(keyframes, options);
 }
 
@@ -177,6 +208,7 @@ export function shortModel(raw) {
   }
   const gemini = /^gemini-(.+)$/i.exec(clean);
   if (gemini) {
+      if (/^4-hydrogen-xhigh$/i.test(gemini[1])) return 'Hydrogen · XHigh';
     // el último trozo "high/medium/low" es el nivel de esfuerzo, no parte del nombre
     const parts = gemini[1].split('-').filter((w, i, all) => !(i === all.length - 1 && all.length > 1 && /^(low|medium|high|xhigh)$/i.test(w)));
     return `Gemini ${parts.map(capitalize).join(' ')}`;

@@ -10,12 +10,20 @@
   />
   <title>Casa de Clawd — Ajustes de Notch</title>
   <link rel="stylesheet" href="casa-clawd.css">
+  <link rel="stylesheet" href="kitten.css">
+  <link rel="stylesheet" href="christmas.css">
 </head>
 <body>
   <div class="casa-app">
+    <div class="festive-lights festive-house" aria-hidden="true">
+      <img class="festive-greenery" src="../assets/seasonal/pine-sprig.svg" alt="">
+      <img class="festive-greenery festive-greenery-end" src="../assets/seasonal/pine-sprig.svg" alt="">
+      <span class="festive-strand"><i></i><i></i><i></i><i></i></span><span class="festive-strand"><i></i><i></i><i></i><i></i></span>
+    </div>
     <!-- Barra lateral de navegación con las 14 secciones -->
-    <aside class="casa-sidebar" role="tablist" aria-label="Secciones de ajustes">
+    <aside class="casa-sidebar">
       <div class="casa-brand">
+        <span class="christmas-sprig" aria-hidden="true"><img src="../assets/seasonal/christmas-wreath.svg" alt=""></span>
         <div class="casa-clawd-icon">
           <svg viewBox="0 0 18 10">
             <g fill="currentColor">
@@ -37,7 +45,12 @@
         </div>
       </div>
 
-      <nav class="casa-nav">
+      <label class="casa-search" for="settings-search">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+        <input id="settings-search" type="search" placeholder="Buscar ajustes" autocomplete="off" aria-label="Buscar en los ajustes">
+        <kbd>Ctrl K</kbd>
+      </label>
+      <nav class="casa-nav" role="tablist" aria-label="Secciones de ajustes" aria-orientation="vertical">
         <button class="nav-item is-active" data-section="sec-general" role="tab" aria-selected="true">
           <span class="nav-label">General</span>
         </button>
@@ -78,24 +91,61 @@
           <span class="nav-label">IA</span>
         </button>
         <button class="nav-item" data-section="sec-voz-acerca" role="tab" aria-selected="false">
-          <span class="nav-label">Voz & Acerca de</span>
+          <span class="nav-label">Voz y acerca de</span>
         </button>
       </nav>
+      <p class="nav-empty" id="nav-empty" hidden>No se encontraron ajustes.</p>
 
       <div class="casa-footer">
+        <span class="footer-caption">Notch</span>
         <span class="casa-version-pill" id="sidebar-version">v0.18.0</span>
       </div>
     </aside>
 
     <!-- Contenido principal con las 14 secciones -->
     <main class="casa-content">
+      <div class="casa-toolbar">
+        <span class="toolbar-location">Ajustes <span aria-hidden="true">/</span> <strong id="toolbar-section">General</strong></span>
+        <div class="save-actions"><span class="save-status" id="save-status" role="status" aria-live="polite" data-status="ready">Cambios automáticos</span><button type="button" class="btn-secondary" id="retry-settings" hidden>Reintentar</button></div>
+      </div>
+      <section class="casa-search-results" id="settings-results" aria-labelledby="settings-results-title" hidden>
+        <header class="section-head"><h3 id="settings-results-title">Resultados de búsqueda</h3><p id="settings-results-count" role="status"></p></header>
+        <div id="settings-results-list"></div>
+      </section>
 
       <!-- 1. General -->
       <section class="casa-section is-active" id="sec-general" role="tabpanel">
-        <header class="section-head">
-          <h3>General</h3>
-          <p>Preferencias básicas del comportamiento de Notch.</p>
+        <header class="casa-welcome">
+          <div class="welcome-copy">
+            <h3>Ajustes de la isla</h3>
+            <p id="summary-appearance"></p>
+            <div class="welcome-actions">
+              <button type="button" class="btn-primary" data-open-section="sec-apariencia">Personalizar isla</button>
+              <button type="button" class="btn-secondary" data-open-file-tray>Abrir bandeja</button>
+            </div>
+          </div>
+          <div class="welcome-scene" aria-hidden="true">
+            <div class="welcome-orbit"></div>
+            <img class="christmas-welcome-wreath" src="../assets/seasonal/christmas-wreath.svg" alt="">
+            <div class="welcome-clawd" id="welcome-clawd"></div>
+            <span>Clawd</span>
+          </div>
         </header>
+        <div class="casa-shortcuts" aria-label="Ajustes frecuentes">
+          <button type="button" data-open-section="sec-pantalla">
+            <svg class="shortcut-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M9 5v3h6V5"/></svg>
+            <strong>Pantalla</strong><small id="summary-display">Visibilidad de la isla</small>
+          </button>
+          <button type="button" data-open-section="sec-focus">
+            <svg class="shortcut-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 7v4l2 1"/></svg>
+            <strong>Focus</strong><small id="summary-focus">Tu objetivo diario</small>
+          </button>
+          <button type="button" data-open-section="sec-voz-acerca">
+            <svg class="shortcut-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/></svg>
+            <strong>Voz y dictado</strong><small>Micrófono y modelo de voz</small>
+          </button>
+        </div>
+        <h4 class="settings-heading">Lo esencial</h4>
         <div class="form-group">
           <label for="setting-shortcut">Atajo global del panel</label>
           <input type="text" id="setting-shortcut" data-key="shortcut" class="input-text" placeholder="Control+Alt+T">
@@ -127,6 +177,19 @@
             <option value="system">Respetar accesibilidad de Windows</option>
             <option value="off">Desactivadas</option>
           </select>
+        </div>
+
+        <div class="casa-pages-card" id="casa-pages-manager" aria-labelledby="casa-pages-title">
+          <div class="casa-pages-head">
+            <div>
+              <span class="card-eyebrow">BARRA DE PESTAÑAS · DOCK</span>
+              <h4 id="casa-pages-title">Páginas</h4>
+              <p>Arrastra con ↕ para cambiar el orden en la isla o desactiva las páginas que prefieras ocultar.</p>
+            </div>
+            <button type="button" class="btn-secondary" id="btn-reset-pages" title="Restaurar todas las páginas y su orden original">Restablecer</button>
+          </div>
+          <ul class="casa-pages-list" id="casa-pages-list" role="list" aria-label="Orden y visibilidad de páginas"></ul>
+          <span class="casa-pages-live" id="casa-pages-live" role="status" aria-live="polite"></span>
         </div>
       </section>
 
@@ -170,16 +233,36 @@
       <section class="casa-section" id="sec-apariencia" role="tabpanel">
         <header class="section-head">
           <h3>Apariencia y luz</h3>
-          <p>Efectos visuales, Motor de luz y personalidad de Clawd.</p>
+          <p>Elige su forma, dale luz y hazle un espacio a tu mascota.</p>
         </header>
-        <div class="form-group">
-          <label for="setting-islandStyle">Estilo de la isla</label>
-          <select id="setting-islandStyle" data-key="islandStyle" class="select-field">
-            <option value="notch">Muesca — pegada al borde superior</option>
-            <option value="floating">Flotante — 14 px más abajo, con degradado</option>
-          </select>
-          <span class="field-hint">En tema claro, el estilo flotante solo baja la isla (sin degradado).</span>
+        <div class="appearance-card">
+          <div class="appearance-screen" id="appearance-preview" data-style="notch" data-clock="true" aria-label="Vista previa de la isla">
+            <div class="preview-desktop"><span>Tu escritorio</span><span>Vista previa</span></div>
+            <div class="preview-island"><div class="festive-lights festive-preview" aria-hidden="true"><span class="festive-strand"><i></i><i></i><i></i></span><span class="festive-strand"><i></i><i></i><i></i></span></div><span class="preview-face" aria-hidden="true"></span><time class="preview-time">12:00</time></div>
+          </div>
+          <div class="appearance-options">
+            <span class="card-eyebrow" id="island-style-label">FORMA DE LA ISLA</span>
+            <select id="setting-islandStyle" data-key="islandStyle" hidden aria-label="Estilo de la isla">
+              <option value="notch">Clásica</option>
+              <option value="attached">Integrada al borde</option>
+              <option value="floating">Flotante</option>
+            </select>
+            <div class="island-choices" role="group" aria-labelledby="island-style-label">
+              <button type="button" class="island-choice" data-island-choice="notch" aria-pressed="true"><span class="style-sketch" data-style="notch" aria-hidden="true"><i></i></span><strong>Clásica</strong><small>Cerca del borde</small></button>
+              <button type="button" class="island-choice" data-island-choice="attached" aria-pressed="false"><span class="style-sketch" data-style="attached" aria-hidden="true"><i></i></span><strong>Integrada</strong><small>Unida a la pantalla</small></button>
+              <button type="button" class="island-choice" data-island-choice="floating" aria-pressed="false"><span class="style-sketch" data-style="floating" aria-hidden="true"><i></i></span><strong>Flotante</strong><small>Un poco más abajo</small></button>
+            </div>
+            <div class="form-group-toggle clock-setting">
+              <input type="checkbox" id="setting-dockWhenMinimized" data-key="dockWhenMinimized" class="toggle-cb">
+              <label for="setting-dockWhenMinimized"><strong>Recoger al borde superior</strong><span>Al minimizar, la isla se pega arriba. Desactívalo para dejarla flotando.</span></label>
+            </div>
+            <div class="form-group-toggle clock-setting">
+              <input type="checkbox" id="setting-islandClock" data-key="islandClock" class="toggle-cb">
+              <label for="setting-islandClock"><strong>Hora junto a tu mascota</strong><span>Se mueve a la izquierda. Sin la hora, vuelve al centro.</span></label>
+            </div>
+          </div>
         </div>
+        <h4 class="settings-heading">Luz y materiales</h4>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-glass" data-key="glass" class="toggle-cb">
           <label for="setting-glass">Cristal simulado (translúcido, con brillo en el borde)</label>
@@ -191,6 +274,12 @@
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-tabbarTransparent" data-key="tabbarTransparent" class="toggle-cb">
           <label for="setting-tabbarTransparent">Menú de pestañas transparente (sin fondo; solo se ve la pestaña activa)</label>
+        </div>
+        <div class="form-group casa-pages-jump-row">
+          <label>Orden y visibilidad de las páginas del dock</label>
+          <div>
+            <button type="button" class="btn-secondary" id="btn-jump-pages">Configurar Páginas (reordenar y ocultar) ↗</button>
+          </div>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-glow" data-key="glow" class="toggle-cb">
@@ -210,7 +299,7 @@
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-lightSpill" data-key="lightSpill" class="toggle-cb">
-          <label for="setting-lightSpill">Derrame difuso de luz bajo la muesca</label>
+          <label for="setting-lightSpill">Resplandor suave en el borde interior</label>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-keyboardCaps" data-key="keyboardCaps" class="toggle-cb">
@@ -226,22 +315,41 @@
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-agentSweep" data-key="agentSweep" class="toggle-cb">
-          <label for="setting-agentSweep">Barrido de luz cada ~15 s mientras la IA trabaja (medido: +0,3 puntos de CPU)</label>
+          <label for="setting-agentSweep">Barrido de luz suave mientras la IA trabaja</label>
         </div>
         <div class="form-group-toggle">
+          <input type="checkbox" id="setting-christmasDecor" data-key="christmasDecor" class="toggle-cb">
+          <label for="setting-christmasDecor">Detalles navideños suaves en la Casa y la isla</label>
+        </div>
+        <h4 class="settings-heading">Tu mascota</h4>
+        <p class="field-hint">Elige quién te acompaña. Cada uno tiene sus expresiones, disfraces y escenas.</p>
+        <div class="mascot-options" role="group" aria-label="Elegir mascota">
+          <button type="button" class="mascot-option" data-mascot-choice="clawd" aria-pressed="true">
+            <span class="mascot-option-art" data-mascot-preview="clawd" aria-hidden="true"></span>
+            <span class="mascot-option-copy"><strong>Clawd</strong><small>El compañero original</small></span>
+            <span class="mascot-selected" aria-hidden="true">✓</span>
+          </button>
+          <button type="button" class="mascot-option" data-mascot-choice="kitten" aria-pressed="false">
+            <span class="mascot-option-art" data-mascot-preview="kitten" aria-hidden="true"></span>
+            <span class="mascot-option-copy"><strong>Gatito bebé</strong><small>Curioso, cariñoso y juguetón</small></span>
+            <span class="mascot-selected" aria-hidden="true">✓</span>
+          </button>
+        </div>
+        <p class="field-hint mascot-current" id="mascot-current" role="status" aria-live="polite"></p>
+        <div class="form-group-toggle">
           <input type="checkbox" id="setting-clawd" data-key="clawd" class="toggle-cb">
-          <label for="setting-clawd">Activar a Clawd en la isla (en vez de los ojos clásicos)</label>
+          <label for="setting-clawd">Mostrar la mascota elegida en la isla</label>
         </div>
         <div class="form-group">
-          <label for="setting-clawdSleepMinutes">Minutos sin tocar el PC para que Clawd se duerma</label>
+          <label for="setting-clawdSleepMinutes">Minutos sin tocar el PC para que se duerma</label>
           <input type="number" id="setting-clawdSleepMinutes" data-key="clawdSleepMinutes" min="1" max="60" class="input-number">
         </div>
         <div class="form-group">
-          <label for="setting-clawdByeTime">Hora de despedida de Clawd (HH:mm)</label>
+          <label for="setting-clawdByeTime">Hora de despedida (HH:mm)</label>
           <input type="text" id="setting-clawdByeTime" data-key="clawdByeTime" class="input-text" placeholder="18:00">
         </div>
         <div class="form-group">
-          <label for="setting-clawdCostume">Disfraz de Clawd</label>
+          <label for="setting-clawdCostume">Disfraz de la mascota</label>
           <select id="setting-clawdCostume" data-key="clawdCostume" class="select-field">
             <option value="auto">Automático según festividades</option>
             <option value="none">Sin disfraz</option>
@@ -317,11 +425,28 @@
       <section class="casa-section" id="sec-horario" role="tabpanel">
         <header class="section-head">
           <h3>Horario</h3>
-          <p>Organización de bloques de clases y actividades de Campuslands.</p>
+          <p>Sincronización con Google Calendar (.ics / iCal), agenda diaria y avisos previos en la isla.</p>
         </header>
+        <div class="form-group">
+          <label for="setting-calendarIcsUrl">Enlace .ics de Google Calendar / iCal (se pega una sola vez)</label>
+          <input type="url" id="setting-calendarIcsUrl" data-key="calendarIcsUrl" class="input-text" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" spellcheck="false" autocomplete="off">
+          <span class="field-hint">En Google Calendar → Configuración de tu calendario → «Dirección secreta en formato iCal» (o dirección pública .ics). Se guarda en caché local para funcionar también sin conexión.</span>
+        </div>
+        <div class="form-group">
+          <label for="setting-calendarSyncMinutes">Intervalo de sincronización automática (minutos)</label>
+          <input type="number" id="setting-calendarSyncMinutes" data-key="calendarSyncMinutes" min="5" max="720" step="5" class="input-number">
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-calendarReminders" data-key="calendarReminders" class="toggle-cb">
+          <label for="setting-calendarReminders">Mostrar recordatorio y luz en la isla antes de que empiece cada evento</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-calendarReminderMinutes">Antelación del recordatorio previo (minutos)</label>
+          <input type="number" id="setting-calendarReminderMinutes" data-key="calendarReminderMinutes" min="0" max="120" step="5" class="input-number">
+        </div>
         <div class="info-card">
-          <h4>Calendario integrado</h4>
-          <p>Muestra tu jornada diaria, descansos y tiempo restante en la vista Home y el widget de horario.</p>
+          <h4>Calendario integrado en la pestaña Agenda</h4>
+          <p>La pestaña <strong>Agenda</strong> unifica tus eventos del enlace <code>.ics</code>, tus bloques semanales y tu <strong>TodoList</strong> con vista Semana/Mes y tira horaria en vivo.</p>
         </div>
       </section>
 
@@ -380,12 +505,27 @@
       <!-- 10. Bandeja -->
       <section class="casa-section" id="sec-bandeja" role="tabpanel">
         <header class="section-head">
-          <h3>Bandeja</h3>
-          <p>Bandeja de archivos soltados (Drop Tray).</p>
+          <h3>Bandeja de archivos</h3>
+          <p>Suelta archivos sobre la isla o elígelos desde Portapapeles → Bandeja.</p>
         </header>
+        <div class="casa-file-card">
+          <div class="casa-file-guide">
+            <article>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4m5 12H5l4 4"/></svg>
+              <h4>Convertir imágenes</h4>
+              <p>Selecciona una imagen y guarda una copia en PNG, JPG, WebP o PDF. Si el GIF es animado, se convierte el primer fotograma.</p>
+            </article>
+            <article>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>
+              <h4>Enviar al celular</h4>
+              <p>Escanea el QR desde la misma red Wi-Fi y descarga los archivos. El enlace caduca a los 10 minutos y puedes detenerlo desde la isla.</p>
+            </article>
+          </div>
+          <button id="btn-open-file-tray" class="btn-primary" type="button" data-open-file-tray>Abrir bandeja</button>
+        </div>
         <div class="info-card">
-          <h4>Bandeja temporal de arrastre</h4>
-          <p>Permite almacenar hasta 8 archivos temporales arrastrándolos sobre la isla. Arrastra hacia fuera para copiarlos a otra app o haz <strong>doble clic</strong> sobre cualquier archivo para abrirlo con su programa predeterminado.</p>
+          <h4>Usar los archivos de la bandeja</h4>
+          <p>El doble clic abre un archivo. También puedes arrastrarlo a otra aplicación para copiarlo.</p>
         </div>
       </section>
 
@@ -398,6 +538,18 @@
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-volumeIndicator" data-key="volumeIndicator" class="toggle-cb">
           <label for="setting-volumeIndicator">Mostrar barra de volumen en la isla al cambiarlo</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-windowsNotifications" data-key="windowsNotifications" class="toggle-cb">
+          <label for="setting-windowsNotifications">Mostrar notificaciones de Windows en la isla (remitente, mensaje y «ahora»)</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-doNotDisturb" data-key="doNotDisturb" class="toggle-cb">
+          <label for="setting-doNotDisturb">Modo No Molestar en Notch (silencia avisos emergentes y notificaciones)</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-respectSystemDnd" data-key="respectSystemDnd" class="toggle-cb">
+          <label for="setting-respectSystemDnd">Respetar No Molestar / Asistente de concentración de Windows y pantalla completa</label>
         </div>
       </section>
 
@@ -477,6 +629,16 @@
           <input type="checkbox" id="setting-aiQuickReplyRightCtrl" data-key="aiQuickReplyRightCtrl" class="toggle-cb">
           <label for="setting-aiQuickReplyRightCtrl">Permitir responder rápido con la tecla Ctrl derecha</label>
         </div>
+        <h4 class="settings-heading">Smart OCR (Reconocimiento de texto sin conexión)</h4>
+        <div class="form-group">
+          <label for="setting-ocrShortcut">Atajo global para Smart OCR</label>
+          <input type="text" id="setting-ocrShortcut" data-key="ocrShortcut" class="input-text" placeholder="Control+Alt+O">
+        </div>
+        <div class="form-group">
+          <label for="setting-ocrLanguage">Idioma de reconocimiento OCR</label>
+          <input type="text" id="setting-ocrLanguage" data-key="ocrLanguage" class="input-text" placeholder="auto">
+          <span class="field-hint">Usa <code>auto</code> para emplear los paquetes de idioma OCR instalados en tu Windows (o p. ej. <code>es</code>, <code>en</code>).</span>
+        </div>
       </section>
 
       <!-- 14. Voz & Acerca de -->
@@ -485,6 +647,10 @@
           <h3>Voz & Acerca de</h3>
           <p>Dictado por voz con Whisper y detalles del sistema Notch.</p>
         </header>
+        <div class="voice-diagnostics" id="voice-diagnostics" data-status="checking">
+          <div class="diagnostic-heading"><span class="diagnostic-symbol" aria-hidden="true">♪</span><div><h4 id="voice-status-title">Comprobando dictado…</h4><p id="voice-status-detail">Revisando el modelo de voz y el micrófono.</p></div><button type="button" class="btn-secondary" id="btn-check-voice" aria-label="Volver a comprobar el dictado">Comprobar</button></div>
+          <div class="diagnostic-facts"><span id="voice-model-status">Modelo —</span><span id="voice-mic-status">Micrófono —</span></div>
+        </div>
         <div class="form-group">
           <label for="setting-voiceShortcut">Atajo para dictado por voz</label>
           <input type="text" id="setting-voiceShortcut" data-key="voiceShortcut" class="input-text" placeholder="Control+Alt+D">
@@ -492,6 +658,11 @@
         <div class="form-group">
           <label for="setting-voiceLanguage">Idioma de dictado</label>
           <input type="text" id="setting-voiceLanguage" data-key="voiceLanguage" class="input-text" placeholder="es">
+        </div>
+        <div class="form-group">
+          <label for="setting-voiceModelPath">Modelo Whisper local</label>
+          <input type="text" id="setting-voiceModelPath" data-key="voiceModelPath" class="input-text" placeholder="Automático · ggml-base.bin" spellcheck="false">
+          <span class="field-hint" id="voice-model-path">Déjalo vacío para usar la carpeta de modelos de Notch.</span>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-voicePasteOnFinish" data-key="voicePasteOnFinish" class="toggle-cb">

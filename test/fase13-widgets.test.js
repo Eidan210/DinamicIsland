@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { DEFAULT_SETTINGS, validateSettings } = require('../main/config');
-const { getWeather, describeWeatherCode, WEATHER_CODES } = require('../main/weather');
+const { describeWeatherCode, WEATHER_CODES } = require('../main/weather');
 
 describe('Fase 13 — Widgets nuevos para Home', () => {
   describe('Ajustes de configuración (main/config.js)', () => {
@@ -89,9 +89,20 @@ describe('Fase 13 — Widgets nuevos para Home', () => {
   });
 
   describe('Módulo de Clima Open-Meteo (main/weather.js)', () => {
-    it('getWeather devuelve { enabled: false } cuando weather es false', async () => {
-      const res = await getWeather();
-      assert.strictEqual(res.enabled, false, 'No debe realizar llamadas a internet si weather: false');
+    it('getWeather devuelve { enabled: false } cuando weather es false', async (t) => {
+      // Exercise the disabled setting explicitly, without reading the user's
+      // settings.json (which may enable weather) or requesting live weather.
+      const config = require('../main/config');
+      t.mock.method(config, 'loadSettings', () => ({ weather: false }));
+      const modulePath = require.resolve('../main/weather');
+      const cachedModule = require.cache[modulePath];
+      delete require.cache[modulePath];
+      try {
+        const res = await require('../main/weather').getWeather();
+        assert.strictEqual(res.enabled, false, 'No debe realizar llamadas a internet si weather: false');
+      } finally {
+        require.cache[modulePath] = cachedModule;
+      }
     });
 
     it('describeWeatherCode traduce códigos WMO a español e iconos válidos', () => {

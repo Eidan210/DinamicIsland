@@ -8,18 +8,19 @@
 //  El widget de Home (renderer/widgets/note.js) enseña el principio de la nota.
 // =============================================================================
 
-import { $, setText, plural, animate, cssEasing } from './utils.js';
+import { $, animate, bindSegmentKeys, cssEasing, getMotionScale, plural, setText, syncSegmentTabs } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange } from './tabs.js';
 import { initTasksModule, loadInitialTasks } from './tasks.js';
+import { renderNotePreview, noteFormatEdit } from './note-format.js';
 
 const SAVE_DELAY = 500; // ms sin escribir antes de guardar
 const STATUS_TEXT = {
-  idle: '',
+  idle: 'Lista para escribir',
   typing: 'Sin guardar…',
   saving: 'Guardando…',
-  saved: 'Guardado',
+  saved: 'Guardado en tu equipo',
   error: 'No se pudo guardar',
 };
 
@@ -40,10 +41,17 @@ const changeListeners = [];
 let dirty = false; // ¿hay cambios sin guardar?
 let editable = false; // hasta cargar la nota no se puede escribir (no la pisamos)
 let caretPlaced = false;
+let previewMode = false;
+let revision = 0;
+let saveQueue = Promise.resolve();
+let copyTimer = null;
+let segmentEntrance = null;
 
 function setStatus(status, text = STATUS_TEXT[status] || '') {
   if (noteEl) noteEl.dataset.state = status;
   if (statusEl) setText(statusEl, text);
+  const retry = $('note-retry');
+  if (retry) retry.hidden = status !== 'error';
   changeListeners.forEach((listener) => listener());
 }
 
@@ -66,16 +74,20 @@ function updateCount() {
   if (!textarea || !countEl) return;
   // Contamos como palabra lo que tenga alguna letra o número (no los guiones de una lista).
   const words = textarea.value.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
-  setText(countEl, words ? plural(words, 'palabra', 'palabras') : '');
+  setText(countEl, plural(words, 'palabra', 'palabras'));
+  if ($('note-reading-time')) setText($('note-reading-time'), !words ? '' : words < 200 ? 'Menos de 1 min de lectura' : `${Math.ceil(words / 200)} min de lectura`);
+  if ($('note-copy')) $('note-copy').disabled = !textarea.value.length;
 }
 
 /** Pone la nota guardada en el cuadro (al arrancar). */
 export function loadNote(result) {
   if (!textarea) return;
+  revision++;
   if (!result || result.error) {
     // Si no se pudo leer, no dejamos escribir: así nunca se borra lo que tenías.
     editable = false;
     textarea.readOnly = true;
+    document.querySelectorAll('[data-note-format]').forEach(button=>button.disabled=true);
     const reason =
       result?.error === 'too-big' ? 'nota.md pesa más de 1 MB: ábrela con otro editor' : 'No se pudo abrir nota.md';
     setStatus('readonly', reason);
@@ -84,13 +96,17 @@ export function loadNote(result) {
   textarea.value = String(result.text || '');
   editable = true;
   textarea.readOnly = false;
+  document.querySelectorAll('[data-note-format]').forEach(button=>button.disabled=previewMode);
   updateCount();
   setStatus('idle');
+  if (previewMode) renderNotePreview($('note-preview'), textarea.value);
 }
 
 function onInput() {
   if (!editable) return;
   dirty = true;
+  revision++;
+  updateCount();
   setStatus('typing');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNote, SAVE_DELAY);
@@ -102,16 +118,20 @@ async function saveNote() {
   saveTimer = null;
   if (!dirty || !editable || !textarea) return;
   dirty = false;
+  const version = revision;
+  const text = textarea.value;
   updateCount();
   setStatus('saving');
 
   let result = null;
   try {
-    result = await window.notch.note.save(textarea.value);
+    const job = saveQueue.then(() => window.notch.note.save(text));
+    saveQueue = job.catch(() => {});
+    result = await job;
   } catch {
     result = { ok: false };
   }
-  if (dirty) return; // seguiste escribiendo mientras se guardaba: ya viene otro guardado
+  if (dirty || version !== revision) return;
   if (result?.ok) {
     setStatus('saved');
   } else {
@@ -126,6 +146,8 @@ function focusNote() {
   // Esperamos un fotograma: el panel tiene que ser visible para recibir el foco.
   requestAnimationFrame(() => {
     if (!state.isExpanded || getCurrentTab() !== 'note' || currentSegment !== 'note') return;
+    if (document.activeElement?.closest?.('#tabbar')) return;
+    if (previewMode) {$('note-preview').focus({preventScroll:true});return}
     textarea.focus({ preventScroll: true });
     if (!caretPlaced) {
       caretPlaced = true;
@@ -136,43 +158,66 @@ function focusNote() {
   });
 }
 
+function formatNote(kind) {
+  if (!editable || previewMode) return;
+  const edit = noteFormatEdit(textarea.value, textarea.selectionStart, textarea.selectionEnd, kind);
+  if (!edit || textarea.value.length - (edit.end-edit.start) + edit.replacement.length > textarea.maxLength) return;
+  textarea.focus({preventScroll:true}); textarea.setSelectionRange(edit.start,edit.end);
+  let inserted = false;
+  try {inserted=document.execCommand('insertText',false,edit.replacement)} catch {}
+  if (!inserted) {textarea.setRangeText(edit.replacement,edit.start,edit.end,'end');onInput()}
+  textarea.setSelectionRange(edit.selectionStart,edit.selectionEnd);
+}
+
+function togglePreview() {
+  previewMode = !previewMode;
+  const preview=$('note-preview'), button=$('note-preview-toggle');
+  if (previewMode) {renderNotePreview(preview,textarea.value);saveNote()}
+  preview.hidden=!previewMode;textarea.hidden=previewMode;
+  noteEl.dataset.preview=String(previewMode);
+  button.setAttribute('aria-pressed',String(previewMode));button.textContent=previewMode?'Editar':'Vista previa';
+  document.querySelectorAll('[data-note-format]').forEach(control=>control.disabled=previewMode||!editable);
+  if(previewMode)preview.focus({preventScroll:true});else focusNote();
+}
+
 /** Cambia la parte activa entre 'note' y 'tasks'. */
-export function setNoteSegment(name) {
+export function setNoteSegment(name, { focusInput = true } = {}) {
   if (!SEGMENTS.includes(name)) return;
   const previous = currentSegment;
   currentSegment = name;
   if (notePage) notePage.dataset.segment = name;
 
-  segmentButtons.forEach((btn) => {
-    const active = btn.dataset.segment === name;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', String(active));
-  });
+  syncSegmentTabs(segmentButtons, name);
 
   const visible = state.isExpanded && getCurrentTab() === 'note';
   moveNoteSegmentIndicator(visible);
 
   if (name === 'note') {
-    focusNote();
+    if (focusInput) focusNote();
   } else if (name === 'tasks') {
     saveNote();
     const tasksInput = $('tasks-input');
-    if (visible && tasksInput) {
-      requestAnimationFrame(() => tasksInput.focus({ preventScroll: true }));
+    if (visible && tasksInput && focusInput) {
+      requestAnimationFrame(() => {
+        if (state.isExpanded && getCurrentTab() === 'note' && currentSegment === 'tasks') {
+          tasksInput.focus({ preventScroll: true });
+        }
+      });
     }
   }
 
   if (name !== previous && visible) {
+    segmentEntrance?.cancel();
     const activePane = notePage?.querySelector(`.note-pane[data-note-pane="${name}"]`);
     if (activePane) {
       const direction = SEGMENTS.indexOf(name) > SEGMENTS.indexOf(previous) ? 1 : -1;
-      animate(
+      segmentEntrance = animate(
         activePane,
         [
-          { opacity: 0, transform: `translateX(${20 * direction}px)`, filter: 'blur(3px)' },
-          { opacity: 1, transform: 'translateX(0)', filter: 'blur(0px)' },
+          { opacity: .55, translate: `${7 * direction}px 0` },
+          { opacity: 1, translate: '0 0' },
         ],
-        { duration: 380, easing: cssEasing('--spring-open') }
+        { duration: Math.round(170 * getMotionScale()), easing: cssEasing('--ease-out') }
       );
     }
   }
@@ -193,7 +238,29 @@ export function initNote() {
     textarea.readOnly = true; // hasta que loadNote ponga lo guardado
     textarea.addEventListener('input', onInput);
   }
+  document.querySelectorAll('[data-note-format]').forEach(button=>{
+    button.addEventListener('mousedown',event=>event.preventDefault());
+    button.addEventListener('click',()=>formatNote(button.dataset.noteFormat));
+  });
+  $('note-preview-toggle')?.addEventListener('click',togglePreview);
+  $('note-retry')?.addEventListener('click', saveNote);
+  $('note-copy')?.addEventListener('click',async (event) => {
+    const button = event.currentTarget;
+    let result = 'Copiado';
+    try { await navigator.clipboard.writeText(textarea.value); }
+    catch { result = 'No se pudo copiar'; }
+    setText(button, result);
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => setText(button, 'Copiar'), 1500);
+  });
+  document.addEventListener('keydown',event=>{
+    if (!state.isExpanded||getCurrentTab()!=='note'||currentSegment!=='note'||(!event.ctrlKey&&!event.metaKey))return;
+    if(event.key.toLowerCase()==='s'){event.preventDefault();saveNote()}
+    else if(event.key.toLowerCase()==='b'&&document.activeElement===textarea){event.preventDefault();formatNote('bold')}
+  });
 
+  syncSegmentTabs(segmentButtons, currentSegment);
+  bindSegmentKeys(segmentButtons, (button) => setNoteSegment(button.dataset.segment, { focusInput: false }));
   segmentButtons.forEach((btn) => {
     btn.addEventListener('click', () => setNoteSegment(btn.dataset.segment));
   });
@@ -210,7 +277,9 @@ export function initNote() {
       if (currentSegment === 'note') focusNote();
       else if (currentSegment === 'tasks') {
         const input = $('tasks-input');
-        if (input) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+        if (input) requestAnimationFrame(() => {
+          if (state.isExpanded && getCurrentTab() === 'note' && currentSegment === 'tasks' && !document.activeElement?.closest?.('#tabbar')) input.focus({ preventScroll: true });
+        });
       }
     }
   });
@@ -223,7 +292,9 @@ export function initNote() {
       if (currentSegment === 'note') focusNote();
       else if (currentSegment === 'tasks') {
         const input = $('tasks-input');
-        if (input) requestAnimationFrame(() => input.focus({ preventScroll: true }));
+        if (input) requestAnimationFrame(() => {
+          if (state.isExpanded && getCurrentTab() === 'note' && currentSegment === 'tasks' && !document.activeElement?.closest?.('#tabbar')) input.focus({ preventScroll: true });
+        });
       }
     }
   });

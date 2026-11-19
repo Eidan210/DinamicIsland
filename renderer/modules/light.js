@@ -2,7 +2,7 @@
 //  renderer/modules/light.js — Motor de luz («Light Engine» — Fase 10)
 // -----------------------------------------------------------------------------
 //  La isla «emite luz»: cada evento del sistema tiene su color, su animación en
-//  el contorno y un derrame ambiental suave hacia abajo.
+//  el contorno y un reflejo suave por dentro del borde inferior.
 //
 //  Prioridades (de más a menos):
 //    1. crítica: Claude pide permiso
@@ -16,10 +16,10 @@
 //    testLight(nombreEvento)
 // =============================================================================
 
-import { $, animate, isMotionReduced } from './utils.js';
-import { runOnFrames, stopOnBeat } from './beat.js';
+import { $, animate, getMotionScale, isMotionReduced } from './utils.js';
+import { runOnBeat, runOnFrames, stopOnBeat } from './beat.js';
 import { state } from './state.js';
-import { createGlide } from './glide.js';
+import { initLightOutline } from './light-outline.js';
 
 const PRIORITIES = {
   critical: 1,
@@ -32,13 +32,21 @@ let lightEl = null;
 let spillEl = null;
 let sweepEl = null;
 let fillEl = null;
-let haloEl = null; // halo de escucha (F1): fuera de la isla, sigue el nivel del micrófono
+let haloEl = null; // halo de escucha (F1): dentro del contorno, sigue el nivel del micrófono
 let haloCoreEl = null;
+let spillRimEl = null;
+let auraReveal = null;
+let spillField = null;
+let voiceField = null;
+let flowTime = 0;
+let flowLastFrame = 0;
+let flowScale = 1;
+let fullscreenHidden = false;
+let paused = false;
 let agentSweepTimer = null; // barrido opcional (F2) mientras un agente trabaja
-let progressGlide = null; // la línea de progreso de la música (glide.js)
 
 let currentLight = null; // { id, name, effect, priority, priorityNum, color, timer }
-let savedAmbient = null; // para restaurar la música o la IA tras un aviso de más prioridad
+const ambientLights = new Map(); // las actividades siguen vivas debajo de un aviso prioritario
 let nextLightId = 1;
 
 /**
@@ -49,11 +57,83 @@ export function initLight() {
   spillEl = $('island-spill');
   sweepEl = lightEl ? lightEl.querySelector('.light-sweep') : null;
   fillEl = lightEl ? lightEl.querySelector('.light-fill') : null;
-  progressGlide = createGlide(lightEl ? lightEl.querySelector('.light-progress') : null);
+  initLightOutline(lightEl, $('island'));
   haloEl = $('island-halo');
   haloCoreEl = haloEl ? haloEl.querySelector('.halo-core') : null;
+  spillRimEl = spillEl?.querySelector?.('.spill-rim') || null;
+  spillField = readAuraField(spillEl);
+  voiceField = readAuraField(haloEl);
+
+  document.addEventListener?.('visibilitychange', refreshLightMotion);
+  if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+    new MutationObserver(refreshLightMotion).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-reduce-motion'],
+    });
+  }
+  if (typeof window !== 'undefined') {
+    window.notch?.onFullscreenChange?.((hidden) => {
+      fullscreenHidden = hidden;
+      refreshLightMotion();
+    });
+    window.notch?.onPausedChange?.((value) => {
+      paused = value;
+      refreshLightMotion();
+    });
+  }
 
   applyLightSettings();
+}
+
+function canShowAiBottomLight() {
+  if (state.shape) return state.shape === 'ai-input';
+  return !state.isExpanded && state.aiQuickOpen === true;
+}
+
+function canShowVoiceBottomLight() {
+  if (state.shape) return state.shape === 'voice';
+  return !state.isExpanded && Boolean(state.voice?.status && state.voice.status !== 'idle');
+}
+
+export function syncBottomLightState() {
+  if (state.settings?.light === false) {
+    stopListenHalo();
+    syncBottomSpill({ active: false });
+    return;
+  }
+  if (canShowVoiceBottomLight()) {
+    const voiceStatus = state.voice?.status;
+    if (voiceStatus === 'recording') {
+      if (haloEl?.dataset.active === 'true' && haloEl?.dataset.phase === 'listening') {
+        syncBottomSpill({ active: true, mode: 'voice-listening', provider: 'voice', level: 0.55, colorA: '#70f5cb', colorB: '#67d8e8' });
+        refreshLightMotion();
+      } else {
+        startListenHalo();
+      }
+    } else if (voiceStatus === 'transcribing') {
+      showVoiceLight('processing');
+    } else if (voiceStatus === 'done' || voiceStatus === 'transcribed') {
+      showVoiceLight('ready');
+    } else if (voiceStatus === 'error') {
+      showVoiceLight('error');
+    }
+    if (state.settings?.lightSpill === false) syncBottomSpill({ active: false });
+    return;
+  }
+  if (canShowAiBottomLight()) {
+    const phase = state.quickPhase || document.getElementById('ai-input-view')?.dataset?.phase || (state.chat?.busy ? 'working' : 'idle');
+    syncQuickAiLight(state.quickProvider || state.chat?.provider || 'gemini', phase);
+    if (state.settings?.lightSpill === false) syncBottomSpill({ active: false });
+    return;
+  }
+  stopOnBeat('listen-halo');
+  voiceField?.pulse?.cancel();
+  if (haloEl) {
+    haloEl.dataset.active = 'false';
+    haloEl.dataset.phase = '';
+  }
+  syncBottomSpill({ active: false });
+  refreshLightMotion();
 }
 
 /**
@@ -65,6 +145,138 @@ export function applyLightSettings() {
   if (lightEl) lightEl.style.setProperty('--light-intensity', String(factor));
   if (spillEl) spillEl.style.setProperty('--light-intensity', String(factor));
   if (haloEl) haloEl.style.setProperty('--light-intensity', String(factor));
+  const spillBottom = typeof document !== 'undefined' ? document.getElementById('island-bottom-spill') : null;
+  if (spillBottom) spillBottom.style.setProperty('--spill-intensity', factor.toFixed(2));
+  if (document.documentElement) document.documentElement.dataset.lightEnabled = String(state.settings?.light !== false);
+  if (state.settings?.light === false) {
+    ambientLights.clear();
+    stopLight();
+    stopListenHalo();
+    syncBottomSpill({ active: false });
+  } else {
+    if (spillEl && currentLight) {
+      spillEl.dataset.active = String(currentLight.spill && state.settings?.lightSpill !== false);
+    }
+    syncBottomLightState();
+  }
+  if (state.settings?.light !== false && !currentLight) {
+    if (state.ai?.pending?.length) testLight('permission');
+    else if (state.ai?.sessions?.some((session) => session.status === 'working')) testLight('agentWorking');
+    else if (state.settings?.musicActivity && state.media?.status === 'playing') testLight('music');
+  }
+  refreshLightMotion();
+}
+
+/** Cambia el color de la luz inferior sin reiniciar el efecto en cada aviso. */
+function syncAura(name, color, enabled) {
+  const scene = name === 'music' ? 'music' : name === 'volume' ? 'volume'
+    : ['agentWorking', 'aiWorking'].includes(name) ? 'agent' : 'notice';
+  lightEl.dataset.scene = scene;
+  spillEl.dataset.scene = scene;
+  spillEl.style.setProperty('--spill-color', color);
+  if (scene === 'agent') {
+    lightEl.style.setProperty('--agent-color', color);
+    spillEl.style.setProperty('--agent-color', color);
+  }
+  spillEl.dataset.active = String(enabled);
+  refreshLightMotion();
+}
+
+function revealAura() {
+  auraReveal?.cancel();
+  if (!spillRimEl || spillEl?.dataset.active !== 'true' || lightSuspended()) return;
+  auraReveal = animate(spillRimEl, [
+    { opacity: 0, transform: 'scaleX(0.35)' },
+    { opacity: 1, transform: 'scaleX(1)' },
+    { opacity: 0.72, transform: 'scaleX(0.9)' },
+  ], { duration: 1100, easing: 'ease-out' });
+  if (['agentDone', 'claudeDone', 'autoApproved', 'focusDone'].includes(currentLight?.name)) rippleAura(spillField);
+}
+
+function lightSuspended() {
+  return Boolean(document.hidden || fullscreenHidden || paused);
+}
+
+/** La IA ocupa la isla principal; la música espera hasta que termine. */
+function preferredAmbient() {
+  return ambientLights.get('agentWorking') || ambientLights.get('aiWorking')
+    || ambientLights.get('music') || [...ambientLights.values()].at(-1);
+}
+
+function refreshLightMotion() {
+  if (!document.documentElement) return;
+  const suspended = lightSuspended();
+  const stage = $('stage');
+  if (stage) stage.dataset.lightSuspended = String(suspended);
+  if (suspended || isMotionReduced()) {
+    auraReveal?.cancel();
+    spillField?.pulse?.cancel();
+    voiceField?.pulse?.cancel();
+  }
+  flowScale = Math.max(0.1, getMotionScale());
+  if (haloEl?.dataset.phase === 'listening' && haloEl.dataset.active === 'true') updateListenAnimation();
+  refreshSceneFlow();
+}
+
+/** Capas de luz ya dibujadas: durante la actividad solo cambian transform/opacity. */
+function readAuraField(element) {
+  return {
+    lobes: [...(element?.querySelectorAll?.('.aura-lobe') || [])],
+    filament: element?.querySelector?.('.aura-filament'),
+    ripple: element?.querySelector?.('.aura-ripple'),
+    pulse: null,
+  };
+}
+
+function advanceFlow(now) {
+  if (flowLastFrame) flowTime += Math.min(100, now - flowLastFrame) / (1000 * flowScale);
+  flowLastFrame = now;
+  return flowTime;
+}
+
+function drawAuraField(field, time, energy, glint = true) {
+  if (!field) return;
+  field.lobes.forEach((lobe, index) => {
+    const phase = time * (0.65 + index * 0.13) + index * 2.1;
+    const x = Math.sin(phase) * (10 + energy * 13);
+    const y = Math.cos(phase * 0.8) * 2;
+    const spread = 0.82 + energy * 0.55 + Math.sin(phase * 0.7) * 0.08;
+    lobe.style.transform = `translate3d(${x.toFixed(2)}%, ${y.toFixed(2)}px, 0) scale(${spread.toFixed(3)}, ${(0.85 + energy * 0.3).toFixed(3)})`;
+    lobe.style.opacity = (0.3 + energy * (index === 1 ? 0.65 : 0.5)).toFixed(3);
+  });
+  if (field.filament) {
+    field.filament.style.transform = `translate3d(${(Math.sin(time * 0.85) * 160).toFixed(2)}%, 0, 0) scaleX(${(0.7 + energy * 0.5).toFixed(3)})`;
+    field.filament.style.opacity = glint ? (0.3 + energy * 0.7).toFixed(3) : '0';
+  }
+}
+
+function refreshSceneFlow() {
+  const voiceActive = haloEl?.dataset.active === 'true';
+  const processing = voiceActive && haloEl.dataset.phase === 'processing';
+  const name = currentLight?.name;
+  const ambient = !voiceActive && spillEl?.dataset.active === 'true' && ['agentWorking', 'aiWorking', 'volume'].includes(name);
+  if ((!processing && !ambient) || lightSuspended() || isMotionReduced() || state.settings?.light === false) {
+    stopOnBeat('scene-aura');
+    return;
+  }
+  runOnBeat('scene-aura', () => {
+    const time = advanceFlow(performance.now());
+    const energy = processing ? 0.5 + Math.sin(time * 1.8) * 0.12
+      : name === 'volume' ? 0.25 + state.volume.level * 0.6
+      : 0.52 + Math.sin(time * 1.1) * 0.1 + Math.sin(time * 2.3) * 0.04;
+    drawAuraField(processing ? voiceField : spillField, time, energy,
+      processing || name === 'volume' || state.settings.agentSweep === true);
+  }, { onStop: () => { flowLastFrame = 0; } });
+}
+
+function rippleAura(field) {
+  field?.pulse?.cancel();
+  if (!field?.ripple || typeof field.ripple.animate !== 'function' || lightSuspended()) return;
+  field.pulse = animate(field.ripple, [
+    { opacity: 0, transform: 'translateY(-5px) scale(0.35, 0.4)' },
+    { opacity: 0.75, transform: 'translateY(1px) scale(0.75, 0.65)', offset: 0.25 },
+    { opacity: 0, transform: 'translateY(12px) scale(1.08, 0.9)' },
+  ], { duration: 1200 * flowScale, easing: 'ease-out' });
 }
 
 /**
@@ -86,6 +298,11 @@ export function playLight(effect, options = {}) {
   const direction = options.direction || 'ltr';
   const name = options.name || effect;
 
+  if (priorityNum === PRIORITIES.ambient) {
+    ambientLights.set(name, { name, effect, color, priority: priorityName, breaths: Number(options.breaths) || 0, spill: options.spill !== false });
+    if (currentLight?.priorityNum === PRIORITIES.ambient && preferredAmbient()?.name !== name) return null;
+  }
+
   // Si hay un efecto activo:
   if (currentLight) {
     // Si llega el mismo evento seguido (ej. 5 Ctrl+C en 1s), reiniciamos su temporizador sin parpadear
@@ -94,17 +311,17 @@ export function playLight(effect, options = {}) {
       if (Number.isFinite(durationMs) && durationMs > 0) {
         currentLight.timer = setTimeout(() => stopLight(currentLight.id), durationMs);
       }
+      currentLight.spill = options.spill !== false;
+      currentLight.color = color;
+      lightEl.style.setProperty('--light-color', color);
+      lightEl.style.setProperty('--light-progress', `${progress}%`);
+      syncAura(name, color, spillAllowed);
       return currentLight.id;
     }
 
     // Si el activo tiene mayor prioridad que el nuevo (número menor = más prioridad), se ignora el nuevo
     if (currentLight.priorityNum < priorityNum) {
       return null;
-    }
-
-    // Si el activo era de ambiente y entra uno prioritario, lo guardamos para restaurarlo después
-    if (currentLight.priorityNum === PRIORITIES.ambient) {
-      savedAmbient = { ...currentLight };
     }
 
     clearTimeout(currentLight.timer);
@@ -119,6 +336,7 @@ export function playLight(effect, options = {}) {
     priorityNum,
     color,
     breaths: Number(options.breaths) || 0,
+    spill: options.spill !== false,
     timer: null,
   };
 
@@ -137,14 +355,9 @@ export function playLight(effect, options = {}) {
   if (effect === 'agent') scheduleAgentSweep();
   else clearAgentSweep();
   if (effect === 'music') syncMusicLight(); // también al volver tras un aviso de más prioridad
-  else progressGlide?.cancel();
 
-  if (spillAllowed) {
-    spillEl.style.setProperty('--spill-color', color);
-    spillEl.dataset.active = 'true';
-  } else {
-    spillEl.dataset.active = 'false';
-  }
+  syncAura(name, color, spillAllowed);
+  revealAura();
 
   // Si tiene duración finita, programamos el cierre
   if (Number.isFinite(durationMs) && durationMs > 0) {
@@ -165,19 +378,21 @@ export function stopLight(id) {
   if (id && currentLight.id !== id) return;
 
   clearTimeout(currentLight.timer);
+  if (currentLight.priorityNum === PRIORITIES.ambient) ambientLights.delete(currentLight.name);
   currentLight = null;
   clearAgentSweep();
-  progressGlide?.cancel();
+  auraReveal?.cancel();
+  spillField?.pulse?.cancel();
 
-  // Si teníamos un efecto de ambiente pausado (música o IA), lo reanudamos
-  if (savedAmbient) {
-    const ambient = savedAmbient;
-    savedAmbient = null;
+  // Tras varios avisos anidados, vuelve la actividad que sigue viva.
+  const ambient = preferredAmbient();
+  if (ambient) {
     playLight(ambient.effect, {
       name: ambient.name,
       color: ambient.color,
       priority: ambient.priority,
       breaths: ambient.breaths,
+      spill: ambient.spill,
       durationMs: Infinity,
     });
     return;
@@ -191,6 +406,7 @@ export function stopLight(id) {
   if (spillEl) {
     spillEl.dataset.active = 'false';
   }
+  refreshLightMotion();
 }
 
 /**
@@ -217,23 +433,23 @@ export const LIGHT_EVENTS = {
     color: '#2DD4BF',
     priority: 'high',
     durationMs: 1500,
-    spill: false,
+    spill: true,
   },
   aiWorking: {
     effect: 'breathe',
-    color: '#a98bff',
+    color: '#669dff',
     priority: 'ambient',
     durationMs: Infinity,
     breaths: 3,
-    spill: false,
+    spill: true,
   },
-  // F2: borde de degradado (naranja → rosa → violeta) mientras Claude Code o Antigravity trabajan
+  // La paleta se resuelve según el proveedor al activar el evento.
   agentWorking: {
     effect: 'agent',
-    color: '#EC4899',
+    color: '#e99560',
     priority: 'ambient',
     durationMs: Infinity,
-    spill: false,
+    spill: true,
   },
   // F2: al terminar, borde verde agua + un barrido y se apaga (~1,2 s)
   agentDone: {
@@ -241,7 +457,7 @@ export const LIGHT_EVENTS = {
     color: '#2DD4BF',
     priority: 'high',
     durationMs: 1200,
-    spill: false,
+    spill: true,
   },
   chargerConnected: {
     effect: 'fill',
@@ -298,11 +514,11 @@ export const LIGHT_EVENTS = {
   },
   volume: {
     effect: 'fill',
-    color: '#ffffff',
+    color: '#b9efff',
     priority: 'medium',
     durationMs: 1200,
     progress: 70,
-    spill: false,
+    spill: true,
   },
   focusDone: {
     effect: 'sweep',
@@ -337,7 +553,7 @@ export const LIGHT_EVENTS = {
     color: 'var(--music-accent, #3dff8f)',
     priority: 'ambient',
     durationMs: Infinity,
-    spill: false,
+    spill: true,
   },
 };
 
@@ -345,13 +561,71 @@ export const LIGHT_EVENTS = {
  * Permite probar visualmente cualquier evento de la tabla de la Fase 10.
  * @param {string} eventName
  */
+export function syncBottomSpill({ active = false, mode = '', provider = '', level = 0, colorA = '', colorB = '' } = {}) {
+  const spillBottom = typeof document !== 'undefined' ? document.getElementById('island-bottom-spill') : null;
+  if (!spillBottom) return;
+  const enabled = Boolean(active) && state.settings?.light !== false && state.settings?.lightSpill !== false;
+  spillBottom.dataset.active = enabled ? 'true' : 'false';
+  spillBottom.dataset.mode = enabled ? mode : '';
+  spillBottom.dataset.provider = enabled ? provider : '';
+  if (colorA) spillBottom.style.setProperty('--spill-a', colorA);
+  if (colorB) spillBottom.style.setProperty('--spill-b', colorB);
+  const clampedLevel = Math.max(0, Math.min(1, Number(level) || 0));
+  spillBottom.style.setProperty('--spill-level', clampedLevel.toFixed(3));
+  const boost = state.settings?.lightIntensity ? Math.max(0.4, Math.min(2, state.settings.lightIntensity / 100)) : 1;
+  spillBottom.style.setProperty('--spill-intensity', boost.toFixed(2));
+}
+
+export function syncQuickAiLight(provider = 'gemini', phase = 'idle') {
+  const p = provider === 'claude' || provider === 'both' ? provider : 'gemini';
+  const isError = phase === 'error';
+  const a = isError ? '#fb9baf' : p === 'claude' ? '#e99560' : '#669dff';
+  const b = isError ? '#ed91af' : p === 'claude' ? '#f5b07a' : p === 'both' ? '#e99560' : '#8cb6ff';
+  const level = phase === 'working' ? 0.92 : phase === 'writing' ? 0.78 : phase === 'done' ? 0.56 : isError ? 0.62 : 0.44;
+  const active = canShowAiBottomLight();
+  if (!active && canShowVoiceBottomLight()) return;
+  syncBottomSpill({
+    active,
+    mode: `ai-${phase}`,
+    provider: p,
+    level,
+    colorA: a,
+    colorB: b,
+  });
+  if (haloEl && haloCoreEl) {
+    if (active && state.settings?.light !== false) {
+      haloEl.style.setProperty('--voice-light-color', a);
+      haloEl.style.setProperty('--voice-light-side', b);
+      haloEl.dataset.phase = isError ? 'error' : phase === 'working' || phase === 'writing' ? 'processing' : phase === 'done' ? 'ready' : 'listening';
+      haloEl.dataset.aiPhase = phase;
+      haloEl.dataset.active = 'true';
+      haloCoreEl.style.opacity = phase === 'working' ? '0.86' : phase === 'writing' ? '0.74' : phase === 'done' ? '0.52' : '0.48';
+      haloCoreEl.style.scale = '1';
+      refreshLightMotion();
+    } else if (!canShowVoiceBottomLight()) {
+      haloEl.dataset.active = 'false';
+      haloEl.dataset.phase = '';
+      delete haloEl.dataset.aiPhase;
+      haloEl.style.removeProperty('--voice-light-color');
+      haloEl.style.removeProperty('--voice-light-side');
+    }
+  }
+}
+
 export function testLight(eventName) {
   const conf = LIGHT_EVENTS[eventName];
   if (!conf) {
     console.warn(`[light] Evento de luz no reconocido: ${eventName}`);
     return null;
   }
-  return playLight(conf.effect, { ...conf, name: eventName });
+  const options = { ...conf, name: eventName };
+  if (eventName === 'agentWorking' || eventName === 'aiWorking') {
+    const source = eventName === 'agentWorking'
+      ? state.ai?.sessions?.find(session => session.status === 'working')?.source || 'claude'
+      : (state.shape === 'ai-input' ? (state.quickProvider || state.chat?.provider) : state.chat?.provider);
+    options.color = source === 'claude' ? '#e99560' : source === 'both' ? '#a98bff' : '#669dff';
+  }
+  return playLight(conf.effect, options);
 }
 
 /**
@@ -362,23 +636,22 @@ export function getCurrentLight() {
 }
 
 // -----------------------------------------------------------------------------
-// Música: el progreso de la canción como una línea de luz en el borde inferior
-// (la anima glide.js: una sola animación de transform, cero trabajo por segundo).
+// Música: el anillo toma los colores de la carátula. La barra de reproducción
+// vive en song-progress.js y funciona también con la iluminación apagada.
 // -----------------------------------------------------------------------------
 
-/** Sitúa la línea según state.media. Llámala en cada aviso de música sonando. */
+/** Pulso del anillo al cambiar de canción. */
 export function syncMusicLight({ trackChanged = false } = {}) {
-  if (!lightEl || !progressGlide) return;
-  lightEl.dataset.progress = state.media.duration > 0 ? 'true' : 'false';
-  progressGlide.sync(state.media);
+  if (!lightEl || currentLight?.effect !== 'music') return;
   // Un pulso al cambiar de canción: el anillo se enciende y se calma
-  const edge = lightEl.querySelector('.light-edge');
-  if (trackChanged && typeof edge?.animate === 'function') animate(edge, [{ opacity: 1 }, { opacity: 0.5 }], { duration: 1100, easing: 'ease-out' });
+  const edge = lightEl.querySelector('.light-outline');
+  if (trackChanged && typeof edge?.animate === 'function') animate(edge, [{ opacity: 1 }, { opacity: 0.65 }], { duration: 1100, easing: 'ease-out' });
+  if (trackChanged && currentLight?.name === 'music') revealAura();
 }
 
 /** Quita un efecto por nombre, esté activo o guardado como ambiente a restaurar. */
 export function stopLightByName(name) {
-  if (savedAmbient && savedAmbient.name === name) savedAmbient = null;
+  ambientLights.delete(name);
   if (currentLight && currentLight.name === name) stopLight();
 }
 
@@ -409,7 +682,7 @@ function clearAgentSweep() {
 }
 
 // -----------------------------------------------------------------------------
-// F1 · Halo de escucha: azul y blanco, su intensidad sigue el nivel del micrófono.
+// F1 · Dictado: menta al escuchar, violeta al procesar y menta al quedar listo.
 // voice.js llama a startListenHalo() al empezar a grabar, setListenLevel() con cada
 // nivel (~10 por segundo) y stopListenHalo() al terminar. Solo corre mientras se graba
 // y solo anima opacity y scale de una capa ya dibujada.
@@ -421,25 +694,48 @@ let haloLevel = 0;
 let haloLastFrame = 0;
 
 export function startListenHalo() {
-  if (!haloEl || !haloCoreEl || (state.settings && state.settings.light === false)) return;
+  if (!haloEl || !haloCoreEl || (state.settings && state.settings.light === false) || !canShowVoiceBottomLight()) {
+    if (!canShowAiBottomLight()) syncBottomSpill({ active: false });
+    return;
+  }
+  haloEl.style.removeProperty('--voice-light-color');
+  haloEl.style.removeProperty('--voice-light-side');
   haloEl.dataset.active = 'true';
+  haloEl.dataset.phase = 'listening';
   haloTarget = 0;
   haloLevel = 0;
-  if (isMotionReduced()) {
+  syncBottomSpill({
+    active: true,
+    mode: 'voice-listening',
+    provider: 'voice',
+    level: 0.45,
+    colorA: '#70f5cb',
+    colorB: '#67d8e8',
+  });
+  refreshLightMotion();
+}
+
+function updateListenAnimation() {
+  if (lightSuspended() || isMotionReduced()) {
+    stopOnBeat('listen-halo');
     haloCoreEl.style.opacity = '0.55'; // sin animaciones: halo fijo
     haloCoreEl.style.scale = '1';
+    const spillBottom = typeof document !== 'undefined' ? document.getElementById('island-bottom-spill') : null;
+    if (spillBottom) spillBottom.style.setProperty('--spill-level', '0.500');
     return;
   }
   haloLastFrame = performance.now();
-  runOnFrames('listen-halo', () => {
-    const now = performance.now();
+  runOnFrames('listen-halo', (now) => {
     const dt = now - haloLastFrame;
     haloLastFrame = now;
     const tau = haloTarget > haloLevel ? HALO_ATTACK_MS : HALO_RELEASE_MS;
     haloLevel += (haloTarget - haloLevel) * (1 - Math.exp(-dt / tau));
-    haloCoreEl.style.opacity = String(0.18 + 0.82 * haloLevel);
-    haloCoreEl.style.scale = String(0.9 + 0.2 * haloLevel);
-  });
+    haloCoreEl.style.opacity = String(0.28 + 0.72 * haloLevel);
+    haloCoreEl.style.scale = String(0.94 + 0.08 * haloLevel);
+    const spillBottom = typeof document !== 'undefined' ? document.getElementById('island-bottom-spill') : null;
+    if (spillBottom) spillBottom.style.setProperty('--spill-level', Math.min(1, 0.42 + 0.58 * haloLevel).toFixed(3));
+    drawAuraField(voiceField, advanceFlow(now), haloLevel);
+  }, { onStop: () => { flowLastFrame = 0; } });
 }
 
 /** level: 0 (silencio) a 1 (voz fuerte). El habla normal llega baja, así que se amplifica. */
@@ -450,5 +746,51 @@ export function setListenLevel(level) {
 export function stopListenHalo() {
   stopOnBeat('listen-halo');
   haloTarget = 0;
-  if (haloEl) haloEl.dataset.active = 'false'; // se apaga con el fundido de 300 ms del CSS
+  voiceField?.pulse?.cancel();
+  if (haloEl) {
+    haloEl.dataset.active = 'false'; // se apaga con el fundido de 300 ms del CSS
+    haloEl.dataset.phase = '';
+  }
+  if (canShowAiBottomLight()) {
+    const phase = state.quickPhase || document.getElementById('ai-input-view')?.dataset?.phase || (state.chat?.busy ? 'working' : 'idle');
+    syncQuickAiLight(state.quickProvider || state.chat?.provider || 'gemini', phase);
+  } else {
+    syncBottomSpill({ active: false });
+  }
+  refreshLightMotion();
+}
+
+/** La transcripción comparte el reloj de la luz; el resultado emite un solo pulso. */
+export function showVoiceLight(phase) {
+  if (!haloEl || !haloCoreEl || state.settings?.light === false || !canShowVoiceBottomLight()) {
+    if (!canShowAiBottomLight()) syncBottomSpill({ active: false });
+    if (haloEl && !canShowAiBottomLight()) {
+      haloEl.dataset.active = 'false';
+      haloEl.dataset.phase = '';
+    }
+    return;
+  }
+  stopOnBeat('listen-halo');
+  haloEl.style.removeProperty('--voice-light-color');
+  haloEl.style.removeProperty('--voice-light-side');
+  haloEl.dataset.phase = phase;
+  haloEl.dataset.active = 'true';
+  haloCoreEl.style.opacity = '0.72';
+  haloCoreEl.style.scale = '1';
+  const palette = {
+    listening: ['#70f5cb', '#67d8e8', 0.64],
+    processing: ['#8fb4ff', '#b79eff', 0.68],
+    ready: ['#70f5cb', '#a2f6d9', 0.56],
+    error: ['#ff7b72', '#ff9b75', 0.54],
+  }[phase] || ['#70f5cb', '#67d8e8', 0.58];
+  syncBottomSpill({
+    active: true,
+    mode: `voice-${phase}`,
+    provider: 'voice',
+    level: palette[2],
+    colorA: palette[0],
+    colorB: palette[1],
+  });
+  refreshLightMotion();
+  if (phase === 'ready') rippleAura(voiceField);
 }

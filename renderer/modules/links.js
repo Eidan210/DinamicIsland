@@ -9,11 +9,22 @@
 // =============================================================================
 
 import { $, animate } from './utils.js';
+import { state } from './state.js';
+import { getCurrentTab } from './tabs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const linksGrid = $('links-grid');
 const linksEmpty = $('links-empty');
+const search = $('links-search');
+const editor = $('link-editor');
+let query = '';
+let editingId = '';
+let editorToken = 0;
+let selectedColor = '';
+let saving = false;
+let deleteArmed = false;
+const ERRORS = { 'invalid-name': 'Escribe un nombre de hasta 80 caracteres.', 'invalid-url': 'Escribe una dirección web válida.', duplicate: 'Ya tienes un enlace con esa dirección.', full: 'Ya tienes 64 enlaces. Elimina uno para añadir otro.', 'invalid-file': 'No se pudo leer tu lista. Se ha conservado el archivo original.', 'not-found': 'Este enlace cambió. Cierra el editor y vuelve a abrirlo.', write: 'No se pudo guardar. Tus enlaces anteriores siguen disponibles.' };
 
 let links = [];
 const changeListeners = [];
@@ -37,12 +48,18 @@ export function setLinks(newLinks) {
 
 /** Pestaña Focus: todos los links. */
 function renderLinks() {
-  linksGrid.replaceChildren(...links.map((link, index) => createLinkButton(link, index)));
-  linksEmpty.hidden = links.length > 0;
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = links.map((link,index)=>({link,index})).filter(({link})=>`${link.name} ${link.host}`.toLocaleLowerCase().includes(needle));
+  linksGrid.replaceChildren(...visible.map(({link,index}) => createLinkButton(link, index)));
+  linksEmpty.hidden = visible.length > 0;
+  linksEmpty.textContent = links.length ? 'No hay enlaces que coincidan. Prueba otro nombre.' : 'Tus sitios favoritos, a un toque. Añade tu primer enlace.';
+  if ($('links-total')) $('links-total').textContent = links.length ? String(links.length) : '';
 }
 
 /** Botón redondo grande con el logo (o la inicial) y el nombre debajo (pestaña Focus). */
 function createLinkButton(link, index) {
+  const tile = document.createElement('div');
+  tile.className = 'link-tile';
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'link-btn';
@@ -55,10 +72,75 @@ function createLinkButton(link, index) {
   const name = document.createElement('span');
   name.className = 'link-name';
   name.textContent = link.name;
-  button.append(circle, name);
+  const host = document.createElement('span');
+  host.className = 'link-host';
+  host.textContent = link.host;
+  const text = document.createElement('span'); text.className = 'link-text'; text.append(name, host);
+  button.append(circle, text);
 
   button.addEventListener('click', () => openLink(index, circle));
-  return button;
+  tile.append(button);
+  if (link.id) {
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'link-edit'; edit.textContent = '✎';
+    edit.title = `Editar ${link.name}`; edit.setAttribute('aria-label', `Editar ${link.name}`);
+    edit.addEventListener('click', () => openEditor(link.id)); tile.append(edit);
+  }
+  return tile;
+}
+
+function showError(code) {
+  const error = $('link-editor-error');
+  error.textContent = ERRORS[code] || 'No se pudo completar el cambio. Vuelve a intentarlo.';
+  error.hidden = false;
+}
+
+function chooseColor(color) {
+  selectedColor = color;
+  document.querySelectorAll('[data-link-color]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.linkColor === color)));
+}
+
+async function openEditor(id = '') {
+  if (saving) return;
+  const token = ++editorToken;
+  editingId = id; deleteArmed = false;
+  $('link-delete').textContent = 'Eliminar'; $('link-delete').hidden = !id;
+  $('link-editor-title').textContent = id ? 'Editar enlace' : 'Nuevo enlace';
+  $('link-editor-error').hidden = true;
+  $('link-name').value = ''; $('link-url').value = ''; $('link-url').readOnly = false;
+  chooseColor(''); editor.hidden = false;
+  $('links-grid').inert = true; search.inert = true;
+  $('link-save').disabled = Boolean(id);
+  if (id) {
+    try {
+      const value = await window.notch.links.details(id);
+      if (token !== editorToken || editor.hidden) return;
+      if (!value) { showError('not-found'); return; }
+      $('link-name').value = value.name; $('link-url').value = value.url; $('link-url').readOnly = value.local;
+      chooseColor(value.color || ''); $('link-save').disabled = false;
+    } catch { if (token === editorToken) showError('not-found'); return; }
+  }
+  if (state.isExpanded && getCurrentTab() === 'focus' && !editor.hidden) $('link-name').focus();
+}
+
+function closeEditor() {
+  editorToken++; editor.hidden = true; $('links-grid').inert = false; search.inert = false;
+  if (state.isExpanded && getCurrentTab() === 'focus') $('link-add').focus();
+}
+
+async function commitLink(remove = false) {
+  if (saving) return;
+  if (!remove && !editor.reportValidity()) return;
+  const token = editorToken;
+  saving = true; $('link-save').disabled = true; $('link-delete').disabled = true; $('link-editor-error').hidden = true;
+  editor.querySelectorAll('input,[data-link-color]').forEach(input=>input.disabled=true);
+  try {
+    const result = remove ? await window.notch.links.remove(editingId) : await window.notch.links.save(editingId, { name: $('link-name').value, url: $('link-url').value, color: selectedColor });
+    if (result?.ok) {
+      if (result.links) setLinks(result.links);
+      if (token === editorToken) closeEditor();
+    } else if (token === editorToken) showError(result?.error);
+  } catch { if (token === editorToken) showError('write'); }
+  finally { saving = false; $('link-save').disabled = false; $('link-delete').disabled = false;editor.querySelectorAll('input,[data-link-color]').forEach(input=>input.disabled=false); }
 }
 
 /**
@@ -102,4 +184,22 @@ export function openLink(index, circle) {
 export function initLinks() {
   // Al guardar config/links.json, main.js nos manda la lista nueva.
   window.notch.links.onChange(setLinks);
+  $('link-add')?.addEventListener('click',()=>openEditor());
+  search?.addEventListener('input',()=>{query=search.value;renderLinks()});
+  $('link-editor-close')?.addEventListener('click',closeEditor);
+  $('link-cancel')?.addEventListener('click',closeEditor);
+  editor?.addEventListener('submit',event=>{event.preventDefault();commitLink()});
+  $('link-delete')?.addEventListener('click',()=>{
+    if (!deleteArmed) {deleteArmed=true;$('link-delete').textContent='Confirmar';return}
+    commitLink(true);
+  });
+  document.querySelectorAll('[data-link-color]').forEach(button=>{
+    if(button.dataset.linkColor)button.style.setProperty('--choice-color',button.dataset.linkColor);
+    button.addEventListener('click',()=>chooseColor(button.dataset.linkColor));
+  });
+  document.addEventListener('keydown',event=>{
+    if (!state.isExpanded || getCurrentTab()!=='focus')return;
+    if (event.key==='Escape'&&!editor.hidden){event.preventDefault();event.stopPropagation();closeEditor()}
+    else if ((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'&&editor.hidden){event.preventDefault();search.focus();search.select()}
+  },true);
 }

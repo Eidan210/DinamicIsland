@@ -45,8 +45,18 @@ internal static class Program
 
     private static readonly object OutputLock = new();
 
-    private static async Task<int> Main()
+    private static async Task<int> Main(string[] args)
     {
+        if (RestartRecoveryModule.TryHandleRelaunchArgs(args)) return 0;
+
+        Microsoft.Win32.SystemEvents.SessionEnding += (_, _) =>
+        {
+            OcrModule.Stop();
+            NotificationsModule.Stop();
+            CallsModule.Stop();
+            Environment.Exit(0);
+        };
+
         // Cada módulo arranca por su cuenta: si uno falla, los demás siguen.
         // (El del portapapeles espera a que Notch lo encienda: "clipboard on".)
         var mediaStarted = await MediaModule.StartAsync();
@@ -56,6 +66,9 @@ internal static class Program
         KeyboardModule.Start();
         ActiveAppModule.Start();
         VoiceModule.Start();
+        CallsModule.Start();
+        OcrModule.Start();
+        NotificationsModule.Start();
 
         Send(new { type = "ready" });
         if (mediaStarted) MediaModule.RequestFullRefresh();
@@ -63,6 +76,9 @@ internal static class Program
         // Leemos órdenes hasta que Electron cierre stdin (al salir de Notch):
         // entonces Main termina y el helper se cierra con él.
         await ReadCommandsAsync();
+        OcrModule.Stop();
+        NotificationsModule.Stop();
+        CallsModule.Stop();
         return 0;
     }
 
@@ -84,12 +100,22 @@ internal static class Program
                 // Cada módulo dice si la orden es suya.
                 if (!await MediaModule.TryRunCommandAsync(command, argument)
                     && !AudioDevicesModule.TryRunCommand(command, argument)
+                    && !AirPodsModule.TryRunCommand(command, argument)
+                    && !CallsModule.TryRunCommand(command, argument)
                     && !ClipboardModule.TryRunCommand(command, argument)
                     && !KeyboardModule.TryRunCommand(command, argument)
                     && !ActiveAppModule.TryRunCommand(command, argument)
+                    && !ComputerModule.TryRunCommand(command, argument)
+                    && !OcrModule.TryRunCommand(command, argument)
+                    && !NotificationsModule.TryRunCommand(command, argument)
+                    && !RestartRecoveryModule.TryRunCommand(command, argument)
                     && !await VoiceModule.TryRunCommandAsync(command, argument))
                 {
                     LogError($"Orden desconocida: {command}");
+                }
+                else if (command == "unregister-restart")
+                {
+                    break;
                 }
             }
             catch (Exception ex)

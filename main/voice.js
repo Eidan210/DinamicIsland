@@ -27,7 +27,10 @@ const MODEL_FILENAME = 'ggml-base.bin';
 const MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
 
 let voiceState = 'idle'; // 'idle' | 'recording' | 'transcribing' | 'done' | 'error'
+let voiceError = null;
+let voiceErrorMessage = null;
 let lastTranscript = '';
+let recordingStartedAt = 0;
 let downloadRequest = null;
 let errorTimer = null; // Temporizador para auto-recuperación de estado 'error' -> 'idle'
 
@@ -240,7 +243,9 @@ function setVoiceState(newState, extra = {}) {
   }
 
   voiceState = newState;
-  sendToRenderer('voice:status', { state: voiceState, ...extra });
+  voiceError = newState === 'error' ? extra.error || null : null;
+  voiceErrorMessage = newState === 'error' ? extra.message || null : null;
+  sendToRenderer('voice:status', { state: voiceState, shortcut: state.settings?.voiceShortcut, recordingStartedAt, ...extra });
 
   if (newState === 'error') {
     errorTimer = setTimeout(() => {
@@ -248,7 +253,7 @@ function setVoiceState(newState, extra = {}) {
       if (voiceState === 'error') {
         setVoiceState('idle');
       }
-    }, 3000);
+    }, 12000);
   }
 }
 
@@ -270,6 +275,7 @@ function initVoice() {
         break;
 
       case 'transcript':
+        if (!['recording', 'transcribing'].includes(voiceState)) break;
         lastTranscript = String(msg.text || '').trim();
         // El texto va antes que el estado: cuando el renderer recibe 'done' ya lo tiene.
         sendToRenderer('voice:onTranscript', {
@@ -283,13 +289,13 @@ function initVoice() {
         } else {
           // 'done' deja la tarjeta con el resultado hasta que se elija una acción o se pulse Esc.
           // Antes se mandaba 'idle': el renderer lo toma por "descartar" y la tarjeta nunca se veía.
-          setVoiceState(lastTranscript ? 'done' : 'idle', { lastTranscript });
+          setVoiceState(lastTranscript ? 'done' : 'error', { lastTranscript, ...(lastTranscript ? {} : { error: 'no_speech' }) });
         }
         break;
 
       case 'status':
         // Tras transcribir, el ayudante vuelve a 'idle' por su cuenta: la tarjeta no debe cerrarse por eso.
-        if (msg.status === 'idle' && voiceState === 'done') break;
+        if (msg.status === 'idle' && ['done', 'error'].includes(voiceState)) break;
         if (msg.status === 'recording' || msg.status === 'transcribing' || msg.status === 'idle') {
           setVoiceState(msg.status);
         }
@@ -324,6 +330,9 @@ function toggleVoice() {
 
 /** Inicia la grabación del micrófono tras validar permisos y modelo. */
 function startVoice() {
+  const { setExpanded } = require('./window');
+  setExpanded(false, { restoreFocus: false });
+  if (state.aiQuickOpen) require('./ai-quick').closeAiQuick({ restoreFocus: false, keepMouseInteractive: true });
   if (voiceState === 'error' || voiceState === 'done') {
     setVoiceState('idle');
   }
@@ -378,6 +387,8 @@ function startVoice() {
     language: state.settings?.voiceLanguage || 'es',
   };
 
+  lastTranscript = '';
+  recordingStartedAt = Date.now();
   sendToHelper(`voice start ${JSON.stringify(options)}`);
   setVoiceState('recording', { language: options.language });
   return true;
@@ -386,6 +397,7 @@ function startVoice() {
 /** Detiene la grabación y activa la transcripción en WinHelper. */
 function stopVoice() {
   if (voiceState !== 'recording') return false;
+  require('./window').setExpanded(false, { restoreFocus: false });
   setVoiceState('transcribing');
   sendToHelper('voice stop');
   return true;
@@ -393,7 +405,7 @@ function stopVoice() {
 
 /** Cancela la grabación sin transcribir o limpia el estado de error. */
 function cancelVoice() {
-  if (voiceState === 'recording') {
+  if (voiceState === 'recording' || voiceState === 'transcribing') {
     sendToHelper('voice cancel');
     setVoiceState('idle');
     return true;
@@ -429,9 +441,13 @@ function pasteToApp(text) {
 function getVoiceStatus() {
   return {
     state: voiceState,
+    error: voiceError,
+    message: voiceErrorMessage,
+    recordingStartedAt,
     modelAvailable: isModelAvailable(),
     modelPath: resolveModelPath(),
     micAllowed: checkMicPermission(),
+    helperReady: getHelperStatus() === 'ok',
     language: state.settings?.voiceLanguage || 'es',
     shortcut: state.settings?.voiceShortcut || 'Control+Alt+D',
     lastTranscript,
@@ -532,7 +548,12 @@ async function downloadModel() {
         return;
       }
 
-      const client = parsedUrl.protocol === 'http:' ? http : https;
+      // Solo HTTPS (también en redirecciones): el modelo no lleva checksum y lo carga código nativo.
+      if (parsedUrl.protocol !== 'https:') {
+        cleanup(new Error('La descarga del modelo solo admite HTTPS'));
+        return;
+      }
+      const client = https;
 
       const req = client.get(parsedUrl, (res) => {
         // 1. Manejo de redirecciones HTTP (301, 302, 303, 307, 308)

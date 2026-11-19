@@ -9,56 +9,82 @@
 //  solo el de Windows: "volumeIndicator": false en settings.json.
 // =============================================================================
 
-import { $, setRollingText } from './utils.js';
+import { $, setText } from './utils.js';
 import { state } from './state.js';
 import { showVolume, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
-import { playLight } from './light.js';
+import { describeOutput, onAudioChange } from './outputs.js';
 
 const VOLUME_MS = 1500;
 
 const volumeEl = $('volume');
 const volumeValue = $('volume-value');
+const volumeName = $('volume-name');
+const volumeDeviceIcon = $('volume-device-icon');
+const volumeProgress = $('volume-progress');
 const topbar = $('topbar');
 const topbarVolume = $('topbar-volume');
 const topbarValue = $('topbar-volume-value');
+const topbarDeviceIcon = $('topbar-volume-icon');
 
 let topbarTimer = null;
 
-function renderVolume(previousLevel = state.volume.level) {
+function renderOutputDevice() {
+  const output = describeOutput();
+  volumeEl.dataset.device = output.kind;
+  topbarVolume.dataset.device = output.kind;
+  setText(volumeName, output.name);
+  volumeDeviceIcon.setAttribute('href', `#${output.icon}`);
+  topbarDeviceIcon.setAttribute('href', `#${output.icon}`);
+  const viewBox = output.kind === 'airpods' ? '0 0 568 716' : '0 0 24 24';
+  volumeDeviceIcon.ownerSVGElement?.setAttribute('viewBox', viewBox);
+  topbarDeviceIcon.ownerSVGElement?.setAttribute('viewBox', viewBox);
+  volumeProgress.setAttribute('aria-label', `Volumen de ${output.name}`);
+  topbarVolume.setAttribute('aria-label', `Volumen de ${output.name}`);
+  topbarVolume.title = `Volumen · ${output.name}`;
+}
+
+function renderVolume() {
   const { level, muted } = state.volume;
-  const countDown = level < previousLevel; // si baja, los números ruedan hacia abajo
   const percent = Math.round(level * 100);
 
   // Isla
-  volumeEl.style.setProperty('--volume', String(level));
+  volumeEl.style.setProperty('--volume', muted ? '0' : String(level));
   volumeEl.dataset.muted = String(muted);
   volumeEl.dataset.level = percent === 0 ? 'zero' : level < 0.5 ? 'low' : 'high';
-  setRollingText(volumeValue, String(percent), { countDown });
+  // Al mantener una tecla pulsada, la barra continúa desde su posición visible;
+  // los números cambian sin reiniciar rodillos ni alterar el ancho de la tarjeta.
+  setText(volumeValue, muted ? 'Silencio' : `${percent}%`);
+  volumeProgress.setAttribute('aria-valuenow', String(muted ? 0 : percent));
+  volumeProgress.setAttribute('aria-valuetext', muted ? 'Silencio' : `${percent}%`);
 
   // Barra superior del panel
   topbarVolume.style.setProperty('--volume', muted ? '0' : String(level));
-  setRollingText(topbarValue, muted ? 'Silencio' : String(percent), { countDown });
+  topbarVolume.dataset.muted = String(muted);
+  setText(topbarValue, muted ? 'Silencio' : `${percent}%`);
+  topbarVolume.setAttribute('aria-valuenow', String(muted ? 0 : percent));
+  topbarVolume.setAttribute('aria-valuetext', muted ? 'Silencio' : `${percent}%`);
 }
 
 /** Guarda el volumen sin enseñarlo (al arrancar). */
 export function loadInitialVolume(volume) {
   if (!volume || !Number.isFinite(volume.level)) return;
-  state.volume = { level: volume.level, muted: volume.muted === true };
+  state.volume = { level: Math.min(1, Math.max(0, volume.level)), muted: volume.muted === true };
+  renderOutputDevice();
   renderVolume();
 }
 
 function onVolumeChange(volume) {
   if (!volume || !Number.isFinite(volume.level)) return;
-  const previousLevel = state.volume.level;
   state.volume = { level: Math.min(1, Math.max(0, volume.level)), muted: volume.muted === true };
-  renderVolume(previousLevel);
+  renderVolume();
   if (!state.settings.volumeIndicator) return;
 
   if (state.isExpanded) {
     topbar.classList.add('is-volume');
+    topbarVolume.setAttribute('aria-hidden', 'false');
     clearTimeout(topbarTimer);
-    topbarTimer = setTimeout(() => topbar.classList.remove('is-volume'), VOLUME_MS);
+    topbarTimer = setTimeout(() => { topbar.classList.remove('is-volume');topbarVolume.setAttribute('aria-hidden', 'true'); }, VOLUME_MS);
   } else {
     // Si sigues cambiándolo, la barra se queda: cada cambio le da otro 1,5 s.
     showVolume(VOLUME_MS);
@@ -67,10 +93,13 @@ function onVolumeChange(volume) {
 }
 
 export function initVolume() {
+  onAudioChange(renderOutputDevice);
+  renderOutputDevice();
   window.notch.volume.onChange(onVolumeChange);
   onPanelChange((expanded) => {
     if (expanded) return;
     clearTimeout(topbarTimer);
     topbar.classList.remove('is-volume');
+    topbarVolume.setAttribute('aria-hidden', 'true');
   });
 }

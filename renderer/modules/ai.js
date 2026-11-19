@@ -14,7 +14,7 @@
 //  El cronómetro avanza una vez por segundo, solo mientras se ve.
 // =============================================================================
 
-import { $, animate, cssEasing, setText, formatTime, plural, trackScrollEdges } from './utils.js';
+import { $, animate, cssEasing, setText, formatTime, plural, trackScrollEdges, getMotionScale, shortModel } from './utils.js';
 import { state } from './state.js';
 import { getActivities, onShapeChange, updateShape } from './island.js';
 import { makeBeatSpinner } from './beat.js';
@@ -47,6 +47,8 @@ export const STEPS = [
   ['test', 'Probar'],
   ['done', 'Hecho'],
 ];
+const STEP_ICONS = { read: '#i-doc', edit: '#i-compose', test: '#i-terminal', done: '#i-check-mark' };
+const SESSION_STATUS = { working: 'En curso', waiting: 'Tu respuesta', done: 'Completado', idle: 'Disponible', error: 'Revisar error' };
 
 const aiEl = $('ai');
 const modeIndicator = $('ai-mode-indicator');
@@ -80,6 +82,46 @@ let deciding = false; // mientras main aplica tu respuesta, los botones se desac
 let updateSessionEdges = () => {};
 const sessionCards = new Map(); // id de sesión → nodos reutilizables de su tarjeta
 const changeListeners = [];
+const pageAnimations = new Set();
+let fullscreenHidden = false;
+let appPaused = false;
+
+/** Efectos finitos: al ocultarse la página se cancelan todos sus movimientos. */
+function animatePage(element, keyframes, options = {}) {
+  if (!isPageVisible() || document.hidden || fullscreenHidden || appPaused) return;
+  const scale = getMotionScale();
+  if (!scale) return;
+  const effect = animate(element, keyframes, {
+    easing: cssEasing('--ease-out'), ...options,
+    duration: (options.duration || 360) * scale,
+    delay: (options.delay || 0) * scale,
+  });
+  if (!effect) return;
+  pageAnimations.add(effect);
+  effect.onfinish = effect.oncancel = () => pageAnimations.delete(effect);
+}
+
+function syncPagePresentation() {
+  const visible = isPageVisible() && !document.hidden && !fullscreenHidden && !appPaused;
+  const entering = visible && aiEl.dataset.visible !== 'true';
+  aiEl.dataset.visible = String(visible);
+  if (!visible || !getMotionScale()) {
+    for (const effect of [...pageAnimations]) effect.cancel();
+    return;
+  }
+  if (!entering) return;
+  const content = aiEl.dataset.mode === 'sessions'
+    ? (setupEl.hidden ? [...sessionCards.values()].map(entry => entry.card) : [setupEl])
+    : [...aiEl.querySelectorAll(emptyChat() ? '.chat-empty-intro, .chat-chip, .composer, .composer-foot' : '.chat-log, .composer, .composer-foot')];
+  [aiEl.querySelector('.ai-head'), ...content].forEach((element, index) => {
+    animatePage(element, [
+      { opacity: 0, transform: 'translateY(7px) scale(0.985)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+    ], { duration: 440, delay: Math.min(index * 35, 160), fill: 'backwards' });
+  });
+}
+
+function emptyChat() { return state.chat.messages.length === 0; }
 
 /** Avisa a `listener()` cada vez que cambia algo de la IA (lo usa el widget de Home). */
 export function onAiChange(listener) {
@@ -163,7 +205,8 @@ function shortModelName(rawModel, sourceKey) {
     const ver = claudeMatch[3] ? `${claudeMatch[2]}.${claudeMatch[3]}` : claudeMatch[2];
     return `${family} ${ver}`;
   }
-  return clean.length > 22 ? `${clean.slice(0, 20)}…` : clean;
+  const label = shortModel(clean);
+  return label.length > 22 ? `${label.slice(0, 20)}…` : label;
 }
 
 function isPageVisible() {
@@ -216,6 +259,7 @@ function renderPage({ animateMode = false } = {}) {
   const modeChanged = previousMode !== effective;
 
   if (modeChanged) {
+    for (const effect of [...pageAnimations]) effect.cancel();
     aiEl.dataset.mode = effective;
     syncTallState();
   }
@@ -223,6 +267,12 @@ function renderPage({ animateMode = false } = {}) {
     const active = item.dataset.mode === effective;
     item.classList.toggle('is-active', active);
     item.setAttribute('aria-selected', String(active));
+    item.tabIndex = active ? 0 : -1;
+  });
+  aiEl.querySelectorAll('[data-ai-pane]').forEach((pane) => {
+    const inactive = pane.dataset.aiPane !== effective;
+    pane.inert = inactive;
+    pane.setAttribute('aria-hidden', String(inactive));
   });
 
   const live = sessions.filter((session) => session.status === 'working' || session.status === 'waiting').length;
@@ -237,13 +287,13 @@ function renderPage({ animateMode = false } = {}) {
   if (modeChanged && animateMode && isPageVisible()) {
     const direction = MODES.indexOf(effective) > MODES.indexOf(previousMode) ? 1 : -1;
     const pane = aiEl.querySelector(`[data-ai-pane="${effective}"]`);
-    animate(
+    animatePage(
       pane,
       [
-        { opacity: 0, transform: `translateX(${20 * direction}px)`, filter: 'blur(4px)' },
-        { opacity: 1, transform: 'translateX(0)', filter: 'blur(0px)' },
+        { opacity: 0, transform: `translateX(${10 * direction}px) scale(0.99)` },
+        { opacity: 1, transform: 'translateX(0) scale(1)' },
       ],
-      { duration: 420, easing: cssEasing('--spring-open') }
+      { duration: 360 }
     );
   }
 
@@ -264,6 +314,7 @@ function renderPage({ animateMode = false } = {}) {
   sessionsEl.dataset.count = String(sessions.length);
   if (sessions.length) renderSessions(sessions);
   else clearSessionCards();
+  syncPagePresentation();
   syncChatVisibility();
 }
 
@@ -279,6 +330,10 @@ function createSessionCard(id) {
   const card = document.createElement('article');
   card.className = 'session';
   card.dataset.id = id;
+  card.tabIndex = 0;
+  const aura = document.createElement('div');
+  aura.className = 'session-aura';
+  aura.setAttribute('aria-hidden', 'true');
 
   const head = document.createElement('header');
   head.className = 'session-head';
@@ -289,24 +344,44 @@ function createSessionCard(id) {
   badge.append(svgIcon);
 
   const projectEl = span('session-project', '');
+  const providerEl = span('session-provider', '');
   const modelEl = span('session-model', '');
+  const identity = document.createElement('div');
+  identity.className = 'session-identity';
+  const modelRow = document.createElement('div');
+  modelRow.className = 'session-model-row';
+  modelRow.append(providerEl, modelEl);
+  identity.append(projectEl, modelRow);
+  const statusEl = span('session-status', '');
   const timeEl = span('session-time', '');
   timeEl.dataset.id = id;
-  head.append(badge, projectEl, modelEl, timeEl);
+  const meta = document.createElement('div');
+  meta.className = 'session-meta';
+  meta.append(statusEl, timeEl);
+  head.append(badge, identity, meta);
 
   const taskEl = span('session-task', '');
+  const workEl = document.createElement('div');
+  workEl.className = 'session-work';
+  const workIcon = icon('#i-doc', 'session-work-icon');
+  const workUse = workIcon.firstChild;
   const nowEl = document.createElement('p');
   nowEl.className = 'session-now';
+  nowEl.setAttribute('aria-live', 'polite');
   const verbEl = span('session-verb', '');
   const targetEl = span('session-target', '');
   nowEl.append(verbEl, targetEl);
+  workEl.append(workIcon, nowEl);
 
   const stepsEl = document.createElement('ol');
   stepsEl.className = 'session-steps';
+  stepsEl.setAttribute('aria-label', 'Actividad de la sesión');
   const stepItems = STEPS.map(([key, label]) => {
     const item = document.createElement('li');
     item.dataset.step = key;
-    item.textContent = label;
+    const marker = span('session-step-marker', '');
+    marker.append(icon(STEP_ICONS[key], 'session-step-icon'));
+    item.append(marker, span('session-step-label', label));
     stepsEl.append(item);
     return item;
   });
@@ -314,8 +389,8 @@ function createSessionCard(id) {
   const footEl = document.createElement('footer');
   footEl.className = 'session-foot';
 
-  card.append(head, taskEl, nowEl, stepsEl, footEl);
-  return { card, iconUse, projectEl, modelEl, timeEl, taskEl, verbEl, targetEl, stepItems, footEl };
+  card.append(aura, head, taskEl, workEl, stepsEl, footEl);
+  return { card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl, taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl };
 }
 
 /** Actualiza las tarjetas en su sitio (sin recrear el DOM en cada evento de herramienta). */
@@ -331,19 +406,32 @@ function renderSessions(sessions) {
       sessionCards.set(session.id, entry);
     }
 
-    const { card, iconUse, projectEl, modelEl, timeEl, taskEl, verbEl, targetEl, stepItems, footEl } = entry;
+    const { card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl, taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl } = entry;
     const source = SOURCE[session.source] || SOURCE.claude;
+    const previousStatus = card.dataset.status;
+    const previousVerb = verbEl.textContent;
     card.dataset.status = session.status;
     card.dataset.source = session.source;
-    if (iconUse.getAttribute('href') !== source.icon) iconUse.setAttribute('href', source.icon);
+    const glyph = session.status === 'done' ? '#i-check-mark' : source.icon;
+    if (iconUse.getAttribute('href') !== glyph) iconUse.setAttribute('href', glyph);
+    card.setAttribute('aria-label', `${session.project || source.name}: ${verbOf(session)}`);
 
     setText(projectEl, session.project || source.name);
+    projectEl.title = session.cwd || session.project || source.name;
+    setText(providerEl, source.name);
+    setText(statusEl, SESSION_STATUS[session.status] || 'Disponible');
     const modelLabel = shortModelName(session.model, session.source);
     modelEl.hidden = !modelLabel;
     setText(modelEl, modelLabel);
     setText(timeEl, elapsedText(session));
 
     setText(taskEl, session.task || (session.status === 'idle' ? 'Sesión abierta, esperando tarea' : ''));
+    taskEl.title = session.task || '';
+    workEl.title = session.tool?.detail || session.summary || '';
+    const workGlyph = session.status === 'done' ? '#i-check-mark'
+      : ['waiting', 'error'].includes(session.status) ? '#i-warning'
+      : STEP_ICONS[session.step] || source.icon;
+    if (workUse.getAttribute('href') !== workGlyph) workUse.setAttribute('href', workGlyph);
 
     if (session.status === 'done') {
       setText(verbEl, 'Hecho');
@@ -356,17 +444,39 @@ function renderSessions(sessions) {
       setText(targetEl, 'tu respuesta');
     } else if (session.status === 'working') {
       setText(verbEl, verbOf(session));
-      setText(targetEl, session.tool?.target || '');
+      setText(targetEl, session.tool?.target || 'Preparando la siguiente acción…');
     } else {
       setText(verbEl, 'Lista');
-      setText(targetEl, '');
+      setText(targetEl, 'Esperando una nueva tarea');
     }
 
     for (const item of stepItems) {
       const key = item.dataset.step;
       const done = key === 'done' ? session.step === 'done' : Boolean(session.steps?.[key]);
+      const current = session.step === key && session.status === 'working';
+      const failed = key === 'test' && (session.tests === 'failed' || session.build === 'failed');
       item.dataset.done = String(done);
-      item.dataset.current = String(session.step === key && session.status === 'working');
+      item.dataset.current = String(current);
+      item.dataset.failed = String(failed);
+      item.title = `${item.textContent}: ${failed ? 'Hay errores' : current ? 'En curso' : done ? 'Realizado' : 'Sin actividad'}`;
+      const stepUse = item.querySelector('use');
+      const stepGlyph = failed ? '#i-warning' : done && !current ? '#i-check-mark' : STEP_ICONS[key];
+      if (stepUse.getAttribute('href') !== stepGlyph) stepUse.setAttribute('href', stepGlyph);
+      if (current) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+    }
+
+    if (!isNew && aiEl.dataset.mode === 'sessions') {
+      if (previousStatus !== session.status) {
+        animatePage(card.querySelector('.session-badge'), [
+          { transform: 'scale(0.82)', opacity: 0.5 },
+          { transform: 'scale(1.08)', opacity: 1, offset: 0.6 },
+          { transform: 'scale(1)', opacity: 1 },
+        ], { duration: 420 });
+      }
+      if (previousVerb !== verbEl.textContent) {
+        animatePage(verbEl, [{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 240 });
+      }
     }
 
     // Pie de resultados: archivos tocados, tests, build y primer error
@@ -376,8 +486,8 @@ function renderSessions(sessions) {
       files.title = session.files.join('\n');
       footParts.push(files);
     }
-    if (session.tests) footParts.push(span(`session-result is-${session.tests}`, session.tests === 'passed' ? 'Tests ✓' : 'Tests ✗'));
-    if (session.build) footParts.push(span(`session-result is-${session.build}`, session.build === 'passed' ? 'Build ✓' : 'Build ✗'));
+    if (session.tests) footParts.push(span(`session-result is-${session.tests}`, session.tests === 'passed' ? 'Pruebas ✓' : 'Pruebas con errores'));
+    if (session.build) footParts.push(span(`session-result is-${session.build}`, session.build === 'passed' ? 'Build ✓' : 'Build con errores'));
     if (session.errors?.length) {
       const error = span('session-error', session.errors[0]);
       error.title = session.errors.join('\n');
@@ -390,7 +500,7 @@ function renderSessions(sessions) {
     if (currentAtSlot !== card) sessionsEl.insertBefore(card, currentAtSlot || null);
 
     if (isNew && isPageVisible() && aiEl.dataset.mode === 'sessions') {
-      animate(
+      animatePage(
         card,
         [
           { opacity: 0, transform: 'scale(0.96)' },
@@ -419,16 +529,19 @@ function renderDecision() {
   const decision = pending[0];
   if (!decision) {
     decisionEl.dataset.kind = '';
+    delete decisionEl.dataset.answered;
     shownDecisionId = '';
     questionState = null;
+    deciding = false;
     return;
   }
   // Solo la redibujamos si cambia la decisión (si no, perderías lo que vas eligiendo).
-  if (decision.id === shownDecisionId && !deciding) {
+  if (decision.id === shownDecisionId) {
     updateDecisionCount(pending.length);
     return;
   }
   shownDecisionId = decision.id;
+  delete decisionEl.dataset.answered;
   deciding = false;
   const source = SOURCE[decision.source] || SOURCE.claude;
   decisionEl.dataset.kind = decision.kind;
@@ -443,7 +556,9 @@ function renderDecision() {
     renderPermission(decision);
   } else if (decision.kind === 'question') {
     setText(decisionTitle, `${source.name} pregunta`);
-    questionState = { id: decision.id, index: 0, selected: {}, other: {}, otherOpen: {} };
+    if (questionState?.id !== decision.id) {
+      questionState = { id: decision.id, index: 0, selected: {}, other: {}, otherOpen: {} };
+    }
     renderQuestion(decision);
   } else {
     setText(decisionTitle, `${source.name} tiene un plan`);
@@ -531,6 +646,7 @@ function renderQuestion(decision) {
 }
 
 function pick(question, label) {
+  if (deciding) return;
   const decision = state.ai.pending.find((item) => item.id === questionState?.id);
   if (!decision) return;
   const key = question.question;
@@ -626,7 +742,7 @@ async function decide(choice, data) {
   const decision = state.ai.pending[0];
   if (!decision || deciding) return;
   deciding = true;
-  decisionActions.querySelectorAll('button').forEach((item) => (item.disabled = true));
+  decisionEl.querySelectorAll('button, input').forEach((item) => (item.disabled = true));
   decisionEl.dataset.answered = choice;
   if (choice === 'allow' || choice === 'always' || choice === 'approve' || choice === 'answer') {
     testLight('autoApproved');
@@ -638,6 +754,8 @@ async function decide(choice, data) {
     applied = false;
   }
   if (!state.isExpanded) window.notch.releaseFocus();
+  // Mientras esperábamos puede haber llegado otra pregunta o haber respondido la terminal.
+  if (state.ai.pending[0]?.id !== decision.id) return;
   if (!applied) {
     // Ya no estaba pendiente (p. ej. respondiste en la terminal): se redibuja con lo que llegue.
     deciding = false;
@@ -719,10 +837,10 @@ function tick() {
 // -----------------------------------------------------------------------------
 
 /** Cambia entre Sesiones y Chat (lo que elijas se mantiene mientras Notch esté abierto). */
-function setMode(next) {
+function setMode(next, { focusInput = true } = {}) {
   mode = next;
   renderPage({ animateMode: true });
-  if (next === 'chat' && isPageVisible()) focusChatInput();
+  if (focusInput && next === 'chat' && isPageVisible()) focusChatInput();
   scheduleSpinners();
 }
 
@@ -793,6 +911,16 @@ export function initAi() {
   modeButtons.forEach((segment) => {
     segment.addEventListener('click', () => setMode(segment.dataset.mode));
   });
+  $('ai-modes').addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const index = modeButtons.findIndex(button => button.dataset.mode === aiEl.dataset.mode);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? modeButtons.length - 1
+      : (index + (event.key === 'ArrowRight' ? 1 : -1) + modeButtons.length) % modeButtons.length;
+    setMode(modeButtons[next].dataset.mode, { focusInput: false });
+    modeButtons[next].focus({ preventScroll: true });
+  });
 
   const btnClaude = $('ai-copy-claude');
   const btnAgy = $('ai-copy-agy');
@@ -828,6 +956,7 @@ export function initAi() {
       });
       if (aiEl.dataset.mode === 'chat') focusChatInput();
     } else {
+      syncPagePresentation();
       syncChatVisibility();
     }
     scheduleTick();
@@ -838,4 +967,9 @@ export function initAi() {
     scheduleSpinners();
   });
   onAiChange(scheduleSpinners);
+  document.addEventListener('visibilitychange', syncPagePresentation);
+  const motionObserver = new MutationObserver(syncPagePresentation);
+  motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+  window.notch.onFullscreenChange?.((hidden) => { fullscreenHidden = hidden; syncPagePresentation(); });
+  window.notch.onPausedChange?.((paused) => { appPaused = paused; syncPagePresentation(); });
 }

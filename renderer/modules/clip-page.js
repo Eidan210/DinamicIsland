@@ -8,7 +8,7 @@
 //  desde su lado. Este módulo solo cambia de parte y lleva los contadores.
 // =============================================================================
 
-import { $, animate, cssEasing, setText } from './utils.js';
+import { $, animate, bindSegmentKeys, cssEasing, getMotionScale, setText, syncSegmentTabs } from './utils.js';
 import { state } from './state.js';
 import { getCurrentTab } from './tabs.js';
 
@@ -21,6 +21,7 @@ const counts = { clips: $('clips-count'), files: $('files-count') };
 const listeners = [];
 
 let segment = 'clips';
+let segmentEntrance = null;
 
 /** La parte que se ve ahora: 'clips' o 'files'. */
 export function getSegment() {
@@ -40,8 +41,10 @@ export function onSegmentChange(listener) {
 /** El número junto a cada parte ("12"); 0 = sin número. */
 export function setSegmentCount(name, count) {
   if (!counts[name]) return;
-  setText(counts[name], count ? String(count) : '');
-  moveSegmentIndicator(false); // el número cambia el ancho de los botones
+  const text = count ? String(count) : '';
+  if (counts[name].textContent === text) return;
+  setText(counts[name], text);
+  if (state.isExpanded && getCurrentTab() === 'clipboard') moveSegmentIndicator(false);
 }
 
 /** Coloca el fondo deslizante debajo del botón elegido. */
@@ -55,35 +58,34 @@ export function moveSegmentIndicator(withAnimation) {
 
 /** Enseña una de las dos partes. */
 export function showSegment(name) {
-  if (!SEGMENTS.includes(name)) return;
+  if (!SEGMENTS.includes(name) || name === segment) return;
   const previous = segment;
   segment = name;
   page.dataset.segment = name;
-  buttons.forEach((button) => {
-    const active = button.dataset.segment === name;
-    button.classList.toggle('is-active', active);
-    button.setAttribute('aria-selected', String(active));
-  });
+  syncSegmentTabs(buttons, name);
   const visible = state.isExpanded && getCurrentTab() === 'clipboard';
   moveSegmentIndicator(visible);
-  if (name === previous) return;
+  segmentEntrance?.cancel();
+  segmentEntrance = null;
 
-  // La parte nueva entra desde su lado (Bandeja está a la derecha)
+  // El segmento entra con un desplazamiento breve en su dirección.
   if (visible) {
     const direction = SEGMENTS.indexOf(name) > SEGMENTS.indexOf(previous) ? 1 : -1;
-    animate(
+    segmentEntrance = animate(
       page.querySelector(`.clip-pane[data-pane="${name}"]`),
       [
-        { opacity: 0, transform: `translateX(${24 * direction}px)`, filter: 'blur(4px)' },
-        { opacity: 1, transform: 'translateX(0)', filter: 'blur(0px)' },
+        { opacity: 0.45, translate: `${8 * direction}px 0` },
+        { opacity: 1, translate: '0 0' },
       ],
-      { duration: 460, easing: cssEasing('--spring-open') }
+      { duration: Math.round(195 * getMotionScale()), easing: cssEasing('--ease-out') }
     );
   }
   listeners.forEach((listener) => listener(name, previous));
 }
 
 export function initClipPage() {
+  syncSegmentTabs(buttons, segment);
+  bindSegmentKeys(buttons, (button) => showSegment(button.dataset.segment));
   buttons.forEach((button) => button.addEventListener('click', () => showSegment(button.dataset.segment)));
   moveSegmentIndicator(false);
 }

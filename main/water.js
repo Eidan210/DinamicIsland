@@ -125,7 +125,8 @@ async function saveWater() {
 function drinkWater(ml = waterData.cupMl) {
   checkDayReset();
   const previous = waterData.consumedMl;
-  waterData.consumedMl += Math.max(0, Number(ml) || waterData.cupMl);
+  // El valor viene de la página: se limita para que Infinity o un número enorme no corrompa agua.json.
+  waterData.consumedMl += Math.min(5000, Math.max(0, Number(ml) || waterData.cupMl));
   saveWater();
   clearNotice('water:reminder');
   broadcast();

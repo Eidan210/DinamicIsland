@@ -116,7 +116,7 @@ async function saveFocusStats() {
   return job;
 }
 
-function recordFocusBlock(minutes) {
+function recordFocusBlock(minutes, { notifyLongBreak = true } = {}) {
   checkDayReset();
   const today = getTodayDateString();
   const added = Math.max(1, Math.round(Number(minutes) || 25));
@@ -127,7 +127,7 @@ function recordFocusBlock(minutes) {
   broadcast();
 
   // Cada 4 bloques: aviso de descanso largo de 15 minutos
-  if (focusData.completedBlocksToday % LONG_BREAK_BLOCKS === 0) {
+  if (notifyLongBreak && focusData.completedBlocksToday % LONG_BREAK_BLOCKS === 0) {
     addNotice({
       key: 'focus:long-break',
       kind: 'pomodoro',

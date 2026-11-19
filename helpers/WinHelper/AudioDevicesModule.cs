@@ -24,7 +24,7 @@ namespace WinHelper;
 internal static class AudioDevicesModule
 {
     /// <summary>Una salida de audio, tal cual se manda a Notch.</summary>
-    private sealed record AudioDevice(string Id, string Name, bool IsDefault);
+    private sealed record AudioDevice(string Id, string Name, bool IsDefault, string Kind);
 
     // Cola de "algo cambió en los dispositivos" (los avisos llegan desde hilos de Windows).
     private static readonly Channel<bool> Changes = Channel.CreateUnbounded<bool>();
@@ -116,7 +116,7 @@ internal static class AudioDevicesModule
         {
             if (collection.Item(i, out var device) != 0) continue;
             if (device.GetId(out var id) != 0 || string.IsNullOrEmpty(id)) continue;
-            devices.Add(new AudioDevice(id, GetFriendlyName(device) ?? id, id == defaultId));
+            devices.Add(new AudioDevice(id, GetFriendlyName(device) ?? id, id == defaultId, GetDeviceKind(device)));
         }
         return devices;
     }
@@ -143,6 +143,24 @@ internal static class AudioDevicesModule
         finally
         {
             _ = CoreAudio.PropVariantClear(ref value); // si fallara, solo perderíamos unos bytes
+        }
+    }
+
+    /// <summary>Reconoce auriculares aunque Windows les dé un nombre personalizado.</summary>
+    private static string GetDeviceKind(IMMDevice device)
+    {
+        if (device.OpenPropertyStore(CoreAudio.StgmRead, out var properties) != 0) return "";
+        var key = CoreAudio.AudioEndpointFormFactor;
+        if (properties.GetValue(ref key, out var value) != 0) return "";
+        try
+        {
+            // EndpointFormFactor: Headphones = 3, Headset = 5; el DWORD ocupa el inicio de la unión.
+            var formFactor = unchecked((uint)value.Pointer.ToInt64());
+            return value.ValueType == CoreAudio.VtUi4 && formFactor is 3 or 5 ? "headphones" : "";
+        }
+        finally
+        {
+            _ = CoreAudio.PropVariantClear(ref value);
         }
     }
 
