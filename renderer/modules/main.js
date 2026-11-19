@@ -45,7 +45,7 @@
 // =============================================================================
 
 import { state } from './state.js';
-import { initIsland, keepAwakeFor, updateShape, onShapeChange } from './island.js';
+import { initIsland, keepAwakeFor, startLaunchGreeting, onLaunchGreeting, updateShape, onShapeChange } from './island.js';
 import { initPanel } from './panel.js';
 import { initTabs, moveTabIndicator, applyTabShortcuts } from './tabs.js';
 import { initTopbarActions, applyTopbarShortcuts } from './topbar-actions.js';
@@ -75,7 +75,7 @@ import { initAi, setAiState } from './ai.js';
 import { initChat, loadChat, applyChatSettings } from './chat.js';
 import { initAiQuick } from './ai-quick.js';
 import { initGlow } from './glow.js';
-import { initClawd, scheduleBye, setClawdSleeping } from './clawd.js';
+import { initClawd, greetClawd, scheduleBye, setClawdSleeping } from './clawd.js';
 import { initKitten } from './kitten.js';
 import { initClipPage } from './clip-page.js';
 import { initClipboard, loadClipboard } from './clipboard.js';
@@ -87,7 +87,7 @@ import { initComputer } from './computer.js';
 import { initGaming, setGamingState } from './gaming.js';
 import { initAgenda, loadInitialAgenda } from './agenda.js';
 
-const HELLO_MS = 2400; // al arrancar, la isla se ve como píldora este tiempo
+const HELLO_MS = 3400; // al arrancar, la isla saluda brevemente antes de asentarse
 
 /** Pide a main.js el estado de todo. Si algo falla, lo demás se carga igual. */
 async function loadInitialState() {
@@ -159,6 +159,7 @@ async function init() {
   initGlow();
   initKitten();
   initClawd({ keepAwakeFor });
+  onLaunchGreeting((opts) => greetClawd(opts));
   initClipPage();
   initClipboard();
   initTray();
@@ -222,7 +223,7 @@ async function init() {
   //    funcionando (si hay un aviso importante, se ve el aviso).
   startHome(); // lo que ya había no brilla como novedad
   state.initialized = true;
-  keepAwakeFor(HELLO_MS);
+  if (!startLaunchGreeting({ duration: HELLO_MS })) keepAwakeFor(HELLO_MS);
   loadInitialNotices(loaded.notices);
   initBattery();
   // 5. Escucha de teclado y portapapeles global (Fase 11)
@@ -246,5 +247,6 @@ async function init() {
 init();
 
 
-// Para pruebas de luz en consola o scripts
+// Para pruebas de luz y saludo en consola o scripts
 window.__notchLight = { playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName, state };
+window.__notchGreeting = () => startLaunchGreeting({ duration: 3400, force: true });

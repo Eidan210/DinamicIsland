@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="studio.css" />
   <link rel="stylesheet" href="motion.css" />
   <link rel="preload" href="../assets/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="../assets/fonts/PlusJakartaSansVariable.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="liquid-glass.css" />
     <link rel="stylesheet" href="companion.css" />
     <link rel="stylesheet" href="kitten.css" />
@@ -643,6 +644,18 @@
             <g class="clawd-synth" aria-hidden="true"><path class="synth-stand" d="M3 9 15 13M15 9 3 13"/><rect class="synth-body" x="0" y="6.5" width="18" height="4" rx=".6"/><rect class="synth-display" x="1.3" y="7" width="4" height=".8"/><rect class="synth-light" x="6.5" y="7" width="1" height=".8"/><rect class="synth-light" x="8.5" y="7" width="1" height=".8"/><rect class="synth-white" x="1" y="8.3" width="16" height="1.6"/><path class="synth-black" d="M3 8.3V9.3M5 8.3V9.3M8 8.3V9.3M10 8.3V9.3M12 8.3V9.3M15 8.3V9.3"/><rect class="synth-hand synth-hand-l" x="4" y="7.6" width="2" height="1"/><rect class="synth-hand synth-hand-r" x="12" y="7.6" width="2" height="1"/></g>
           </svg>
         </div>
+      </div>
+
+      <!-- Saludo animado al arrancar (adaptado a Clawd y Gatito) -->
+      <div class="island-greeting" id="island-greeting" aria-hidden="true" hidden>
+        <div class="island-greeting-sparkles" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="island-greeting-copy">
+          <span class="island-greeting-title" id="island-greeting-title">¡Hola!</span>
+          <span class="island-greeting-sub" id="island-greeting-sub">Clawd listo</span>
+        </div>
+        <span class="island-greeting-badge" id="island-greeting-badge">En línea</span>
       </div>
 
       <!-- Indicadores de la muesca en reposo: avisos sin leer y batería baja -->

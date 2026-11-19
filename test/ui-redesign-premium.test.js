@@ -164,3 +164,51 @@ test('Coucou spring curves, adapted Clawd/Kitten emotes, and upgraded Focus & Ag
   assert.doesNotMatch(sectionsCss, /\.panel\s+\.link-card\b/);
   assert.match(sectionsCss, /\.panel\s+\.agenda-progress-track\s*\{/);
 });
+
+test('Aurora Obsidian redesign, Plus Jakarta Sans display typography, and waving launch greeting', () => {
+  const shellCss = stripCssComments(read('renderer/redesign-shell.css'));
+  const sectionsCss = stripCssComments(read('renderer/redesign-sections.css'));
+  const quickCss = stripCssComments(read('renderer/redesign-quick.css'));
+  const html = read('renderer/index.html');
+  const clawdJs = read('renderer/modules/clawd.js');
+  const islandJs = read('renderer/modules/island.js');
+  const mainJs = read('renderer/modules/main.js');
+  const studioJs = read('renderer/modules/studio.js');
+
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/PlusJakartaSansVariable.ttf')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/PlusJakartaSans-LICENSE.txt')));
+  assert.match(html, /PlusJakartaSansVariable\.ttf/);
+  assert.match(html, /id="island-greeting"/);
+  assert.match(html, /class="island-greeting-sparkles"/);
+
+  assert.match(shellCss, /@font-face\s*\{[^}]*font-family:\s*'Plus Jakarta Sans'/);
+  assert.match(shellCss, /--font-display:\s*'Plus Jakarta Sans'/);
+  assert.match(shellCss, /--aurora-a:/);
+  assert.match(shellCss, /--aurora-b:/);
+  assert.match(shellCss, /@starting-style\s*\{/);
+  assert.match(shellCss, /transition-behavior:\s*allow-discrete;/);
+  assert.match(shellCss, /color-mix\(in oklab,/);
+  assert.match(shellCss, /@media\s*\(forced-colors:\s*active\)/);
+  assert.match(shellCss, /\.island\[data-shape="pill"\]\[data-greeting="true"\]/);
+
+  for (const css of [shellCss, sectionsCss, quickCss]) {
+    assert.doesNotMatch(css, /\bfilter:\s*blur\(/i);
+    assert.doesNotMatch(css, /\bbackdrop-filter:\s*blur\(/i);
+    assert.doesNotMatch(css, /\binfinite\b/i);
+  }
+
+  assert.match(sectionsCss, /\.panel\s+\.widget-clock\s*\{/);
+  assert.match(sectionsCss, /\.panel\s+\.clip\[data-kind="code"\]/);
+  assert.match(sectionsCss, /color-mix\(in oklab,/);
+
+  assert.match(clawdJs, /export function greetClawd\b/);
+  assert.match(clawdJs, /clearGreetTimers\(/);
+  assert.match(islandJs, /export function startLaunchGreeting\b/);
+  assert.match(islandJs, /export function onLaunchGreeting\b/);
+  assert.match(islandJs, /\bgreetingUntil\b/);
+  assert.match(islandJs, /if\s*\(now\s*<\s*greetingUntil\)\s*return\s*'pill';/);
+  assert.doesNotMatch(islandJs, /from ['"]\.\/clawd\.js['"]/);
+  assert.match(mainJs, /__notchGreeting\b/);
+  assert.match(mainJs, /startLaunchGreeting\(/);
+  assert.match(studioJs, /cssEasing\('--ease-coucou'\)/);
+});

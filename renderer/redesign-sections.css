@@ -145,7 +145,7 @@
   line-height: 15px;
 }
 
-/* ---------- 1. Home (#view-home) ---------- */
+/* ---------- 1. Home (#view-home) — Vibrant Color-Coded Aurora Bento Grid ---------- */
 .panel .home {
   gap: 10px;
 }
@@ -160,27 +160,56 @@
 .panel .widget {
   padding: 13px 15px;
   border-radius: var(--r-card);
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--widget-accent, var(--ink)) 22%, var(--stroke));
+  background:
+    radial-gradient(190px 104px at 8% -6%, color-mix(in oklab, var(--widget-accent, var(--accent)) 18%, transparent), transparent 72%),
+    radial-gradient(150px 90px at 96% 114%, color-mix(in oklab, var(--widget-accent-2, var(--widget-accent, var(--info))) 12%, transparent), transparent 74%),
+    var(--surface-1);
   color: var(--text);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.055),
-    0 3px 10px rgba(0, 0, 0, 0.14);
+    inset 0 1px 0 color-mix(in oklab, var(--widget-accent, var(--ink)) 16%, rgba(255, 255, 255, 0.06)),
+    0 4px 12px rgba(0, 0, 0, 0.18);
   transition:
-    background-color calc(160ms * var(--motion-scale, 1)) ease,
-    border-color calc(160ms * var(--motion-scale, 1)) ease,
-    transform calc(140ms * var(--motion-scale, 1)) var(--ease-out, ease);
+    background-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    border-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    transform calc(210ms * var(--motion-scale, 1)) var(--ease-coucou, ease);
 }
 
 .panel .widget:hover {
-  border-color: color-mix(in srgb, var(--widget-tint, var(--ink)) 26%, var(--stroke));
+  border-color: color-mix(in oklab, var(--widget-accent, var(--widget-tint, var(--ink))) 44%, var(--stroke));
+  transform: translateY(-2px);
+}
+
+.panel .widget-clock { --widget-accent: #38bdf8; --widget-accent-2: #818cf8; }
+.panel .widget-music { --widget-accent: var(--music-color); --widget-accent-2: #a78bfa; }
+.panel .widget-focus { --widget-accent: #22c55e; --widget-accent-2: #2dd4bf; }
+.panel .widget-ai { --widget-accent: #a78bfa; --widget-accent-2: #fb923c; }
+.panel .widget-links { --widget-accent: #38bdf8; --widget-accent-2: #60a5fa; }
+.panel .widget-water { --widget-accent: #06b6d4; --widget-accent-2: #38bdf8; }
+.panel .widget-tasks { --widget-accent: #fb7185; --widget-accent-2: #f43f5e; }
+.panel .widget-weather { --widget-accent: #fbbf24; --widget-accent-2: #fb923c; }
+.panel .widget-battery { --widget-accent: #34d399; --widget-accent-2: #22c55e; }
+.panel .widget-week { --widget-accent: #818cf8; --widget-accent-2: #38bdf8; }
+.panel .widget-world { --widget-accent: #60a5fa; --widget-accent-2: #2dd4bf; }
+.panel .widget-next-event { --widget-accent: #38bdf8; --widget-accent-2: #34d399; }
+.panel .widget-calendar { --widget-accent: #fb7185; --widget-accent-2: #fbbf24; }
+
+.panel .widget-big {
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  color: var(--text-strong);
+}
+
+.panel .widget-title {
+  color: var(--text-strong);
+  font-weight: 650;
 }
 
 .panel .widget-eyebrow,
 .panel .battery-caption {
-  color: var(--text-dim);
+  color: color-mix(in oklab, var(--widget-accent, var(--text-dim)) 32%, var(--text-dim));
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: 0.03em;
 }
 
@@ -191,19 +220,31 @@
   line-height: 15px;
 }
 
-/* Center 1x1 links grid evenly inside the card */
+.panel .widget-water .water-add {
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, #06b6d4 20%, var(--surface-2));
+  border: 1px solid color-mix(in oklab, #38bdf8 46%, var(--stroke));
+  color: #e0f2fe;
+  font-weight: 650;
+}
+
+.panel .widget-water .water-add:hover {
+  background: color-mix(in oklab, #06b6d4 32%, var(--surface-2));
+}
+
 .panel .widget-links[data-size="1x1"] .widget-links-list {
   width: 100%;
   justify-content: center;
   gap: 8px 14px;
 }
 
-/* Tighter task rows so labels breathe */
 .panel .widget-tasks .tasks-widget-item {
-  height: 21px;
-  padding: 0 7px;
+  height: 22px;
+  padding: 0 8px;
   gap: 6px;
-  border-radius: 7px;
+  border-radius: 8px;
+  background: var(--code-well-bg);
+  border: 1px solid var(--code-well-stroke);
 }
 
 /* Home Edit Mode: inset grid padding so corner badges never overlap widget titles/CTAs AND never overflow .views */
@@ -215,7 +256,7 @@
 .panel .home[data-editing="true"] .widget {
   outline: none;
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--stroke));
+  border-color: color-mix(in oklab, var(--accent) 48%, var(--stroke));
 }
 
 .panel .home .widget-remove {
@@ -259,24 +300,42 @@
 
 /* Light-theme Home widget refinement */
 :root[data-theme="light"] .panel .widget {
-  background: var(--surface-1);
-  border-color: var(--stroke);
+  background:
+    radial-gradient(190px 104px at 8% -6%, color-mix(in oklab, var(--widget-accent, var(--accent)) 10%, transparent), transparent 72%),
+    radial-gradient(150px 90px at 96% 114%, color-mix(in oklab, var(--widget-accent-2, var(--info)) 7%, transparent), transparent 74%),
+    var(--surface-1);
+  border-color: color-mix(in oklab, var(--widget-accent, var(--ink)) 24%, var(--stroke));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 8px rgba(17, 19, 24, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 3px 10px rgba(17, 19, 24, 0.06);
+}
+
+:root[data-theme="light"] .panel .widget-eyebrow,
+:root[data-theme="light"] .panel .battery-caption {
+  color: var(--text-dim);
+}
+
+:root[data-theme="light"] .panel .widget-water .water-add {
+  background: color-mix(in oklab, #0284c7 14%, var(--surface-2));
+  border-color: color-mix(in oklab, #0284c7 42%, var(--stroke));
+  color: #075985;
 }
 
 :root[data-theme="light"] .panel .widget-music {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--music-color) 11%, var(--surface-1)), var(--surface-1));
+  background:
+    radial-gradient(200px 110px at 8% -6%, color-mix(in oklab, var(--music-color) 13%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 :root[data-theme="light"] .panel .widget-battery {
-  background: var(--surface-1);
+  background:
+    radial-gradient(190px 104px at 8% -6%, color-mix(in oklab, #16a34a 11%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
-/* ---------- 2. Music (#view-music / .player) ---------- */
+/* ---------- 2. Music (#view-music / .player) — Concert-Stage Dual Aurora ---------- */
 .panel .player {
-  grid-template-columns: minmax(0, 1fr) 244px;
+  grid-template-columns: minmax(0, 1fr) 246px;
   column-gap: 14px;
   padding: 0;
   align-items: stretch;
@@ -290,53 +349,59 @@
 .panel .player-main {
   flex: 1;
   min-width: 0;
-  padding: 15px 18px;
+  padding: 16px 18px;
   gap: 18px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
+  border: 1px solid color-mix(in oklab, var(--art-1, var(--music-color)) 32%, var(--stroke));
   background:
-    radial-gradient(240px 140px at 16% 114%, color-mix(in srgb, var(--music-color) 16%, transparent), transparent 72%),
+    radial-gradient(280px 180px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 32%, transparent), transparent 72%),
+    radial-gradient(240px 150px at 90% -10%, color-mix(in oklab, var(--ai-color) 20%, transparent), transparent 72%),
     var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--music-color) 18%, rgba(255, 255, 255, 0.06));
 }
 
 :root[data-theme="light"] .panel .player-main {
   background:
-    radial-gradient(240px 140px at 16% 114%, color-mix(in srgb, var(--music-color) 10%, transparent), transparent 72%),
+    radial-gradient(280px 180px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 15%, transparent), transparent 72%),
+    radial-gradient(240px 150px at 90% -10%, color-mix(in oklab, var(--ai-color) 10%, transparent), transparent 72%),
     var(--surface-1);
 }
 
 .panel .player-art-wrap,
 .panel .art-btn {
-  width: 126px;
-  height: 126px;
-  border-radius: 14px;
+  width: 130px;
+  height: 130px;
+  border-radius: 15px;
   flex: none;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+  box-shadow:
+    0 12px 24px color-mix(in oklab, var(--art-1, var(--music-color)) 34%, rgba(0, 0, 0, 0.44)),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 :root[data-theme="light"] .panel .player-art-wrap,
 :root[data-theme="light"] .panel .art-btn {
-  box-shadow: 0 8px 18px rgba(17, 19, 24, 0.14);
+  box-shadow:
+    0 10px 20px color-mix(in oklab, var(--art-1, var(--music-color)) 24%, rgba(17, 19, 24, 0.14)),
+    0 0 0 1px var(--stroke);
 }
 
 .panel .art {
   width: 100%;
   height: 100%;
-  border-radius: 14px;
+  border-radius: 15px;
 }
 
 .panel .player-info {
   min-width: 0;
-  gap: 4px;
+  gap: 5px;
 }
 
 .panel .player-title {
   color: var(--text-strong);
-  font-size: 19px;
+  font-size: 20px;
   line-height: 24px;
-  font-weight: 660;
-  letter-spacing: -0.025em;
+  font-weight: 760;
+  letter-spacing: -0.03em;
 }
 
 .panel .player-artist {
@@ -359,12 +424,12 @@
 }
 
 .panel .player-controls {
-  margin-top: 4px;
+  margin-top: 5px;
   gap: 10px;
 }
 
 .panel .player-transport {
-  gap: 6px;
+  gap: 7px;
 }
 
 .panel .ctrl {
@@ -380,11 +445,12 @@
 }
 
 .panel .ctrl-main {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--art-1, var(--music-color)) 28%, transparent);
 }
 
 .panel .player-options {
@@ -407,8 +473,8 @@
 
 .panel .player-options .ctrl[aria-pressed="true"],
 .panel .player-options .ctrl[aria-expanded="true"] {
-  background: var(--page-tint);
-  border-color: var(--page-line);
+  background: color-mix(in oklab, var(--music-color) 18%, var(--surface-2));
+  border-color: color-mix(in oklab, var(--music-color) 46%, var(--stroke));
   color: var(--music-color);
   box-shadow: none;
 }
@@ -419,8 +485,10 @@
   margin: 0;
   padding: 14px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--ai-color) 24%, var(--stroke));
+  background:
+    radial-gradient(200px 120px at 50% 10%, color-mix(in oklab, var(--ai-color) 14%, transparent), transparent 72%),
+    var(--surface-1);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
 }
 
@@ -431,8 +499,8 @@
 }
 
 .panel .lyric {
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 4px 9px;
+  border-radius: 9px;
   color: var(--text-dim);
   font-size: 12px;
   line-height: 17px;
@@ -440,13 +508,18 @@
 
 .panel .lyric.is-active,
 .panel .lyric.is-current {
-  background: var(--surface-2);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--music-color) 24%, var(--surface-2)),
+    color-mix(in oklab, var(--ai-color) 16%, var(--surface-2))
+  );
+  border: 1px solid color-mix(in oklab, var(--music-color) 38%, var(--stroke));
   color: var(--text-strong);
   font-size: 12.5px;
-  font-weight: 620;
+  font-weight: 650;
 }
 
-/* ---------- 3. AI (#view-ai) — Coucou Split-Stage Sessions & Obsidian Chat ---------- */
+/* ---------- 3. AI (#view-ai) — Dual Aurora Sessions & Obsidian/Violet Chat ---------- */
 .panel .ai {
   gap: 10px;
 }
@@ -485,9 +558,9 @@
   justify-content: space-between;
   gap: 8px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
+  border: 1px solid color-mix(in oklab, var(--session-color, var(--ai-color)) 32%, var(--stroke));
   background: var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.04);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--session-color, var(--ai-color)) 16%, rgba(var(--ink), 0.04));
   overflow: hidden;
 }
 
@@ -498,7 +571,9 @@
 .panel .session-aura {
   inset: 0;
   opacity: 1;
-  background: radial-gradient(260px 130px at 50% 115%, color-mix(in srgb, var(--session-color) 16%, transparent), transparent 72%);
+  background:
+    radial-gradient(260px 136px at 50% 116%, color-mix(in oklab, var(--session-color) 24%, transparent), transparent 72%),
+    radial-gradient(170px 90px at 8% -4%, color-mix(in oklab, var(--session-color) 11%, transparent), transparent 72%);
 }
 
 .panel .session[data-status="waiting"] .session-aura {
@@ -517,12 +592,12 @@
 }
 
 :root[data-theme="light"] .panel .session-aura {
-  opacity: 0.65;
+  opacity: 0.56;
 }
 
 .panel .session:hover {
   background: var(--surface-1-hover);
-  border-color: color-mix(in srgb, var(--session-color) 30%, var(--stroke));
+  border-color: color-mix(in oklab, var(--session-color) 46%, var(--stroke));
 }
 
 .panel .session-rail {
@@ -535,8 +610,8 @@
 
 .panel .session-project {
   color: var(--text-strong);
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .panel .session-task {
@@ -738,14 +813,18 @@
 .panel .ai-chat-body {
   padding: 4px;
   border-radius: 16px;
-  background: radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.12), transparent 72%);
+  background:
+    radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.20), transparent 72%),
+    radial-gradient(260px 120px at 14% 0%, rgba(56, 189, 248, 0.10), transparent 72%);
 }
 
 :root[data-theme="light"] .panel .ai-chat-body {
-  background: radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.06), transparent 72%);
+  background:
+    radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.09), transparent 72%),
+    radial-gradient(260px 120px at 14% 0%, rgba(14, 165, 233, 0.07), transparent 72%);
 }
 
-/* Calm monochrome user bubbles + obsidian code blocks in assistant replies */
+/* Vibrant indigo-violet user bubbles + provider-accented AI cards */
 .panel .chat-log {
   gap: 9px;
   padding: 4px 4px 6px;
@@ -771,18 +850,21 @@
 .panel .msg-user .msg-bubble {
   padding: 8px 14px;
   border-radius: 18px 18px 6px 18px;
-  background: var(--user-bubble-bg);
-  border: 1px solid var(--user-bubble-stroke);
-  box-shadow: none;
-  color: var(--user-bubble-fg);
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
+  color: #ffffff;
 }
 
 .panel .msg.is-assistant,
 .panel .msg-ai {
   padding: 10px 13px;
   border-radius: 16px;
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
+  background:
+    radial-gradient(180px 90px at 0% 0%, color-mix(in oklab, var(--msg-color, var(--ai-color)) 12%, transparent), transparent 72%),
+    var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--msg-color, var(--ai-color)) 24%, var(--stroke));
+  border-left: 3px solid color-mix(in oklab, var(--msg-color, var(--ai-color)) 78%, transparent);
   color: var(--text);
   box-shadow: inset 0 1px 0 rgba(var(--ink), 0.04);
 }
@@ -936,17 +1018,20 @@
   padding: 15px 17px;
   gap: 10px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
+  border: 1px solid color-mix(in oklab, var(--pomo-color, var(--accent)) 24%, var(--stroke));
   background:
-    radial-gradient(290px 150px at 50% 116%, color-mix(in srgb, var(--pomo-color, var(--accent)) 18%, transparent), transparent 72%),
+    radial-gradient(290px 150px at 50% 116%, color-mix(in oklab, var(--pomo-color, var(--accent)) 24%, transparent), transparent 72%),
+    radial-gradient(210px 120px at 14% -8%, color-mix(in oklab, var(--accent-soft, #34d399) 14%, transparent), transparent 74%),
     var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.06);
   overflow-x: hidden;
 }
 
 :root[data-theme="light"] .panel .focus .pomodoro {
+  border-color: color-mix(in oklab, var(--pomo-color, var(--accent)) 22%, var(--stroke));
   background:
-    radial-gradient(290px 150px at 50% 116%, color-mix(in srgb, var(--pomo-color, var(--accent)) 10%, transparent), transparent 72%),
+    radial-gradient(290px 150px at 50% 116%, color-mix(in oklab, var(--pomo-color, var(--accent)) 14%, transparent), transparent 72%),
+    radial-gradient(210px 120px at 14% -8%, color-mix(in oklab, var(--accent-soft, #059669) 9%, transparent), transparent 74%),
     var(--surface-1);
 }
 
@@ -1188,16 +1273,19 @@
   padding: 15px 17px;
   gap: 11px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
+  border: 1px solid color-mix(in oklab, var(--links-color) 20%, var(--stroke));
   background:
-    radial-gradient(280px 140px at 80% 116%, color-mix(in srgb, var(--links-color) 12%, transparent), transparent 72%),
+    radial-gradient(280px 140px at 84% 116%, color-mix(in oklab, var(--links-color) 20%, transparent), transparent 72%),
+    radial-gradient(220px 120px at 14% -8%, color-mix(in oklab, var(--info) 11%, transparent), transparent 74%),
     var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.06);
 }
 
 :root[data-theme="light"] .panel .focus .links {
+  border-color: color-mix(in oklab, var(--links-color) 18%, var(--stroke));
   background:
-    radial-gradient(280px 140px at 80% 116%, color-mix(in srgb, var(--links-color) 7%, transparent), transparent 72%),
+    radial-gradient(280px 140px at 84% 116%, color-mix(in oklab, var(--links-color) 11%, transparent), transparent 72%),
+    radial-gradient(220px 120px at 14% -8%, color-mix(in oklab, var(--info) 7%, transparent), transparent 74%),
     var(--surface-1);
 }
 
@@ -1430,27 +1518,34 @@
   justify-content: flex-start;
   gap: 12px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
+  border: 1px solid color-mix(in oklab, var(--info) 22%, var(--stroke));
   background:
-    radial-gradient(200px 120px at 50% 116%, color-mix(in srgb, var(--info) 16%, transparent), transparent 72%),
+    radial-gradient(200px 120px at 50% 116%, color-mix(in oklab, var(--info) 24%, transparent), transparent 72%),
+    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--violet) 12%, transparent), transparent 74%),
     var(--surface-1);
 }
 
 .panel .agenda-left[data-all-done="true"] {
+  border-color: color-mix(in oklab, var(--accent) 26%, var(--stroke));
   background:
-    radial-gradient(200px 110px at 50% 116%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+    radial-gradient(200px 110px at 50% 116%, color-mix(in oklab, var(--accent) 24%, transparent), transparent 72%),
+    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--info) 12%, transparent), transparent 74%),
     var(--surface-1);
 }
 
 :root[data-theme="light"] .panel .agenda-left {
+  border-color: color-mix(in oklab, var(--info) 18%, var(--stroke));
   background:
-    radial-gradient(200px 110px at 50% 116%, color-mix(in srgb, var(--info) 9%, transparent), transparent 72%),
+    radial-gradient(200px 110px at 50% 116%, color-mix(in oklab, var(--info) 13%, transparent), transparent 72%),
+    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--violet) 7%, transparent), transparent 74%),
     var(--surface-1);
 }
 
 :root[data-theme="light"] .panel .agenda-left[data-all-done="true"] {
+  border-color: color-mix(in oklab, var(--accent) 22%, var(--stroke));
   background:
-    radial-gradient(200px 110px at 50% 116%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
+    radial-gradient(200px 110px at 50% 116%, color-mix(in oklab, var(--accent) 15%, transparent), transparent 72%),
+    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--info) 7%, transparent), transparent 74%),
     var(--surface-1);
 }
 
@@ -1903,7 +1998,7 @@
   border-radius: 8px;
 }
 
-/* ---------- 6. Clipboard (#view-clipboard) ---------- */
+/* ---------- 6. Clipboard (#view-clipboard) — Category-Coded Bento & Radiant Tray ---------- */
 .panel .clip-page {
   gap: 10px;
 }
@@ -1911,6 +2006,13 @@
 .panel .clip-head :is(.segmented, .segment, .segmented-indicator, .clip-search, .text-btn),
 .panel .clip-filter-bar button {
   border-radius: var(--r-pill);
+}
+
+.panel .clip-filter-bar button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--aurora-a, var(--links-color)) 18%, var(--surface-2));
+  border: 1px solid color-mix(in oklab, var(--aurora-a, var(--links-color)) 44%, var(--stroke));
+  color: var(--text-strong);
+  font-weight: 620;
 }
 
 .panel .clips {
@@ -1924,14 +2026,36 @@
   min-height: 0;
   height: 100%;
   padding: 11px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border-radius: 15px;
+  border: 1px solid color-mix(in oklab, var(--clip-tint, var(--links-color)) 20%, var(--stroke));
+  background:
+    radial-gradient(170px 92px at 6% -6%, color-mix(in oklab, var(--clip-tint, var(--links-color)) 16%, transparent), transparent 72%),
+    var(--surface-1);
+  transition:
+    background-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    border-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
+    transform calc(210ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
+}
+
+.panel .clip[data-kind="code"] { --clip-tint: #34d399; }
+.panel .clip[data-kind="link"],
+.panel .clip[data-kind="url"] { --clip-tint: #38bdf8; }
+.panel .clip[data-kind="color"] { --clip-tint: #c084fc; }
+.panel .clip[data-pinned="true"] {
+  --clip-tint: #fbbf24;
+  border-color: color-mix(in oklab, #fbbf24 38%, var(--stroke));
+}
+
+:root[data-theme="light"] .panel .clip {
+  background:
+    radial-gradient(170px 92px at 6% -6%, color-mix(in oklab, var(--clip-tint, var(--links-color)) 9%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 .panel .clip:hover {
-  background: var(--surface-1-hover);
-  border-color: color-mix(in srgb, var(--ink) 18%, var(--stroke));
+  background-color: var(--surface-1-hover);
+  border-color: color-mix(in oklab, var(--clip-tint, var(--ink)) 46%, var(--stroke));
+  transform: translateY(-2px);
 }
 
 .panel .clip:hover .clip-top,
@@ -1953,24 +2077,27 @@
 }
 
 .panel .files-empty {
-  border: 1.5px dashed rgba(var(--ink), 0.14);
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 44%, var(--stroke));
   border-radius: 18px;
   background:
-    radial-gradient(240px 120px at 50% 114%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+    radial-gradient(240px 120px at 50% 114%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 72%),
     var(--surface-1);
 }
 
 .panel .file-tools {
   padding: 11px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border-radius: 15px;
+  border: 1px solid color-mix(in oklab, var(--accent) 26%, var(--stroke));
+  background:
+    radial-gradient(220px 90px at 8% 50%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 .panel .file-tools .workspace-primary {
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
   border-radius: var(--r-pill);
+  font-weight: 650;
 }
 
 .panel .file-tools .workspace-secondary {
@@ -1986,12 +2113,30 @@
   flex: 0 0 148px;
   width: 148px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: 15px;
   border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  background:
+    radial-gradient(120px 80px at 50% 0%, color-mix(in oklab, var(--info) 12%, transparent), transparent 72%),
+    var(--surface-1);
+  transition:
+    background-color calc(160ms * var(--motion-scale, 1)) ease,
+    border-color calc(160ms * var(--motion-scale, 1)) ease,
+    transform calc(210ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
 }
 
-/* ---------- 7. Note & Tasks (#view-note) ---------- */
+.panel .files .file:hover {
+  border-color: color-mix(in oklab, var(--info) 44%, var(--stroke));
+  transform: translateY(-2px);
+}
+
+.panel .files .file.is-selected {
+  border-color: color-mix(in oklab, var(--accent) 62%, var(--stroke));
+  background:
+    radial-gradient(120px 80px at 50% 0%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+/* ---------- 7. Note & Tasks (#view-note) — Warm Amber & Coral Studio ---------- */
 .panel .note-page {
   gap: 10px;
 }
@@ -2000,13 +2145,29 @@
   border-radius: var(--r-pill);
 }
 
+.panel .tasks-urgent-chip {
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--danger) 16%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--danger) 42%, var(--stroke));
+  font-weight: 650;
+}
+
 .panel .note-page .note {
   padding: 0;
   gap: 0;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--warning) 26%, var(--stroke));
+  background:
+    radial-gradient(260px 130px at 94% 110%, color-mix(in oklab, var(--warning) 14%, transparent), transparent 72%),
+    radial-gradient(200px 110px at 6% 10%, color-mix(in oklab, #fb7185 8%, transparent), transparent 72%),
+    var(--surface-1);
   overflow: hidden;
+}
+
+:root[data-theme="light"] .panel .note-page .note {
+  background:
+    radial-gradient(260px 130px at 94% 110%, color-mix(in oklab, var(--warning) 9%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 .panel .note-page .note:focus-within {
@@ -2018,6 +2179,11 @@
   padding: 6px 12px;
   background: var(--code-well-bar);
   border-bottom: 1px solid var(--workspace-stroke);
+}
+
+.panel .note-toolbar button:hover {
+  background: color-mix(in oklab, var(--warning) 16%, var(--surface-2));
+  color: var(--text-strong);
 }
 
 .panel .note-toolbar .note-tool-text {
@@ -2050,19 +2216,24 @@
   padding: 14px 16px;
   gap: 10px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--accent) 24%, var(--stroke));
+  background:
+    radial-gradient(260px 130px at 90% 110%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 72%),
+    var(--surface-1);
 }
 
 .panel .tasks-composer {
   border-radius: var(--r-pill);
   padding: 4px 6px 4px 14px;
+  background: var(--code-well-bg);
+  border-color: var(--code-well-stroke);
 }
 
 .panel .tasks-add {
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
   border-radius: var(--r-pill);
+  font-weight: 650;
 }
 
 .panel .tasks-composer:focus-within {
@@ -2076,9 +2247,16 @@
 .panel .task-item {
   padding: 9px 12px;
   border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--workspace-stroke);
 }
 
-/* ---------- 8. Gaming (#view-gaming) ---------- */
+.panel .task-item.is-urgent {
+  border-color: color-mix(in oklab, var(--danger) 42%, var(--stroke));
+  background: color-mix(in oklab, var(--danger) 8%, var(--surface-2));
+}
+
+/* ---------- 8. Gaming (#view-gaming) — Cyber Crimson-Magenta & Neon Cyan ---------- */
 .panel .gaming-view {
   gap: 10px;
 }
@@ -2089,31 +2267,35 @@
   padding: 15px 18px 14px;
   gap: 4px;
   border-radius: 18px;
-  border: 1px solid var(--stroke);
+  border: 1px solid color-mix(in oklab, #22d3ee 28%, var(--stroke));
   background:
-    radial-gradient(280px 140px at 78% 108%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+    radial-gradient(280px 150px at 80% 108%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 72%),
+    radial-gradient(220px 120px at 14% 0%, rgba(34, 211, 238, 0.14), transparent 72%),
     var(--surface-1);
 }
 
 .panel .gaming[data-phase="active"] .gaming-hero {
   background:
-    radial-gradient(280px 140px at 78% 108%, rgba(244, 80, 94, 0.16), transparent 72%),
+    radial-gradient(280px 150px at 80% 108%, rgba(244, 63, 94, 0.28), transparent 72%),
+    radial-gradient(220px 120px at 14% 0%, rgba(34, 211, 238, 0.14), transparent 72%),
     var(--surface-1);
-  border-color: color-mix(in srgb, var(--danger) 36%, var(--stroke));
+  border-color: color-mix(in oklab, var(--danger) 46%, var(--stroke));
 }
 
 .panel .gaming-hero::before {
-  opacity: 0.35;
+  opacity: 0.42;
 }
 
 .panel .gaming-hero-grid {
-  opacity: 0.12;
+  opacity: 0.15;
 }
 
 .panel .gaming-hero h2 {
   margin: 10px 0 8px;
-  font-size: 26px;
-  line-height: 1.08;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .panel .gaming-pet {
@@ -2139,13 +2321,15 @@
   border-color: transparent;
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
-  box-shadow: none;
+  font-weight: 680;
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--accent) 22%, transparent);
 }
 
 .panel .gaming-launch:hover:not(:disabled) {
   background: var(--ctrl-main-bg);
-  opacity: 0.92;
-  box-shadow: none;
+  opacity: 0.94;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in oklab, var(--accent) 28%, transparent);
 }
 
 .panel .gaming-launch svg:first-child {
@@ -2153,9 +2337,10 @@
 }
 
 .panel .gaming[data-phase="active"] .gaming-launch {
-  background: color-mix(in srgb, var(--danger) 20%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--danger) 42%, var(--stroke));
+  background: linear-gradient(135deg, color-mix(in oklab, var(--danger) 28%, var(--surface-2)), color-mix(in oklab, #ec4899 16%, var(--surface-2)));
+  border-color: color-mix(in oklab, var(--danger) 54%, var(--stroke));
   color: var(--text-strong);
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.22);
 }
 
 .panel .gaming-info {
@@ -2176,8 +2361,24 @@
 .panel .gaming-insight {
   padding: 9px 12px;
   border-radius: 14px;
-  border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--metric-tint, var(--ink)) 22%, var(--stroke));
+  background:
+    radial-gradient(130px 76px at 8% 0%, color-mix(in oklab, var(--metric-tint, var(--accent)) 14%, transparent), transparent 72%),
+    var(--surface-1);
+}
+
+.panel .gaming-metric:nth-child(1) { --metric-tint: #fb923c; }
+.panel .gaming-metric:nth-child(2) { --metric-tint: #22d3ee; }
+.panel .gaming-metric:nth-child(3) { --metric-tint: #f43f5e; }
+.panel .gaming-metric:nth-child(4) { --metric-tint: #a78bfa; }
+
+.panel .gaming-metric strong {
+  font-family: var(--font-display);
+  font-weight: 760;
+}
+
+.panel .gaming-insight {
+  --metric-tint: #22d3ee;
 }
 
 .panel .gaming-meter {
@@ -2193,6 +2394,12 @@
   background: var(--surface-1);
 }
 
+.panel .gaming-tools button:hover {
+  border-color: color-mix(in oklab, #22d3ee 42%, var(--stroke));
+  background: var(--surface-2);
+  transform: translateY(-1px);
+}
+
 .panel #gaming-details,
 .panel .gaming-details {
   padding: 14px 16px;
@@ -2202,8 +2409,18 @@
 }
 
 :root[data-theme="light"] .panel .gaming-hero {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface-1)), var(--surface-1));
+  background:
+    radial-gradient(260px 140px at 80% 108%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 72%),
+    radial-gradient(200px 110px at 14% 0%, rgba(14, 165, 233, 0.10), transparent 72%),
+    var(--surface-1);
   color: var(--text-strong);
+}
+
+:root[data-theme="light"] .panel .gaming[data-phase="active"] .gaming-hero {
+  background:
+    radial-gradient(260px 140px at 80% 108%, rgba(225, 29, 72, 0.14), transparent 72%),
+    radial-gradient(200px 110px at 14% 0%, rgba(14, 165, 233, 0.10), transparent 72%),
+    var(--surface-1);
 }
 
 :root[data-theme="light"] .panel .gaming-hero :is(h2, strong, .gaming-mark) {
@@ -2217,7 +2434,7 @@
 :root[data-theme="light"] .panel .gaming .gaming-status,
 :root[data-theme="light"] .panel .gaming[data-phase="active"] .gaming-status {
   background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--stroke));
+  border-color: color-mix(in oklab, var(--accent) 36%, var(--stroke));
   color: var(--accent);
 }
 
@@ -2235,7 +2452,15 @@
   color: var(--text-strong);
 }
 
-:root[data-theme="light"] .panel :is(.gaming-metric, .gaming-metric-card, .gaming-insight, .gaming-details, #gaming-details) {
+:root[data-theme="light"] .panel :is(.gaming-metric, .gaming-metric-card, .gaming-insight) {
+  background:
+    radial-gradient(130px 76px at 8% 0%, color-mix(in oklab, var(--metric-tint, var(--accent)) 9%, transparent), transparent 72%),
+    var(--surface-1);
+  color: var(--text);
+  border-color: color-mix(in oklab, var(--metric-tint, var(--ink)) 24%, var(--stroke));
+}
+
+:root[data-theme="light"] .panel :is(.gaming-details, #gaming-details) {
   background: var(--surface-1);
   color: var(--text);
   border-color: var(--stroke);

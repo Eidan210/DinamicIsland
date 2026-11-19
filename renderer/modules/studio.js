@@ -79,15 +79,15 @@ export function initStudio() {
   }
   function reveal(view, scene) {
     const scale = getMotionScale();
-    const spring = cssEasing('--ease-spring');
+    const spring = cssEasing('--ease-coucou');
     let index = 0;
     for (const [selector, move] of scene) {
       for (const element of view.querySelectorAll(selector)) {
         if (index >= MAX_PIECES) return;
         if (!isShown(element)) continue;
         play(element, [{ opacity: .6, transform: FROM[move] }, { opacity: 1, transform: 'none' }], {
-          duration: (move === 'rise' || move === 'right' ? 190 : 250) * scale,
-          delay: Math.min(index * 14, 84) * scale,
+          duration: (move === 'rise' || move === 'right' ? 220 : 280) * scale,
+          delay: Math.min(index * 18, 110) * scale,
           easing: move === 'rise' || move === 'right' ? 'cubic-bezier(.18,.85,.22,1.04)' : spring,
           fill: 'backwards',
         });

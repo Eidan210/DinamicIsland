@@ -1,11 +1,23 @@
 /* =============================================================================
-   Milestone 1 — Redesign Foundation: Tokens, Geometry, Shell & Shared Popovers
+   Redesign Foundation: Typography, Aurora Tokens, Shell, Greeting & Popovers
    Cascade position: loaded after workspaces.css.
    Rules: finite/stepped motion only, no blur filters, >=10px text floor.
    ============================================================================= */
 
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../assets/fonts/PlusJakartaSansVariable.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ---------- 1. Global Dimensions & Dark Theme Design Tokens ---------- */
 :root {
+  --font-display: 'Plus Jakarta Sans', 'Inter', 'Segoe UI Variable Display', sans-serif;
+  --font-ui: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --font-mono: 'Cascadia Code', Consolas, monospace;
+
   --panel-width: 780px;
   --panel-height: 360px;
   --panel-chat-height: 480px;
@@ -263,24 +275,99 @@
   cursor: not-allowed;
 }
 
-/* ---------- 5. Expanded Panel Shell & Rim Polish ---------- */
+/* ---------- 5. Expanded Panel Aurora Shell, Typography & Rim Polish ---------- */
+:is(
+  .panel-section,
+  .home-greeting,
+  .island-greeting-title,
+  .panel .topbar .clock,
+  .widget-big,
+  .player-title,
+  .ring-time,
+  .focus-card-head h2,
+  .links-head h2,
+  .agenda-todo-ratio,
+  .agenda-center-title,
+  .agenda-date-label,
+  .gaming-hero h2,
+  .gaming-metric-value,
+  .session-project,
+  .airpods-current-mode,
+  .layouts h3
+) {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.panel[data-tab="home"],
+.island[data-shape="expanded"]:has(.panel[data-tab="home"]) {
+  --aurora-a: #34d399;
+  --aurora-b: #38bdf8;
+}
+
+.panel[data-tab="music"],
+.island[data-shape="expanded"]:has(.panel[data-tab="music"]) {
+  --aurora-a: #fb7185;
+  --aurora-b: #a78bfa;
+}
+
+.panel[data-tab="ai"],
+.island[data-shape="expanded"]:has(.panel[data-tab="ai"]) {
+  --aurora-a: #818cf8;
+  --aurora-b: #fb923c;
+}
+
+.panel[data-tab="focus"],
+.island[data-shape="expanded"]:has(.panel[data-tab="focus"]) {
+  --aurora-a: #22c55e;
+  --aurora-b: #2dd4bf;
+}
+
+.panel[data-tab="agenda"],
+.island[data-shape="expanded"]:has(.panel[data-tab="agenda"]) {
+  --aurora-a: #38bdf8;
+  --aurora-b: #34d399;
+}
+
+.panel[data-tab="clipboard"],
+.island[data-shape="expanded"]:has(.panel[data-tab="clipboard"]) {
+  --aurora-a: #38bdf8;
+  --aurora-b: #a78bfa;
+}
+
+.panel[data-tab="note"],
+.island[data-shape="expanded"]:has(.panel[data-tab="note"]) {
+  --aurora-a: #fbbf24;
+  --aurora-b: #fb7185;
+}
+
+.panel[data-tab="gaming"],
+.island[data-shape="expanded"]:has(.panel[data-tab="gaming"]) {
+  --aurora-a: #f43f5e;
+  --aurora-b: #22d3ee;
+}
+
 /* Shadow vertical reach: 14 + 26 = 40px (preserves 10px SHADOW_MARGIN = 50px clearance) */
 .island[data-shape="expanded"] {
   border-radius: var(--panel-radius);
   background-color: var(--glass);
-  background-image: radial-gradient(64% 38% at 50% 0%, color-mix(in srgb, var(--page-tone, var(--accent)) 5%, transparent), transparent 72%);
+  background-image:
+    radial-gradient(56% 42% at 14% 0%, color-mix(in oklab, var(--aurora-a, var(--accent)) 18%, transparent), transparent 72%),
+    radial-gradient(52% 40% at 86% 100%, color-mix(in oklab, var(--aurora-b, var(--info)) 14%, transparent), transparent 72%);
   box-shadow:
     0 14px 26px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    inset 0 1px 0 color-mix(in oklab, var(--aurora-a, var(--accent)) 36%, rgba(255, 255, 255, 0.16)),
+    inset 0 0 0 1px color-mix(in oklab, var(--aurora-a, var(--accent)) 16%, rgba(255, 255, 255, 0.08));
 }
 
 :root[data-theme="light"] .island[data-shape="expanded"] {
-  background-image: radial-gradient(68% 42% at 50% 0%, color-mix(in srgb, var(--page-tone, var(--accent)) 5%, transparent), transparent 72%);
+  background-image:
+    radial-gradient(58% 42% at 14% 0%, color-mix(in oklab, var(--aurora-a, var(--accent)) 11%, transparent), transparent 72%),
+    radial-gradient(54% 40% at 86% 100%, color-mix(in oklab, var(--aurora-b, var(--info)) 9%, transparent), transparent 72%);
   box-shadow:
     0 14px 26px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 0 0 1px var(--stroke);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 0 0 1px color-mix(in oklab, var(--aurora-a, var(--accent)) 22%, var(--stroke));
 }
 
 .panel {
@@ -290,6 +377,165 @@
 
 .panel .views {
   margin-bottom: 12px;
+}
+
+/* ---------- 5b. Startup & Open Animated Waving Greeting Capsule ---------- */
+#island[data-shape="pill"][data-greeting="true"] {
+  width: 324px;
+  height: 58px;
+  border-radius: 29px;
+  background-color: #070709;
+  background-image:
+    radial-gradient(156px 76px at 18% 52%, rgba(251, 191, 36, 0.24), transparent 72%),
+    radial-gradient(196px 84px at 84% 110%, rgba(56, 189, 248, 0.24), transparent 72%);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(125, 211, 252, 0.34);
+}
+
+:root[data-island-clock="true"] #island[data-shape="pill"][data-greeting="true"] .face,
+:root[data-island-clock="true"] #island[data-shape="pill"][data-greeting="true"] .face:has(#clawd),
+#island[data-shape="pill"][data-greeting="true"] .face {
+  left: 44px;
+  max-height: 58px;
+  scale: 1.06;
+  translate: 0 3px;
+}
+
+#island[data-shape="pill"][data-greeting="true"] .clawd[data-mascot="kitten"] {
+  --pet-view-w: 22;
+  --pet-view-h: 20;
+  --clawd-px: 1.55px;
+}
+
+#island[data-shape="pill"][data-greeting="true"] .clawd[data-mascot="kitten"] .clawd-hearts {
+  translate: 0 0;
+}
+
+#island[data-shape="pill"][data-greeting="true"] :is(.kitten-workspace, .clawd-desk, .clawd-focus-wide, .clawd-focus-dual, .clawd-notebook, .clawd-thought) {
+  display: none;
+}
+
+#island[data-shape="pill"][data-greeting="true"] :is(.status, .island-clock) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.island-greeting {
+  position: absolute;
+  inset: 0 16px 0 82px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    display calc(260ms * var(--motion-scale, 1)),
+    opacity calc(260ms * var(--motion-scale, 1)) var(--ease-coucou-close),
+    translate calc(320ms * var(--motion-scale, 1)) var(--ease-coucou),
+    scale calc(320ms * var(--motion-scale, 1)) var(--ease-coucou);
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .island-greeting {
+    opacity: 0;
+    translate: 12px 0;
+    scale: 0.94;
+  }
+}
+
+.island-greeting[hidden] {
+  display: none !important;
+  opacity: 0;
+  translate: 8px 0;
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-greeting {
+    translate: none;
+    scale: 1;
+  }
+  @starting-style {
+    .island-greeting {
+      translate: none;
+      scale: 1;
+    }
+  }
+  .island-greeting[hidden] {
+    translate: none;
+    scale: 1;
+  }
+}
+
+.island-greeting-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.island-greeting-title {
+  color: #f8fafc;
+  font-size: 14.5px;
+  font-weight: 760;
+  line-height: 17px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.island-greeting-sub {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 540;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.island-greeting-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 14px;
+}
+
+.island-greeting-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.island-greeting-sparkles i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  opacity: 0;
+  animation: greeting-spark-burst calc(780ms * var(--motion-scale, 1)) var(--ease-coucou) forwards;
+}
+
+.island-greeting-sparkles i:nth-child(1) { left: -20px; top: 16px; background: #fbbf24; --sx: -8px; --sy: -6px; }
+.island-greeting-sparkles i:nth-child(2) { left: -6px; top: 12px; background: #38bdf8; --sx: 8px; --sy: -7px; animation-delay: calc(60ms * var(--motion-scale, 1)); }
+.island-greeting-sparkles i:nth-child(3) { left: 4px; bottom: 14px; background: #34d399; --sx: 10px; --sy: 6px; animation-delay: calc(110ms * var(--motion-scale, 1)); }
+.island-greeting-sparkles i:nth-child(4) { right: 26px; top: 14px; background: #f472b6; --sx: 6px; --sy: -6px; animation-delay: calc(80ms * var(--motion-scale, 1)); }
+.island-greeting-sparkles i:nth-child(5) { right: 22px; bottom: 14px; background: #a78bfa; --sx: 6px; --sy: 5px; animation-delay: calc(140ms * var(--motion-scale, 1)); }
+.island-greeting-sparkles i:nth-child(6) { left: -18px; bottom: 14px; background: #facc15; --sx: -6px; --sy: 7px; animation-delay: calc(40ms * var(--motion-scale, 1)); }
+
+@keyframes greeting-spark-burst {
+  0% { opacity: 0; translate: 0 0; scale: 0.4; }
+  35% { opacity: 0.95; scale: 1.25; }
+  100% { opacity: 0; translate: var(--sx, 8px) var(--sy, -8px); scale: 0.5; }
 }
 
 /* ---------- 6. Topbar & Header Chrome ---------- */
@@ -310,16 +556,21 @@
 }
 
 .panel .panel-clawd {
-  width: 58px;
-  height: 38px;
+  width: 60px;
+  height: 40px;
   border-radius: var(--r-pill);
-  background: var(--surface-1);
-  border: 1px solid var(--stroke);
+  background:
+    radial-gradient(circle at 50% 92%, color-mix(in oklab, var(--aurora-a, var(--page-tone)) 30%, transparent), transparent 72%),
+    var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--aurora-a, var(--page-tone)) 36%, var(--stroke));
+  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.06);
 }
 
 .panel .panel-clawd:hover {
-  background: var(--surface-2);
-  border-color: color-mix(in srgb, var(--page-tone) 32%, var(--stroke));
+  background:
+    radial-gradient(circle at 50% 92%, color-mix(in oklab, var(--aurora-a, var(--page-tone)) 38%, transparent), transparent 72%),
+    var(--surface-2);
+  border-color: color-mix(in oklab, var(--aurora-a, var(--page-tone)) 52%, var(--stroke));
   transform: scale(1.04);
 }
 
@@ -341,10 +592,10 @@
   margin: 0;
   margin-left: 0;
   color: var(--text-strong);
-  font-size: var(--fs-lg);
+  font-size: 18px;
   line-height: 22px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+  font-weight: 740;
+  letter-spacing: -0.032em;
 }
 
 .panel .topbar :is(.date, .live-activity),
@@ -366,10 +617,23 @@
   border: 1px solid var(--stroke);
   background: var(--surface-1);
   font-size: 10.5px;
+  color: var(--text);
 }
 
 .panel .live-activity[data-live-activity="music"] {
   max-width: 196px;
+  border-color: color-mix(in oklab, var(--music-color) 34%, var(--stroke));
+  background: color-mix(in oklab, var(--music-color) 11%, var(--surface-1));
+}
+
+.panel .live-activity[data-live-activity="pomodoro"] {
+  border-color: color-mix(in oklab, var(--accent) 34%, var(--stroke));
+  background: color-mix(in oklab, var(--accent) 11%, var(--surface-1));
+}
+
+.panel .live-activity[data-live-activity="ai"] {
+  border-color: color-mix(in oklab, var(--ai-color) 34%, var(--stroke));
+  background: color-mix(in oklab, var(--ai-color) 11%, var(--surface-1));
 }
 
 .panel .topbar-end,
@@ -431,8 +695,8 @@
   padding-left: 10px;
   border-left: 1px solid var(--stroke);
   color: var(--text-strong);
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 16.5px;
+  font-weight: 720;
   letter-spacing: -0.03em;
 }
 
@@ -509,30 +773,38 @@
   width: var(--indicator-width, 0px);
   height: 32px;
   border-radius: var(--r-pill);
-  background: var(--tab-thumb);
-  border: 1px solid var(--stroke);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--page-tone) 24%, var(--surface-2)),
+    color-mix(in oklab, var(--page-tone) 12%, var(--surface-1))
+  );
+  border: 1px solid color-mix(in oklab, var(--page-tone) 46%, var(--stroke));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 1px 4px rgba(0, 0, 0, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 2px 8px color-mix(in oklab, var(--page-tone) 22%, rgba(0, 0, 0, 0.25));
   translate: var(--indicator-x, 0px) 0;
   transform-origin: left center;
 }
 
 :root[data-theme="light"] .panel .tabbar .tab-indicator,
 :root[data-theme="light"][data-tabbar-transparent="true"] .panel .tabbar .tab-indicator {
-  background: var(--tab-thumb);
-  border-color: var(--stroke);
+  background: linear-gradient(
+    180deg,
+    #ffffff,
+    color-mix(in oklab, var(--page-tone) 10%, #ffffff)
+  );
+  border-color: color-mix(in oklab, var(--page-tone) 38%, var(--stroke));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 4px rgba(17, 19, 24, 0.09);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 6px color-mix(in oklab, var(--page-tone) 18%, rgba(17, 19, 24, 0.08));
 }
 
 .panel .tabbar .tab-indicator::after {
-  inset: auto 36% 1px;
-  height: 2px;
+  inset: auto 32% 1px;
+  height: 2.5px;
   border-radius: var(--r-pill);
-  opacity: 0.88;
-  background: var(--page-tone);
+  opacity: 0.96;
+  background: linear-gradient(90deg, var(--aurora-a, var(--page-tone)), var(--aurora-b, var(--page-tone)));
 }
 
 .panel .panel-collapse,
@@ -1313,4 +1585,22 @@
   animation: none !important;
   transition-duration: 1ms !important;
   transition-delay: 0s !important;
+}
+
+@media (forced-colors: active) {
+  .island[data-shape="expanded"],
+  .island[data-shape="pill"][data-greeting="true"],
+  .panel .popover,
+  .panel .tabbar,
+  .panel .tabbar .tab-indicator,
+  .panel .widget,
+  .panel .session,
+  .panel .clip,
+  .panel .files .file {
+    border: 1px solid CanvasText !important;
+  }
+  .panel .tabbar .tab.is-active,
+  .panel .agenda-day-cell.is-selected {
+    outline: 2px solid Highlight !important;
+  }
 }

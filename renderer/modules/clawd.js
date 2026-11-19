@@ -142,6 +142,7 @@ let mood = ''; // expresión temporal: 'happy' | 'angry' | 'dizzy'
 let moodUntil = 0;
 let moodTimer = null;
 let blushTimer = null;
+let greetTimers = [];
 let errorUntil = 0;
 let chargeUntil = 0;
 let wasCharging = null;
@@ -208,8 +209,14 @@ function animateClawd(element, keyframes, options) {
   return effect;
 }
 
+function clearGreetTimers() {
+  for (const id of greetTimers) clearTimeout(id);
+  greetTimers = [];
+}
+
 function cancelGestures() {
   for (const effect of [...gestures]) effect.cancel();
+  clearGreetTimers();
   clearTimeout(blushTimer);
   blushTimer = null;
   clawdEl.classList.remove('is-loving', 'is-blushing');
@@ -841,6 +848,40 @@ function proudEmote() {
   sparkle();
 }
 
+/** Saludo completo de entrada estilo Coucou (funciona en Clawd y Gatito). */
+export function greetClawd({ duration = 3100 } = {}) {
+  if (!isClawdOn() || !isVisible() || isMotionReduced()) return;
+  cancelGestures();
+  setMood('happy', duration);
+  updateClawd();
+  const scale = getMotionScale();
+  animateClawd(
+    allEl,
+    [
+      { transform: 'translateY(-12px) scale(0.62, 0.72)', opacity: 0.25 },
+      { transform: 'translateY(2px) scale(1.22, 0.76)', opacity: 1, offset: 0.36 },
+      { transform: 'translateY(-4.5px) scale(0.92, 1.12)', opacity: 1, offset: 0.68 },
+      { transform: 'translateY(0.6px) scale(1.06, 0.94)', opacity: 1, offset: 0.86 },
+      { transform: 'translateY(0) scale(1, 1)', opacity: 1 },
+    ],
+    { duration: 680, easing: COUCOU_SPRING }
+  );
+  blushFor(Math.min(duration, 2800));
+  sparkle();
+  greetTimers.push(
+    setTimeout(() => {
+      if (!isVisible() || isMotionReduced()) return;
+      wave(4);
+      loveEmote();
+    }, Math.round(220 * scale)),
+    setTimeout(() => {
+      if (!isVisible() || isMotionReduced()) return;
+      blinkClawd(2);
+      proudEmote();
+    }, Math.round(1850 * scale))
+  );
+}
+
 /** Al abrir el panel viene contigo y saluda desde su rincón. */
 export function popClawd() {
   if (!isClawdOn()) return;
@@ -858,7 +899,8 @@ export function popClawd() {
     { duration: 580, delay: 110, easing: COUCOU_SPRING }
   );
   blushFor(WAKE_HAPPY_MS);
-  wave(2);
+  wave(3);
+  loveEmote();
 }
 
 function stretch() {
@@ -1091,6 +1133,10 @@ export function initClawd(options = {}) {
   panelButton?.addEventListener('click', (event) => {
     event.stopPropagation();
     interact();
+  });
+  panelButton?.addEventListener?.('dblclick', (event) => {
+    event.stopPropagation();
+    greetClawd({ duration: 2200 });
   });
 
   window.notch.clawd.onSleepChange(setClawdSleeping);

@@ -22,7 +22,7 @@
 // de abajo salvo cuando el ratón está sobre la isla o una burbuja (se lo avisamos).
 // =============================================================================
 
-import { $ } from './utils.js';
+import { $, isMotionReduced } from './utils.js';
 import { state } from './state.js';
 import { wakeEyes, lookAt, resetLook, updateMood } from './eyes.js';
 
@@ -58,8 +58,55 @@ let dropUntil = 0; // "Guardado en la bandeja" tras soltar archivos
 let wakeTimer = null;
 let sleepTimer = null;
 let shapeTimer = null;
+let greetingTimer = null;
+let greetingUntil = 0;
+let launchGreetingListener = null;
 let shapeDeadline = Infinity;
 const shapeListeners = [];
+
+export function onLaunchGreeting(listener) {
+  launchGreetingListener = typeof listener === 'function' ? listener : null;
+}
+
+export function stopLaunchGreeting({ refresh = false } = {}) {
+  clearTimeout(greetingTimer);
+  greetingTimer = null;
+  const wasGreeting = greetingUntil > 0 || island?.dataset?.greeting === 'true';
+  greetingUntil = 0;
+  if (island?.dataset) delete island.dataset.greeting;
+  const greetingEl = $('island-greeting');
+  if (greetingEl) greetingEl.hidden = true;
+  if (refresh && wasGreeting) updateShape();
+}
+
+export function startLaunchGreeting({ duration = 3400, force = false } = {}) {
+  if (state.isExpanded) return false;
+  if (!force && isMotionReduced()) return false;
+  stopLaunchGreeting();
+  const hour = new Date().getHours();
+  const titleText = hour >= 5 && hour < 12 ? '¡Buenos días!' : hour < 20 ? '¡Buenas tardes!' : '¡Buenas noches!';
+  const activeMascot = state.settings?.mascot === 'kitten' || $('clawd')?.dataset?.mascot === 'kitten' ? 'kitten' : 'clawd';
+  const mascotName = activeMascot === 'kitten' ? 'Gatito listo' : 'Clawd listo';
+  const titleEl = $('island-greeting-title');
+  const subEl = $('island-greeting-sub');
+  const greetingEl = $('island-greeting');
+  if (titleEl) titleEl.textContent = titleText;
+  if (subEl) subEl.textContent = mascotName;
+
+  const greetingMs = Math.max(400, duration - 220);
+  greetingUntil = Date.now() + greetingMs;
+  keepAwakeFor(duration);
+  if (state.shape !== 'pill') {
+    greetingUntil = 0;
+    return false;
+  }
+  if (island?.dataset) island.dataset.greeting = 'true';
+  if (greetingEl) greetingEl.hidden = false;
+  launchGreetingListener?.({ duration: Math.max(1200, duration - 300) });
+
+  greetingTimer = setTimeout(() => stopLaunchGreeting({ refresh: true }), greetingMs);
+  return true;
+}
 
 // -----------------------------------------------------------------------------
 // Clics que atraviesan la ventana
@@ -139,6 +186,7 @@ function computeShape(activities, now) {
   if (now < bannerUntil || (state.shape === 'banner' && state.mouseInteractive)) return 'banner';
   // Debajo de los avisos y la decisión: una tecla nunca los tapa.
   if (now < keysUntil) return 'keys';
+  if (now < greetingUntil) return 'pill';
   if (activities.length) return 'activity';
   if (awake || now < keepAwakeUntil || !state.settings.autoHide) return 'pill';
   if (state.settings.autoHideIdle && (now - lastInteractionTime >= (state.settings.autoHideIdleSeconds || 30) * 1000)) return 'bar';
@@ -204,6 +252,7 @@ export function updateShape() {
   if (next !== state.shape) {
     const previous = state.shape;
     state.shape = next;
+    if (next !== 'pill') stopLaunchGreeting();
     transitionDirector.start(previous, next);
     island.dataset.motion = SHAPE_ORDER.indexOf(next) > SHAPE_ORDER.indexOf(previous) ? 'grow' : 'shrink';
     island.dataset.shape = next; // ← esto dispara la animación CSS
@@ -259,7 +308,7 @@ function updateBubbles(activities) {
 /** Revisa la forma justo cuando caduque el saludo, un aviso, la celebración... */
 function scheduleShapeTimer(activities = getActivities(), now = Date.now()) {
   // isFinite: un aviso congelado por el cursor tiene alertUntil = Infinity y setTimeout(Infinity) salta al instante.
-  const upcoming = [keepAwakeUntil, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt].filter(
+  const upcoming = [keepAwakeUntil, greetingUntil, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt].filter(
     (time) => Number.isFinite(time) && time > now
   );
   if (state.settings.autoHideIdle && !activities.length && !state.isExpanded && !awake) {
@@ -349,6 +398,7 @@ export function handlePanelToggle(expanded) {
   hoverOpenTimer = null;
   hoverCloseTimer = null;
   if (expanded) {
+    stopLaunchGreeting();
     cancelSleep();
     // El panel sustituye a lo que hubiera (el volumen sale en su barra superior
     // y los avisos, en la campana).
