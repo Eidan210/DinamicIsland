@@ -37,9 +37,9 @@
   --drop-height: 84px;
   --decision-width: 548px; /* Claude Code espera tu respuesta (permiso, pregunta o plan) */
   --decision-height: 220px;
-  --panel-width: 720px;
-  --panel-height: 260px;
-  --panel-chat-height: 360px;
+  --panel-width: 780px;
+  --panel-height: 360px;
+  --panel-chat-height: 480px;
   --top-gap: 8px;
 
   --pill-radius: 20px; /* la mitad de la altura = píldora perfecta */
@@ -11322,7 +11322,8 @@ code {
   --panel-shadow: rgba(0, 0, 0, 0.3);
 }
 
-/* Variables solo dentro del panel: textos oscuros, tinta negra... */
+/* Variables globales del tema claro (en :root y dentro del panel): textos oscuros, tinta negra... */
+:root[data-theme="light"],
 :root[data-theme="light"] .panel {
   color-scheme: light;
   --ink: 0, 0, 0;
@@ -13125,7 +13126,7 @@ code {
 }
 
 /* Sobre cristal o degradado, pestañas y tarjetas son translúcidas (el grafito sólido pesaría) */
-:root[data-island-glass="true"],
+:root[data-island-glass="true"]:not([data-theme="light"]),
 :root[data-island-style="floating"]:not([data-theme="light"]) {
   --tab-track: rgba(0, 0, 0, 0.28);
   --tab-thumb: rgba(255, 255, 255, 0.2);

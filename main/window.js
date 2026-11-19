@@ -20,13 +20,13 @@ const music = require('./music');
 // con CSS dentro de esta ventana fija, porque redimensionar ventanas
 // transparentes en Windows produce parpadeos.
 // ⚠️ Si cambias PANEL_* o TOP_GAP, cambia también las variables de renderer/styles.css.
-const PANEL_WIDTH = 720;
-const PANEL_HEIGHT = 420;
+const PANEL_WIDTH = 780;
+const PANEL_HEIGHT = 480;
 const TOP_GAP = 8; // separación entre el borde de arriba de la pantalla y el notch
 const FLOAT_OFFSET = 14; // cuánto baja la isla en el estilo 'floating' (igual que --float-offset en styles.css)
 const SHADOW_MARGIN = 50; // espacio extra alrededor para que la sombra no se corte
-const WINDOW_WIDTH = PANEL_WIDTH + SHADOW_MARGIN * 2; // 820 px
-const WINDOW_HEIGHT = TOP_GAP + PANEL_HEIGHT + SHADOW_MARGIN; // 418 px
+const WINDOW_WIDTH = PANEL_WIDTH + SHADOW_MARGIN * 2; // 880 px
+const WINDOW_HEIGHT = TOP_GAP + PANEL_HEIGHT + SHADOW_MARGIN; // 538 px
 
 /** Obtiene el monitor configurado o el principal. */
 function getTargetDisplay() {

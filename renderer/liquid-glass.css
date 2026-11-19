@@ -1,4 +1,4 @@
-/* Liquid Glass · presentation layer. Geometry remains shared with main/window.js.
+/* Glass presentation layer. Geometry remains shared with main/window.js.
    Small, bounded glass controls; no desktop capture or permanent animation loop. */
 @font-face {
   font-family: 'Inter';

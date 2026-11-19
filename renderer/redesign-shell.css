@@ -1,0 +1,1159 @@
+/* =============================================================================
+   Milestone 1 — Redesign Foundation: Tokens, Geometry, Shell & Shared Popovers
+   Cascade position: loaded after workspaces.css.
+   Rules: finite/stepped motion only, no blur filters, >=10px text floor.
+   ============================================================================= */
+
+/* ---------- 1. Global Dimensions & Dark Theme Design Tokens ---------- */
+:root {
+  --panel-width: 780px;
+  --panel-height: 360px;
+  --panel-chat-height: 480px;
+  --panel-focus-height: 480px;
+  --top-gap: 8px;
+
+  /* Radii hierarchy */
+  --panel-radius: 28px;
+  --r-card: 16px;
+  --r-nested: 12px;
+  --r-control: 10px;
+  --r-pill: 999px;
+
+  /* Typography scale (>=10px floor) */
+  --fs-xs: 10px;
+  --fs-sm: 11px;
+  --fs-base: 12.5px;
+  --fs-md: 14px;
+  --fs-lg: 17px;
+  --fs-xl: 24px;
+
+  /* Interaction & state tokens */
+  --ink: 255, 255, 255;
+  --hover-overlay: rgba(var(--ink), 0.06);
+  --active-overlay: rgba(var(--ink), 0.11);
+  --disabled-opacity: 0.42;
+
+  /* Dark surface hierarchy */
+  --glass: #0e1015;
+  --surface-1: #171a21;
+  --surface-1-hover: #1f232c;
+  --surface-2: #222630;
+  --surface-3: #2d323f;
+  --popover-bg: #181c24;
+
+  /* Dark text & contrast tokens (>=4.5:1 across all surfaces) */
+  --text-strong: #f6f7fb;
+  --text: #e4e6ef;
+  --text-dim: #b3b8c7;
+  --text-faint: #979cb0;
+
+  /* Dark strokes & borders */
+  --stroke: rgba(255, 255, 255, 0.12);
+  --workspace-stroke: rgba(255, 255, 255, 0.08);
+  --control-border: rgba(255, 255, 255, 0.40);
+
+  /* Dark semantic & brand tokens */
+  --accent: #4ade80;
+  --accent-soft: rgba(74, 222, 128, 0.14);
+  --on-accent: #081a0f;
+  --info: #60a5fa;
+  --warning: #fbbf24;
+  --danger: #ff6b6b;
+  --focus-ring: #60a5fa;
+
+  --ai-color: #c3b2ff;
+  --claude-color: #e99560;
+  --music-color: #ff809b;
+  --links-color: #8dc5ff;
+
+  --tab-track: rgba(255, 255, 255, 0.045);
+  --tab-thumb: rgba(255, 255, 255, 0.13);
+  --hover: var(--hover-overlay);
+  --selected: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.24);
+  --scrollbar-track: transparent;
+  --panel-shadow: rgba(0, 0, 0, 0.56);
+  --ctrl-main-bg: #f6f7fb;
+  --ctrl-main-fg: #0e1015;
+  --ctrl-cut: #0e1015;
+}
+
+/* ---------- 2. Global Light Theme Design Tokens (Root + Panel Parity) ---------- */
+:root[data-theme="light"],
+:root[data-theme="light"] .panel {
+  color-scheme: light;
+  --ink: 0, 0, 0;
+  --hover-overlay: rgba(var(--ink), 0.055);
+  --active-overlay: rgba(var(--ink), 0.10);
+
+  /* Light surface hierarchy */
+  --glass: #f3f4f8;
+  --surface-1: #ffffff;
+  --surface-1-hover: #f6f7fb;
+  --surface-2: #eaecef;
+  --surface-3: #dfe2e9;
+  --popover-bg: #ffffff;
+
+  /* Light text & contrast tokens (>=4.5:1 across all surfaces) */
+  --text-strong: #111318;
+  --text: #22252e;
+  --text-dim: #4b505e;
+  --text-faint: #585e6e;
+
+  /* Light strokes & borders */
+  --stroke: rgba(17, 19, 24, 0.11);
+  --workspace-stroke: rgba(17, 19, 24, 0.08);
+  --control-border: rgba(17, 19, 24, 0.48);
+
+  /* Light semantic & brand tokens */
+  --accent: #136f3e;
+  --accent-soft: rgba(19, 111, 62, 0.12);
+  --on-accent: #ffffff;
+  --info: #135ab3;
+  --warning: #874e00;
+  --danger: #b91c1c;
+  --focus-ring: #135ab3;
+
+  --ai-color: #6d48b8;
+  --claude-color: #c24e24;
+  --music-color: #c7325b;
+  --links-color: #135ab3;
+
+  --tab-track: rgba(17, 19, 24, 0.055);
+  --tab-thumb: #ffffff;
+  --hover: var(--hover-overlay);
+  --selected: #ffffff;
+  --scrollbar-thumb: rgba(17, 19, 24, 0.24);
+  --scrollbar-track: transparent;
+  --panel-shadow: rgba(17, 19, 24, 0.22);
+  --ctrl-main-bg: #111318;
+  --ctrl-main-fg: #ffffff;
+  --ctrl-cut: #f3f4f8;
+}
+
+/* ---------- 3. Glass, Floating & Contrast Modes ---------- */
+:root:not([data-theme="light"])[data-island-glass="true"],
+:root:not([data-theme="light"])[data-island-style="floating"] {
+  --surface-1: rgba(255, 255, 255, 0.06);
+  --surface-1-hover: rgba(255, 255, 255, 0.10);
+  --surface-2: rgba(255, 255, 255, 0.11);
+  --surface-3: rgba(255, 255, 255, 0.16);
+  --tab-track: rgba(0, 0, 0, 0.28);
+  --tab-thumb: rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="light"][data-island-glass="true"],
+:root[data-theme="light"][data-island-glass="true"] .panel {
+  --surface-1: rgba(255, 255, 255, 0.82);
+  --surface-1-hover: rgba(255, 255, 255, 0.92);
+  --surface-2: rgba(234, 236, 239, 0.88);
+  --surface-3: rgba(223, 226, 233, 0.92);
+  --tab-track: rgba(17, 19, 24, 0.06);
+  --tab-thumb: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-theme="light"][data-island-style="floating"]:not([data-island-glass="true"]) .island[data-shape="expanded"]::after {
+  opacity: 1;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96), var(--glass));
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme="light"],
+  :root[data-theme="light"] .panel {
+    --text-faint: var(--text-dim);
+    --stroke: var(--control-border);
+    --workspace-stroke: var(--control-border);
+  }
+}
+
+/* Override gaming.css ID-specificity height (420px -> 480px) */
+#island[data-shape="expanded"]:has(.gaming-view.is-active),
+#island[data-shape="expanded"]:has(.gaming-view.is-active) .panel {
+  height: var(--panel-chat-height);
+}
+
+/* ---------- 4. Unified Interactive States & Focus Rings ---------- */
+.panel :is(button, [role="tab"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.panel .popover:focus,
+.panel .catalog-search input:focus-visible {
+  outline: none;
+}
+
+.panel :is(.bell, .panel-collapse, .home-customize, .panel-clawd, .editbar-btn, .text-btn, .workspace-primary, .workspace-secondary, .workspace-icon, .workspace-add, .output, .catalog-size, .layout-option, .airpods-modes button, .airpods-actions button, .airpods-close, .decision-btn, .choice, .live-activity) {
+  transition:
+    background-color calc(160ms * var(--motion-scale, 1)) ease,
+    border-color calc(160ms * var(--motion-scale, 1)) ease,
+    color calc(160ms * var(--motion-scale, 1)) ease,
+    transform calc(120ms * var(--motion-scale, 1)) var(--ease-out, ease);
+}
+
+.panel :is(.bell, .panel-collapse, .home-customize, .editbar-btn, .text-btn, .workspace-secondary, .workspace-icon, .workspace-add, .airpods-actions button, .airpods-close, .decision-btn, .choice):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.panel :is(button, input, select, textarea):disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+/* ---------- 5. Expanded Panel Shell & Rim Polish ---------- */
+/* Shadow vertical reach: 14 + 26 = 40px (preserves 10px SHADOW_MARGIN = 50px clearance) */
+.island[data-shape="expanded"] {
+  border-radius: var(--panel-radius);
+  background-color: var(--glass);
+  box-shadow:
+    0 14px 26px var(--panel-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px var(--stroke);
+}
+
+:root[data-theme="light"] .island[data-shape="expanded"] {
+  box-shadow:
+    0 14px 26px var(--panel-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 0 0 1px var(--stroke);
+}
+
+.panel {
+  padding: 0 24px 16px;
+  border-radius: var(--panel-radius);
+}
+
+.panel .views {
+  margin-bottom: 12px;
+}
+
+/* ---------- 6. Topbar & Header Chrome ---------- */
+.panel .topbar,
+.panel[data-tab="home"] .topbar {
+  flex: 0 0 64px;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.panel .topbar-start,
+.panel[data-tab="home"] .topbar-start {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+}
+
+.panel .panel-clawd {
+  width: 58px;
+  height: 38px;
+  border-radius: var(--r-nested);
+  background: var(--page-tint);
+  border: 1px solid var(--page-line);
+}
+
+.panel .panel-clawd:hover {
+  background: color-mix(in srgb, var(--page-tone) 15%, transparent);
+  border-color: color-mix(in srgb, var(--page-tone) 32%, var(--stroke));
+}
+
+.panel .topbar-copy {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+}
+
+.panel .topbar :is(.panel-section, .home-greeting),
+.panel[data-tab="home"] .home-greeting {
+  margin: 0;
+  margin-left: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-lg);
+  line-height: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.panel .topbar :is(.date, .live-activity),
+.panel[data-tab="home"] .date {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+
+.panel .live-activities {
+  gap: 6px;
+  height: 24px;
+}
+
+.panel .live-activity {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 10.5px;
+}
+
+.panel .live-activity[data-live-activity="music"] {
+  max-width: 196px;
+}
+
+.panel .topbar-end,
+.panel[data-tab="home"] .topbar-end {
+  flex: none;
+  gap: 10px;
+}
+
+.panel .topbar-tools {
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+}
+
+.panel .topbar-tools > .bell {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  color: var(--text-dim);
+}
+
+.panel .topbar-tools > .bell:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.panel .topbar-tools > .bell[aria-expanded="true"] {
+  background: var(--page-tint);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--page-line);
+}
+
+.bell-count {
+  top: -2px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.panel .topbar-glance {
+  gap: 8px;
+}
+
+.battery-number {
+  font-size: 10px;
+}
+
+.panel .topbar .clock {
+  margin-left: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--stroke);
+  color: var(--text-strong);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.panel .topbar .clock-seconds {
+  color: var(--text-faint);
+  font-size: 10.5px;
+  margin-left: 2px;
+}
+
+/* ---------- 7. Tabbar, Collapse, Customize & Editbar ---------- */
+/* Width 780px allows all 8 tabs with >=11.5px text & zero dense compression */
+.panel .tabbar,
+:root[data-tabbar-transparent="true"] .panel .tabbar {
+  width: max-content;
+  max-width: calc(100% - 72px);
+  height: 42px;
+  margin: 0 auto;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--tab-track);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  overflow: visible;
+}
+
+:root[data-tabbar-transparent="true"] .panel .tabbar {
+  background: transparent;
+}
+
+.panel .tabbar .tab,
+.panel .tabbar[data-dense="true"] .tab,
+:root[data-tabbar-transparent="true"] .panel .tabbar .tab,
+:root[data-tabbar-transparent="true"] .panel .tabbar[data-dense="true"] .tab {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 9.5px;
+  gap: 5px;
+  border-radius: var(--r-control);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 520;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.panel .tabbar .tab svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.panel .tabbar .tab:hover:not(.is-active) {
+  background: var(--hover-overlay);
+  color: var(--text);
+}
+
+.panel .tabbar .tab.is-active,
+:root[data-tabbar-transparent="true"] .panel .tabbar .tab.is-active {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.panel .tabbar .tab.is-active svg {
+  color: var(--page-tone);
+}
+
+.panel .tabbar .tab-indicator,
+:root[data-tabbar-transparent="true"] .panel .tabbar .tab-indicator {
+  top: 4px;
+  left: 0;
+  width: var(--indicator-width, 0px);
+  height: 32px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--page-tone) 13%, var(--surface-1));
+  border: 1px solid var(--page-line);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  translate: var(--indicator-x, 0px) 0;
+  transform-origin: left center;
+}
+
+:root[data-theme="light"] .panel .tabbar .tab-indicator,
+:root[data-theme="light"][data-tabbar-transparent="true"] .panel .tabbar .tab-indicator {
+  background: color-mix(in srgb, var(--page-tone) 10%, var(--surface-1));
+  box-shadow: 0 1px 4px rgba(17, 19, 24, 0.08);
+}
+
+.panel .tabbar .tab-indicator::after {
+  inset: auto 34% 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  opacity: 0.92;
+  background: var(--page-tone);
+}
+
+.panel .panel-collapse,
+.panel[data-tab="home"]:not([data-editing="true"]) .home-customize {
+  bottom: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+  box-shadow: none;
+}
+
+.panel .panel-collapse {
+  left: 18px;
+}
+
+.panel[data-tab="home"]:not([data-editing="true"]) .home-customize {
+  right: 18px;
+}
+
+.panel .panel-collapse:hover:not(:disabled),
+.panel[data-tab="home"]:not([data-editing="true"]) .home-customize:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--text-strong);
+}
+
+.home-customize > span {
+  font-size: var(--fs-sm);
+}
+
+/* Editbar (replaces tabbar during Home edit mode) */
+.island[data-shape="expanded"] .panel[data-editing="true"] .tabbar {
+  opacity: 0;
+  translate: 0 10px;
+  visibility: hidden;
+}
+
+.panel[data-editing="true"] .editbar {
+  bottom: 14px;
+  height: 42px;
+  padding: 4px 6px;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.panel .editbar-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.panel .editbar-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.panel .editbar-btn[aria-expanded="true"] {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.panel .editbar-btn.is-done {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.panel .editbar-btn.is-done:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text-strong));
+  color: var(--on-accent);
+}
+
+.panel .editbar-hint {
+  min-width: 150px;
+  padding: 0 8px;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- 8. Shared Popovers & Overlays ---------- */
+.panel .popover {
+  border-radius: 18px;
+  background: var(--popover-bg);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 16px 36px var(--panel-shadow);
+}
+
+.panel .popover-head {
+  padding: 2px 6px 8px;
+}
+
+.panel .popover-head .section-title {
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.panel .text-btn {
+  padding: 4px 9px;
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.panel .text-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+/* 8a. #notices (positioned cleanly below 64px topbar) */
+.panel .popover.notices {
+  top: 68px;
+  right: 24px;
+  width: 356px;
+  max-height: 248px;
+  padding: 12px;
+}
+
+.panel .notice {
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-nested);
+}
+
+.panel .notice:hover {
+  background: var(--surface-1-hover);
+}
+
+.panel .notice-title {
+  color: var(--text-strong);
+  font-size: var(--fs-base);
+}
+
+.panel .notice-time {
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+
+.panel .notice-text {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.panel .notices-empty {
+  margin: 14px 0 16px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+/* 8b. #airpods-panel */
+.panel .popover.airpods-pane {
+  inset: 74px 24px 68px;
+  width: auto;
+  max-height: none;
+  padding: 16px 20px;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 18px;
+  border-radius: 20px;
+  background: var(--popover-bg);
+  border: 1px solid var(--stroke);
+}
+
+.panel .airpods-close {
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.panel .airpods-close:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.panel .airpods-device {
+  padding: 12px 10px;
+  border-radius: var(--r-card);
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-1);
+}
+
+.panel .airpods-device h3 {
+  color: var(--text-strong);
+  font-size: 15.5px;
+}
+
+.panel #airpods-connection {
+  margin: 3px 0 12px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.panel .airpods-batteries {
+  gap: 7px;
+}
+
+.panel .airpods-batteries > div {
+  padding: 7px 4px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-2);
+}
+
+.panel .airpods-batteries > div > span {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.panel .airpods-battery-state {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.panel .airpods-freshness {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--text-faint);
+}
+
+.panel .airpods-controls {
+  gap: 7px;
+  padding-right: 2px;
+}
+
+.panel .airpods-control-heading {
+  padding-right: 32px;
+}
+
+.panel .airpods-eyebrow {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.panel .airpods-live {
+  font-size: var(--fs-xs);
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.panel .airpods-pane[data-connected="true"] .airpods-live {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.panel .airpods-current-mode {
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.panel .airpods-modes {
+  gap: 8px;
+}
+
+.panel .airpods-modes button {
+  height: 46px;
+  padding: 6px 11px;
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.panel .airpods-modes button small {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+
+.panel .airpods-modes button:not(:disabled):hover {
+  transform: translateY(-1px);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+.panel .airpods-modes button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
+.panel .airpods-hint {
+  min-height: 20px;
+  font-size: var(--fs-sm);
+  line-height: 15px;
+  color: var(--text-dim);
+}
+
+.panel .airpods-actions {
+  gap: 6px;
+}
+
+.panel .airpods-actions button {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 550;
+}
+
+.panel .airpods-actions button:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.panel .airpods-scan-status {
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--text-faint);
+}
+
+/* 8c. #outputs */
+.panel .popover.outputs {
+  width: 316px;
+  max-height: 228px;
+  padding: 12px;
+}
+
+.panel .output {
+  padding: 8px 10px;
+  border-radius: var(--r-control);
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+
+.panel .output:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.panel .output.is-default .output-icon,
+.panel .output.is-default .output-check {
+  color: var(--music-color);
+}
+
+/* 8d. #catalog & #layouts */
+.panel .popover.catalog,
+.panel .popover.layouts {
+  inset: 74px 24px 68px auto;
+  margin: 0;
+  max-height: none;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--popover-bg);
+}
+
+.panel .popover.catalog {
+  width: 392px;
+  gap: 8px;
+}
+
+.panel .catalog-free {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+.panel .catalog-search {
+  margin: 0 4px 4px;
+  padding: 8px 11px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+}
+
+.panel .catalog-search:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.panel .catalog-search input {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.panel .catalog-item {
+  margin: 0 2px;
+  padding: 9px 10px;
+  border-radius: var(--r-nested);
+}
+
+.panel .catalog-item:hover {
+  background: var(--surface-1-hover);
+}
+
+.panel .catalog-name {
+  color: var(--text-strong);
+  font-size: var(--fs-base);
+}
+
+.panel .catalog-desc {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.panel .catalog-size {
+  min-width: 34px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.panel .catalog-size:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.panel .catalog-empty {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.panel .popover.layouts {
+  left: 24px;
+  width: auto;
+  padding: 16px;
+  gap: 10px;
+}
+
+.panel .layouts .section-title {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+}
+
+.panel .layouts h3 {
+  color: var(--text-strong);
+  font-size: 15px;
+}
+
+.panel .layouts .layouts-list {
+  gap: 8px;
+  padding: 2px;
+}
+
+.panel .layout-option {
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: var(--r-nested);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+}
+
+.panel .layout-option:hover {
+  background: var(--surface-1-hover);
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  color: var(--text-strong);
+}
+
+.panel .layout-option[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--text-strong);
+}
+
+.panel .layout-name {
+  color: var(--text-strong);
+  font-size: 12px;
+}
+
+.panel .layout-badge {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+.panel .layout-option[data-current="true"] .layout-badge {
+  color: var(--accent);
+}
+
+.panel .layout-description {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+.panel .layouts-footer > span {
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+
+.panel .layouts-footer button {
+  min-height: 30px;
+  padding: 5px 14px;
+  border-radius: var(--r-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.panel .workspace-icon {
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.panel .workspace-icon:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+/* 8e. #decision (expanded overlay clears 64px topbar & supports light/dark) */
+.island[data-shape="expanded"][data-decision="true"] .decision {
+  color-scheme: inherit;
+  inset: 72px auto auto 50%;
+  width: 580px;
+  height: 244px;
+  max-height: calc(100% - 88px);
+  margin-left: -290px;
+  padding: 16px 18px;
+  gap: 10px;
+  border-radius: 20px;
+  border: 1px solid var(--stroke);
+  background: var(--popover-bg);
+  color: var(--text-strong);
+  box-shadow: 0 18px 36px var(--panel-shadow);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-project {
+  color: var(--text-dim);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-count {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-command,
+.island[data-shape="expanded"][data-decision="true"] .decision-plan {
+  background: var(--surface-1);
+  border: 1px solid var(--workspace-stroke);
+  border-radius: var(--r-nested);
+  color: var(--text-strong);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-plan .plan-item {
+  color: var(--text);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-note {
+  color: var(--text-dim);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .choice {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .choice:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .choice:is([aria-checked="true"], [aria-pressed="true"]) {
+  background: var(--decision-color);
+  color: var(--on-accent);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .choice.is-other {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  color: var(--text-dim);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .choice-input {
+  background: var(--surface-1);
+  color: var(--text-strong);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-terminal {
+  color: var(--text-dim);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-terminal:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-btn.is-allow {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-btn.is-deny {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision-btn.is-deny:not(:disabled):hover {
+  background: color-mix(in srgb, var(--danger) 20%, var(--surface-2));
+  color: var(--danger);
+}
+
+/* 8f. #call-card (expanded card clears 64px topbar & supports light/dark) */
+.island[data-shape="expanded"] .call-card {
+  inset: 72px 24px auto auto;
+  width: 396px;
+  height: 90px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--stroke));
+  background: color-mix(in srgb, var(--accent) 7%, var(--popover-bg));
+  color: var(--text-strong);
+  box-shadow: 0 14px 32px var(--panel-shadow);
+}
+
+.island[data-shape="expanded"] .call-label {
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.island[data-shape="expanded"] .call-caller {
+  color: var(--text-strong);
+}
+
+.island[data-shape="expanded"] .call-source {
+  color: var(--text-dim);
+}
+
+.island[data-shape="expanded"] .call-open {
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.island[data-shape="expanded"] .call-open:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.island[data-shape="expanded"] .call-dismiss {
+  color: var(--text-dim);
+}
+
+.island[data-shape="expanded"] .call-dismiss:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+/* 8g. #drop-overlay (concentric with 28px panel radius) */
+.panel .drop-overlay {
+  inset: 10px;
+  gap: 8px;
+  border-radius: 18px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  background:
+    radial-gradient(260px 150px at 50% 42%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+    color-mix(in srgb, var(--glass) 92%, transparent);
+  color: var(--text-strong);
+}
+
+.panel .drop-overlay-sub {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.panel .drop-overlay-hint {
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+/* ---------- 9. Motion Reduction & Light Suspension ---------- */
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after,
+:root[data-animations="off"] *,
+.stage[data-light-suspended="true"] * {
+  animation: none !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+}

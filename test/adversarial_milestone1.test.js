@@ -271,7 +271,7 @@ runTest('3.4 JS autosize() simulation caps input height and triggers internal sc
 });
 
 runTest('3.5 Vertical clearance calculation confirms chat-log never collapses or pushes controls out', () => {
-  const PANEL_HEIGHT = 360;
+  const PANEL_HEIGHT = 480;
   const AI_HEAD_HEIGHT = 30; // .ai-head height
   const AI_HEAD_PADDING = 8;
   const COMPOSER_MAX_HEIGHT = 84;
@@ -283,18 +283,18 @@ runTest('3.5 Vertical clearance calculation confirms chat-log never collapses or
 });
 
 // =============================================================================
-// SUITE 4: Window Height = 418 & Drop Shadow Clipping Analysis
+// SUITE 4: Window Height = 538 & Drop Shadow Clipping Analysis
 // =============================================================================
-console.log('\n--- SUITE 4: WINDOW_HEIGHT = 418 & Drop Shadow Margin ---');
+console.log('\n--- SUITE 4: WINDOW_HEIGHT = 538 & Drop Shadow Margin ---');
 
 runTest('4.1 Window geometry constants in main/window.js match exact project specifications', () => {
   const geom = getWindowGeometry();
-  assert.equal(geom.PANEL_WIDTH, 720, 'PANEL_WIDTH must be 720');
-  assert.equal(geom.PANEL_HEIGHT, 420, 'PANEL_HEIGHT must match the Studio tall panel');
+  assert.equal(geom.PANEL_WIDTH, 780, 'PANEL_WIDTH must be 780');
+  assert.equal(geom.PANEL_HEIGHT, 480, 'PANEL_HEIGHT must match the redesigned tall panel');
   assert.equal(geom.TOP_GAP, 8, 'TOP_GAP must be 8');
   assert.equal(geom.SHADOW_MARGIN, 50, 'SHADOW_MARGIN must be 50');
-  assert.equal(geom.WINDOW_WIDTH, 820, 'WINDOW_WIDTH must be 720 + 50*2 = 820');
-  assert.equal(geom.WINDOW_HEIGHT, 478, 'WINDOW_HEIGHT must be 8 + 420 + 50 = 478');
+  assert.equal(geom.WINDOW_WIDTH, 880, 'WINDOW_WIDTH must be 780 + 50*2 = 880');
+  assert.equal(geom.WINDOW_HEIGHT, 538, 'WINDOW_HEIGHT must be 8 + 480 + 50 = 538');
 });
 
 runTest('4.2 Resting box-shadow clearance: SHADOW_MARGIN (50px) strictly exceeds shadow reach (40px)', () => {
@@ -328,11 +328,12 @@ runTest('4.3 Horizontal shadow clearance: SHADOW_MARGIN (50px) strictly exceeds 
   assert.ok(horizontalSafetyBuffer >= 20, `Horizontal safety buffer must be >= 20px (got ${horizontalSafetyBuffer}px)`);
 });
 
-runTest('4.4 CSS variable --panel-height in styles.css matches PANEL_HEIGHT (260px o 360px en chat)', () => {
+runTest('4.4 CSS variable --panel-height in styles.css matches expanded compact/tall geometry (360px / 480px)', () => {
   const css = readProjectFile('renderer/styles.css');
   const vars = extractCssVariables(css);
-  assert.ok(['260px', '360px'].includes(vars.get('--panel-height')), '--panel-height must be 260px or 360px');
-  assert.equal(vars.get('--panel-width'), '720px', '--panel-width must be 720px');
+  assert.ok(['360px', '480px'].includes(vars.get('--panel-height')), '--panel-height must be 360px or 480px');
+  assert.equal(vars.get('--panel-chat-height'), '480px', '--panel-chat-height must be 480px');
+  assert.equal(vars.get('--panel-width'), '780px', '--panel-width must be 780px');
   assert.equal(vars.get('--top-gap'), '8px', '--top-gap must be 8px');
 });
 
