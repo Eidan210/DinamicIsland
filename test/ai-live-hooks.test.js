@@ -13,7 +13,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const logic = require('../main/ai-logic');
-const { prepareStudioProfile } = require('../scripts/preview-studio.cjs');
+const { prepareStudioProfile } = require('../scripts/studio-profile.cjs');
 
 function loadSessionsHarness({ onBroadcast } = {}) {
   const events = [];
@@ -393,4 +393,11 @@ test('preview-studio sincroniza token del perfil principal, usa 47823 por defect
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('preview-studio arranca main.js de forma incondicional (sin require.main === module en Electron)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'preview-studio.cjs'), 'utf8');
+  assert.doesNotMatch(src, /require\.main\s*===\s*module/);
+  assert.match(src, /require\(['"]\.\.\/main\.js['"]\)/);
+  assert.match(src, /require\(['"]\.\/studio-profile\.cjs['"]\)/);
 });
