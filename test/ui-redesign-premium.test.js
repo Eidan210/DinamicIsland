@@ -121,19 +121,34 @@ test('ai-logic extractDiff & applyEvent capture bounded live diffs and reset on 
   assert.equal(multi.removed, 2);
   assert.equal(multi.added, 3);
 
-  const manyLines = Array.from({ length: 30 }, (_, i) => `const x${i} = '${'k'.repeat(150)}';`).join('\n');
+  const manyLines = Array.from({ length: 140 }, (_, i) => `const x${i} = '${'k'.repeat(200)}';`).join('\n');
   const writeDiff = aiLogic.extractDiff(
     'Write',
     { file_path: 'C:\\Repo\\docs\\new.ts', content: manyLines },
     'C:\\Repo'
   );
   assert.equal(writeDiff.ext, 'TS');
-  assert.equal(writeDiff.added, 30);
-  assert.ok(writeDiff.lines.length <= 14);
-  assert.ok(writeDiff.lines.every((line) => line.text.length <= 110));
+  assert.equal(writeDiff.added, 140);
+  assert.ok(writeDiff.lines.length <= 120);
+  assert.ok(writeDiff.lines.every((line) => line.text.length <= 160));
+
+  const oldHuge = Array.from({ length: 90 }, (_, i) => `old_${i}`).join('\n');
+  const newHuge = Array.from({ length: 90 }, (_, i) => `new_${i}`).join('\n');
+  const balancedDiff = aiLogic.extractDiff(
+    'Edit',
+    { file_path: 'C:\\Repo\\docs\\huge.md', old_string: oldHuge, new_string: newHuge },
+    'C:\\Repo'
+  );
+  assert.equal(balancedDiff.removed, 90);
+  assert.equal(balancedDiff.added, 90);
+  assert.equal(balancedDiff.lines.length, 120);
+  assert.ok(balancedDiff.lines.some((line) => line.kind === 'del'));
+  assert.ok(balancedDiff.lines.some((line) => line.kind === 'add'));
 
   aiLogic.applyEvent(session, { hook_event_name: 'UserPromptSubmit', prompt: 'Nuevo turno' });
   assert.equal(session.diff, null);
+  assert.deepEqual(session.diffs, []);
+  assert.deepEqual(session.events, []);
 });
 
 test('Coucou spring curves, adapted Clawd/Kitten emotes, and upgraded Focus & Agenda', () => {

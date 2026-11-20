@@ -22,6 +22,7 @@ import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange, setTabBadge, syncTallState } from './tabs.js';
 import { focusChatInput, syncChatVisibility } from './chat.js';
 import { testLight, stopLightByName } from './light.js';
+import { syncClawdMount } from './clawd.js';
 
 const DONE_MS = 6000; // al terminar, la isla enseña "Hecho" estos milisegundos
 const MODES = ['sessions', 'chat'];
@@ -48,6 +49,18 @@ export const STEPS = [
   ['done', 'Hecho'],
 ];
 const STEP_ICONS = { read: '#i-doc', edit: '#i-compose', test: '#i-terminal', done: '#i-check-mark' };
+const EVENT_ICONS = {
+  read: '#i-doc',
+  edit: '#i-compose',
+  cmd: '#i-terminal',
+  test: '#i-terminal',
+  agent: '#i-claude',
+  question: '#i-warning',
+  plan: '#i-doc',
+  done: '#i-check-mark',
+  error: '#i-warning',
+  tool: '#i-doc',
+};
 const SESSION_STATUS = { working: 'En curso', waiting: 'Tu respuesta', done: 'Completado', idle: 'Disponible', error: 'Revisar error' };
 
 const aiEl = $('ai');
@@ -81,6 +94,7 @@ let questionState = null;
 let deciding = false; // mientras main aplica tu respuesta, los botones se desactivan
 let updateSessionEdges = () => {};
 const sessionCards = new Map(); // id de sesión → nodos reutilizables de su tarjeta
+const sessionUiState = new Map(); // id de sesión → { tab: 'auto'|'diff'|'activity', selectedFile }
 const changeListeners = [];
 const pageAnimations = new Set();
 let fullscreenHidden = false;
@@ -326,11 +340,41 @@ function renderPage({ animateMode = false } = {}) {
   syncChatVisibility();
 }
 
+function getSessionUi(id) {
+  let ui = sessionUiState.get(id);
+  if (!ui) {
+    ui = { tab: 'auto', selectedFile: '' };
+    sessionUiState.set(id, ui);
+  }
+  return ui;
+}
+
+function eventTimeLabel(at) {
+  if (!at) return '';
+  try {
+    return new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function releaseCardMascot(card) {
+  const clawd = $('clawd');
+  if (card && clawd && card.contains(clawd)) {
+    const stage = card.querySelector('.session-clawd-stage');
+    if (stage) stage.id = '';
+    syncClawdMount();
+  }
+}
+
 function clearSessionCards() {
   if (!sessionCards.size) return;
+  for (const entry of sessionCards.values()) releaseCardMascot(entry.card);
   sessionCards.clear();
+  sessionUiState.clear();
   sessionsEl.replaceChildren();
   updateSessionEdges();
+  syncClawdMount();
 }
 
 /** Crea los elementos fijos de una tarjeta de sesión la primera vez que aparece. */
@@ -370,6 +414,11 @@ function createSessionCard(id) {
 
   const rail = document.createElement('div');
   rail.className = 'session-rail';
+  const mascotStage = document.createElement('div');
+  mascotStage.className = 'session-clawd-stage';
+  mascotStage.setAttribute('aria-hidden', 'true');
+  mascotStage.hidden = true;
+
   const stage = document.createElement('div');
   stage.className = 'session-stage';
   const stageBar = document.createElement('div');
@@ -377,13 +426,53 @@ function createSessionCard(id) {
   const stageExt = span('session-stage-ext', 'AI');
   const stageFile = span('session-stage-file', '');
   const stageStats = span('session-stage-stats', '');
-  stageBar.append(stageExt, stageFile, stageStats);
+
+  const stageTabs = document.createElement('div');
+  stageTabs.className = 'session-stage-tabs';
+  stageTabs.setAttribute('role', 'tablist');
+  const tabDiffBtn = document.createElement('button');
+  tabDiffBtn.type = 'button';
+  tabDiffBtn.className = 'session-stage-tab';
+  tabDiffBtn.setAttribute('role', 'tab');
+  tabDiffBtn.textContent = 'Cambios';
+  tabDiffBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    getSessionUi(id).tab = 'diff';
+    renderSessions(state.ai.sessions);
+  });
+  const tabActBtn = document.createElement('button');
+  tabActBtn.type = 'button';
+  tabActBtn.className = 'session-stage-tab';
+  tabActBtn.setAttribute('role', 'tab');
+  tabActBtn.textContent = 'Actividad';
+  tabActBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    getSessionUi(id).tab = 'activity';
+    renderSessions(state.ai.sessions);
+  });
+  stageTabs.append(tabDiffBtn, tabActBtn);
+  stageBar.append(stageExt, stageFile, stageStats, stageTabs);
+
+  const fileTabs = document.createElement('div');
+  fileTabs.className = 'session-file-tabs';
+  fileTabs.hidden = true;
+
+  const liveStrip = document.createElement('div');
+  liveStrip.className = 'session-live-strip';
+  const liveIcon = icon('#i-doc', 'session-live-icon');
+  const liveUse = liveIcon.firstChild;
+  const liveVerb = span('session-live-verb', '');
+  const liveTarget = span('session-live-target', '');
+  liveStrip.append(liveIcon, liveVerb, liveTarget);
 
   const stageCode = document.createElement('div');
   stageCode.className = 'session-stage-code';
   const diffList = document.createElement('div');
   diffList.className = 'session-diff-list';
   diffList.hidden = true;
+  const timelineList = document.createElement('div');
+  timelineList.className = 'session-timeline';
+  timelineList.hidden = true;
 
   const taskEl = span('session-task', '');
   const workEl = document.createElement('div');
@@ -397,8 +486,8 @@ function createSessionCard(id) {
   const targetEl = span('session-target', '');
   nowEl.append(verbEl, targetEl);
   workEl.append(workIcon, nowEl);
-  stageCode.append(diffList, workEl);
-  stage.append(stageBar, stageCode);
+  stageCode.append(diffList, timelineList, workEl);
+  stage.append(stageBar, fileTabs, liveStrip, stageCode);
 
   const stepsEl = document.createElement('ol');
   stepsEl.className = 'session-steps';
@@ -416,12 +505,13 @@ function createSessionCard(id) {
   const footEl = document.createElement('footer');
   footEl.className = 'session-foot';
 
-  rail.append(head, taskEl, stepsEl, footEl);
+  rail.append(head, taskEl, mascotStage, stepsEl, footEl);
   card.append(aura, rail, stage);
   return {
     card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl,
-    taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl,
-    stageExt, stageFile, stageStats, diffList,
+    taskEl, mascotStage, workEl, workUse, verbEl, targetEl, stepItems, footEl,
+    stageExt, stageFile, stageStats, stageTabs, tabDiffBtn, tabActBtn, fileTabs,
+    liveStrip, liveUse, liveVerb, liveTarget, stageCode, diffList, timelineList,
   };
 }
 
@@ -440,8 +530,9 @@ function renderSessions(sessions) {
 
     const {
       card, iconUse, projectEl, providerEl, modelEl, statusEl, timeEl,
-      taskEl, workEl, workUse, verbEl, targetEl, stepItems, footEl,
-      stageExt, stageFile, stageStats, diffList,
+      taskEl, mascotStage, workEl, workUse, verbEl, targetEl, stepItems, footEl,
+      stageExt, stageFile, stageStats, stageTabs, tabDiffBtn, tabActBtn, fileTabs,
+      liveStrip, liveUse, liveVerb, liveTarget, stageCode, diffList, timelineList,
     } = entry;
     const source = SOURCE[session.source] || SOURCE.claude;
     const previousStatus = card.dataset.status;
@@ -451,6 +542,11 @@ function renderSessions(sessions) {
     const glyph = session.status === 'done' ? '#i-check-mark' : source.icon;
     if (iconUse.getAttribute('href') !== glyph) iconUse.setAttribute('href', glyph);
     card.setAttribute('aria-label', `${session.project || source.name}: ${verbOf(session)}`);
+
+    const showCardMascot = sessions.length === 1;
+    mascotStage.hidden = !showCardMascot;
+    if (showCardMascot) mascotStage.id = 'ai-clawd-stage';
+    else if (mascotStage.id === 'ai-clawd-stage') mascotStage.id = '';
 
     setText(projectEl, session.project || source.name);
     projectEl.title = session.cwd || session.project || source.name;
@@ -468,39 +564,107 @@ function renderSessions(sessions) {
       : ['waiting', 'error'].includes(session.status) ? '#i-warning'
       : STEP_ICONS[session.step] || source.icon;
     if (workUse.getAttribute('href') !== workGlyph) workUse.setAttribute('href', workGlyph);
+    if (liveUse.getAttribute('href') !== workGlyph) liveUse.setAttribute('href', workGlyph);
 
+    let liveVerbText = '';
+    let liveTargetText = '';
     if (session.status === 'done') {
-      setText(verbEl, 'Hecho');
-      setText(targetEl, session.summary || 'Turno completado');
+      liveVerbText = 'Hecho';
+      liveTargetText = session.summary || 'Turno completado';
     } else if (session.status === 'error') {
-      setText(verbEl, 'Error');
-      setText(targetEl, session.error?.text || 'Revisa la terminal');
+      liveVerbText = 'Error';
+      liveTargetText = session.error?.text || 'Revisa la terminal';
     } else if (session.status === 'waiting') {
-      setText(verbEl, 'Esperando');
-      setText(targetEl, 'tu respuesta');
+      liveVerbText = 'Esperando';
+      liveTargetText = session.tool?.target || 'tu respuesta';
     } else if (session.status === 'working') {
-      setText(verbEl, verbOf(session));
-      setText(targetEl, session.tool?.target || 'Preparando la siguiente acción…');
+      liveVerbText = verbOf(session);
+      liveTargetText = session.tool?.target || 'Preparando la siguiente acción…';
     } else {
-      setText(verbEl, 'Lista');
-      setText(targetEl, 'Esperando una nueva tarea');
+      liveVerbText = 'Lista';
+      liveTargetText = 'Esperando una nueva tarea';
     }
+    setText(verbEl, liveVerbText);
+    setText(targetEl, liveTargetText);
+    setText(liveVerb, liveVerbText);
+    setText(liveTarget, liveTargetText);
+    liveStrip.title = session.tool?.detail || liveTargetText;
 
-    const maxDiff = sessions.length === 1 ? 8 : 5;
-    const diffLines = Array.isArray(session.diff?.lines) ? session.diff.lines.slice(0, maxDiff) : [];
-    const hasDiff = diffLines.length > 0;
-    card.dataset.hasDiff = String(hasDiff);
-    diffList.hidden = !hasDiff;
-    workEl.hidden = hasDiff;
-    if (hasDiff) {
-      setText(stageExt, session.diff.ext || 'CODE');
-      setText(stageFile, session.diff.file || session.tool?.target || 'Cambios');
-      stageFile.title = session.diff.path || '';
+    const diffs = Array.isArray(session.diffs) && session.diffs.length
+      ? session.diffs
+      : session.diff
+        ? [session.diff]
+        : [];
+    const events = Array.isArray(session.events) ? session.events : [];
+    const hasDiff = diffs.length > 0;
+    const hasEvents = events.length > 0;
+    const ui = getSessionUi(session.id);
+
+    let activeTab = ui.tab;
+    if (activeTab === 'diff' && !hasDiff && hasEvents) activeTab = 'activity';
+    else if (activeTab === 'activity' && !hasEvents && hasDiff) activeTab = 'diff';
+    else if (activeTab === 'auto') activeTab = hasDiff ? 'diff' : hasEvents ? 'activity' : 'diff';
+
+    stageTabs.hidden = !hasDiff && !hasEvents;
+    tabDiffBtn.disabled = !hasDiff;
+    tabActBtn.disabled = !hasEvents;
+    tabDiffBtn.textContent = diffs.length > 1 ? `Cambios (${diffs.length})` : 'Cambios';
+    tabActBtn.textContent = hasEvents ? `Actividad (${events.length})` : 'Actividad';
+    tabDiffBtn.classList.toggle('is-active', activeTab === 'diff' && hasDiff);
+    tabActBtn.classList.toggle('is-active', activeTab === 'activity' && hasEvents);
+    tabDiffBtn.setAttribute('aria-selected', String(activeTab === 'diff' && hasDiff));
+    tabActBtn.setAttribute('aria-selected', String(activeTab === 'activity' && hasEvents));
+
+    const showDiff = activeTab === 'diff' && hasDiff;
+    const showTimeline = activeTab === 'activity' && hasEvents;
+    card.dataset.hasDiff = String(showDiff);
+    card.dataset.stageTab = showTimeline ? 'activity' : showDiff ? 'diff' : 'idle';
+    diffList.hidden = !showDiff;
+    timelineList.hidden = !showTimeline;
+    workEl.hidden = showDiff || showTimeline;
+
+    if (showDiff) {
+      const selectedDiff = diffs.find((item) => (item.path || item.file) === ui.selectedFile) || diffs[0];
+      const activeFileKey = selectedDiff.path || selectedDiff.file || '';
+      if (ui.selectedFile !== activeFileKey && ui.selectedFile && !diffs.some((item) => (item.path || item.file) === ui.selectedFile)) {
+        ui.selectedFile = '';
+      }
+      fileTabs.hidden = diffs.length <= 1;
+      if (diffs.length > 1) {
+        const filesKey = JSON.stringify([activeFileKey, diffs.map((item) => [item.path || item.file, item.added, item.removed])]);
+        if (fileTabs.dataset.filesKey !== filesKey) {
+          fileTabs.dataset.filesKey = filesKey;
+          const chips = diffs.map((item) => {
+            const key = item.path || item.file || '';
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'session-file-tab';
+            if (key === activeFileKey) chip.classList.add('is-active');
+            chip.title = key;
+            chip.textContent = item.file || key;
+            chip.addEventListener('click', (event) => {
+              event.stopPropagation();
+              ui.selectedFile = key;
+              ui.tab = 'diff';
+              renderSessions(state.ai.sessions);
+            });
+            return chip;
+          });
+          fileTabs.replaceChildren(...chips);
+        }
+      } else {
+        fileTabs.dataset.filesKey = '';
+      }
+
+      const diffLines = Array.isArray(selectedDiff.lines) ? selectedDiff.lines : [];
+      setText(stageExt, selectedDiff.ext || 'CODE');
+      setText(stageFile, selectedDiff.file || session.tool?.target || 'Cambios');
+      stageFile.title = selectedDiff.path || '';
       const statsParts = [];
-      if (Number(session.diff.added) > 0) statsParts.push(span('is-add', `+${session.diff.added}`));
-      if (Number(session.diff.removed) > 0) statsParts.push(span('is-del', `-${session.diff.removed}`));
+      if (Number(selectedDiff.added) > 0) statsParts.push(span('is-add', `+${selectedDiff.added}`));
+      if (Number(selectedDiff.removed) > 0) statsParts.push(span('is-del', `-${selectedDiff.removed}`));
       stageStats.replaceChildren(...statsParts);
-      const diffKey = JSON.stringify([session.diff.file, session.diff.added, session.diff.removed, diffLines]);
+      const diffKey = JSON.stringify([selectedDiff.path || selectedDiff.file, selectedDiff.added, selectedDiff.removed, diffLines]);
       if (diffList.dataset.diffKey !== diffKey) {
         diffList.dataset.diffKey = diffKey;
         const rows = diffLines.map((line) => {
@@ -514,9 +678,62 @@ function renderSessions(sessions) {
           return row;
         });
         diffList.replaceChildren(...rows);
+        stageCode.scrollTop = 0;
+        stageCode.scrollLeft = 0;
+      }
+      timelineList.dataset.eventsKey = '';
+    } else if (showTimeline) {
+      fileTabs.hidden = true;
+      fileTabs.dataset.filesKey = '';
+      diffList.dataset.diffKey = '';
+      setText(stageExt, session.status === 'working' ? 'LIVE' : session.status === 'waiting' ? 'WAIT' : 'LOG');
+      setText(stageFile, 'Actividad en vivo');
+      stageFile.title = session.cwd || session.project || '';
+      stageStats.replaceChildren(span('session-stage-count', plural(events.length, 'paso', 'pasos')));
+
+      const eventsKey = JSON.stringify(events.map((ev) => [ev.id, ev.status, ev.verb, ev.target, ev.added, ev.removed, ev.error]));
+      if (timelineList.dataset.eventsKey !== eventsKey) {
+        const wasNearBottom = stageCode.scrollHeight - stageCode.scrollTop - stageCode.clientHeight <= 24;
+        timelineList.dataset.eventsKey = eventsKey;
+        const rows = events.map((ev) => {
+          const row = document.createElement('div');
+          row.className = `session-event is-${ev.status || 'ok'}`;
+          row.title = ev.error || ev.detail || ev.target || '';
+          const glyphHref = ev.status === 'waiting'
+            ? '#i-warning'
+            : ev.status === 'error'
+              ? '#i-warning'
+              : ev.status === 'running'
+                ? EVENT_ICONS[ev.kind] || '#i-doc'
+                : ev.kind === 'done'
+                  ? '#i-check-mark'
+                  : EVENT_ICONS[ev.kind] || '#i-check-mark';
+          row.append(
+            icon(glyphHref, 'session-event-icon'),
+            span('session-event-verb', ev.verb || 'Acción'),
+            span('session-event-target', ev.error || ev.target || '')
+          );
+          if (Number(ev.added) > 0 || Number(ev.removed) > 0) {
+            const delta = document.createElement('span');
+            delta.className = 'session-event-delta';
+            if (Number(ev.added) > 0) delta.append(span('is-add', `+${ev.added}`));
+            if (Number(ev.removed) > 0) delta.append(span('is-del', `-${ev.removed}`));
+            row.append(delta);
+          } else {
+            row.append(span('session-event-time', eventTimeLabel(ev.at)));
+          }
+          return row;
+        });
+        timelineList.replaceChildren(...rows);
+        if (wasNearBottom || session.status === 'working') {
+          stageCode.scrollTop = stageCode.scrollHeight;
+        }
       }
     } else {
+      fileTabs.hidden = true;
+      fileTabs.dataset.filesKey = '';
       diffList.dataset.diffKey = '';
+      timelineList.dataset.eventsKey = '';
       const fallbackExt = session.status === 'done'
         ? 'OK'
         : session.status === 'error'
@@ -598,11 +815,14 @@ function renderSessions(sessions) {
 
   for (const [id, entry] of sessionCards) {
     if (!seen.has(id)) {
+      releaseCardMascot(entry.card);
       entry.card.remove();
       sessionCards.delete(id);
+      sessionUiState.delete(id);
     }
   }
   updateSessionEdges();
+  syncClawdMount();
 }
 
 // -----------------------------------------------------------------------------
@@ -672,7 +892,7 @@ function renderDecisionDiff(diff, fallbackDetail) {
 
   const linesEl = document.createElement('div');
   linesEl.className = 'decision-diff-lines';
-  for (const line of diff.lines.slice(0, 5)) {
+  for (const line of diff.lines.slice(0, 40)) {
     const kind = line?.kind === 'add' || line?.kind === 'del' ? line.kind : 'ctx';
     const row = document.createElement('div');
     row.className = `session-diff-line is-${kind}`;
@@ -977,6 +1197,7 @@ function tick() {
 function setMode(next, { focusInput = true } = {}) {
   mode = next;
   renderPage({ animateMode: true });
+  syncClawdMount();
   if (focusInput && next === 'chat' && isPageVisible()) focusChatInput();
   scheduleSpinners();
 }
@@ -1037,6 +1258,15 @@ export function initAi() {
   sessionsEl.addEventListener(
     'wheel',
     (event) => {
+      const scroller = event.target?.closest?.('.session-stage-code, .session-file-tabs');
+      if (scroller) {
+        if (scroller.classList.contains('session-file-tabs') && scroller.scrollWidth > scroller.clientWidth) {
+          event.preventDefault();
+          scroller.scrollLeft += event.deltaY || event.deltaX;
+          return;
+        }
+        if (scroller.scrollHeight > scroller.clientHeight) return;
+      }
       if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && sessionsEl.scrollWidth > sessionsEl.clientWidth) {
         event.preventDefault();
         sessionsEl.scrollLeft += event.deltaY;

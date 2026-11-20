@@ -147,22 +147,23 @@ export function showTab(name) {
 
   if (state.isExpanded && !isMotionReduced()) {
     const scale = getMotionScale();
-    const easing = cssEasing('--ease-out');
+    const enterEase = cssEasing('--ease-morph-tab') || 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const leaveEase = cssEasing('--ease-out') || 'ease-out';
     entering = animate(
       newView,
       [
-        { opacity: 0.45, translate: '0 5px', scale: 0.993 },
+        { opacity: 0.35, translate: '0 4px', scale: 0.996 },
         { opacity: 1, translate: '0 0', scale: 1 },
       ],
-      { duration: Math.round(190 * scale), easing, fill: 'backwards' }
+      { duration: Math.round(260 * scale), easing: enterEase, fill: 'backwards' }
     );
     leaving = animate(
       oldView,
       [
-        { opacity: 0.55, translate: '0 0', visibility: 'visible' },
-        { opacity: 0, translate: '0 -3px', visibility: 'visible' },
+        { opacity: 0.65, translate: '0 0', visibility: 'visible' },
+        { opacity: 0, translate: '0 -2px', visibility: 'visible' },
       ],
-      { duration: Math.round(85 * scale), easing }
+      { duration: Math.round(140 * scale), easing: leaveEase }
     );
     if (leaving) {
       outgoingView = oldView;

@@ -829,11 +829,15 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
+  height: 100%;
+  min-height: 0;
   border-radius: 18px;
   border: 1px solid color-mix(in oklab, var(--session-color, var(--ai-color)) 32%, var(--stroke));
   background: var(--surface-1);
   box-shadow: inset 0 1px 0 color-mix(in oklab, var(--session-color, var(--ai-color)) 16%, rgba(var(--ink), 0.04));
   overflow: hidden;
+  cursor: default;
+  transition: border-color calc(180ms * var(--motion-scale, 1)) ease;
 }
 
 .panel .session::after {
@@ -868,8 +872,14 @@
 }
 
 .panel .session:hover {
-  background: var(--surface-1-hover);
-  border-color: color-mix(in oklab, var(--session-color) 46%, var(--stroke));
+  transform: none;
+  background: var(--surface-1);
+  border-color: color-mix(in oklab, var(--session-color, var(--ai-color)) 44%, var(--stroke));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--session-color, var(--ai-color)) 16%, rgba(var(--ink), 0.04));
+}
+
+.panel .session:active {
+  transform: none;
 }
 
 .panel .session-rail {
@@ -877,7 +887,38 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  min-height: 0;
   flex: none;
+}
+
+.panel .session-clawd-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 54px;
+  padding: 4px 10px 6px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--session-color, var(--ai-color)) 24%, var(--stroke));
+  background:
+    radial-gradient(120px 52px at 50% 108%, color-mix(in oklab, var(--session-color, var(--ai-color)) 18%, transparent), transparent 72%),
+    var(--code-well-bg);
+  overflow: hidden;
+}
+
+.panel .session-clawd-stage[hidden],
+.panel .session-clawd-stage:empty {
+  display: none;
+}
+
+.panel .session-clawd-stage .clawd {
+  --clawd-px: 2.2px;
+}
+
+.panel .session-clawd-stage .clawd[data-mascot="kitten"] {
+  --pet-view-w: 22;
+  --pet-view-h: 20;
+  --clawd-px: 1.75px;
 }
 
 .panel .session-project {
@@ -913,10 +954,146 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 30px;
+  padding: 0 8px 0 10px;
   background: var(--code-well-bar);
   border-bottom: 1px solid var(--code-well-stroke);
+}
+
+.panel .session-stage-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--code-well-stroke);
+}
+
+.panel .session-stage-tabs[hidden] {
+  display: none;
+}
+
+.panel .session-stage-tab {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.panel .session-stage-tab:hover:not(:disabled) {
+  color: var(--text-strong);
+  background: var(--hover-overlay);
+}
+
+.panel .session-stage-tab.is-active {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.panel .session-stage-tab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.panel .session-file-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  background: var(--code-well-bg);
+  border-bottom: 1px solid var(--code-well-stroke);
+}
+
+.panel .session-file-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.panel .session-file-tabs[hidden] {
+  display: none;
+}
+
+.panel .session-file-tab {
+  appearance: none;
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--code-well-stroke);
+  background: var(--surface-1);
+  color: var(--text-dim);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.panel .session-file-tab:hover {
+  color: var(--text-strong);
+  border-color: color-mix(in oklab, var(--session-color, var(--ai-color)) 38%, var(--code-well-stroke));
+}
+
+.panel .session-file-tab.is-active {
+  background: color-mix(in oklab, var(--session-color, var(--ai-color)) 16%, var(--surface-2));
+  border-color: color-mix(in oklab, var(--session-color, var(--ai-color)) 44%, transparent);
+  color: var(--text-strong);
+}
+
+.panel .session-live-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 10px;
+  background: color-mix(in oklab, var(--session-color, var(--ai-color)) 7%, var(--code-well-bar));
+  border-bottom: 1px solid var(--code-well-stroke);
+  font-size: 11px;
+  line-height: 16px;
+  min-width: 0;
+}
+
+.panel .session-live-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--session-color, var(--ai-color));
+}
+
+.panel .session[data-status="waiting"] .session-live-icon { color: var(--warning); }
+.panel .session[data-status="done"] .session-live-icon { color: var(--accent); }
+.panel .session[data-status="error"] .session-live-icon { color: var(--danger); }
+
+.panel .session-live-verb {
+  flex: none;
+  font-weight: 650;
+  color: var(--text-strong);
+}
+
+.panel .session-live-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
 }
 
 .panel .session-stage-ext {
@@ -947,13 +1124,18 @@
   align-items: center;
   gap: 6px;
   flex: none;
-  max-width: 175px;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-dim);
   font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
   font-weight: 650;
+}
+
+.panel .session-stage-count {
+  color: var(--text-dim);
 }
 
 .panel .session-stage-stats .is-add {
@@ -968,10 +1150,33 @@
   flex: 1;
   min-height: 0;
   padding: 4px 0;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  user-select: text;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+}
+
+.panel .session-stage-code::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.panel .session-stage-code::-webkit-scrollbar-track,
+.panel .session-stage-code::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.panel .session-stage-code::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+.panel .session-stage-code::-webkit-scrollbar-button {
+  display: none;
 }
 
 .panel .session[data-has-diff="true"] .session-stage-code {
@@ -983,6 +1188,8 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  width: max-content;
+  min-width: 100%;
   font-family: "Cascadia Code", Consolas, monospace;
 }
 
@@ -991,11 +1198,11 @@
   align-items: center;
   gap: 8px;
   padding: 1px 10px;
-  min-width: 0;
+  width: max-content;
+  min-width: 100%;
   font-size: 10.5px;
-  line-height: 14.5px;
-  white-space: nowrap;
-  overflow: hidden;
+  line-height: 15px;
+  white-space: pre;
 }
 
 .panel .session-diff-line.is-add {
@@ -1020,11 +1227,97 @@
 }
 
 .panel .session-diff-text {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+
+.panel .session-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.panel .session-timeline[hidden],
+.panel .session-diff-list[hidden] {
+  display: none;
+}
+
+.panel .session-event {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--code-well-stroke);
+  font-size: 11px;
+  line-height: 15px;
+  min-width: 0;
+}
+
+.panel .session-event.is-running {
+  border-color: color-mix(in oklab, var(--session-color, var(--ai-color)) 38%, var(--code-well-stroke));
+  background: color-mix(in oklab, var(--session-color, var(--ai-color)) 9%, var(--surface-1));
+}
+
+.panel .session-event.is-waiting {
+  border-color: color-mix(in oklab, var(--warning) 44%, transparent);
+}
+
+.panel .session-event.is-error {
+  border-color: color-mix(in oklab, var(--danger) 44%, transparent);
+}
+
+.panel .session-event-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.panel .session-event.is-running .session-event-icon { color: var(--session-color, var(--ai-color)); }
+.panel .session-event.is-waiting .session-event-icon { color: var(--warning); }
+.panel .session-event.is-error .session-event-icon { color: var(--danger); }
+
+.panel .session-event-verb {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.panel .session-event-target {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
 }
+
+.panel .session-event-time {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .session-event-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.panel .session-event-delta .is-add { color: var(--diff-add-fg); }
+.panel .session-event-delta .is-del { color: var(--diff-del-fg); }
 
 .panel .session-stage .session-work {
   padding: 8px 12px;
@@ -1037,19 +1330,33 @@
 /* Coucou 2-Column Split-Stage Mode when 1 session is active */
 .panel .sessions[data-count="1"] .session {
   display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-columns: 208px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
 
 .panel .sessions[data-count="1"] .session-rail {
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.panel .sessions[data-count="1"] .session-head {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+
+.panel .sessions[data-count="1"] .session-meta {
+  flex: 1 0 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .panel .sessions[data-count="1"] .session-steps {
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   margin: 0;
 }
 

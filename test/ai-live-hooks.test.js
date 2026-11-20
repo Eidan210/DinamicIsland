@@ -401,3 +401,92 @@ test('preview-studio arranca main.js de forma incondicional (sin require.main ==
   assert.match(src, /require\(['"]\.\.\/main\.js['"]\)/);
   assert.match(src, /require\(['"]\.\/studio-profile\.cjs['"]\)/);
 });
+
+test('ai-logic mantiene diffs por archivo balanceados (max 12) y cronología en vivo sin duplicar Pre+Post', () => {
+  const session = logic.createSession({ session_id: 'live-timeline', cwd: 'C:\\Repo\\Notch' }, 'claude');
+  logic.applyEvent(session, { hook_event_name: 'UserPromptSubmit', prompt: 'Edita dos archivos y prueba' }, 1000);
+
+  logic.applyEvent(session, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Read',
+    tool_input: { file_path: 'C:\\Repo\\Notch\\README.md' },
+  }, 1100);
+  assert.equal(session.events.length, 1);
+  assert.equal(session.events[0].status, 'running');
+
+  logic.applyEvent(session, {
+    hook_event_name: 'PostToolUse',
+    tool_name: 'Read',
+    tool_input: { file_path: 'C:\\Repo\\Notch\\README.md' },
+  }, 1200);
+  assert.equal(session.events.length, 1);
+  assert.equal(session.events[0].status, 'ok');
+
+  for (let i = 1; i <= 14; i++) {
+    logic.applyEvent(session, {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Edit',
+      tool_input: {
+        file_path: `C:\\Repo\\Notch\\src\\file${i}.js`,
+        old_string: `const v = ${i};`,
+        new_string: `const v = ${i + 100};`,
+      },
+    }, 1300 + i);
+  }
+  assert.equal(session.diffs.length, 12);
+  assert.equal(session.diffs[0].file, 'file14.js');
+
+  logic.applyEvent(session, { hook_event_name: 'Stop', last_assistant_message: 'Todo listo' }, 2000);
+  assert.equal(session.events.at(-1).kind, 'done');
+  assert.equal(session.events.at(-1).target, 'Todo listo');
+
+  logic.applyEvent(session, { hook_event_name: 'UserPromptSubmit', prompt: 'Siguiente turno' }, 2500);
+  assert.deepEqual(session.diffs, []);
+  assert.deepEqual(session.events, []);
+});
+
+test('CSS y HTML corrigen bordes superiores de luces, mascota en #decision y scroll/hover en sesiones', () => {
+  const shellCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'redesign-shell.css'), 'utf8');
+  const sectionsCss = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'redesign-sections.css'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+
+  assert.match(shellCss, /\[data-effect="agent"\]/);
+  assert.match(shellCss, /\.light-agent\s*\{[^}]*padding:\s*0\s+1\.5px\s+1\.5px\s+1\.5px;[^}]*clip-path:\s*inset\(12px\s+0\s+0\s+0\);/);
+  assert.match(shellCss, /\.light-edge\s*\{[^}]*clip-path:\s*inset\(12px\s+0\s+0\s+0\);/);
+  assert.match(sectionsCss, /\.panel\s+\.session:hover\s*\{[^}]*transform:\s*none;/);
+  assert.match(sectionsCss, /\.panel\s+\.session-stage-code\s*\{[^}]*overflow:\s*auto;/);
+  assert.match(html, /id="decision-clawd-stage"/);
+});
+
+test('Antigravity PreToolUse waiting -> decide(allow) -> PostToolUse no duplica evento waiting en session.events', async () => {
+  const { sessions } = loadSessionsHarness();
+  const editPayload = {
+    conversationId: 'conv-no-dup-waiting',
+    workspacePaths: ['C:\\Repo\\DinamicIsland'],
+    modelName: 'gemini-3-pro',
+    lastUserInput: 'Actualiza config.js',
+    toolCall: {
+      name: 'edit_file',
+      args: {
+        Path: 'C:\\Repo\\DinamicIsland\\main\\config.js',
+        Target: 'const aiPort = 47824;',
+        Replacement: 'const aiPort = 47823;',
+      },
+    },
+  };
+
+  const wait = sessions.handleAgyEvent('PreToolUse', editPayload);
+  const mid = sessions.getAiState();
+  assert.equal(mid.pending.length, 1);
+  assert.equal(mid.sessions[0].events.length, 1);
+  assert.equal(mid.sessions[0].events[0].status, 'waiting');
+
+  assert.equal(sessions.decide(mid.pending[0].id, 'allow'), true);
+  assert.deepEqual(await wait, { decision: 'allow' });
+
+  await sessions.handleAgyEvent('PostToolUse', editPayload);
+  const after = sessions.getAiState();
+  assert.equal(after.sessions[0].events.length, 1);
+  assert.equal(after.sessions[0].events[0].status, 'ok');
+  assert.equal(after.sessions[0].events.some((ev) => ev.status === 'waiting'), false);
+});

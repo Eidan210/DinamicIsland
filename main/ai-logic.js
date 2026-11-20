@@ -28,9 +28,11 @@ const BUILD_RE =
 
 const MAX_FILES = 12; // archivos cambiados que guardamos por sesión
 const MAX_ERROR_LINES = 3;
-const MAX_DIFF_LINES = 14;
-const MAX_DIFF_LINE_LEN = 110;
+const MAX_DIFF_LINES = 120;
+const MAX_DIFF_LINE_LEN = 160;
+const MAX_EVENTS = 30;
 const TEXT_LIMIT = 300; // recortamos los textos largos (resúmenes, comandos...)
+let nextEventSeq = 1;
 
 /** El nombre de la carpeta del proyecto ("C:\\Users\\yo\\Notch" → "Notch"), sea Windows o no. */
 function projectName(cwd, fallback = 'Claude Code') {
@@ -171,15 +173,24 @@ function extractDiff(toolName, input = {}, cwd = '') {
     removed += delLines.length;
     added += addLines.length;
     if (lines.length >= MAX_DIFF_LINES) continue;
-    if (i === 0 && ctx !== null && ctx.trim() && lines.length < MAX_DIFF_LINES) {
+    if (i === 0 && ctx !== null && ctx.trim() && lines.length + 1 < MAX_DIFF_LINES) {
       lines.push({ kind: 'ctx', text: clip(ctx, MAX_DIFF_LINE_LEN) });
     }
-    for (const text of delLines) {
-      if (lines.length >= MAX_DIFF_LINES) break;
+    const remaining = MAX_DIFF_LINES - lines.length;
+    if (remaining <= 0) continue;
+    let delTake = delLines.length;
+    let addTake = addLines.length;
+    if (delTake + addTake > remaining) {
+      delTake = delTake === 0 ? 0 : Math.min(delTake, Math.max(1, Math.floor(remaining / 2)));
+      addTake = Math.min(addTake, remaining - delTake);
+      if (delTake + addTake < remaining && delTake < delLines.length) {
+        delTake = Math.min(delLines.length, remaining - addTake);
+      }
+    }
+    for (const text of delLines.slice(0, delTake)) {
       lines.push({ kind: 'del', text: clip(text, MAX_DIFF_LINE_LEN) });
     }
-    for (const text of addLines) {
-      if (lines.length >= MAX_DIFF_LINES) break;
+    for (const text of addLines.slice(0, addTake)) {
       lines.push({ kind: 'add', text: clip(text, MAX_DIFF_LINE_LEN) });
     }
   }
@@ -219,7 +230,9 @@ function createSession(payload, source = 'claude') {
     startedAt: 0, // cuándo empezó el turno actual (para el cronómetro)
     endedAt: 0,
     tool: null, // { name, verb, target, detail } lo que hace ahora mismo
-    diff: null, // { file, path, ext, added, removed, lines } última edición compacta
+    diff: null, // { file, path, ext, added, removed, lines } última edición
+    diffs: [], // historial de diffs por archivo en el turno actual
+    events: [], // cronología de acciones en vivo del turno actual
     step: null, // 'read' | 'edit' | 'test' | 'done'
     steps: { read: false, edit: false, test: false },
     files: [], // archivos que cambió en este turno (relativos al proyecto)
@@ -242,6 +255,8 @@ function startTurn(session, prompt, now) {
     endedAt: 0,
     tool: null,
     diff: null,
+    diffs: [],
+    events: [],
     step: null,
     steps: { read: false, edit: false, test: false },
     files: [],
@@ -252,6 +267,46 @@ function startTurn(session, prompt, now) {
     summary: '',
     error: null,
   });
+}
+
+function upsertDiff(session, diff) {
+  if (!diff) return;
+  session.diff = diff;
+  if (!Array.isArray(session.diffs)) session.diffs = [];
+  const key = String(diff.path || diff.file || '').toLowerCase();
+  session.diffs = session.diffs.filter((item) => String(item.path || item.file || '').toLowerCase() !== key);
+  session.diffs.unshift(diff);
+  if (session.diffs.length > MAX_FILES) session.diffs.length = MAX_FILES;
+}
+
+function eventKindOf(toolName, input = {}) {
+  if (EDIT_TOOLS.has(toolName)) return 'edit';
+  if (SHELL_TOOLS.has(toolName)) return stepOf(toolName, input) === 'test' ? 'test' : 'cmd';
+  if (READ_TOOLS.has(toolName)) return 'read';
+  if (toolName === 'Task' || toolName === 'Agent') return 'agent';
+  if (toolName === 'AskUserQuestion') return 'question';
+  if (toolName === 'ExitPlanMode') return 'plan';
+  return 'tool';
+}
+
+function pushEvent(session, entry) {
+  if (!Array.isArray(session.events)) session.events = [];
+  const event = { id: `e${nextEventSeq++}`, ...entry };
+  session.events.push(event);
+  if (session.events.length > MAX_EVENTS) {
+    session.events.splice(0, session.events.length - MAX_EVENTS);
+  }
+  return event;
+}
+
+function findLastActiveEvent(session, toolName) {
+  if (!Array.isArray(session.events)) return null;
+  for (let i = session.events.length - 1; i >= 0; i--) {
+    const item = session.events[i];
+    if (item.status !== 'running' && item.status !== 'waiting') continue;
+    if (!toolName || item.tool === toolName) return item;
+  }
+  return null;
 }
 
 /** Mensajes de StopFailure (error de la API) en español. */
@@ -302,22 +357,52 @@ function applyEvent(session, payload, now = Date.now()) {
       // Si no vimos el principio del turno (Notch arrancó después), lo empezamos aquí.
       if (session.status !== 'working' && session.status !== 'waiting') startTurn(session, '', now);
       session.status = 'working';
-      session.tool = { name: toolName, ...describeTool(toolName, input, session.cwd) };
+      const toolInfo = describeTool(toolName, input, session.cwd);
+      session.tool = { name: toolName, ...toolInfo };
+      let diff = null;
       if (EDIT_TOOLS.has(toolName)) {
-        const diff = extractDiff(toolName, input, session.cwd);
-        if (diff) session.diff = diff;
+        diff = extractDiff(toolName, input, session.cwd);
+        if (diff) upsertDiff(session, diff);
       }
       const step = stepOf(toolName, input);
       if (step) {
         session.step = step;
         session.steps[step] = true;
       }
+      const targetText = clip(toolInfo.target || toolName, 100, { oneLine: true });
+      const detailText = clip(toolInfo.detail || '', 200, { oneLine: true });
+      const last = Array.isArray(session.events) ? session.events.at(-1) : null;
+      if (last && (last.status === 'running' || last.status === 'waiting') && last.tool === toolName && last.target === targetText) {
+        Object.assign(last, {
+          at: now,
+          kind: eventKindOf(toolName, input),
+          verb: toolInfo.verb,
+          detail: detailText,
+          status: 'running',
+          ...(diff ? { file: diff.file, added: diff.added, removed: diff.removed } : {}),
+        });
+      } else {
+        pushEvent(session, {
+          at: now,
+          kind: eventKindOf(toolName, input),
+          tool: toolName,
+          verb: toolInfo.verb,
+          target: targetText,
+          detail: detailText,
+          status: 'running',
+          ...(diff ? { file: diff.file, added: diff.added, removed: diff.removed } : {}),
+        });
+      }
       if (toolName === 'AskUserQuestion' && Array.isArray(input.questions) && input.questions.length) {
         session.status = 'waiting';
+        const lastEv = findLastActiveEvent(session, toolName);
+        if (lastEv) lastEv.status = 'waiting';
         return { hold: 'question' };
       }
       if (toolName === 'ExitPlanMode') {
         session.status = 'waiting';
+        const lastEv = findLastActiveEvent(session, toolName);
+        if (lastEv) lastEv.status = 'waiting';
         return { hold: 'plan' };
       }
       return {};
@@ -326,25 +411,52 @@ function applyEvent(session, payload, now = Date.now()) {
     case 'PermissionRequest': {
       if (session.status !== 'working' && session.status !== 'waiting') startTurn(session, '', now);
       session.status = 'waiting';
-      session.tool = { name: toolName, ...describeTool(toolName, input, session.cwd) };
+      const toolInfo = describeTool(toolName, input, session.cwd);
+      session.tool = { name: toolName, ...toolInfo };
+      let diff = null;
       if (EDIT_TOOLS.has(toolName)) {
-        const diff = extractDiff(toolName, input, session.cwd);
-        if (diff) session.diff = diff;
+        diff = extractDiff(toolName, input, session.cwd);
+        if (diff) upsertDiff(session, diff);
       }
       const step = stepOf(toolName, input);
       if (step) {
         session.step = step;
         session.steps[step] = true;
       }
+      const targetText = clip(toolInfo.target || toolName, 100, { oneLine: true });
+      const detailText = clip(toolInfo.detail || '', 200, { oneLine: true });
+      const activeEv = findLastActiveEvent(session, toolName);
+      if (activeEv) {
+        Object.assign(activeEv, {
+          at: now,
+          status: 'waiting',
+          verb: toolInfo.verb,
+          target: targetText,
+          detail: detailText,
+          ...(diff ? { file: diff.file, added: diff.added, removed: diff.removed } : {}),
+        });
+      } else {
+        pushEvent(session, {
+          at: now,
+          kind: eventKindOf(toolName, input),
+          tool: toolName,
+          verb: toolInfo.verb,
+          target: targetText,
+          detail: detailText,
+          status: 'waiting',
+          ...(diff ? { file: diff.file, added: diff.added, removed: diff.removed } : {}),
+        });
+      }
       return { hold: 'permission' };
     }
 
     case 'PostToolUse': {
       if (session.status === 'waiting') session.status = 'working';
+      let diff = null;
       if (EDIT_TOOLS.has(toolName)) {
         addFile(session, input.file_path || input.notebook_path || input.path, session.cwd);
-        const diff = extractDiff(toolName, input, session.cwd);
-        if (diff) session.diff = diff;
+        diff = extractDiff(toolName, input, session.cwd);
+        if (diff) upsertDiff(session, diff);
       }
       if (SHELL_TOOLS.has(toolName)) {
         const command = String(input.command || '');
@@ -353,6 +465,28 @@ function applyEvent(session, payload, now = Date.now()) {
           session.build = 'passed';
           session.errors = [];
         }
+      }
+      const activeEv = findLastActiveEvent(session, toolName);
+      if (activeEv) {
+        activeEv.status = 'ok';
+        activeEv.at = now;
+        if (diff) {
+          activeEv.file = diff.file;
+          activeEv.added = diff.added;
+          activeEv.removed = diff.removed;
+        }
+      } else if (toolName) {
+        const toolInfo = describeTool(toolName, input, session.cwd);
+        pushEvent(session, {
+          at: now,
+          kind: eventKindOf(toolName, input),
+          tool: toolName,
+          verb: toolInfo.verb,
+          target: clip(toolInfo.target || toolName, 100, { oneLine: true }),
+          detail: clip(toolInfo.detail || '', 200, { oneLine: true }),
+          status: 'ok',
+          ...(diff ? { file: diff.file, added: diff.added, removed: diff.removed } : {}),
+        });
       }
       return {};
     }
@@ -366,6 +500,25 @@ function applyEvent(session, payload, now = Date.now()) {
           session.build = 'failed';
           session.errors = errorLines(payload.error);
         }
+      }
+      const errText = clip(payload.error || '', 160, { oneLine: true });
+      const activeEv = findLastActiveEvent(session, toolName);
+      if (activeEv) {
+        activeEv.status = 'error';
+        activeEv.at = now;
+        if (errText) activeEv.error = errText;
+      } else if (toolName) {
+        const toolInfo = describeTool(toolName, input, session.cwd);
+        pushEvent(session, {
+          at: now,
+          kind: eventKindOf(toolName, input),
+          tool: toolName,
+          verb: toolInfo.verb,
+          target: clip(toolInfo.target || toolName, 100, { oneLine: true }),
+          detail: clip(toolInfo.detail || '', 200, { oneLine: true }),
+          status: 'error',
+          ...(errText ? { error: errText } : {}),
+        });
       }
       return {};
     }
@@ -392,12 +545,27 @@ function applyEvent(session, payload, now = Date.now()) {
 
     case 'Stop': {
       const duration = session.startedAt ? now - session.startedAt : 0;
+      const summary = clip(payload.last_assistant_message || '', TEXT_LIMIT, { oneLine: true });
       Object.assign(session, {
         status: 'done',
         step: 'done',
         endedAt: now,
         tool: null,
-        summary: clip(payload.last_assistant_message || '', TEXT_LIMIT, { oneLine: true }),
+        summary,
+      });
+      if (Array.isArray(session.events)) {
+        for (const item of session.events) {
+          if (item.status === 'running' || item.status === 'waiting') item.status = 'ok';
+        }
+      }
+      pushEvent(session, {
+        at: now,
+        kind: 'done',
+        tool: '',
+        verb: 'Completado',
+        target: clip(summary || 'Turno completado', 140, { oneLine: true }),
+        detail: summary,
+        status: 'ok',
       });
       // Avisamos solo de los turnos largos (o con fallos): los cortos los ves en la isla.
       const failed = session.tests === 'failed' || session.build === 'failed';
@@ -423,6 +591,20 @@ function applyEvent(session, payload, now = Date.now()) {
         STOP_ERRORS[type] ||
         (session.source === 'agy' && type !== 'unknown' ? clip(type, 140, { oneLine: true }) : 'Error de la API');
       Object.assign(session, { status: 'error', endedAt: now, tool: null, error: { type, text } });
+      if (Array.isArray(session.events)) {
+        for (const item of session.events) {
+          if (item.status === 'running') item.status = 'error';
+        }
+      }
+      pushEvent(session, {
+        at: now,
+        kind: 'error',
+        tool: '',
+        verb: 'Error',
+        target: text,
+        detail: text,
+        status: 'error',
+      });
       return {
         notice: {
           key: `ai:error:${session.id}`,

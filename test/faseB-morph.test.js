@@ -95,8 +95,8 @@ describe('Fase B: El morph de la isla (la animación más importante)', () => {
   describe('B4: Cambiar de página en el panel', () => {
     it('las páginas se cruzan desde el primer fotograma con duraciones breves y escalables', () => {
       assert.ok(!tabsCode.includes('translateX'), 'ya no hay deslizamiento lateral brusco');
-      assert.match(tabsCode, /duration: Math\.round\(190 \* scale\), easing, fill: 'backwards'/);
-      assert.match(tabsCode, /duration: Math\.round\(85 \* scale\), easing/);
+      assert.match(tabsCode, /duration: Math\.round\(260 \* scale\), easing: enterEase, fill: 'backwards'/);
+      assert.match(tabsCode, /duration: Math\.round\(140 \* scale\), easing: leaveEase/);
       assert.doesNotMatch(tabsCode, /\bdelay:/);
       assert.ok(tabsCode.includes("cssEasing('--ease-out')"), 'entrada y salida usan --ease-out');
       assert.ok(!tabsCode.includes("cssEasing('--ease-in')"), '--ease-in dejaba la página vieja quieta ~100ms antes de empezar a irse');

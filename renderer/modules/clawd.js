@@ -117,7 +117,8 @@ const MOTION_SHAPES = {
   gaming: ['mini', 'pill', 'activity', 'expanded'],
   browsing: ['expanded'],
   calling: ['call', 'mini', 'pill', 'activity', 'expanded'],
-  working: ['mini', 'pill', 'activity', 'expanded'],
+  working: ['mini', 'pill', 'activity', 'decision', 'expanded'],
+  waiting: ['mini', 'pill', 'activity', 'decision', 'expanded'],
   focused: ['mini', 'pill', 'activity', 'expanded'],
   dancing: ['mini', 'pill', 'activity', 'expanded'],
   sleeping: ['mini', 'pill', 'activity', 'expanded'],
@@ -186,17 +187,22 @@ export function isClawdOn() {
 
 function isVisible() {
   return isClawdOn() && !document.hidden && !fullscreenHidden && !appPaused &&
-    (state.isExpanded || ['mini', 'pill', 'activity', 'call'].includes(state.shape));
+    (state.isExpanded || ['mini', 'pill', 'activity', 'call', 'decision'].includes(state.shape));
 }
 
 /** Un solo sprite: acompaña a la isla cerrada, al héroe Coucou de Inicio y se instala en la barra al abrir. */
 function syncMount() {
   const inCall = ['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed;
   const homeEditing = $('home')?.dataset?.editing === 'true';
-  const target = inCall && isClawdOn() && callStage ? callStage
-    : state.isExpanded && isClawdOn() && section === 'gaming' && gamingStage ? gamingStage
-      : state.isExpanded && isClawdOn() && section === 'home' && !homeEditing && homeStage ? homeStage
-        : state.isExpanded && isClawdOn() && panelStage ? panelStage : faceHome;
+  const decisionStage = $('decision-clawd-stage');
+  const aiStage = $('ai-clawd-stage');
+  const inAiSessions = section === 'ai' && $('ai')?.dataset?.mode === 'sessions' && state.ai?.sessions?.length === 1;
+  const target = state.ai?.pending?.length > 0 && (state.shape === 'decision' || state.isExpanded) && isClawdOn() && decisionStage ? decisionStage
+    : inCall && isClawdOn() && callStage ? callStage
+      : state.isExpanded && isClawdOn() && section === 'gaming' && gamingStage ? gamingStage
+        : state.isExpanded && isClawdOn() && section === 'home' && !homeEditing && homeStage ? homeStage
+          : state.isExpanded && isClawdOn() && inAiSessions && aiStage?.isConnected ? aiStage
+            : state.isExpanded && isClawdOn() && panelStage ? panelStage : faceHome;
   if (clawdEl.parentElement === target) return;
   cancelGestures();
   target.appendChild(clawdEl);

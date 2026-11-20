@@ -54,6 +54,9 @@
   /* Coucou tactile spring curves (finite transitions only) */
   --ease-coucou: cubic-bezier(0.3, 1.2, 0.4, 1);
   --ease-coucou-close: cubic-bezier(0.45, 0, 0.2, 1);
+  --ease-morph-open: cubic-bezier(0.22, 1.08, 0.36, 1);
+  --ease-morph-close: cubic-bezier(0.32, 0, 0.22, 1);
+  --ease-morph-tab: cubic-bezier(0.25, 1, 0.35, 1);
 
   /* Coucou Matte Obsidian Hardware Surface Hierarchy */
   --glass: #000000;
@@ -270,7 +273,12 @@
   --coucou-ear-stroke-end: var(--light-color, #3dff8f);
 }
 
-:root:not([data-island-style="floating"]) .stage:has(#island:not([data-shape="expanded"]) .island-light[data-active="true"]:is([data-effect="music"], [data-effect="border"], [data-effect="breathe"], [data-effect="finish"]))::before {
+:root:not([data-island-style="floating"]) .stage:has(#island:not([data-shape="expanded"]) .island-light[data-active="true"][data-effect="agent"]) {
+  --coucou-ear-stroke-start: var(--agent-color, var(--light-color, #e99560));
+  --coucou-ear-stroke-end: var(--agent-color, var(--light-color, #e99560));
+}
+
+:root:not([data-island-style="floating"]) .stage:has(#island:not([data-shape="expanded"]) .island-light[data-active="true"]:is([data-effect="music"], [data-effect="agent"], [data-effect="border"], [data-effect="breathe"], [data-effect="finish"]))::before {
   background: radial-gradient(
     circle at 0px 12px,
     transparent 11.4px,
@@ -280,7 +288,7 @@
   );
 }
 
-:root:not([data-island-style="floating"]) .stage:has(#island:not([data-shape="expanded"]) .island-light[data-active="true"]:is([data-effect="music"], [data-effect="border"], [data-effect="breathe"], [data-effect="finish"]))::after {
+:root:not([data-island-style="floating"]) .stage:has(#island:not([data-shape="expanded"]) .island-light[data-active="true"]:is([data-effect="music"], [data-effect="agent"], [data-effect="border"], [data-effect="breathe"], [data-effect="finish"]))::after {
   background: radial-gradient(
     circle at 13.4px 12px,
     transparent 11.4px,
@@ -295,6 +303,29 @@
     inset 1.4px 0 0 0 var(--light-color, #3dff8f),
     inset -1.4px 0 0 0 var(--light-color, #3dff8f),
     inset 0 -1.4px 0 0 var(--light-color, #3dff8f);
+  clip-path: inset(12px 0 0 0);
+}
+
+:root:not([data-island-style="floating"]) #island:not([data-shape="expanded"]) .island-light .light-agent {
+  padding: 0 1.5px 1.5px 1.5px;
+  clip-path: inset(12px 0 0 0);
+}
+
+:root:not([data-island-style="floating"]) #island:is([data-shape="banner"], [data-shape="alert"], [data-shape="drop"]) {
+  border-radius: 0 0 22px 22px;
+  background-color: #000000;
+  background-image: none;
+}
+
+:root:not([data-island-style="floating"]) #island[data-shape="alert"][data-alert-variant="notification"] {
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+}
+
+:root:not([data-island-style="floating"]) #island:is([data-shape="volume"], [data-shape="charging"], [data-shape="keys"]) {
+  border-radius: 0 0 18px 18px;
+  background-color: #000000;
+  background-image: none;
 }
 
 :root[data-island-style="floating"] .stage::before,
@@ -494,6 +525,16 @@
   background-image: none;
 }
 
+#island[data-shape="activity"]:has(.activity[data-kind="ai"]),
+#island[data-shape="activity"][data-activity="ai"] {
+  width: 348px;
+}
+
+#island[data-shape="activity"][data-activity="ai"] .activity-ai-label,
+:root[data-island-clock="true"] #island[data-shape="activity"][data-activity="ai"] .activity-ai-label {
+  max-width: 112px;
+}
+
 :root[data-island-style="floating"] #island[data-shape="activity"] {
   border-radius: 20px;
 }
@@ -516,6 +557,40 @@
   display: none !important;
 }
 
+/* Smooth synchronized Coucou island morphing */
+#island {
+  transition:
+    width calc(340ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    height calc(360ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    border-radius calc(320ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    translate calc(320ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    scale calc(200ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    background-color calc(220ms * var(--motion-scale, 1)) ease,
+    box-shadow calc(240ms * var(--motion-scale, 1)) ease;
+}
+
+#island[data-motion="grow"] {
+  transition:
+    width calc(420ms * var(--motion-scale, 1)) var(--ease-morph-open),
+    height calc(440ms * var(--motion-scale, 1)) var(--ease-morph-open),
+    border-radius calc(380ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    translate calc(380ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    scale calc(220ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    background-color calc(240ms * var(--motion-scale, 1)) ease,
+    box-shadow calc(280ms * var(--motion-scale, 1)) ease;
+}
+
+#island[data-motion="shrink"]:not([data-shape="expanded"]) {
+  transition-delay: 0ms;
+  transition:
+    width calc(280ms * var(--motion-scale, 1)) var(--ease-morph-close),
+    height calc(280ms * var(--motion-scale, 1)) var(--ease-morph-close),
+    border-radius calc(260ms * var(--motion-scale, 1)) var(--ease-morph-close),
+    translate calc(260ms * var(--motion-scale, 1)) var(--ease-morph-close),
+    background-color calc(200ms * var(--motion-scale, 1)) ease,
+    box-shadow calc(200ms * var(--motion-scale, 1)) ease;
+}
+
 /* Dynamic Morphing Expanded Coucou Notch */
 #island[data-shape="expanded"] {
   width: var(--coucou-home-width);
@@ -524,6 +599,19 @@
   background-color: var(--coucou-shell);
   background-image: none;
   box-shadow: 0 16px 34px var(--panel-shadow);
+  transition:
+    width calc(340ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    height calc(360ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    border-radius calc(320ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    translate calc(320ms * var(--motion-scale, 1)) var(--ease-morph-tab),
+    background-color calc(220ms * var(--motion-scale, 1)) ease,
+    box-shadow calc(240ms * var(--motion-scale, 1)) ease;
+}
+
+#island[data-shape="expanded"] :is(.topbar, .views) {
+  transition-duration: calc(220ms * var(--motion-scale, 1));
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: 0ms;
 }
 
 #island[data-shape="expanded"][data-view-tab="music"] {
@@ -1076,6 +1164,11 @@
   background: var(--surface-1);
 }
 
+:root[data-face="clawd"] .panel .panel-clawd:has(.panel-clawd-stage:empty),
+.panel .panel-clawd:has(.panel-clawd-stage:empty) {
+  display: none;
+}
+
 .panel .panel-clawd .clawd {
   --clawd-px: 1.9px;
 }
@@ -1517,6 +1610,36 @@
 
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-project { color: var(--text-dim); }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-count { background: var(--surface-2); color: var(--text); }
+.decision-clawd-stage {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 24px;
+  margin-left: auto;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--decision-wash, var(--warning)) 12%, var(--surface-2));
+  border: 1px solid color-mix(in oklab, var(--decision-wash, var(--warning)) 26%, transparent);
+  overflow: visible;
+}
+.decision-clawd-stage:empty {
+  display: none;
+}
+.decision-clawd-stage .clawd {
+  --clawd-px: 1.45px;
+}
+.decision-clawd-stage .clawd[data-mascot="kitten"] {
+  --pet-view-w: 22;
+  --pet-view-h: 20;
+  --clawd-px: 1.1px;
+}
+.decision-clawd-stage :is(.clawd-desk, .clawd-gaming, .section-headphones, .kitten-headphones, .clawd-focus-wide, .clawd-focus-dual, .clawd-notebook, .clawd-thought, .kitten-workspace) {
+  display: none !important;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-clawd-stage + .decision-count:not([hidden]) {
+  margin-left: 2px;
+}
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-command,
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-plan {
   background: var(--code-well-bg);
@@ -1579,22 +1702,45 @@
   flex: 1;
   min-height: 0;
   padding: 4px 0;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  user-select: text;
   display: flex;
   flex-direction: column;
   gap: 1px;
   font-family: var(--font-mono);
+}
+
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines::-webkit-scrollbar-track,
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines::-webkit-scrollbar-button {
+  display: none;
 }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-line {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 1px 10px;
-  min-width: 0;
+  width: max-content;
+  min-width: 100%;
   font-size: 10.5px;
-  line-height: 14.5px;
-  white-space: nowrap;
-  overflow: hidden;
+  line-height: 15px;
+  white-space: pre;
 }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-line.is-add {
   background: var(--diff-add-bg);
@@ -1614,10 +1760,8 @@
   text-align: center;
 }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
+  white-space: pre;
 }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-plan .plan-item { color: var(--text); }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-note { color: var(--text-dim); }

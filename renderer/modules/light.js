@@ -177,6 +177,9 @@ function syncAura(name, color, enabled) {
   if (scene === 'agent') {
     lightEl.style.setProperty('--agent-color', color);
     spillEl.style.setProperty('--agent-color', color);
+    $('stage')?.style?.setProperty('--agent-color', color);
+  } else {
+    $('stage')?.style?.removeProperty('--agent-color');
   }
   spillEl.dataset.active = String(enabled);
   refreshLightMotion();
@@ -406,6 +409,7 @@ export function stopLight(id) {
     lightEl.dataset.effect = '';
   }
   $('stage')?.style?.removeProperty('--light-color');
+  $('stage')?.style?.removeProperty('--agent-color');
   if (spillEl) {
     spillEl.dataset.active = 'false';
   }
