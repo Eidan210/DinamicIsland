@@ -57,3 +57,14 @@ test('el contorno queda dentro de la cápsula y admite las esquinas planas de at
   assert.ok(attached.includes('A 18.75 18.75'));
   assert.doesNotMatch(attached, /NaN|Infinity/);
 });
+
+test('notchOutline dibuja un contorno abierto arriba continuo con las orejas cóncavas', async () => {
+  const { notchOutline } = await import('../renderer/modules/light-outline.js');
+  assert.equal(notchOutline(0, 0, []), '');
+  const activity = notchOutline(308, 40, ['0px', '0px', '17px', '17px'], 0.7, 12);
+  assert.ok(activity.startsWith('M 0.7 12'));
+  assert.ok(activity.includes('A 16.3 16.3 0 0 0'));
+  assert.ok(activity.endsWith('V 12'));
+  assert.ok(!activity.endsWith('Z'));
+  assert.doesNotMatch(activity, /NaN|Infinity/);
+});

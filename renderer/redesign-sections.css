@@ -556,8 +556,8 @@
 
 /* ---------- 2. Music (#view-music / .player) — Coucou Stage + Dynamic Art Accent ---------- */
 .panel .player {
-  grid-template-columns: minmax(0, 1fr) 214px;
-  column-gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 204px;
+  column-gap: 8px;
   padding: 0;
   align-items: stretch;
 }
@@ -570,14 +570,15 @@
 .panel .player-main {
   flex: 1;
   min-width: 0;
-  padding: 14px 16px;
-  gap: 14px;
+  padding: 12px 13px;
+  gap: 11px;
   border-radius: 14px;
   border: 1px solid color-mix(in oklab, var(--art-1, var(--music-color)) 24%, var(--stroke));
   background:
     radial-gradient(240px 140px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 20%, transparent), transparent 72%),
     var(--code-well-bg);
   box-shadow: none;
+  overflow: hidden;
 }
 
 :root[data-theme="light"] .panel .player-main {
@@ -597,8 +598,8 @@
 
 .panel .player-art-wrap,
 .panel .art-btn {
-  width: 112px;
-  height: 112px;
+  width: 100px;
+  height: 100px;
   border-radius: 13px;
   flex: none;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
@@ -614,7 +615,7 @@
 .panel .art {
   width: 100%;
   height: 100%;
-  border-radius: 15px;
+  border-radius: 13px;
 }
 
 .panel .player-info {
@@ -650,19 +651,25 @@
 }
 
 .panel .player-controls {
-  margin-top: 5px;
-  gap: 10px;
+  margin-top: 4px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .panel .player-transport {
-  gap: 7px;
+  gap: 4px;
 }
 
 .panel .ctrl {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--r-pill);
   color: var(--text);
+}
+
+.panel .ctrl svg {
+  width: 16px;
+  height: 16px;
 }
 
 .panel .ctrl:hover:not(:disabled) {
@@ -671,25 +678,35 @@
 }
 
 .panel .ctrl-main {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
+.panel .ctrl-main svg {
+  width: 17px;
+  height: 17px;
+}
+
 .panel .player-options {
-  gap: 6px;
+  gap: 4px;
 }
 
 .panel .player-options .ctrl {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--r-pill);
   border: 1px solid var(--workspace-stroke);
   background: var(--surface-2);
   color: var(--text);
+}
+
+.panel .player-options .ctrl svg {
+  width: 15px;
+  height: 15px;
 }
 
 .panel .player-options .ctrl:hover:not(:disabled) {
@@ -709,18 +726,47 @@
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 14px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--ai-color) 24%, var(--stroke));
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--art-1, var(--music-color)) 24%, var(--stroke));
   background:
-    radial-gradient(200px 120px at 50% 10%, color-mix(in oklab, var(--ai-color) 14%, transparent), transparent 72%),
-    var(--surface-1);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    radial-gradient(200px 120px at 50% 10%, color-mix(in oklab, var(--art-1, var(--music-color)) 16%, transparent), transparent 72%),
+    var(--code-well-bg);
+  mask-image: none;
+  -webkit-mask-image: none;
+  overflow: hidden;
+}
+
+:root[data-theme="light"] .panel .lyrics {
+  background:
+    radial-gradient(200px 120px at 50% 10%, color-mix(in oklab, var(--art-1, var(--music-color)) 10%, transparent), transparent 72%),
+    var(--code-well-bg);
+}
+
+.panel .lyrics::before,
+.panel .lyrics::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.panel .lyrics::before {
+  top: 0;
+  background: linear-gradient(180deg, var(--code-well-bg) 12%, transparent 100%);
+}
+
+.panel .lyrics::after {
+  bottom: 0;
+  background: linear-gradient(0deg, var(--code-well-bg) 12%, transparent 100%);
 }
 
 .panel .lyrics-lines {
-  left: 14px;
-  right: 14px;
+  left: 13px;
+  right: 13px;
   width: auto;
 }
 
@@ -1716,14 +1762,14 @@
 /* ---------- 5. Agenda (#view-agenda) — Matte Coucou 3-Col Command Board ---------- */
 .panel .agenda-board {
   position: relative;
-  grid-template-columns: 162px minmax(0, 1fr) 232px;
-  gap: 10px;
+  grid-template-columns: 152px minmax(0, 1fr) 212px;
+  gap: 9px;
 }
 
 .panel .agenda-left {
   position: static;
-  padding: 12px 13px;
-  justify-content: flex-start;
+  padding: 12px;
+  justify-content: space-between;
   gap: 10px;
   border-radius: 14px;
   border: 1px solid var(--stroke);
@@ -1739,6 +1785,11 @@
 :root[data-theme="light"] .panel .agenda-left[data-all-done="true"] {
   border-color: var(--stroke);
   background: var(--code-well-bg);
+}
+
+.panel .agenda-todo-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--workspace-stroke);
 }
 
 .panel .agenda-todo-stat {
@@ -1763,11 +1814,11 @@
 
 .panel .agenda-progress-track {
   width: 100%;
-  height: 6px;
+  height: 7px;
   margin-top: 6px;
   border-radius: var(--r-pill);
-  background: var(--code-well-bg);
-  border: 1px solid var(--code-well-stroke);
+  background: var(--surface-2);
+  border: 0;
   overflow: hidden;
 }
 
@@ -1795,22 +1846,33 @@
 }
 
 .panel .agenda-date-card {
-  padding: 10px 11px;
-  border-radius: 14px;
-  border: 1px solid var(--code-well-stroke);
-  background: var(--code-well-bg);
-  gap: 3px;
+  flex: 1;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-1);
+  gap: 5px;
 }
 
 .panel .agenda-date-label {
-  font-size: 15px;
-  font-weight: 660;
-  line-height: 19px;
+  font-size: 17px;
+  font-weight: 720;
+  line-height: 21px;
+  letter-spacing: -0.03em;
   color: var(--text-strong);
 }
 
+.panel .agenda-sync-meta {
+  white-space: normal;
+  line-height: 14px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
 .panel .agenda-todo-actions {
-  gap: 7px;
+  margin-top: 0;
+  gap: 6px;
 }
 
 .panel .agenda-action-btn {
@@ -1841,11 +1903,16 @@
 }
 
 .panel .agenda-center {
-  padding: 11px 12px;
-  gap: 7px;
+  padding: 12px;
+  gap: 9px;
   border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--code-well-bg);
+}
+
+.panel .agenda-center-head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--workspace-stroke);
 }
 
 .panel .agenda-center-title {
@@ -1857,26 +1924,28 @@
 .panel .agenda-center-counts {
   padding: 2px 8px;
   border-radius: var(--r-pill);
-  background: var(--code-well-bg);
-  border: 1px solid var(--code-well-stroke);
+  background: var(--surface-1);
+  border: 1px solid var(--workspace-stroke);
   color: var(--text-dim);
+  font-size: 10.5px;
   font-weight: 560;
 }
 
 .panel .agenda-list {
-  gap: 6px;
+  gap: 7px;
   padding-right: 2px;
 }
 
 .panel .agenda-item,
 .panel .agenda-event-row,
 .panel .agenda-task-row {
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 40px;
+  padding: 7px 10px;
   gap: 8px;
-  border-radius: 12px;
+  border-radius: 11px;
   border: 1px solid var(--workspace-stroke);
-  background: var(--surface-2);
+  border-left: 3px solid var(--surface-3);
+  background: var(--surface-1);
   transition:
     background-color calc(150ms * var(--motion-scale, 1)) ease,
     border-color calc(150ms * var(--motion-scale, 1)) ease,
@@ -1884,18 +1953,20 @@
 }
 
 .panel .agenda-item:hover {
-  background: var(--surface-3);
+  background: var(--surface-2);
   transform: translateX(2px);
 }
 
 .panel .agenda-item.is-event.is-ical {
-  background: color-mix(in srgb, var(--info) 9%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--info) 28%, var(--stroke));
+  background: color-mix(in oklab, var(--info) 9%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--info) 24%, var(--stroke));
+  border-left-color: var(--info);
 }
 
 .panel .agenda-item.is-event.is-schedule {
-  background: color-mix(in srgb, var(--ai-color) 9%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--ai-color) 28%, var(--stroke));
+  background: color-mix(in oklab, var(--ai-color) 9%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--ai-color) 24%, var(--stroke));
+  border-left-color: var(--ai-color);
 }
 
 .panel .agenda-event-tag {
@@ -1906,22 +1977,20 @@
 }
 
 .panel .agenda-item.is-task.is-selected {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--stroke));
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--stroke));
+  border-left-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface-1));
 }
 
 .panel .agenda-item.is-task.is-urgent {
-  border-color: color-mix(in srgb, var(--danger) 44%, var(--stroke));
-  background: color-mix(in srgb, var(--danger) 7%, var(--surface-2));
+  border-color: color-mix(in oklab, var(--danger) 30%, var(--stroke));
+  border-left-color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 8%, var(--surface-1));
 }
 
-:root[data-theme="light"] .panel .agenda-item {
-  background: var(--surface-1-hover);
-  border-color: var(--stroke);
-}
-
-:root[data-theme="light"] .panel .agenda-item:hover {
-  background: var(--surface-2);
+.panel .agenda-item.is-task.is-completed {
+  opacity: 0.68;
+  border-left-color: var(--accent);
 }
 
 .panel .agenda-task-check {
@@ -1945,17 +2014,18 @@
 }
 
 .panel .agenda-item-time {
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: var(--r-pill);
-  background: var(--code-well-bg);
-  border: 1px solid var(--code-well-stroke);
-  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--workspace-stroke);
+  color: var(--text);
+  font-size: 10.5px;
   font-weight: 600;
 }
 
 .panel .agenda-right {
-  padding: 11px 12px;
-  gap: 6px;
+  padding: 11px;
+  gap: 7px;
   justify-content: space-between;
   border-radius: 14px;
   border: 1px solid var(--stroke);
@@ -1973,8 +2043,8 @@
   grid-template-columns: 1fr 1fr;
   padding: 2px;
   border-radius: var(--r-pill);
-  background: var(--code-well-bg);
-  border: 1px solid var(--code-well-stroke);
+  background: var(--surface-1);
+  border: 1px solid var(--workspace-stroke);
 }
 
 .panel .agenda-mode-btn {
@@ -2036,7 +2106,7 @@
 }
 
 .panel .agenda-cal-grid[data-mode="month"] .agenda-day-cell {
-  height: 27px;
+  height: 26px;
   font-size: 11px;
   border-radius: 8px;
 }
@@ -2078,9 +2148,11 @@
 
 .panel .agenda-time-strip {
   margin-top: 2px;
-  padding-top: 4px;
-  gap: 2px;
-  border-top: 1px solid var(--workspace-stroke);
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--workspace-stroke);
+  background: var(--surface-1);
+  gap: 4px;
 }
 
 .panel .agenda-time-scale {
@@ -2089,10 +2161,10 @@
 }
 
 .panel .agenda-time-track {
-  height: 9px;
+  height: 7px;
   border-radius: var(--r-pill);
-  background: var(--code-well-bg);
-  border: 1px solid var(--code-well-stroke);
+  background: var(--surface-2);
+  border: 0;
 }
 
 .panel .agenda-time-fill {
@@ -2434,11 +2506,16 @@
   gap: 8px;
 }
 
+.panel .gaming-columns {
+  grid-template-columns: 1fr 1.08fr;
+  gap: 10px;
+}
+
 .panel .gaming-hero {
   display: flex;
   flex-direction: column;
-  padding: 14px 16px 13px;
-  gap: 4px;
+  padding: 14px 16px 12px;
+  gap: 2px;
   border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--code-well-bg);
@@ -2460,7 +2537,7 @@
 }
 
 .panel .gaming-hero h2 {
-  margin: 8px 0 6px;
+  margin: 6px 0 4px;
   font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -2468,21 +2545,50 @@
 }
 
 .panel .gaming-pet {
-  right: 6px;
-  bottom: 76px;
-  width: 136px;
-  height: 116px;
+  position: relative;
+  inset: auto;
+  margin: auto 0;
+  width: 100%;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.panel .gaming-pet-orbit {
+  width: 210px;
+  height: 46px;
+  bottom: 20px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.panel #gaming-clawd-stage {
+  width: 100%;
+  height: 104px;
+  translate: -18px -2px;
+}
+
+.panel #gaming-clawd-stage #clawd {
+  --clawd-px: 3.3px;
+}
+
+.panel #gaming-clawd-stage #clawd[data-mascot="kitten"] {
+  --clawd-px: 2.75px;
 }
 
 .panel .gaming-scene-label {
-  right: 16px;
-  bottom: 6px;
+  position: relative;
+  inset: auto;
+  margin-top: 2px;
+  letter-spacing: 0.16em;
 }
 
 .panel .gaming-launch-row {
   position: relative;
   inset: auto;
-  margin-top: auto;
+  margin-top: 4px;
 }
 
 .panel .gaming-launch {
@@ -2523,15 +2629,44 @@
   position: relative;
   inset: auto;
   margin-top: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel .gaming-dashboard {
+  grid-template-rows: 22px minmax(0, 1fr) 54px 34px;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.panel .gaming-telemetry-head {
+  padding: 0 4px;
+  gap: 6px;
+}
+
+.panel #gaming-gpu-name,
+.panel #gaming-freshness {
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+
+.panel .gaming-metrics {
+  gap: 8px;
 }
 
 .panel .gaming-metric,
 .panel .gaming-metric-card,
 .panel .gaming-insight {
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: 14px;
   border: 1px solid color-mix(in oklab, var(--metric-tint, rgb(var(--ink))) 20%, var(--stroke));
   background: var(--code-well-bg);
+}
+
+.panel .gaming-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .panel .gaming-metric:nth-child(1) { --metric-tint: #fb923c; }
@@ -2540,30 +2675,64 @@
 .panel .gaming-metric:nth-child(4) { --metric-tint: #a78bfa; }
 
 .panel .gaming-metric strong {
+  margin-top: 4px;
   font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 26px;
   font-weight: 760;
 }
 
 .panel .gaming-insight {
   --metric-tint: #22d3ee;
+  padding: 8px 11px;
 }
 
 .panel .gaming-meter {
   height: 5px;
   border-radius: 999px;
-  margin-top: 8px;
+  margin-top: auto;
+  background: var(--surface-2);
+}
+
+.panel .gaming[data-phase] .gaming-meter-gpu i { background: #fb923c; }
+.panel .gaming[data-phase] .gaming-metric:nth-child(2) .gaming-meter i { background: #22d3ee; }
+.panel .gaming[data-phase] .gaming-meter-vram i { background: #a78bfa; }
+
+.panel .gaming-sparkline {
+  width: 64%;
+  height: 24px;
+  bottom: 18px;
+  opacity: 0.72;
+}
+
+.panel #gaming-gpu-line {
+  stroke: #fb923c;
+  stroke-width: 1.5;
+  opacity: 0.85;
+}
+
+.panel .gaming[data-phase] #gaming-gpu-area {
+  fill: rgba(251, 146, 60, 0.14);
+}
+
+.panel .gaming-tools {
+  gap: 6px;
+  align-items: center;
 }
 
 .panel .gaming-tools button {
   height: 32px;
   border-radius: var(--r-pill);
-  border-color: var(--stroke);
-  background: var(--surface-1);
+  border: 1px solid color-mix(in oklab, rgb(var(--ink)) 10%, var(--stroke));
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 580;
 }
 
 .panel .gaming-tools button:hover {
   border-color: color-mix(in oklab, #22d3ee 42%, var(--stroke));
-  background: var(--surface-2);
+  background: var(--surface-3);
+  color: var(--text-strong);
   transform: translateY(-1px);
 }
 
@@ -2625,6 +2794,10 @@
     var(--surface-1);
   color: var(--text);
   border-color: color-mix(in oklab, var(--metric-tint, var(--ink)) 24%, var(--stroke));
+}
+
+:root[data-theme="light"] .panel .gaming-meter {
+  background: var(--surface-2);
 }
 
 :root[data-theme="light"] .panel :is(.gaming-details, #gaming-details) {

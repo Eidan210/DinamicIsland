@@ -21,18 +21,52 @@ export function roundedOutline(width, height, radii, inset = 1.25) {
     + ` V ${y + tl[1]} A ${tl[0]} ${tl[1]} 0 0 1 ${x + tl[0]} ${y} Z`;
 }
 
+export function notchOutline(width, height, radii, inset = 0.7, earHeight = 12) {
+  if (!(width > inset * 2 && height > inset * 2)) return '';
+  const pairs = radii.map(value => {
+    const parts = String(value).split(/\s+/);
+    const length = (part, size) => (parseFloat(part) || 0) * (part?.endsWith('%') ? size / 100 : 1);
+    return [length(parts[0], width), length(parts[1] || parts[0], height)];
+  });
+  const [, , br, bl] = pairs;
+  const maxR = Math.max(0, Math.min(width / 2, height - earHeight));
+  const brX = Math.max(0, Math.min(br[0], maxR) - inset);
+  const brY = Math.max(0, Math.min(br[1], maxR) - inset);
+  const blX = Math.max(0, Math.min(bl[0], maxR) - inset);
+  const blY = Math.max(0, Math.min(bl[1], maxR) - inset);
+  const x = inset;
+  const right = width - inset;
+  const bottom = height - inset;
+  const startY = Math.min(earHeight, bottom - Math.max(blY, brY));
+  return `M ${x} ${startY} V ${bottom - blY} A ${blX} ${blY} 0 0 0 ${x + blX} ${bottom}`
+    + ` H ${right - brX} A ${brX} ${brY} 0 0 0 ${right} ${bottom - brY} V ${startY}`;
+}
+
 export function initLightOutline(light, island) {
   const outline = light?.querySelector?.('.light-outline-path');
   if (!outline?.setAttribute || !island || typeof ResizeObserver === 'undefined') return;
   const update = () => {
     const style = getComputedStyle(light);
-    const path = roundedOutline(parseFloat(style.width), parseFloat(style.height),
-      [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius]);
+    const radii = [
+      style.borderTopLeftRadius,
+      style.borderTopRightRadius,
+      style.borderBottomRightRadius,
+      style.borderBottomLeftRadius,
+    ];
+    const isAttachedNotch = document.documentElement.dataset.islandStyle !== 'floating'
+      && (parseFloat(radii[0]) || 0) === 0
+      && (parseFloat(radii[1]) || 0) === 0;
+    const path = isAttachedNotch
+      ? notchOutline(parseFloat(style.width), parseFloat(style.height), radii, 0.7, 12)
+      : roundedOutline(parseFloat(style.width), parseFloat(style.height), radii);
     if (outline.getAttribute('d') !== path) outline.setAttribute('d', path);
   };
   new ResizeObserver(update).observe(light);
   new MutationObserver(update).observe(document.documentElement, {
     attributes: true, attributeFilter: ['data-island-style', 'data-island-clock'],
+  });
+  new MutationObserver(update).observe(island, {
+    attributes: true, attributeFilter: ['data-shape'],
   });
   island.addEventListener('transitionend', event => { if (event.target === island) update(); });
   update();

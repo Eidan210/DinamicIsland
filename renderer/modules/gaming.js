@@ -89,9 +89,10 @@ function render() {
   metric('gaming-power', display(g?.power, true));
   metric('gaming-vram', display(valid(g?.vramUsedMB) ? g.vramUsedMB / 1024 : null, true));
   text('gaming-gpu-temp', `${display(g?.temperature)} °C`);
-  text('gaming-ram', `RAM ${display(sample?.ramUsedGB, true)}/${display(sample?.ramTotalGB, true)}`);
+  text('gaming-ram', `RAM ${display(sample?.ramUsedGB, true)}/${display(sample?.ramTotalGB, true)} GB`);
   text('gaming-vram-total', `${display(valid(g?.vramTotalMB) ? g.vramTotalMB / 1024 : null, true)} GB`);
   text('gaming-power-limit', `Límite actual ${display(g?.powerLimit, true)} W`);
+  setMeter('gaming-gpu-bar', g?.utilization);
   setMeter('gaming-cpu-bar', sample?.cpu);
   setMeter('gaming-vram-bar', g?.vramTotalMB ? 100 * g.vramUsedMB / g.vramTotalMB : 0);
   if (sample) drawHistory(g, sample.at);
