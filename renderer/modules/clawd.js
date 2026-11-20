@@ -131,6 +131,8 @@ const clawdEl = $('clawd');
 const faceHome = clawdEl.parentElement;
 const panelButton = $('panel-clawd');
 const panelStage = $('panel-clawd-stage');
+const homeButton = $('home-clawd-btn');
+const homeStage = $('home-clawd-stage');
 const callStage = $('call-clawd-stage');
 const gamingStage = $('gaming-clawd-stage');
 const allEl = clawdEl.querySelector('.clawd-all');
@@ -187,15 +189,22 @@ function isVisible() {
     (state.isExpanded || ['mini', 'pill', 'activity', 'call'].includes(state.shape));
 }
 
-/** Un solo sprite: acompaña a la isla cerrada y se instala en la barra al abrir. */
+/** Un solo sprite: acompaña a la isla cerrada, al héroe Coucou de Inicio y se instala en la barra al abrir. */
 function syncMount() {
   const inCall = ['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed;
+  const homeEditing = $('home')?.dataset?.editing === 'true';
   const target = inCall && isClawdOn() && callStage ? callStage
     : state.isExpanded && isClawdOn() && section === 'gaming' && gamingStage ? gamingStage
-      : state.isExpanded && isClawdOn() && panelStage ? panelStage : faceHome;
+      : state.isExpanded && isClawdOn() && section === 'home' && !homeEditing && homeStage ? homeStage
+        : state.isExpanded && isClawdOn() && panelStage ? panelStage : faceHome;
   if (clawdEl.parentElement === target) return;
   cancelGestures();
   target.appendChild(clawdEl);
+}
+
+export function syncClawdMount() {
+  syncMount();
+  updateClawd();
 }
 
 function animateClawd(element, keyframes, options) {
@@ -1135,6 +1144,14 @@ export function initClawd(options = {}) {
     interact();
   });
   panelButton?.addEventListener?.('dblclick', (event) => {
+    event.stopPropagation();
+    greetClawd({ duration: 2200 });
+  });
+  homeButton?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    interact();
+  });
+  homeButton?.addEventListener?.('dblclick', (event) => {
     event.stopPropagation();
     greetClawd({ duration: 2200 });
   });

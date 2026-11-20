@@ -23,6 +23,7 @@ import { onShapeChange } from './island.js';
 import { onPanelChange } from './panel.js';
 import { onClockTick } from './clock.js';
 import { getCurrentTab, onTabChange, showTab, syncTallState } from './tabs.js';
+import { syncClawdMount } from './clawd.js';
 import { addLocalNotice } from './notices.js';
 import { CELLS, COLUMNS, ROWS, dropIndex, fits, freeCells, placeWidgets, usedCells } from './home-grid.js';
 import { DEFAULT_LAYOUT, LAYOUT_PRESETS, WIDGETS, WIDGET_BY_TYPE } from '../widgets/index.js';
@@ -324,6 +325,7 @@ function enterEditMode() {
   homeEl.dataset.editing = 'true';
   panelEl.dataset.editing = 'true';
   syncTallState();
+  syncClawdMount();
   finishEntry();
   syncEditControls();
   showHint(DEFAULT_HINT, { sticky: true });
@@ -337,6 +339,7 @@ function exitEditMode() {
   homeEl.dataset.editing = 'false';
   panelEl.dataset.editing = 'false';
   syncTallState();
+  syncClawdMount();
   syncEditControls();
   flushSave();
 }

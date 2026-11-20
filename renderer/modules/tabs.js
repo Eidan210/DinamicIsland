@@ -29,6 +29,7 @@ const tabbar = $('tabbar');
 const tabIndicator = $('tab-indicator');
 const tabButtons = document.querySelectorAll('.tab');
 const tabListeners = [];
+const COUCOU_PRIMARY_TABS = 5;
 
 let currentTab = 'home';
 let entering = null;
@@ -92,10 +93,15 @@ export function getCurrentTab() {
 
 /** Avisa a `listener(nueva, anterior)` cada vez que cambia la página. */
 export function syncTallState() {
-  const tall = state.airpodsOpen || (getCurrentTab() === 'home' && document.getElementById('home')?.dataset.editing === 'true') || ['ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'].includes(getCurrentTab());
+  const tab = getCurrentTab();
+  const editing = document.getElementById('home')?.dataset?.editing === 'true';
+  const tall = state.airpodsOpen || (tab === 'home' && editing) || ['ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'].includes(tab);
   const island = document.getElementById('island');
   const panel = document.querySelector('.panel');
-  if (island) island.dataset.tall = String(tall);
+  if (island) {
+    island.dataset.tall = String(tall);
+    island.dataset.viewTab = tab;
+  }
   if (panel) panel.dataset.tall = String(tall);
 }
 
@@ -118,6 +124,7 @@ export function showTab(name) {
   const previousTab = currentTab;
   currentTab = name;
   panelEl.dataset.tab = name; // p. ej. la página Música pinta el fondo con la carátula
+  syncCoucouOverflow(getVisibleTabs());
   window.notch.setCurrentTab(name);
   const oldView = getView(previousTab);
   const newView = getView(name);
@@ -131,7 +138,11 @@ export function showTab(name) {
   oldView.setAttribute('aria-hidden', 'true');
   newView.inert = false;
   newView.setAttribute('aria-hidden', 'false');
-  if (restoreFocus) tabbar.querySelector(`.tab[data-tab="${name}"]`).focus({ preventScroll: true });
+  if (restoreFocus) {
+    const activeTab = tabbar.querySelector(`.tab[data-tab="${name}"]`);
+    if (activeTab?.classList?.contains?.('is-overflow')) $('coucou-more-btn')?.focus?.({ preventScroll: true });
+    else activeTab?.focus?.({ preventScroll: true });
+  }
   syncTallState();
 
   if (state.isExpanded && !isMotionReduced()) {
@@ -185,6 +196,11 @@ export function moveTabIndicator(withAnimation) {
   if (!activeButton) return;
   const x = activeButton.offsetLeft;
   const width = activeButton.offsetWidth;
+  if (activeButton.classList?.contains?.('is-overflow') || !width) {
+    if (tabIndicator.style) tabIndicator.style.opacity = '0';
+    return;
+  }
+  if (tabIndicator.style) tabIndicator.style.opacity = '';
   const previousX = parseFloat(tabIndicator.style.getPropertyValue('--indicator-x')) || 0;
   const previousWidth = parseFloat(tabIndicator.style.getPropertyValue('--indicator-width')) || 0;
   const reduced = isMotionReduced();
@@ -219,6 +235,47 @@ export function moveTabIndicator(withAnimation) {
  * Sincroniza en caliente el orden y la visibilidad de las pestañas en #tabbar
  * según state.settings.pageOrder y state.settings.hiddenPages (Hito 3 · Imagen 7).
  */
+export function syncCoucouOverflow(visible = getVisibleTabs()) {
+  const primarySet = new Set(visible.slice(0, COUCOU_PRIMARY_TABS));
+  const overflow = visible.slice(COUCOU_PRIMARY_TABS);
+  tabButtons.forEach((btn) => {
+    const name = btn?.dataset?.tab;
+    const isOverflow = Boolean(name && visible.includes(name) && !primarySet.has(name));
+    btn?.classList?.toggle?.('is-overflow', isOverflow);
+  });
+
+  const moreBtn = $('coucou-more-btn');
+  const moreMenu = $('coucou-more-menu');
+  if (!moreBtn || !moreMenu) return;
+
+  moreBtn.hidden = overflow.length === 0;
+  moreBtn.classList?.toggle?.('is-active', overflow.includes(currentTab));
+
+  if (typeof document.createElement !== 'function') return;
+  const shortcuts = (typeof state !== 'undefined' && state?.settings?.pageShortcuts) || {};
+  moreMenu.textContent = '';
+  for (const name of overflow) {
+    const sourceBtn = tabbar?.querySelector?.(`.tab[data-tab="${name}"]`);
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'coucou-more-item';
+    item.dataset.tabJump = name;
+    if (name === currentTab) {
+      item.classList.add('is-active');
+      item.setAttribute('aria-current', 'page');
+    }
+    const labelText = TAB_NAMES[name] || name;
+    const shortcut = shortcuts[name];
+    item.title = shortcut ? `${labelText} · ${prettyAccelerator(shortcut)}` : labelText;
+    const svgClone = sourceBtn?.querySelector?.('svg')?.cloneNode?.(true);
+    if (svgClone) item.appendChild(svgClone);
+    const label = document.createElement('span');
+    label.textContent = labelText;
+    item.appendChild(label);
+    moreMenu.appendChild(item);
+  }
+}
+
 export function applyTabConfig() {
   if (!tabbar) return;
   const order = getOrderedTabs();
@@ -245,6 +302,8 @@ export function applyTabConfig() {
     tabbar.dataset.visibleCount = String(visible.length);
     tabbar.dataset.dense = String(visible.length >= 8);
   }
+
+  syncCoucouOverflow(visible);
 
   if (hidden.has(currentTab) && visible.length > 0) {
     showTab(visible[0]);
@@ -324,6 +383,31 @@ export function initTabs() {
   // Si la página se recarga, empieza en Home: se lo decimos a main.js.
   panelEl.dataset.tab = currentTab;
   window.notch.setCurrentTab(currentTab);
+  syncCoucouOverflow();
+  syncTallState();
+
+  const moreBtn = $('coucou-more-btn');
+  const moreMenu = $('coucou-more-menu');
+  moreMenu?.addEventListener?.('click', (event) => {
+    const item = event.target?.closest?.('[data-tab-jump]');
+    if (!item) return;
+    showTab(item.dataset.tabJump);
+    moreMenu.hidePopover?.();
+  });
+  moreMenu?.addEventListener?.('beforetoggle', (event) => {
+    if (event.newState !== 'open' || !moreBtn) return;
+    const anchorOk = typeof CSS !== 'undefined' && CSS.supports?.('position-area: block-end');
+    if (anchorOk) return;
+    const r = moreBtn.getBoundingClientRect();
+    moreMenu.style.top = `${Math.round(r.bottom + 6)}px`;
+    moreMenu.style.left = `${Math.round(r.left)}px`;
+  });
+  moreMenu?.addEventListener?.('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    moreMenu.hidePopover?.();
+    moreBtn?.focus?.({ preventScroll: true });
+  });
 
   // Font loading, badges and display scaling can change button widths.
   const observer = new ResizeObserver(() => moveTabIndicator(false));

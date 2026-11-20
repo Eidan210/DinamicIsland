@@ -145,30 +145,294 @@
   line-height: 15px;
 }
 
-/* ---------- 1. Home (#view-home) — Vibrant Color-Coded Aurora Bento Grid ---------- */
+/* ---------- 1. Home (#view-home) — Coucou Hero Mascot + Colored-Outline Pills ---------- */
 .panel .home {
+  gap: 8px;
+  padding: 0;
+  height: 100%;
+}
+
+.panel .home[data-editing="false"] .coucou-home {
+  display: grid;
+  grid-template-columns: 294px minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.panel .home[data-editing="true"] .coucou-home {
+  display: none;
+}
+
+.panel .home[data-editing="false"] .widgets {
+  display: none;
+}
+
+.coucou-hero-card,
+.coucou-pills-card {
+  border-radius: 16px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+.coucou-hero-card {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  padding: 12px;
+  background:
+    radial-gradient(160px 130px at 26% 52%, rgba(251, 191, 36, 0.12), transparent 72%),
+    var(--surface-1);
+}
+
+:root[data-theme="light"] .coucou-hero-card {
+  background:
+    radial-gradient(160px 130px at 26% 52%, rgba(245, 158, 11, 0.08), transparent 72%),
+    var(--surface-1);
+}
+
+.coucou-hero-mascot {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 108px;
+  border: 1px solid var(--workspace-stroke);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 54%, rgba(251, 191, 36, 0.16), transparent 72%),
+    var(--code-well-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.coucou-hero-mascot:hover {
+  border-color: color-mix(in oklab, #fbbf24 34%, var(--stroke));
+  transform: translateY(-1px);
+}
+
+.coucou-hero-mascot:active {
+  transform: scale(0.96);
+}
+
+.coucou-hero-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+.coucou-hero-stage .clawd {
+  --clawd-px: 2.7px;
+}
+
+.coucou-hero-stage .clawd[data-mascot="kitten"] {
+  --pet-view-w: 22;
+  --pet-view-h: 20;
+  --clawd-px: 2.1px;
+}
+
+.coucou-hero-stage :is(.clawd-desk, .clawd-gaming, .section-headphones, .kitten-headphones, .clawd-focus-wide, .clawd-focus-dual, .clawd-notebook, .clawd-thought, .kitten-workspace) {
+  display: none !important;
+}
+
+.coucou-hero-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+
+.coucou-hero-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.coucou-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: #34d399;
+}
+
+.coucou-status-dot[data-tone="attention"] { background: #f5a524; }
+.coucou-status-dot[data-tone="working"] { background: #818cf8; }
+.coucou-status-dot[data-tone="running"] { background: #22c55e; }
+.coucou-status-dot[data-tone="music"] { background: #f472b6; }
+.coucou-status-dot[data-tone="gaming"] { background: #f4505e; }
+
+.coucou-hero-time {
+  color: var(--text-strong);
+  font-size: 24px;
+  font-weight: 760;
+  line-height: 26px;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.coucou-hero-date {
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 540;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coucou-hero-state {
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coucou-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.coucou-hero-btn {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--ctrl-main-bg);
+  color: var(--ctrl-main-fg);
+  font-size: 10.5px;
+  font-weight: 640;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.coucou-hero-btn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.coucou-hero-btn.is-muted {
+  background: var(--surface-2);
+  border-color: var(--stroke);
+  color: var(--text);
+}
+
+.coucou-hero-btn.is-muted:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
+  opacity: 1;
+}
+
+.coucou-pills-card {
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.coucou-pill {
+  --pill-tone: #38bdf8;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--pill-tone) 24%, var(--stroke));
+  background: var(--code-well-bg);
+  color: var(--text);
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.coucou-pill[data-coucou-pill="music"] { --pill-tone: var(--music-color); }
+.coucou-pill[data-coucou-pill="focus"] { --pill-tone: #22c55e; }
+.coucou-pill[data-coucou-pill="ai"] { --pill-tone: #818cf8; }
+.coucou-pill[data-coucou-pill="agenda"] { --pill-tone: #38bdf8; }
+.coucou-pill[data-coucou-pill="clipboard"] { --pill-tone: #a78bfa; }
+.coucou-pill[data-coucou-pill="more"] { --pill-tone: #f5a524; }
+
+.coucou-pill:hover {
+  background: var(--surface-1-hover);
+  border-color: color-mix(in oklab, var(--pill-tone) 54%, var(--stroke));
+  transform: translateY(-1px);
+}
+
+.coucou-pill[data-active="true"] {
+  border-color: color-mix(in oklab, var(--pill-tone) 46%, var(--stroke));
+  background: color-mix(in oklab, var(--pill-tone) 8%, var(--code-well-bg));
+}
+
+.coucou-pill-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--pill-tone) 15%, var(--surface-2));
+  border: 1px solid color-mix(in oklab, var(--pill-tone) 32%, transparent);
+  color: var(--pill-tone);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.coucou-pill-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.coucou-pill-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.coucou-pill-title {
+  color: var(--text-strong);
+  font-size: 11.5px;
+  font-weight: 640;
+  line-height: 14px;
+}
+
+.coucou-pill-sub {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .panel .widgets {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   box-sizing: border-box;
 }
 
 .panel .widget {
-  padding: 13px 15px;
+  padding: 12px 14px;
   border-radius: var(--r-card);
-  border: 1px solid color-mix(in oklab, var(--widget-accent, var(--ink)) 22%, var(--stroke));
-  background:
-    radial-gradient(190px 104px at 8% -6%, color-mix(in oklab, var(--widget-accent, var(--accent)) 18%, transparent), transparent 72%),
-    radial-gradient(150px 90px at 96% 114%, color-mix(in oklab, var(--widget-accent-2, var(--widget-accent, var(--info))) 12%, transparent), transparent 74%),
-    var(--surface-1);
+  border: 1px solid var(--stroke);
+  background: var(--surface-1);
   color: var(--text);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--widget-accent, var(--ink)) 16%, rgba(255, 255, 255, 0.06)),
-    0 4px 12px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
   transition:
     background-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
     border-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
@@ -176,60 +440,37 @@
 }
 
 .panel .widget:hover {
-  border-color: color-mix(in oklab, var(--widget-accent, var(--widget-tint, var(--ink))) 44%, var(--stroke));
-  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--widget-accent, rgb(var(--ink))) 40%, var(--stroke));
+  transform: translateY(-1px);
 }
 
-.panel .widget-clock { --widget-accent: #38bdf8; --widget-accent-2: #818cf8; }
-.panel .widget-music { --widget-accent: var(--music-color); --widget-accent-2: #a78bfa; }
-.panel .widget-focus { --widget-accent: #22c55e; --widget-accent-2: #2dd4bf; }
-.panel .widget-ai { --widget-accent: #a78bfa; --widget-accent-2: #fb923c; }
-.panel .widget-links { --widget-accent: #38bdf8; --widget-accent-2: #60a5fa; }
-.panel .widget-water { --widget-accent: #06b6d4; --widget-accent-2: #38bdf8; }
-.panel .widget-tasks { --widget-accent: #fb7185; --widget-accent-2: #f43f5e; }
-.panel .widget-weather { --widget-accent: #fbbf24; --widget-accent-2: #fb923c; }
-.panel .widget-battery { --widget-accent: #34d399; --widget-accent-2: #22c55e; }
-.panel .widget-week { --widget-accent: #818cf8; --widget-accent-2: #38bdf8; }
-.panel .widget-world { --widget-accent: #60a5fa; --widget-accent-2: #2dd4bf; }
-.panel .widget-next-event { --widget-accent: #38bdf8; --widget-accent-2: #34d399; }
-.panel .widget-calendar { --widget-accent: #fb7185; --widget-accent-2: #fbbf24; }
+.panel .widget-clock { --widget-accent: #38bdf8; }
+.panel .widget-music { --widget-accent: var(--music-color); }
+.panel .widget-focus { --widget-accent: #22c55e; }
+.panel .widget-ai { --widget-accent: #818cf8; }
+.panel .widget-links { --widget-accent: #38bdf8; }
+.panel .widget-water { --widget-accent: #06b6d4; }
+.panel .widget-tasks { --widget-accent: #fb7185; }
+.panel .widget-weather { --widget-accent: #f5a524; }
+.panel .widget-battery { --widget-accent: #34d399; }
+.panel .widget-week { --widget-accent: #818cf8; }
+.panel .widget-world { --widget-accent: #60a5fa; }
+.panel .widget-next-event { --widget-accent: #38bdf8; }
+.panel .widget-calendar { --widget-accent: #fb7185; }
 
-.panel .widget-big {
-  font-weight: 760;
-  letter-spacing: -0.04em;
-  color: var(--text-strong);
-}
-
-.panel .widget-title {
-  color: var(--text-strong);
-  font-weight: 650;
-}
-
+.panel .widget-big { font-weight: 760; letter-spacing: -0.04em; color: var(--text-strong); }
+.panel .widget-title { color: var(--text-strong); font-weight: 650; }
 .panel .widget-eyebrow,
-.panel .battery-caption {
-  color: color-mix(in oklab, var(--widget-accent, var(--text-dim)) 32%, var(--text-dim));
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.03em;
-}
-
+.panel .battery-caption { color: var(--text-dim); font-size: 10.5px; font-weight: 620; }
 .panel .widget-sub,
-.panel #home-battery .widget-sub {
-  color: var(--text-dim);
-  font-size: 11px;
-  line-height: 15px;
-}
+.panel #home-battery .widget-sub { color: var(--text-dim); font-size: 11px; line-height: 15px; }
 
 .panel .widget-water .water-add {
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, #06b6d4 20%, var(--surface-2));
-  border: 1px solid color-mix(in oklab, #38bdf8 46%, var(--stroke));
-  color: #e0f2fe;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  color: var(--text-strong);
   font-weight: 650;
-}
-
-.panel .widget-water .water-add:hover {
-  background: color-mix(in oklab, #06b6d4 32%, var(--surface-2));
 }
 
 .panel .widget-links[data-size="1x1"] .widget-links-list {
@@ -247,16 +488,17 @@
   border: 1px solid var(--code-well-stroke);
 }
 
-/* Home Edit Mode: inset grid padding so corner badges never overlap widget titles/CTAs AND never overflow .views */
+/* Home Edit Mode: fit inside 740x432 above #editbar */
 .panel .home[data-editing="true"] .widgets {
-  padding: 8px;
+  padding: 6px 6px 46px;
   box-sizing: border-box;
 }
 
 .panel .home[data-editing="true"] .widget {
   outline: none;
   border-style: dashed;
-  border-color: color-mix(in oklab, var(--accent) 48%, var(--stroke));
+  border-color: color-mix(in oklab, var(--accent) 44%, var(--stroke));
+  background: var(--code-well-bg);
 }
 
 .panel .home .widget-remove {
@@ -273,10 +515,7 @@
   z-index: 6;
 }
 
-.panel .home .widget-remove:hover {
-  background: var(--danger);
-  color: #ffffff;
-}
+.panel .home .widget-remove:hover { background: var(--danger); color: #ffffff; }
 
 .panel .home .widget-resize {
   right: -7px;
@@ -293,50 +532,32 @@
   z-index: 6;
 }
 
-.panel .home .widget-resize:hover {
-  background: var(--accent);
-  color: var(--on-accent);
-}
+.panel .home .widget-resize:hover { background: var(--ctrl-main-bg); color: var(--ctrl-main-fg); }
 
-/* Light-theme Home widget refinement */
 :root[data-theme="light"] .panel .widget {
-  background:
-    radial-gradient(190px 104px at 8% -6%, color-mix(in oklab, var(--widget-accent, var(--accent)) 10%, transparent), transparent 72%),
-    radial-gradient(150px 90px at 96% 114%, color-mix(in oklab, var(--widget-accent-2, var(--info)) 7%, transparent), transparent 74%),
-    var(--surface-1);
-  border-color: color-mix(in oklab, var(--widget-accent, var(--ink)) 24%, var(--stroke));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 3px 10px rgba(17, 19, 24, 0.06);
+  background: var(--code-well-bg);
+  border-color: var(--stroke);
+  box-shadow: none;
 }
 
 :root[data-theme="light"] .panel .widget-eyebrow,
-:root[data-theme="light"] .panel .battery-caption {
-  color: var(--text-dim);
-}
+:root[data-theme="light"] .panel .battery-caption { color: var(--text-dim); }
 
 :root[data-theme="light"] .panel .widget-water .water-add {
-  background: color-mix(in oklab, #0284c7 14%, var(--surface-2));
-  border-color: color-mix(in oklab, #0284c7 42%, var(--stroke));
-  color: #075985;
+  background: var(--surface-2);
+  border-color: var(--stroke);
+  color: var(--text-strong);
 }
 
-:root[data-theme="light"] .panel .widget-music {
-  background:
-    radial-gradient(200px 110px at 8% -6%, color-mix(in oklab, var(--music-color) 13%, transparent), transparent 72%),
-    var(--surface-1);
-}
-
+:root[data-theme="light"] .panel .widget-music,
 :root[data-theme="light"] .panel .widget-battery {
-  background:
-    radial-gradient(190px 104px at 8% -6%, color-mix(in oklab, #16a34a 11%, transparent), transparent 72%),
-    var(--surface-1);
+  background: var(--code-well-bg);
 }
 
-/* ---------- 2. Music (#view-music / .player) — Concert-Stage Dual Aurora ---------- */
+/* ---------- 2. Music (#view-music / .player) — Coucou Stage + Dynamic Art Accent ---------- */
 .panel .player {
-  grid-template-columns: minmax(0, 1fr) 246px;
-  column-gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 214px;
+  column-gap: 10px;
   padding: 0;
   align-items: stretch;
 }
@@ -349,33 +570,38 @@
 .panel .player-main {
   flex: 1;
   min-width: 0;
-  padding: 16px 18px;
-  gap: 18px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--art-1, var(--music-color)) 32%, var(--stroke));
+  padding: 14px 16px;
+  gap: 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--art-1, var(--music-color)) 24%, var(--stroke));
   background:
-    radial-gradient(280px 180px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 32%, transparent), transparent 72%),
-    radial-gradient(240px 150px at 90% -10%, color-mix(in oklab, var(--ai-color) 20%, transparent), transparent 72%),
-    var(--surface-1);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--music-color) 18%, rgba(255, 255, 255, 0.06));
+    radial-gradient(240px 140px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 20%, transparent), transparent 72%),
+    var(--code-well-bg);
+  box-shadow: none;
 }
 
 :root[data-theme="light"] .panel .player-main {
   background:
-    radial-gradient(280px 180px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 15%, transparent), transparent 72%),
-    radial-gradient(240px 150px at 90% -10%, color-mix(in oklab, var(--ai-color) 10%, transparent), transparent 72%),
-    var(--surface-1);
+    radial-gradient(240px 140px at 14% 112%, color-mix(in oklab, var(--art-1, var(--music-color)) 12%, transparent), transparent 72%),
+    var(--code-well-bg);
+}
+
+:root[data-theme="light"][data-has-art="true"] .panel[data-tab="music"] .music-backdrop,
+:root[data-theme="light"] .panel[data-tab="music"] .music-backdrop {
+  opacity: 0.14;
+}
+
+:root[data-theme="light"] .music-atmosphere {
+  opacity: 0.08;
 }
 
 .panel .player-art-wrap,
 .panel .art-btn {
-  width: 130px;
-  height: 130px;
-  border-radius: 15px;
+  width: 112px;
+  height: 112px;
+  border-radius: 13px;
   flex: none;
-  box-shadow:
-    0 12px 24px color-mix(in oklab, var(--art-1, var(--music-color)) 34%, rgba(0, 0, 0, 0.44)),
-    0 0 0 1px rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
 }
 
 :root[data-theme="light"] .panel .player-art-wrap,
@@ -398,8 +624,8 @@
 
 .panel .player-title {
   color: var(--text-strong);
-  font-size: 20px;
-  line-height: 24px;
+  font-size: 18px;
+  line-height: 22px;
   font-weight: 760;
   letter-spacing: -0.03em;
 }
@@ -445,12 +671,12 @@
 }
 
 .panel .ctrl-main {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
-  box-shadow: 0 4px 14px color-mix(in oklab, var(--art-1, var(--music-color)) 28%, transparent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 .panel .player-options {
@@ -765,8 +991,8 @@
 /* Coucou 2-Column Split-Stage Mode when 1 session is active */
 .panel .sessions[data-count="1"] .session {
   display: grid;
-  grid-template-columns: 226px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 14px;
   align-items: stretch;
 }
 
@@ -812,19 +1038,15 @@
 
 .panel .ai-chat-body {
   padding: 4px;
-  border-radius: 16px;
-  background:
-    radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.20), transparent 72%),
-    radial-gradient(260px 120px at 14% 0%, rgba(56, 189, 248, 0.10), transparent 72%);
+  border-radius: 14px;
+  background: radial-gradient(360px 140px at 50% 108%, rgba(99, 102, 241, 0.14), transparent 72%);
 }
 
 :root[data-theme="light"] .panel .ai-chat-body {
-  background:
-    radial-gradient(380px 160px at 50% 106%, rgba(99, 102, 241, 0.09), transparent 72%),
-    radial-gradient(260px 120px at 14% 0%, rgba(14, 165, 233, 0.07), transparent 72%);
+  background: radial-gradient(360px 140px at 50% 108%, rgba(99, 102, 241, 0.06), transparent 72%);
 }
 
-/* Vibrant indigo-violet user bubbles + provider-accented AI cards */
+/* Coucou matte slate user bubbles + quiet provider-bordered AI cards */
 .panel .chat-log {
   gap: 9px;
   padding: 4px 4px 6px;
@@ -849,24 +1071,22 @@
 
 .panel .msg-user .msg-bubble {
   padding: 8px 14px;
-  border-radius: 18px 18px 6px 18px;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
-  border: 1px solid rgba(167, 139, 250, 0.42);
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
-  color: #ffffff;
+  border-radius: 16px 16px 6px 16px;
+  background: var(--user-bubble-bg);
+  border: 1px solid var(--user-bubble-stroke);
+  box-shadow: none;
+  color: var(--user-bubble-fg);
 }
 
 .panel .msg.is-assistant,
 .panel .msg-ai {
   padding: 10px 13px;
-  border-radius: 16px;
-  background:
-    radial-gradient(180px 90px at 0% 0%, color-mix(in oklab, var(--msg-color, var(--ai-color)) 12%, transparent), transparent 72%),
-    var(--surface-1);
-  border: 1px solid color-mix(in oklab, var(--msg-color, var(--ai-color)) 24%, var(--stroke));
-  border-left: 3px solid color-mix(in oklab, var(--msg-color, var(--ai-color)) 78%, transparent);
+  border-radius: 14px;
+  background: var(--code-well-bg);
+  border: 1px solid var(--stroke);
+  border-left: 2.5px solid color-mix(in oklab, var(--msg-color, var(--ai-color)) 72%, transparent);
   color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.04);
+  box-shadow: none;
 }
 
 .panel .msg-ai .msg-head {
@@ -1004,10 +1224,10 @@
   color: var(--text-strong);
 }
 
-/* ---------- 4. Focus (#view-focus) — Coucou Obsidian Stage & Colored-Outline Pills ---------- */
+/* ---------- 4. Focus (#view-focus) — Matte Coucou Focus & Colored-Outline Links ---------- */
 .panel .focus {
-  grid-template-columns: 350px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 332px minmax(0, 1fr);
+  gap: 10px;
   padding: 0;
 }
 
@@ -1015,24 +1235,18 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 15px 17px;
-  gap: 10px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--pomo-color, var(--accent)) 24%, var(--stroke));
-  background:
-    radial-gradient(290px 150px at 50% 116%, color-mix(in oklab, var(--pomo-color, var(--accent)) 24%, transparent), transparent 72%),
-    radial-gradient(210px 120px at 14% -8%, color-mix(in oklab, var(--accent-soft, #34d399) 14%, transparent), transparent 74%),
-    var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.06);
+  padding: 14px 16px;
+  gap: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
+  box-shadow: none;
   overflow-x: hidden;
 }
 
 :root[data-theme="light"] .panel .focus .pomodoro {
-  border-color: color-mix(in oklab, var(--pomo-color, var(--accent)) 22%, var(--stroke));
-  background:
-    radial-gradient(290px 150px at 50% 116%, color-mix(in oklab, var(--pomo-color, var(--accent)) 14%, transparent), transparent 72%),
-    radial-gradient(210px 120px at 14% -8%, color-mix(in oklab, var(--accent-soft, #059669) 9%, transparent), transparent 74%),
-    var(--surface-1);
+  border-color: var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .focus .focus-card-head h2 {
@@ -1064,14 +1278,14 @@
 }
 
 .panel .focus .pomo-core {
-  flex: 1 0 112px;
-  min-height: 112px;
-  gap: 14px;
+  flex: 1 0 104px;
+  min-height: 104px;
+  gap: 11px;
 }
 
 .panel .focus .ring-wrap {
-  width: 112px;
-  height: 112px;
+  width: 102px;
+  height: 102px;
   flex: none;
   border-radius: 50%;
   background: var(--code-well-bg);
@@ -1088,7 +1302,7 @@
 
 .panel .focus .ring-time {
   color: var(--text-strong);
-  font-size: 27px;
+  font-size: 25px;
   font-weight: 650;
   letter-spacing: -0.045em;
 }
@@ -1099,7 +1313,7 @@
 }
 
 .panel .focus .pomo-side {
-  gap: 8px 10px;
+  gap: 8px 6px;
 }
 
 .panel .focus .pomo-side .section-title {
@@ -1111,7 +1325,7 @@
 
 .panel .focus .stepper {
   padding: 2px 3px;
-  gap: 4px;
+  gap: 3px;
   border-radius: var(--r-pill);
   border: 1px solid var(--code-well-stroke);
   background: var(--code-well-bg);
@@ -1131,7 +1345,7 @@
 }
 
 .panel .focus .stepper-value {
-  min-width: 46px;
+  min-width: 40px;
   color: var(--text-strong);
 }
 
@@ -1270,23 +1484,17 @@
 }
 
 .panel .focus .links {
-  padding: 15px 17px;
-  gap: 11px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--links-color) 20%, var(--stroke));
-  background:
-    radial-gradient(280px 140px at 84% 116%, color-mix(in oklab, var(--links-color) 20%, transparent), transparent 72%),
-    radial-gradient(220px 120px at 14% -8%, color-mix(in oklab, var(--info) 11%, transparent), transparent 74%),
-    var(--surface-1);
-  box-shadow: inset 0 1px 0 rgba(var(--ink), 0.06);
+  padding: 14px 16px;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
+  box-shadow: none;
 }
 
 :root[data-theme="light"] .panel .focus .links {
-  border-color: color-mix(in oklab, var(--links-color) 18%, var(--stroke));
-  background:
-    radial-gradient(280px 140px at 84% 116%, color-mix(in oklab, var(--links-color) 11%, transparent), transparent 72%),
-    radial-gradient(220px 120px at 14% -8%, color-mix(in oklab, var(--info) 7%, transparent), transparent 74%),
-    var(--surface-1);
+  border-color: var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .focus .links-head h2 {
@@ -1505,48 +1713,32 @@
   height: 28px;
 }
 
-/* ---------- 5. Agenda (#view-agenda) — Coucou Command Board & Progress ---------- */
+/* ---------- 5. Agenda (#view-agenda) — Matte Coucou 3-Col Command Board ---------- */
 .panel .agenda-board {
   position: relative;
-  grid-template-columns: 176px minmax(0, 1fr) 246px;
-  gap: 12px;
+  grid-template-columns: 162px minmax(0, 1fr) 232px;
+  gap: 10px;
 }
 
 .panel .agenda-left {
   position: static;
-  padding: 13px 14px;
+  padding: 12px 13px;
   justify-content: flex-start;
-  gap: 12px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--info) 22%, var(--stroke));
-  background:
-    radial-gradient(200px 120px at 50% 116%, color-mix(in oklab, var(--info) 24%, transparent), transparent 72%),
-    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--violet) 12%, transparent), transparent 74%),
-    var(--surface-1);
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .agenda-left[data-all-done="true"] {
-  border-color: color-mix(in oklab, var(--accent) 26%, var(--stroke));
-  background:
-    radial-gradient(200px 110px at 50% 116%, color-mix(in oklab, var(--accent) 24%, transparent), transparent 72%),
-    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--info) 12%, transparent), transparent 74%),
-    var(--surface-1);
+  border-color: color-mix(in oklab, var(--accent) 32%, var(--stroke));
+  background: var(--code-well-bg);
 }
 
-:root[data-theme="light"] .panel .agenda-left {
-  border-color: color-mix(in oklab, var(--info) 18%, var(--stroke));
-  background:
-    radial-gradient(200px 110px at 50% 116%, color-mix(in oklab, var(--info) 13%, transparent), transparent 72%),
-    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--violet) 7%, transparent), transparent 74%),
-    var(--surface-1);
-}
-
+:root[data-theme="light"] .panel .agenda-left,
 :root[data-theme="light"] .panel .agenda-left[data-all-done="true"] {
-  border-color: color-mix(in oklab, var(--accent) 22%, var(--stroke));
-  background:
-    radial-gradient(200px 110px at 50% 116%, color-mix(in oklab, var(--accent) 15%, transparent), transparent 72%),
-    radial-gradient(180px 100px at 18% -10%, color-mix(in oklab, var(--info) 7%, transparent), transparent 74%),
-    var(--surface-1);
+  border-color: var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .agenda-todo-stat {
@@ -1649,11 +1841,11 @@
 }
 
 .panel .agenda-center {
-  padding: 11px 13px;
-  gap: 8px;
-  border-radius: 18px;
+  padding: 11px 12px;
+  gap: 7px;
+  border-radius: 14px;
   border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  background: var(--code-well-bg);
 }
 
 .panel .agenda-center-title {
@@ -1762,12 +1954,12 @@
 }
 
 .panel .agenda-right {
-  padding: 12px 13px;
-  gap: 7px;
+  padding: 11px 12px;
+  gap: 6px;
   justify-content: space-between;
-  border-radius: 18px;
+  border-radius: 14px;
   border: 1px solid var(--stroke);
-  background: var(--surface-1);
+  background: var(--code-well-bg);
 }
 
 .panel .agenda-cal-top {
@@ -2009,28 +2201,26 @@
 }
 
 .panel .clip-filter-bar button[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--aurora-a, var(--links-color)) 18%, var(--surface-2));
-  border: 1px solid color-mix(in oklab, var(--aurora-a, var(--links-color)) 44%, var(--stroke));
+  background: var(--surface-2);
+  border: 1px solid color-mix(in oklab, rgb(var(--ink)) 18%, var(--stroke));
   color: var(--text-strong);
   font-weight: 620;
 }
 
 .panel .clips {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 104px;
-  gap: 10px;
+  grid-auto-rows: 108px;
+  gap: 9px;
   padding: 2px;
 }
 
 .panel .clip {
   min-height: 0;
   height: 100%;
-  padding: 11px 14px;
-  border-radius: 15px;
+  padding: 10px 13px;
+  border-radius: 14px;
   border: 1px solid color-mix(in oklab, var(--clip-tint, var(--links-color)) 20%, var(--stroke));
-  background:
-    radial-gradient(170px 92px at 6% -6%, color-mix(in oklab, var(--clip-tint, var(--links-color)) 16%, transparent), transparent 72%),
-    var(--surface-1);
+  background: var(--code-well-bg);
   transition:
     background-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
     border-color calc(160ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
@@ -2042,20 +2232,18 @@
 .panel .clip[data-kind="url"] { --clip-tint: #38bdf8; }
 .panel .clip[data-kind="color"] { --clip-tint: #c084fc; }
 .panel .clip[data-pinned="true"] {
-  --clip-tint: #fbbf24;
-  border-color: color-mix(in oklab, #fbbf24 38%, var(--stroke));
+  --clip-tint: #f5a524;
+  border-color: color-mix(in oklab, #f5a524 34%, var(--stroke));
 }
 
 :root[data-theme="light"] .panel .clip {
-  background:
-    radial-gradient(170px 92px at 6% -6%, color-mix(in oklab, var(--clip-tint, var(--links-color)) 9%, transparent), transparent 72%),
-    var(--surface-1);
+  background: var(--code-well-bg);
 }
 
 .panel .clip:hover {
   background-color: var(--surface-1-hover);
-  border-color: color-mix(in oklab, var(--clip-tint, var(--ink)) 46%, var(--stroke));
-  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--clip-tint, rgb(var(--ink))) 44%, var(--stroke));
+  transform: translateY(-1px);
 }
 
 .panel .clip:hover .clip-top,
@@ -2077,20 +2265,16 @@
 }
 
 .panel .files-empty {
-  border: 1.5px dashed color-mix(in oklab, var(--accent) 44%, var(--stroke));
-  border-radius: 18px;
-  background:
-    radial-gradient(240px 120px at 50% 114%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 72%),
-    var(--surface-1);
+  border: 1.5px dashed color-mix(in oklab, rgb(var(--ink)) 20%, var(--stroke));
+  border-radius: 14px;
+  background: var(--code-well-bg);
 }
 
 .panel .file-tools {
-  padding: 11px 14px;
-  border-radius: 15px;
-  border: 1px solid color-mix(in oklab, var(--accent) 26%, var(--stroke));
-  background:
-    radial-gradient(220px 90px at 8% 50%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 72%),
-    var(--surface-1);
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .file-tools .workspace-primary {
@@ -2105,19 +2289,17 @@
 }
 
 .panel .files {
-  gap: 10px;
+  gap: 9px;
   padding: 4px 2px;
 }
 
 .panel .files .file {
-  flex: 0 0 148px;
-  width: 148px;
-  padding: 12px;
-  border-radius: 15px;
+  flex: 0 0 142px;
+  width: 142px;
+  padding: 11px;
+  border-radius: 14px;
   border: 1px solid var(--stroke);
-  background:
-    radial-gradient(120px 80px at 50% 0%, color-mix(in oklab, var(--info) 12%, transparent), transparent 72%),
-    var(--surface-1);
+  background: var(--code-well-bg);
   transition:
     background-color calc(160ms * var(--motion-scale, 1)) ease,
     border-color calc(160ms * var(--motion-scale, 1)) ease,
@@ -2125,15 +2307,13 @@
 }
 
 .panel .files .file:hover {
-  border-color: color-mix(in oklab, var(--info) 44%, var(--stroke));
-  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--info) 38%, var(--stroke));
+  transform: translateY(-1px);
 }
 
 .panel .files .file.is-selected {
-  border-color: color-mix(in oklab, var(--accent) 62%, var(--stroke));
-  background:
-    radial-gradient(120px 80px at 50% 0%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 72%),
-    var(--surface-1);
+  border-color: color-mix(in oklab, var(--accent) 54%, var(--stroke));
+  background: color-mix(in oklab, var(--accent) 7%, var(--code-well-bg));
 }
 
 /* ---------- 7. Note & Tasks (#view-note) — Warm Amber & Coral Studio ---------- */
@@ -2155,19 +2335,14 @@
 .panel .note-page .note {
   padding: 0;
   gap: 0;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--warning) 26%, var(--stroke));
-  background:
-    radial-gradient(260px 130px at 94% 110%, color-mix(in oklab, var(--warning) 14%, transparent), transparent 72%),
-    radial-gradient(200px 110px at 6% 10%, color-mix(in oklab, #fb7185 8%, transparent), transparent 72%),
-    var(--surface-1);
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
   overflow: hidden;
 }
 
 :root[data-theme="light"] .panel .note-page .note {
-  background:
-    radial-gradient(260px 130px at 94% 110%, color-mix(in oklab, var(--warning) 9%, transparent), transparent 72%),
-    var(--surface-1);
+  background: var(--code-well-bg);
 }
 
 .panel .note-page .note:focus-within {
@@ -2175,14 +2350,14 @@
 }
 
 .panel .note-toolbar {
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 5px 12px;
   background: var(--code-well-bar);
   border-bottom: 1px solid var(--workspace-stroke);
 }
 
 .panel .note-toolbar button:hover {
-  background: color-mix(in oklab, var(--warning) 16%, var(--surface-2));
+  background: var(--surface-2);
   color: var(--text-strong);
 }
 
@@ -2213,13 +2388,11 @@
 }
 
 .panel .tasks-container {
-  padding: 14px 16px;
+  padding: 13px 15px;
   gap: 10px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, var(--accent) 24%, var(--stroke));
-  background:
-    radial-gradient(260px 130px at 90% 110%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 72%),
-    var(--surface-1);
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .tasks-composer {
@@ -2256,58 +2429,54 @@
   background: color-mix(in oklab, var(--danger) 8%, var(--surface-2));
 }
 
-/* ---------- 8. Gaming (#view-gaming) — Cyber Crimson-Magenta & Neon Cyan ---------- */
+/* ---------- 8. Gaming (#view-gaming) — Coucou Matte Hero + Dynamic Active Telemetry ---------- */
 .panel .gaming-view {
-  gap: 10px;
+  gap: 8px;
 }
 
 .panel .gaming-hero {
   display: flex;
   flex-direction: column;
-  padding: 15px 18px 14px;
+  padding: 14px 16px 13px;
   gap: 4px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in oklab, #22d3ee 28%, var(--stroke));
-  background:
-    radial-gradient(280px 150px at 80% 108%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 72%),
-    radial-gradient(220px 120px at 14% 0%, rgba(34, 211, 238, 0.14), transparent 72%),
-    var(--surface-1);
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: var(--code-well-bg);
 }
 
 .panel .gaming[data-phase="active"] .gaming-hero {
   background:
-    radial-gradient(280px 150px at 80% 108%, rgba(244, 63, 94, 0.28), transparent 72%),
-    radial-gradient(220px 120px at 14% 0%, rgba(34, 211, 238, 0.14), transparent 72%),
-    var(--surface-1);
-  border-color: color-mix(in oklab, var(--danger) 46%, var(--stroke));
+    radial-gradient(240px 130px at 80% 108%, rgba(244, 63, 94, 0.22), transparent 72%),
+    var(--code-well-bg);
+  border-color: color-mix(in oklab, var(--danger) 42%, var(--stroke));
 }
 
 .panel .gaming-hero::before {
-  opacity: 0.42;
+  opacity: 0.28;
 }
 
 .panel .gaming-hero-grid {
-  opacity: 0.15;
+  opacity: 0.10;
 }
 
 .panel .gaming-hero h2 {
-  margin: 10px 0 8px;
-  font-size: 28px;
+  margin: 8px 0 6px;
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.05;
 }
 
 .panel .gaming-pet {
-  right: 4px;
-  bottom: 70px;
-  width: 164px;
-  height: 142px;
+  right: 6px;
+  bottom: 76px;
+  width: 136px;
+  height: 116px;
 }
 
 .panel .gaming-scene-label {
-  right: 24px;
-  bottom: 2px;
+  right: 16px;
+  bottom: 6px;
 }
 
 .panel .gaming-launch-row {
@@ -2359,12 +2528,10 @@
 .panel .gaming-metric,
 .panel .gaming-metric-card,
 .panel .gaming-insight {
-  padding: 9px 12px;
+  padding: 9px 11px;
   border-radius: 14px;
-  border: 1px solid color-mix(in oklab, var(--metric-tint, var(--ink)) 22%, var(--stroke));
-  background:
-    radial-gradient(130px 76px at 8% 0%, color-mix(in oklab, var(--metric-tint, var(--accent)) 14%, transparent), transparent 72%),
-    var(--surface-1);
+  border: 1px solid color-mix(in oklab, var(--metric-tint, rgb(var(--ink))) 20%, var(--stroke));
+  background: var(--code-well-bg);
 }
 
 .panel .gaming-metric:nth-child(1) { --metric-tint: #fb923c; }

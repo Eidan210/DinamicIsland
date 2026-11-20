@@ -15,7 +15,7 @@ function stripCssComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-test('UI redesign geometry contract: 780x360/480 panel inside 880x538 window', () => {
+test('Coucou Notch morphing dimensions remain strictly inside 780x480 / 880x538 envelope', () => {
   const windowJs = read('main/window.js');
   assert.match(windowJs, /\bconst\s+PANEL_WIDTH\s*=\s*780\b/);
   assert.match(windowJs, /\bconst\s+PANEL_HEIGHT\s*=\s*480\b/);
@@ -23,10 +23,12 @@ test('UI redesign geometry contract: 780x360/480 panel inside 880x538 window', (
   assert.match(windowJs, /\bconst\s+SHADOW_MARGIN\s*=\s*50\b/);
 
   const shellCss = stripCssComments(read('renderer/redesign-shell.css'));
-  assert.match(shellCss, /--panel-width:\s*780px/);
-  assert.match(shellCss, /--panel-height:\s*360px/);
-  assert.match(shellCss, /--panel-chat-height:\s*480px/);
-  assert.match(shellCss, /--panel-focus-height:\s*480px/);
+  assert.match(shellCss, /--coucou-home-width:\s*660px/);
+  assert.match(shellCss, /--coucou-home-height:\s*248px/);
+  assert.match(shellCss, /--coucou-music-width:\s*660px/);
+  assert.match(shellCss, /--coucou-music-height:\s*268px/);
+  assert.match(shellCss, /--coucou-deep-width:\s*740px/);
+  assert.match(shellCss, /--coucou-deep-height:\s*432px/);
 });
 
 test('UI redesign stylesheets load last in index.html and respect zero-blur / finite-motion budget', () => {
@@ -56,7 +58,7 @@ test('UI redesign light-theme tokens, Smart OCR light parity, and non-overflowin
 
   assert.match(shellCss, /:root\[data-theme="light"\][\s\S]*?--ink:\s*0,\s*0,\s*0/);
   assert.match(shellCss, /:root\[data-theme="light"\]\s+\.bubbles[\s\S]*?--ink:\s*255,\s*255,\s*255/);
-  assert.match(sectionsCss, /\.panel\s+\.home\[data-editing="true"\]\s+\.widgets[\s\S]*?padding:\s*8px/);
+  assert.match(sectionsCss, /\.panel\s+\.home\[data-editing="true"\]\s+\.widgets[\s\S]*?padding:\s*6px/);
   assert.match(sectionsCss, /\.panel\s+\.home\s+\.widget-remove[\s\S]*?top:\s*-7px[\s\S]*?left:\s*-7px/);
   assert.match(sectionsCss, /\.panel\s+\.home\s+\.widget-resize[\s\S]*?right:\s*-7px[\s\S]*?bottom:\s*-7px/);
   assert.match(quickCss, /#island\[data-shape="ai-input"\][\s\S]*?width:\s*644px/);
@@ -67,13 +69,13 @@ test('UI redesign light-theme tokens, Smart OCR light parity, and non-overflowin
   assert.match(quickCss, /:root\[data-theme="light"\]\s+#ai-ocr-pane[\s\S]*?background-color:\s*transparent\s*!important/);
 });
 
-test('Coucou-inspired obsidian tokens, Split-Stage sessions & fenced chat code blocks', () => {
+test('Coucou-inspired matte tokens, Split-Stage sessions & fenced chat code blocks', () => {
   const shellCss = stripCssComments(read('renderer/redesign-shell.css'));
   const sectionsCss = stripCssComments(read('renderer/redesign-sections.css'));
 
-  assert.match(shellCss, /--glass:\s*#070709;/);
-  assert.match(shellCss, /--surface-1:\s*#131418;/);
-  assert.match(shellCss, /--code-well-bg:\s*#090a0d;/);
+  assert.match(shellCss, /--glass:\s*#000000;/);
+  assert.match(shellCss, /--surface-1:\s*#141518;/);
+  assert.match(shellCss, /--code-well-bg:\s*#0e0f11;/);
   assert.match(sectionsCss, /\.panel\s+\.session-stage\s*\{/);
   assert.match(sectionsCss, /\.panel\s+\.sessions\[data-count="1"\]\s+\.session\s*\{/);
   assert.match(sectionsCss, /\.panel\s+\.msg-code-block\s*\{/);
@@ -165,13 +167,16 @@ test('Coucou spring curves, adapted Clawd/Kitten emotes, and upgraded Focus & Ag
   assert.match(sectionsCss, /\.panel\s+\.agenda-progress-track\s*\{/);
 });
 
-test('Aurora Obsidian redesign, Plus Jakarta Sans display typography, and waving launch greeting', () => {
+test('Coucou Notch redesign, top bezel + overflow popover, Hero Home, and waving drop-down greeting', () => {
   const shellCss = stripCssComments(read('renderer/redesign-shell.css'));
   const sectionsCss = stripCssComments(read('renderer/redesign-sections.css'));
   const quickCss = stripCssComments(read('renderer/redesign-quick.css'));
   const html = read('renderer/index.html');
   const clawdJs = read('renderer/modules/clawd.js');
   const islandJs = read('renderer/modules/island.js');
+  const tabsJs = read('renderer/modules/tabs.js');
+  const homeJs = read('renderer/modules/home.js');
+  const coucouHomeJs = read('renderer/modules/coucou-home.js');
   const mainJs = read('renderer/modules/main.js');
   const studioJs = read('renderer/modules/studio.js');
 
@@ -179,17 +184,22 @@ test('Aurora Obsidian redesign, Plus Jakarta Sans display typography, and waving
   assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/PlusJakartaSans-LICENSE.txt')));
   assert.match(html, /PlusJakartaSansVariable\.ttf/);
   assert.match(html, /id="island-greeting"/);
-  assert.match(html, /class="island-greeting-sparkles"/);
+  assert.match(html, /class="coucou-greeting-card"/);
+  assert.match(html, /id="coucou-mini-dots"/);
+  assert.match(html, /id="coucou-more-btn"[^>]*popovertarget="coucou-more-menu"/);
+  assert.match(html, /id="coucou-more-menu"\s+popover="auto"/);
+  assert.match(html, /id="coucou-home"/);
+  assert.match(html, /id="home-clawd-stage"/);
 
   assert.match(shellCss, /@font-face\s*\{[^}]*font-family:\s*'Plus Jakarta Sans'/);
   assert.match(shellCss, /--font-display:\s*'Plus Jakarta Sans'/);
-  assert.match(shellCss, /--aurora-a:/);
-  assert.match(shellCss, /--aurora-b:/);
+  assert.match(shellCss, /:root:not\(\[data-island-style="floating"\]\)\s+\.stage::before/);
+  assert.match(shellCss, /@supports\s*\(position-area:\s*block-end\)/);
   assert.match(shellCss, /@starting-style\s*\{/);
   assert.match(shellCss, /transition-behavior:\s*allow-discrete;/);
   assert.match(shellCss, /color-mix\(in oklab,/);
   assert.match(shellCss, /@media\s*\(forced-colors:\s*active\)/);
-  assert.match(shellCss, /\.island\[data-shape="pill"\]\[data-greeting="true"\]/);
+  assert.match(shellCss, /#island\[data-shape="pill"\]\[data-greeting="true"\][\s\S]*?width:\s*460px;[\s\S]*?height:\s*162px/);
 
   for (const css of [shellCss, sectionsCss, quickCss]) {
     assert.doesNotMatch(css, /\bfilter:\s*blur\(/i);
@@ -197,18 +207,22 @@ test('Aurora Obsidian redesign, Plus Jakarta Sans display typography, and waving
     assert.doesNotMatch(css, /\binfinite\b/i);
   }
 
-  assert.match(sectionsCss, /\.panel\s+\.widget-clock\s*\{/);
+  assert.match(sectionsCss, /\.coucou-hero-card\b/);
+  assert.match(sectionsCss, /\.coucou-pills-card\b/);
   assert.match(sectionsCss, /\.panel\s+\.clip\[data-kind="code"\]/);
   assert.match(sectionsCss, /color-mix\(in oklab,/);
 
   assert.match(clawdJs, /export function greetClawd\b/);
-  assert.match(clawdJs, /clearGreetTimers\(/);
+  assert.match(clawdJs, /export function syncClawdMount\b/);
   assert.match(islandJs, /export function startLaunchGreeting\b/);
-  assert.match(islandJs, /export function onLaunchGreeting\b/);
-  assert.match(islandJs, /\bgreetingUntil\b/);
+  assert.match(islandJs, /greetingUntil\b/);
   assert.match(islandJs, /if\s*\(now\s*<\s*greetingUntil\)\s*return\s*'pill';/);
   assert.doesNotMatch(islandJs, /from ['"]\.\/clawd\.js['"]/);
+  assert.match(tabsJs, /export function syncCoucouOverflow\b/);
+  assert.match(tabsJs, /island\.dataset\.viewTab\s*=\s*tab/);
+  assert.match(homeJs, /syncClawdMount\(\)/);
+  assert.match(coucouHomeJs, /export function initCoucouHome\b/);
+  assert.match(mainJs, /initCoucouHome\(\)/);
   assert.match(mainJs, /__notchGreeting\b/);
-  assert.match(mainJs, /startLaunchGreeting\(/);
   assert.match(studioJs, /cssEasing\('--ease-coucou'\)/);
 });

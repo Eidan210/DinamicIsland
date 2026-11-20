@@ -66,26 +66,25 @@
   white-space: nowrap;
 }
 
-/* ---------- 2. Quick Surfaces Light & Dark Aurora Shell Polish ---------- */
+/* ---------- 2. Quick Surfaces Matte Coucou Shell Polish ---------- */
 #island[data-shape="ai-input"] {
   width: 644px;
-  border-radius: 26px;
-  background-color: var(--glass);
-  background-image:
-    radial-gradient(280px 150px at 50% 114%, rgba(99, 102, 241, 0.22), transparent 72%),
-    radial-gradient(200px 100px at 10% 0%, rgba(56, 189, 248, 0.12), transparent 72%);
-  box-shadow:
-    0 14px 28px var(--panel-shadow),
-    inset 0 1px 0 rgba(167, 139, 250, 0.24),
-    inset 0 0 0 1px rgba(167, 139, 250, 0.16);
+  border-radius: 0 0 22px 22px;
+  background-color: var(--coucou-shell);
+  background-image: radial-gradient(280px 140px at 50% 114%, rgba(99, 102, 241, 0.14), transparent 72%);
+  box-shadow: 0 14px 28px var(--panel-shadow);
+}
+
+:root[data-island-style="floating"] #island[data-shape="ai-input"] {
+  border-radius: 22px;
 }
 
 #island[data-shape="ai-input"][data-ai-expanded="true"] {
-  height: 424px;
+  height: 416px;
 }
 
 #island[data-shape="ai-input"] .ai-input-view {
-  padding: 16px 20px;
+  padding: 14px 18px;
   gap: 12px;
 }
 
@@ -99,35 +98,30 @@
 #island[data-shape="voice"] {
   width: 544px;
   height: 74px;
+  border-radius: 0 0 24px 24px;
+  background-color: var(--coucou-shell);
+  background-image: none;
+  box-shadow: 0 12px 24px var(--panel-shadow);
+}
+
+:root[data-island-style="floating"] #island[data-shape="voice"] {
   border-radius: 37px;
-  background-color: var(--glass);
-  background-image: radial-gradient(220px 100px at 20% 50%, color-mix(in oklab, var(--voice-tone, var(--accent)) 18%, transparent), transparent 72%);
-  box-shadow:
-    0 12px 24px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 0 0 1px color-mix(in oklab, var(--voice-tone, var(--accent)) 24%, var(--stroke));
 }
 
 #island[data-shape="voice"][data-voice-state="done"],
 #island[data-shape="voice"]:has(.voice-banner[data-state="done"]) {
   width: 580px;
   height: var(--voice-card-h, 190px);
-  border-radius: 26px;
-  background-image:
-    radial-gradient(280px 140px at 50% 114%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 72%),
-    radial-gradient(200px 90px at 10% 0%, rgba(56, 189, 248, 0.10), transparent 72%);
+  border-radius: 0 0 22px 22px;
+  background-image: radial-gradient(260px 130px at 50% 114%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 72%);
 }
 
 #island[data-shape="ai-input"][data-ai-mode="translate"] {
-  background-image:
-    radial-gradient(280px 150px at 50% 114%, rgba(56, 189, 248, 0.22), transparent 72%),
-    radial-gradient(200px 100px at 90% 0%, rgba(167, 139, 250, 0.14), transparent 72%);
+  background-image: radial-gradient(260px 130px at 50% 114%, rgba(56, 189, 248, 0.14), transparent 72%);
 }
 
 #island[data-shape="ai-input"][data-ai-mode="ocr"] {
-  background-image:
-    radial-gradient(280px 150px at 50% 114%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 72%),
-    radial-gradient(200px 100px at 90% 0%, rgba(56, 189, 248, 0.14), transparent 72%);
+  background-image: radial-gradient(260px 130px at 50% 114%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 72%);
 }
 
 :root[data-theme="light"] #island[data-shape="ai-input"],

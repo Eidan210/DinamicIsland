@@ -81,6 +81,7 @@ import { initClipPage } from './clip-page.js';
 import { initClipboard, loadClipboard } from './clipboard.js';
 import { initTray, loadTray } from './tray.js';
 import { initHome, loadHome, startHome } from './home.js';
+import { initCoucouHome } from './coucou-home.js';
 import { initLight, applyLightSettings, syncBottomLightState, playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName } from './light.js';
 import { initVoice } from './voice.js';
 import { initComputer } from './computer.js';
@@ -165,6 +166,7 @@ async function init() {
   initTray();
   initFx(); // después de Clawd: le pide gestos
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo
+  initCoucouHome();
 
   // Al guardar config/settings.json, se aplica al momento.
   window.notch.onSettingsChange((newSettings) => {
