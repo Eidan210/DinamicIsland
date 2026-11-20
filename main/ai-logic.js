@@ -76,7 +76,7 @@ function describeTool(toolName, input = {}, cwd = '') {
     return { verb, target: clip(command, 80, { oneLine: true }), detail: clip(command, 2000) };
   }
   if (EDIT_TOOLS.has(name) || name === 'Read' || name === 'NotebookRead') {
-    const file = relativePath(input.file_path || input.notebook_path || '', cwd);
+    const file = relativePath(input.file_path || input.notebook_path || input.path || '', cwd);
     const verb = name === 'Write' ? 'Creando' : EDIT_TOOLS.has(name) ? 'Editando' : 'Leyendo';
     return { verb, target: clip(file.split('/').at(-1), 60), detail: clip(file, 500) };
   }
@@ -130,7 +130,7 @@ function diffPair(oldText, newText) {
 function extractDiff(toolName, input = {}, cwd = '') {
   const name = String(toolName || '');
   if (!EDIT_TOOLS.has(name)) return null;
-  const relPath = relativePath(input.file_path || input.notebook_path || '', cwd);
+  const relPath = relativePath(input.file_path || input.notebook_path || input.path || '', cwd);
   if (!relPath) return null;
   const file = relPath.split('/').at(-1) || relPath;
   const rawExt = file.includes('.') ? file.split('.').at(-1) : 'TXT';
@@ -138,23 +138,27 @@ function extractDiff(toolName, input = {}, cwd = '') {
 
   const pairs = [];
   if (name === 'Write') {
-    const content = input.content ?? input.Content ?? input.CodeContent ?? '';
+    const content = input.content ?? input.Content ?? input.CodeContent ?? input.Text ?? input.text ?? '';
     if (content) pairs.push(['', content]);
   } else if (name === 'MultiEdit') {
     const list = Array.isArray(input.edits)
       ? input.edits
       : Array.isArray(input.ReplacementChunks)
         ? input.ReplacementChunks
-        : [];
+        : Array.isArray(input.chunks)
+          ? input.chunks
+          : Array.isArray(input.Edits)
+            ? input.Edits
+            : [];
     for (const chunk of list) {
       if (!chunk || typeof chunk !== 'object') continue;
-      const o = chunk.old_string ?? chunk.TargetContent ?? chunk.Target ?? '';
-      const n = chunk.new_string ?? chunk.ReplacementContent ?? chunk.Replacement ?? '';
+      const o = chunk.old_string ?? chunk.TargetContent ?? chunk.Target ?? chunk.oldString ?? chunk.OldString ?? '';
+      const n = chunk.new_string ?? chunk.ReplacementContent ?? chunk.Replacement ?? chunk.newString ?? chunk.NewString ?? '';
       if (o || n) pairs.push([o, n]);
     }
   } else {
-    const o = input.old_string ?? input.Target ?? input.TargetContent ?? '';
-    const n = input.new_string ?? input.Replacement ?? input.ReplacementContent ?? '';
+    const o = input.old_string ?? input.Target ?? input.TargetContent ?? input.oldString ?? input.OldString ?? '';
+    const n = input.new_string ?? input.Replacement ?? input.ReplacementContent ?? input.newString ?? input.NewString ?? '';
     if (o || n) pairs.push([o, n]);
   }
 
@@ -319,16 +323,26 @@ function applyEvent(session, payload, now = Date.now()) {
       return {};
     }
 
-    case 'PermissionRequest':
+    case 'PermissionRequest': {
       if (session.status !== 'working' && session.status !== 'waiting') startTurn(session, '', now);
       session.status = 'waiting';
       session.tool = { name: toolName, ...describeTool(toolName, input, session.cwd) };
+      if (EDIT_TOOLS.has(toolName)) {
+        const diff = extractDiff(toolName, input, session.cwd);
+        if (diff) session.diff = diff;
+      }
+      const step = stepOf(toolName, input);
+      if (step) {
+        session.step = step;
+        session.steps[step] = true;
+      }
       return { hold: 'permission' };
+    }
 
     case 'PostToolUse': {
       if (session.status === 'waiting') session.status = 'working';
       if (EDIT_TOOLS.has(toolName)) {
-        addFile(session, input.file_path || input.notebook_path, session.cwd);
+        addFile(session, input.file_path || input.notebook_path || input.path, session.cwd);
         const diff = extractDiff(toolName, input, session.cwd);
         if (diff) session.diff = diff;
       }
@@ -468,11 +482,13 @@ function describeDecision(kind, payload, session) {
   if (kind === 'permission') {
     const info = describeTool(toolName, input, session.cwd);
     const label = alwaysLabel(payload.permission_suggestions);
+    const diff = EDIT_TOOLS.has(toolName) ? extractDiff(toolName, input, session.cwd) : null;
     return {
       ...base,
       verb: info.verb,
       detail: info.detail || toolName,
       description: clip(input.description || '', 160, { oneLine: true }),
+      diff,
       canAlways: Boolean(label),
       alwaysLabel: label,
     };

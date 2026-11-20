@@ -199,6 +199,7 @@ const AGY_TOOLS = {
   write_file: 'Write',
   replace_file_content: 'Edit',
   multi_replace_file_content: 'MultiEdit',
+  multi_edit_file: 'MultiEdit',
   replace: 'Edit',
   edit_file: 'Edit',
   view_file: 'Read',
@@ -268,16 +269,25 @@ async function handleAgyEvent(eventName, payload, signal) {
 
   const rawTool = toolCall ? String(toolCall.name || '') : String(payload.tool_name || '');
   const args = (toolCall && typeof toolCall.args === 'object' && toolCall.args ? toolCall.args : payload.tool_input) || {};
-  const toolName = AGY_TOOLS[rawTool] || rawTool;
+  const normalizedRawTool = rawTool.replace(/^default_api:/, '');
+  const toolName = AGY_TOOLS[normalizedRawTool] || normalizedRawTool;
   const input = {
     command: firstString(args, ['CommandLine', 'command', 'commandLine', 'cmd']),
     description: firstString(args, ['toolSummary', 'description', 'Description', 'Role']),
     prompt: firstString(args, ['Prompt', 'prompt']),
-    file_path: firstString(args, ['Path', 'TargetFile', 'AbsolutePath', 'file_path', 'path', 'filePath']),
-    old_string: firstString(args, ['old_string', 'Target', 'TargetContent']),
-    new_string: firstString(args, ['new_string', 'Replacement', 'ReplacementContent']),
-    content: firstString(args, ['content', 'Content', 'CodeContent']),
-    edits: Array.isArray(args.edits) ? args.edits : Array.isArray(args.ReplacementChunks) ? args.ReplacementChunks : undefined,
+    file_path: firstString(args, ['Path', 'TargetFile', 'AbsolutePath', 'file_path', 'path', 'filePath', 'NotebookPath', 'notebook_path']),
+    old_string: firstString(args, ['old_string', 'Target', 'TargetContent', 'oldString', 'OldString']),
+    new_string: firstString(args, ['new_string', 'Replacement', 'ReplacementContent', 'newString', 'NewString']),
+    content: firstString(args, ['content', 'Content', 'CodeContent', 'Text', 'text']),
+    edits: Array.isArray(args.edits)
+      ? args.edits
+      : Array.isArray(args.ReplacementChunks)
+        ? args.ReplacementChunks
+        : Array.isArray(args.chunks)
+          ? args.chunks
+          : Array.isArray(args.Edits)
+            ? args.Edits
+            : undefined,
     pattern: firstString(args, ['Query', 'Pattern', 'SearchPattern', 'DirectoryPath', 'pattern', 'query']),
     url: firstString(args, ['Url', 'url']),
     query: firstString(args, ['query', 'Query']),
@@ -322,6 +332,7 @@ async function handleAgyEvent(eventName, payload, signal) {
   if (eventName === 'PreToolUse') {
     logic.applyEvent(entry.data, { ...translated, hook_event_name: 'PreToolUse' });
     ensureTaskHint(entry.data, prompt);
+    if (prompt && !entry.lastPrompt) entry.lastPrompt = prompt;
     if (!logic.needsAgyPermission(toolName)) {
       armQuietTimer(entry, id);
       broadcast();
@@ -356,6 +367,7 @@ async function handleAgyEvent(eventName, payload, signal) {
   // PostToolUse (o cualquier otro evento con herramienta)
   logic.applyEvent(entry.data, { ...translated, hook_event_name: 'PreToolUse' });
   ensureTaskHint(entry.data, prompt);
+  if (prompt && !entry.lastPrompt) entry.lastPrompt = prompt;
   const hasError = typeof payload.error === 'string' && Boolean(payload.error.trim());
   logic.applyEvent(entry.data, {
     ...translated,

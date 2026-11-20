@@ -308,6 +308,14 @@ function renderPage({ animateMode = false } = {}) {
         ? `Puerto ${server.port} ocupado`
         : 'Apagado'
   );
+  const endpoint = server.port ? `127.0.0.1:${server.port}` : '127.0.0.1';
+  serverEl.title = server.listening
+    ? lastEventAt
+      ? `Conectado en http://${endpoint}`
+      : `Escuchando en http://${endpoint} · Esperando eventos`
+    : server.error === 'busy'
+      ? `Puerto ${server.port} ocupado en ${endpoint}`
+      : 'Servidor local de IA apagado';
 
   setupEl.hidden = sessions.length > 0;
   sessionsEl.hidden = sessions.length === 0;
@@ -648,12 +656,47 @@ function updateDecisionCount(count) {
   setText(decisionCount, `1 de ${count}`);
 }
 
+function renderDecisionDiff(diff, fallbackDetail) {
+  const wrap = document.createElement('div');
+  wrap.className = 'decision-diff';
+  const bar = document.createElement('div');
+  bar.className = 'decision-diff-bar';
+  const ext = span('decision-diff-ext', diff.ext || 'CODE');
+  const file = span('decision-diff-file', diff.path || diff.file || fallbackDetail || 'Archivo');
+  file.title = diff.path || diff.file || '';
+  const stats = document.createElement('span');
+  stats.className = 'decision-diff-stats';
+  if (Number(diff.added) > 0) stats.append(span('is-add', `+${diff.added}`));
+  if (Number(diff.removed) > 0) stats.append(span('is-del', `-${diff.removed}`));
+  bar.append(ext, file, stats);
+
+  const linesEl = document.createElement('div');
+  linesEl.className = 'decision-diff-lines';
+  for (const line of diff.lines.slice(0, 5)) {
+    const kind = line?.kind === 'add' || line?.kind === 'del' ? line.kind : 'ctx';
+    const row = document.createElement('div');
+    row.className = `session-diff-line is-${kind}`;
+    row.append(
+      span('session-diff-sign', kind === 'add' ? '+' : kind === 'del' ? '−' : ' '),
+      span('session-diff-text', String(line?.text ?? ''))
+    );
+    linesEl.append(row);
+  }
+  wrap.append(bar, linesEl);
+  return wrap;
+}
+
 function renderPermission(decision) {
-  const command = document.createElement('pre');
-  command.className = 'decision-command';
-  command.dataset.shell = String(decision.tool === 'Bash' || decision.tool === 'PowerShell');
-  command.textContent = decision.detail || decision.tool;
-  const parts = [command];
+  const parts = [];
+  if (Array.isArray(decision.diff?.lines) && decision.diff.lines.length > 0) {
+    parts.push(renderDecisionDiff(decision.diff, decision.detail));
+  } else {
+    const command = document.createElement('pre');
+    command.className = 'decision-command';
+    command.dataset.shell = String(decision.tool === 'Bash' || decision.tool === 'PowerShell');
+    command.textContent = decision.detail || decision.tool;
+    parts.push(command);
+  }
   if (decision.description) parts.push(span('decision-note', decision.description));
   decisionBody.replaceChildren(...parts);
 

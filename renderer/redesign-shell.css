@@ -204,7 +204,14 @@
   --ctrl-main-bg: #f5f6f8;
   --ctrl-main-fg: #0b0c0e;
   --code-well-bg: #0e0f11;
+  --code-well-bar: #121419;
   --code-well-stroke: rgba(255, 255, 255, 0.07);
+  --diff-add-bg: rgba(34, 197, 94, 0.14);
+  --diff-add-fg: #86efac;
+  --diff-del-bg: rgba(244, 80, 94, 0.14);
+  --diff-del-fg: #fca5a5;
+  --kbd-bg: rgba(11, 12, 14, 0.14);
+  --kbd-fg: #0b0c0e;
 }
 
 :root[data-theme="light"] .stage:has(.island[data-shape="expanded"]) {
@@ -489,6 +496,24 @@
 
 :root[data-island-style="floating"] #island[data-shape="activity"] {
   border-radius: 20px;
+}
+
+/* Decision Notch */
+#island[data-shape="decision"] {
+  width: 560px;
+  height: 244px;
+  border-radius: 0 0 22px 22px;
+  background-color: #000000;
+  background-image: none;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.62);
+}
+
+:root[data-island-style="floating"] #island[data-shape="decision"] {
+  border-radius: 22px;
+}
+
+#island[data-shape="decision"] :is(.island-clock, .coucou-mini-dots) {
+  display: none !important;
 }
 
 /* Dynamic Morphing Expanded Coucou Notch */
@@ -1462,18 +1487,23 @@
 .decision[data-kind="question"] { --decision-wash: var(--info); }
 .decision[data-kind="plan"] { --decision-wash: var(--ai-color); }
 
+#island[data-shape="expanded"][data-decision="true"] {
+  min-height: 296px;
+}
+
 .island[data-shape="decision"] .decision {
   background-color: #000000;
   background-image: radial-gradient(280px 140px at 50% 118%, color-mix(in oklab, var(--decision-wash, var(--warning)) 16%, transparent), transparent 72%);
   color: var(--text-strong);
+  border-radius: inherit;
 }
 
 .island[data-shape="expanded"][data-decision="true"] .decision {
   color-scheme: inherit;
-  inset: 44px auto auto 50%;
+  inset: 42px auto auto 50%;
   width: 580px;
-  height: min(244px, calc(100% - 72px));
-  max-height: calc(100% - 72px);
+  height: min(244px, calc(100% - 54px));
+  max-height: calc(100% - 54px);
   margin-left: -290px;
   padding: 16px 18px;
   gap: 10px;
@@ -1485,8 +1515,8 @@
   box-shadow: 0 18px 36px var(--panel-shadow);
 }
 
-.island[data-shape="expanded"][data-decision="true"] .decision-project { color: var(--text-dim); }
-.island[data-shape="expanded"][data-decision="true"] .decision-count { background: var(--surface-2); color: var(--text); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-project { color: var(--text-dim); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-count { background: var(--surface-2); color: var(--text); }
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-command,
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-plan {
   background: var(--code-well-bg);
@@ -1494,22 +1524,121 @@
   border-radius: var(--r-nested);
   color: var(--text-strong);
 }
-.island[data-shape="expanded"][data-decision="true"] .decision-plan .plan-item { color: var(--text); }
-.island[data-shape="expanded"][data-decision="true"] .decision-note { color: var(--text-dim); }
-.island[data-shape="expanded"][data-decision="true"] .choice { background: var(--surface-2); color: var(--text); }
-.island[data-shape="expanded"][data-decision="true"] .choice:hover { background: var(--surface-3); color: var(--text-strong); }
-.island[data-shape="expanded"][data-decision="true"] .choice:is([aria-checked="true"], [aria-pressed="true"]) {
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-nested);
+  border: 1px solid var(--code-well-stroke);
+  background: var(--code-well-bg);
+  overflow: hidden;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 0 10px;
+  background: var(--code-well-bar);
+  border-bottom: 1px solid var(--code-well-stroke);
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-ext {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--decision-color) 16%, transparent);
+  color: var(--decision-color);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-stats .is-add { color: var(--diff-add-fg); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-stats .is-del { color: var(--diff-del-fg); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: var(--font-mono);
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 10px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-line.is-add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-line.is-del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-line.is-ctx {
+  color: var(--text-dim);
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-sign {
+  flex: none;
+  width: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-diff-lines .session-diff-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-plan .plan-item { color: var(--text); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-note { color: var(--text-dim); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .choice { background: var(--surface-2); color: var(--text); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .choice:hover { background: var(--surface-3); color: var(--text-strong); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .choice:is([aria-checked="true"], [aria-pressed="true"]) {
   background: var(--ctrl-main-bg);
   color: var(--ctrl-main-fg);
 }
-.island[data-shape="expanded"][data-decision="true"] .choice.is-other {
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .choice.is-other {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--stroke);
   color: var(--text-dim);
 }
-.island[data-shape="expanded"][data-decision="true"] .choice-input { background: var(--code-well-bg); color: var(--text-strong); }
-.island[data-shape="expanded"][data-decision="true"] .decision-terminal { color: var(--text-dim); }
-.island[data-shape="expanded"][data-decision="true"] .decision-terminal:hover:not(:disabled) { background: var(--surface-2); color: var(--text-strong); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .choice-input { background: var(--code-well-bg); color: var(--text-strong); }
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-terminal {
+  flex: none;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+.island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-terminal:hover:not(:disabled) { background: var(--surface-2); color: var(--text-strong); }
 
 .island:is([data-shape="decision"], [data-shape="expanded"][data-decision="true"]) .decision-btn {
   display: inline-flex;

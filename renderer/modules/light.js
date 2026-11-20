@@ -314,6 +314,7 @@ export function playLight(effect, options = {}) {
       currentLight.spill = options.spill !== false;
       currentLight.color = color;
       lightEl.style.setProperty('--light-color', color);
+      $('stage')?.style?.setProperty('--light-color', color);
       lightEl.style.setProperty('--light-progress', `${progress}%`);
       syncAura(name, color, spillAllowed);
       return currentLight.id;
@@ -344,6 +345,7 @@ export function playLight(effect, options = {}) {
 
   // Aplicar variables y estados CSS
   lightEl.style.setProperty('--light-color', color);
+  $('stage')?.style?.setProperty('--light-color', color);
   lightEl.style.setProperty('--light-progress', `${progress}%`);
   lightEl.dataset.effect = effect;
   lightEl.dataset.direction = direction;
@@ -403,6 +405,7 @@ export function stopLight(id) {
     lightEl.dataset.active = 'false';
     lightEl.dataset.effect = '';
   }
+  $('stage')?.style?.removeProperty('--light-color');
   if (spillEl) {
     spillEl.dataset.active = 'false';
   }

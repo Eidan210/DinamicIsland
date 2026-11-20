@@ -35,10 +35,11 @@ const MAX_BODY = 1024 * 1024; // 1 MB
 const TOKEN_FILE = 'ai-token.txt';
 const AGY_SCRIPT_FILE = 'agy-hook.cmd';
 const AGY_PERMISSION_MATCHER =
-  'run_command|write_file|write_to_file|edit_file|replace_file_content|multi_replace_file_content|replace';
+  'run_command|write_file|write_to_file|edit_file|multi_edit_file|replace_file_content|multi_replace_file_content|replace';
 
 let server = null;
 let token = null;
+let activePort = 0;
 
 /** El token (lo crea la primera vez). */
 function getToken() {
@@ -68,9 +69,9 @@ function getToken() {
  * como \" (que cmd.exe no desescapa). Usando este .cmd evitamos comillas en hooks.json
  * y, si Notch está cerrado, devolvemos una respuesta válida para no bloquear agy.
  */
-function ensureAgyHookScript() {
+function ensureAgyHookScript(portOverride) {
   const filePath = path.join(app.getPath('userData'), AGY_SCRIPT_FILE);
-  const port = state.settings.aiPort;
+  const port = portOverride || activePort || state.settings.aiPort;
   const secret = getToken();
   const lines = [
     '@echo off',
@@ -143,7 +144,7 @@ function readBody(req) {
 }
 
 async function handleRequest(req, res) {
-  const port = state.settings.aiPort;
+  const port = activePort || state.settings.aiPort;
   if (!isLocalHost(String(req.headers.host || ''), port) || req.headers.origin) return reply(res, 403);
   if (!isAuthorized(req.headers.authorization)) return reply(res, 401);
 
@@ -192,20 +193,33 @@ async function handleRequest(req, res) {
 }
 
 /** Arranca el servidor (si "ai" está activado en settings.json). */
-function startAiServer() {
+function startAiServer(overridePort) {
   if (server || !state.settings.ai) return;
-  const port = state.settings.aiPort;
+  const port = Number.isInteger(overridePort) ? overridePort : state.settings.aiPort;
+  const isStudioPreview = app?.commandLine?.hasSwitch?.('studio-preview') === true;
   getToken();
-  ensureAgyHookScript();
-  server = http.createServer((req, res) => {
+  const currentServer = http.createServer((req, res) => {
     handleRequest(req, res).catch(() => reply(res, 500));
   });
+  server = currentServer;
   // El cuerpo debe llegar enseguida; la RESPUESTA sí puede tardar (decisiones).
-  server.requestTimeout = 15 * 1000;
-  server.headersTimeout = 10 * 1000;
+  currentServer.requestTimeout = 15 * 1000;
+  currentServer.headersTimeout = 10 * 1000;
 
-  server.on('error', (error) => {
+  currentServer.on('error', (error) => {
     const busy = error.code === 'EADDRINUSE';
+    if (server === currentServer) {
+      server = null;
+      activePort = 0;
+    }
+    try {
+      currentServer.close();
+    } catch {}
+    if (busy && isStudioPreview && port === 47823 && overridePort === undefined) {
+      console.log('[ia] El puerto 47823 está ocupado por la app principal; Preview usa el 47824.');
+      startAiServer(47824);
+      return;
+    }
     console.warn(`[ia] No se pudo abrir el servidor en el puerto ${port}: ${error.message}`);
     addNotice({
       key: 'ai:server',
@@ -218,13 +232,15 @@ function startAiServer() {
       alert: true,
     });
     sessions.setServerStatus({ listening: false, port, error: busy ? 'busy' : 'error' });
-    server = null;
   });
 
-  server.listen(port, '127.0.0.1', () => {
+  currentServer.listen(port, '127.0.0.1', () => {
+    const boundPort = currentServer.address()?.port || port;
+    activePort = boundPort;
+    ensureAgyHookScript(boundPort);
     clearNotice('ai:server');
-    sessions.setServerStatus({ listening: true, port, error: '' });
-    console.log(`[ia] Escuchando a Claude Code y Antigravity en http://127.0.0.1:${port}`);
+    sessions.setServerStatus({ listening: true, port: boundPort, error: '' });
+    console.log(`[ia] Escuchando a Claude Code y Antigravity en http://127.0.0.1:${boundPort}`);
   });
 }
 
@@ -235,6 +251,7 @@ function stopAiServer() {
   server.close();
   server.closeAllConnections?.();
   server = null;
+  activePort = 0;
   sessions.setServerStatus({ listening: false, port: state.settings.aiPort, error: '' });
 }
 
@@ -251,7 +268,7 @@ function onSettingsChanged(previous) {
 
 /** El bloque "hooks" para ~/.claude/settings.json, con tu token y tu puerto. */
 function getClaudeHooksConfig() {
-  const url = `http://127.0.0.1:${state.settings.aiPort}/claude`;
+  const url = `http://127.0.0.1:${activePort || state.settings.aiPort}/claude`;
   const headers = { Authorization: `Bearer ${getToken()}` };
   const hook = (timeout, extra = {}) => [{ hooks: [{ type: 'http', url, headers, timeout, ...extra }] }];
   const toolHook = (timeout, extra = {}) => [{ matcher: '*', hooks: [{ type: 'http', url, headers, timeout, ...extra }] }];
