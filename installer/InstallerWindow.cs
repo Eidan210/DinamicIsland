@@ -268,7 +268,7 @@ namespace MichiSetup
             stack.Children.Add(Paragraph("Controla tu música, organiza sesiones de Focus y consulta tus agentes de IA desde la parte superior del escritorio."));
 #endif
             stack.Children.Add(CreateStartupOption());
-            var start = ActionButton("Instalar Michi   →", true);
+            var start = ActionButton("Instalar " + Program.ProductName + "   →", true);
             start.IsDefault = true;
             start.Click += async (s, e) => await BeginInstall();
             stack.Children.Add(start);
@@ -279,8 +279,14 @@ namespace MichiSetup
 
         private CheckBox CreateStartupOption()
         {
-            const string label = "Iniciar con Windows";
-            const string description = "Abre Michi al iniciar sesión.";
+            return CreateToggleCard("Iniciar con Windows", "Abre " + Program.ProductName + " al iniciar sesión.",
+                "M 8 1 L 8 7 M 4 4 C 0 6 0 11 3 14 C 5.5 17 10.5 17 13 14 C 16 11 16 6 12 4",
+                startupChoice ?? initialStartup, enabled => startupChoice = enabled);
+        }
+
+        // Tarjeta con interruptor (icono, título, descripción): la misma pieza en la bienvenida y al terminar.
+        private CheckBox CreateToggleCard(string label, string description, string iconData, bool initial, Action<bool> changed)
+        {
             var surface = new SolidColorBrush();
             var outline = new SolidColorBrush();
             var iconSurface = new SolidColorBrush();
@@ -299,7 +305,7 @@ namespace MichiSetup
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
                 Child = new System.Windows.Shapes.Path
                 {
-                    Data = Geometry.Parse("M 8 1 L 8 7 M 4 4 C 0 6 0 11 3 14 C 5.5 17 10.5 17 13 14 C 16 11 16 6 12 4"),
+                    Data = Geometry.Parse(iconData),
                     Stroke = Mint, StrokeThickness = 1.65, StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round, HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
@@ -342,7 +348,7 @@ namespace MichiSetup
                 Template = template, Content = content, Width = MeterWidth, Height = 68,
                 HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 0, 13, 0),
                 Margin = new Thickness(0, 0, 0, 19), Background = surface, BorderBrush = outline,
-                Cursor = Cursors.Hand, IsChecked = startupChoice ?? initialStartup
+                Cursor = Cursors.Hand, IsChecked = initial
             };
             AutomationProperties.SetName(option, label);
             AutomationProperties.SetHelpText(option, description);
@@ -363,8 +369,9 @@ namespace MichiSetup
             paint(option.IsChecked == true, false);
             RoutedEventHandler update = (s, e) =>
             {
-                startupChoice = option.IsChecked == true;
-                paint(startupChoice.Value, motion);
+                var enabled = option.IsChecked == true;
+                changed(enabled);
+                paint(enabled, motion);
             };
             option.Checked += update;
             option.Unchecked += update;
@@ -417,7 +424,7 @@ namespace MichiSetup
         {
             var stack = ContentStack();
             stack.Children.Add(Label("Instalación en curso", 14, Mint, FontWeights.SemiBold));
-            var title = Heading("Instalando Michi");
+            var title = Heading("Instalando " + Program.ProductName);
             title.Focusable = true;
             stack.Children.Add(title);
             var reading = new Grid { Width = MeterWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 13) };
@@ -562,18 +569,16 @@ namespace MichiSetup
             };
             mark.Children.Add(check);
             stack.Children.Add(mark);
-            stack.Children.Add(Heading("Michi está listo"));
-            stack.Children.Add(Paragraph("Gracias por instalar Michi. También puedes abrirlo desde el menú Inicio de Windows."));
+            stack.Children.Add(Heading(Program.ProductName + " está listo"));
+            stack.Children.Add(Paragraph("Gracias por instalar " + Program.ProductName + ". También puedes abrirlo desde el menú Inicio de Windows."));
             var startupNote = installed.StartupEnabled == null
-                ? "Windows no pudo confirmar el inicio automático. Puedes cambiarlo desde el icono de Michi junto al reloj."
+                ? "Windows no pudo confirmar el inicio automático. Puedes cambiarlo desde el icono de " + Program.ProductName + " junto al reloj."
                 : installed.StartupEnabled.Value ? "Inicio con Windows activado." : "Inicio con Windows desactivado.";
             stack.Children.Add(Label(startupNote, 13, installed.StartupEnabled == null ? ColorBrush("#FFC2AA") : Dim,
                 FontWeights.Medium, new Thickness(0, 0, 0, 16)));
-            var launch = new CheckBox
-            {
-                Content = "Abrir Michi al finalizar", IsChecked = true, Foreground = Ink,
-                FontSize = 14, Margin = new Thickness(0, 0, 0, 19), VerticalContentAlignment = VerticalAlignment.Center
-            };
+            // Antes era una casilla estándar de Windows que no casaba con el tema oscuro: ahora es la misma tarjeta que "Iniciar con Windows".
+            var launch = CreateToggleCard("Abrir " + Program.ProductName, "Se abre al pulsar Finalizar.",
+                "M 4 2 L 14 8.5 L 4 15 Z", true, enabled => { });
             stack.Children.Add(launch);
             var done = ActionButton("Finalizar", true);
             done.IsDefault = true;
@@ -582,7 +587,7 @@ namespace MichiSetup
                 if (launch.IsChecked == true)
                 {
                     try { Process.Start(new ProcessStartInfo(installed.Executable) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(installed.Executable) }); }
-                    catch (Exception error) { MessageBox.Show(this, error.Message, "No se pudo abrir Michi", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                    catch (Exception error) { MessageBox.Show(this, error.Message, "No se pudo abrir " + Program.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
                 }
                 Close();
             };
@@ -608,7 +613,7 @@ namespace MichiSetup
         {
             var stack = ContentStack();
             stack.Children.Add(Label("Instalación interrumpida", 14, ColorBrush("#FFC2AA"), FontWeights.SemiBold));
-            stack.Children.Add(Heading("No se instaló Michi"));
+            stack.Children.Add(Heading("No se instaló " + Program.ProductName));
             stack.Children.Add(Paragraph(error.Message));
             var resume = ActionButton("Volver a intentar", true);
             resume.IsDefault = true;
