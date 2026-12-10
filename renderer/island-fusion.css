@@ -219,6 +219,42 @@
   #island[data-auto-collapse="soon"] .collapse-countdown { animation: none; }
 }
 
+/* ---------- 4b. Paso en vivo que brilla ----------
+   Mientras una IA trabaja, el verbo de la actividad ("Editando") y el paso del
+   acceso IA de Inicio ("Editando clock.js") llevan un brillo que barre el texto.
+   Se pinta con background-clip y avanza a saltos (steps) para no repintar en
+   cada fotograma; se apaga con movimiento reducido y en contraste forzado. */
+
+#island[data-activity="ai"] .activity-ai-label[data-shimmer="true"],
+#island[data-shape="expanded"] .coucou-pill-sub[data-shimmer="true"] {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, currentColor 52%, transparent) 0 38%,
+    currentColor 50%,
+    color-mix(in srgb, currentColor 52%, transparent) 62% 100%
+  ) 0 0 / 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer calc(2200ms * var(--motion-scale, 1)) steps(22, end) infinite;
+}
+
+.coucou-pill-sub[data-shimmer="true"] { color: var(--text-strong); }
+
+:root[data-reduce-motion="true"] :is(#island[data-activity="ai"] .activity-ai-label, .coucou-pill-sub)[data-shimmer="true"] {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#island[data-activity="ai"] .activity-ai-label, .coucou-pill-sub)[data-shimmer="true"] {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+  }
+}
+
 /* ---------- 5. Accesibilidad ---------- */
 
 @media (forced-colors: active) {
@@ -235,4 +271,10 @@
   }
 
   .collapse-countdown { background: CanvasText; }
+
+  :is(#island[data-activity="ai"] .activity-ai-label, .coucou-pill-sub)[data-shimmer="true"] {
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+    animation: none;
+  }
 }

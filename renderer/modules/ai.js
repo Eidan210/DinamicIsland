@@ -264,6 +264,7 @@ function renderIsland() {
   bubbleUse.setAttribute('href', source.icon);
   bubbleAi.dataset.source = sourceKey;
   bubbleAi.dataset.status = session?.status || '';
+  if (activityLabel) activityLabel.dataset.shimmer = String(session?.status === 'working');
   if (!session) return;
   setText(activityLabel, verbOf(session));
   setText(activityTime, elapsedText(session));

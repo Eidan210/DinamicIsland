@@ -10,7 +10,7 @@ import { $, formatCountdown, setText } from './utils.js';
 import { state } from './state.js';
 import { onMediaChange } from './music.js';
 import { onPomodoroRender } from './pomodoro.js';
-import { onAiChange } from './ai.js';
+import { onAiChange, verbOf } from './ai.js';
 import { onChatBusyChange } from './chat.js';
 import { onClockTick } from './clock.js';
 import { onShapeChange } from './island.js';
@@ -21,6 +21,16 @@ import { getNoteStatusText, onNoteChange } from './note.js';
 
 function pad2(value) {
   return String(value).padStart(2, '0');
+}
+
+/** Subtítulo del acceso IA de Inicio: lo que pide aprobación, el paso en vivo o el número de sesiones. */
+export function aiTileText(pendingCount, liveSessions, workingSession) {
+  if (pendingCount > 0) return `Aprobar · ${pendingCount}`;
+  if (workingSession && liveSessions.length === 1) {
+    return `${verbOf(workingSession)} ${workingSession.tool?.target || ''}`.trim();
+  }
+  if (liveSessions.length) return `${liveSessions.length} ${liveSessions.length === 1 ? 'sesión' : 'sesiones'}`;
+  return 'Chat listo';
 }
 
 function formatClockTime(now, hour12) {
@@ -162,7 +172,9 @@ export function initCoucouHome() {
     setText(focusSub, pomoRunning || pomoPaused ? `${pomo.phase === 'break' ? 'Descanso ' : ''}${pomoClock}` : `${pomo.minutes || 25} min · Listo`);
 
     setData(pillAi, 'active', aiWorking || aiWaiting);
-    setText(aiSub, pendingCount > 0 ? `Aprobar · ${pendingCount}` : liveSessions.length ? `${liveSessions.length} ${liveSessions.length === 1 ? 'sesión' : 'sesiones'}` : 'Chat listo');
+    const workingSession = pendingCount === 0 ? liveSessions.find(session => session.status === 'working') : null;
+    setText(aiSub, aiTileText(pendingCount, liveSessions, workingSession));
+    if (aiSub) aiSub.dataset.shimmer = String(Boolean(workingSession));
 
     const ratioText = agendaRatio?.textContent?.trim();
     const hasTasks = Boolean(ratioText && ratioText !== '0/0');
