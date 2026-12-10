@@ -89,6 +89,7 @@ const DEFAULT_SETTINGS = {
   autoHideIdle: false, // auto-ocultar a rayita de 120x6 tras inactividad
   autoHideIdleSeconds: 30, // segundos sin actividad para auto-ocultar
   hoverToOpen: false, // abrir el panel al pasar el ratón (250 ms / 400 ms)
+  autoCollapseSeconds: 60, // cerrar el panel tras N s sin usarlo (0 = nunca); avisa en los últimos 10 s
   // Fase 10: Motor de luz («Light Engine»)
   light: true, // activar motor de luz
   lightIntensity: 100, // intensidad: 60, 100 o 140 %
@@ -125,7 +126,7 @@ const DEFAULT_SETTINGS = {
   voiceMicDevice: 'default',
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
-  islandStyle: 'notch', // 'notch' (clásica), 'floating' o 'attached' (integrada al borde)
+  islandStyle: 'attached', // 'attached' (integrada al borde, por defecto), 'notch' (clásica) o 'floating'
   glass: false, // cristal simulado (translúcido, con brillo en el borde)
   glassTint: '#101014', // tinte del cristal, #rrggbb
   tabbarTransparent: false, // menú de pestañas sin fondo (solo se ve la pestaña activa)
@@ -355,6 +356,8 @@ function validateSettings(data) {
   const idleSecs = Math.round(Number(result.autoHideIdleSeconds));
   result.autoHideIdleSeconds = Number.isFinite(idleSecs) && idleSecs >= 5 && idleSecs <= 300 ? idleSecs : DEFAULT_SETTINGS.autoHideIdleSeconds;
   result.hoverToOpen = result.hoverToOpen === true;
+  const collapseSecs = Math.round(Number(result.autoCollapseSeconds));
+  result.autoCollapseSeconds = [0, 30, 60, 120, 300].includes(collapseSecs) ? collapseSecs : DEFAULT_SETTINGS.autoCollapseSeconds;
 
   // Fase 10: Motor de luz («Light Engine»)
   result.light = result.light !== false;

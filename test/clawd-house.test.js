@@ -13,7 +13,7 @@ test('el reloj se activa en configuraciones antiguas y respeta el apagado explí
   assert.equal(validateSettings({ islandClock: 'false' }).islandClock, false);
   assert.equal(validateSettings({ islandStyle: 'attached' }).islandStyle, 'attached');
   assert.equal(validateSettings({ islandStyle: 'floating' }).islandStyle, 'floating');
-  assert.equal(validateSettings({ islandStyle: 'desconocido' }).islandStyle, 'notch');
+  assert.equal(validateSettings({ islandStyle: 'desconocido' }).islandStyle, 'attached', 'un valor desconocido vuelve al estilo por defecto: Integrada');
   assert.equal(validateSettings({ closedIslandContent: 'clock', islandClock: false }).closedIslandContent, 'clock');
   assert.equal(validateSettings({ closedIslandContent: 'date', islandClock: false }).closedIslandContent, 'date');
   assert.equal(validateSettings({ closedIslandContent: 'desconocido' }).closedIslandContent, 'auto');

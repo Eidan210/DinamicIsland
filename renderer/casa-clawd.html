@@ -333,6 +333,19 @@
           <input type="checkbox" id="setting-hoverToOpen" data-key="hoverToOpen" class="toggle-cb">
           <label for="setting-hoverToOpen">Abrir el panel al dejar el puntero sobre la píldora</label>
         </div>
+        <div class="form-group">
+          <label for="setting-autoCollapseSeconds">Cerrar el panel tras un rato sin usarlo</label>
+          <span class="select-wrap">
+            <select id="setting-autoCollapseSeconds" data-key="autoCollapseSeconds" class="select-field">
+              <option value="0">Nunca</option>
+              <option value="30">A los 30 segundos</option>
+              <option value="60">Al minuto</option>
+              <option value="120">A los 2 minutos</option>
+              <option value="300">A los 5 minutos</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
         <h4 class="settings-heading">Inactividad</h4>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-autoHideIdle" data-key="autoHideIdle" class="toggle-cb">

@@ -46,7 +46,8 @@
 
 import { state } from './state.js';
 import { initIsland, keepAwakeFor, startLaunchGreeting, onLaunchGreeting, updateShape, onShapeChange } from './island.js';
-import { initPanel } from './panel.js';
+import { initPanel, onPanelChange } from './panel.js';
+import { initAutoCollapse } from './auto-collapse.js';
 import { initTabs, moveTabIndicator, applyTabShortcuts } from './tabs.js';
 import { initTopbarActions, applyTopbarShortcuts } from './topbar-actions.js';
 import { applyIslandStyle } from './island-style.js';
@@ -132,6 +133,7 @@ async function init() {
   initIsland();
   onShapeChange(syncBottomLightState);
   initPanel();
+  initAutoCollapse({ island: document.getElementById('island'), state, onPanelChange, collapse: () => window.notch.collapse() });
   initTabs();
   initStudio();
   const renderLiveActivities = initLiveActivities();
