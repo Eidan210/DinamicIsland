@@ -8,10 +8,11 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 
-describe('Landing Page de Michi: Gatito, Navidad, IA en PC y Pago Beta', () => {
+describe('Landing de Michi', () => {
   const html = read('landing/index.html');
   const css = read('landing/styles.css');
   const js = read('landing/app.js');
+  const commerce = read('landing/commerce.js');
 
   it('usa branding Michi sin marcas Liquid Glass ni referencias a Clawd o Notch en la página', () => {
     assert.doesNotMatch(html, /clawd/i, 'landing/index.html no debe contener referencias antiguas a Clawd');
@@ -58,7 +59,9 @@ describe('Landing Page de Michi: Gatito, Navidad, IA en PC y Pago Beta', () => {
     assert.match(css, /\.site-header\.is-wide\s+\.menu-button\s*\{[\s\S]*display:\s*none;/);
     assert.match(css, /\.site-menu\[popover\]:is\(:popover-open,\s*\.\\:popover-open\)/);
     assert.match(js, /ResizeObserver/);
-    assert.match(js, /HTMLElement\.prototype,\s*['"]popover['"]/);
+    assert.match(js, /typeof menu\.showPopover !== 'function'/);
+    assert.match(js, /menu\.classList\.add\('local-popover'\)/);
+    assert.doesNotMatch(js, /unpkg\.com/);
   });
 
   it('muestra la función de IA rápida controlando tu PC en tiempo real', () => {
@@ -78,36 +81,48 @@ describe('Landing Page de Michi: Gatito, Navidad, IA en PC y Pago Beta', () => {
     assert.ok(html.includes('class="hero-garland"'));
     assert.ok(html.includes('class="snow-layer"'));
 
-    assert.match(css, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*hero-snowfall/);
-    assert.match(css, /html\[data-motion="paused"\][\s\S]*\.flake[\s\S]*animation-play-state:\s*paused/);
+    assert.match(js, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
+    assert.match(css, /html:is\(\[data-motion-active\], \[data-motion="paused"\]\) \.flake\s*\{[^}]*animation:\s*hero-snowfall/);
+    assert.match(css, /\[data-ambient-paused\][^}]*--ambient-play:\s*paused/);
+    assert.match(css, /animation-play-state:\s*var\(--ambient-play, running\)/);
     assert.match(css, /html\[data-festive="off"\][\s\S]*\.hero-garland/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.snow-layer[\s\S]*display:\s*none/);
+    assert.match(css, /:not\(\[data-motion-active\], \[data-motion="paused"\]\) \.snow-layer\s*\{\s*display:\s*none/);
   });
 
-  it('incluye sección de Pago Beta (#pago-beta) en euros (10 € Pro / 25 € Equipos) con subgrid y <dialog closedby="any">', () => {
+  it('dispone una cinta hacia la izquierda con pausa y una copia visual de sus funciones', () => {
+    assert.match(html, /id="marquee-toggle"[^>]*aria-controls="feature-ticker"/);
+    assert.match(html, /id="feature-ticker"[^>]*>[\s\S]*?IA Usa tu PC en vivo/);
+    assert.match(css, /@keyframes marquee-slide\s*\{[\s\S]*?to \{ transform:\s*translate3d\(-50%, 0, 0\)/);
+    assert.match(css, /\.marquee-track\s*\{[^}]*animation:\s*marquee-slide\s+\d+s linear infinite/);
+    assert.match(js, /copy\.setAttribute\('aria-hidden', 'true'\)/);
+    assert.match(js, /marqueeSection\.toggleAttribute\('data-marquee-paused'\)/);
+  });
+
+  it('ofrece la beta gratuita y muestra Premium de pago único mientras se prepara la venta', () => {
     assert.ok(html.includes('id="pago-beta"'), 'falta sección #pago-beta');
-    assert.equal((html.match(/<article class="pricing-card/g) || []).length, 3, 'debe tener 3 planes Beta');
-    assert.match(html, /<h3>Michi Beta Pro<\/h3>[\s\S]*?10 €/);
-    assert.match(html, /<h3>Michi Equipos<\/h3>[\s\S]*?25 €/);
-    assert.doesNotMatch(html, /\bUSD\b/, 'no debe mostrar precios en USD');
-    assert.match(js, /oncePrice:\s*'10 €'/);
-    assert.match(js, /oncePrice:\s*'25 €'/);
-    assert.match(html, /name="billingCycle"[^>]*value="once"/);
-    assert.match(html, /name="billingCycle"[^>]*value="monthly"/);
+    assert.equal((html.match(/<article class="pricing-card/g) || []).length, 2);
+    assert.match(html, /<h3>Beta de escritorio<\/h3>[\s\S]*?Gratis/);
+    assert.match(html, /id="premium-name">Michi Premium<\/h3>[\s\S]*?≈ 10 €/);
+    assert.match(html, /id="premium-buy"[^>]*hidden/);
+    assert.doesNotMatch(html, /name="billingCycle"|Michi Equipos|Compra exitosa/);
+    assert.match(commerce, /api\('\/api\/store'\)/);
+    assert.match(commerce, /api\('\/api\/orders'/);
 
     assert.match(css, /@supports \(grid-template-rows:\s*subgrid\)/);
-    assert.match(css, /\.price-row\[hidden\][\s\S]*display:\s*none;/);
     assert.match(css, /dialog:modal\s*\{[\s\S]*?overscroll-behavior:\s*contain;/);
     assert.match(css, /dialog::backdrop\s*\{[\s\S]*?overflow:\s*hidden;[\s\S]*?overscroll-behavior:\s*contain;/);
 
-    const dialogTagMatch = html.match(/<dialog[^>]*id="beta-checkout-dialog"[^>]*>/);
-    assert.ok(dialogTagMatch, 'falta <dialog id="beta-checkout-dialog">');
+    const dialogTagMatch = html.match(/<dialog[^>]*id="premium-checkout"[^>]*>/);
+    assert.ok(dialogTagMatch, 'falta el resumen de compra');
     assert.match(dialogTagMatch[0], /closedby="any"/);
     assert.match(dialogTagMatch[0], /aria-labelledby="checkout-title"/);
     assert.doesNotMatch(dialogTagMatch[0], /role="dialog"|aria-modal/, 'un <dialog> nativo no debe duplicar role="dialog" ni aria-modal');
 
-    assert.match(html, /id="checkout-name"[^>]*autocomplete="name"/);
     assert.match(html, /id="checkout-email"[^>]*autocomplete="email"/);
+    assert.match(html, /<input name="terms" type="checkbox" required>/);
+    assert.match(html, /<input name="privacy" type="checkbox" required>/);
+    assert.match(html, /id="checkout-export"/);
+    assert.match(html, /href="legal\.html#atencion"/);
   });
 
   it('cumple reglas de semántica HTML, controles de movimiento e imágenes locales válidas', () => {
@@ -128,6 +143,23 @@ describe('Landing Page de Michi: Gatito, Navidad, IA en PC y Pago Beta', () => {
     for (const rel of refs) {
       assert.ok(fs.existsSync(path.join(ROOT, 'landing', rel)), `falta recurso referenciado: landing/${rel}`);
     }
+  });
+
+  it('presenta las funciones Premium con imágenes locales y paneles enlazados a sus pestañas', () => {
+    assert.match(html, /href="#premium">Premium/);
+    for (const [key, image] of [['local', 'ia-local'], ['memory', 'memoria'], ['voice', 'voz'], ['draft', 'borrador'], ['palette', 'paleta']]) {
+      assert.match(html, new RegExp(`id="premium-${key}-tab"[^>]*role="tab"[^>]*aria-controls="premium-${key}-panel"`));
+      assert.match(html, new RegExp(`id="premium-${key}-panel"[^>]*aria-labelledby="premium-${key}-tab"`));
+      assert.ok(fs.existsSync(path.join(ROOT, `landing/assets/premium-${image}.png`)));
+    }
+    const features = html.match(/<ul id="premium-features"[\s\S]*?<\/ul>/)?.[0] || '';
+    assert.match(features, /Qwen3/);
+    assert.match(features, /Memoria Markdown/);
+    assert.match(features, /Borradores Markdown del chat/);
+    assert.match(features, /Paleta Ctrl\+K/);
+    assert.match(features, /Dictado local/);
+    assert.match(js, /wireTablist\('\.premium-tabs'/);
+    assert.match(commerce, /list\.replaceChildren\(\.\.\.offer\.features\.map/);
   });
 
   it('mantiene fidelidad visual del gorro navideño, escenas DJ y adornos reales de la isla en #mascota', () => {

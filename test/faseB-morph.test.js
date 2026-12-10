@@ -75,7 +75,7 @@ describe('Fase B: El morph de la isla (la animación más importante)', () => {
       assert.ok(styles.includes('calc(320ms * var(--motion-scale))'), 'debe durar 320ms');
     });
 
-    it('el contenido viejo sale hacia arriba (-6 px, 120 ms) con --ease-in', () => {
+    it('el contenido viejo sube y se desvanece antes de que entre el nuevo', () => {
       assert.ok(styles.includes('.island:not([data-shape="activity"]) .activity'));
       assert.ok(styles.includes('translate: 0 -6px'), 'la actividad saliente debe desplazarse -6px');
       assert.ok(styles.includes('.island:not([data-shape="banner"]) .banner'));
@@ -93,13 +93,20 @@ describe('Fase B: El morph de la isla (la animación más importante)', () => {
   // B4. Cambiar de página en el panel
   // ---------------------------------------------------------------------------
   describe('B4: Cambiar de página en el panel', () => {
-    it('las páginas se cruzan desde el primer fotograma con duraciones breves y escalables', () => {
-      assert.ok(!tabsCode.includes('translateX'), 'ya no hay deslizamiento lateral brusco');
-      assert.match(tabsCode, /duration: Math\.round\(260 \* scale\), easing: enterEase, fill: 'backwards'/);
-      assert.match(tabsCode, /duration: Math\.round\(140 \* scale\), easing: leaveEase/);
-      assert.doesNotMatch(tabsCode, /\bdelay:/);
-      assert.ok(tabsCode.includes("cssEasing('--ease-out')"), 'entrada y salida usan --ease-out');
-      assert.ok(!tabsCode.includes("cssEasing('--ease-in')"), '--ease-in dejaba la página vieja quieta ~100ms antes de empezar a irse');
+    it('encadena una salida breve con la entrada y puede retomar una vista a mitad del fundido', async () => {
+      const transition = tabsCode.slice(tabsCode.indexOf('export function showTab('), tabsCode.indexOf('export function showTabByOffset('));
+      const { planPanelHandoff } = await import('../renderer/modules/panel-motion.js');
+      const handoff = planPanelHandoff(1);
+      assert.ok(handoff.exit.duration <= 160 && handoff.delay < handoff.exit.duration);
+      assert.equal(handoff.entry.at(handoff.delay).opacity, 0);
+      assert.equal(handoff.entry.at(handoff.entry.duration).opacity, 1);
+      const inFlight = handoff.exit.at(75);
+      assert.deepEqual(planPanelHandoff(-1, handoff.entry.at(130), inFlight).entry.at(0), inFlight);
+      assert.match(transition, /leaving\?\.element === newView \? tail/);
+      assert.match(transition, /oldView\.inert = true/);
+      const studio = fs.readFileSync(path.join(ROOT, 'renderer', 'studio.css'), 'utf8');
+      assert.match(studio, /\.view:not\(\.is-active\):not\(\.is-leaving\)\s*\{\s*content-visibility: hidden/);
+      assert.doesNotMatch(studio, /\.view:not\(\.is-active\)\s*\{\s*content-visibility: hidden/);
     });
 
     it('el fondo deslizante de la pestaña activa (.tab-indicator) se mueve en 220 ms con --ease-drawer', () => {

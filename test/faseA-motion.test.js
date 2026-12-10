@@ -164,4 +164,110 @@ describe('Fase A: Sistema de Movimiento y Base de Transiciones', () => {
       });
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Suite 4: Tokens Apple / Cou Cou en motion-tokens.css, motion.css y utils.js
+  // ---------------------------------------------------------------------------
+  describe('Suite 4: Tokens Apple / Cou Cou y Curvas Spring Calibradas', () => {
+    const tokensCss = fs.readFileSync(path.join(ROOT_DIR, 'renderer', 'motion-tokens.css'), 'utf8');
+    const motionCss = fs.readFileSync(path.join(ROOT_DIR, 'renderer', 'motion.css'), 'utf8');
+    const utilsSrc = fs.readFileSync(path.join(ROOT_DIR, 'renderer', 'modules', 'utils.js'), 'utf8');
+
+    it('motion-tokens.css declara la jerarquía canónica Apple / Cou Cou y sus alias', () => {
+      for (const token of [
+        '--spring-island-open:',
+        '--ease-island-close:',
+        '--spring-view:',
+        '--spring-snappy:',
+        '--motion-press:',
+        '--motion-exit:',
+        '--motion-expand:',
+        '--motion-contract:',
+        '--motion-view:',
+        '--motion-snappy:',
+        '--spring-smooth:',
+        '--ease-spring:',
+        '--ease-departure:',
+        '--ease-coucou:',
+        '--ease-coucou-close:',
+      ]) {
+        assert.ok(tokensCss.includes(token), `Debe declarar ${token}`);
+      }
+      assert.match(tokensCss, /--spring-island-open:\s*linear\(/);
+      assert.match(tokensCss, /--ease-island-close:\s*cubic-bezier\(0\.45,\s*0,\s*0\.2,\s*1\);/);
+      assert.match(tokensCss, /--spring-view:\s*linear\(/);
+      assert.match(tokensCss, /--spring-snappy:\s*linear\(/);
+      assert.match(tokensCss, /--motion-expand:\s*calc\(600ms\s*\*\s*var\(--motion-scale,\s*1\)\);/);
+      assert.match(tokensCss, /--motion-contract:\s*calc\(340ms\s*\*\s*var\(--motion-scale,\s*1\)\);/);
+      assert.match(tokensCss, /--motion-view:\s*calc\(510ms\s*\*\s*var\(--motion-scale,\s*1\)\);/);
+      assert.match(tokensCss, /--motion-snappy:\s*calc\(380ms\s*\*\s*var\(--motion-scale,\s*1\)\);/);
+
+      const parseLinear = (token) => {
+        const match = tokensCss.match(new RegExp(`${token}:\\s*linear\\(([^)]+)\\);`));
+        assert.ok(match, `${token} debe definir linear(...)`);
+        return match[1].split(',').map((n) => Number(n.trim()));
+      };
+      const openPts = parseLinear('--spring-island-open');
+      const viewPts = parseLinear('--spring-view');
+      const snappyPts = parseLinear('--spring-snappy');
+      for (const [label, pts, minPeak, maxPeak] of [
+        ['--spring-island-open', openPts, 1.035, 1.042],
+        ['--spring-view', viewPts, 1.012, 1.018],
+        ['--spring-snappy', snappyPts, 1.012, 1.018],
+      ]) {
+        assert.equal(pts[0], 0, `${label} debe iniciar en 0`);
+        assert.equal(pts.at(-1), 1, `${label} debe asentar en 1`);
+        const peak = Math.max(...pts);
+        assert.ok(peak >= minPeak && peak <= maxPeak, `${label} pico EDO esperado en [${minPeak}, ${maxPeak}], obtenido ${peak}`);
+      }
+    });
+
+    it('motion.css alinea resortes heredados tras studio.css, fija .voice-bar GPU y acota prefers-reduced-motion', () => {
+      assert.match(motionCss, /--ease-spring:\s*var\(--spring-island-open\);/);
+      assert.match(motionCss, /--spring-close:\s*var\(--ease-island-close\);/);
+      assert.match(motionCss, /\.voice-bar\s*\{[^}]*transform-origin:\s*center;/);
+      assert.match(motionCss, /scale:\s*\.96;/);
+      assert.match(motionCss, /:where\(\.island\[data-shape="ai-input"\]\)\s+\.ai-input-view\[data-phase="working"\]:where\(:not\(\[data-motion-active="false"\]\)\)\s+\.ai-quick-glyph::after/);
+      assert.match(motionCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*:root:not\(\[data-reduce-motion="false"\]\)\s+\.island\[data-shape="drop"\]/);
+      assert.match(motionCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?:root:not\(\[data-reduce-motion="false"\]\)/);
+    });
+
+    it('utils.js exporta SPRING y SPRING_POP calibrados como linear(), resuelve ciclos/fallbacks var() y respeta animations=off', () => {
+      const vm = require('node:vm');
+      const tokenMap = {
+        '--spring-view': 'var(--spring-canonical)',
+        '--spring-canonical': 'linear(0, 0.5, 1)',
+        '--cycle-a': 'var(--cycle-b)',
+        '--cycle-b': 'var(--cycle-a)',
+        '--cycle-fallback': 'var(--cycle-b, cubic-bezier(0.22, 1, 0.36, 1))',
+        '--with-fallback': 'var(--missing-token, ease-in)',
+        '--nested-fallback': 'var(--missing-token, var(--spring-canonical))',
+      };
+      const context = vm.createContext({
+        document: {
+          hidden: false,
+          documentElement: {
+            dataset: { animations: 'off' },
+            style: { getPropertyValue: () => '' },
+          },
+        },
+        getComputedStyle: () => ({
+          getPropertyValue: (name) => tokenMap[name] || '',
+        }),
+      });
+      const code = utilsSrc.replace(/^export /gm, '');
+      vm.runInContext(code + '\nglobalThis.u = { SPRING, SPRING_POP, cssEasing, isMotionReduced };', context);
+      assert.match(context.u.SPRING, /^linear\(/);
+      assert.match(context.u.SPRING_POP, /^linear\(/);
+      assert.ok(tokensCss.includes(`--spring-view: ${context.u.SPRING};`), 'SPRING en utils.js debe coincidir con --spring-view');
+      assert.ok(tokensCss.includes(`--spring-snappy: ${context.u.SPRING_POP};`), 'SPRING_POP en utils.js debe coincidir con --spring-snappy');
+      assert.equal(context.u.cssEasing('--spring-view'), 'linear(0, 0.5, 1)');
+      assert.equal(context.u.cssEasing('--cycle-a'), context.u.SPRING);
+      assert.doesNotMatch(context.u.cssEasing('--cycle-a'), /^var\(/);
+      assert.equal(context.u.cssEasing('--cycle-fallback'), 'cubic-bezier(0.22, 1, 0.36, 1)');
+      assert.equal(context.u.cssEasing('--with-fallback'), 'ease-in');
+      assert.equal(context.u.cssEasing('--nested-fallback'), 'linear(0, 0.5, 1)');
+      assert.equal(context.u.isMotionReduced(), true);
+    });
+  });
 });

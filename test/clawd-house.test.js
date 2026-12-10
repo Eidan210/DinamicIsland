@@ -14,6 +14,9 @@ test('el reloj se activa en configuraciones antiguas y respeta el apagado explí
   assert.equal(validateSettings({ islandStyle: 'attached' }).islandStyle, 'attached');
   assert.equal(validateSettings({ islandStyle: 'floating' }).islandStyle, 'floating');
   assert.equal(validateSettings({ islandStyle: 'desconocido' }).islandStyle, 'notch');
+  assert.equal(validateSettings({ closedIslandContent: 'clock', islandClock: false }).closedIslandContent, 'clock');
+  assert.equal(validateSettings({ closedIslandContent: 'date', islandClock: false }).closedIslandContent, 'date');
+  assert.equal(validateSettings({ closedIslandContent: 'desconocido' }).closedIslandContent, 'auto');
 });
 
 function surfaces() {
@@ -105,8 +108,15 @@ test('el reloj compacto comparte el programador y duerme cuando no se muestra', 
   const timers = new Map();
   let timerId = 0;
   let panelChange, shapeChange, fullscreen, paused;
+  let now = new Date(2026, 11, 2, 22, 15, 30, 250).getTime();
+  class ClockDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  }
   const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/clock.js'), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
-  const context = vm.createContext({ state, Date, Intl, console,
+  const { createClosedDateFormatter, getClosedIslandContent } = require('../renderer/modules/island-appearance.js');
+  const context = vm.createContext({ state, Date: ClockDate, Intl, console,
+    createClosedDateFormatter, getClosedIslandContent,
     $: id => elements.get(id), setText: (el, value) => { el.textContent = value; }, setRollingText: (el, value) => { el.textContent = value; }, capitalize: text => text,
     document: { hidden: false, documentElement: root, addEventListener: (name, fn) => { events[name] = fn; } },
     window: { notch: { onFullscreenChange: fn => { fullscreen = fn; }, onPausedChange: fn => { paused = fn; } } },
@@ -120,10 +130,16 @@ test('el reloj compacto comparte el programador y duerme cuando no se muestra', 
   state.settings.islandClock = false;
   vm.runInContext('applyClockSettings()', context);
   assert.equal(timers.size, 0);
+  state.settings.closedIslandContent = 'clock';
+  vm.runInContext('applyClockSettings()', context);
+  assert.equal(timers.size, 1, 'la isla cerrada puede mostrar la hora aunque la píldora no la muestre');
+  state.shape = 'pill'; shapeChange();
+  assert.equal(timers.size, 0);
+  state.settings.closedIslandContent = 'auto';
   state.isExpanded = true; panelChange();
   assert.equal(timers.size, 1);
   assert.ok([...timers.values()][0].delay <= 1005);
-  state.isExpanded = false; state.settings.islandClock = true; shapeChange();
+  state.isExpanded = false; state.settings.islandClock = true; state.shape = 'mini'; shapeChange();
   assert.equal(timers.size, 1);
   fullscreen(true); assert.equal(timers.size, 0);
   fullscreen(false); assert.equal(timers.size, 1);
@@ -132,4 +148,24 @@ test('el reloj compacto comparte el programador y duerme cuando no se muestra', 
   state.shape = 'ai-input'; shapeChange(); assert.equal(timers.size, 0);
   state.shape = 'mini'; shapeChange(); assert.equal(timers.size, 1);
   context.document.hidden = true; events.visibilitychange(); assert.equal(timers.size, 0);
+
+  state.settings.locale = 'en-US';
+  state.settings.closedIslandContent = 'date';
+  vm.runInContext('applyClockSettings()', context);
+  context.document.hidden = false;
+  events.visibilitychange();
+  const compact = elements.get('island-clock');
+  assert.match(compact.textContent, /Wed.*Dec.*2/);
+  assert.equal(compact.dateTime, '2026-12-02');
+  assert.equal(timers.size, 1);
+  const [[midnightId, midnightTimer]] = timers;
+  assert.equal(midnightTimer.delay, new Date(2026, 11, 3).getTime() - now + 5);
+  now = new Date(2026, 11, 3, 0, 0, 0, 5).getTime();
+  timers.delete(midnightId);
+  midnightTimer.fn();
+  assert.match(compact.textContent, /Thu.*Dec.*3/);
+  state.shape = 'pill'; shapeChange();
+  assert.match(compact.textContent, /^\d{2}:\d{2}$/);
+  state.shape = 'mini'; shapeChange();
+  assert.match(compact.textContent, /Thu.*Dec.*3/);
 });

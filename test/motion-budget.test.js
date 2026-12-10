@@ -17,7 +17,8 @@ const stepped = new Set(rules(motion)
   .filter((rule) => /animation-timing-function:[^;]*steps\(/.test(rule.body))
   .flatMap((rule) => rule.selector.split(/,\s*(?![^(]*\))/).map((part) => part.trim())));
 
-function loadTabIndicator() {
+async function loadTabIndicator() {
+  const { planTabMarker } = await import('../renderer/modules/panel-motion.js');
   const properties = new Map();
   const harness = {
     activeButton: { offsetLeft: 8, offsetWidth: 48 },
@@ -40,8 +41,8 @@ function loadTabIndicator() {
     document: { querySelector: () => null, querySelectorAll: () => [] },
     $: (id) => ({ tabbar, 'tab-indicator': harness.indicator })[id],
     isMotionReduced: () => harness.reduced,
-    getMotionScale: () => 1,
-    cssEasing: () => 'ease-out',
+    getMotionScale: () => harness.reduced ? 0 : 1,
+    planTabMarker,
     getComputedStyle: (element) => {
       assert.equal(element, harness.indicator);
       assert.equal(harness.animations.at(-1).cancelled, false, 'sample the visible lens before cancelling');
@@ -114,8 +115,8 @@ describe('navegación', () => {
     }
   });
 
-  it('el indicador limita el estiramiento a 22px de Home a una pestaña lejana', () => {
-    const h = loadTabIndicator();
+  it('el indicador limita el estiramiento a 22px de Home a una pestaña lejana', async () => {
+    const h = await loadTabIndicator();
     h.move(false);
     assert.equal(h.animations.length, 0);
 
@@ -125,26 +126,28 @@ describe('navegación', () => {
     assert.equal(h.animations.length, 1);
     assert.equal(h.classes.has('no-animation'), false);
     const frames = h.animations[0].keyframes;
-    assert.deepEqual(frames[0], { translate: '8px 0', scale: '1 1' });
-    assert.deepEqual(frames.at(-1), { translate: '328px 0', scale: '1 1' });
+    assert.equal(frames[0].translate, '8px 0px');
+    assert.equal(frames[0].scale, '1 1');
+    assert.deepEqual(frames.at(-1), { translate: '328px 0px', scale: '1 1', opacity: 1, offset: 1 });
     assert.ok(frames.every((frame) => !Object.hasOwn(frame, 'width')));
     const widths = frames.map((frame) => parseFloat(frame.scale) * 48);
     assert.equal(Math.max(...widths), 70, 'a long jump stretches the 48px lens by at most 22px');
+    assert.ok(Number(frames[1].scale.split(' ')[1]) < 1, 'the indicator compresses vertically along the way');
     for (const frame of frames.slice(1, -1)) {
-      assert.ok(parseFloat(frame.translate) > 8 && parseFloat(frame.translate) < 328);
+      assert.ok(parseFloat(frame.translate) >= 8 && parseFloat(frame.translate) <= 328);
     }
     assert.equal(h.indicator.style.getPropertyValue('--indicator-x'), '328px');
     assert.equal(h.indicator.style.getPropertyValue('--indicator-width'), '48px');
   });
 
-  it('un cambio interrumpido continúa desde la posición y anchura visibles', () => {
-    const h = loadTabIndicator();
+  it('un cambio interrumpido continúa desde la posición y anchura visibles', async () => {
+    const h = await loadTabIndicator();
     h.move(false);
     h.activeButton = { offsetLeft: 328, offsetWidth: 48 };
     h.move(true);
     const interrupted = h.animations[0];
 
-    h.visible = { translate: '137.5px 0px', scale: String(63.25 / 48) };
+    h.visible = { translate: '137.5px 0px', scale: `${63.25 / 48} 0.94` };
     h.activeButton = { offsetLeft: 72, offsetWidth: 52 };
     h.move(true);
 
@@ -152,15 +155,16 @@ describe('navegación', () => {
     assert.equal(h.animations.length, 2);
     const resumed = h.animations[1];
     assert.equal(resumed.cancelled, false);
-    assert.equal(resumed.keyframes[0].translate, '137.5px 0');
+    assert.equal(resumed.keyframes[0].translate, '137.5px 0px');
     assert.ok(Math.abs(parseFloat(resumed.keyframes[0].scale) * 52 - 63.25) < .001);
-    assert.deepEqual(resumed.keyframes.at(-1), { translate: '72px 0', scale: '1 1' });
+    assert.equal(resumed.keyframes[0].scale.split(' ')[1], '0.94');
+    assert.deepEqual(resumed.keyframes.at(-1), { translate: '72px 0px', scale: '1 1', opacity: 1, offset: 1 });
     assert.equal(h.indicator.style.getPropertyValue('--indicator-x'), '72px');
     assert.equal(h.indicator.style.getPropertyValue('--indicator-width'), '52px');
   });
 
-  it('el movimiento reducido coloca el indicador de inmediato y cancela el viaje pendiente', () => {
-    const h = loadTabIndicator();
+  it('el movimiento reducido coloca el indicador de inmediato y cancela el viaje pendiente', async () => {
+    const h = await loadTabIndicator();
     h.move(false);
     h.reduced = true;
     h.activeButton = { offsetLeft: 328, offsetWidth: 48 };

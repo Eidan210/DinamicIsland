@@ -76,7 +76,8 @@ describe('Hito 2 · Configuración, atajos globales y Casa de Clawd', () => {
     for (const key of ['ocrShortcut', 'ocrLanguage', 'windowsNotifications', 'doNotDisturb', 'respectSystemDnd']) {
       assert.ok(html.includes(`data-key="${key}"`), `casa-clawd.html debe incluir control data-key="${key}"`);
     }
-    assert.ok(html.includes('placeholder="Control+Alt+O"'));
+    const shortcuts = html.match(/<section\b[^>]*id="sec-atajos"[^>]*>[\s\S]*?<\/section>/)?.[0] || '';
+    assert.match(shortcuts, /<input\b[^>]*data-key="ocrShortcut"[^>]*placeholder="Ctrl\+Alt\+O"/);
   });
 
   it('shortcuts.js registra el atajo global ocrShortcut (Control+Alt+O) hacia ocr.startOcrCapture()', () => {

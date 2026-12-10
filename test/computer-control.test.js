@@ -6,9 +6,24 @@ const vm = require('node:vm');
 const path = require('node:path');
 const { validateAction, mapPoint } = require('../main/computer-protocol');
 
-function setup() {
-  const handlers = {}, events = [], native = [];
-  let captures = 0, deferNative = false, finishCapture;
+function setup({ isExpanded = false, aiQuickOpen = false, protectedWindow = false } = {}) {
+  const handlers = {}, events = [], native = [], surface = [];
+  let captures = 0, deferNative = false, awaitCapture = false;
+  const suspendedCaptures = [];
+  const windowState = { isExpanded, aiQuickOpen };
+  windowState.win = {
+    isDestroyed: () => false,
+    isVisible: () => true,
+    isContentProtected: () => protectedWindow,
+    setContentProtection: value => { protectedWindow = value; surface.push(['exclusion', value]); },
+  };
+  const window = {
+    setExpanded: (expanded, options) => {
+      windowState.isExpanded = expanded;
+      surface.push(['expanded', expanded, options.restoreFocus, events.at(-1)?.data.action]);
+    },
+    setMouseInteractive: value => surface.push(['mouse', value]),
+  };
   const display = { id: 7, bounds: { x: -1280, y: 0, width: 1280, height: 720 }, scaleFactor: 1.5 };
   const mock = {
     helper: { getHelperStatus: () => 'ok', onHelperStatus: fn => { handlers.helper = fn; }, onHelperMessage: (name, fn) => { handlers[name] = fn; }, sendToHelper: line => {
@@ -18,14 +33,22 @@ function setup() {
     electron: {
       powerMonitor: { on: (name, fn) => { handlers[name] = fn; } },
       screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, dipToScreenPoint: p => ({ x: p.x * 1.5, y: p.y * 1.5 }) },
-      desktopCapturer: { getSources: async () => { captures++;if (finishCapture) await new Promise(resolve => { finishCapture = resolve; });return [{ display_id: '7', thumbnail: { isEmpty: () => false, getSize: () => ({ width: 640, height: 360 }), toJPEG: () => Buffer.from('fixture-image') } }]; } },
+      desktopCapturer: { getSources: async () => {
+        captures++;
+        if (awaitCapture) await new Promise(resolve => suspendedCaptures.push(resolve));
+        return [{ display_id: '7', thumbnail: { isEmpty: () => false, getSize: () => ({ width: 640, height: 360 }), toJPEG: () => Buffer.from('fixture-image') } }];
+      } },
     },
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../main/computer-control.js'), 'utf8'), {
-    module, Buffer, console, setTimeout, clearTimeout,
+    module, Buffer, console, setTimeout, clearTimeout, process: { platform: 'win32' },
     require: id => id === 'electron' ? mock.electron : id === './helper' ? mock.helper : id === './bridge' ? { sendToRenderer: (name, data) => events.push({ name, data }) }
-      : id === './window' ? { setExpanded() {} } : id === './state' ? { state: {} } : id === './computer-protocol' ? require('../main/computer-protocol') : require(id),
+      : id === './window' ? window : id === './state' ? { state: windowState }
+        : id === './ai-quick' ? { closeAiQuick: options => {
+          windowState.aiQuickOpen = false;
+          surface.push(['quick', options.restoreFocus, events.at(-1)?.data.action]);
+        } } : id === './computer-protocol' ? require('../main/computer-protocol') : require(id),
   });
   const api = module.exports;
   async function rpc(session, method, params = {}, authorization = `Bearer ${session.token}`) {
@@ -33,8 +56,8 @@ function setup() {
     return { status: response.status, data: response.status === 200 ? await response.json() : null };
   }
   const call = (session, args) => rpc(session, 'tools/call', { name: 'computer', arguments: args });
-  return { api, rpc, call, handlers, events, native, display, captures: () => captures,
-    deferNative: () => { deferNative = true; }, deferCapture: () => { finishCapture = true; }, releaseCapture: () => finishCapture() };
+  return { api, rpc, call, handlers, events, native, display, surface, captures: () => captures, windowState,
+    deferNative: () => { deferNative = true; }, deferCapture: () => { awaitCapture = true; }, releaseCapture: () => suspendedCaptures.shift()() };
 }
 
 test('validación estricta de acciones, teclas y coordenadas', () => {
@@ -107,17 +130,58 @@ test('MCP exige autorización, y consultar capacidad no captura ni opera el escr
   await assert.rejects(() => env.api.createComputerSession({ provider: 'claude' }), /Ya hay/);
 });
 
-test('captura explícita, coordenadas reales y publicación de cada acción', async t => {
-  const env = setup();const session = await env.api.createComputerSession({ provider: 'claude' });t.after(() => session.close());
+test('mantiene Chat durante la espera y la captura, y lo contrae al primer clic válido', async t => {
+  const env = setup({ isExpanded: true });
+  const session = await env.api.createComputerSession({ provider: 'claude' });
+  t.after(() => session.close());
+  await env.call(session, { action: 'wait', ms: 100 });
+  assert.deepEqual(env.surface, []);
   const shot = await env.call(session, { action: 'screenshot' });const meta = JSON.parse(shot.data.result.content[0].text);
   assert.equal(env.captures(), 1);assert.equal(shot.data.result.content[1].type, 'image');
+  assert.deepEqual(env.surface, [['exclusion', true], ['exclusion', false]]);
+  assert.equal(env.windowState.isExpanded, true);
+  assert.equal(env.events.at(-1).data.detail, 'Viendo tu pantalla');
   const bad = await env.call(session, { action: 'click', snapshot: 'old', x: 320, y: 180 });assert.equal(bad.data.result.isError, true);assert.equal(env.native.length, 0);
+  assert.equal(env.windowState.isExpanded, true);
   const moved = await env.call(session, { action: 'click', snapshot: meta.snapshot, x: 320, y: 180 });assert.equal(moved.data.result.isError, undefined);
   assert.equal(env.native[0].x, -960);assert.equal(env.native[0].y, 540);
+  assert.deepEqual(env.surface.slice(-2), [['expanded', false, false, 'click'], ['mouse', false]]);
   await env.call(session, { action: 'type', text: 'Café 🦀' });assert.equal(env.native[1].text, 'Café 🦀');
   assert.equal(env.events.at(-1).data.detail, 'Escribiendo');
   session.close();assert.equal(env.events.at(-1).data.active, false);
   assert.equal(env.native.at(-1).action, 'cancel');
+});
+
+test('IA Rápida conserva el foco hasta cederlo al teclado y respeta una exclusión previa', async t => {
+  const env = setup({ aiQuickOpen: true, protectedWindow: true });
+  const session = await env.api.createComputerSession({ provider: 'gemini' });
+  t.after(() => session.close());
+  await env.call(session, { action: 'screenshot' });
+  assert.equal(env.windowState.aiQuickOpen, true);
+  assert.deepEqual(env.surface, []);
+  await env.call(session, { action: 'key', keys: ['ENTER'] });
+  assert.deepEqual(env.surface, [['quick', false, 'key'], ['mouse', false]]);
+});
+
+test('una captura cancelada no devuelve la isla a la captura de una sesión nueva', async t => {
+  const env = setup({ isExpanded: true });
+  const first = await env.api.createComputerSession({ provider: 'claude' });
+  env.deferCapture();
+  const abandoned = assert.rejects(() => env.call(first, { action: 'screenshot' }));
+  while (env.captures() < 1) await new Promise(resolve => setTimeout(resolve, 5));
+  env.api.stopComputer();
+  await abandoned;
+
+  const second = await env.api.createComputerSession({ provider: 'gemini' });
+  t.after(() => second.close());
+  const current = env.call(second, { action: 'screenshot' });
+  while (env.captures() < 2) await new Promise(resolve => setTimeout(resolve, 5));
+  env.releaseCapture();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(env.surface, [['exclusion', true]]);
+  env.releaseCapture();
+  assert.equal((await current).data.result.isError, undefined);
+  assert.deepEqual(env.surface, [['exclusion', true], ['exclusion', false]]);
 });
 
 test('acciones simultáneas no compiten y cancelar revoca el control', async t => {

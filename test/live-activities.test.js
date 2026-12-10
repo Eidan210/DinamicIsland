@@ -43,11 +43,12 @@ test('pausing freezes the deadline and visibly identifies paused work', () => {
   state.media = { available: 'ok', status: 'paused', title: 'Song' };
   state.pomodoro = { status: 'paused', remainingMs: 25000, endsAt: 1, phase: 'break' };
   const activities = context.describe(state, 10000);
-  assert.equal(activities.focus.label, 'Ⅱ 25000');
+  assert.equal(activities.focus.label, '25000');
+  assert.equal(activities.focus.status, 'paused');
   assert.equal(activities.focus.phase, 'break');
   assert.match(activities.focus.description, /Descanso en pausa/);
   assert.equal(activities.music.status, 'paused');
-  assert.match(activities.music.label, /Ⅱ/);
+  assert.equal(activities.music.label, 'Song');
 });
 
 test('late or malformed timer snapshots never show negative or NaN time', () => {
@@ -67,6 +68,24 @@ test('a pending decision is visible even before its session arrives', () => {
   state.ai.sessions = [{ status: 'working' }];
   state.ai.pending = [];
   assert.equal(context.describe(state).ai.status, 'running');
+});
+
+test('each activity preference takes effect while pending decisions stay visible', () => {
+  const state = snapshot();
+  state.media = { available: 'ok', status: 'playing', title: 'Song' };
+  state.pomodoro.status = 'paused';
+  state.ai.sessions = [{ status: 'working' }];
+
+  for (const activity of ['music', 'focus', 'ai']) {
+    state.settings = { [`${activity}Activity`]: false };
+    assert.deepEqual(Object.keys(context.describe(state)), ['music', 'focus', 'ai'].filter(name => name !== activity));
+  }
+
+  state.settings = { musicActivity: false, focusActivity: false, aiActivity: false };
+  assert.deepEqual(Object.keys(context.describe(state)), []);
+  state.ai.pending = [{ id: 'choice' }];
+  assert.deepEqual(Object.keys(context.describe(state)), ['ai']);
+  assert.equal(context.describe(state).ai.status, 'attention');
 });
 
 test('waiting agents remain available without pretending to be working', () => {

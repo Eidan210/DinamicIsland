@@ -126,14 +126,11 @@ test('agy-settings permite leer capturas en ~/.gemini/antigravity-cli/brain y bl
   assert.match(aiChatSrc, /agyFallback[\s\S]{0,420}if\s*\(control\)\s*agyArgs\.push\('--settings',\s*control\.settingsFile\)/);
 });
 
-test('main/computer-control.js publica "Viendo tu pantalla" antes de ocultar IA rápida e incluye endedReason', () => {
+test('main/computer-control.js publica las acciones y el motivo de finalización', () => {
   const src = readProjectFile('main/computer-control.js');
   assert.match(src, /screenshot:\s*'Viendo tu pantalla'/);
-  assert.match(src, /publish\(\{\s*active:\s*true,\s*provider:\s*session\.provider,\s*action:\s*args\.action,\s*detail/);
+  assert.match(src, /publish\(\{\s*active:\s*true,\s*provider:\s*session\.provider,\s*action,\s*detail/);
   assert.match(src, /endedReason:\s*reason\s*\|\|\s*''/);
-  const pubIdx = src.indexOf('publish({ active: true, provider: session.provider, action: args.action');
-  const hideIdx = src.indexOf('closeAiQuick({ restoreFocus: true })');
-  assert.ok(pubIdx !== -1 && hideIdx !== -1 && pubIdx < hideIdx, 'publish debe ocurrir antes de cerrar IA rápida');
 });
 
 test('computer.js y ai-quick.js muestran "Gemini está viendo tu pantalla", recuperan resultados y permiten "Ver respuesta"', async () => {

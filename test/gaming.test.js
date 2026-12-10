@@ -138,6 +138,29 @@ test('read-only telemetry tolerates chunked output and normalizes missing and in
   assert.equal(f.manager.getState().telemetry, s);
 });
 
+test('the existing Windows helper takes read-only samples and discards results after Gaming closes', async t => {
+  const requests = [];
+  const f = fixture(t, { native: {
+    supported: () => true,
+    request: (command, names) => new Promise(resolve => requests.push({ command, names, resolve })),
+  } });
+  f.manager.setVisible(true);
+  assert.equal(f.calls.length, 0);
+  assert.equal(requests[0].command, 'gaming-sample');
+  assert.ok(requests[0].names.includes('cs2'));
+  f.tick();
+  assert.equal(requests.length, 1);
+  f.manager.setVisible(false);
+  requests[0].resolve({ gpu: { name: 'RTX', util: 55 } });
+  await Promise.resolve();
+  assert.equal(f.manager.getState().telemetry, null);
+  f.manager.setVisible(true);
+  requests[1].resolve({ gpu: { name: 'RTX', util: 62, temp: 75 }, acOnline: false });
+  await Promise.resolve();
+  assert.equal(f.manager.getState().telemetry.gpu.utilization, 62);
+  assert.equal(f.manager.getState().telemetry.acOnline, false);
+});
+
 test('foreground game discovery offers Bestia without starting an observer or optimization', async t => {
   const queried = [];
   const f = fixture(t, { probeGame: async name => { queried.push(name); return [{ name: 'cs2', pid: 42, startedAt: 1000, memory: 400 }]; } });

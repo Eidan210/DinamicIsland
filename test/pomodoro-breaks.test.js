@@ -2,11 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { FOCUS_PRESETS } = require('../main/config');
 const MIN = 60000;
 
 function setup(minutes = 25) {
   let now = Date.parse('2026-11-08T14:00:00Z'), next = 0;
-  const timers = new Map(), records = [], notices = [];
+  const timers = new Map(), records = [], notices = [], writes = [];
   const state = { settings: { pomodoroMinutes: minutes } };
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }
   const context = {
@@ -18,7 +19,11 @@ function setup(minutes = 25) {
       if (name === 'node:path') return require('node:path');
       if (name === './state') return { ROOT_DIR: '.', state };
       if (name === './bridge') return { sendToRenderer() {} };
-      if (name === './config') return { clampMinutes: value => Math.max(5, Math.min(180, Math.round(Number(value) || 25))), saveSetting() {} };
+      if (name === './config') return {
+        FOCUS_PRESETS,
+        clampMinutes: value => Math.max(5, Math.min(180, Math.round(Number(value) || 25))),
+        saveSettings: values => writes.push({ ...values }),
+      };
       if (name === './notices') return { addNotice: notice => notices.push(notice) };
       if (name === './focus-stats') return { recordFocusBlock: (value, options) => records.push({ minutes: value, notifyLongBreak: options.notifyLongBreak }) };
       throw new Error(name);
@@ -35,7 +40,7 @@ function setup(minutes = 25) {
     }
     now = target;
   }
-  return { api, advance, state, records, timers, notices, get: () => api.getPomodoroState() };
+  return { api, advance, state, records, timers, notices, writes, get: () => api.getPomodoroState() };
 }
 
 test('25 minutos de foco asignan un descanso real de cinco minutos antes de terminar', () => {
@@ -86,4 +91,41 @@ test('los límites de cinco y 180 minutos completan el plan con descansos siempr
     assert.equal(env.records.reduce((sum, record) => sum + record.minutes, 0), minutes);
     assert.equal(env.timers.size, 0);
   }
+});
+
+test('los presets ejecutan un bloque y su descanso, y el plan personalizado conserva su duración', () => {
+  for (const [id, { minutes, breakMinutes }] of Object.entries(FOCUS_PRESETS)) {
+    const env = setup(60);
+    env.api.setFocusPreset(id);
+    assert.equal(env.get().preset, id);
+    assert.equal(env.get().durationMs, minutes * MIN);
+    assert.equal(env.get().blocksTotal, 1);
+    assert.equal(env.get().customMinutes, 60);
+    env.api.startPomodoro();
+    env.api.setFocusPreset('custom');
+    env.advance(minutes * MIN);
+    assert.equal(env.get().remainingMs, breakMinutes * MIN);
+    assert.match(env.notices.at(-1).text, new RegExp(`descansa ${breakMinutes} min`));
+    env.api.pausePomodoro();
+    env.api.setPomodoroMinutes(5);
+    assert.equal(env.get().preset, id);
+    env.api.startPomodoro();
+    env.advance(breakMinutes * MIN);
+    assert.equal(env.get().status, 'finished');
+    env.api.setFocusPreset('custom');
+    assert.equal(env.get().minutes, 60);
+    assert.equal(env.get().durationMs, 25 * MIN);
+    assert.deepEqual(env.writes, [{ focusPreset: id }, { focusPreset: 'custom' }]);
+  }
+});
+
+test('editar los minutos cambia al plan personalizado en una sola actualización', () => {
+  const env = setup();
+  env.api.setFocusPreset('deep');
+  env.api.setFocusPreset('constructor');
+  assert.equal(env.get().preset, 'deep');
+  env.api.setPomodoroMinutes(40);
+  assert.equal(env.get().preset, 'custom');
+  assert.equal(env.get().minutes, 40);
+  assert.deepEqual(env.writes.at(-1), { focusPreset: 'custom', pomodoroMinutes: 40 });
 });

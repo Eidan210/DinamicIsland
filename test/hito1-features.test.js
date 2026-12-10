@@ -626,6 +626,7 @@ describe('Hito 1 · Regresiones verificadas y corregidas', () => {
     assert.equal(agySpec.command, 'C:\\Program Files\\agy\\agy.exe');
     assert.ok(!agySpec.args.includes('--print'), 'agy no debe recibir --print');
     assert.ok(agySpec.args.includes('-p=Hola\nmundo'), 'agy debe recibir -p=<prompt>');
+    assert.equal(agySpec.args[agySpec.args.indexOf('--model') + 1], 'gemini-4-hydrogen-low');
     assert.equal(agySpec.stdinText, null);
     assert.match(agySpec.cwd, /notch-dev[\\/]+chat$/i);
 
@@ -637,6 +638,7 @@ describe('Hito 1 · Regresiones verificadas y corregidas', () => {
     const claudeSpec = buildCliLaunchSpec('claude', 'C:\\Users\\demo\\.local\\bin\\claude.exe', 'Texto');
     assert.ok(claudeSpec.args.includes('--tools'));
     assert.ok(claudeSpec.args.includes('--strict-mcp-config'));
+    assert.equal(claudeSpec.args[claudeSpec.args.indexOf('--model') + 1], 'haiku');
     assert.equal(claudeSpec.stdinText, 'Texto');
 
     const geminiCmdSpec = buildCliLaunchSpec('gemini', 'C:\\Users\\My Name\\AppData\\Roaming\\npm\\gemini.cmd', 'Hola');
@@ -645,7 +647,7 @@ describe('Hito 1 · Regresiones verificadas y corregidas', () => {
     assert.equal(geminiCmdSpec.args[0], '/d');
     assert.equal(geminiCmdSpec.args[1], '/s');
     assert.equal(geminiCmdSpec.args[2], '/c');
-    assert.match(geminiCmdSpec.args[3], /^""C:\\Users\\My Name\\AppData\\Roaming\\npm\\gemini\.cmd" --output-format stream-json"$/);
+    assert.match(geminiCmdSpec.args[3], /^""C:\\Users\\My Name\\AppData\\Roaming\\npm\\gemini\.cmd" --output-format stream-json -m flash-lite"$/);
   });
 
   it('translateText realiza fallback al siguiente CLI disponible cuando el primero falla', async () => {
@@ -666,6 +668,33 @@ describe('Hito 1 · Regresiones verificadas y corregidas', () => {
     assert.equal(res.ok, true);
     assert.equal(res.provider, 'gemini');
     assert.equal(res.text, 'Hola mundo');
+  });
+
+  it('IA rápida reserva el modelo profundo para tareas que lo requieren', () => {
+    const { classifyQuickTask, quickModel, quickBackendOrder } = require('../main/quick-ai-models');
+    assert.equal(classifyQuickTask('Traduce al inglés: Analiza este algoritmo paso a paso.'), 'fast');
+    assert.equal(classifyQuickTask('[Contexto: usuario usando Código]\n¿Quién fue Ada Lovelace?'), 'fast');
+    assert.equal(classifyQuickTask('Explica de forma breve y clara este texto:\n\nImplementa una app', 'ocr'), 'fast');
+    assert.equal(classifyQuickTask('Compara estas arquitecturas paso a paso', 'ocr'), 'deep');
+    assert.equal(quickModel('claude', classifyQuickTask('Ayúdame a escribir un correo sin sonar muy formal')), 'sonnet');
+    assert.deepEqual(quickBackendOrder('fast'), ['gemini', 'claude', 'agy', 'codex']);
+    assert.deepEqual(quickBackendOrder('fast', { chatProvider: 'chatgpt' }), ['codex', 'gemini', 'claude', 'agy']);
+    assert.deepEqual(quickBackendOrder('deep', { chatProvider: 'claude', computer: true }), ['claude', 'agy']);
+  });
+
+  it('el traductor devuelve texto del mismo idioma sin lanzar un CLI y respeta Claude manual', async () => {
+    const { translateText } = require('../main/ai-translate');
+    const same = await translateText({ text: 'Hola', from: 'es', to: 'es', provider: 'auto' }, {
+      findCliExecutable: () => { throw new Error('No debe buscar un CLI'); },
+    });
+    assert.equal(same.provider, 'local');
+    assert.equal(same.text, 'Hola');
+    const tried = [];
+    const manual = await translateText({ text: 'Hola', from: 'es', to: 'en', provider: 'claude' }, {
+      findCliExecutable: kind => { tried.push(kind); return null; },
+    });
+    assert.equal(manual.ok, false);
+    assert.deepEqual(tried, ['claude']);
   });
 
   it('quick-eval soporta monedas con tilde ("dólares"), "RUB" offline y multiplicaciones con "x" y paréntesis', async () => {

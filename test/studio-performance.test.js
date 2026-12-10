@@ -5,6 +5,40 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+test('motion timing reuses stylesheet values and still honours live debug and accessibility changes', () => {
+  const overrides = new Map();
+  const defaults = { '--motion-scale': '1', '--ease-out': 'ease-out' };
+  const root = { dataset: {}, style: { getPropertyValue: name => overrides.get(name) || '' } };
+  let reads = 0;
+  const context = vm.createContext({
+    document: { documentElement: root },
+    getComputedStyle: () => ({
+      getPropertyValue(name) {
+        reads++;
+        return overrides.get(name) || defaults[name] || '';
+      },
+    }),
+  });
+  const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/utils.js'), 'utf8').replace(/^export /gm, '');
+  vm.runInContext(source + '\nglobalThis.motion = { getMotionScale, cssEasing };', context);
+  const { getMotionScale, cssEasing } = context.motion;
+
+  for (let repeat = 0; repeat < 5; repeat++) {
+    assert.equal(getMotionScale(), 1);
+    assert.equal(cssEasing('--ease-out'), 'ease-out');
+  }
+  assert.equal(reads, 2);
+
+  overrides.set('--motion-scale', '4');
+  assert.equal(getMotionScale(), 4);
+  root.dataset.reduceMotion = 'true';
+  assert.equal(getMotionScale(), 0);
+  root.dataset.reduceMotion = 'false';
+  overrides.delete('--motion-scale');
+  assert.equal(getMotionScale(), 1);
+  assert.equal(reads, 3);
+});
+
 function clockHarness() {
   const timers = new Map(), listeners = {}, channels = {};
   let matched = [];
@@ -126,4 +160,389 @@ test('music progress responds to pause and hiding without a frame loop or geomet
   playing = false; progress.refresh(); assert.equal(syncs.at(-1).options.playing, false);
   visible = false; callbacks.visibilitychange(); assert.equal(cancels, 1); assert.equal(syncs.length, 2);
   visible = true; reduced = true; callbacks.motion(); assert.equal(cancels, 2); assert.equal(syncs.length, 3);
+});
+
+test('notices.js does not run minute timer when closed and cancels on close/hide', () => {
+  const timers = new Map();
+  let nextTimer = 0;
+  const docListeners = new Map();
+  let fsHandler = null;
+  let pausedHandler = null;
+  const classes = new Set();
+  const makeEl = () => ({
+    hidden: false,
+    inert: true,
+    disabled: false,
+    textContent: '',
+    style: { setProperty() {}, removeProperty() {} },
+    dataset: {},
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+      toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
+    },
+    setAttribute() {},
+    addEventListener() {},
+    replaceChildren() {},
+    focus() {},
+    contains: () => false,
+  });
+  const bellEl = makeEl();
+  const popEl = makeEl();
+  const elements = {
+    island: makeEl(),
+    'notices-button': bellEl,
+    'notices-count': makeEl(),
+    notices: popEl,
+    'notices-list': makeEl(),
+    'notices-empty': makeEl(),
+    'notices-clear': makeEl(),
+    'status-dot': makeEl(),
+    alert: makeEl(),
+    'alert-icon': makeEl(),
+    'alert-app-img': makeEl(),
+    'alert-title': makeEl(),
+    'alert-body': makeEl(),
+    'alert-time': makeEl(),
+  };
+  let bellClick = null;
+  bellEl.addEventListener = (type, fn) => { if (type === 'click') bellClick = fn; };
+
+  const context = vm.createContext({
+    $: (id) => elements[id] || makeEl(),
+    animate: () => null,
+    cssEasing: () => 'ease-out',
+    setText: (el, t) => { el.textContent = t; },
+    getMotionScale: () => 1,
+    state: { isExpanded: true, shape: 'expanded', settings: { locale: 'es-ES' } },
+    showAlert: () => {},
+    updateShape: () => {},
+    claimPanelPopover: () => {},
+    releasePanelPopover: () => {},
+    onPanelChange: () => {},
+    onTabChange: () => {},
+    document: {
+      hidden: false,
+      addEventListener: (t, fn) => docListeners.set(t, fn),
+      createElement: () => makeEl(),
+      createElementNS: () => makeEl(),
+    },
+    window: {
+      notch: {
+        notices: { onAdd: () => {}, onRemove: () => {}, clear: () => {} },
+        onFullscreenChange: (fn) => { fsHandler = fn; },
+        onPausedChange: (fn) => { pausedHandler = fn; },
+      },
+    },
+    setTimeout: (fn, ms) => { const id = ++nextTimer; timers.set(id, { fn, ms }); return id; },
+    clearTimeout: (id) => timers.delete(id),
+  });
+  const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/notices.js'), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace(/^export /gm, '');
+  vm.runInContext(source + '\nglobalThis.api = { initNotices, scheduleMinuteUpdate };', context);
+  context.api.initNotices();
+  assert.equal(timers.size, 0, 'initNotices must not start minute timer when closed');
+
+  bellClick({ stopPropagation() {} });
+  assert.equal(timers.size, 1, 'opening notices arms minute timer');
+
+  docListeners.get('visibilitychange')();
+  assert.equal(timers.size, 1);
+  context.document.hidden = true;
+  docListeners.get('visibilitychange')();
+  assert.equal(timers.size, 0, 'document.hidden cancels minute timer');
+  context.document.hidden = false;
+  docListeners.get('visibilitychange')();
+  assert.equal(timers.size, 1, 'returning visible restarts minute timer while open');
+
+  fsHandler(true);
+  assert.equal(timers.size, 0, 'fullscreen stops minute timer');
+  fsHandler(false);
+  assert.equal(timers.size, 1);
+
+  pausedHandler(true);
+  assert.equal(timers.size, 0, 'paused stops minute timer');
+  pausedHandler(false);
+  assert.equal(timers.size, 1);
+
+  bellClick({ stopPropagation() {} });
+  assert.equal(timers.size, 0, 'closing notices clears minute timer');
+});
+
+test('lyrics.js avoids synchronous offsetWidth reflow and skips completed/zero-span words in paintFill', () => {
+  const lyricsSrc = fs.readFileSync(path.join(__dirname, '../renderer/modules/lyrics.js'), 'utf8');
+  assert.doesNotMatch(lyricsSrc, /\.offsetWidth/, 'lyrics.js must not force reflow via offsetWidth');
+
+  let frameCb = null;
+  let clock = 1000;
+  let fillWrites = 0;
+  const makeWord = (text) => ({
+    textContent: text,
+    style: {
+      setProperty(k, v) { if (k === '--fill') { fillWrites++; this._fill = v; } },
+      removeProperty() {},
+      translate: '',
+    },
+  });
+  const wordA = makeWord('hola');
+  const wordB = makeWord('mundo');
+  const lineEl = {
+    classList: { contains: () => false, toggle: () => {}, remove: () => {}, add: () => {} },
+    style: { setProperty() {}, removeProperty() {} },
+    dataset: {},
+    querySelectorAll: () => [wordA, wordB],
+  };
+  const lyricsEl = { dataset: {}, classList: { toggle() {}, add() {}, remove() {} } };
+  const linesEl = { replaceChildren() {}, classList: { toggle() {} }, style: { setProperty() {} } };
+  const context = vm.createContext({
+    $: (id) => ({ lyrics: lyricsEl, 'lyrics-viewport': { clientHeight: 200, scrollTop: 0 }, 'lyrics-lines': linesEl, 'lyrics-mode': { hidden: false }, 'lyrics-message-text': {}, 'lyrics-retry': { hidden: true } })[id] || {},
+    animate: () => null,
+    isMotionReduced: () => false,
+    setText: () => {},
+    SPRING: 'ease-out',
+    state: { isExpanded: true, media: { title: 'Song', artist: 'Art', album: 'Alb', status: 'playing', rate: 1 }, settings: { lyricsVisible: true } },
+    runOnFrames: (_name, fn) => { frameCb = fn; },
+    stopOnBeat: () => { frameCb = null; },
+    onPanelChange: () => {},
+    getCurrentTab: () => 'music',
+    onTabChange: () => {},
+    getMediaPosition: () => 0,
+    onMediaChange: () => {},
+    seekTo: () => {},
+    performance: { now: () => clock },
+    document: { hidden: false, createElement: () => lineEl, addEventListener() {} },
+    window: { notch: { lyrics: { onChange: () => {}, retry: () => {} } } },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  });
+  const source = lyricsSrc.replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
+  vm.runInContext(source + '\nglobalThis.api = { paintFill, setFillWords: (w) => { fillWords = w; } };', context);
+  context.api.setFillWords([
+    { element: wordA, from: 1000, to: 1000, fill: null, lift: null, done: false },
+    { element: wordB, from: 2000, to: 3000, fill: null, lift: null, done: false },
+  ]);
+  context.api.paintFill(1000);
+  assert.equal(wordA.style._fill, '114%', 'zero-span word completes cleanly without NaN');
+  assert.equal(wordB.style._fill, '-14%', 'initial paint sets pre-start word once');
+  const writesAfterInit = fillWrites;
+  context.api.paintFill(1500);
+  assert.equal(fillWrites, writesAfterInit, 'done word and pre-start word produce zero redundant --fill writes');
+});
+
+test('voice.js animates bars via GPU scaleY without inline height writes', () => {
+  const voiceSrc = fs.readFileSync(path.join(__dirname, '../renderer/modules/voice.js'), 'utf8');
+  assert.doesNotMatch(voiceSrc, /\.style\.height\s*=\s*['"]22px['"]/, 'voice.js must not write bar.style.height = 22px');
+});
+
+test('ai-quick.js coalesces container height measurement via rAF and skips redundant scrollHeight reads', () => {
+  let rafQueue = [];
+  let scrollReads = 0;
+  let offsetReads = 0;
+  const props = new Map();
+  const makeNode = (h = 30) => ({
+    hidden: false,
+    style: {
+      height: '',
+      setProperty: (k, v) => props.set(k, v),
+      removeProperty: (k) => props.delete(k),
+    },
+    dataset: {},
+    classList: { contains: () => false },
+    get offsetHeight() { offsetReads++; return h; },
+    addEventListener() {},
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  });
+  const islandEl = makeNode(200);
+  const inputEl = {
+    value: 'hola',
+    style: { height: '' },
+    get scrollHeight() { scrollReads++; return 42; },
+    addEventListener() {},
+  };
+  const quickViewEl = makeNode(200);
+  quickViewEl.querySelector = (sel) => ({ '.ai-input-head': makeNode(30), '.ai-quick-compose': makeNode(42), '.quick-options': makeNode(28) })[sel] || null;
+  const elements = {
+    island: islandEl,
+    'ai-input-view': quickViewEl,
+    'ai-quick-input': inputEl,
+    'ai-quick-submit': makeNode(28),
+    'ai-input-status': makeNode(24),
+    'ai-calc-card': makeNode(40),
+    'ai-screen-preview-wrap': makeNode(44),
+  };
+  elements['ai-input-status'].hidden = true;
+  elements['ai-calc-card'].hidden = true;
+  elements['ai-screen-preview-wrap'].hidden = true;
+
+  const context = vm.createContext({
+    $: (id) => elements[id] || null,
+    shortModel: (x) => x || '',
+    createMotionGroup: () => ({ play() {}, cancel() {} }),
+    cssEasing: () => 'ease-out',
+    getMotionScale: () => 1,
+    state: { aiQuickOpen: true, shape: 'ai-input', settings: {} },
+    updateShape: () => {},
+    onShapeChange: () => {},
+    testLight: () => {},
+    stopLightByName: () => {},
+    syncQuickAiLight: () => {},
+    runOnBeat: () => {},
+    stopOnBeat: () => {},
+    showComputerOutcome: () => {},
+    clearComputerOutcome: () => {},
+    evaluateQuickExpression: () => null,
+    TRANSLATE_LANGUAGES: [],
+    languageLabelByCode: () => 'es',
+    createUndoHistory: () => ({ setValueProgrammatic() {}, applyAction: () => false }),
+    playClipboardMotion: () => {},
+    stopClipboardMotion: () => {},
+    showPasteHandoff: () => {},
+    requestAnimationFrame: (fn) => { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame: () => { rafQueue = []; },
+    document: { hidden: false, addEventListener() {} },
+    window: { notch: { aiQuick: { onShow() {}, onHide() {}, onEditAction() {} }, ocr: {}, chat: { onUpdate() {} } } },
+    MutationObserver: class { observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  });
+  const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/ai-quick.js'), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace(/^export /gm, '');
+  vm.runInContext(source + '\nglobalThis.api = { initAiQuick, syncQuickInput };', context);
+  context.api.initAiQuick();
+
+  context.api.syncQuickInput();
+  context.api.syncQuickInput();
+  context.api.syncQuickInput();
+  assert.equal(scrollReads, 1, 'repeated syncQuickInput with unchanged text skips scrollHeight reads');
+  assert.equal(offsetReads, 0, 'offsetHeight reads are deferred into a single rAF pass');
+  assert.equal(rafQueue.length, 1, 'multiple height syncs coalesce into one rAF');
+  rafQueue.shift()();
+  assert.ok(props.get('--ai-quick-h'), 'rAF pass writes --ai-quick-h');
+});
+
+test('ai-quick.js restores --ai-quick-h after ask -> translate -> ask and ask -> ocr -> ask with unchanged height', async () => {
+  const { transientCue } = await import('../renderer/modules/transient-motion.js');
+  let rafQueue = [];
+  let cancelCount = 0;
+  const props = new Map();
+  const makeNode = (h = 30) => ({
+    hidden: false,
+    value: '',
+    textContent: '',
+    title: '',
+    style: {
+      height: '',
+      setProperty: (k, v) => props.set(k, v),
+      removeProperty: (k) => props.delete(k),
+    },
+    dataset: {},
+    classList: { contains: () => false },
+    get offsetHeight() { return h; },
+    addEventListener() {},
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  });
+  const islandEl = makeNode(200);
+  const inputEl = {
+    value: '',
+    style: { height: '' },
+    get scrollHeight() { return 38; },
+    addEventListener() {},
+    focus() {},
+  };
+  const quickViewEl = makeNode(200);
+  quickViewEl.querySelector = (sel) => ({
+    '.ai-input-head': makeNode(30),
+    '.ai-quick-compose': makeNode(42),
+    '.quick-options': makeNode(28),
+  })[sel] || null;
+  const elements = {
+    island: islandEl,
+    'ai-input-view': quickViewEl,
+    'ai-quick-input': inputEl,
+    'ai-quick-submit': makeNode(28),
+    'ai-input-status': makeNode(24),
+    'ai-calc-card': makeNode(40),
+    'ai-screen-preview-wrap': makeNode(44),
+    'ai-ask-pane': makeNode(100),
+    'ai-translate-pane': makeNode(100),
+    'ai-ocr-pane': makeNode(100),
+  };
+  elements['ai-input-status'].hidden = true;
+  elements['ai-calc-card'].hidden = true;
+  elements['ai-screen-preview-wrap'].hidden = true;
+  elements['ai-translate-pane'].hidden = true;
+  elements['ai-ocr-pane'].hidden = true;
+
+  const context = vm.createContext({
+    $: (id) => elements[id] || null,
+    shortModel: (x) => x || '',
+    createMotionGroup: () => ({ play() {}, cancel() {} }),
+    transientCue,
+    getMotionScale: () => 1,
+    state: { aiQuickOpen: true, shape: 'ai-input', settings: {} },
+    updateShape: () => {},
+    onShapeChange: () => {},
+    testLight: () => {},
+    stopLightByName: () => {},
+    syncQuickAiLight: () => {},
+    runOnBeat: () => {},
+    stopOnBeat: () => {},
+    showComputerOutcome: () => {},
+    clearComputerOutcome: () => {},
+    evaluateQuickExpression: () => null,
+    TRANSLATE_LANGUAGES: [],
+    languageLabelByCode: () => 'es',
+    createUndoHistory: () => ({ setValueProgrammatic() {}, applyAction: () => false }),
+    playClipboardMotion: () => {},
+    stopClipboardMotion: () => {},
+    showPasteHandoff: () => {},
+    requestAnimationFrame: (fn) => { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame: () => { cancelCount++; rafQueue = []; },
+    document: { hidden: false, addEventListener() {} },
+    window: { notch: { aiQuick: { onShow() {}, onHide() {}, onEditAction() {}, cancelTranslate() {} }, ocr: {}, chat: { onUpdate() {} } } },
+    MutationObserver: class { observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  });
+  const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/ai-quick.js'), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace(/^export /gm, '');
+  vm.runInContext(source + '\nglobalThis.api = { initAiQuick, syncQuickInput, setMode };', context);
+  context.api.initAiQuick();
+
+  const flushRaf = () => {
+    while (rafQueue.length) rafQueue.shift()();
+  };
+
+  context.api.syncQuickInput();
+  flushRaf();
+  assert.equal(props.get('--ai-quick-h'), '196px');
+
+  context.api.setMode('translate', { focus: false });
+  assert.equal(props.has('--ai-quick-h'), false, 'translate mode clears --ai-quick-h');
+
+  context.api.setMode('ask', { focus: false });
+  flushRaf();
+  assert.equal(props.get('--ai-quick-h'), '196px', 'ask -> translate -> ask restores --ai-quick-h');
+
+  context.api.setMode('ocr', { focus: false });
+  assert.equal(props.has('--ai-quick-h'), false, 'ocr mode clears --ai-quick-h');
+
+  context.api.setMode('ask', { focus: false });
+  flushRaf();
+  assert.equal(props.get('--ai-quick-h'), '196px', 'ask -> ocr -> ask restores --ai-quick-h');
+
+  // Also ensure switching away before rAF flushes cancels the pending ask rAF
+  context.api.syncQuickInput({ forceMeasure: true });
+  assert.ok(rafQueue.length >= 1);
+  const cancelsBefore = cancelCount;
+  context.api.setMode('translate', { focus: false });
+  assert.ok(cancelCount > cancelsBefore, 'switching to translate cancels pending askHeightRaf');
 });

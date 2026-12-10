@@ -47,7 +47,7 @@ describe('Fase D: Animación de batería y cápsula limpia (sin anillo invasivo)
   describe('D3: Temporizador limpio y micro-respuestas', () => {
     it('.roll-up y .roll-down conservan tabular-nums y aceleración ágil', () => {
       assert.ok(stylesCss.includes('font-variant-numeric: tabular-nums;'), 'Debe tener tabular-nums');
-      assert.ok(stylesCss.includes('animation: roll-up calc(var(--d-fast) * var(--motion-scale))'), 'Usa --d-fast');
+      assert.match(stylesCss, /animation:\s*roll-up var\(--d-fast\) var\(--spring-smooth\)/, 'Usa --d-fast sin volver a aplicar la escala');
     });
 
     it('pomodoro.js dispara aviso C1 al concluir el bloque', () => {

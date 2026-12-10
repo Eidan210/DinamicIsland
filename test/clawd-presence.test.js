@@ -30,15 +30,17 @@ function setup() {
   class ReviewDate extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }
   const context = vm.createContext({ state, document, Date: ReviewDate, console,
     initGamingScene() {}, // The sprite's SVG is verified in real Electron; this mock owns mode/lifecycle tests.
+    onChatBusyChange(fn) { callbacks.chat = fn; },
     $: id => elements[id], isMotionReduced: () => root.dataset.reduceMotion === 'true', getMotionScale: () => 1, SPRING_POP: 'ease-out',
+    cssEasing: () => 'ease-out',
     animate: (node, frames, options) => { const effect = { node, frames, options, cancelled: false, cancel() { this.cancelled = true; }, finished: new Promise(() => {}) }; animations.push(effect); return effect; },
     runOnBeat: (name, fn, options) => jobs.set(name, { fn, options }), stopOnBeat: name => { const job = jobs.get(name); jobs.delete(name); job?.options.onStop?.(); },
     setTimeout: (fn, ms) => { timers.set(++nextTimer, { fn, ms }); return nextTimer; }, clearTimeout: id => timers.delete(id),
     MutationObserver: class { constructor(fn) { motionObserver = fn; } observe() {} },
-    window: { notch: { clawd: { onSleepChange() {} }, chat: { onUpdate: fn => { callbacks.chat = fn; }, onClear() {} }, onFullscreenChange: fn => { callbacks.fullscreen = fn; }, onPausedChange: fn => { callbacks.paused = fn; } } },
+    window: { notch: { clawd: { onSleepChange() {} }, onFullscreenChange: fn => { callbacks.fullscreen = fn; }, onPausedChange: fn => { callbacks.paused = fn; } } },
   });
   const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/clawd.js'), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
-  vm.runInContext(source + '\ninitClawd();', context);
+  vm.runInContext(source + '\ninitClawd({ onChatBusyChange });', context);
   return { state, clawd, face, stage, gamingStage, button, root, document, events, callbacks, jobs, timers, animations,
     run: code => vm.runInContext(code, context), advance: ms => { now += ms; }, tick: beat => jobs.get('clawd')?.fn(beat), motionChange: () => motionObserver() };
 }
@@ -63,6 +65,14 @@ test('Gaming monta una sola mascota, permite cambiar de juego y pausa su reloj',
   assert.equal(env.clawd.parentElement, env.gamingStage);
   assert.equal(env.clawd.dataset.mode, 'gaming');
   assert.equal(env.clawd.dataset.gamingScene, 'controller');
+  env.state.ai.sessions = [{ id: 'background', status: 'waiting' }];
+  env.run('updateClawd()');
+  assert.equal(env.clawd.dataset.mode, 'gaming', 'una sesión en espera conserva el escenario de Gaming');
+  env.state.ai.pending = [{ id: 'decision' }];
+  env.run('updateClawd()');
+  assert.equal(env.clawd.dataset.mode, 'waiting', 'una decisión que pide atención sí tiene prioridad');
+  env.state.ai.pending = [];
+  env.run('updateClawd()');
   env.run('cycleGamingScene()'); assert.equal(env.clawd.dataset.gamingScene, 'arcade');
   env.run('cycleGamingScene()'); assert.equal(env.clawd.dataset.gamingScene, 'victory');
   env.callbacks.paused(true); assert.equal(env.jobs.size, 0);

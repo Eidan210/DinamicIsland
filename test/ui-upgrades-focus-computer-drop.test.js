@@ -41,7 +41,7 @@ describe('Mejoras visuales: Focus, Dictado, Usar mi PC y Pegar/Soltar documentos
 
   it('reorganiza Focus con protagonismo del temporizador, enlaces legibles y contraste claro', () => {
     assert.match(companion, /--panel-focus-height:\s*420px;/);
-    assert.match(companion, /\.island\[data-shape="expanded"\]:has\(\.view\[data-view="focus"\]\.is-active\)/);
+    assert.match(companion, /\.island\[data-shape="expanded"\]\[data-view-tab="focus"\]/);
     assert.match(companion, /\.focus\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1\.48fr\)\s+minmax\(242px,\s*0\.88fr\);/);
     assert.match(companion, /\.focus \.pomo-core\s*\{[\s\S]*?min-height:\s*102px;/);
     assert.match(companion, /\.focus \.ring-wrap\s*\{[\s\S]*?width:\s*102px;\s*height:\s*102px;/);

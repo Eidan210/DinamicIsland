@@ -5,7 +5,7 @@
 //  - Suite 1: Versión y configuración de ajustes (package.json & main/config.js)
 //  - Suite 2: Música y letras (limpieza de títulos en lrc.js, LRCLIB y caché)
 //  - Suite 3: Bandeja de archivos (apertura de archivos con shell.openPath)
-//  - Suite 4: Casa de Clawd (ventana dedicada y 14 secciones estructuradas)
+//  - Suite 4: Casa de Clawd (ventana dedicada y secciones estructuradas)
 //  - Suite 5: Preload seguro (saveSetting, openCasaDeClawd, openDataFolder, getVersion, tray.open, clearCache)
 //  - Suite 6: Transiciones Glance, rodillo numérico, tabs badges y botones
 //  - Suite 7: Integración en menú contextual e icono del sistema
@@ -144,7 +144,7 @@ describe('Fase 16 — Pulido y Ajustes', () => {
   });
 
   // ===========================================================================
-  //  SUITE 4: Casa de Clawd (Ajustes modulares en 14 secciones)
+  //  SUITE 4: Casa de Clawd (Ajustes modulares)
   // ===========================================================================
   describe('Suite 4: Arquitectura de la Casa de Clawd (main/casa-clawd.js y renderer/casa-clawd.*)', () => {
     const casaModule = require('../main/casa-clawd');
@@ -154,7 +154,7 @@ describe('Fase 16 — Pulido y Ajustes', () => {
       assert.strictEqual(typeof casaModule.getCasaWindow, 'function');
     });
 
-    it('renderer/casa-clawd.html contiene las 14 secciones estructuradas requeridas', () => {
+    it('renderer/casa-clawd.html contiene las secciones estructuradas requeridas', () => {
       const htmlPath = path.join(ROOT, 'renderer', 'casa-clawd.html');
       assert.ok(fs.existsSync(htmlPath), 'renderer/casa-clawd.html debe existir');
       const html = fs.readFileSync(htmlPath, 'utf8');
@@ -162,9 +162,11 @@ describe('Fase 16 — Pulido y Ajustes', () => {
       const expectedSections = [
         'Ajustes de la isla',
         'Pantalla',
-        'Apariencia y luz',
+        'Apariencia',
+        'Píldoras y páginas',
+        'Atajos',
         'Música y letras',
-        'Widgets',
+        'Widgets de Inicio',
         'Horario',
         'Tareas',
         'Focus',
@@ -172,7 +174,7 @@ describe('Fase 16 — Pulido y Ajustes', () => {
         'Bandeja de archivos',
         'Avisos',
         'Claude Code',
-        'IA',
+        'Chat e IA',
         'Voz & Acerca de',
       ];
 
@@ -198,7 +200,7 @@ describe('Fase 16 — Pulido y Ajustes', () => {
       assert.ok(html.includes('id="claude-config-preview"'), 'debe incluir previsualización del bloque de hooks');
     });
 
-    it('renderer/casa-clawd.css define estilos para la aplicación, navegación y tarjetas', () => {
+    it('renderer/casa-clawd.css define estilos para la aplicación, navegación, resortes y tarjetas', () => {
       const cssPath = path.join(ROOT, 'renderer', 'casa-clawd.css');
       assert.ok(fs.existsSync(cssPath), 'renderer/casa-clawd.css debe existir');
       const css = fs.readFileSync(cssPath, 'utf8');
@@ -206,15 +208,29 @@ describe('Fase 16 — Pulido y Ajustes', () => {
       assert.ok(css.includes('.casa-sidebar'), 'debe estilizar .casa-sidebar');
       assert.ok(css.includes('.nav-item'), 'debe estilizar los botones de navegación');
       assert.ok(css.includes('.range-slider'), 'debe estilizar controles deslizantes');
+      assert.ok(css.includes('--spring-view') && css.includes('--spring-snappy'), 'debe usar los resortes de motion-tokens.css');
+      assert.ok(!css.includes('--ease-pop'), 'no debe usar el antiguo --ease-pop');
+      assert.ok(!/\bease-in-out\b/.test(css), 'no debe usar ease-in-out genérico');
+      assert.ok(css.includes('shape-rendering: geometricPrecision'), 'debe declarar geometricPrecision para SF Symbols');
     });
 
-    it('renderer/casa-clawd.js contiene la lógica de navegación y sincronización', () => {
+    it('renderer/casa-clawd.js contiene la lógica de navegación, iconos sprite, ciclo de vida y sincronización', () => {
       const jsPath = path.join(ROOT, 'renderer', 'casa-clawd.js');
       assert.ok(fs.existsSync(jsPath), 'renderer/casa-clawd.js debe existir');
       const js = fs.readFileSync(jsPath, 'utf8');
       assert.ok(js.includes('saveSetting'), 'debe interactuar con saveSetting');
       assert.ok(js.includes('lyrics.clearCache'), 'debe llamar a lyrics.clearCache');
       assert.ok(js.includes('openDataFolder'), 'debe llamar a openDataFolder');
+      assert.ok(js.includes('createSpriteIcon'), 'debe usar createSpriteIcon con <use href>');
+      assert.ok(js.includes('pagehide') && js.includes('beforeunload'), 'debe limpiar recursos al descargar la ventana');
+    });
+
+    it('renderer/casa-clawd.html enlaza motion-tokens.css y define sprite SF Symbols 24x24', () => {
+      const html = fs.readFileSync(path.join(ROOT, 'renderer', 'casa-clawd.html'), 'utf8');
+      assert.ok(html.includes('href="motion-tokens.css"'), 'debe enlazar motion-tokens.css');
+      assert.ok(html.includes('<svg class="sprite"'), 'debe incluir bloque sprite SF Symbols');
+      assert.ok(html.includes('shape-rendering="geometricPrecision"'), 'sprite debe usar geometricPrecision');
+      assert.ok(html.includes('class="select-wrap"'), 'selects visibles deben envolverse en .select-wrap');
     });
   });
 

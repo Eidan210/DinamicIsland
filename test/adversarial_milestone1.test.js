@@ -285,7 +285,7 @@ runTest('3.5 Vertical clearance calculation confirms chat-log never collapses or
 // =============================================================================
 // SUITE 4: Window Height = 538 & Drop Shadow Clipping Analysis
 // =============================================================================
-console.log('\n--- SUITE 4: WINDOW_HEIGHT = 538 & Drop Shadow Margin ---');
+console.log('\n--- SUITE 4: Window height & drop shadow margin ---');
 
 runTest('4.1 Window geometry constants in main/window.js match exact project specifications', () => {
   const geom = getWindowGeometry();
@@ -294,7 +294,7 @@ runTest('4.1 Window geometry constants in main/window.js match exact project spe
   assert.equal(geom.TOP_GAP, 8, 'TOP_GAP must be 8');
   assert.equal(geom.SHADOW_MARGIN, 50, 'SHADOW_MARGIN must be 50');
   assert.equal(geom.WINDOW_WIDTH, 880, 'WINDOW_WIDTH must be 780 + 50*2 = 880');
-  assert.equal(geom.WINDOW_HEIGHT, 538, 'WINDOW_HEIGHT must be 8 + 480 + 50 = 538');
+  assert.equal(geom.WINDOW_HEIGHT, 556, 'WINDOW_HEIGHT reserves the maximum top gap, floating offset and panel shadow');
 });
 
 runTest('4.2 Resting box-shadow clearance: SHADOW_MARGIN (50px) strictly exceeds shadow reach (40px)', () => {

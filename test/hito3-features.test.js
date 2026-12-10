@@ -427,7 +427,8 @@ describe('Hito 3 · Motor iCal RFC 5545, caché local, recordatorios y tareas ed
 // -----------------------------------------------------------------------------
 
 describe('Hito 3 · Renderer: Tablero Agenda (Imagen 6) y sincronización de Páginas en #tabbar (Imagen 7)', () => {
-  it('applyTabConfig en tabs.js reordena pestañas, oculta desactivadas y redirige si la pestaña activa se oculta', () => {
+  it('applyTabConfig en tabs.js reordena pestañas, oculta desactivadas y redirige si la pestaña activa se oculta', async () => {
+    const { planPanelHandoff, planTabMarker } = await import('../renderer/modules/panel-motion.js');
     const buttons = new Map();
     const views = new Map();
     const tabNames = ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'];
@@ -505,6 +506,7 @@ describe('Hito 3 · Renderer: Tablero Agenda (Imagen 6) y sincronización de Pá
     const ctx = vm.createContext({
       state,
       $: (id) => ({ tabbar, 'tab-indicator': indicator })[id] || null,
+      planPanelHandoff, planTabMarker,
       animate: () => ({ cancel() {} }),
       cssEasing: () => 'ease-out',
       prettyAccelerator: (a) => a.replace('Control', 'Ctrl'),
@@ -631,6 +633,11 @@ describe('Hito 3 · Renderer: Tablero Agenda (Imagen 6) y sincronización de Pá
       $: makeEl,
       setText: (el, v) => { if (el) el.textContent = v; },
       capitalize: (s) => (s ? s[0].toUpperCase() + s.slice(1) : ''),
+      createMotionGroup: () => ({ play() {}, cancel() {} }),
+      getMotionScale: () => 0,
+      getCurrentTab: () => 'agenda',
+      onTabChange() {},
+      onPanelChange() {},
       onClockTick: (cb) => { clockTickCb = cb; },
       syncNoteTasks: () => {},
       document: {

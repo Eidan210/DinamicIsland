@@ -250,7 +250,11 @@ function getWindowGeometry() {
   const shadowMargin = shadowMarginMatch ? parseInt(shadowMarginMatch[1], 10) : 50;
 
   const windowWidth = panelWidth + shadowMargin * 2;
-  const windowHeight = topGap + panelHeight + shadowMargin;
+  const heightExpression = /const\s+WINDOW_HEIGHT\s*=\s*([^;]+)/.exec(content)?.[1];
+  const heightParts = heightExpression?.split('+').map(part => getConst(part.trim()));
+  const windowHeight = heightParts?.every(Number.isFinite)
+    ? heightParts.reduce((height, value) => height + value, 0)
+    : topGap + panelHeight + shadowMargin;
 
   return {
     PANEL_WIDTH: panelWidth,
