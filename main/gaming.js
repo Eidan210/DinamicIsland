@@ -60,7 +60,14 @@ function inspectSource(batPath, io = fs) {
       recoveryNeeded: io.existsSync(path.join(path.dirname(batPath), 'state', 'session.json')),
     };
   } catch (error) {
-    return { available: false, batPath, configuredGames: 0, recoveryNeeded: false, error: clean(error.message || 'No se encontró MODO_BESTIA_PRO.bat.') };
+    // Los errores del sistema (ENOENT, EACCES...) traen rutas internas y jerga: la página
+    // solo muestra un mensaje humano. Si el script no existe aún, invitamos a elegirlo.
+    const message = error?.code === 'ENOENT'
+      ? 'Selecciona tu script para empezar.'
+      : error?.code
+        ? 'No se pudo leer el script. Revisa los permisos de la carpeta.'
+        : error?.message || 'No se encontró MODO_BESTIA_PRO.bat.';
+    return { available: false, missing: error?.code === 'ENOENT', batPath, configuredGames: 0, recoveryNeeded: false, error: clean(message) };
   }
 }
 
@@ -174,7 +181,7 @@ function createGamingController(options) {
       ...status, profile: { ...PROFILE }, source: {
         available: source.available, name: 'MODO BESTIA PRO', version: source.version || '',
         path: source.batPath, configuredGames: source.configuredGames, recoveryNeeded: source.recoveryNeeded,
-        error: source.error || '',
+        error: source.error || '', missing: source.missing === true,
       },
     };
   }

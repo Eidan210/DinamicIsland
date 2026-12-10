@@ -136,7 +136,8 @@ function render() {
   el('gaming-message').hidden = !message || !el('gaming-details').hidden;
   text('gaming-details-message', localError);
   el('gaming-details-message').hidden = !localError;
-  el('gaming-message').dataset.error = String(Boolean(localError || scriptWarning) || phase === 'error' || unavailable);
+  // Un script que aún no se ha elegido es un primer paso, no un error: se ve en tono neutro.
+  el('gaming-message').dataset.error = String(Boolean(localError || scriptWarning) || phase === 'error' || (unavailable && source.missing !== true));
   el('gaming-launch').title = busy ? 'Al terminar se restauran los ajustes guardados por el script' : 'Inicia la opción 1 con el perfil 3 · requiere permisos de administrador';
   renderClock();
 }
