@@ -3356,6 +3356,8 @@
 /* ---------- 6. Clipboard (#view-clipboard) — Category-Coded Bento & Radiant Tray ---------- */
 .panel .clip-page {
   gap: 10px;
+  /* Margen interior como el de Nota: "Borrar" y el contador ya no tocan el borde */
+  padding: 6px 8px 8px;
 }
 
 .panel .clip-head :is(.segmented, .segment, .segmented-indicator, .clip-search, .text-btn),
@@ -3874,6 +3876,13 @@
   grid-template-rows: 22px minmax(0, 1fr) 54px 34px;
   gap: 8px;
   padding-right: 2px;
+}
+
+/* El aviso ocupa la fila de la tarjeta de partida (54 px, encima de las herramientas) */
+.panel .gaming-message {
+  right: 2px;
+  bottom: 42px;
+  min-height: 54px;
 }
 
 .panel .gaming-telemetry-head {

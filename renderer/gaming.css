@@ -42,7 +42,7 @@
 .gaming-info:hover { background: #b89ce429; }
 .gaming-hero-foot { position: absolute; bottom: 12px; left: 18px; right: 14px; display: flex; align-items: center; gap: 5px; font-size: 10px; letter-spacing: -.01em; color: #afa5c1; white-space: nowrap; }
 .gaming-session-dot { width: 3px; height: 3px; background: #baa7e5; border-radius: 50%; flex-shrink: 0; }
-.gaming-dashboard { display: grid; grid-template-rows: 20px minmax(0,1fr) 50px 30px; gap: 8px; min-width: 0; min-height: 0; }
+.gaming-dashboard { position: relative; display: grid; grid-template-rows: 20px minmax(0,1fr) 50px 30px; gap: 8px; min-width: 0; min-height: 0; }
 .gaming-telemetry-head { display: flex; gap: 7px; align-items: center; min-width: 0; }
 .gaming-live-label { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--text-dim); }
 .gaming-live-label i { width: 4px; height: 4px; border-radius: 50%; background: #83cead; }
@@ -75,7 +75,8 @@
 .gaming-tools button svg { width: 11px; height: 11px; }
 .gaming-tools button:hover { color: var(--text-strong); background: rgba(var(--ink), .05); }
 .gaming button:disabled { opacity: .5; cursor: default; }
-.gaming-message { position: absolute; z-index: 4; bottom: 38px; right: 0; width: calc((100% - 14px) / 2.04); min-height: 50px; display: flex; align-items: center; margin: 0; padding: 9px 11px; border: 1px solid var(--game-edge); border-radius: 12px; background: var(--glass-solid, #1b1b22); color: var(--text-dim); font-size: 10px; line-height: 13px; box-shadow: 0 3px 8px #00000012; }
+/* Vive dentro del panel derecho y tapa justo la tarjeta de partida, sea cual sea el reparto de columnas */
+.gaming-message { position: absolute; z-index: 4; bottom: 38px; left: 0; right: 0; min-height: 50px; display: flex; align-items: center; margin: 0; padding: 9px 11px; border: 1px solid var(--game-edge); border-radius: 12px; background: var(--glass-solid, #1b1b22); color: var(--text-dim); font-size: 10px; line-height: 13px; box-shadow: 0 3px 8px #00000012; }
 .gaming-message[data-error="true"] { border-color: #b78d4350; color: var(--warning); }
 .gaming-message[hidden], .gaming-details[hidden], .gaming [hidden] { display: none; }
 .gaming-details { position: absolute; inset: 0; z-index: 6; padding: 17px 20px; overflow: auto; border: 1px solid var(--game-edge); border-radius: 20px; background: var(--glass-solid, #17171c); }
