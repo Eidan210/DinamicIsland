@@ -70,9 +70,10 @@ function normalizeTelemetry(value) {
   return {
     at: Date.now(), acOnline: typeof value.acOnline === 'boolean' ? value.acOnline : null,
     gpu: g && typeof g === 'object' ? {
-      name: clean(g.Name, 90), utilization: num(g.Util, 100), temperature: num(g.Temp, 150),
-      power: num(g.Power, 2000), powerLimit: num(g.PowerLimit, 2000), clockMHz: num(g.ClockGr, 10000),
-      vramUsedMB: num(g.VramUsed, 1000000), vramTotalMB: num(g.VramTotal, 1000000), reasons: num(g.Reasons, Number.MAX_SAFE_INTEGER),
+      name: clean(g.name ?? g.Name, 90), utilization: num(g.util ?? g.Util, 100), temperature: num(g.temp ?? g.Temp, 150),
+      power: num(g.power ?? g.Power, 2000), powerLimit: num(g.powerLimit ?? g.PowerLimit, 2000), clockMHz: num(g.clockGr ?? g.ClockGr, 10000),
+      vramUsedMB: num(g.vramUsed ?? g.VramUsed, 1000000), vramTotalMB: num(g.vramTotal ?? g.VramTotal, 1000000),
+      reasons: num(g.reasons ?? g.Reasons, Number.MAX_SAFE_INTEGER),
     } : null,
     games: (Array.isArray(value.games) ? value.games : []).slice(0, 12)
       .filter(game => game && typeof game.name === 'string' && Number.isInteger(game.pid) && game.pid > 0)
@@ -86,6 +87,7 @@ function createGamingController(options) {
   const launch = options.spawn || spawn;
   const clock = options.now || Date.now;
   const emit = options.emit || (() => {});
+  const native = options.native;
   const timers = options.timers || { setInterval, clearInterval };
   let selectedPath = options.sourcePath;
   const preferencePath = path.join(options.dataDir, 'source.json');
@@ -114,6 +116,15 @@ function createGamingController(options) {
     promptTimer = null;
     status.prompt = null;
   }
+  async function probe(name) {
+    if (options.probeGame) return options.probeGame(name);
+    if (native?.supported()) {
+      const result = await native.request('gaming-probe', [name]);
+      if (Array.isArray(result?.games)) return result.games;
+    }
+    return probeGameProcess(name, options);
+  }
+
   async function handleForeground(message) {
     const raw = typeof message?.rawName === 'string' ? message.rawName.trim().replace(/\.exe$/i, '') : '';
     const name = gameName(raw);
@@ -129,7 +140,7 @@ function createGamingController(options) {
     if (!source.available || !/^[\p{L}\p{N} ._!()+-]{1,80}$/u.test(raw) || /launcher$/i.test(raw) || !source.gameNames?.includes(name) || probes.has(name)) return;
     probes.add(name);
     let instances;
-    try { instances = await (options.probeGame || (value => probeGameProcess(value, options)))(raw); }
+    try { instances = await probe(raw); }
     catch { return; }
     finally { probes.delete(name); }
     if (disposed || latestForeground !== name || job || BUSY.has(status.phase) || options.canOffer?.() === false || !Array.isArray(instances)) return;
@@ -185,10 +196,39 @@ function createGamingController(options) {
     if (!observer) return;
     const previous = observer;
     observer = null;
-    previous.kill(); // Read-only observer; never the elevated session worker.
+    if (previous.interval !== undefined) timers.clearInterval(previous.interval);
+    else previous.kill(); // Read-only observer.
   }
-  function startObserver() {
-    if (observer || job || !visible || !source.available || disposed) return;
+
+  function startNativeObserver() {
+    const current = { interval: null, pending: false };
+    observer = current;
+    const sample = async () => {
+      if (current.pending || observer !== current) return;
+      current.pending = true;
+      const result = await native.request('gaming-sample', source.gameNames || []);
+      current.pending = false;
+      if (observer !== current) return;
+      if (!result) {
+        stopObserver();
+        startObserver({ allowNative: false });
+        return;
+      }
+      status.telemetry = withSystem(normalizeTelemetry(result));
+      publish();
+    };
+    current.interval = timers.setInterval(() => { void sample(); }, 2400);
+    current.interval?.unref?.();
+    void sample();
+  }
+
+  function startObserver({ allowNative = true } = {}) {
+    if (observer || job || !visible || disposed) return;
+    if (allowNative && native?.supported() && (!source.available || source.configStamp)) {
+      startNativeObserver();
+      return;
+    }
+    if (!source.available) return;
     let buffered = '';
     const child = launch(options.powershell || 'powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', options.bridgePath,
@@ -312,6 +352,35 @@ function createGamingController(options) {
 }
 
 let controller;
+let nativeGaming;
+
+function connectGamingHelper(helper) {
+  let nextId = 0;
+  const pending = new Map();
+  helper.onHelperMessage('gaming-result', message => pending.get(message.id)?.(message.failed ? null : message));
+  helper.onHelperStatus(status => {
+    if (status !== 'ok') for (const finish of pending.values()) finish(null);
+  });
+  return {
+    supported: () => helper.supportsGamingTelemetry?.() === true,
+    request(command, names) {
+      if (!helper.supportsGamingTelemetry?.()) return Promise.resolve(null);
+      return new Promise(resolve => {
+        const id = ++nextId;
+        const finish = value => {
+          clearTimeout(timer);
+          pending.delete(id);
+          resolve(value);
+        };
+        const timer = setTimeout(() => finish(null), 3500);
+        timer.unref?.();
+        pending.set(id, finish);
+        helper.sendToHelper(`${command} ${JSON.stringify({ id, names })}`);
+      });
+    },
+  };
+}
+
 function getController() {
   if (!controller) {
     const { app } = require('electron');
@@ -320,6 +389,7 @@ function getController() {
       sourcePath: path.join(app.getPath('desktop'), 'hp config+ (1)', 'MODO_BESTIA_PRO.bat'),
       dataDir: path.join(app.getPath('userData'), 'gaming'),
       bridgePath: app.isPackaged ? path.join(process.resourcesPath, 'GamingBridge.ps1') : path.join(__dirname, '..', 'helpers', 'GamingBridge.ps1'),
+      native: nativeGaming,
       canOffer: () => { const { state } = require('./state'); return !state.isPaused && !state.isQuitting; },
       emit: value => {
         require('./window').setGamingPromptVisible(Boolean(value.prompt));
@@ -334,6 +404,7 @@ function initGaming() {
   if (initialized) return;
   initialized = true;
   const helper = require('./helper');
+  nativeGaming = connectGamingHelper(helper);
   helper.onHelperMessage('foreground', message => { getController().handleForeground(message).catch(() => {}); });
   helper.onHelperStatus(status => { if (status === 'ok') helper.sendToHelper('foreground on'); });
   if (helper.getHelperStatus() === 'ok') helper.sendToHelper('foreground on');

@@ -22,6 +22,7 @@ internal static class ActiveAppModule
     private const ushort VkKeyV = 0x56;
 
     private static IntPtr _lastAppHwnd;
+    private static uint _lastAppPid;
     private static string _lastAppName = "";
     private static string _lastAppTitle = "";
     private static volatile bool _enabled;
@@ -57,12 +58,7 @@ internal static class ActiveAppModule
             var procName = proc.ProcessName;
 
             // Ignorar ventanas de Notch y de Electron
-            if (procName.Equals("electron", StringComparison.OrdinalIgnoreCase) ||
-                procName.Equals("notch", StringComparison.OrdinalIgnoreCase) ||
-                procName.Equals("WinHelper", StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
+            if (IsNotchProcess(procName)) return;
 
             var title = "";
             try { title = proc.MainWindowTitle; } catch { }
@@ -70,6 +66,7 @@ internal static class ActiveAppModule
             lock (SyncLock)
             {
                 _lastAppHwnd = hwnd;
+                _lastAppPid = pid;
                 _lastAppName = procName;
                 _lastAppTitle = title;
             }
@@ -170,6 +167,34 @@ internal static class ActiveAppModule
         ForceForeground(targetHwnd);
         return GetForegroundWindow() == targetHwnd;
     }
+
+    internal static bool EnsureDesktopInputFocus()
+    {
+        var foreground = GetForegroundWindow();
+        if (foreground == IntPtr.Zero || GetWindowThreadProcessId(foreground, out var pid) == 0) return false;
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            if (!IsNotchProcess(process.ProcessName)) return GetForegroundWindow() == foreground;
+
+            IntPtr target;
+            uint targetPid;
+            lock (SyncLock)
+            {
+                target = _lastAppHwnd;
+                targetPid = _lastAppPid;
+            }
+            return target != IntPtr.Zero && GetWindowThreadProcessId(target, out var currentPid) != 0 &&
+                   currentPid == targetPid && FocusWindow(target);
+        }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    private static bool IsNotchProcess(string name) =>
+        name.Equals("electron", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("notch", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("WinHelper", StringComparison.OrdinalIgnoreCase);
 
     private static void ForceForeground(IntPtr targetHwnd)
     {

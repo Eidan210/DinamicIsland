@@ -103,6 +103,7 @@ internal static class ComputerModule
             {
                 string text = data.GetProperty("text").GetString() ?? "";
                 if (text.Length is 0 or > 4000 || text.Contains('\0')) throw new ArgumentException("Texto inválido.");
+                if (!ActiveAppModule.EnsureDesktopInputFocus()) throw new InvalidOperationException("Selecciona la ventana donde quieres escribir.");
                 foreach (char character in text)
                 {
                     token.ThrowIfCancellationRequested();
@@ -116,6 +117,7 @@ internal static class ComputerModule
             {
                 var keys = data.GetProperty("keys").EnumerateArray().Select(k => KeyCode(k.GetString() ?? "")).ToArray();
                 if (keys.Length is < 1 or > 5 || keys.Distinct().Count() != keys.Length) throw new ArgumentException("Teclas inválidas.");
+                if (!ActiveAppModule.EnsureDesktopInputFocus()) throw new InvalidOperationException("Selecciona la ventana que debe recibir el teclado.");
                 var pressed = new List<ushort>();
                 try
                 {

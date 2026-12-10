@@ -38,6 +38,8 @@ let waterData = {
 
 let saveQueue = Promise.resolve();
 let reminderTimer = null;
+let waterStopped = false;
+let resumeRegistered = false;
 
 function getWaterPath() {
   const base = (app && typeof app.getPath === 'function')
@@ -55,6 +57,7 @@ function getTodayDateString() {
 }
 
 async function loadWater() {
+  waterStopped = false;
   const filePath = getWaterPath();
   try {
     const raw = stripBom(await fs.promises.readFile(filePath, 'utf8'));
@@ -150,6 +153,8 @@ function drinkWater(ml = waterData.cupMl) {
 
 function scheduleNextReminder() {
   clearTimeout(reminderTimer);
+  reminderTimer = null;
+  if (waterStopped) return;
   const now = new Date();
   const currentHour = now.getHours();
 
@@ -185,7 +190,7 @@ function triggerReminder() {
     key: 'water:reminder',
     kind: 'water',
     tone: 'info',
-    title: '💧 Hora de tomar agua',
+    title: 'Hora de tomar agua',
     text: `${waterData.consumedMl}/${waterData.targetMl} ml`,
     alert: true,
   });
@@ -194,21 +199,39 @@ function triggerReminder() {
   scheduleNextReminder();
 }
 
+function onSystemResume() {
+  if (waterStopped) return;
+  checkDayReset();
+  scheduleNextReminder();
+  broadcast();
+}
+
+function stopWater() {
+  waterStopped = true;
+  if (reminderTimer) {
+    clearTimeout(reminderTimer);
+    reminderTimer = null;
+  }
+  if (resumeRegistered && powerMonitor && typeof powerMonitor.removeListener === 'function') {
+    powerMonitor.removeListener('resume', onSystemResume);
+    resumeRegistered = false;
+  }
+}
+
 function initWater() {
+  waterStopped = false;
   loadWater();
 
   // Al despertar el PC de la suspensión, recalculamos el recordatorio sin sondeos
-  if (powerMonitor) {
-    powerMonitor.on('resume', () => {
-      checkDayReset();
-      scheduleNextReminder();
-      broadcast();
-    });
+  if (powerMonitor && !resumeRegistered && typeof powerMonitor.on === 'function') {
+    powerMonitor.on('resume', onSystemResume);
+    resumeRegistered = true;
   }
 }
 
 module.exports = {
   initWater,
+  stopWater,
   loadWater,
   getWaterState,
   drinkWater,

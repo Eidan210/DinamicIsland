@@ -12,6 +12,7 @@ const { app, BrowserWindow, Menu, screen } = require('electron');
 const path = require('node:path');
 const { IS_DEV, ROOT_DIR, state } = require('./state');
 const { sendToRenderer } = require('./bridge');
+const { islandPage, protectNavigation } = require('./window-security');
 const pomodoro = require('./pomodoro');
 const music = require('./music');
 
@@ -19,14 +20,17 @@ const music = require('./music');
 // para la sombra (y para el pequeño rebote al abrirse). La animación se hace
 // con CSS dentro de esta ventana fija, porque redimensionar ventanas
 // transparentes en Windows produce parpadeos.
-// ⚠️ Si cambias PANEL_* o TOP_GAP, cambia también las variables de renderer/styles.css.
+// ⚠️ Si cambias PANEL_* o el desplazamiento flotante, revisa también el CSS de la isla.
 const PANEL_WIDTH = 780;
 const PANEL_HEIGHT = 480;
-const TOP_GAP = 8; // separación entre el borde de arriba de la pantalla y el notch
-const FLOAT_OFFSET = 14; // cuánto baja la isla en el estilo 'floating' (igual que --float-offset en styles.css)
+const MAX_TOP_GAP = 12; // máximo del margen configurable en Pantalla
+const FLOAT_OFFSET = 14; // separación extra en island-placement.css
 const SHADOW_MARGIN = 50; // espacio extra alrededor para que la sombra no se corte
 const WINDOW_WIDTH = PANEL_WIDTH + SHADOW_MARGIN * 2; // 880 px
-const WINDOW_HEIGHT = TOP_GAP + PANEL_HEIGHT + SHADOW_MARGIN; // 538 px
+// Reserva el margen máximo para evitar redimensionar la ventana al cambiar de forma.
+const WINDOW_HEIGHT = MAX_TOP_GAP + FLOAT_OFFSET + PANEL_HEIGHT + SHADOW_MARGIN;
+let launchGreetingFinished = false;
+let openPanelAfterGreeting = false;
 
 /** Obtiene el monitor configurado o el principal. */
 function getTargetDisplay() {
@@ -38,15 +42,19 @@ function getTargetDisplay() {
   return screen.getPrimaryDisplay();
 }
 
-/** Calcula dónde va la ventana según el monitor, escala y margen superior. */
+function getDisplayOptions() {
+  return screen.getAllDisplays().map(({ id, label, bounds }, index) => ({
+    id: String(id),
+    label: `${label || `Pantalla ${index + 1}`} · ${bounds.width} × ${bounds.height}`,
+  }));
+}
+
+/** Calcula dónde va la ventana según el monitor y la escala. */
 function getWindowBounds() {
   const display = getTargetDisplay();
   const zoomFactor = ((state.settings && state.settings.scale) || 100) / 100;
-  const topGap = state.settings && Number.isFinite(state.settings.topGap) ? state.settings.topGap : TOP_GAP;
   const scaledWidth = Math.round(WINDOW_WIDTH * zoomFactor);
-  // En estilo flotante la isla baja FLOAT_OFFSET: la ventana crece lo mismo para no cortar la sombra.
-  const floatGap = state.settings && state.settings.islandStyle === 'floating' ? FLOAT_OFFSET : 0;
-  const scaledHeight = Math.round((WINDOW_HEIGHT + (topGap - TOP_GAP) + floatGap) * zoomFactor);
+  const scaledHeight = Math.round(WINDOW_HEIGHT * zoomFactor);
   // bounds = el monitor completo → centramos: display.bounds.width - WINDOW_WIDTH escalado
   return {
     x: Math.round(display.bounds.x + (display.bounds.width - scaledWidth) / 2),
@@ -60,7 +68,7 @@ function createWindow() {
   const studioPreview = app.commandLine?.hasSwitch?.('studio-preview') === true;
   const win = new BrowserWindow({
     ...getWindowBounds(),
-    title: 'Notch',
+    title: studioPreview ? 'Notch Studio · Preview' : 'Notch',
     show: false, // la mostramos cuando el HTML esté listo (evita un destello)
     frame: false, // sin barra de título ni bordes
     transparent: true, // lo que no pinte el CSS se ve transparente
@@ -83,8 +91,13 @@ function createWindow() {
     },
   });
   state.win = win;
+  if (studioPreview) {
+    openAfterLaunchGreeting();
+    win.on('page-title-updated', (event) => event.preventDefault());
+  }
 
-  win.loadFile(path.join(ROOT_DIR, 'renderer', 'index.html'));
+  protectNavigation(win.webContents);
+  win.loadFile(islandPage);
 
   // Empezamos en modo "atravesable": los clics pasan a las ventanas de abajo.
   // Con forward: true la página sigue recibiendo los MOVIMIENTOS del ratón, y
@@ -92,7 +105,7 @@ function createWindow() {
   win.setIgnoreMouseEvents(true, { forward: true });
 
   // showInactive = mostrar la ventana SIN robarle el foco a la app que uses.
-  win.once('ready-to-show', () => win.showInactive());
+  win.once('ready-to-show', syncFullscreenPresentation);
 
   // Cada vez que la página (re)carga, le mandamos el estado actual. Así un
   // Ctrl+R en las DevTools no deja a main y a la página desincronizados.
@@ -135,15 +148,16 @@ function createWindow() {
     if (!win.isDestroyed()) win.destroy();
   });
 
+  win.on('closed', () => {
+    stopDevMetricsLogger();
+    if (state.win === win) state.win = null;
+  });
+
   // Clic derecho en cuadros de texto o selección en Ask Notch: menú contextual.
   win.webContents.on('context-menu', (_event, params) => {
     if (params.isEditable) showEditMenu();
     else if ((params.selectionText || '').trim() || state.aiQuickOpen) showSelectionMenu(params);
   });
-
-  // Seguridad: la página nunca navega a otra URL ni abre ventanas nuevas.
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   // Si el proceso de la página se cae, lo recargamos: el notch no debe desaparecer.
   win.webContents.on('render-process-gone', (_event, details) => {
@@ -167,6 +181,10 @@ function repositionWindow() {
     const zoomFactor = ((state.settings && state.settings.scale) || 100) / 100;
     win.webContents.setZoomFactor(zoomFactor);
   }
+}
+
+function applyScreenPlacement(previous) {
+  if (previous.scale !== state.settings.scale || previous.monitor !== state.settings.monitor) repositionWindow();
 }
 
 let metricsInterval = null;
@@ -227,6 +245,35 @@ function isFullscreenActive() {
   return isFullscreenHidden;
 }
 
+/** El reloj del saludo empieza cuando la ventana nativa ya se puede ver. */
+function waitForLaunchWindow() {
+  const { win } = state;
+  if (!win || win.isDestroyed()) return false;
+  if (win.isVisible()) return true;
+  return new Promise(resolve => {
+    const shown = () => finish(true);
+    const closed = () => finish(false);
+    function finish(visible) {
+      win.removeListener('show', shown);
+      win.removeListener('closed', closed);
+      resolve(visible);
+    }
+    win.once('show', shown);
+    win.once('closed', closed);
+  });
+}
+
+/** Apertura solicitada por la vista previa o por otra instancia durante el arranque. */
+function openAfterLaunchGreeting() {
+  if (launchGreetingFinished) setExpanded(true);
+  else openPanelAfterGreeting = true;
+}
+
+function finishLaunchGreeting() {
+  launchGreetingFinished = true;
+  if (openPanelAfterGreeting) setExpanded(true);
+}
+
 // -----------------------------------------------------------------------------
 // Abrir y cerrar el panel
 // -----------------------------------------------------------------------------
@@ -240,7 +287,9 @@ function isFullscreenActive() {
  */
 function setExpanded(expanded, { restoreFocus = false } = {}) {
   const { win } = state;
-  if (!win || win.isDestroyed() || expanded === state.isExpanded) return;
+  if (!win || win.isDestroyed()) return;
+  if (expanded) openPanelAfterGreeting = false;
+  if (expanded === state.isExpanded) return;
   state.isExpanded = expanded;
   sendToRenderer('notch:expanded', expanded);
 
@@ -264,16 +313,17 @@ function releaseFocus() {
 }
 
 /** Abre el panel directamente en una página (atajos Ctrl+Alt+1…6, la notificación...). */
-function openTab(tabName, { files = false } = {}) {
+function openTab(tabName, { files = false, chat = false } = {}) {
   const { win } = state;
   if (!win || win.isDestroyed()) return;
   const hidden = Array.isArray(state.settings?.hiddenPages) ? state.settings.hiddenPages : [];
-  if (hidden.includes(tabName) && !files) return;
+  if (hidden.includes(tabName) && !files && !chat) return;
   state.currentTab = tabName;
   // Primero cambiamos de página y después abrimos: así el panel se abre ya en
   // ella, sin verse antes la anterior.
   if (files) sendToRenderer('notch:show-tray');
   else sendToRenderer('notch:show-tab', tabName);
+  if (chat) sendToRenderer('notch:show-chat');
   if (state.isExpanded) win.focus(); // ya abierto: el foco, para poder escribir (p. ej. en la Nota)
   else setExpanded(true);
 }
@@ -339,11 +389,25 @@ function setMouseInteractive(interactive) {
 function showContextMenu() {
   const { win } = state;
   const musicPlaying = music.isMusicPlaying();
+  const canOpenFocus = !state.settings.hiddenPages?.includes('focus');
   const menu = Menu.buildFromTemplate([
     { label: state.isExpanded ? 'Cerrar panel' : 'Abrir panel', click: toggleExpanded },
     {
       label: pomodoro.isPomodoroRunning() ? 'Pausar Pomodoro' : 'Iniciar Pomodoro',
       click: pomodoro.togglePomodoro,
+    },
+    {
+      label: 'Temporizadores Focus',
+      enabled: canOpenFocus,
+      submenu: [
+        { label: 'Abrir Focus', click: () => openTab('focus') },
+        { type: 'separator' },
+        ...Object.entries(require('./config').FOCUS_PRESETS).map(([id, preset]) => ({
+          label: `${preset.label} · ${preset.minutes} min + ${preset.breakMinutes} min`,
+          enabled: !pomodoro.isPlanLocked(),
+          click: () => { pomodoro.setFocusPreset(id); openTab('focus'); },
+        })),
+      ],
     },
     {
       label: musicPlaying ? 'Pausar música' : 'Reanudar música',
@@ -421,6 +485,8 @@ module.exports = {
   stopDevMetricsLogger,
   createWindow,
   repositionWindow,
+  getDisplayOptions,
+  applyScreenPlacement,
   setExpanded,
   toggleExpanded,
   releaseFocus,
@@ -432,4 +498,7 @@ module.exports = {
   setFullscreenHidden,
   isFullscreenActive,
   setGamingPromptVisible,
+  waitForLaunchWindow,
+  openAfterLaunchGreeting,
+  finishLaunchGreeting,
 };

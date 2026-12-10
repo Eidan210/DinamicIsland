@@ -12,7 +12,7 @@ const { Notification, nativeImage } = require('electron');
 const path = require('node:path');
 const { ROOT_DIR, state } = require('./state');
 const { sendToRenderer } = require('./bridge');
-const { clampMinutes, saveSetting } = require('./config');
+const { FOCUS_PRESETS, clampMinutes, saveSettings } = require('./config');
 const { addNotice } = require('./notices');
 
 const MINUTE_MS = 60 * 1000;
@@ -26,6 +26,9 @@ const pomodoro = {
   endsAt: null, // momento exacto (Date.now()) en que termina, si está corriendo
   timer: null, // el único setTimeout: salta justo al terminar
   phase: 'focus',
+  preset: 'custom',
+  blockMs: FOCUS_BLOCK_MS,
+  breakMs: BREAK_MS,
   totalFocusMs: FOCUS_BLOCK_MS,
   completedFocusMs: 0,
   blocksCompleted: 0,
@@ -53,6 +56,7 @@ function todayKey() {
 /** Lo que la página necesita para dibujar el Pomodoro. */
 function getPomodoroState() {
   const isRunning = pomodoro.status === 'running';
+  const blocksTotal = Math.ceil(pomodoro.totalFocusMs / pomodoro.blockMs);
   return {
     status: pomodoro.status,
     durationMs: pomodoro.durationMs,
@@ -60,14 +64,17 @@ function getPomodoroState() {
     // Con endsAt la página calcula ella sola el tiempo que queda, segundo a
     // segundo, sin tener que preguntarnos.
     endsAt: isRunning ? pomodoro.endsAt : null,
-    minutes: pomodoro.status === 'idle' ? state.settings.pomodoroMinutes : pomodoro.totalFocusMs / MINUTE_MS,
+    minutes: pomodoro.totalFocusMs / MINUTE_MS,
+    customMinutes: state.settings.pomodoroMinutes,
+    preset: pomodoro.preset,
+    blockMinutes: pomodoro.blockMs / MINUTE_MS,
     completedToday: pomodoro.completedDay === todayKey() ? pomodoro.completedCount : 0,
     phase: pomodoro.phase,
-    blocksTotal: Math.ceil(pomodoro.totalFocusMs / FOCUS_BLOCK_MS),
-    blockIndex: Math.min(Math.ceil(pomodoro.totalFocusMs / FOCUS_BLOCK_MS), pomodoro.blocksCompleted + (pomodoro.phase === 'focus' ? 1 : 0)),
+    blocksTotal,
+    blockIndex: Math.min(blocksTotal, pomodoro.blocksCompleted + (pomodoro.phase === 'focus' ? 1 : 0)),
     blocksCompleted: pomodoro.blocksCompleted,
     breaksCompleted: pomodoro.breaksCompleted,
-    breakMinutes: BREAK_MS / MINUTE_MS,
+    breakMinutes: pomodoro.breakMs / MINUTE_MS,
     completedFocusMs: pomodoro.completedFocusMs,
     totalFocusMs: pomodoro.totalFocusMs,
   };
@@ -119,12 +126,17 @@ function isPomodoroRunning() {
 }
 
 function resetPlan() {
-  pomodoro.totalFocusMs = state.settings.pomodoroMinutes * MINUTE_MS;
+  const key = state.settings.focusPreset;
+  const preset = Object.hasOwn(FOCUS_PRESETS, key) ? FOCUS_PRESETS[key] : null;
+  pomodoro.preset = preset ? key : 'custom';
+  pomodoro.totalFocusMs = (preset?.minutes ?? state.settings.pomodoroMinutes) * MINUTE_MS;
+  pomodoro.blockMs = preset ? pomodoro.totalFocusMs : FOCUS_BLOCK_MS;
+  pomodoro.breakMs = preset ? preset.breakMinutes * MINUTE_MS : BREAK_MS;
   pomodoro.completedFocusMs = 0;
   pomodoro.blocksCompleted = 0;
   pomodoro.breaksCompleted = 0;
   pomodoro.phase = 'focus';
-  pomodoro.durationMs = Math.min(FOCUS_BLOCK_MS, pomodoro.totalFocusMs);
+  pomodoro.durationMs = Math.min(pomodoro.blockMs, pomodoro.totalFocusMs);
   pomodoro.remainingMs = pomodoro.durationMs;
 }
 
@@ -142,19 +154,20 @@ function finishPhase() {
   if (pomodoro.status !== 'running') return;
   clearTimeout(pomodoro.timer);
   phaseGeneration++;
+  const breakMinutes = pomodoro.breakMs / MINUTE_MS;
   if (pomodoro.phase === 'break') {
     pomodoro.breaksCompleted += 1;
     const remainingFocus = pomodoro.totalFocusMs - pomodoro.completedFocusMs;
     if (remainingFocus > 0) {
-      beginPhase('focus', Math.min(FOCUS_BLOCK_MS, remainingFocus));
+      beginPhase('focus', Math.min(pomodoro.blockMs, remainingFocus));
       sendPomodoroState();
-      const text = `Bloque ${pomodoro.blocksCompleted + 1} de ${Math.ceil(pomodoro.totalFocusMs / FOCUS_BLOCK_MS)} · ${Math.round(pomodoro.durationMs / MINUTE_MS)} min de foco`;
+      const text = `Bloque ${pomodoro.blocksCompleted + 1} de ${Math.ceil(pomodoro.totalFocusMs / pomodoro.blockMs)} · ${Math.round(pomodoro.durationMs / MINUTE_MS)} min de foco`;
       addNotice({ kind: 'pomodoro', tone: 'info', title: 'Descanso terminado', text });
       notifyPhase('Vuelve a Focus', text);
     } else {
       pomodoro.status = 'finished';pomodoro.remainingMs = 0;pomodoro.endsAt = null;pomodoro.timer = null;
       sendPomodoroState();
-      const text = `${Math.round(pomodoro.totalFocusMs / MINUTE_MS)} min de foco completados · ${pomodoro.breaksCompleted * 5} min de descanso`;
+      const text = `${Math.round(pomodoro.totalFocusMs / MINUTE_MS)} min de foco completados · ${pomodoro.breaksCompleted * breakMinutes} min de descanso`;
       addNotice({ kind: 'pomodoro', tone: 'success', title: 'Sesión de Focus completada', text });
       notifyPhase('¡Focus completado!', text);
     }
@@ -170,27 +183,41 @@ function finishPhase() {
     const { recordFocusBlock } = require('./focus-stats');
     recordFocusBlock(blockMinutes, { notifyLongBreak: false });
   } catch (e) {}
-  beginPhase('break', BREAK_MS);
+  beginPhase('break', pomodoro.breakMs);
   sendPomodoroState();
-  const text = `${blockMinutes} min de foco completados · descansa 5 min`;
+  const text = `${blockMinutes} min de foco completados · descansa ${breakMinutes} min`;
   addNotice({
     kind: 'pomodoro',
     tone: 'success',
     title: 'Hora de descansar',
     text,
   });
-  notifyPhase('Descanso de 5 minutos', text);
+  notifyPhase(`Descanso de ${breakMinutes} minutos`, text);
+}
+
+function isPlanLocked() {
+  return pomodoro.status === 'running' || pomodoro.status === 'paused';
+}
+
+function applyPlanSettings(values) {
+  Object.assign(state.settings, values);
+  saveSettings(values);
+  resetPomodoro();
+}
+
+function setFocusPreset(preset) {
+  if (isPlanLocked() || typeof preset !== 'string') return;
+  if (preset !== 'custom' && !Object.hasOwn(FOCUS_PRESETS, preset)) return;
+  if (preset === pomodoro.preset && pomodoro.status === 'idle') return;
+  applyPlanSettings({ focusPreset: preset });
 }
 
 /** Cambia la duración (botones − / + de la pestaña Focus) y la guarda en settings.json. */
 function setPomodoroMinutes(minutes) {
-  // No se cambia a mitad de una sesión: primero hay que reiniciarla.
-  if (pomodoro.status === 'running' || pomodoro.status === 'paused') return;
+  if (isPlanLocked()) return;
   const value = clampMinutes(minutes);
-  if (value === state.settings.pomodoroMinutes && pomodoro.status === 'idle') return;
-  state.settings.pomodoroMinutes = value;
-  saveSetting('pomodoroMinutes', value);
-  resetPomodoro();
+  if (pomodoro.preset === 'custom' && value === pomodoro.totalFocusMs / MINUTE_MS && pomodoro.status === 'idle') return;
+  applyPlanSettings({ focusPreset: 'custom', pomodoroMinutes: value });
 }
 
 /** Se llama al recargar settings.json: si está parado, aplica ya la nueva duración. */
@@ -216,6 +243,16 @@ function setNotificationClickHandler(handler) {
   onNotificationClick = handler;
 }
 
+function stopPomodoro() {
+  clearTimeout(pomodoro.timer);
+  pomodoro.timer = null;
+  phaseGeneration++;
+  try {
+    lastNotification?.close?.();
+  } catch {}
+  lastNotification = null;
+}
+
 module.exports = {
   getPomodoroState,
   sendPomodoroState,
@@ -224,7 +261,10 @@ module.exports = {
   resetPomodoro,
   togglePomodoro,
   isPomodoroRunning,
+  isPlanLocked,
+  setFocusPreset,
   setPomodoroMinutes,
   onSettingsChanged,
   setNotificationClickHandler,
+  stopPomodoro,
 };

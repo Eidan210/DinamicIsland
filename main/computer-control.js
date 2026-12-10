@@ -8,6 +8,7 @@ const { sendToRenderer } = require('./bridge');
 const { TOOL, validateAction, mapPoint } = require('./computer-protocol');
 
 const pending = new Map();
+const captureExclusions = new WeakMap();
 let installed = false;
 let active = null;
 const LABELS = { screenshot: 'Viendo tu pantalla', move: 'Moviendo el mouse', click: 'Haciendo clic', double_click: 'Abriendo con doble clic', right_click: 'Abriendo el menú', drag: 'Arrastrando', scroll: 'Desplazando la página', type: 'Escribiendo', key: 'Usando el teclado', wait: 'Esperando a la aplicación' };
@@ -65,7 +66,7 @@ async function createComputerSession({ provider, onActivity, onStop }) {
   if (active) throw new Error('Ya hay una IA usando el computador.');
   if (getHelperStatus() !== 'ok') throw new Error('El control del equipo necesita WinHelper conectado.');
   const token = randomBytes(32).toString('hex');
-  const session = { id: randomUUID(), provider, onStop, closed: false, snapshot: null, acting: false, used: false };
+  const session = { id: randomUUID(), provider, onStop, closed: false, snapshot: null, acting: false };
   let watchdog;
   let cancelStartup;
   const server = http.createServer(async (req, res) => {
@@ -153,6 +154,56 @@ async function createComputerSession({ provider, onActivity, onStop }) {
   return session;
 }
 
+function excludeIslandFromCapture(win) {
+  if (!win || process.platform !== 'win32' || win.isDestroyed() || !win.isVisible()) return null;
+  let exclusion = captureExclusions.get(win);
+  if (!exclusion) {
+    if (win.isContentProtected()) return null;
+    win.setContentProtection(true);
+    // Windows removes the island from the next desktop composition.
+    exclusion = { captures: 0, ready: new Promise(resolve => setTimeout(resolve, 75)) };
+    captureExclusions.set(win, exclusion);
+  }
+  exclusion.captures++;
+  return {
+    ready: exclusion.ready,
+    release() {
+      if (--exclusion.captures !== 0) return;
+      captureExclusions.delete(win);
+      if (!win.isDestroyed()) win.setContentProtection(false);
+    },
+  };
+}
+
+async function captureDisplay(session, display) {
+  const exclusion = excludeIslandFromCapture(require('./state').state.win);
+  try {
+    if (exclusion) await exclusion.ready;
+    if (session.closed) throw new Error('Control detenido.');
+    return await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: 1280, height: Math.round(1280 * display.bounds.height / display.bounds.width) },
+    });
+  } finally {
+    exclusion?.release();
+  }
+}
+
+function reportActivity(session, action, onActivity) {
+  const detail = LABELS[action];
+  publish({ active: true, provider: session.provider, action, detail, stopShortcut: 'Ctrl+Alt+Esc' });
+  onActivity?.(detail);
+}
+
+function giveDesktopInputRoom() {
+  const { state } = require('./state');
+  if (!state.isExpanded && !state.aiQuickOpen) return;
+  const window = require('./window');
+  if (state.isExpanded) window.setExpanded(false, { restoreFocus: false });
+  if (state.aiQuickOpen) require('./ai-quick').closeAiQuick({ restoreFocus: false });
+  window.setMouseInteractive(false);
+}
+
 async function execute(session, args, onActivity) {
   const text = value => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }] });
   if (args.action === 'status') {
@@ -160,19 +211,11 @@ async function execute(session, args, onActivity) {
     return text({ ready: native.ok, visibleMouse: true, stopShortcut: 'Ctrl+Alt+Esc', displays: screen.getAllDisplays().map(d => ({ id: String(d.id), width: d.bounds.width, height: d.bounds.height })) });
   }
   if (session.closed) throw new Error('Control detenido.');
-  const detail = LABELS[args.action] || 'Usando tu equipo';
-  publish({ active: true, provider: session.provider, action: args.action, detail, stopShortcut: 'Ctrl+Alt+Esc' });
-  onActivity?.(detail);
-  if (!session.used) {
-    session.used = true;
-    // Leave the desktop in view; do not steal focus again while tools work.
-    require('./window').setExpanded(false, { restoreFocus: true });
-    if (require('./state').state.aiQuickOpen) require('./ai-quick').closeAiQuick({ restoreFocus: true });
-  }
   if (args.action === 'screenshot') {
     const display = args.display ? screen.getAllDisplays().find(d => String(d.id) === args.display) : screen.getPrimaryDisplay();
     if (!display) throw new Error('No se encuentra ese monitor.');
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1280, height: Math.round(1280 * display.bounds.height / display.bounds.width) } });
+    reportActivity(session, args.action, onActivity);
+    const sources = await captureDisplay(session, display);
     if (session.closed) throw new Error('Control detenido.');
     const source = sources.find(s => s.display_id === String(display.id));
     if (!source || source.thumbnail.isEmpty()) throw new Error('Windows no permitió capturar este monitor.');
@@ -180,7 +223,12 @@ async function execute(session, args, onActivity) {
     session.snapshot = { id: randomUUID(), at: Date.now(), display: String(display.id), bounds: { ...display.bounds }, scaleFactor: display.scaleFactor, ...size };
     return { content: [{ type: 'text', text: JSON.stringify({ snapshot: session.snapshot.id, display: String(display.id), ...size, coordinates: 'Pixels in this image. Always inspect a new screenshot after acting.' }) }, { type: 'image', mimeType: 'image/jpeg', data: source.thumbnail.toJPEG(75).toString('base64') }] };
   }
-  if (args.action === 'wait') { await new Promise(resolve => setTimeout(resolve, args.ms));if (session.closed) throw new Error('Control detenido.');return text('Listo.'); }
+  if (args.action === 'wait') {
+    reportActivity(session, args.action, onActivity);
+    await new Promise(resolve => setTimeout(resolve, args.ms));
+    if (session.closed) throw new Error('Control detenido.');
+    return text('Listo.');
+  }
   const native = { action: args.action, text: args.text, keys: args.keys, direction: args.direction, amount: args.amount };
   if ('x' in args) {
     const snapshot = session.snapshot;
@@ -194,6 +242,8 @@ async function execute(session, args, onActivity) {
     }
   }
   if (session.closed) throw new Error('Control detenido.');
+  reportActivity(session, args.action, onActivity);
+  giveDesktopInputRoom();
   await nativeAction(session, native);
   if (session.closed) throw new Error('Control detenido.');
   return text('Acción completada. Comprueba el resultado con screenshot.');

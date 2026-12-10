@@ -25,6 +25,10 @@ const theme = require('./theme');
 const aiSessions = require('./ai-sessions');
 const aiServer = require('./ai-server');
 const aiChat = require('./ai-chat');
+const { getLocalAi } = require('./local-ai');
+const { getNotchVault } = require('./memory-vault');
+const { isPremiumEdition } = require('./edition');
+const { MAX_DRAFT_CHARS } = require('./chat-draft');
 const idle = require('./idle');
 const home = require('./home');
 const clipboardHistory = require('./clipboard');
@@ -44,8 +48,12 @@ function stringList(value, max) {
 }
 
 function registerIpcHandlers() {
+  let pendingMemoryRequest;
+  const draftId = id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id);
   // Ventana
+  onRendererRequest('edition:get', () => isPremiumEdition() ? 'premium' : 'beta');
   onRendererRequest('settings:get', () => state.settings, { casa: true });
+  onRendererRequest('settings:displays:get', () => notchWindow.getDisplayOptions(), { casa: true });
   onRendererRequest('settings:save-key', (key, value) => {
     // Solo claves conocidas: la Casa (otra ventana) no puede escribir claves arbitrarias.
     const cleanKey = String(key);
@@ -60,6 +68,8 @@ function registerIpcHandlers() {
       if (cleanKey.startsWith('calendar')) {
         try { require('./calendar').onSettingsChanged(previous); } catch {}
       }
+      if (cleanKey === 'pomodoroMinutes' || cleanKey === 'focusPreset') pomodoro.onSettingsChanged();
+      notchWindow.applyScreenPlacement(previous);
       sendToRenderer('settings:changed', state.settings);
     }
     return { ok };
@@ -79,6 +89,8 @@ function registerIpcHandlers() {
   }, { casa: true });
   onRendererRequest('app:get-version', () => (typeof app?.getVersion === 'function' ? app.getVersion() : '0.18.0'), { casa: true });
   onRendererRequest('theme:get', () => theme.getEffectiveTheme());
+  onRendererRequest('notch:wait-launch-window', () => notchWindow.waitForLaunchWindow());
+  onRendererMessage('notch:launch-greeting-finished', () => notchWindow.finishLaunchGreeting());
   onRendererMessage('notch:set-mouse-interactive', (interactive) => notchWindow.setMouseInteractive(interactive === true));
   onRendererMessage('notch:expand', () => notchWindow.setExpanded(true));
   onRendererMessage('notch:collapse', () => notchWindow.setExpanded(false, { restoreFocus: true }));
@@ -105,6 +117,7 @@ function registerIpcHandlers() {
   onRendererMessage('pomodoro:pause', () => pomodoro.pausePomodoro());
   onRendererMessage('pomodoro:reset', () => pomodoro.resetPomodoro());
   onRendererMessage('pomodoro:set-minutes', (minutes) => pomodoro.setPomodoroMinutes(minutes));
+  onRendererMessage('pomodoro:set-preset', (preset) => pomodoro.setFocusPreset(preset));
 
   // Links
   onRendererRequest('links:get', () => links.getLinksForRenderer());
@@ -140,6 +153,55 @@ function registerIpcHandlers() {
   // Nota rápida
   onRendererRequest('note:get', () => note.readNote());
   onRendererRequest('note:save', (text) => note.saveNote(text));
+
+  // Memoria Markdown del usuario. Las consultas envían extractos al proveedor elegido.
+  onRendererRequest('memory:list', query => getNotchVault().list(query));
+  onRendererRequest('memory:read', id => getNotchVault().read(id));
+  onRendererRequest('memory:create', title => getNotchVault().create(title));
+  onRendererRequest('memory:save', (id, text, revision) => getNotchVault().save(id, text, revision));
+  onRendererRequest('memory:archive', (id, revision) => getNotchVault().archive(id, revision));
+  onRendererRequest('memory:open-folder', async () => {
+    try {
+      const vault = getNotchVault();
+      await vault.ensure();
+      return { ok: !await shell.openPath(vault.directory) };
+    } catch { return { ok: false }; }
+  });
+  onRendererRequest('memory:ask', async (question, options) => {
+    const input = typeof question === 'string' ? question.trim() : '';
+    const { provider, id, all, request } = options || {};
+    if (!input || input.length > 1200 || typeof request !== 'string' || !/^[a-f0-9-]{36}$/.test(request)) return { ok: false, error: 'invalid' };
+    if (pendingMemoryRequest) return { ok: false, error: 'busy' };
+    pendingMemoryRequest = request;
+    try {
+      const sources = await getNotchVault().context(input, id, all === true);
+      if (pendingMemoryRequest !== request) return { ok: false, error: 'cancelled' };
+      return aiChat.sendMemoryChat(input, sources, provider, request);
+    } catch { return { ok: false, error: 'read' }; }
+    finally { if (pendingMemoryRequest === request) pendingMemoryRequest = null; }
+  });
+  onRendererMessage('memory:cancel', request => {
+    if (typeof request !== 'string' || !request) return;
+    if (pendingMemoryRequest === request) pendingMemoryRequest = null;
+    aiChat.cancelMemoryChat(request);
+  });
+  onRendererRequest('premium:suggest-note', id => {
+    if (!isPremiumEdition()) return { ok: false, error: 'edition' };
+    if (!draftId(id)) return { ok: false, error: 'invalid' };
+    return aiChat.suggestChatNote(id);
+  });
+  onRendererMessage('premium:cancel-note', id => {
+    if (isPremiumEdition() && draftId(id)) aiChat.cancelChatDraft(id);
+  });
+  onRendererRequest('premium:save-note', async (title, text) => {
+    if (!isPremiumEdition()) return { ok: false, error: 'edition' };
+    if (typeof text !== 'string' || text.length > MAX_DRAFT_CHARS || !text.trim()) return { ok: false, error: 'invalid' };
+    const result = await getNotchVault().create(title, text.trim());
+    return result.ok ? { ok: true, id: result.note?.id } : result;
+  });
+  onRendererRequest('local-ai:get', () => getLocalAi().getState());
+  onRendererRequest('local-ai:download', () => getLocalAi().download());
+  onRendererMessage('local-ai:cancel-download', () => getLocalAi().cancelDownload());
 
   // Portapapeles: lo que copiaste (solo en memoria)
   onRendererRequest('clipboard:get', () => clipboardHistory.getClipboardState());
@@ -194,11 +256,26 @@ function registerIpcHandlers() {
   onRendererRequest('clawd:get', () => ({ sleeping: idle.isSleeping() }));
 
   // Chat
-  onRendererRequest('chat:get', () => aiChat.getChatState());
-  onRendererRequest('chat:send', (text, options) => aiChat.sendChat(String(text), options && typeof options === 'object' ? options : {}));
+  onRendererRequest('chat:get', async () => {
+    await Promise.all([aiChat.initChatMemory(), aiChat.refreshAvailability()]);
+    return aiChat.getChatState();
+  });
+  onRendererRequest('chat:send', async (text, options) => {
+    await aiChat.initChatMemory();
+    return aiChat.sendChat(String(text), options && typeof options === 'object' ? options : {});
+  });
   onRendererRequest('chat:copy', (id) => aiChat.copyMessage(String(id)));
+  onRendererMessage('chat:open', () => notchWindow.openTab('ai', { chat: true }));
   onRendererMessage('chat:cancel', () => aiChat.cancelChat());
-  onRendererMessage('chat:clear', () => aiChat.clearChat());
+  onRendererMessage('chat:clear', () => { void aiChat.initChatMemory().then(aiChat.clearChat); });
+  onRendererRequest('chat:history', () => aiChat.listChatMemory(), { casa: true });
+  onRendererRequest('chat:resume', async id => {
+    if (typeof id !== 'string') return { ok: false };
+    const result = await aiChat.resumeChat(id);
+    if (result.ok) notchWindow.openTab('ai', { chat: true });
+    return result;
+  }, { casa: true });
+  onRendererRequest('chat:forget', id => typeof id === 'string' ? aiChat.forgetChat(id) : { ok: false }, { casa: true });
   onRendererRequest('computer:get', () => require('./computer-control').getComputerState());
   onRendererMessage('computer:stop', () => require('./computer-control').stopComputer());
 

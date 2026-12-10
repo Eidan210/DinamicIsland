@@ -70,7 +70,7 @@ internal static class Program
         OcrModule.Start();
         NotificationsModule.Start();
 
-        Send(new { type = "ready" });
+        Send(new { type = "ready", gamingTelemetry = true });
         if (mediaStarted) MediaModule.RequestFullRefresh();
 
         // Leemos órdenes hasta que Electron cierre stdin (al salir de Notch):
@@ -105,6 +105,7 @@ internal static class Program
                     && !ClipboardModule.TryRunCommand(command, argument)
                     && !KeyboardModule.TryRunCommand(command, argument)
                     && !ActiveAppModule.TryRunCommand(command, argument)
+                    && !GamingModule.TryRunCommand(command, argument)
                     && !ComputerModule.TryRunCommand(command, argument)
                     && !OcrModule.TryRunCommand(command, argument)
                     && !NotificationsModule.TryRunCommand(command, argument)

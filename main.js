@@ -39,7 +39,7 @@
 
 const { app, Menu, powerMonitor, screen, session } = require('electron');
 const { APP_ID, state } = require('./main/state');
-const { sendToRenderer } = require('./main/bridge');
+const { sendToRenderer, installRendererPermissions } = require('./main/bridge');
 const config = require('./main/config');
 const { applyTheme } = require('./main/theme');
 const notchWindow = require('./main/window');
@@ -99,9 +99,7 @@ function onConfigChanged(changedFiles) {
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
     pomodoro.onSettingsChanged();
-    if (previous.scale !== state.settings.scale || previous.topGap !== state.settings.topGap || previous.islandStyle !== state.settings.islandStyle || previous.monitor !== state.settings.monitor) {
-      notchWindow.repositionWindow();
-    }
+    notchWindow.applyScreenPlacement(previous);
     systemTray.updateTrayMenu();
     sendToRenderer('settings:changed', state.settings);
     console.log('[config] settings.json recargado.');
@@ -112,6 +110,43 @@ function onConfigChanged(changedFiles) {
     sendToRenderer('links:changed', links.getLinksForRenderer());
     console.log(`[config] links.json recargado (${count} links).`);
   }
+}
+
+function onDisplaysChanged() {
+  notchWindow.repositionWindow();
+  sendToRenderer('settings:displays:changed', notchWindow.getDisplayOptions());
+}
+
+function cleanupMainResources({ forShutdown = false } = {}) {
+  try {
+    if (app.isReady?.()) shortcuts.unregisterShortcuts();
+  } catch {}
+  config.stopConfigWatcher?.();
+  notchWindow.stopDevMetricsLogger?.();
+  calendar.stopCalendar?.();
+  water.stopWater?.();
+  tasks.stopTasks?.();
+  schedule.stopSchedule?.();
+  idle.stopIdleWatch?.();
+  pomodoro.stopPomodoro?.();
+  voice.stopVoiceModule?.();
+  systemTray.destroySystemTray?.();
+  airpods.stopAirPods?.();
+  helper.stopHelper?.({ forShutdown });
+  aiServer.stopAiServer?.();
+  const chatWrites = aiChat.stopChat?.();
+  const vaultWrites = require('./main/memory-vault').flushVault();
+  gaming.shutdown?.();
+  try { require('./main/file-share').stopShare?.(); } catch {}
+  try { require('./main/computer-control').stopComputer?.('Notch cerrado'); } catch {}
+  try { require('./main/ai-translate').cancelTranslation?.(); } catch {}
+  try {
+    screen?.removeListener?.('display-metrics-changed', onDisplaysChanged);
+    screen?.removeListener?.('display-added', onDisplaysChanged);
+    screen?.removeListener?.('display-removed', onDisplaysChanged);
+    powerMonitor?.removeListener?.('suspend', pomodoro.pausePomodoro);
+  } catch {}
+  return chatWrites || vaultWrites ? Promise.allSettled([chatWrites, vaultWrites]) : null;
 }
 
 // Solo puede haber un Notch a la vez. Si lo abres otra vez, la copia nueva se
@@ -129,11 +164,12 @@ if (!hasSingleInstanceLock) {
 
   app.on('second-instance', (_event, argv = []) => {
     if (!Array.isArray(argv) || !argv.includes('--hidden')) {
-      notchWindow.setExpanded(true);
+      notchWindow.openAfterLaunchGreeting();
     }
   });
 
   app.whenReady().then(() => {
+    installRendererPermissions(session.defaultSession);
     // Electron trae un corrector ortográfico que, al arrancar, descarga
     // diccionarios de servidores de Google (aunque esté desactivado). La nota
     // no lo usa: lo apagamos y mandamos esa descarga a tu propio PC
@@ -145,6 +181,7 @@ if (!hasSingleInstanceLock) {
     Menu.setApplicationMenu(null);
 
     state.settings = config.loadSettings();
+    loginItem.syncLoginItemState();
     applyTheme();
     links.loadLinks();
     pomodoro.resetPomodoro(); // aplica la duración de settings.json
@@ -172,7 +209,6 @@ if (!hasSingleInstanceLock) {
       notchWindow.setFullscreenHidden(Boolean(msg && msg.active));
     });
 
-    loginItem.syncLoginItemState();
     systemTray.initSystemTray();
 
     // IA: el servidor local para Claude Code y Antigravity. Los eventos que
@@ -185,9 +221,9 @@ if (!hasSingleInstanceLock) {
 
     // Si conectas/desconectas un monitor o cambias resolución/escala, recolocamos el notch.
     // (Son eventos del sistema: no hay ningún temporizador comprobando nada.)
-    screen.on('display-metrics-changed', notchWindow.repositionWindow);
-    screen.on('display-added', notchWindow.repositionWindow);
-    screen.on('display-removed', notchWindow.repositionWindow);
+    screen.on('display-metrics-changed', onDisplaysChanged);
+    screen.on('display-added', onDisplaysChanged);
+    screen.on('display-removed', onDisplaysChanged);
 
     // Si el portátil se suspende, pausamos el Pomodoro: no estabas trabajando.
     powerMonitor.on('suspend', pomodoro.pausePomodoro);
@@ -199,14 +235,7 @@ if (!hasSingleInstanceLock) {
       shutdownHandled = true;
       state.isSystemShutdown = true;
       state.isQuitting = true;
-      shortcuts.unregisterShortcuts();
-      voice.stopVoiceModule();
-      systemTray.destroySystemTray();
-      airpods.stopAirPods();
-      helper.stopHelper({ forShutdown: true });
-      aiServer.stopAiServer();
-      aiChat.stopChat();
-      gaming.shutdown();
+      cleanupMainResources({ forShutdown: true });
       const { BrowserWindow } = require('electron');
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) win.destroy();
@@ -217,7 +246,7 @@ if (!hasSingleInstanceLock) {
     app.on('session-end', onSystemShutdown);
   });
 
-  let helperExitWaited = false;
+  let exitWaited = false;
   app.on('before-quit', () => {
     state.isQuitting = true;
     require('./main/file-share').stopShare();
@@ -228,21 +257,15 @@ if (!hasSingleInstanceLock) {
   });
 
   app.on('will-quit', (event) => {
-    shortcuts.unregisterShortcuts();
-    voice.stopVoiceModule();
-    systemTray.destroySystemTray();
-    airpods.stopAirPods();
-    if (state.isSystemShutdown) {
-      helper.stopHelper({ forShutdown: true });
-    } else {
-      helper.stopHelper({ forShutdown: false });
-      if (!helperExitWaited && helper.hasPendingStop?.() && typeof helper.waitForHelperStop === 'function') {
-        helperExitWaited = true;
-        event.preventDefault();
-        helper.waitForHelperStop(150).finally(() => app.quit());
-      }
-    }
-    aiServer.stopAiServer(); // lo pendiente vuelve a la terminal
-    aiChat.stopChat(); // ningún programa del chat se queda abierto
+    const forShutdown = Boolean(state.isSystemShutdown);
+    const chatWrites = cleanupMainResources({ forShutdown });
+    if (forShutdown || exitWaited) return;
+    const pending = [];
+    if (helper.hasPendingStop?.() && typeof helper.waitForHelperStop === 'function') pending.push(helper.waitForHelperStop(150));
+    if (chatWrites) pending.push(chatWrites);
+    if (!pending.length) return;
+    exitWaited = true;
+    event.preventDefault();
+    Promise.allSettled(pending).finally(() => app.quit());
   });
 }

@@ -20,6 +20,12 @@ const KNOWN_PAGES = Array.from(new Set([
   'home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming',
 ]));
 
+const FOCUS_PRESETS = Object.freeze({
+  brief: Object.freeze({ label: 'Breve', minutes: 15, breakMinutes: 3 }),
+  classic: Object.freeze({ label: 'Clásico', minutes: 25, breakMinutes: 5 }),
+  deep: Object.freeze({ label: 'Profundo', minutes: 50, breakMinutes: 10 }),
+});
+
 // Valores por defecto de config/settings.json (si falta una clave, se usa esta).
 const DEFAULT_SETTINGS = {
   shortcut: 'Control+Alt+T', // atajo global para abrir/cerrar
@@ -49,8 +55,11 @@ const DEFAULT_SETTINGS = {
   hour12: false, // true = reloj de 12 horas (a. m. / p. m.)
   autoHide: true, // cuando no lo usas, se encoge a una mini-muesca (no tapa pestañas)
   revealOnHover: true, // pasar el ratón por la mini-muesca la despierta
-  pomodoroMinutes: 25, // duración del Pomodoro
+  pomodoroMinutes: 25, // tiempo total del plan personalizado
+  focusPreset: 'custom',
   musicActivity: true, // mostrar la música en la isla mientras suena (y avisar al cambiar de canción)
+  focusActivity: true, // mostrar las sesiones de Focus en la isla
+  aiActivity: true, // mostrar la actividad de los agentes, además de las decisiones pendientes
   lyrics: true, // buscar las letras en LRCLIB (la única conexión a internet de Notch)
   volumeIndicator: true, // al cambiar el volumen, la isla enseña una barra 1,5 s
   glow: true, // brillo de color alrededor de la isla (colores en renderer/styles.css, sección 1b)
@@ -60,14 +69,15 @@ const DEFAULT_SETTINGS = {
   mascot: 'clawd', // 'clawd' o 'kitten': conserva la mascota original en perfiles existentes
   christmasDecor: false, // detalles navideños discretos en la isla y la Casa
   islandClock: true, // hora junto a Clawd en la isla compacta; false vuelve a centrarlo
-  dockWhenMinimized: true, // recoger la mini isla contra el borde superior
+  closedIslandContent: 'auto', // 'auto', 'mascot', 'clock', 'date' o 'both' en la isla cerrada
+  dockWhenMinimized: true, // pegar la rayita de inactividad al borde superior
   clawdSleepMinutes: 5, // se duerme tras estos minutos sin tocar el PC (o al bloquearlo)
   clawdByeTime: '18:00', // a esta hora se despide hasta mañana ("" = nunca)
   clawdCostume: 'auto', // disfraz: "auto" (según la fecha), "none", "halloween" o "christmas"
   // IA (Fase 3)
   ai: true, // escuchar a Claude Code y Antigravity (servidor solo en tu PC, 127.0.0.1)
   aiPort: 47823, // su puerto (si lo cambias, cambia también la URL en la configuración de Claude Code)
-  chatProvider: 'gemini', // chat: "gemini", "claude" o "both" (los dos a la vez)
+  chatProvider: 'gemini', // "gemini", "claude", "chatgpt", "local" o "both" (Gemini y Claude)
   claudeModel: 'sonnet', // modelo de Claude en el chat: "opus", "sonnet", "haiku" o "fable"
   geminiModel: 'gemini-4-hydrogen-xhigh', // catálogo de Agy: Hydrogen, esfuerzo XHigh
   geminiCli: 'agy', // 'agy' (Antigravity), 'auto' o 'gemini'
@@ -131,7 +141,7 @@ const DEFAULT_SETTINGS = {
 };
 
 const THEMES = ['auto', 'light', 'dark'];
-const CHAT_PROVIDERS = ['gemini', 'claude', 'both'];
+const CHAT_PROVIDERS = ['gemini', 'claude', 'chatgpt', 'local', 'both'];
 const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
 const GEMINI_CLIS = ['auto', 'agy', 'gemini'];
 const CLAWD_COSTUMES = ['auto', 'none', 'halloween', 'christmas'];
@@ -139,12 +149,12 @@ const ANIMATION_MODES = ['always', 'system', 'off'];
 const POMODORO_MIN_MINUTES = 1;
 const POMODORO_MAX_MINUTES = 180;
 
-/** Carpeta donde viven settings.json y links.json. */
+/** Carpeta editable de configuración. */
 function getConfigDir() {
-  if (app?.commandLine?.hasSwitch?.('studio-preview')) return path.join(app.getPath('userData'), 'config');
-  // En desarrollo usamos la carpeta config/ del proyecto. En la app empaquetada
-  // (npm run dist), electron-builder la copia a resources/config (ver package.json).
-  return (app && app.isPackaged) ? path.join(process.resourcesPath, 'config') : path.join(ROOT_DIR, 'config');
+  if (app?.commandLine?.hasSwitch?.('studio-preview') || app?.isPackaged) {
+    return path.join(app.getPath('userData'), 'config');
+  }
+  return path.join(ROOT_DIR, 'config');
 }
 
 /** Quita el BOM: un carácter invisible que el Bloc de notas a veces pone al principio. */
@@ -164,13 +174,19 @@ function getLinksConfigPath() {
     : path.join(getConfigDir(), 'links.json');
 }
 
+function getConfigSource(fileName, destination) {
+  if (fs.existsSync(destination) || !app?.isPackaged || app.commandLine?.hasSwitch?.('studio-preview')) {
+    return destination;
+  }
+  return path.join(process.resourcesPath, 'config', fileName);
+}
+
 /** Edita enlaces sin sobrescribir un JSON roto ni perder los datos si falla la escritura. */
 function updateLinksConfig(update) {
   const destination = getLinksConfigPath();
-  const legacy = path.join(getConfigDir(), 'links.json');
+  const source = getConfigSource('links.json', destination);
   let data;
   try {
-    const source = fs.existsSync(destination) ? destination : legacy;
     data = fs.existsSync(source) ? parseJsonFile(source) : [];
     if (!Array.isArray(data)) return { ok: false, error: 'invalid-file' };
   } catch { return { ok: false, error: 'invalid-file' }; }
@@ -186,8 +202,8 @@ function updateLinksConfig(update) {
 
 /** Lee un JSON de config/. Si falta o está mal escrito, avisa y devuelve undefined. */
 function readConfigJson(fileName) {
-  const savedLinks = fileName === 'links.json' ? getLinksConfigPath() : '';
-  const filePath = savedLinks && fs.existsSync(savedLinks) ? savedLinks : path.join(getConfigDir(), fileName);
+  const destination = fileName === 'links.json' ? getLinksConfigPath() : path.join(getConfigDir(), fileName);
+  const filePath = getConfigSource(fileName, destination);
   const noticeKey = `config:${fileName}`;
   try {
     const data = parseJsonFile(filePath);
@@ -195,6 +211,7 @@ function readConfigJson(fileName) {
     return data;
   } catch (error) {
     if (error.code === 'ENOENT') {
+      if (app?.isPackaged && fileName === 'settings.json') return undefined;
       console.warn(`[config] ${filePath} no existe. Uso valores por defecto.`);
     } else {
       console.warn(`[config] ${filePath} tiene un error: ${error.message}. Uso valores por defecto.`);
@@ -291,7 +308,12 @@ function validateSettings(data) {
   result.autoHide = result.autoHide !== false;
   result.revealOnHover = result.revealOnHover !== false;
   result.pomodoroMinutes = clampMinutes(result.pomodoroMinutes);
+  if (typeof result.focusPreset !== 'string' || !Object.hasOwn(FOCUS_PRESETS, result.focusPreset)) {
+    result.focusPreset = DEFAULT_SETTINGS.focusPreset;
+  }
   result.musicActivity = result.musicActivity !== false;
+  result.focusActivity = result.focusActivity !== false;
+  result.aiActivity = result.aiActivity !== false;
   result.lyrics = result.lyrics !== false;
   result.volumeIndicator = result.volumeIndicator !== false;
   result.glow = result.glow !== false;
@@ -300,6 +322,7 @@ function validateSettings(data) {
   if (!['clawd', 'kitten'].includes(result.mascot)) result.mascot = DEFAULT_SETTINGS.mascot;
   result.christmasDecor = result.christmasDecor === true;
   result.islandClock = result.islandClock === true;
+  if (!['auto', 'mascot', 'clock', 'date', 'both'].includes(result.closedIslandContent)) result.closedIslandContent = DEFAULT_SETTINGS.closedIslandContent;
   result.dockWhenMinimized = result.dockWhenMinimized !== false;
   const sleepMinutes = Math.round(Number(result.clawdSleepMinutes));
   result.clawdSleepMinutes =
@@ -486,20 +509,26 @@ function loadSettings() {
  * Guarda UNA clave en settings.json sin tocar las demás.
  * Si el archivo tiene un error de sintaxis no lo sobrescribimos: perderías lo que escribiste.
  */
-function saveSetting(key, value) {
+function saveSettings(values) {
   const filePath = path.join(getConfigDir(), 'settings.json');
   try {
-    const data = fs.existsSync(filePath) ? parseJsonFile(filePath) : {};
+    const source = getConfigSource('settings.json', filePath);
+    const data = fs.existsSync(source) ? parseJsonFile(source) : {};
     if (typeof data !== 'object' || data === null || Array.isArray(data)) {
       throw new Error('el archivo debe contener un objeto { ... }');
     }
-    data[key] = value;
+    for (const [key, value] of Object.entries(values)) data[key] = value;
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
     return true;
   } catch (error) {
-    console.warn(`[config] No se pudo guardar "${key}" en settings.json: ${error.message}`);
+    console.warn(`[config] No se pudieron guardar los ajustes (${Object.keys(values).join(', ')}): ${error.message}`);
     return false;
   }
+}
+
+function saveSetting(key, value) {
+  return saveSettings({ [key]: value });
 }
 
 /**
@@ -508,11 +537,31 @@ function saveSetting(key, value) {
  * fs.watch usa avisos del sistema (no comprueba nada periódicamente).
  * @param {(changedFiles: Set<string>) => void} onChange
  */
+let configWatcher = null;
+let reloadTimer = null;
+
+function stopConfigWatcher() {
+  if (reloadTimer) {
+    clearTimeout(reloadTimer);
+    reloadTimer = null;
+  }
+  if (configWatcher) {
+    try {
+      configWatcher.close();
+    } catch {}
+    configWatcher = null;
+  }
+}
+
 function watchConfigFolder(onChange) {
+  stopConfigWatcher();
+  if (typeof onChange !== 'function') return;
   const changedFiles = new Set();
-  let reloadTimer = null;
   try {
-    fs.watch(getConfigDir(), (_eventType, fileName) => {
+    const dir = getConfigDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const watcher = fs.watch(dir, (_eventType, fileName) => {
+      if (configWatcher !== watcher) return;
       // fileName puede venir vacío en algunos sistemas: entonces recargamos los dos.
       if (!fileName) {
         changedFiles.add('settings.json').add('links.json');
@@ -524,9 +573,17 @@ function watchConfigFolder(onChange) {
       // Los editores guardan en varios pasos: esperamos medio segundo a que terminen.
       clearTimeout(reloadTimer);
       reloadTimer = setTimeout(() => {
+        reloadTimer = null;
+        if (configWatcher !== watcher) return;
         onChange(new Set(changedFiles));
         changedFiles.clear();
       }, 500);
+      reloadTimer.unref?.();
+    });
+    configWatcher = watcher;
+    watcher.on?.('error', (error) => {
+      console.warn(`[config] Error vigilando ${dir}: ${error.message}`);
+      if (configWatcher === watcher) stopConfigWatcher();
     });
   } catch (error) {
     console.warn(`[config] No se pueden vigilar los cambios de ${getConfigDir()}: ${error.message}`);
@@ -535,12 +592,15 @@ function watchConfigFolder(onChange) {
 
 module.exports = {
   DEFAULT_SETTINGS,
+  FOCUS_PRESETS,
   validateSettings,
   clampMinutes,
   stripBom,
   readConfigJson,
   loadSettings,
   saveSetting,
+  saveSettings,
   updateLinksConfig,
   watchConfigFolder,
+  stopConfigWatcher,
 };

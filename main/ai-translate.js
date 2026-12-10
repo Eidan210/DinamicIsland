@@ -1,7 +1,7 @@
 // =============================================================================
-//  main/ai-translate.js — Traductor paralelo usando los CLI locales integrados
+//  main/ai-translate.js — Traductor con los modelos rápidos de los CLI locales
 // -----------------------------------------------------------------------------
-//  Reutiliza Gemini, Antigravity (agy) o Claude instalados localmente sin tocar
+//  Reutiliza Gemini, Antigravity, Claude o Codex instalados localmente sin tocar
 //  el historial del chat principal. Soporta detección automática, 28 idiomas,
 //  límite de 800 caracteres y cancelación inmediata al escribir o cerrar.
 // =============================================================================
@@ -13,7 +13,10 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 const { state } = require('./state');
-const { parseClaudeLine, parseGeminiLine, parseAgyLine } = require('./ai-chat-parse');
+const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseCodexLine } = require('./ai-chat-parse');
+const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
+const { quickModel, quickBackendOrder } = require('./quick-ai-models');
+const { getLocalAi, model: localModel } = require('./local-ai');
 
 const MAX_TRANSLATE_CHARS = 800;
 const TRANSLATE_TIMEOUT_MS = 30_000;
@@ -52,6 +55,7 @@ const TRANSLATE_LANGUAGES = Object.freeze([
 const LANGUAGE_BY_CODE = new Map(TRANSLATE_LANGUAGES.map((l) => [l.code.toLowerCase(), l]));
 
 let activeProcess = null;
+let localTranslation = null;
 let requestSeq = 0;
 
 function firstExisting(paths) {
@@ -113,6 +117,7 @@ function quoteForCmd(arg) {
 }
 
 function findCliExecutable(kind) {
+  if (kind === 'codex') return findCodex().then(result => result?.file || null);
   const envMap = {
     claude: process.env.NOTCH_CLAUDE_CMD,
     agy: process.env.NOTCH_AGY_CMD,
@@ -159,15 +164,19 @@ function resolveProviderOrder(requestedProvider) {
   const settings = state?.settings || {};
   const preferred = requestedProvider || settings.chatProvider || 'gemini';
   const geminiCli = process.env.NOTCH_GEMINI_CMD ? 'gemini' : (settings.geminiCli || 'agy');
-  if (preferred === 'claude') return ['claude', geminiCli === 'gemini' ? 'gemini' : 'agy', geminiCli === 'gemini' ? 'agy' : 'gemini'];
+  if (preferred === 'local' || (preferred === 'auto' && settings.chatProvider === 'local')) return ['local'];
+  if (preferred === 'auto' || preferred === 'both') return quickBackendOrder('fast', settings);
+  if (preferred === 'claude') return ['claude'];
+  if (preferred === 'chatgpt') return ['codex'];
   if (preferred === 'agy') return ['agy', 'gemini', 'claude'];
-  if (geminiCli === 'gemini') return ['gemini', 'agy', 'claude'];
-  return ['agy', 'gemini', 'claude'];
+  return geminiCli === 'gemini' ? ['gemini', 'agy'] : ['agy', 'gemini'];
 }
 
 function providerDisplayName(kind) {
   if (kind === 'agy') return 'Antigravity';
   if (kind === 'claude') return 'Claude';
+  if (kind === 'codex') return 'ChatGPT';
+  if (kind === 'local') return 'Qwen3 · Local';
   return 'Gemini';
 }
 
@@ -184,10 +193,25 @@ function killTree(child) {
 
 function cancelTranslation() {
   requestSeq++;
+  localTranslation?.abort();
+  localTranslation = null;
   if (activeProcess) {
     killTree(activeProcess);
     activeProcess = null;
   }
+}
+
+async function translateLocally(prompt) {
+  const controller = new AbortController();
+  localTranslation = controller;
+  let rawText = '';
+  try {
+    await getLocalAi().generate([
+      { role: 'system', content: 'Traduce el texto proporcionado usando el formato solicitado.' },
+      { role: 'user', content: prompt },
+    ], chunk => { rawText += chunk; }, controller.signal);
+    return { rawText, model: localModel.name };
+  } finally { if (localTranslation === controller) localTranslation = null; }
 }
 
 function findLanguage(code) {
@@ -254,9 +278,13 @@ function buildCliLaunchSpec(kind, exePath, prompt) {
   let args = [];
   let stdinText = prompt;
 
-  if (kind === 'claude') {
+  if (kind === 'codex') {
+    args = CODEX_ARGS;
+  } else if (kind === 'claude') {
     args = [
       '-p',
+      '--model',
+      quickModel(kind, 'fast'),
       '--tools',
       '',
       '--output-format',
@@ -271,10 +299,10 @@ function buildCliLaunchSpec(kind, exePath, prompt) {
       throw new Error('Antigravity (.cmd) no admite ejecución segura sin .exe directo.');
     }
     // agy.exe recibe el prompt en `-p=<texto>` (igual que main/ai-chat.js), sin `--print`.
-    args = ['--output-format', 'stream-json', '--disable-slash-commands', `-p=${prompt}`];
+    args = ['--output-format', 'stream-json', '--disable-slash-commands', '--model', quickModel(kind, 'fast'), `-p=${prompt}`];
     stdinText = null;
   } else {
-    args = ['--output-format', 'stream-json'];
+    args = ['--output-format', 'stream-json', '-m', quickModel(kind, 'fast')];
   }
 
   let command = exePath;
@@ -328,9 +356,11 @@ function runCliOnce(kind, exePath, prompt, reqId) {
     let settled = false;
     let stdoutBuf = '';
     let stderrBuf = '';
+    let model = quickModel(kind, 'fast');
     const collectedParts = [];
     const plainLines = [];
     let seenFinal = '';
+    let providerError = '';
 
     const timer = setTimeout(() => {
       if (settled) return;
@@ -346,17 +376,19 @@ function runCliOnce(kind, exePath, prompt, reqId) {
       let parsed = null;
       if (kind === 'claude') parsed = parseClaudeLine(line);
       else if (kind === 'agy') parsed = parseAgyLine(line);
+      else if (kind === 'codex') parsed = parseCodexLine(line);
       else parsed = parseGeminiLine(line);
 
       if (parsed) {
+        if (parsed.model) model = parsed.model;
         if (parsed.delta) collectedParts.push(parsed.delta);
         if (typeof parsed.full === 'string' && parsed.full.length > 0) seenFinal = parsed.full;
-        if (parsed.error) stderrBuf += `\n${parsed.error}`;
+        if (parsed.error) providerError = parsed.error;
         return;
       }
 
       // Si el JSON no produjo eventos, evitar tratar objetos NDJSON crudos como texto traducido.
-      if (trimmed.startsWith('{') && trimmed.endsWith('}')) return;
+      if (kind === 'codex' || (trimmed.startsWith('{') && trimmed.endsWith('}'))) return;
       plainLines.push(line);
     };
 
@@ -403,10 +435,12 @@ function runCliOnce(kind, exePath, prompt, reqId) {
           ? collectedParts.join('')
           : plainLines.join('\n').trim();
 
-      if (rawText.trim()) {
-        resolve({ rawText, code });
+      if (kind === 'codex' && (providerError || code !== 0)) {
+        reject(new Error(providerError || stderrBuf.trim() || `CLI ${kind} salió con código ${code}`));
+      } else if (rawText.trim()) {
+        resolve({ rawText, code, model });
       } else {
-        reject(new Error(stderrBuf.trim() || `CLI ${kind} salió con código ${code}`));
+        reject(new Error(providerError || stderrBuf.trim() || `CLI ${kind} salió con código ${code}`));
       }
     });
   });
@@ -432,57 +466,42 @@ async function translateText(payload = {}, hooks = {}) {
 
   cancelTranslation();
   const mySeq = requestSeq;
+  if (from !== 'auto' && from === to) {
+    return {
+      ok: true,
+      text: trimmed,
+      detectedLanguage: from,
+      detectedLabel: findLanguage(from)?.label || from.toUpperCase(),
+      provider: 'local',
+      providerLabel: 'Mismo idioma',
+    };
+  }
 
   const findExe = hooks.findCliExecutable || findCliExecutable;
   const runOnce = hooks.runCliOnce || runCliOnce;
   const candidates = resolveProviderOrder(payload.provider);
 
-  const availableCandidates = [];
-  for (const kind of candidates) {
-    const exe = findExe(kind);
-    if (exe) availableCandidates.push({ kind, exe });
-  }
-
-  if (availableCandidates.length === 0) {
-    return {
-      ok: false,
-      error: 'No se encontró ningún CLI local (Gemini, Antigravity o Claude) para traducir.',
-    };
-  }
-
-  if (from !== 'auto' && from === to) {
-    const parsed = {
-      text: trimmed,
-      detectedLanguage: from,
-      detectedLabel: findLanguage(from)?.label || from.toUpperCase(),
-    };
-    return {
-      ok: true,
-      ...parsed,
-      provider: availableCandidates[0].kind,
-      providerLabel: providerDisplayName(availableCandidates[0].kind),
-    };
-  }
-
   const prompt = buildTranslationPrompt(rawText.trim(), from, to);
-
   let lastError = null;
-  let lastCandidate = availableCandidates[0];
-  for (const candidate of availableCandidates) {
-    lastCandidate = candidate;
+  let lastBackend = null;
+  for (const kind of candidates) {
+    const exe = kind === 'local' ? null : await findExe(kind);
+    if (mySeq !== requestSeq) return { ok: false, cancelled: true };
+    if (!exe && kind !== 'local') continue;
+    lastBackend = kind;
     try {
-      const res = await runOnce(candidate.kind, candidate.exe, prompt, mySeq);
+      const res = kind === 'local' ? await translateLocally(prompt) : await runOnce(kind, exe, prompt, mySeq);
       if (res?.cancelled || mySeq !== requestSeq) {
         return { ok: false, cancelled: true };
       }
       const parsed = parseTranslationOutput(res.rawText, from);
+      if (!parsed.text) throw new Error('El modelo no devolvió una traducción.');
       return {
         ok: true,
-        text: parsed.text,
-        detectedLanguage: parsed.detectedLanguage,
-        detectedLabel: parsed.detectedLabel,
-        provider: candidate.kind,
-        providerLabel: providerDisplayName(candidate.kind),
+        ...parsed,
+        model: res.model || quickModel(kind, 'fast'),
+        provider: kind,
+        providerLabel: providerDisplayName(kind),
       };
     } catch (err) {
       if (mySeq !== requestSeq) return { ok: false, cancelled: true };
@@ -490,11 +509,14 @@ async function translateText(payload = {}, hooks = {}) {
     }
   }
 
+  if (!lastBackend) return { ok: false, error: candidates.length === 1 && candidates[0] === 'codex'
+    ? CODEX_MISSING : 'No se encontró un CLI instalado para el proveedor de traducción seleccionado.' };
   return {
     ok: false,
-    error: lastError?.message || 'No se pudo traducir el texto.',
-    provider: lastCandidate.kind,
-    providerLabel: providerDisplayName(lastCandidate.kind),
+    error: lastBackend === 'codex' ? codexErrorMessage(lastError?.message)
+      : lastError?.message || 'No se pudo traducir el texto.',
+    provider: lastBackend,
+    providerLabel: providerDisplayName(lastBackend),
   };
 }
 

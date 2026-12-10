@@ -60,6 +60,10 @@ function getHelperStatus() {
   return helper.status;
 }
 
+function supportsGamingTelemetry() {
+  return helper.status === 'ok' && helper.gamingTelemetry === true;
+}
+
 function setStatus(status) {
   const previous = helper.status;
   helper.status = status;
@@ -232,6 +236,7 @@ function handleHelperLine(line) {
 
   if (message.type === 'ready') {
     helper.restartDelay = RESTART_MIN_MS; // arrancó bien: la próxima espera vuelve a ser corta
+    helper.gamingTelemetry = message.gamingTelemetry === true;
     setStatus('ok');
     console.log('[helper] Listo.');
     const payload = getRelaunchPayload();
@@ -243,4 +248,4 @@ function handleHelperLine(line) {
   }
 }
 
-module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus };
+module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus, supportsGamingTelemetry };

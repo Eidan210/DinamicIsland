@@ -1,19 +1,36 @@
 // =============================================================================
 //  main/ai-chat-parse.js — Entender lo que escriben los CLI del chat (lógica pura)
 // -----------------------------------------------------------------------------
-//  Los tres CLI escriben una línea JSON por cada cosa que pasa ("stream-json"):
+//  Los CLI escriben una línea JSON por cada evento:
 //    • Claude Code:  {"type":"stream_event","event":{"delta":{"type":"text_delta","text":"Ho"}}}
 //                    ...y al final {"type":"result","is_error":false,"result":"Hola"}
 //    • Gemini CLI:   {"type":"message","role":"assistant","content":"Ho","delta":true}
 //                    ...y al final {"type":"result","status":"success"}
 //    • Antigravity:  init, step_update y result (aún sin documentar del todo:
 //                    aceptamos varias formas y, si algo no se entiende, se ignora)
+//    • Codex:        thread.started, turn.started, item.* y turn.completed
 //  Cada función recibe una línea y devuelve qué significa:
 //    { delta } texto nuevo · { full } el texto completo · { model } · { error }
 //    { done } terminó · { retry } está reintentando · null = nada útil
 // =============================================================================
 
 'use strict';
+
+const CHAT_STEPS = Object.freeze({
+  prepare: 'Preparando la consulta',
+  connect: 'Conexión iniciada',
+  receive: 'Consulta recibida',
+  recover: 'Reintentando la conexión',
+  tool: 'Usando una herramienta',
+  toolDone: 'Resultado de la herramienta recibido',
+  computer: 'Usando el computador',
+  fallback: 'Cambiando al otro CLI de Gemini',
+  write: 'Generando la respuesta',
+  done: 'Respuesta lista',
+  cancelled: 'Consulta detenida',
+  error: 'No se pudo completar',
+});
+const MAX_CHAT_STEPS = 8;
 
 function parseJson(line) {
   const text = String(line || '').trim();
@@ -40,17 +57,26 @@ function textBlocks(message) {
 function parseClaudeLine(line) {
   const data = parseJson(line);
   if (!data) return null;
-  if (data.type === 'system' && data.subtype === 'init') return typeof data.model === 'string' ? { model: data.model } : null;
+  if (data.type === 'system' && data.subtype === 'init') {
+    return { step: CHAT_STEPS.connect, ...(typeof data.model === 'string' ? { model: data.model } : {}) };
+  }
   if (data.type === 'system' && data.subtype === 'api_retry') return { retry: true };
   if (data.type === 'stream_event') {
     const delta = data.event?.delta;
     if (delta?.type === 'text_delta' && typeof delta.text === 'string') return { delta: delta.text };
+    if (data.event?.content_block?.type === 'tool_use') return { step: CHAT_STEPS.tool };
     return null;
   }
   // El mensaje completo (llega aunque no haya trozos, p. ej. con versiones antiguas)
   if (data.type === 'assistant' && !data.parent_tool_use_id) {
     const full = textBlocks(data.message);
+    if (Array.isArray(data.message?.content) && data.message.content.some(block => block?.type === 'tool_use')) {
+      return { ...(full ? { full, partial: true } : {}), step: CHAT_STEPS.tool };
+    }
     return full ? { full, partial: true } : null;
+  }
+  if (data.type === 'user' && Array.isArray(data.message?.content) && data.message.content.some(block => block?.type === 'tool_result')) {
+    return { step: CHAT_STEPS.toolDone };
   }
   if (data.type === 'result') {
     if (data.is_error || (typeof data.subtype === 'string' && data.subtype.startsWith('error'))) {
@@ -66,11 +92,13 @@ function parseGeminiLine(line) {
   const data = parseJson(line);
   if (!data) return null;
   if (data.type === 'init') {
-    return typeof data.model === 'string' && data.model && data.model !== 'auto' ? { model: data.model } : null;
+    return { step: CHAT_STEPS.connect, ...(typeof data.model === 'string' && data.model && data.model !== 'auto' ? { model: data.model } : {}) };
   }
   if (data.type === 'message' && data.role === 'assistant' && typeof data.content === 'string') {
     return data.delta ? { delta: data.content } : { full: data.content.replace(/\r?\n$/, ''), partial: true };
   }
+  if (data.type === 'tool_use') return { step: CHAT_STEPS.tool };
+  if (data.type === 'tool_result') return { step: CHAT_STEPS.toolDone };
   if (data.type === 'error') {
     const message = data.message || data.error?.message;
     return data.severity === 'warning' ? null : { error: String(message || 'Gemini dio un error') };
@@ -112,7 +140,7 @@ function parseAgyLine(line) {
   if (kind === 'init') {
     const initObj = data.init && typeof data.init === 'object' ? data.init : data;
     const model = pickText(initObj, ['model', 'model_name', 'modelName']) || pickText(data, ['model', 'model_name', 'modelName']);
-    return model && model !== 'auto' ? { model } : null;
+    return { step: CHAT_STEPS.connect, ...(model && model !== 'auto' ? { model } : {}) };
   }
 
   if (kind === 'error') {
@@ -150,6 +178,9 @@ function parseAgyLine(line) {
       (data.step_update && typeof data.step_update === 'object' && data.step_update) ||
       (data.step && typeof data.step === 'object' && data.step) ||
       data;
+    const type = typeof step.step_type === 'string' ? step.step_type.toLowerCase() : '';
+    if (['tool_call', 'tool_use', 'mcp_tool_call'].includes(type)) return { step: CHAT_STEPS.tool };
+    if (['tool_result', 'mcp_tool_result'].includes(type)) return { step: CHAT_STEPS.toolDone };
     // Ignorar pasos que no sean la respuesta al usuario (p. ej. user_input o pensamientos internos)
     if (
       typeof step.step_type === 'string' &&
@@ -178,4 +209,27 @@ function parseAgyError(stderr) {
   return String(data?.message || data?.short_error || data?.error || '').trim();
 }
 
-module.exports = { parseClaudeLine, parseGeminiLine, parseAgyLine, parseAgyError };
+/** Eventos públicos de codex exec --json. Nunca usa el texto de reasoning ni de herramientas. */
+function parseCodexLine(line) {
+  const data = parseJson(line);
+  if (!data) return null;
+  if (data.type === 'thread.started') return { step: CHAT_STEPS.connect };
+  if (data.type === 'turn.started') return { step: CHAT_STEPS.receive };
+  if (data.type === 'turn.completed') return { done: true };
+  if (data.type === 'error' || data.type === 'turn.failed') {
+    const error = pickText(data.error, ['message']) || pickText(data, ['message', 'error']);
+    if (data.type === 'error' && /^reconnecting\b/i.test(error || '')) return { retry: true };
+    return { error: error || 'Codex terminó sin completar la respuesta.' };
+  }
+  if (!['item.started', 'item.updated', 'item.completed'].includes(data.type)) return null;
+  const { item } = data;
+  if (item?.type === 'agent_message' && data.type !== 'item.started' && typeof item.text === 'string') {
+    return { full: item.text };
+  }
+  if (['command_execution', 'mcp_tool_call', 'web_search'].includes(item?.type) && data.type !== 'item.updated') {
+    return { step: data.type === 'item.started' ? CHAT_STEPS.tool : CHAT_STEPS.toolDone };
+  }
+  return null;
+}
+
+module.exports = { parseClaudeLine, parseGeminiLine, parseAgyLine, parseAgyError, parseCodexLine, CHAT_STEPS, MAX_CHAT_STEPS };

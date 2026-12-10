@@ -26,6 +26,8 @@ let scheduleData = {
 
 let saveQueue = Promise.resolve();
 let nextEventTimer = null;
+let stopped = false;
+let resumeRegistered = false;
 
 function getSchedulePath() {
   const base = (app && typeof app.getPath === 'function')
@@ -51,7 +53,7 @@ async function loadSchedule() {
     }
   }
 
-  scheduleNextUpcoming();
+  if (!stopped) scheduleNextUpcoming();
   return getScheduleState();
 }
 
@@ -164,11 +166,14 @@ function findNextOccurrence(events, now = new Date()) {
 
 function scheduleNextUpcoming() {
   clearTimeout(nextEventTimer);
+  nextEventTimer = null;
+  if (stopped) return;
   const found = findNextOccurrence(scheduleData.events, new Date());
   if (!found) return;
 
   const { event: nextEvent, diffMs: earliestDiffMs } = found;
   nextEventTimer = setTimeout(() => {
+    if (stopped) return;
     addNotice({
       key: `schedule:${nextEvent.id}`,
       kind: 'schedule',
@@ -180,25 +185,43 @@ function scheduleNextUpcoming() {
     sendToRenderer('light:focusDone');
     scheduleNextUpcoming();
   }, earliestDiffMs);
+  nextEventTimer?.unref?.();
 }
 
 function onSystemResume() {
+  if (stopped) return;
   scheduleNextUpcoming();
   broadcast();
 }
 
 function initSchedule() {
+  stopped = false;
   loadSchedule();
   try {
     const { powerMonitor } = require('electron');
-    if (powerMonitor && typeof powerMonitor.on === 'function') {
+    if (!resumeRegistered && powerMonitor && typeof powerMonitor.on === 'function') {
       powerMonitor.on('resume', onSystemResume);
+      resumeRegistered = true;
     }
   } catch {}
 }
 
+function stopSchedule() {
+  stopped = true;
+  clearTimeout(nextEventTimer);
+  nextEventTimer = null;
+  if (resumeRegistered) {
+    try {
+      const { powerMonitor } = require('electron');
+      powerMonitor?.removeListener?.('resume', onSystemResume);
+    } catch {}
+    resumeRegistered = false;
+  }
+}
+
 module.exports = {
   initSchedule,
+  stopSchedule,
   loadSchedule,
   getScheduleState,
   addEvent,

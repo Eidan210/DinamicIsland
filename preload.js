@@ -22,6 +22,7 @@ function subscribe(channel, callback) {
   if (!subscription) {
     subscription = { callbacks: new Set(), listener: null };
     subscription.listener = (_event, data) => {
+      observeIpcChannel(channel, data);
       for (const entry of [...subscription.callbacks]) {
         if (!subscription.callbacks.has(entry)) continue;
         try { entry.callback(data); }
@@ -42,26 +43,150 @@ function subscribe(channel, callback) {
   };
 }
 
-contextBridge.exposeInMainWorld('notch', {
+// Estado pasivo para suspender el temporizador de memoria en reposo/oculto
+// sin añadir suscripciones IPC adicionales.
+const BLINK_LIMIT_KB = 64 * 1024;
+const MEMORY_CHECK_MS = 30 * 1000;
+const MEMORY_IDLE_MS = 60 * 1000;
+const canMonitorMemory = Boolean(
+  webFrame
+  && typeof setInterval === 'function'
+  && typeof clearInterval === 'function'
+  && typeof process !== 'undefined'
+  && typeof process.getBlinkMemoryInfo === 'function'
+);
+
+let hasIslandLifecycle = false;
+let isExpanded = false;
+let isFullscreen = false;
+let isPaused = false;
+let isMediaPlaying = false;
+let isClawdSleeping = false;
+let isAiQuickOpen = false;
+let isMouseInteractive = false;
+let lastActivityAt = Date.now();
+let memoryTimer = null;
+
+function shouldPauseMemoryGuard() {
+  if (typeof document !== 'undefined' && document.hidden) return true;
+  if (isFullscreen || isPaused) return true;
+  if (
+    hasIslandLifecycle
+    && !isExpanded
+    && !isAiQuickOpen
+    && !isMediaPlaying
+    && !isMouseInteractive
+    && (isClawdSleeping || (Date.now() - lastActivityAt >= MEMORY_IDLE_MS))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function stopMemoryGuard() {
+  if (!memoryTimer) return;
+  clearInterval(memoryTimer);
+  memoryTimer = null;
+}
+
+function checkBlinkMemory() {
+  if (shouldPauseMemoryGuard()) {
+    stopMemoryGuard();
+    return;
+  }
+  if (process.getBlinkMemoryInfo().allocated > BLINK_LIMIT_KB) webFrame.clearCache();
+}
+
+function syncMemoryGuard() {
+  if (!canMonitorMemory) return;
+  if (shouldPauseMemoryGuard()) {
+    stopMemoryGuard();
+  } else if (!memoryTimer) {
+    memoryTimer = setInterval(checkBlinkMemory, MEMORY_CHECK_MS);
+    memoryTimer.unref?.();
+  }
+}
+
+function markMemoryActivity() {
+  lastActivityAt = Date.now();
+  syncMemoryGuard();
+}
+
+function observeIpcChannel(channel, data) {
+  switch (channel) {
+    case 'notch:expanded':
+      hasIslandLifecycle = true;
+      isExpanded = data === true;
+      if (isExpanded) markMemoryActivity();
+      else syncMemoryGuard();
+      break;
+    case 'notch:fullscreen':
+      hasIslandLifecycle = true;
+      isFullscreen = data === true;
+      syncMemoryGuard();
+      break;
+    case 'notch:paused':
+      hasIslandLifecycle = true;
+      isPaused = data === true;
+      syncMemoryGuard();
+      break;
+    case 'media:state':
+      if (data && typeof data === 'object' && 'status' in data) {
+        isMediaPlaying = data.status === 'playing';
+        syncMemoryGuard();
+      }
+      break;
+    case 'clawd:sleep':
+      isClawdSleeping = data === true;
+      syncMemoryGuard();
+      break;
+    case 'ai:quick-show':
+      isAiQuickOpen = true;
+      markMemoryActivity();
+      break;
+    case 'ai:quick-hide':
+      isAiQuickOpen = false;
+      syncMemoryGuard();
+      break;
+    default:
+      break;
+  }
+}
+
+if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   // ---------- Ventana y configuración ----------
 
   /** Devuelve (Promise) config/settings.json con sus valores por defecto. */
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  getEdition: () => ipcRenderer.invoke('edition:get'),
+  getDisplayOptions: () => ipcRenderer.invoke('settings:displays:get'),
   saveSetting: (key, value) => ipcRenderer.invoke('settings:save-key', String(key), value),
   openCasaDeClawd: () => ipcRenderer.send('casa:open'),
   openFileTray: () => ipcRenderer.send('casa:open-tray'),
   openDataFolder: () => ipcRenderer.send('app:open-data-folder'),
   getVersion: () => ipcRenderer.invoke('app:get-version'),
+  waitForLaunchWindow: () => ipcRenderer.invoke('notch:wait-launch-window'),
+  finishLaunchGreeting: () => ipcRenderer.send('notch:launch-greeting-finished'),
 
   /** true = el ratón está sobre el notch (recibir clics); false = dejar pasar los clics. */
-  setMouseInteractive: (interactive) =>
-    ipcRenderer.send('notch:set-mouse-interactive', interactive === true),
+  setMouseInteractive: (interactive) => {
+    isMouseInteractive = interactive === true;
+    if (isMouseInteractive) markMemoryActivity();
+    else syncMemoryGuard();
+    ipcRenderer.send('notch:set-mouse-interactive', isMouseInteractive);
+  },
 
   /** Pide abrir el panel. */
-  expand: () => ipcRenderer.send('notch:expand'),
+  expand: () => {
+    markMemoryActivity();
+    ipcRenderer.send('notch:expand');
+  },
 
   /** Pide cerrar el panel (y devolver el foco a la app que estabas usando). */
-  collapse: () => ipcRenderer.send('notch:collapse'),
+  collapse: () => {
+    syncMemoryGuard();
+    ipcRenderer.send('notch:collapse');
+  },
 
   /** Muestra el menú del clic derecho (abrir/cerrar, Pomodoro y salir). */
   showContextMenu: () => ipcRenderer.send('notch:context-menu'),
@@ -71,6 +196,7 @@ contextBridge.exposeInMainWorld('notch', {
 
   /** Avisa cuando guardas config/settings.json: callback(settings). */
   onSettingsChange: (callback) => subscribe('settings:changed', callback),
+  onDisplayOptionsChange: (callback) => subscribe('settings:displays:changed', callback),
 
   /** Avisa cuando una app entra o sale de pantalla completa: callback(isFullscreen). */
   onFullscreenChange: (callback) => subscribe('notch:fullscreen', (active) => callback(active === true)),
@@ -113,6 +239,7 @@ contextBridge.exposeInMainWorld('notch', {
     reset: () => ipcRenderer.send('pomodoro:reset'),
     /** Cambia la duración (solo si no está en marcha). Se guarda en settings.json. */
     setMinutes: (minutes) => ipcRenderer.send('pomodoro:set-minutes', Number(minutes)),
+    setPreset: (preset) => ipcRenderer.send('pomodoro:set-preset', preset),
     /** Avisa de cada cambio de estado: callback(state). */
     onChange: (callback) => subscribe('pomodoro:state', callback),
   },
@@ -212,6 +339,31 @@ contextBridge.exposeInMainWorld('notch', {
     save: (text) => ipcRenderer.invoke('note:save', String(text)),
   },
 
+  memory: {
+    list: query => ipcRenderer.invoke('memory:list', query),
+    read: id => ipcRenderer.invoke('memory:read', id),
+    create: title => ipcRenderer.invoke('memory:create', title),
+    save: (id, text, revision) => ipcRenderer.invoke('memory:save', id, text, revision),
+    archive: (id, revision) => ipcRenderer.invoke('memory:archive', id, revision),
+    openFolder: () => ipcRenderer.invoke('memory:open-folder'),
+    ask: (question, options) => ipcRenderer.invoke('memory:ask', question, options),
+    cancel: request => ipcRenderer.send('memory:cancel', request),
+    onAnswer: callback => subscribe('memory:answer', callback),
+  },
+
+  premium: {
+    suggestNote: id => ipcRenderer.invoke('premium:suggest-note', id),
+    cancelNote: id => ipcRenderer.send('premium:cancel-note', id),
+    saveNote: (title, text) => ipcRenderer.invoke('premium:save-note', title, text),
+  },
+
+  localAi: {
+    getState: () => ipcRenderer.invoke('local-ai:get'),
+    download: () => ipcRenderer.invoke('local-ai:download'),
+    cancelDownload: () => ipcRenderer.send('local-ai:cancel-download'),
+    onStatus: callback => subscribe('local-ai:status', callback),
+  },
+
   // ---------- Portapapeles: lo que copias (solo texto, solo en memoria) ----------
   clipboard: {
     /** Devuelve (Promise) { status, message, paused, items }. Cada item trae solo el principio del texto. */
@@ -297,6 +449,7 @@ contextBridge.exposeInMainWorld('notch', {
     send: (text, options) => ipcRenderer.invoke('chat:send', String(text), options ?? {}),
     /** Copia al portapapeles el texto completo de un mensaje por su id. */
     copy: (id) => ipcRenderer.invoke('chat:copy', String(id)),
+    open: () => ipcRenderer.send('chat:open'),
     /** Para la respuesta que se está escribiendo. */
     cancel: () => ipcRenderer.send('chat:cancel'),
     /** Nueva conversación (se olvida la anterior). */
@@ -306,6 +459,11 @@ contextBridge.exposeInMainWorld('notch', {
     onChange: (callback) => subscribe('chat:update', (payload) => callback(payload?.message || payload)),
     /** Avisa cuando se borra la conversación. */
     onClear: (callback) => subscribe('chat:cleared', callback),
+    onRestore: (callback) => subscribe('chat:restored', callback),
+    onOpen: (callback) => subscribe('notch:show-chat', callback),
+    getHistory: () => ipcRenderer.invoke('chat:history'),
+    resume: (id) => ipcRenderer.invoke('chat:resume', String(id)),
+    forget: (id) => ipcRenderer.invoke('chat:forget', String(id)),
   },
   computer: {
     getState: () => ipcRenderer.invoke('computer:get'),
@@ -453,19 +611,24 @@ contextBridge.exposeInMainWorld('notch', {
 
 // ---------- Memoria ----------
 // Blink (el motor de la página) acumula estilos desechados y tarda mucho en recogerlos: medido, el
-// proceso de la página pasaba de ~180 MB a ~1 GB con música. Cada 30 s se mira su montón y, si pasa
-// del límite, se le pide que libere (clearCache avisa de presión de memoria: recoge esa basura y
-// vacía cachés que se rellenan solas). Es leer un número: no dibuja ni despierta a la página.
-const BLINK_LIMIT_KB = 64 * 1024;
-const MEMORY_CHECK_MS = 30 * 1000;
-if (webFrame && typeof setInterval === 'function' && typeof process !== 'undefined' && typeof process.getBlinkMemoryInfo === 'function') {
-  setInterval(() => {
-    if (typeof document !== 'undefined' && document.hidden) return;
-    if (process.getBlinkMemoryInfo().allocated > BLINK_LIMIT_KB) webFrame.clearCache();
-  }, MEMORY_CHECK_MS);
+// proceso de la página pasaba de ~180 MB a ~1 GB con música. Cada 30 s mientras la página está activa
+// se mira su montón y, si pasa del límite, se le pide que libere (clearCache avisa de presión de memoria).
+// Se pausa automáticamente cuando está oculta, en pantalla completa, pausada o en reposo colapsado.
+if (canMonitorMemory) {
+  syncMemoryGuard();
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) webFrame.clearCache();
+      if (document.hidden) {
+        stopMemoryGuard();
+        webFrame.clearCache();
+      } else {
+        markMemoryActivity();
+      }
     });
+    document.addEventListener('pointerdown', markMemoryActivity, { passive: true, capture: true });
+    document.addEventListener('keydown', markMemoryActivity, { passive: true, capture: true });
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('beforeunload', stopMemoryGuard, { once: true });
   }
 }

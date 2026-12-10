@@ -25,7 +25,7 @@
     <AssemblyName>WinHelper</AssemblyName>
     <RootNamespace>WinHelper</RootNamespace>
 
-    <!-- Publicación: un único WinHelper.exe para Windows x64 que usa el .NET 8 instalado -->
+    <!-- Desarrollo: usa el .NET 8 instalado. El instalador publica su propio runtime. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

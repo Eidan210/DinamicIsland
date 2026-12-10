@@ -10,8 +10,10 @@
 'use strict';
 
 const { app } = require('electron');
-const { state } = require('./state');
+const { APP_ID, state } = require('./state');
 const { saveSetting } = require('./config');
+
+const loginCommand = () => ({ path: process.execPath, args: ['--hidden'] });
 
 /**
  * Devuelve si Notch está configurado para iniciar con Windows.
@@ -19,9 +21,17 @@ const { saveSetting } = require('./config');
  */
 function isStartWithWindowsEnabled() {
   if (app.isPackaged) {
-    return app.getLoginItemSettings().openAtLogin;
+    const current = app.getLoginItemSettings(loginCommand());
+    if (!Array.isArray(current.launchItems)) return current.openAtLogin === true;
+    return current.launchItems.some(item => item.scope === 'user' && item.name.toLowerCase() === APP_ID && item.enabled);
   }
   return Boolean(state.settings.startWithWindows);
+}
+
+function rememberStartup(enabled) {
+  if (state.settings.startWithWindows === enabled) return;
+  state.settings.startWithWindows = enabled;
+  saveSetting('startWithWindows', enabled);
 }
 
 /**
@@ -30,17 +40,18 @@ function isStartWithWindowsEnabled() {
  */
 function setStartWithWindows(enable) {
   const shouldEnable = Boolean(enable);
-  state.settings.startWithWindows = shouldEnable;
-  saveSetting('startWithWindows', shouldEnable);
-
   if (app.isPackaged) {
     app.setLoginItemSettings({
+      ...loginCommand(),
+      name: APP_ID,
       openAtLogin: shouldEnable,
-      path: process.execPath,
-      args: ['--hidden'],
+      enabled: shouldEnable,
     });
-    console.log(`[login-item] Iniciar con Windows: ${shouldEnable ? 'activado' : 'desactivado'}.`);
+    const current = isStartWithWindowsEnabled();
+    rememberStartup(current);
+    if (current !== shouldEnable) console.warn('[login-item] Windows no aplicó el cambio de inicio automático.');
   } else {
+    rememberStartup(shouldEnable);
     console.log(
       `[login-item] Iniciar con Windows guardado como ${shouldEnable}. (Tendrá efecto completo al compilar con npm run pack o npm run dist).`
     );
@@ -48,19 +59,10 @@ function setStartWithWindows(enable) {
 }
 
 /**
- * Sincroniza el estado de inicio con Windows al arrancar Notch.
+ * Guarda como referencia el estado de Windows elegido en el instalador, la bandeja o el sistema.
  */
 function syncLoginItemState() {
-  if (app.isPackaged && typeof state.settings.startWithWindows === 'boolean') {
-    const current = app.getLoginItemSettings().openAtLogin;
-    if (current !== state.settings.startWithWindows) {
-      app.setLoginItemSettings({
-        openAtLogin: state.settings.startWithWindows,
-        path: process.execPath,
-        args: ['--hidden'],
-      });
-    }
-  }
+  if (app.isPackaged) rememberStartup(isStartWithWindowsEnabled());
 }
 
 module.exports = {

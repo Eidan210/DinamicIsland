@@ -12,9 +12,10 @@
 
 const { ipcMain } = require('electron');
 const { state } = require('./state');
+const { islandPage, settingsPage, matchesPage } = require('./window-security');
 
 // Avisos que la Casa de Clawd también necesita (para reflejar ajustes editados a mano).
-const CASA_BROADCASTS = new Set(['settings:changed', 'calendar:state']);
+const CASA_BROADCASTS = new Set(['settings:changed', 'settings:displays:changed', 'calendar:state']);
 
 /** Manda un mensaje a la página (si la ventana sigue viva). */
 function sendToRenderer(channel, data) {
@@ -26,32 +27,44 @@ function sendToRenderer(channel, data) {
   }
 }
 
-/** Solo aceptamos mensajes que vengan de nuestra propia ventana. */
-function isFromNotch(event) {
-  const { win } = state;
-  return Boolean(win) && !win.isDestroyed() && event.sender.id === win.webContents.id;
+function isWindow(contents, win) {
+  return !!contents && !!win && !win.isDestroyed() && contents === win.webContents;
 }
 
-/**
- * La Casa de Clawd es OTRA ventana (otro webContents): sin esto, todo lo que mandaba
- * (guardar ajustes, leerlos...) se descartaba en silencio.
- * Solo se le atienden los canales registrados con { casa: true }: lista cerrada.
- */
-function isFromCasa(event) {
-  const casa = require('./casa-clawd').getCasaWindow(); // require tardío: evita dependencia circular
-  return Boolean(casa) && event.sender.id === casa.webContents.id;
+function pageForWindow(contents, includeSettings) {
+  if (isWindow(contents, state.win)) return islandPage;
+  if (includeSettings && isWindow(contents, require('./casa-clawd').getCasaWindow())) return settingsPage;
+  return null;
+}
+
+function isTrustedSender(event, includeSettings) {
+  const page = pageForWindow(event.sender, includeSettings);
+  if (!page) return false;
+  const frame = event.senderFrame;
+  return Boolean(frame) && frame === event.sender.mainFrame && matchesPage(frame.url, page);
+}
+
+function installRendererPermissions(session) {
+  function allows(contents, permission, details) {
+    if (permission !== 'clipboard-sanitized-write' || details?.isMainFrame !== true) return false;
+    const page = pageForWindow(contents, true);
+    return !!page && matchesPage(contents.mainFrame?.url, page)
+      && (details.requestingUrl === undefined || matchesPage(details.requestingUrl, page));
+  }
+  session.setPermissionCheckHandler((contents, permission, _origin, details) => allows(contents, permission, details));
+  session.setPermissionRequestHandler((contents, permission, callback, details) => callback(allows(contents, permission, details)));
 }
 
 /** Registra un aviso (send/on) que solo atiende a nuestra ventana (y a la Casa si casa:true). */
 function onRendererMessage(channel, handler, { casa = false } = {}) {
   ipcMain.on(channel, (event, ...args) => {
-    if (isFromNotch(event) || (casa && isFromCasa(event))) handler(...args);
+    if (isTrustedSender(event, casa)) handler(...args);
   });
 }
 
 /** Registra una pregunta con respuesta (invoke/handle). */
 function onRendererRequest(channel, handler, { casa = false } = {}) {
-  ipcMain.handle(channel, (event, ...args) => (isFromNotch(event) || (casa && isFromCasa(event)) ? handler(...args) : null));
+  ipcMain.handle(channel, (event, ...args) => (isTrustedSender(event, casa) ? handler(...args) : null));
 }
 
-module.exports = { sendToRenderer, onRendererMessage, onRendererRequest };
+module.exports = { sendToRenderer, onRendererMessage, onRendererRequest, installRendererPermissions };

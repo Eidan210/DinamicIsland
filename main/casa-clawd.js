@@ -1,14 +1,14 @@
 // =============================================================================
 //  main/casa-clawd.js — Ventana de Ajustes «Casa de Clawd» (Fase 16)
 // -----------------------------------------------------------------------------
-//  Ventana dedicada para la configuración modular de Notch organizada en
-//  14 secciones estructuradas. Ventana singleton, oscura y con preload seguro.
+//  Ventana dedicada a los ajustes de Notch, con una sola instancia y preload seguro.
 // =============================================================================
 
 'use strict';
 
 const { BrowserWindow } = require('electron');
 const path = require('path');
+const { settingsPage, protectNavigation } = require('./window-security');
 
 let casaWindow = null;
 
@@ -40,12 +40,8 @@ function openCasaClawd() {
     },
   });
 
-  casaWindow.loadFile(path.join(__dirname, '..', 'renderer', 'casa-clawd.html'));
-
-  // Seguridad, igual que la isla: esta ventana puede guardar ajustes, así que nunca navega a otra
-  // página (un enlace, un archivo soltado encima) ni abre ventanas nuevas.
-  casaWindow.webContents.on('will-navigate', (event) => event.preventDefault());
-  casaWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  protectNavigation(casaWindow.webContents);
+  casaWindow.loadFile(settingsPage);
 
   casaWindow.once('ready-to-show', () => {
     if (casaWindow && !casaWindow.isDestroyed()) {

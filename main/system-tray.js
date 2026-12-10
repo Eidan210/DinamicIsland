@@ -73,6 +73,14 @@ function updateTrayMenu() {
 
   const contextMenu = Menu.buildFromTemplate([
     {
+      label: 'Abrir temporizador Focus',
+      click: () => {
+        if (state.settings.hiddenPages?.includes('focus')) return;
+        if (isPaused) setIslandPaused(false);
+        require('./window').openTab('focus');
+      },
+    },
+    {
       label: 'Casa de Clawd',
       click: openCasaDeClawd,
     },

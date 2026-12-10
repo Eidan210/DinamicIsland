@@ -33,6 +33,8 @@ let tasksData = {
 
 let saveQueue = Promise.resolve();
 let dueTimer = null;
+let stopped = false;
+let resumeRegistered = false;
 const notifiedDue = new Map(); // id → vencimiento que ya generó un aviso
 
 function getTasksPath() {
@@ -68,7 +70,7 @@ async function loadTasks() {
   }
 
   purgeOldCompleted();
-  scheduleNextDueCheck();
+  if (!stopped) scheduleNextDueCheck();
   return getTasksState();
 }
 
@@ -226,6 +228,8 @@ function removeTask(id) {
 
 function scheduleNextDueCheck() {
   clearTimeout(dueTimer);
+  dueTimer = null;
+  if (stopped) return;
   const now = new Date();
   const today = getTodayDateString(now);
   let nextAt = Infinity;
@@ -258,23 +262,42 @@ function scheduleNextDueCheck() {
 }
 
 function onSystemResume() {
+  if (stopped) return;
   purgeOldCompleted();
   scheduleNextDueCheck();
   broadcast();
 }
 
 function initTasks() {
-  loadTasks().then(broadcast);
+  stopped = false;
+  loadTasks().then(() => {
+    if (!stopped) broadcast();
+  });
   try {
     const { powerMonitor } = require('electron');
-    if (powerMonitor && typeof powerMonitor.on === 'function') {
+    if (!resumeRegistered && powerMonitor && typeof powerMonitor.on === 'function') {
       powerMonitor.on('resume', onSystemResume);
+      resumeRegistered = true;
     }
   } catch {}
 }
 
+function stopTasks() {
+  stopped = true;
+  clearTimeout(dueTimer);
+  dueTimer = null;
+  if (resumeRegistered) {
+    try {
+      const { powerMonitor } = require('electron');
+      powerMonitor?.removeListener?.('resume', onSystemResume);
+    } catch {}
+    resumeRegistered = false;
+  }
+}
+
 module.exports = {
   initTasks,
+  stopTasks,
   loadTasks,
   getTasksState,
   addTask,
