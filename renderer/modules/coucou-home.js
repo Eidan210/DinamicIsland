@@ -159,7 +159,7 @@ export function initCoucouHome() {
     setText(musicSub, musicOn ? `${musicPausedPrefix(media.status)}${media.title}` : 'En silencio');
 
     setData(pillFocus, 'active', pomoRunning || pomoPaused);
-    setText(focusSub, pomoRunning || pomoPaused ? `${pomo.phase === 'break' ? 'Descanso ' : ''}${pomoClock}` : `${pomo.minutes || 25}:00 · Listo`);
+    setText(focusSub, pomoRunning || pomoPaused ? `${pomo.phase === 'break' ? 'Descanso ' : ''}${pomoClock}` : `${pomo.minutes || 25} min · Listo`);
 
     setData(pillAi, 'active', aiWorking || aiWaiting);
     setText(aiSub, pendingCount > 0 ? `Aprobar · ${pendingCount}` : liveSessions.length ? `${liveSessions.length} ${liveSessions.length === 1 ? 'sesión' : 'sesiones'}` : 'Chat listo');
