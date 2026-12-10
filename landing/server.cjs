@@ -1,0 +1,316 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadConfig, privateFile, inDirectory, emailPattern } = require('./commerce/config.cjs');
+const { openStore } = require('./commerce/store.cjs');
+const {
+  accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern,
+} = require('./commerce/integrations.cjs');
+
+const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'styles.css', 'motion-curves.css', 'commerce.css', 'app.js', 'privacy.js', 'commerce.js']);
+const mime = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
+  '.svg': 'image/svg+xml', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.exe': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
+};
+const ticketPattern = /^PQR-[a-f0-9]{36}$/;
+const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const ticketKinds = new Set(['pedido', 'retracto', 'reversion', 'garantia', 'datos', 'otro']);
+const cookieName = 'michi_order';
+
+class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+const fail = (status, message) => { throw new HttpError(status, message); };
+
+function send(res, status, data) {
+  res.statusCode = status;
+  if (data === undefined) return res.end();
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(data));
+}
+
+async function jsonBody(req, limit = 16_384) {
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) fail(415, 'Envía datos en JSON.');
+  if (Number(req.headers['content-length']) > limit) fail(413, 'La solicitud es demasiado grande.');
+  const chunks = [];
+  let size = 0;
+  for await (const part of req.iterator({ destroyOnReturn: false })) {
+    size += part.length;
+    if (size > limit) fail(413, 'La solicitud es demasiado grande.');
+    chunks.push(part);
+  }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { fail(400, 'La solicitud tiene un formato inválido.'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'La solicitud tiene un formato inválido.');
+  return body;
+}
+
+function setSecurity(res, secure) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; form-action 'self'; require-trusted-types-for 'script'; trusted-types 'none'");
+  res.setHeader('Cache-Control', 'no-store');
+  if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+}
+
+function requestPath(req, origin) {
+  const site = new URL(origin);
+  const host = req.headers.host?.toLowerCase();
+  const directLocal = site.protocol === 'http:' && host === site.hostname + ':' + req.socket.localPort;
+  if (host !== site.host && !directLocal) fail(421, 'El dominio de la solicitud no coincide con la tienda.');
+  const target = URL.parse(req.url, site);
+  if (!req.url?.startsWith('/') || target?.origin !== site.origin) fail(400, 'La ruta de la solicitud no es válida.');
+  return target.pathname;
+}
+
+function publicFile(root, urlPath) {
+  let name;
+  try { name = urlPath === '/' ? 'index.html' : decodeURIComponent(urlPath.slice(1)); }
+  catch { return null; }
+  const parts = name.split('/');
+  const type = path.extname(name).toLowerCase();
+  const asset = parts.length > 1 && parts[0] === 'assets'
+    && parts.every(part => part && !part.startsWith('.') && !/[\\:\0]/.test(part))
+    && Boolean(mime[type]) && (type !== '.exe' || /^Notch-Setup-\d+\.\d+\.\d+-beta\.\d+-x64\.exe$/.test(parts.at(-1)));
+  if (!publicFiles.has(name) && !asset) return null;
+  try {
+    const file = fs.realpathSync(path.join(root, name));
+    return inDirectory(asset ? path.join(root, 'assets') : root, file) && fs.statSync(file).isFile() ? file : null;
+  } catch { return null; }
+}
+
+function streamFile(req, res, file, { attachment = false, cache = false, onSent } = {}) {
+  const size = fs.statSync(file).size;
+  const extension = path.extname(file).toLowerCase();
+  res.setHeader('Content-Type', mime[extension] || 'application/octet-stream');
+  res.setHeader('Accept-Ranges', 'bytes');
+  if (cache) res.setHeader('Cache-Control', 'public, max-age=1800');
+  if (attachment || extension === '.exe') {
+    res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(path.basename(file)));
+  }
+  let start = 0;
+  let end = size - 1;
+  if (req.headers.range) {
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+    if (range && (range[1] || range[2]) && size > 0) {
+      if (range[1]) {
+        start = Number(range[1]);
+        if (range[2]) end = Math.min(Number(range[2]), end);
+      } else start = Math.max(0, size - Number(range[2]));
+    }
+    if (!range || (!range[1] && !range[2]) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
+      res.setHeader('Content-Range', 'bytes */' + size);
+      return send(res, 416);
+    }
+    res.statusCode = 206;
+    res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+  }
+  res.setHeader('Content-Length', String(end - start + 1));
+  if (req.method === 'HEAD' || !size) return res.end();
+  if (onSent) res.once('finish', onSent);
+  const stream = fs.createReadStream(file, { start, end });
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
+}
+
+function createLanding(config, options = {}) {
+  const db = openStore(config.dbFile, config.now);
+  const httpFetch = options.fetch || fetch;
+  const log = options.log || console.warn;
+  const deliver = createMailer(config, db, options.mailFetch || httpFetch, log);
+  const rate = new Map();
+  const transactionChecks = new Map();
+  let delivery;
+  const mail = () => {
+    if (!config.mailReady || delivery) return;
+    delivery = deliver().catch(() => log('[landing] Cola de correo temporalmente indisponible.')).finally(() => { delivery = null; });
+  };
+  const interval = setInterval(mail, 20_000);
+  interval.unref();
+
+  function requestLimit(req, label, limit) {
+    const minute = Math.floor(config.now() / 60_000);
+    const key = label + ':' + req.socket.remoteAddress;
+    if (rate.size >= 2048) for (const [name, time] of rate) if (time.minute !== minute) rate.delete(name);
+    if (rate.size >= 4096 && !rate.has(key)) fail(429, 'Vuelve a intentarlo en un momento.');
+    const prior = rate.get(key);
+    const count = prior?.minute === minute ? prior.count + 1 : 1;
+    rate.set(key, { minute, count });
+    if (count > limit) fail(429, 'Vuelve a intentarlo en un momento.');
+  }
+
+  function checkTransaction(id) {
+    const pending = transactionChecks.get(id);
+    if (pending) return pending;
+    if (transactionChecks.size >= 16) throw new Error('Verificación de pagos temporalmente ocupada.');
+    const check = queryTransaction(config, id, httpFetch).finally(() => transactionChecks.delete(id));
+    transactionChecks.set(id, check);
+    return check;
+  }
+
+  function setAccess(res, reference) {
+    res.setHeader('Set-Cookie', cookieName + '=' + accessToken(config.secret, reference) + '; Path=/api/orders/' + reference
+      + '; Max-Age=2592000; HttpOnly; SameSite=Lax' + (config.secure ? '; Secure' : ''));
+  }
+
+  function allowedOrder(req, reference) {
+    const cookies = (req.headers.cookie || '').split(';').map(item => item.trim());
+    const expected = cookieName + '=' + accessToken(config.secret, reference);
+    if (config.secret.length < 32 || !cookies.some(cookie => sameToken(cookie, expected))) fail(404, 'Abre el enlace privado de tu comprobante.');
+    const order = db.readOrder(reference);
+    if (!order) fail(404, 'Pedido desconocido.');
+    return order;
+  }
+
+  function receipt(order) {
+    const { offer, seller } = JSON.parse(order.snapshot);
+    const { artifact, ...product } = offer;
+    return { reference: order.reference, status: order.status, created: order.created, paidAt: order.paid_at,
+      terms: order.policy_version, product, seller, mode: config.mode, payment: paymentSummary(db.approvedPayment(order.reference)),
+      download: order.status === 'APPROVED' ? '/api/orders/' + order.reference + '/download' : null };
+  }
+
+  async function wompiEvent(req, res) {
+    if (!config.gatewayReady) fail(503, 'La pasarela no está configurada.');
+    const payload = await jsonBody(req, 65_536);
+    const event = signedEvent(config.wompi, payload, req.headers['x-event-checksum']);
+    if (!event) fail(401, 'Firma de evento no válida.');
+    if (event.ignore || db.eventSeen(event.checksum)) return send(res, 204);
+    try {
+      const transaction = await checkTransaction(event.id);
+      if (!transaction) fail(502, 'Transacción aún indisponible.');
+      if (!orderReferencePattern.test(transaction.reference)) return send(res, 204);
+      if (db.applyPayment(transaction, event.checksum).mismatch) fail(409, 'La transacción no coincide con el pedido.');
+      mail();
+      return send(res, 204);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      fail(502, 'No se pudo comprobar el evento. Reintenta más tarde.');
+    }
+  }
+
+  const server = http.createServer({ maxHeaderSize: 8192, requestTimeout: 20_000, headersTimeout: 10_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
+    setSecurity(res, config.secure);
+    try {
+      const pathname = requestPath(req, config.origin);
+      if (pathname.startsWith('/api/')) res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      const method = req.method;
+      if (method === 'POST' && pathname === '/api/wompi/events') return await wompiEvent(req, res);
+      if (method === 'POST' && req.headers.origin !== config.origin) fail(403, 'Origen de la solicitud no válido.');
+      if (method === 'GET' && pathname === '/api/store') return send(res, 200, config.publicState());
+      if (method === 'POST' && pathname === '/api/orders') {
+        if (!config.available()) fail(503, 'La venta aún no está disponible.');
+        requestLimit(req, 'order', 20);
+        const body = await jsonBody(req);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        if (email.length > 254 || !emailPattern.test(email) || body.acceptedTerms !== true || body.authorizedData !== true
+          || typeof body.requestId !== 'string' || !uuidPattern.test(body.requestId)) fail(400, 'Revisa tu correo y las aceptaciones de la compra.');
+        if (body.offer !== config.revision) fail(409, 'La oferta cambió. Vuelve a consultar el total antes de pagar.');
+        const result = db.registerOrder({ requestId: body.requestId, email, offerVersion: config.revision,
+          snapshot: { offer: config.offer, seller: config.seller }, policyVersion: config.policyVersion });
+        if (result.conflict) fail(409, 'Este intento de compra ya terminó. Revisa tu pedido.');
+        setAccess(res, result.order.reference);
+        return send(res, 201, { checkoutUrl: checkoutUrl(config, result.order), reference: result.order.reference });
+      }
+
+      const orderRoute = /^\/api\/orders\/(MICHI-[a-f0-9]{36})(?:\/(access|reconcile|download))?$/.exec(pathname);
+      if (orderRoute) {
+        const [, reference, action] = orderRoute;
+        if (method === 'POST' && action === 'access') {
+          requestLimit(req, 'access', 30);
+          const { token } = await jsonBody(req);
+          if (config.secret.length < 32 || !sameToken(token, accessToken(config.secret, reference)) || !db.readOrder(reference)) fail(404, 'El enlace de acceso no es válido.');
+          setAccess(res, reference);
+          return send(res, 204);
+        }
+        const order = allowedOrder(req, reference);
+        if (method === 'GET' && !action) return send(res, 200, receipt(order));
+        if (method === 'POST' && action === 'reconcile') {
+          if (!config.gatewayReady) fail(503, 'La verificación de Wompi no está disponible.');
+          requestLimit(req, 'query', 30);
+          const { id } = await jsonBody(req);
+          if (typeof id !== 'string' || !transactionIdPattern.test(id)) fail(400, 'Identificador de transacción no válido.');
+          let transaction;
+          try { transaction = await checkTransaction(id); }
+          catch { fail(502, 'Wompi todavía no pudo confirmar el estado. Puedes volver a consultarlo.'); }
+          if (!transaction || transaction.reference !== reference) fail(404, 'La transacción todavía no está asociada a este pedido.');
+          const updated = db.applyPayment(transaction);
+          if (updated.mismatch) fail(409, 'La transacción no coincide con el pedido.');
+          mail();
+          return send(res, 200, receipt(updated.order));
+        }
+        if (['GET', 'HEAD'].includes(method) && action === 'download') {
+          if (order.status !== 'APPROVED') fail(403, 'El pedido aún no habilita una descarga.');
+          const { offer } = JSON.parse(order.snapshot);
+          const file = privateFile(config.premiumDir, offer.artifact);
+          if (!file) fail(503, 'El instalador de este pedido está temporalmente indisponible. Contacta a soporte con tu referencia.');
+          return streamFile(req, res, file, { attachment: true, onSent: () => {
+            try { db.markDownload(reference); }
+            catch { log('[landing] No se pudo registrar un envío de instalador.'); }
+          } });
+        }
+      }
+
+      if (method === 'POST' && pathname === '/api/requests') {
+        if (!config.publicState().support) fail(503, 'El canal de atención aún no está disponible.');
+        requestLimit(req, 'request', 10);
+        const body = await jsonBody(req);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const message = typeof body.message === 'string' ? body.message.trim() : '';
+        if (email.length > 254 || !emailPattern.test(email) || !ticketKinds.has(body.kind) || !message || message.length > 2500
+          || body.authorizedData !== true || body.policyVersion !== config.policyVersion) fail(400, 'Revisa los datos y la autorización de tu solicitud.');
+        const entry = db.registerTicket({ email, message, kind: body.kind, policyVersion: config.policyVersion });
+        mail();
+        return send(res, 201, { ticket: entry.ticket, created: entry.created, status: entry.status, updated: entry.updated });
+      }
+      const ticket = pathname.startsWith('/api/requests/') ? pathname.slice('/api/requests/'.length) : '';
+      if (method === 'GET' && ticketPattern.test(ticket)) {
+        const entry = db.readTicket(ticket);
+        if (!entry) fail(404, 'Radicado desconocido.');
+        return send(res, 200, { ticket, created: entry.created, status: entry.status, updated: entry.updated });
+      }
+
+      if (['GET', 'HEAD'].includes(method)) {
+        const page = pathname.startsWith('/pago/') && orderReferencePattern.test(pathname.slice('/pago/'.length))
+          ? '/pago.html' : pathname;
+        const file = publicFile(config.siteRoot, page);
+        if (file) return streamFile(req, res, file, { cache: pathname.startsWith('/assets/') });
+      }
+      fail(404, 'No se encontró esta página.');
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (!req.complete || error.status === 413) res.setHeader('Connection', 'close');
+        return send(res, error.status, { error: error.message });
+      }
+      log('[landing] Fallo interno en una solicitud.');
+      return send(res, 500, { error: 'No fue posible completar la solicitud.' });
+    }
+  });
+  server.on('listening', mail);
+  server.on('close', () => {
+    clearInterval(interval);
+    if (delivery) void delivery.then(() => db.close());
+    else db.close();
+  });
+  return server;
+}
+
+if (require.main === module) {
+  const config = loadConfig();
+  const server = createLanding(config);
+  server.listen(config.port, config.host, () => {
+    console.log('Landing de Michi: ' + config.origin);
+    console.log('Tienda: ' + (config.available() ? config.mode : 'oferta en preparación'));
+  });
+}
+
+module.exports = { createLanding };

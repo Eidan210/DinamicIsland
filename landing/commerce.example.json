@@ -1,0 +1,30 @@
+{
+  "seller": {
+    "name": "",
+    "taxId": "",
+    "address": "",
+    "phone": "",
+    "email": "",
+    "privacyEmail": "",
+    "retention": "",
+    "effectiveDate": ""
+  },
+  "premium": {
+    "name": "Michi Premium",
+    "description": "Edición de pago único para Windows 11 con IA local, biblioteca Markdown, paleta de acciones y voz configurable.",
+    "features": [
+      "IA local con Qwen3, sin cargo por consulta",
+      "Memoria Markdown con enlaces y consultas a tus notas",
+      "Borradores Markdown del chat con Qwen3 local",
+      "Paleta Ctrl+K para buscar notas y ejecutar acciones",
+      "Dictado local con idioma, modelo y atajo configurables"
+    ],
+    "version": "",
+    "requirements": "",
+    "license": "",
+    "amountInCents": null,
+    "vatInCents": null,
+    "availableUntil": "",
+    "file": ""
+  }
+}

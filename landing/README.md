@@ -1,0 +1,44 @@
+# Tienda de Michi
+
+Ejecuta desde la raíz del proyecto con Node.js 24 o superior.
+
+```powershell
+npm run landing
+```
+
+Abre [la vista local](http://127.0.0.1:4177/#pago-beta). La configuración inicial muestra la beta gratuita y el estado de preparación de Michi Premium. La referencia de unos 10 € es orientativa. El checkout muestra y cobra el total configurado en COP cuando la oferta está disponible.
+
+## Configuración del comercio
+
+1. [Crea y activa tu comercio con Wompi Colombia](https://wompi.com/es/co/ayuda/como-crear-cuenta). Configura el destino de los abonos en su portal y consulta las condiciones de tu cuenta.
+2. Copia `landing/commerce.env.example` a `.env.landing` en la raíz. Usa las [llaves del ambiente correspondiente](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/) y mantenlas en el entorno del servidor. Genera el secreto de acceso con `node -p "require('node:crypto').randomBytes(32).toString('hex')"` y consérvalo junto con tus credenciales. Cambiarlo invalida los enlaces de pedidos emitidos anteriormente.
+3. Copia `landing/commerce.example.json` a `.michi-commerce/commerce.json` o a la ruta privada indicada en `MICHI_COMMERCE_FILE`. Completa el nombre, identificación fiscal, domicilio, teléfono, correos, vigencia de la política de privacidad (`AAAA-MM-DD`) y los plazos de conservación que aplicarás. Publica esos datos únicamente cuando correspondan al comercio que efectivamente atenderá las compras.
+4. Completa las funciones de Premium, versión, requisitos, licencia, fecha de fin de la oferta en ISO 8601 con zona horaria y total final en COP, incluidos los impuestos aplicables. `amountInCents` y `vatInCents` se expresan en centavos. Por ejemplo, $45.000 COP se configura como `4500000` centavos. El ejemplo de conversión es independiente del precio que fijes.
+5. Coloca el instalador Premium en `MICHI_PREMIUM_DIR`. Usa un nombre distinto y versionado para cada lanzamiento y conserva las versiones vendidas para pedidos existentes. El instalador de la beta pública se sirve desde `landing/assets/`. El backend sirve el instalador Premium desde almacenamiento privado tras verificar el pedido.
+6. Configura un remitente verificado en [Resend](https://resend.com/docs/api-reference/emails/send-email) y sus variables de entorno. Mantén desactivado el seguimiento de clics en estos correos para que los enlaces de compra se abran directamente en la tienda. Verifica el buzón del comercio que recibirá las notificaciones de atención.
+
+## Publicación y cobro
+
+El sitio con tienda se ejecuta como proceso Node en un servidor con almacenamiento persistente. Configura HTTPS y apunta el proxy al proceso HTTP. Usa el origen público exacto en `MICHI_SITE_URL`, con una URL HTTPS estable. Configura el proxy para enviar en la cabecera `Host` el dominio público de la tienda. El proceso de Node acepta solicitudes dirigidas a ese dominio. Indica con `MICHI_DATA_DIR` la ruta de un volumen privado y persistente. La cuenta que ejecuta el proceso necesita acceso a ese volumen y a los instaladores Premium. Conserva copias del volumen y del secreto de acceso.
+
+Empieza con `MICHI_CHECKOUT_MODE=sandbox` y llaves de prueba. En Wompi configura la URL de eventos del ambiente como `https://TU-DOMINIO/api/wompi/events`. Completa un pedido con los [datos de prueba de Wompi](https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/), incluida la recepción del correo y la descarga. Para abrir el cobro real, configura llaves de producción y cambia a `MICHI_CHECKOUT_MODE=production`. El servidor exige HTTPS público, almacenamiento persistente, remitente, datos del comercio, una oferta vigente y un instalador privado disponible antes de mostrar la opción de compra. Cada modo usa su propia base SQLite.
+
+Para pausar compras nuevas, cierra la oferta con su fecha de fin y conserva el modo, el volumen y los instaladores correspondientes a los pedidos existentes.
+
+La confirmación se compara con la transacción consultada desde el servidor. Wompi recibe el instrumento de pago en su checkout. La base local conserva los pedidos, las aceptaciones, los estados del cobro, los envíos de instalador y los radicados de atención.
+
+## Operación
+
+```powershell
+npm run landing:admin -- pedidos
+npm run landing:admin -- solicitudes
+npm run landing:admin -- correos
+npm run landing:admin -- estado PQR-REFERENCIA in_review "Estamos revisando tu solicitud."
+npm run landing:admin -- estado PQR-REFERENCIA resolved "Te compartimos el resultado."
+```
+
+Los comandos leen la configuración del servidor. El cambio de estado guarda el radicado y deja la respuesta en la cola de correo. Para cancelaciones, devoluciones o reversión, atiende la solicitud con el comprador y tramita el movimiento en el canal que corresponda según Wompi y las condiciones vigentes.
+
+Completa y revisa los avisos con la operación real del comercio, incluidos el tratamiento de datos, la garantía, el retracto y la facturación aplicable. El correo de pedido sirve como comprobante de la compra. Las condiciones se identifican por versión en el pedido. Conserva una copia de lo publicado cuando actualices la oferta o los avisos. [Estatuto del Consumidor](https://normograma.icfes.gov.co/compilacion/docs/ley_1480_2011.htm) · [Ley 2439 de 2024](https://normograma.superservicios.gov.co/NORMOGRAMA/compilacion/docs/ley_2439_2024.htm) · [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981).
+
+La [especificación local de la API](commerce/openapi.yaml) y `node --test test/landing-commerce.test.js` documentan el flujo verificable sin cobros reales.

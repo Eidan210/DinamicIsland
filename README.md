@@ -45,7 +45,7 @@ Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en 
 - **Node.js 22.12 o superior.** Electron 44 no arranca con versiones más antiguas. Descárgalo en <https://nodejs.org> (la versión LTS) y comprueba con `node --version`.
 - **.NET 8 SDK**, para compilar el helper de Windows (WinHelper). Descárgalo en <https://dotnet.microsoft.com/download/dotnet/8.0> y comprueba con `dotnet --list-sdks` (debe aparecer una versión 8.x).
 - **Git.**
-- **Para la IA (opcional):** [Claude Code](https://code.claude.com) (el comando `claude`) con tu sesión iniciada. Para el chat con Gemini, Antigravity (`agy`) o Gemini CLI (`gemini`).
+- **Para la IA (opcional):** el instalador de Windows x64 incluye el motor local. Elige **Local** en Chat o **Nota → Memoria** para descargar Qwen3 4B una vez (2,5 GB). También puedes conectar [Claude Code](https://code.claude.com), Antigravity (`agy`), Gemini CLI (`gemini`) o [Codex CLI](https://developers.openai.com/codex/auth) con tu cuenta de ChatGPT.
 
 ## Instalar
 
@@ -57,6 +57,8 @@ npm run build:helper
 ```
 
 `npm run build:helper` compila el helper de Windows y deja `WinHelper.exe` en `helpers/WinHelper/publish/`. Hay que repetirlo cada vez que cambia el código C# (por ejemplo, al actualizar a una fase que añade algo al helper, como el volumen de la Fase 1 o el portapapeles de la Fase 7). Cierra Notch antes de compilarlo: con Notch abierto, `WinHelper.exe` está en uso y no se puede sobrescribir.
+
+En una copia del código fuente, `npm run prepare:local-ai` prepara el motor para ejecutar Qwen3 con `npm start`. La biblioteca se guarda en `memoria/` dentro de la carpeta de datos de Notch. **Abrir carpeta** muestra los `.md` que puedes editar con Obsidian u otro editor. Usa `[[Título]]` para enlazar notas. Una consulta con un proveedor externo comparte la pregunta y los extractos seleccionados para ese turno.
 
 `npm install` también hay que repetirlo cuando una fase añade un paquete: la Fase 6 trae **Simple Icons** (los logos de los links). Si no lo haces, Notch funciona igual, pero los links salen con su inicial.
 
@@ -169,7 +171,7 @@ En la barra de arriba del panel están la **campana** (con el número de avisos 
   - Si el portátil se suspende, el Pomodoro se pausa solo.
 - **IA**: arriba eliges **Sesiones** o **Chat**.
   - **Sesiones**: una tarjeta por cada sesión de Claude Code (o de Antigravity): el proyecto, lo que le pediste, qué hace ahora, el cronómetro del turno y los pasos **Leer → Editar → Probar → Hecho**. Al terminar: su resumen, cuántos archivos cambió, si los tests pasaron y los errores de compilación. Sin sesiones, te explica cómo conectarlo (ver [Conectar Claude Code](#conectar-claude-code)).
-  - **Chat**: con **Gemini**, **Claude** (eliges Opus, Sonnet, Haiku o Fable) o **Ambos** a la vez para comparar. La respuesta aparece mientras se escribe; el botón de enviar pasa a ser «parar». `Enter` manda y `Mayús + Enter` hace un salto de línea. El lápiz empieza una conversación nueva. Lo que escribas va **solo** a quien elijas (Claude → Anthropic, Gemini → Google) y la conversación vive en memoria: al cerrar Notch se olvida.
+  - **Chat** con **Gemini**, **Claude** o **ChatGPT**. **Comparar** ejecuta Gemini y Claude en paralelo. Abre **Proceso** en cada respuesta para ver los pasos que reporta su proveedor. Puedes adjuntar un archivo de texto y copiar una respuesta, un bloque de código o la conversación. `Enter` envía y `Mayús + Enter` añade una línea. Retoma conversaciones guardadas desde **Casa de Clawd → Chat e IA**.
 - **Portapapeles**: lo último que copiaste y la bandeja de archivos. Ver [Portapapeles y bandeja](#portapapeles-y-bandeja).
 - **Nota**: una nota rápida. Con `Ctrl + Alt + 6` se abre con el cursor listo para escribir.
   - Se guarda sola medio segundo después de que dejes de escribir (y al cerrar el panel o cambiar de página). Abajo ves «Guardado» y cuántas palabras llevas.
@@ -275,7 +277,8 @@ No necesita API keys: usa tus programas con su sesión iniciada.
 
 - **Claude**: `claude -p`, sin guardar la conversación (`--no-session-persistence`). Con «Usar mi PC» puede operar el escritorio mediante la herramienta de Notch; al desmarcarlo se ejecuta sin esa herramienta.
 - **Gemini**: Antigravity (`agy -p`) usa Hydrogen xhigh (`gemini-4-hydrogen-xhigh`) como modelo predeterminado. En conversación puede recurrir a Gemini CLI (`gemini`); el control del equipo requiere Agy o Claude y no cambia de proveedor durante una tarea. Lo eliges con `geminiCli`.
-- Se ejecutan en una carpeta vacía de Notch (`%APPDATA%\Notch\chat`). Tu texto nunca pasa por la línea de comandos de `cmd.exe`: a Claude y a Gemini CLI se lo da por su entrada estándar, y a `agy.exe` directamente, sin pasar por ningún shell.
+- **ChatGPT** usa `codex exec` con el modelo automático de Codex. Puedes seleccionarlo en Chat, IA Rápida y Traductor. [Inicio de sesión de Codex](https://developers.openai.com/codex/auth)
+- Los CLI se ejecutan desde la carpeta de chat de Notch (`%APPDATA%\Notch\chat`). Claude, Gemini CLI y Codex reciben la consulta por entrada estándar. Antigravity la recibe directamente a través de `agy.exe`.
 - **Usar mi PC** está disponible en el chat y la IA rápida. Deja la opción marcada y pide una tarea concreta: la IA puede mirar la pantalla, mover el cursor real, hacer clic y escribir. La isla muestra la acción y permite detenerla con **Detener** o **Ctrl+Alt+Esc**. «Ambos» compara respuestas sin controlar el equipo. [Funcionamiento y comprobaciones](docs/computer-control.md).
 - El dictado permite corregir la transcripción antes de copiarla, pegarla o pasarla a IA. Muestra la duración, permite cancelar durante la transcripción y ofrece reintento o acceso a configuración según el error.
 
@@ -351,7 +354,9 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | `claudeModel` | `"sonnet"` | Modelo de Claude en el chat: `"opus"`, `"sonnet"`, `"haiku"` o `"fable"`. |
 | `geminiModel` | `""` | Modelo de Gemini en el chat (`""` = el que use por defecto agy o Gemini CLI), p. ej. `"gemini-2.5-flash"`. |
 | `geminiCli` | `"auto"` | `"auto"`: Antigravity y, si falla, Gemini CLI. `"agy"`: solo Antigravity. `"gemini"`: solo Gemini CLI. |
-| `islandStyle` | `"notch"` | `"notch"`: la isla va pegada al borde de arriba. `"floating"`: flota 14 px más abajo, con degradado azul marino → violeta. En tema claro solo baja (sin degradado). |
+| `islandStyle` | `"notch"` | Clásica (`"notch"`) respeta la separación superior. Integrada (`"attached"`) se une al borde. Flotante (`"floating"`) añade 14 px. La silueta se conserva al cerrar el panel. |
+| `closedIslandContent` | `"auto"` | Muestra la mascota (`"mascot"`), la hora (`"clock"`) o ambas (`"both"`) al reducir la isla. El modo automático sigue el ajuste de la píldora. |
+| `dockWhenMinimized` | `true` | Pega al borde la rayita opcional de inactividad. |
 | `glass` | `false` | Cristal simulado: relleno translúcido con brillo de luz en el borde. Si está activo, gana al degradado del estilo flotante. |
 | `glassTint` | `"#101014"` | Tinte del cristal, en formato `#rrggbb` (cualquier otro valor se ignora). |
 | `agentSweep` | `false` | Barrido de luz por el borde de abajo cada ~15 s mientras Claude Code o Antigravity trabajan. Medido: +0,3 puntos de CPU. |
@@ -393,21 +398,21 @@ En Focus caben 10 links sin scroll; en el widget de Home, 8 (1×1) o 6 con su no
 
 ## Compilar (crear el `.exe`)
 
+El instalador beta está preparado para **Windows 11 x64**. Incluye el runtime .NET de WinHelper y se instala para tu usuario.
+
 ```bash
 npm run pack
 ```
 
-Compila el helper y crea la carpeta `dist\win-unpacked\` con `Notch.exe`. Es rápido y sirve para probar la versión empaquetada.
+Publica el helper en `out/installer-winhelper/` y crea `dist\win-unpacked\` con `Notch.exe` para probar la versión empaquetada.
 
 ```bash
 npm run dist
 ```
 
-Compila el helper y crea el instalador `dist\Notch Setup <versión>.exe`: se instala solo para tu usuario, sin pedir permisos de administrador, y crea un acceso directo en el menú Inicio.
+Genera `dist\Notch-Setup-<versión>-x64.exe` y copia el mismo instalador a `landing/assets/` para el botón de descarga. El asistente de Michi presenta las etapas de instalación, conserva el acceso directo en Inicio y permite abrir la aplicación al finalizar. `npm run build:installer` genera el ejecutable en `out/installer-release/` para probarlo antes de actualizar la descarga local.
 
-En la versión empaquetada, la carpeta `config` y el helper están en `resources\`, junto a `Notch.exe` (con el instalador: `%LOCALAPPDATA%\Programs\notch\resources\`). Edita los archivos de `resources\config`.
-
-El helper usa el .NET 8 instalado en el PC. En tu equipo ya lo tienes (viene con el SDK). Si instalas Notch en otro PC, ese PC necesita el **.NET 8 Runtime** (<https://dotnet.microsoft.com/download/dotnet/8.0>).
+La app instalada guarda sus ajustes en `%APPDATA%\Notch\config\settings.json`. Puedes cambiar los ajustes desde la Casa de Clawd. El chat usa los CLI que tengas instalados y el dictado puede descargar su modelo desde los ajustes de voz.
 
 ## Estructura del proyecto
 
@@ -564,7 +569,7 @@ Sin telemetría ni analíticas. La **única** conexión a internet que hace Notc
 
 **Clawd.** Para saber si estás delante del PC, Notch solo pregunta a Windows cuántos segundos llevas sin tocar el ratón ni el teclado (no qué haces); no se guarda ni se manda a ningún sitio.
 
-**IA.** El servidor de la IA solo escucha en tu PC (`127.0.0.1`) y solo recibe lo que Claude Code (o Antigravity) le manda. **Notch no manda nada a Anthropic ni a Google por su cuenta.** El chat no lo hace Notch: lanza tus propios programas (`claude`, `agy` o `gemini`) solo cuando escribes, y lo que escribas va solo a quien elijas (**Claude → Anthropic**, **Gemini → Google**). La conversación vive en memoria (a Claude además se le pide que no la guarde) y se olvida al cerrar Notch. Con `"ai": false` no hay servidor.
+**IA.** El servidor de sesiones escucha en tu PC (`127.0.0.1`) y recibe eventos de Claude Code o Antigravity. Al enviar una consulta, Notch usa el CLI seleccionado y le da el contexto reciente del chat. El historial se guarda en el perfil local de Notch y se puede eliminar desde Casa de Clawd. Con `"ai": false` se desactiva el servidor de sesiones.
 
 **Control del computador.** Al habilitar «Usar mi PC» y pedir una tarea, las capturas solicitadas por la IA se envían al proveedor elegido a través de su CLI. Notch las procesa en memoria, sin guardarlas como archivos. Cada turno tiene una conexión local con un token temporal que se revoca al terminar o cancelar. No hay capturas periódicas; consultar la capacidad del control tampoco captura la pantalla. Los CLI conservan sus propias políticas de datos e historial.
 
@@ -580,7 +585,7 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 - **La terminal dice «You must install or update .NET to run this application».** Falta el .NET 8 Runtime en ese PC: instálalo desde <https://dotnet.microsoft.com/download/dotnet/8.0>.
 - **No aparece la música.** La app tiene que integrarse con los controles multimedia de Windows (si al subir el volumen ves la canción en el panel de Windows, Notch también la ve). Si suenan varias apps, Notch muestra la que Windows considera actual: la última que empezó a sonar.
 - **La barra de progreso no avanza o no se puede saltar.** Algunas apps no le cuentan a Windows la posición o la duración, o no permiten saltar. En ese caso no hay barra o no se puede pulsar.
-- **No veo el notch.** En reposo es una mini-muesca pegada al borde superior, en el centro del monitor **principal**. Lo eliges en *Configuración → Sistema → Pantalla* con «Convertir en la pantalla principal». Si la prefieres siempre en grande, pon `"autoHide": false`.
+- **No veo el notch.** Busca la isla en la parte superior del monitor elegido en **Casa de Clawd → Pantalla**. Si la prefieres del tamaño de una píldora al cerrar el panel, desactiva «Reducir la isla al cerrar el panel».
 - **Se despierta cuando no quiero.** Pon `"revealOnHover": false` y solo se abrirá con el atajo. Si lo que te molesta es la música en la isla, pon `"musicActivity": false`.
 - **Un atajo no hace nada.** Otra app ya usa esa combinación (o está repetida en `settings.json`). Notch te lo dice con el aviso «Un atajo no funciona» en la isla y en la campana. Cambia `shortcut` o `pageShortcuts` en `config/settings.json` (se aplica al guardar).
 - **Salen dos indicadores de volumen.** El de Windows 11 no se puede ocultar. Si prefieres solo ese, pon `"volumeIndicator": false`.

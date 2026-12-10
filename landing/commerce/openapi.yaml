@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: Michi · Pedidos y atención
+  version: 1.0.0
+  description: |
+    El servidor acepta el dominio configurado en MICHI_SITE_URL y responde 421
+    a solicitudes dirigidas a otro dominio. Los cuerpos JSON tienen un máximo
+    de 16 KiB, o 64 KiB para los eventos firmados de Wompi. Un cuerpo que
+    exceda su límite recibe 413. El servidor limita las verificaciones de
+    pago concurrentes y comparte la consulta cuando coincide la transacción.
+servers:
+  - url: http://127.0.0.1:4177
+paths:
+  /api/store:
+    get:
+      summary: Consultar la oferta disponible, sus condiciones y los datos públicos del vendedor
+      responses:
+        '200': { description: Configuración pública con oferta nula cuando la venta está cerrada }
+  /api/orders:
+    post:
+      summary: Registrar la aceptación y abrir un checkout alojado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, acceptedTerms, authorizedData, offer, requestId]
+              properties:
+                email: { type: string, format: email }
+                acceptedTerms: { const: true }
+                authorizedData: { const: true }
+                offer: { type: string, description: Identificador devuelto por la consulta de la oferta }
+                requestId: { type: string, format: uuid }
+      responses:
+        '201': { description: Pedido registrado y URL de Wompi, con cookie de acceso al pedido }
+        '400': { description: Datos o aceptación inválidos }
+        '409': { description: La oferta cambió o el identificador ya se usó }
+        '503': { description: Compra cerrada }
+  /api/orders/{reference}:
+    parameters:
+      - { name: reference, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Consultar el pedido con su cookie de acceso
+      responses:
+        '200': { description: Estado, total y enlace privado de descarga cuando corresponde }
+        '404': { description: Pedido sin acceso }
+  /api/orders/{reference}/access:
+    parameters:
+      - { name: reference, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Recuperar el acceso al pedido con la clave de su comprobante
+      responses:
+        '204': { description: Cookie de acceso emitida }
+        '404': { description: Clave inválida }
+  /api/orders/{reference}/reconcile:
+    parameters:
+      - { name: reference, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Contrastar el identificador devuelto por Wompi con la transacción del servidor
+      responses:
+        '200': { description: Estado recalculado por el servidor }
+        '400': { description: Identificador de transacción inválido }
+        '404': { description: Pedido o transacción sin acceso }
+        '409': { description: Los datos de la transacción difieren del pedido }
+        '502': { description: Pasarela temporalmente indisponible }
+  /api/orders/{reference}/download:
+    parameters:
+      - { name: reference, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Descargar la versión comprada con su cookie de acceso y cobro aprobado
+      responses:
+        '200': { description: Instalador privado }
+        '206': { description: Segmento del instalador }
+        '403': { description: El pedido no habilita la descarga }
+        '404': { description: Pedido sin acceso }
+        '416': { description: Rango de descarga fuera del archivo }
+        '503': { description: El instalador de esta versión está indisponible }
+  /api/wompi/events:
+    post:
+      summary: Verificar y aplicar un evento de Wompi sin duplicar el pedido
+      responses:
+        '204': { description: Evento auténtico procesado o ya conocido }
+        '400': { description: Evento inválido }
+        '401': { description: Firma no válida }
+        '409': { description: Los datos de la transacción difieren del pedido }
+        '502': { description: Verificación temporalmente indisponible, apta para reintento }
+  /api/requests:
+    post:
+      summary: Radicar una solicitud de atención con autorización del tratamiento
+      responses:
+        '201': { description: Radicado opaco con fecha y hora }
+        '400': { description: Datos incompletos }
+        '503': { description: Canal aún sin configurar }
+  /api/requests/{ticket}:
+    parameters:
+      - { name: ticket, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Consultar el estado del radicado
+      responses:
+        '200': { description: Estado y fechas sin exponer correo ni contenido }
+        '404': { description: Radicado desconocido }

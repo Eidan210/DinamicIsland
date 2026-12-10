@@ -8,6 +8,7 @@ node_modules/
 # Salida de electron-builder (`npm run pack` / `npm run dist`)
 dist/
 out/
+landing/assets/Notch-Setup-*.exe
 
 # Helper en C# (.NET): binarios, objetos de compilación y archivos de Visual Studio
 helpers/**/bin/
@@ -29,6 +30,7 @@ models/*.onnx
 # Variables de entorno y secretos
 .env
 .env.*
+/.michi-commerce/
 
 # Archivos del sistema y de editores
 .DS_Store

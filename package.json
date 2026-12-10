@@ -1,7 +1,8 @@
 {
   "name": "notch",
   "productName": "Notch",
-  "version": "0.22.0",
+  "version": "0.23.0-beta.8",
+  "michiEdition": "beta",
   "description": "Isla dinámica estilo iPhone para Windows 11, hecha con Electron.",
   "main": "main.js",
   "private": true,
@@ -11,14 +12,27 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "preview:studio": "electron scripts/preview-studio.cjs",
+    "motion:curves": "node scripts/generate-motion-curves.cjs",
     "build:helper": "dotnet publish helpers/WinHelper -c Release -o helpers/WinHelper/publish",
-    "pack": "npm run build:helper && electron-builder --win --dir",
-    "dist": "npm run build:helper && electron-builder --win",
+    "build:helper:dist": "dotnet publish helpers/WinHelper -c Release --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -o out/installer-winhelper",
+    "prepare:local-ai": "node scripts/prepare-local-ai.cjs",
+    "pack": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --dir --publish never",
+    "build:installer": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine && node scripts/build-installer.cjs",
+    "build:installer:premium": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine-premium --config.extraMetadata.michiEdition=premium --config.win.artifactName=Notch-Premium-Setup-${version}-${arch}.${ext} && node scripts/build-installer.cjs --premium",
+    "dist": "npm run build:installer && node scripts/stage-beta.cjs",
+    "landing": "node --env-file-if-exists=.env.landing landing/server.cjs",
+    "landing:admin": "node --env-file-if-exists=.env.landing landing/admin.cjs",
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "devDependencies": {
-    "electron": "^44.10.1",
-    "electron-builder": "^26.17.0"
+    "animejs": "5.0.0",
+    "electron": "44.12.1",
+    "electron-builder": "^26.17.0",
+    "motion-dom": "14.14.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.1",
+    "tar": "8.1.3"
   },
   "build": {
     "appId": "com.eidancuadros.notch",
@@ -32,29 +46,40 @@
     ],
     "extraResources": [
       {
+        "from": "out/installer-local-ai",
+        "to": "local-ai",
+        "filter": ["*.dll", "llama-server.exe", "LICENSE*"]
+      },
+      {
         "from": "helpers/GamingBridge.ps1",
         "to": "GamingBridge.ps1"
       },
       {
         "from": "config",
-        "to": "config"
+        "to": "config",
+        "filter": [
+          "links.json"
+        ]
       },
       {
-        "from": "helpers/WinHelper/publish",
+        "from": "out/installer-winhelper",
         "to": "WinHelper",
         "filter": [
           "WinHelper.exe",
-          "runtimes/**/*"
+          "runtimes/win-x64/**/*"
         ]
       }
     ],
     "win": {
       "target": "nsis",
+      "artifactName": "Notch-Setup-${version}-${arch}.${ext}",
       "icon": "assets/icon.png"
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false
+      "perMachine": false,
+      "runAfterFinish": false,
+      "include": "installer/nsis-hooks.nsh"
     }
   },
   "dependencies": {

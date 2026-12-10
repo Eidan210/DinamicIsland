@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es" class="legal-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Términos, privacidad y atención · Michi</title>
+  <script src="privacy.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="commerce.css">
+</head>
+<body>
+  <main class="legal-shell">
+    <header class="legal-top">
+      <a class="brand" href="index.html"><img src="assets/notch-icon.png" width="28" height="28" alt=""><span class="brand-name">Michi</span></a>
+      <a class="btn-outline" href="index.html#pago-beta">Volver a las ediciones</a>
+    </header>
+    <h1>Compra, privacidad y atención</h1>
+    <nav class="legal-links" aria-label="En esta página">
+      <a href="#terminos">Términos de venta</a><a href="#privacidad">Privacidad</a><a href="#cookies">Cookies</a><a href="#atencion">Atención y PQR</a>
+    </nav>
+    <section class="legal-card" aria-labelledby="seller-title">
+      <h2 id="seller-title">Quién vende y atiende</h2>
+      <p id="seller-unavailable">La edición Premium está en preparación. La identidad y los canales del comercio se publicarán antes de abrir la venta.</p>
+      <dl class="legal-seller" id="legal-seller" hidden>
+        <dt>Nombre o razón social</dt><dd data-seller="name"></dd>
+        <dt>Identificación fiscal</dt><dd data-seller="taxId"></dd>
+        <dt>Domicilio comercial</dt><dd data-seller="address"></dd>
+        <dt>Teléfono</dt><dd data-seller="phone"></dd>
+        <dt>Atención</dt><dd><a data-seller-email="email"></a></dd>
+        <dt>Protección de datos</dt><dd><a data-seller-email="privacyEmail"></a></dd>
+        <dt>Vigencia de los avisos</dt><dd data-seller="effectiveDate"></dd>
+      </dl>
+    </section>
+    <section id="terminos" class="legal-card">
+      <h2>Términos de venta</h2>
+      <p>La compra de Michi Premium es de pago único. El resumen previo al pago muestra la versión, el contenido, los requisitos de Windows, las condiciones de licencia, el importe total en COP y los impuestos incluidos. La beta pública conserva las condiciones de su <a href="https://github.com/Eidan210/DinamicIsland" rel="noopener noreferrer">licencia MIT</a>.</p>
+      <h3>Confirmación y entrega</h3>
+      <p>Antes de ir a la pasarela puedes descargar el resumen, corregir tus datos o cancelar la compra. Cuando Wompi confirme el pago se habilitará el instalador en el pedido y se enviará el comprobante con el enlace privado al correo indicado. Conserva el comprobante para solicitudes posteriores.</p>
+      <h3>Garantía, retracto y reversión del pago</h3>
+      <p>Si tienes problemas con el instalador, un cobro que no reconoces o dificultades de entrega, puedes radicar una solicitud en <a href="#atencion">Atención y PQR</a>. La garantía legal, el derecho de retracto y la reversión aplican en los casos y con los requisitos previstos en la ley.</p>
+      <p>El plazo general de retracto es de cinco días hábiles, contado según el tipo de contrato. Cuando proceda el retracto en comercio electrónico, la devolución tiene un plazo legal de hasta quince días calendario una vez se cumplan los requisitos aplicables. Para pedir la reversión puede corresponder presentar la solicitud al comercio y al emisor del medio de pago dentro del plazo legal.</p>
+      <p>Consulta el <a href="https://normograma.icfes.gov.co/compilacion/docs/ley_1480_2011.htm" rel="noopener noreferrer">Estatuto del Consumidor</a>, la <a href="https://normograma.superservicios.gov.co/NORMOGRAMA/compilacion/docs/ley_2439_2024.htm" rel="noopener noreferrer">Ley 2439 de 2024</a> y el <a href="https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=69037" rel="noopener noreferrer">procedimiento de reversión</a>.</p>
+    </section>
+    <section id="privacidad" class="legal-card">
+      <h2>Privacidad y tratamiento de datos</h2>
+      <p>El vendedor identificado en esta página es el responsable del tratamiento de los datos de pedidos y solicitudes. Para gestionar la compra se usan el correo de entrega, la referencia del pedido, el valor, la aceptación de las condiciones, el tipo y el estado del pago y un registro de la descarga. Para atención se usan tu correo, el tipo de solicitud, el mensaje y su radicado.</p>
+      <p>Estos datos permiten enviar comprobantes, habilitar la descarga, responder solicitudes y conservar soportes comerciales. Wompi procesa el pago en su propio sitio. El proveedor de alojamiento y, cuando el comercio envía comprobantes y respuestas, Resend, intervienen para prestar esos servicios. Consulta la <a href="https://wompi.com/es/co/politica-de-privacidad" rel="noopener noreferrer">política de Wompi</a> y la <a href="https://resend.com/legal/privacy-policy" rel="noopener noreferrer">política de Resend</a>.</p>
+      <p id="legal-retention" hidden></p>
+      <p>Puedes conocer, actualizar o rectificar tus datos, pedir prueba de la autorización y solicitar su supresión o revocar la autorización cuando legalmente proceda. Usa el radicado de tipo «Datos personales» o el correo de privacidad del comercio. Tras agotar la consulta o el reclamo ante el responsable, puedes acudir a la Superintendencia de Industria y Comercio.</p>
+      <p>Más información en la <a href="https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981" rel="noopener noreferrer">Ley 1581 de 2012</a>. Para el funcionamiento de la app de escritorio y sus conexiones de IA, consulta la <a href="https://github.com/Eidan210/DinamicIsland#privacidad" rel="noopener noreferrer">privacidad de la app</a>.</p>
+    </section>
+    <section id="cookies" class="legal-card">
+      <h2>Cookies y almacenamiento del navegador</h2>
+      <dl class="legal-seller">
+        <dt>Elección de privacidad</dt><dd><code>michi_privacy</code> guarda si aceptaste recordar preferencias durante 180 días.</dd>
+        <dt>Acceso a pedidos</dt><dd><code>michi_order</code> permite consultar el pedido y descargar el instalador aprobado en ese navegador. Dura hasta 30 días.</dd>
+        <dt>Tema y decoración</dt><dd>Si los autorizas, se guardan en el almacenamiento local. Puedes retirar la elección desde esta página y borrar esas preferencias.</dd>
+      </dl>
+      <button type="button" class="btn-outline" data-privacy-settings>Gestionar preferencias</button>
+      <p>Al abrir el checkout pasas al sitio de Wompi, que aplica <a href="https://wompi.com/es/co/politica-de-privacidad" rel="noopener noreferrer">su propia política de privacidad</a>.</p>
+    </section>
+    <section id="atencion" class="legal-card">
+      <h2>Atención y PQR</h2>
+      <p>Podrás radicar peticiones, quejas o reclamos de compra y solicitudes sobre datos personales. Guarda el radicado y la fecha que muestra el formulario para consultar el estado.</p>
+      <p id="support-unavailable">El canal web se habilitará junto con los datos de atención del comercio.</p>
+      <form id="support-request" class="legal-form" hidden>
+        <label>Correo para responderte<input type="email" name="email" maxlength="254" autocomplete="email" required></label>
+        <label>Motivo<select name="kind" required><option value="pedido">Pedido o descarga</option><option value="garantia">Garantía</option><option value="retracto">Retracto</option><option value="reversion">Reversión de pago</option><option value="datos">Datos personales</option><option value="otro">Otra petición</option></select></label>
+        <label>Mensaje<textarea name="message" maxlength="2500" required placeholder="Incluye la referencia de pedido, si la tienes."></textarea></label>
+        <label class="commerce-check"><input type="checkbox" name="privacy" required><span>Autorizo el uso de estos datos para atender mi solicitud según la <a href="#privacidad">política de privacidad</a>.</span></label>
+        <button type="submit" class="commerce-primary">Radicar solicitud</button>
+      </form>
+      <p id="support-result" class="commerce-result" role="status" hidden></p>
+      <form id="track-request" class="legal-form" hidden>
+        <label>Radicado<input name="ticket" maxlength="40" placeholder="PQR-…" required></label>
+        <button type="submit" class="btn-outline">Consultar estado</button>
+      </form>
+      <p id="track-result" class="commerce-result" role="status" hidden></p>
+      <p><a href="https://www.sic.gov.co/" rel="noopener noreferrer">Superintendencia de Industria y Comercio · Protección al consumidor</a></p>
+    </section>
+  </main>
+  <script src="commerce.js"></script>
+</body>
+</html>

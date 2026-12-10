@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es" class="legal-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Tu pedido · Michi</title>
+  <script src="/privacy.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/commerce.css">
+</head>
+<body>
+  <main class="legal-shell" id="order-page">
+    <header class="legal-top">
+      <a class="brand" href="/"><img src="/assets/notch-icon.png" width="28" height="28" alt=""><span class="brand-name">Michi</span></a>
+      <a class="btn-outline" href="/legal.html#atencion">Ayuda con mi pedido</a>
+    </header>
+    <h1>Tu pedido</h1>
+    <section class="legal-card">
+      <h2 id="order-status">Consultando tu pedido</h2>
+      <p id="result-message" role="status">Estamos recuperando el estado registrado por el comercio.</p>
+      <dl class="legal-seller receipt-lines" id="receipt-lines" hidden>
+        <dt>Referencia</dt><dd id="order-reference"></dd>
+        <dt>Comercio</dt><dd id="order-seller"></dd>
+        <dt>Producto</dt><dd id="order-product"></dd>
+        <dt>Fecha</dt><dd id="order-date"></dd>
+        <dt>Total</dt><dd id="order-total"></dd>
+        <dt>IVA incluido</dt><dd id="order-tax"></dd>
+        <dt id="order-payment-label" hidden>Medio de pago</dt><dd id="order-payment" hidden></dd>
+        <dt>Entrega</dt><dd id="order-delivery"></dd>
+        <dt>Condiciones aceptadas</dt><dd id="order-terms"></dd>
+      </dl>
+      <div class="commerce-actions checkout-result-actions">
+        <a class="commerce-primary" id="order-download" hidden>Descargar instalador Premium</a>
+        <button type="button" class="btn-outline" id="order-refresh" hidden>Comprobar estado</button>
+        <button type="button" class="btn-outline" id="order-print" hidden>Imprimir comprobante</button>
+      </div>
+    </section>
+  </main>
+  <script src="/commerce.js"></script>
+</body>
+</html>

@@ -6,26 +6,15 @@
   <meta name="color-scheme" content="light dark" />
   <meta
     name="description"
-    content="Michi v0.22.0 Edición Navidad Beta: Isla dinámica para Windows 11 con nuestro gatito pixelado, acabado Cristal Vivo, IA rápida que ve y usa tu PC en tiempo real, música con onda viva, dictado local y Pase Beta."
+    content="Michi es una isla dinámica para Windows 11. Descarga la beta y explora la IA local, la memoria Markdown y el dictado configurable de Michi Premium."
   />
-  <title>Michi Beta v0.22.0 Navidad · Tu Isla Dinámica para Windows 11</title>
+  <title>Michi Beta · Tu isla dinámica para Windows 11</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 10 9.5 4.5 13 8.5h6L22.5 4.5 25 10c1.4 1.3 2 3 2 5.2v3.3A7.5 7.5 0 0 1 19.5 26h-7A7.5 7.5 0 0 1 5 18.5v-3.3C5 13 5.6 11.3 7 10Z' fill='%2310131a'/%3E%3Ccircle cx='12.2' cy='16.2' r='2.1' fill='%232ee57b'/%3E%3Ccircle cx='19.8' cy='16.2' r='2.1' fill='%232ee57b'/%3E%3C/svg%3E" />
   <link rel="preload" href="assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('michi-landing-theme');
-        if (saved === 'light' || saved === 'dark') {
-          document.documentElement.setAttribute('data-theme', saved);
-        }
-        var festive = localStorage.getItem('michi-landing-festive');
-        if (festive === 'off' || festive === 'on') {
-          document.documentElement.setAttribute('data-festive', festive);
-        }
-      } catch (_) {}
-    })();
-  </script>
+  <script src="privacy.js"></script>
+  <link rel="stylesheet" href="motion-curves.css" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="commerce.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido principal</a>
@@ -372,7 +361,7 @@
           <svg class="brand-icon" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-michi-mark"></use></svg>
           <span class="brand-name">Michi</span>
         </a>
-        <span class="beta-tag" title="Edición Navidad · Beta Pública v0.22.0">BETA</span>
+        <span class="beta-tag" title="Primera beta de escritorio">BETA</span>
       </div>
 
       <nav class="site-nav" aria-label="Principal">
@@ -389,12 +378,14 @@
         </button>
 
         <ul id="site-menu" class="site-menu" popover="auto">
-          <li><a href="#productos">Productos</a></li>
+          <li><a href="#premium">Premium</a></li>
+          <li><a href="#productos">Funciones</a></li>
+          <li><a href="#por-que">Novedades</a></li>
           <li><a href="#mascota">Gatito</a></li>
           <li><a href="#acabados">Acabados</a></li>
-          <li><a href="#pago-beta">Precios</a></li>
-          <li><a href="#como-funciona">Setup</a></li>
-          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#pago-beta">Ediciones</a></li>
+          <li><a href="#como-funciona">Instalación</a></li>
+          <li><a href="#faq">Preguntas</a></li>
         </ul>
       </nav>
 
@@ -416,7 +407,7 @@
           class="icon-pill"
           type="button"
           aria-label="Pausar animaciones"
-          title="Pausar o reanudar animaciones continuas"
+          title="Pausar o reanudar las animaciones de la página"
         >
           <svg class="icon-14" aria-hidden="true"><use href="#i-pause"></use></svg>
           <span class="sr-only pill-label">Pausar animaciones</span>
@@ -436,12 +427,7 @@
           </button>
         </div>
 
-        <a class="cta-split cta-sm" href="#pago-beta">
-          <span class="cta-badge" aria-hidden="true">
-            <svg class="icon-14"><use href="#i-chevron"></use></svg>
-          </span>
-          <span class="cta-text">Pase Beta</span>
-        </a>
+        <a class="beta-download beta-download-small" href="#como-funciona">Descargar</a>
       </div>
     </div>
   </header>
@@ -490,7 +476,7 @@
             class="hero-mini-island"
             id="hero-mini-island"
             aria-expanded="false"
-            aria-label="Vista previa interactiva de Michi edición Navidad con gatito esperando"
+            aria-label="Vista previa interactiva de Michi"
           >
             <span class="mini-pill-idle" aria-hidden="true">
               <i></i><i></i>
@@ -500,60 +486,60 @@
                 <use href="#i-kitten-sentado"></use>
                 <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
               </svg>
-              <span class="mini-pill-copy">Michi Navidad · Beta v0.22.0</span>
+              <span class="mini-pill-copy">Michi · Beta 0.23.0</span>
             </span>
           </button>
         </div>
 
-        <div class="hero-content">
-          <p class="hero-pill">
-            <span class="status-dot" aria-hidden="true"></span>
-            Michi Navidad · Windows 11 · Beta v0.22
-          </p>
-
-          <h1 class="hero-title">
-            Tu Isla Dinámica.
-            <em>Ahora ve y usa tu PC.</em>
-          </h1>
-
-          <p class="hero-subtitle">
-            Una cápsula arriba de tu pantalla con nuestro <strong>gatito pixelado navideño</strong>,
-            <strong>IA rápida que controla tu equipo en tiempo real</strong>, música con onda viva, dictado Whisper local y widgets 4×2.
-          </p>
-
-          <div class="hero-actions">
-            <a class="cta-split cta-lg" href="#pago-beta">
-              <span class="cta-badge" aria-hidden="true">
-                <svg class="icon-16"><use href="#i-chevron"></use></svg>
-              </span>
-              <span class="cta-text">Pase Beta · Desde 0 € / 10 €</span>
-            </a>
-
-            <a class="btn-ghost" href="#productos">
-              <span>Ver cómo baja la isla</span>
-              <svg class="icon-16" aria-hidden="true"><use href="#i-arrow-down"></use></svg>
-            </a>
+        <div class="hero-layout">
+          <div class="hero-content">
+            <p class="hero-platform">Windows 11 <span aria-hidden="true">·</span> Primera beta</p>
+            <h1 class="hero-title">Tu isla para Windows<span>.</span></h1>
+            <p class="hero-subtitle">Controla tu música, organiza tu día y abre tus herramientas de IA desde la parte superior de la pantalla.</p>
+            <div class="hero-actions">
+              <a class="beta-download" href="./assets/Notch-Setup-0.23.0-beta.7-x64.exe" download>Descargar para Windows</a>
+              <a class="btn-ghost" href="#premium">Explorar Premium <svg class="icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
+            </div>
+            <p class="hero-meta">v0.23.0-beta.7 · Instalador x64 · Código abierto MIT</p>
           </div>
 
-          <p class="hero-meta">
-            Edición Navidad Beta · Electron + WinHelper C# (.NET 8) · Usar mi PC con Ctrl+Alt+Esc · MIT &amp; Beta Pro
-          </p>
-        </div>
-
-        <!-- Mini diorama del escritorio al pie del hero para anclar el scroll -->
-        <div class="hero-stage-peek">
-          <img
-            src="assets/home-music-2x1-dark.png"
-            alt="Panel Home de Michi con el gatito con gorro de Navidad, guirnalda superior, ola musical animada, enfoque 25:00 e Inteligencia"
-            width="820"
-            height="478"
-            class="hero-peek-img"
-            fetchpriority="high"
-            decoding="async"
-          />
-          <div class="hero-peek-caption">
-            <span>Ctrl + Alt + Espacio (IA en PC) · Doble Ctrl Dcho</span>
-            <span>Captura real Navidad · v0.22.0</span>
+          <div class="hero-stage-peek" id="vista-previa">
+            <div class="hero-preview-tabs" role="tablist" aria-label="Vista previa de Michi">
+              <button type="button" id="preview-music-tab" role="tab" aria-selected="true" aria-controls="preview-music" tabindex="0"><svg class="icon-16" aria-hidden="true"><use href="#i-music"></use></svg>Música</button>
+              <button type="button" id="preview-focus-tab" role="tab" aria-selected="false" aria-controls="preview-focus" tabindex="-1"><svg class="icon-16" aria-hidden="true"><use href="#i-bolt"></use></svg>Focus</button>
+            </div>
+            <figure class="hero-preview-panel" id="preview-music" role="tabpanel" aria-labelledby="preview-music-tab" tabindex="0">
+              <img src="assets/beta-music.png" alt="La isla abierta en Música con portada, onda de progreso y letra sincronizada" width="660" height="270" class="hero-peek-img" fetchpriority="high" decoding="async">
+              <figcaption class="hero-peek-caption"><span>Reproductor de música</span><a id="try-focus" href="#preview-focus-tab">Probar Focus <svg class="icon-12" aria-hidden="true"><use href="#i-chevron"></use></svg></a></figcaption>
+            </figure>
+            <div class="hero-preview-panel" id="preview-focus" role="tabpanel" aria-labelledby="preview-focus-tab" hidden>
+              <div class="focus-demo" id="focus-demo" data-phase="focus" data-status="idle">
+                <div class="focus-demo-dial">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="focus-demo-ticks" cx="60" cy="60" r="57" pathLength="60" />
+                    <circle class="focus-demo-track" cx="60" cy="60" r="49" />
+                    <circle class="focus-demo-progress" id="focus-demo-ring" cx="60" cy="60" r="49" pathLength="100" />
+                  </svg>
+                  <div class="focus-demo-readout">
+                    <span id="focus-demo-time" role="timer">25:00</span>
+                    <span id="focus-demo-status" role="status">Listo para enfocar</span>
+                  </div>
+                </div>
+                <div class="focus-demo-controls">
+                  <p class="focus-demo-label" id="focus-demo-label">Temporizador de prueba</p>
+                  <div class="focus-demo-plans" role="group" aria-labelledby="focus-demo-label">
+                    <button type="button" data-demo-focus="15" data-demo-break="3" aria-pressed="false">Breve <small>15 + 3 min</small></button>
+                    <button type="button" data-demo-focus="25" data-demo-break="5" aria-pressed="true">Clásico <small>25 + 5 min</small></button>
+                    <button type="button" data-demo-focus="50" data-demo-break="10" aria-pressed="false">Profundo <small>50 + 10 min</small></button>
+                  </div>
+                  <div class="focus-demo-actions">
+                    <button type="button" id="focus-demo-toggle"><svg class="icon-16" aria-hidden="true"><use href="#i-play"></use></svg><span>Iniciar</span></button>
+                    <button type="button" id="focus-demo-reset" disabled>Reiniciar</button>
+                  </div>
+                </div>
+              </div>
+              <div class="hero-peek-caption"><span>Abre Focus en Windows</span><kbd>Ctrl + Alt + 4</kbd></div>
+            </div>
           </div>
         </div>
       </div>
@@ -562,35 +548,121 @@
     <!-- =========================================================
          TIRA DE INTEGRACIONES CON PAUSA ACCESIBLE
          ========================================================= -->
-    <section class="marquee-section" aria-label="Integraciones y capacidades">
+    <section id="integraciones" class="marquee-section" aria-label="Integraciones y capacidades">
       <div class="marquee-header">
         <p class="eyebrow-muted">Funciona de forma nativa con tu escritorio</p>
-        <button id="marquee-toggle" class="marquee-pause-btn" type="button">
+        <button id="marquee-toggle" class="marquee-pause-btn" type="button" aria-controls="feature-ticker" hidden>
           <svg class="icon-12" aria-hidden="true"><use href="#i-pause"></use></svg>
           <span>Pausar cinta</span>
         </button>
       </div>
 
       <div class="marquee-viewport">
-        <ul class="marquee-track">
+        <ul class="marquee-track" id="feature-ticker" role="list">
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-monitor"></use></svg><span>IA Usa tu PC en vivo</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-sparkle"></use></svg><span>IA local con Qwen3</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-grid"></use></svg><span>Memoria Markdown</span></li>
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-snowflake"></use></svg><span>Gatito &amp; Edición Navidad</span></li>
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-claude-burst"></use></svg><span>Claude Code Hooks</span></li>
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-sparkle"></use></svg><span>Antigravity &amp; Gemini CLI</span></li>
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-music"></use></svg><span>Spotify &amp; Apple Music</span></li>
-          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-mic"></use></svg><span>Whisper.net Local</span></li>
+          <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-mic"></use></svg><span>Dictado con Whisper</span></li>
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-headphones"></use></svg><span>AirPods Pro 2 &amp; Core Audio</span></li>
           <li class="brand-chip"><svg class="icon-16" aria-hidden="true"><use href="#i-grid"></use></svg><span>Bento 4×2 · Tray &amp; Focus</span></li>
-          <!-- Duplicado visual aria-hidden para bucle continuo -->
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-monitor"></use></svg><span>IA Usa tu PC en vivo</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-snowflake"></use></svg><span>Gatito &amp; Edición Navidad</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-claude-burst"></use></svg><span>Claude Code Hooks</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-sparkle"></use></svg><span>Antigravity &amp; Gemini CLI</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-music"></use></svg><span>Spotify &amp; Apple Music</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-mic"></use></svg><span>Whisper.net Local</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-headphones"></use></svg><span>AirPods Pro 2 &amp; Core Audio</span></li>
-          <li class="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-grid"></use></svg><span>Bento 4×2 · Tray &amp; Focus</span></li>
         </ul>
+      </div>
+    </section>
+
+    <section id="premium" class="premium-section" aria-labelledby="premium-title">
+      <div class="container">
+        <header class="premium-header">
+          <div class="premium-intro">
+            <p class="premium-name"><svg class="icon-16" aria-hidden="true"><use href="#i-michi-mark"></use></svg>Michi Premium</p>
+            <h2 id="premium-title">De una idea en el chat <em>a una nota en tu isla.</em></h2>
+            <p>Busca acciones y notas desde la isla, prepara borradores con Qwen3 en tu PC y dicta con tu propio atajo.</p>
+          </div>
+          <a class="btn-outline premium-editions" href="#pago-beta">Ver ediciones <svg class="icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
+        </header>
+
+        <div class="premium-showcase" id="premium-showcase" data-feature="local">
+          <div class="premium-tabs" role="tablist" aria-label="Funciones de Michi Premium" aria-orientation="vertical">
+            <button type="button" id="premium-local-tab" data-feature="local" role="tab" aria-selected="true" aria-controls="premium-local-panel" tabindex="0">
+              <span class="premium-tab-icon"><svg class="icon-16" aria-hidden="true"><use href="#i-sparkle"></use></svg></span>
+              <span class="premium-tab-label"><strong>IA local</strong><span>Qwen3 en tu PC</span></span>
+              <svg class="premium-tab-arrow icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+            <button type="button" id="premium-memory-tab" data-feature="memory" role="tab" aria-selected="false" aria-controls="premium-memory-panel" tabindex="-1">
+              <span class="premium-tab-icon"><svg class="icon-16" aria-hidden="true"><use href="#i-grid"></use></svg></span>
+              <span class="premium-tab-label"><strong>Memoria</strong><span>Biblioteca Markdown</span></span>
+              <svg class="premium-tab-arrow icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+            <button type="button" id="premium-draft-tab" data-feature="draft" role="tab" aria-selected="false" aria-controls="premium-draft-panel" tabindex="-1">
+              <span class="premium-tab-icon"><svg class="icon-16" aria-hidden="true"><use href="#i-copy"></use></svg></span>
+              <span class="premium-tab-label"><strong>Borradores</strong><span>Del chat a Memoria</span></span>
+              <svg class="premium-tab-arrow icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+            <button type="button" id="premium-palette-tab" data-feature="palette" role="tab" aria-selected="false" aria-controls="premium-palette-panel" tabindex="-1">
+              <span class="premium-tab-icon"><svg class="icon-16" aria-hidden="true"><use href="#i-bolt"></use></svg></span>
+              <span class="premium-tab-label"><strong>Paleta</strong><span>Acciones con Ctrl+K</span></span>
+              <svg class="premium-tab-arrow icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+            <button type="button" id="premium-voice-tab" data-feature="voice" role="tab" aria-selected="false" aria-controls="premium-voice-panel" tabindex="-1" aria-label="Voz configurable">
+              <span class="premium-tab-icon"><svg class="icon-16" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+              <span class="premium-tab-label"><strong>Voz configurable</strong><span>Dictado con Whisper</span></span>
+              <svg class="premium-tab-arrow icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+          </div>
+
+          <div class="premium-scenes">
+            <article class="premium-scene is-active" id="premium-local-panel" role="tabpanel" aria-labelledby="premium-local-tab" tabindex="0">
+              <figure class="premium-screen">
+                <img src="assets/premium-ia-local.png" width="776" height="476" alt="Chat de Michi con el proveedor Local y una respuesta de Qwen3" decoding="async" loading="lazy">
+              </figure>
+              <div class="premium-scene-copy">
+                <h3>Usa IA en tu PC</h3>
+                <p>Descarga Qwen3 una vez y consulta sin conexión ni cargo por consulta. También puedes conectar ChatGPT, Claude o Gemini con tu propia cuenta.</p>
+              </div>
+            </article>
+
+            <article class="premium-scene" id="premium-memory-panel" role="tabpanel" aria-labelledby="premium-memory-tab" tabindex="0" hidden>
+              <figure class="premium-screen">
+                <img src="assets/premium-memoria.png" width="776" height="476" alt="Biblioteca de Memoria y una respuesta de Qwen3 con enlaces a dos notas consultadas" decoding="async" loading="lazy">
+              </figure>
+              <div class="premium-scene-copy">
+                <h3>Pregunta a tus notas</h3>
+                <p>Busca en tu biblioteca, conecta notas con <code>[[enlaces]]</code> y consulta sus fuentes desde la respuesta. Los archivos Markdown se pueden abrir en Obsidian u otro editor.</p>
+              </div>
+            </article>
+
+            <article class="premium-scene" id="premium-voice-panel" role="tabpanel" aria-labelledby="premium-voice-tab" tabindex="0" hidden>
+              <figure class="premium-screen">
+                <img src="assets/premium-voz.png" width="766" height="493" alt="Ajustes de voz de Michi con diagnóstico, idioma de dictado y modelo local Whisper" decoding="async" loading="lazy">
+              </figure>
+              <div class="premium-scene-copy">
+                <h3>Dicta con tus ajustes</h3>
+                <p>Elige el idioma, el atajo y el modelo local de Whisper. Revisa la transcripción y luego cópiala, pégala o envíala al chat.</p>
+              </div>
+            </article>
+            <article class="premium-scene" id="premium-draft-panel" role="tabpanel" aria-labelledby="premium-draft-tab" tabindex="0" hidden>
+              <figure class="premium-screen">
+                <img src="assets/premium-borrador.png" width="776" height="476" alt="Borrador para Memoria con título y contenido Markdown editables en Michi" decoding="async" loading="lazy">
+              </figure>
+              <div class="premium-scene-copy">
+                <h3>Guarda lo que salió del chat</h3>
+                <p>Pídele a Qwen3 que resuma los últimos mensajes en tu PC. Revisa el texto, haz tus cambios y guarda la nota Markdown en Memoria.</p>
+              </div>
+            </article>
+            <article class="premium-scene" id="premium-palette-panel" role="tabpanel" aria-labelledby="premium-palette-tab" tabindex="0" hidden>
+              <figure class="premium-screen">
+                <img src="assets/premium-paleta.png" width="776" height="476" alt="Paleta de acciones en la isla con accesos a Focus, Chat y Memoria" decoding="async" loading="lazy">
+              </figure>
+              <div class="premium-scene-copy">
+                <h3>Abre lo que necesitas con Ctrl+K</h3>
+                <p>Con la isla abierta, abre la paleta para buscar una nota por título o contenido, ir a una sección o iniciar un bloque de Focus.</p>
+              </div>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -601,14 +673,11 @@
     <section id="productos" class="descent-section">
       <div class="container">
         <div class="section-head centered">
-          <p class="eyebrow">Experiencia interactiva · Modelo Beta v0.22</p>
           <h2 class="section-title">
-            Baja con tu cursor.
-            <em>Revela cada producto.</em>
+            Explora la isla.
           </h2>
           <p class="section-sub">
-            Desplázate por los 6 capítulos o selecciona un módulo abajo: observa cómo la mini-muesca superior
-            desciende, abre su muelle elástico y despliega todas las herramientas reales de Michi.
+            Elige una función y mira cómo se abre desde la barra superior.
           </p>
         </div>
 
@@ -629,7 +698,7 @@
               <div class="monitor-wallpaper">
                 <div class="monitor-camera-dot" aria-hidden="true"></div>
                 <div class="monitor-hud-bar">
-                  <span class="hud-badge">WINDOWS 11 · NAVIDAD BETA v0.22</span>
+                  <span class="hud-badge">MICHI · WINDOWS 11</span>
                   <span class="hud-stage-indicator" id="hud-stage-label">01 / 06 · Mini-muesca &amp; Gatito</span>
                 </div>
 
@@ -655,7 +724,7 @@
                         <span class="rig-clock">18:31</span>
                       </div>
                       <figure class="rig-media">
-                        <img src="assets/general-dark-floating-activity.png" alt="Píldora flotante de Michi con el gatito con gorro de Navidad en su escritorio" width="820" height="478" />
+                        <img src="assets/general-dark-floating-activity.png" alt="Píldora flotante de Michi con el gatito con gorro de Navidad en su escritorio" width="820" height="478" loading="lazy" decoding="async" />
                         <figcaption>Mini-muesca de 120×6 px con luces festivas y nuestro gatito descansando arriba.</figcaption>
                       </figure>
                     </div>
@@ -673,8 +742,8 @@
                         </span>
                       </div>
                       <figure class="rig-media">
-                        <img src="assets/general-dark-notch-expanded.png" alt="Panel de sesiones e Inteligencia en Michi edición Navidad" width="820" height="478" />
-                        <figcaption>Servidor local 127.0.0.1:47823 · Aprobaciones y chat Dual Claude + Gemini.</figcaption>
+                        <img src="assets/beta-chat.png" alt="Chat con respuestas de Gemini y Claude en dos columnas y el botón para adjuntar texto" width="740" height="434" loading="lazy" />
+                        <figcaption>Adjunta un texto, compara respuestas y copia la conversación.</figcaption>
                       </figure>
                     </div>
 
@@ -688,8 +757,8 @@
                         <span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                       </div>
                       <figure class="rig-media">
-                        <img src="assets/music-playing-apple-dark.png" alt="Reproductor de Música de Michi con gatito DJ, luces navideñas y barra de progreso en onda animada" width="820" height="478" />
-                        <figcaption>Gatito DJ con auriculares, colores k-means de la portada y barra de onda viva.</figcaption>
+                        <img src="assets/beta-music.png" alt="Reproductor con portada amplia y panel independiente de letras" width="660" height="270" loading="lazy" />
+                        <figcaption>Controla la canción, elige la salida de audio y sigue la letra.</figcaption>
                       </figure>
                     </div>
 
@@ -710,17 +779,17 @@
                       </div>
 
                       <figure class="rig-media rig-pc-frame" data-pc-panel="live">
-                        <img src="assets/ai-quick-pc-live.png" alt="Banner superior en tiempo real mostrando Gemini está viendo tu pantalla junto al botón Detener y Ctrl+Alt+Esc" width="820" height="478" />
+                        <img src="assets/ai-quick-pc-live.png" alt="Banner superior en tiempo real mostrando Gemini está viendo tu pantalla junto al botón Detener y Ctrl+Alt+Esc" width="820" height="478" loading="lazy" decoding="async" />
                         <figcaption>Banner en vivo: «Gemini está viendo tu pantalla» con cursor real y parada instantánea.</figcaption>
                       </figure>
 
                       <figure class="rig-media rig-pc-frame" data-pc-panel="toggle" hidden>
-                        <img src="assets/ai-quick-both-expanded-glass.png" alt="IA rápida de Michi con el interruptor Usar mi PC encendido" width="820" height="478" />
+                        <img src="assets/ai-quick-both-expanded-glass.png" alt="IA rápida de Michi con el interruptor Usar mi PC encendido" width="820" height="478" loading="lazy" decoding="async" />
                         <figcaption>Activa «Usar mi PC» al lanzar una orden rápida (Ctrl+Alt+Espacio).</figcaption>
                       </figure>
 
                       <figure class="rig-media rig-pc-frame" data-pc-panel="voice" hidden>
-                        <img src="assets/voice-recording-floating.png" alt="Dictado por voz local con halo turquesa y onda en vivo" width="820" height="478" />
+                        <img src="assets/voice-recording-floating.png" alt="Dictado por voz local con halo turquesa y onda en vivo" width="820" height="478" loading="lazy" decoding="async" />
                         <figcaption>Whisper.net local en tu PC (Ctrl+Alt+D) · 100% sin subir tu audio.</figcaption>
                       </figure>
                     </div>
@@ -735,7 +804,7 @@
                         <span class="rig-badge-mini">Tray + Nota</span>
                       </div>
                       <figure class="rig-media">
-                        <img src="assets/home-music-2x1-dark.png" alt="Panel Home 4x2 de Michi con el gatito con gorro de Navidad regando la planta, música 2x1 y enfoque" width="820" height="478" />
+                        <img src="assets/home-music-2x1-dark.png" alt="Panel Home 4x2 de Michi con el gatito con gorro de Navidad regando la planta, música 2x1 y enfoque" width="820" height="478" loading="lazy" decoding="async" />
                         <figcaption>Widgets arrastrables, Focus 25:00, onda musical y tu gatito con guirnalda festiva.</figcaption>
                       </figure>
                     </div>
@@ -751,7 +820,7 @@
                       </div>
                       <div class="rig-airpods-stage">
                         <div class="airpods-visual">
-                          <img src="assets/airpods-pro-2.png" alt="AirPods Pro 2 mostrados en el visor de batería y control de ruido de Michi" width="1000" height="1000" />
+                          <img src="assets/airpods-pro-2.png" alt="AirPods Pro 2 mostrados en el visor de batería y control de ruido de Michi" width="1000" height="1000" loading="lazy" decoding="async" />
                         </div>
                         <div class="airpods-telemetry">
                           <div class="telemetry-head">
@@ -869,70 +938,29 @@
       </div>
     </section>
 
-    <!-- =========================================================
-         4 PILARES ARQUITECTÓNICOS (Inspirado en las 4 tarjetas twocode)
-         ========================================================= -->
     <section id="por-que" class="pillars-section">
       <div class="container">
         <div class="section-head split">
           <div>
-            <p class="eyebrow">Ingeniería Beta · Sin bloatware</p>
-            <h2 class="section-title">
-              Ligera en segundo plano.
-              <em>Presente justo a tiempo.</em>
-            </h2>
+            <p class="eyebrow">Novedades de la beta</p>
+            <h2 class="section-title">Tu día, a la vista.</h2>
           </div>
-          <p class="section-lead">
-            Diseñada por eventos nativos de Windows 11, sin bucles de sondeo periódicos y con presupuesto estricto de animaciones.
-          </p>
+          <p class="section-lead">Revisa lo que viene y cambia tus ajustes con menos clics.</p>
         </div>
-
-        <div class="pillars-grid">
-          <article class="pillar-card reveal-card">
-            <span class="pillar-num">01.</span>
-            <div class="pillar-art pixel-matrix" aria-hidden="true">
-              <span></span><i></i><span></span><span></span><i></i><span></span>
+        <div class="release-grid">
+          <article class="release-card">
+            <img src="assets/beta-agenda.png" alt="Agenda con lista de tareas y eventos al lado del calendario mensual" width="740" height="434" loading="lazy">
+            <div>
+              <h3>Agenda</h3>
+              <p>Ve eventos y tareas juntos. Filtra el día, cambia entre semana y mes, y sincroniza tu calendario .ics.</p>
             </div>
-            <h3>Cero interrupciones en tus juegos</h3>
-            <p>
-              Un hook Win32 detecta pantalla completa exclusiva al instante y congela cada temporizador: 0% de carga gráfica mientras juegas.
-            </p>
           </article>
-
-          <article class="pillar-card pillar-featured reveal-card">
-            <span class="pillar-num">02.</span>
-            <div class="pillar-art mascot-badge" aria-hidden="true">
-              <svg class="kitten-featured" viewBox="4 -1.5 26 21.5">
-                <use href="#i-kitten-sentado"></use>
-                <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
-              </svg>
+          <article class="release-card">
+            <img src="assets/beta-house.png" alt="Ventana de ajustes con la mascota junto a una ventana ilustrada y seis accesos directos" width="980" height="588" loading="lazy">
+            <div>
+              <h3>La casa de tu mascota</h3>
+              <p>Saluda a tu compañero y encuentra los ajustes de música, calendario, IA y dictado desde el inicio.</p>
             </div>
-            <h3>Tú mantienes el control</h3>
-            <p>
-              Tanto al aprobar a Claude Code como cuando la IA usa tu PC en tiempo real, ves el aviso en vivo arriba y frenas en 1 clic o con <code>Ctrl+Alt+Esc</code>.
-            </p>
-          </article>
-
-          <article class="pillar-card reveal-card">
-            <span class="pillar-num">03.</span>
-            <div class="pillar-art pixel-matrix teal" aria-hidden="true">
-              <i></i><span></span><i></i><span></span><i></i><span></span>
-            </div>
-            <h3>Privacidad local verificable</h3>
-            <p>
-              Sin analíticas ocultas. Portapapeles volátil en RAM, dictado Whisper sin internet y captura de pantalla solo cuando activas «Usar mi PC».
-            </p>
-          </article>
-
-          <article class="pillar-card reveal-card">
-            <span class="pillar-num">04.</span>
-            <div class="pillar-art pixel-matrix amber" aria-hidden="true">
-              <span></span><span></span><i></i><i></i><span></span><span></span>
-            </div>
-            <h3>Casa de Gatito y Navidad</h3>
-            <p>
-              Configura la estética desde «Casa de Gatito»: activa o apaga luces festivas, gorro navideño, modo flotante y tinte <code>cristal-vivo</code>.
-            </p>
           </article>
         </div>
       </div>
@@ -1159,140 +1187,57 @@
     </section>
 
     <!-- =========================================================
-         SECCIÓN DE PAGO BETA (Licencias transparentes + Pasarela modal)
+         EDICIONES Y COMPRA
          ========================================================= -->
     <section id="pago-beta" class="pricing-section">
       <div class="container">
         <div class="section-head centered">
-          <p class="eyebrow">Acceso Beta &amp; Edición Navidad</p>
-          <h2 class="section-title">
-            Gratis para compilar.
-            <em>Pase Beta listo en un clic.</em>
-          </h2>
-          <p class="section-sub">
-            Compila el repositorio MIT por tu cuenta a costo cero, o apoya la Beta para recibir el instalador <code>.exe</code> firmado, actualizaciones automáticas y el pack completo del gatito navideño.
-          </p>
-
-          <fieldset class="billing-toggle" aria-label="Modalidad de pago Beta">
-            <legend class="sr-only">Elige entre pago único de Beta o mensual</legend>
-            <label class="billing-option">
-              <input type="radio" name="billingCycle" value="once" checked />
-              <span>Pago único Beta</span>
-              <em class="save-badge">Fundador -40%</em>
-            </label>
-            <label class="billing-option">
-              <input type="radio" name="billingCycle" value="monthly" />
-              <span>Suscripción mensual</span>
-            </label>
-          </fieldset>
+          <h2 class="section-title">Elige tu edición</h2>
+          <p class="section-sub">Descarga la beta pública para Windows o conoce la edición Premium de pago único.</p>
         </div>
-
-        <div class="pricing-grid" id="pricing-grid" data-billing="once">
-          <!-- Plan 1: MIT Open Source -->
+        <div class="pricing-grid commerce-grid">
           <article class="pricing-card reveal-card">
             <header class="pricing-head">
-              <span class="plan-kicker">Código Abierto · MIT</span>
-              <h3>Repositorio Manual</h3>
-              <p class="plan-summary">Ideal si ya tienes Node.js 22 y .NET 8 SDK listos en tu Windows.</p>
+              <h3>Beta de escritorio</h3>
+              <p class="plan-summary">La edición pública para Windows 11 x64, con código fuente bajo licencia MIT.</p>
             </header>
-
-            <div class="plan-price">
-              <div class="price-row">
-                <strong class="price-amount">0 €</strong>
-                <span class="price-unit">EUR · para siempre</span>
-              </div>
-              <p class="price-note">Descarga en GitHub y compilación local paso a paso.</p>
-            </div>
-
+            <div class="plan-price"><strong class="price-amount">Gratis</strong></div>
             <ul class="plan-features">
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Código fuente completo MIT</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Gatito, luces navideñas y Focus</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>IA rápida + Usar mi PC con tus CLIs</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Dictado Whisper local offline</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Instalador de la beta pública</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Código fuente disponible en GitHub</span></li>
             </ul>
-
-            <footer class="pricing-foot">
-              <a class="btn-outline pricing-cta" href="#como-funciona">Ver comandos MIT ↓</a>
-            </footer>
+            <footer class="pricing-foot"><a class="btn-outline pricing-cta" href="./assets/Notch-Setup-0.23.0-beta.7-x64.exe" download>Descargar beta</a></footer>
           </article>
-
-          <!-- Plan 2: Michi Beta Pro (Recomendado) -->
-          <article class="pricing-card pricing-card-featured reveal-card">
+          <article class="pricing-card pricing-card-featured reveal-card" id="premium-card">
             <header class="pricing-head">
-              <span class="plan-kicker plan-kicker-accent">Más elegido · Edición Navidad</span>
-              <h3>Michi Beta Pro</h3>
-              <p class="plan-summary">Instalador 1-clic sin consola, actualizaciones automáticas y acceso directo a la v1.0.</p>
+              <h3 id="premium-name">Michi Premium</h3>
+              <p id="premium-description" class="plan-summary">Edición de pago único con IA local, biblioteca de notas y atajos para pasar del chat al trabajo.</p>
             </header>
-
             <div class="plan-price">
-              <div class="price-row" data-price-once>
-                <strong class="price-amount">10 €</strong>
-                <span class="price-unit">EUR · pago único Beta</span>
-                <s class="price-compare">18 €</s>
-              </div>
-              <div class="price-row" data-price-monthly hidden>
-                <strong class="price-amount">4 €</strong>
-                <span class="price-unit">EUR / mes</span>
-                <s class="price-compare">6 €</s>
-              </div>
-              <p class="price-note" data-note-once>Incluye licencia definitiva al salir de Beta v1.0.</p>
-              <p class="price-note" data-note-monthly hidden>Cancela en cualquier momento sin permanencia.</p>
+              <div class="price-row"><strong id="premium-price" class="price-amount">≈ 10 €</strong><span id="premium-billing" class="price-unit">Precio previsto · pago único</span></div>
+              <p id="premium-detail" class="price-note">El importe final se publicará en pesos colombianos.</p>
             </div>
-
-            <ul class="plan-features">
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Instalador <code>Michi-Beta-Setup.exe</code> 1-clic</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Auto-updates semanales de toda la Beta</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Pack completo Gatito Navidad, Bruja &amp; DJ</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Perfiles seguros para IA Usar mi PC + Discord VIP</span></li>
+            <ul id="premium-features" class="plan-features">
+              <li>IA local con Qwen3, sin cargo por consulta</li>
+              <li>Memoria Markdown con enlaces y consultas a tus notas</li>
+              <li>Borradores Markdown del chat con Qwen3 local</li>
+              <li>Paleta Ctrl+K para buscar notas y ejecutar acciones</li>
+              <li>Dictado local con idioma, modelo y atajo configurables</li>
             </ul>
-
             <footer class="pricing-foot">
-              <button type="button" class="cta-split pricing-cta pricing-cta-btn" data-open-checkout data-plan="pro">
-                <span class="cta-badge" aria-hidden="true">
-                  <svg class="icon-14"><use href="#i-chevron"></use></svg>
-                </span>
-                <span class="cta-text">Adquirir Pase Beta · 10 €</span>
+              <p id="premium-status" class="plan-summary" role="status">Venta en preparación</p>
+              <button id="premium-buy" type="button" class="cta-split pricing-cta pricing-cta-btn" hidden>
+                <span class="cta-badge" aria-hidden="true"><svg class="icon-14"><use href="#i-chevron"></use></svg></span>
+                <span class="cta-text">Revisar compra</span>
               </button>
             </footer>
           </article>
-
-          <!-- Plan 3: Estudio / Equipos -->
-          <article class="pricing-card reveal-card">
-            <header class="pricing-head">
-              <span class="plan-kicker">Multi-equipo · 5 PCs</span>
-              <h3>Michi Equipos</h3>
-              <p class="plan-summary">Para equipos de desarrollo, streaming o estudios que usan Michi en varias estaciones.</p>
-            </header>
-
-            <div class="plan-price">
-              <div class="price-row" data-price-once>
-                <strong class="price-amount">25 €</strong>
-                <span class="price-unit">EUR · hasta 5 equipos</span>
-              </div>
-              <div class="price-row" data-price-monthly hidden>
-                <strong class="price-amount">9 €</strong>
-                <span class="price-unit">EUR / mes · 5 equipos</span>
-              </div>
-              <p class="price-note" data-note-once>Un solo pago para todo el estudio en Windows 10/11.</p>
-              <p class="price-note" data-note-monthly hidden>Gestiona hasta 5 estaciones activas a la vez.</p>
-            </div>
-
-            <ul class="plan-features">
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>5 activaciones simultáneas Windows</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Plantilla exportable de atajos y enlaces</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Canal prioritario de bugs y peticiones Beta</span></li>
-              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Factura simple + créditos en el lanzamiento</span></li>
-            </ul>
-
-            <footer class="pricing-foot">
-              <button type="button" class="btn-outline pricing-cta" data-open-checkout data-plan="team">Elegir Plan Equipos · 25 €</button>
-            </footer>
-          </article>
         </div>
-
-        <p class="pricing-reassurance">
-          Garantía de reembolso de 14 días durante toda la Beta · Sin cobros ocultos · Vista previa interactiva de pasarela abajo sin cargo real.
-        </p>
+        <div class="commerce-trust">
+          <svg class="icon-16" aria-hidden="true"><use href="#i-card"></use></svg>
+          <p>Pagos a través de Wompi, pasarela <a href="https://docs.wompi.co/docs/colombia/metodos-de-pago/" target="_blank" rel="noopener noreferrer">con certificación PCI DSS</a>.</p>
+          <a href="legal.html#atencion">Ayuda con pedidos</a>
+        </div>
       </div>
     </section>
 
@@ -1302,7 +1247,7 @@
     <section id="como-funciona" class="setup-section">
       <div class="container">
         <div class="section-head centered">
-          <p class="eyebrow">Programa Beta Pública · v0.22.0</p>
+          <p class="eyebrow">v0.23.0-beta.7</p>
           <h2 class="section-title">
             Configúrala una vez.
             <em>Acelera todo lo demás.</em>
@@ -1311,9 +1256,9 @@
 
         <div class="metallic-card">
           <div class="setup-tablist" role="tablist" aria-label="Pasos de instalación en Beta">
-            <button type="button" class="setup-tab" role="tab" id="setup-tab-0" aria-selected="true" aria-controls="setup-panel-0" tabindex="0">01 · Instalar Beta</button>
-            <button type="button" class="setup-tab" role="tab" id="setup-tab-1" aria-selected="false" aria-controls="setup-panel-1" tabindex="-1">02 · Conectar tu IA</button>
-            <button type="button" class="setup-tab" role="tab" id="setup-tab-2" aria-selected="false" aria-controls="setup-panel-2" tabindex="-1">03 · Atajos clave</button>
+            <button type="button" class="setup-tab" role="tab" id="setup-tab-0" aria-selected="true" aria-controls="setup-panel-0" tabindex="0">Instalar beta</button>
+            <button type="button" class="setup-tab" role="tab" id="setup-tab-1" aria-selected="false" aria-controls="setup-panel-1" tabindex="-1">Conectar tu IA</button>
+            <button type="button" class="setup-tab" role="tab" id="setup-tab-2" aria-selected="false" aria-controls="setup-panel-2" tabindex="-1">Atajos</button>
           </div>
 
           <div class="setup-body">
@@ -1321,20 +1266,17 @@
             <div class="setup-panel" id="setup-panel-0" role="tabpanel" aria-labelledby="setup-tab-0">
               <div class="setup-grid">
                 <div class="setup-copy">
-                  <span class="step-counter">01 / 03 · WINDOWS 10/11 BETA</span>
-                  <h3>Clona el código fuente, compila WinHelper y arranca.</h3>
-                  <p>
-                    Al estar en <strong>Beta activa (v0.22.0 Navidad)</strong>, puedes ejecutarla desde su repositorio abierto MIT o descargar el paquete listo con el <a href="#pago-beta">Pase Beta Pro</a>.
-                    Para compilar manualmente necesitas <strong>Node.js 22.12+</strong> y el <strong>SDK de .NET 8</strong>.
-                  </p>
+                  <h3>Instalador para Windows 11 x64</h3>
+                  <p>Descarga y abre el .exe. Puedes elegir si Michi se abre cada vez que inicias sesión en Windows.</p>
+                  <a class="beta-download" href="./assets/Notch-Setup-0.23.0-beta.7-x64.exe" download>Descargar beta</a>
                   <div class="beta-notice">
-                    <strong>Estado actual de la Beta:</strong> el gatito pixelado, la decoración navideña y «Usar mi PC» están operativos; la compilación manual MIT es libre y el control BLE experimental de AirPods requiere NTPods externo.
+                    El instalador incluye .NET. Qwen3 se descarga desde la opción Local. Las conexiones externas usan sus propios CLI.
                   </div>
                 </div>
 
                 <div class="code-box">
                   <div class="code-head">
-                    <span>PowerShell · Inicio rápido</span>
+                    <span>Compilar desde el código fuente · PowerShell</span>
                     <button type="button" class="copy-btn" data-copy-target="cmd-install">
                       <svg class="icon-14" aria-hidden="true"><use href="#i-copy"></use></svg>
                       <span>Copiar comandos</span>
@@ -1344,6 +1286,7 @@
 cd DinamicIsland
 npm install
 npm run build:helper
+npm run prepare:local-ai
 npm start</code></pre>
                 </div>
               </div>
@@ -1418,38 +1361,38 @@ npm start</code></pre>
         <div class="faq-intro">
           <p class="eyebrow">Preguntas frecuentes</p>
           <h2 class="section-title">
-            Dudas sobre la
-            <em>Beta abierta.</em>
+            Dudas sobre
+            <em>Beta y Premium.</em>
           </h2>
           <p class="section-lead">
-            Transparencia total sobre requisitos, licencias Beta, decoración navideña y seguridad del control de PC en tiempo real.
+            Requisitos de instalación y cómo se conectan las funciones de IA.
           </p>
           <a class="btn-outline" href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">
-            Ver código en GitHub ↗
+            Ver código en GitHub
           </a>
         </div>
 
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>
-              <span>¿Qué trae nuevo esta edición Beta de Navidad?</span>
+              <span>¿Qué incluirá Michi Premium?</span>
               <span class="faq-plus" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
               <p>
-                Michi v0.22.0 incorpora al nuevo <strong>gatito pixelado 30×20</strong> (con gorro de Navidad y modo DJ), guirnalda luminosa de fiestas activable desde Casa de Gatito, barra de progreso musical en forma de onda y <strong>«Usar mi PC»</strong> para que la IA rápida vea tu pantalla y ejecute acciones con parada instantánea.
+                La edición de pago único incluirá <a href="#premium">IA local, Memoria y dictado configurable</a>. Qwen3 necesita una descarga inicial de 2,5 GB. Luego puedes usarlo sin conexión para chatear y consultar tus notas.
               </p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>
-              <span>¿Cuál es la diferencia entre compilar gratis y el Pase Beta Pro?</span>
+              <span>¿Cuánto cuesta instalar la beta?</span>
               <span class="faq-plus" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
               <p>
-                El código base sigue siendo abierto bajo <strong>licencia MIT (0 €)</strong> si compilas manualmente desde GitHub. El <a href="#pago-beta">Pase Beta Pro (10 € pago único o 4 €/mes)</a> y el <a href="#pago-beta">Plan Equipos (25 € para 5 PCs)</a> financian el desarrollo y te dan instalador 1-clic, actualizaciones automáticas y packs completos sin usar la consola.
+                La descarga es gratuita y el código fuente está disponible bajo licencia MIT.
               </p>
             </div>
           </details>
@@ -1461,19 +1404,19 @@ npm start</code></pre>
             </summary>
             <div class="faq-answer">
               <p>
-                Windows 10 (compilación 2004 o superior) o Windows 11. Si la ejecutas desde el repositorio necesitarás <strong>Node.js 22.12+</strong> y el <strong>.NET 8 SDK</strong> (o .NET 8 Runtime para binarios compilados) para compilar <code>WinHelper.exe</code>.
+                El instalador está preparado para Windows 11 x64. Para compilar desde el repositorio necesitas Node.js 22.12 o posterior y el SDK de .NET 8.
               </p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>
-              <span>¿Consume mucha batería o CPU al usar Electron?</span>
+              <span>¿Puedo reducir las animaciones?</span>
               <span class="faq-plus" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
               <p>
-                No usa sondeos periódicos ni animaciones CSS infinitas en reposo: mide ~0,2 % de CPU inactiva, ~2 % con música/agentes trabajando cerrada y se detiene a 0 % al abrir cualquier aplicación o juego en pantalla completa.
+                Abre Ajustes y selecciona «Respetar accesibilidad de Windows» o «Desactivadas» en Animaciones.
               </p>
             </div>
           </details>
@@ -1485,7 +1428,7 @@ npm start</code></pre>
             </summary>
             <div class="faq-answer">
               <p>
-                Está apagado por defecto. Solo captura y envía fotogramas a tu propio CLI de Gemini/Claude cuando enciendes explícitamente <strong>«Usar mi PC»</strong>; verás el aviso permanente <code>Gemini está viendo tu pantalla</code> en la parte superior y puedes cortarlo en microsegundos pulsando <code>Detener</code> o <code>Ctrl+Alt+Esc</code>.
+                Si un agente usa tu escritorio, la isla muestra su actividad. Puedes cortar el acceso con el botón «Detener» o con <code>Ctrl+Alt+Esc</code>.
               </p>
             </div>
           </details>
@@ -1501,22 +1444,11 @@ npm start</code></pre>
         <div class="closing-card">
           <svg class="closing-sprig closing-sprig-l" viewBox="0 0 54 22" aria-hidden="true"><use href="#i-pine-sprig"></use></svg>
           <svg class="closing-sprig closing-sprig-r" viewBox="0 0 54 22" aria-hidden="true"><use href="#i-pine-sprig"></use></svg>
-          <p class="hero-pill">Michi · Windows 11 · Edición Navidad Beta v0.22.0</p>
-          <h2 class="closing-title">
-            Tu isla te espera.
-            <em>Lista para estas fiestas.</em>
-          </h2>
-          <p class="closing-sub">
-            Asegura tu Pase Beta listo en un clic o clona el código MIT y estrena tu isla con el gatito navideño e IA en tu PC.
-          </p>
+          <h2 class="closing-title">Prueba Michi en tu PC.</h2>
+          <p class="closing-sub">Primera beta de escritorio para Windows 11 x64.</p>
           <div class="hero-actions">
-            <a class="cta-split cta-lg" href="#pago-beta">
-              <span class="cta-badge" aria-hidden="true">
-                <svg class="icon-16"><use href="#i-chevron"></use></svg>
-              </span>
-              <span class="cta-text">Adquirir Pase Beta · 10 €</span>
-            </a>
-            <a class="btn-ghost" href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">Ver repositorio MIT ↗</a>
+            <a class="beta-download" href="./assets/Notch-Setup-0.23.0-beta.7-x64.exe" download>Descargar beta</a>
+            <a class="btn-ghost" href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">Ver repositorio</a>
           </div>
         </div>
       </div>
@@ -1530,21 +1462,22 @@ npm start</code></pre>
           <svg class="brand-icon" width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-michi-mark"></use></svg>
           <span class="brand-name">Michi</span>
         </a>
-        <span class="footer-beta">Windows 10 &amp; 11 · Edición Navidad Beta v0.22.0</span>
+        <span class="footer-beta">Windows 11 · v0.23.0-beta.7</span>
       </div>
 
       <hr class="footer-divider" />
 
       <div class="footer-mid">
         <p class="footer-blurb">
-          Isla Dinámica para Windows 11 creada por Eidan Cuadros con Electron, Win32 Raw Input, Core Audio, Whisper.net, IA que usa tu PC y nuestro gatito pixelado en la barra superior.
+          Isla dinámica para Windows de Eidan Cuadros.
         </p>
         <div class="footer-cols">
-          <a href="#productos">Productos</a>
+          <a href="#productos">Funciones</a>
           <a href="#mascota">Gatito</a>
           <a href="#acabados">Acabados Studio</a>
-          <a href="#pago-beta">Precios Beta</a>
-          <a href="#como-funciona">Setup MIT</a>
+          <a href="#premium">Michi Premium</a>
+          <a href="#pago-beta">Ediciones</a>
+          <a href="#como-funciona">Instalación</a>
           <a href="https://github.com/Eidan210/DinamicIsland" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
       </div>
@@ -1552,97 +1485,56 @@ npm start</code></pre>
       <div class="footer-watermark" aria-hidden="true">Michi</div>
 
       <div class="footer-bottom">
-        <span>Michi Beta v0.22.0 Navidad · MIT &amp; Pase Fundador</span>
-        <span>0 telemetría · Hecho para Windows</span>
+        <span>Michi · Beta pública bajo licencia MIT</span>
+        <nav class="footer-legal" aria-label="Información de venta y privacidad">
+          <a href="legal.html#terminos">Términos de venta</a>
+          <a href="legal.html#privacidad">Privacidad</a>
+          <a href="legal.html#cookies">Cookies</a>
+          <a href="legal.html#atencion">Atención y PQR</a>
+          <button type="button" class="text-button" data-privacy-settings>Preferencias</button>
+        </nav>
       </div>
     </div>
   </footer>
 
-  <!-- Pasarela interactiva de pago Beta (Nativa <dialog closedby="any">) -->
-  <dialog id="beta-checkout-dialog" class="checkout-dialog" closedby="any" aria-labelledby="checkout-title">
+  <dialog id="premium-checkout" class="checkout-dialog" aria-labelledby="checkout-title" closedby="any">
     <div class="checkout-surface">
       <header class="checkout-head">
-        <div>
-          <span class="plan-kicker plan-kicker-accent">Edición Navidad · Pase Beta</span>
-          <h2 id="checkout-title">Activa tu licencia Beta</h2>
-        </div>
-        <button type="button" class="dialog-close" data-close-checkout aria-label="Cerrar ventana de pago Beta">
-          <svg class="icon-16" aria-hidden="true"><use href="#i-close"></use></svg>
-        </button>
+        <h2 id="checkout-title">Revisa tu compra</h2>
+        <button type="button" class="dialog-close" data-close-checkout aria-label="Cerrar resumen de compra"><svg class="icon-16" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </header>
-
-      <div class="checkout-summary" id="checkout-summary">
-        <div>
-          <strong id="checkout-plan-label">Michi Beta Pro</strong>
-          <p id="checkout-plan-sub">Instalador 1-clic, auto-updates y trajes de Navidad.</p>
-        </div>
-        <div class="checkout-total">
-          <strong id="checkout-price-label">10 €</strong>
-          <span id="checkout-cycle-label">Pago único</span>
-        </div>
+      <div class="checkout-summary">
+        <div><strong id="checkout-product"></strong><p id="checkout-edition"></p></div>
+        <div class="checkout-total"><strong id="checkout-total"></strong><span>Precio total · COP</span></div>
       </div>
-
-      <form id="beta-checkout-form" class="checkout-form" novalidate>
+      <p class="checkout-description" id="checkout-description"></p>
+      <dl class="checkout-details">
+        <div><dt>Vendedor</dt><dd id="checkout-seller"></dd></div>
+        <div><dt>Cantidad</dt><dd>1 instalador</dd></div>
+        <div><dt>Impuestos incluidos</dt><dd id="checkout-tax"></dd></div>
+        <div><dt>Costos de envío</dt><dd>$0 COP · Entrega digital</dd></div>
+        <div><dt>Requisitos</dt><dd id="checkout-requirements"></dd></div>
+        <div><dt>Oferta vigente hasta</dt><dd id="checkout-validity"></dd></div>
+        <div><dt>Entrega</dt><dd id="checkout-delivery"></dd></div>
+        <div><dt>Licencia</dt><dd id="checkout-license"></dd></div>
+      </dl>
+      <form id="premium-checkout-form" class="checkout-form">
         <div class="checkout-field-row">
-          <label class="checkout-label" for="checkout-name">Nombre completo</label>
-          <input id="checkout-name" name="name" type="text" autocomplete="name" required placeholder="Eidan Cuadros" />
+          <label class="checkout-label" for="checkout-email">Correo para el comprobante y la descarga</label>
+          <input id="checkout-email" name="email" type="email" autocomplete="email" maxlength="254" required />
         </div>
-
-        <div class="checkout-field-row">
-          <label class="checkout-label" for="checkout-email">Correo para tu clave Beta</label>
-          <input id="checkout-email" name="email" type="email" autocomplete="email" required placeholder="tu@correo.com" />
-        </div>
-
-        <fieldset class="pay-methods">
-          <legend class="checkout-label">Método de pago</legend>
-          <div class="pay-method-grid">
-            <label class="pay-choice">
-              <input type="radio" name="payMethod" value="card" checked />
-              <svg class="icon-16" aria-hidden="true"><use href="#i-card"></use></svg>
-              <span>Tarjeta · Visa / MC</span>
-            </label>
-            <label class="pay-choice">
-              <input type="radio" name="payMethod" value="paypal" />
-              <svg class="icon-16" aria-hidden="true"><use href="#i-bolt"></use></svg>
-              <span>PayPal Express</span>
-            </label>
-            <label class="pay-choice">
-              <input type="radio" name="payMethod" value="github" />
-              <svg class="icon-16" aria-hidden="true"><use href="#i-sparkle"></use></svg>
-              <span>GitHub Sponsors</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <p class="checkout-disclaimer">
-          Vista previa interactiva de pasarela Beta: en esta demostración no se realizan cargos ni se solicitan datos reales de tarjeta.
-        </p>
-
-        <p class="checkout-error" id="checkout-error" role="alert" hidden></p>
-
-        <div class="checkout-actions">
-          <button type="submit" class="cta-split checkout-submit-btn">
-            <span class="cta-badge" aria-hidden="true"><svg class="icon-14"><use href="#i-chevron"></use></svg></span>
-            <span class="cta-text" id="checkout-submit-label">Confirmar Pase Beta · 10 €</span>
-          </button>
+        <label class="commerce-check"><input name="terms" type="checkbox" required><span>Acepto los <a href="legal.html#terminos" target="_blank" rel="noopener noreferrer">términos de venta</a> y el total de este pedido.</span></label>
+        <label class="commerce-check"><input name="privacy" type="checkbox" required><span>Autorizo el uso de mi correo para confirmar, entregar y atender el pedido según la <a href="legal.html#privacidad" target="_blank" rel="noopener noreferrer">política de privacidad</a>.</span></label>
+        <p id="checkout-error" class="checkout-error" role="alert" hidden></p>
+        <div class="commerce-actions">
+          <button type="button" class="btn-outline" id="checkout-export">Descargar resumen</button>
+          <button type="submit" class="commerce-primary" id="checkout-submit">Continuar a Wompi</button>
         </div>
       </form>
-
-      <div class="checkout-success" id="checkout-success" hidden>
-        <div class="success-badge" aria-hidden="true">
-          <svg class="icon-16"><use href="#i-check"></use></svg>
-        </div>
-        <h3>¡Pase Beta simulado con éxito!</h3>
-        <p id="checkout-success-copy">Tu código de vista previa para Michi Beta Pro está listo:</p>
-        <code class="license-preview-code" id="checkout-license-code">MICHI-BETA-NAVIDAD-2026</code>
-        <div class="checkout-success-actions">
-          <a class="btn-outline" href="#como-funciona" data-close-checkout>Ir a instalación y comandos</a>
-          <button type="button" class="btn-ghost" data-close-checkout>Cerrar</button>
-        </div>
-      </div>
     </div>
   </dialog>
 
+  <script src="commerce.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

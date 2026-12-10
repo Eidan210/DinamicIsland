@@ -21,13 +21,3 @@ app.setPath('userData', profile);
 app.commandLine.appendSwitch('studio-preview');
 
 require('../main.js');
-app.whenReady().then(() => {
-  setTimeout(() => {
-    const { state } = require('../main/state');
-    if (state.win && !state.win.isDestroyed()) {
-      state.win.setTitle('Notch Studio · Preview');
-      state.win.show();
-      require('../main/window').setExpanded(true);
-    }
-  }, 900);
-});
