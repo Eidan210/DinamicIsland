@@ -27,8 +27,9 @@
   --font-mono: "Cascadia Code", Consolas, monospace;
 
   /* Superficies oscuras minimalistas y bordes ultrafinos */
-  --bg-main: #090a0d;
-  --bg-sidebar: #060709;
+  /* Mismo material que la isla: fondo negro, tarjetas grafito y líneas finas */
+  --bg-main: #000000;
+  --bg-sidebar: #0a0b0d;
   --bg-card: #141518;
   --bg-card-hover: #1a1c21;
   --nav-active: #1d1f23;
@@ -47,6 +48,10 @@
   --accent: #34d399;
   --accent-hover: #4ade80;
   --on-accent: #071b11;
+  /* Botón principal monocromo, como la acción principal de la isla */
+  --primary: #f5f6f8;
+  --primary-hover: #ffffff;
+  --on-primary: #0b0c0e;
   --clawd-orange: #f59e0b; /* el logo de Clawd conserva su naranja; el acento de los controles es el verde de la isla */
   --danger: #f4505e;
   --danger-hover: #ff6b78;
@@ -59,8 +64,8 @@
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 20px rgba(0, 0, 0, 0.24);
 
   /* Radios concéntricos */
-  --r-card: 16px;
-  --r-nested: 10px;
+  --r-card: 20px;
+  --r-nested: 12px;
   --r-control: 8px;
   --r-pill: 999px;
 }
@@ -68,8 +73,8 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg-main: #eef0f4;
-  --bg-sidebar: #e7eaf0;
+  --bg-main: #f5f5f7;
+  --bg-sidebar: #ececef;
   --bg-card: #ffffff;
   --bg-card-hover: #f6f7fb;
   --nav-active: #ffffff;
@@ -86,6 +91,9 @@
   --accent: #136f3e;
   --accent-hover: #0f5a32;
   --on-accent: #ffffff;
+  --primary: #16171b;
+  --primary-hover: #000000;
+  --on-primary: #ffffff;
   --danger: #b91c1c;
   --danger-hover: #991b1b;
   --danger-text: #991b1b;
@@ -1056,12 +1064,12 @@ button:disabled {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--primary-hover);
 }
 
 .btn-secondary {
