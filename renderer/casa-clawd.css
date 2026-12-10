@@ -647,18 +647,50 @@ body {
   box-shadow: inset 0 1px 0 var(--card-specular);
 }
 
-.form-group:has(> :is(.input-text, .input-number, .select-field, .select-wrap, .range-slider)) {
+.form-group:has(> :is(.input-text, .input-number, .input-unit, .select-field, .select-wrap, .range-slider)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(160px, 0.8fr);
   align-items: center;
   column-gap: 22px;
 }
 
+/* Campos numéricos con su unidad dentro del control, alineados a la derecha como en Ajustes de macOS. */
+.input-unit {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-unit > .input-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: calc(14px + var(--unit-width, 3ch));
+}
+.input-unit::after {
+  content: attr(data-unit);
+  position: absolute;
+  right: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+.input-unit[data-unit="s"] { --unit-width: 1.5ch; }
+.input-unit[data-unit="ml"] { --unit-width: 2.5ch; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .form-group > .field-hint {
   grid-column: 1 / -1;
 }
 
-.form-group > :is(.input-text, .input-number, .select-field, .select-wrap, .range-slider) {
+.form-group > :is(.input-text, .input-number, .input-unit, .select-field, .select-wrap, .range-slider) {
   width: 100%;
   max-width: none;
   min-width: 0;
@@ -935,6 +967,10 @@ body {
   align-items: center;
   gap: 14px;
 }
+
+/* El control de rango cede espacio; el botón conserva su texto en una línea. */
+.offset-slider-row .range-slider { flex: 1; min-width: 0; }
+.offset-slider-row .btn-secondary { flex: none; white-space: nowrap; }
 
 .field-hint {
   font-size: 10.5px;
@@ -2334,7 +2370,7 @@ button:disabled {
     grid-row: auto;
     margin-bottom: 2px;
   }
-  .form-group:has(> :is(.input-text, .input-number, .select-field, .select-wrap, .range-slider)) {
+  .form-group:has(> :is(.input-text, .input-number, .input-unit, .select-field, .select-wrap, .range-slider)) {
     grid-template-columns: 1fr;
   }
 }

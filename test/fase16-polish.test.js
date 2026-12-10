@@ -173,9 +173,10 @@ describe('Fase 16 — Pulido y Ajustes', () => {
         'Agua',
         'Bandeja de archivos',
         'Avisos',
-        'Claude Code',
+        // Los títulos usan el mismo nombre que la barra lateral («Agentes», «Voz y acerca de»).
+        'Agentes',
         'Chat e IA',
-        'Voz & Acerca de',
+        'Voz y acerca de',
       ];
 
       assert.ok(!/<h3>\d+\./.test(html), 'los títulos de sección no llevan número');
