@@ -30,8 +30,7 @@
 .island[data-shape="drop"] .drop[data-state="over"] .drop-arrow,
 .island[data-shape="drop"] .drop[data-state="over"] .drop-doc-badge,
 .island[data-drop="over"] .drop-overlay-icon svg,
-.island[data-drop="over"] .drop-overlay-doc,
-.airpods-pane[data-scanning="true"] .airpods-product {
+.island[data-drop="over"] .drop-overlay-doc {
   animation-timing-function: steps(8, end) !important;
 }
 
@@ -94,6 +93,15 @@
   animation-timing-function: steps(16, end) !important;
 }
 
+/* Alineación canónica de resortes Apple / Cou Cou tras studio.css */
+:root {
+  --ease-spring: var(--spring-island-open);
+  --spring-open: var(--spring-island-open);
+  --spring-bounce: var(--spring-view);
+  --spring-bouncy: var(--spring-snappy);
+  --spring-close: var(--ease-island-close);
+}
+
 /* Variables que hereda mucha gente: animarlas de forma continua recalcula el estilo de todos sus
    descendientes en cada fotograma. Los colores de la carátula están en :root (toda la página:
    ~300 MB de estilos desechados por canción); el tamaño de píxel de Clawd, en todo su dibujo. */
@@ -106,8 +114,8 @@
 }
 
 /* ---------- 2. Piezas comunes ---------- */
-@keyframes motion-rise { from { opacity: 0; translate: 0 8px; scale: 0.96; } }
-@keyframes motion-pop { from { scale: 0.7; } 55% { scale: 1.14; } }
+@keyframes motion-rise { from { opacity: .2; translate: 0 7px; scale: .975; } }
+@keyframes motion-pop { from { scale: .86; } 52% { scale: 1.075; } }
 @keyframes motion-float { to { translate: 0 -4px; } }
 @keyframes motion-spin { to { rotate: 360deg; } }
 
@@ -127,33 +135,36 @@
 }
 
 /* ---------- 3. Navegación: cada icono tiene su gesto al activarse ---------- */
-.tab[data-tab="home"].is-active svg { animation: tab-home calc(520ms * var(--motion-scale)) var(--ease-out); }
-.tab[data-tab="music"].is-active svg { animation: tab-music calc(620ms * var(--motion-scale)) var(--ease-out); }
-.tab[data-tab="ai"].is-active svg { animation: tab-ai calc(600ms * var(--motion-scale)) var(--ease-out); }
-.tab[data-tab="focus"].is-active svg { animation: tab-focus calc(640ms * var(--motion-scale)) var(--ease-out); }
-.tab[data-tab="clipboard"].is-active svg { animation: tab-clip calc(520ms * var(--motion-scale)) var(--ease-out); }
-.tab[data-tab="note"].is-active svg { animation: tab-note calc(600ms * var(--motion-scale)) var(--ease-out); }
-.tab[data-tab="agenda"].is-active svg { animation: tab-note calc(600ms * var(--motion-scale)) var(--ease-out); }
-.tab.is-active > span:not(.tab-badge) { animation: tab-label calc(360ms * var(--motion-scale)) var(--ease-out); }
+.tab[data-tab="home"].is-active svg { animation: tab-home calc(345ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="music"].is-active svg { animation: tab-music calc(380ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="ai"].is-active svg { animation: tab-ai calc(380ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="focus"].is-active svg { animation: tab-focus calc(390ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="clipboard"].is-active svg { animation: tab-clip calc(350ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="note"].is-active svg { animation: tab-note calc(350ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="agenda"].is-active svg { animation: tab-agenda calc(360ms * var(--motion-scale)) var(--spring-smooth); }
+.tab[data-tab="gaming"].is-active svg { animation: tab-game calc(360ms * var(--motion-scale)) var(--spring-smooth); }
+.tab.is-active > span:not(.tab-badge) { animation: tab-label var(--motion-return) var(--spring-smooth); }
 
-@keyframes tab-home { 0% { transform: translateY(3px) scale(0.8); } 45% { transform: translateY(-3px) scale(1.06, 1.14); } 72% { transform: translateY(0) scale(1.1, 0.9); } }
-@keyframes tab-music { 0% { transform: rotate(-20deg) scale(0.85); } 40% { transform: rotate(14deg) scale(1.12); } 70% { transform: rotate(-7deg); } }
-@keyframes tab-ai { 0% { transform: rotate(-90deg) scale(0.55); } 55% { transform: rotate(18deg) scale(1.22); } }
-@keyframes tab-focus { 0% { transform: rotate(-200deg) scale(0.8); } 70% { transform: rotate(12deg) scale(1.08); } }
-@keyframes tab-clip { 0% { transform: translateY(-7px) scale(0.9); } 55% { transform: translateY(1px) scale(1.1, 0.9); } 80% { transform: translateY(-1px); } }
-@keyframes tab-note { 0% { transform: translate(-2px, 2px) rotate(-16deg); } 35% { transform: translate(2px, -1px) rotate(12deg); } 65% { transform: translate(-1px, 1px) rotate(-6deg); } }
-@keyframes tab-label { from { opacity: 0.35; translate: -4px 0; } }
+@keyframes tab-home { 0% { transform: translateY(2px) scale(.86); } 42% { transform: translateY(-2px) scale(1.04, 1.1); } 70% { transform: translateY(0) scale(1.055, .94); } }
+@keyframes tab-music { 0% { transform: rotate(-21deg) scale(.88); } 42% { transform: rotate(10deg) scale(1.09); } 73% { transform: rotate(-3deg); } }
+@keyframes tab-ai { 0% { transform: rotate(-38deg) scale(.76); } 55% { transform: rotate(9deg) scale(1.12); } }
+@keyframes tab-focus { 0% { transform: rotate(-46deg) scale(.87); } 60% { transform: rotate(8deg) scale(1.05); } }
+@keyframes tab-clip { 0% { transform: translateY(-4px) scale(.9); } 53% { transform: translateY(1px) scale(1.06, .94); } }
+@keyframes tab-note { 0% { transform: translate(-2px, 2px) rotate(-12deg); } 55% { transform: translate(1px, -1px) rotate(5deg); } }
+@keyframes tab-agenda { 0% { transform: translateY(2px) scaleY(.78); } 52% { transform: translateY(-1px) scaleY(1.08); } }
+@keyframes tab-game { 0% { transform: rotate(13deg) scale(.87); } 52% { transform: rotate(-5deg) scale(1.10); } }
+@keyframes tab-label { from { opacity: .64; translate: 0 2px; } }
 
 /* ---------- 4. Barra superior: los iconos contestan al ratón ---------- */
 #notices-button svg { transform-origin: 50% 12%; }
-#topbar-voice:hover svg { animation: top-mic calc(520ms * var(--motion-scale)) var(--ease-out); }
-#topbar-ai-quick:hover svg { animation: tab-ai calc(600ms * var(--motion-scale)) var(--ease-out); }
-#topbar-casa:hover svg { animation: top-gear calc(700ms * var(--motion-scale)) var(--ease-out); }
-#airpods-button:hover svg { animation: top-tilt calc(560ms * var(--motion-scale)) var(--ease-out); }
-#notices-button:hover svg { animation: top-bell calc(760ms * var(--motion-scale)) var(--ease-out); }
+#topbar-voice:is(:hover, :focus-visible) svg { animation: top-mic calc(340ms * var(--motion-scale)) var(--spring-smooth); }
+#topbar-ai-quick:is(:hover, :focus-visible) svg { animation: tab-ai calc(360ms * var(--motion-scale)) var(--spring-smooth); }
+#topbar-casa:is(:hover, :focus-visible) svg { animation: top-gear calc(385ms * var(--motion-scale)) var(--spring-snappy); }
+#airpods-button:is(:hover, :focus-visible) svg { animation: top-tilt calc(390ms * var(--motion-scale)) var(--spring-smooth); }
+#notices-button:is(:hover, :focus-visible) svg { animation: top-bell calc(470ms * var(--motion-scale)) var(--spring-smooth); }
 
 @keyframes top-mic { 35% { transform: translateY(-2px) scale(0.94, 1.12); } 65% { transform: translateY(1px) scale(1.08, 0.92); } }
-@keyframes top-gear { to { transform: rotate(120deg); } }
+@keyframes top-gear { 52% { transform: rotate(32deg) scale(1.08); } }
 @keyframes top-tilt { 30% { transform: rotate(-14deg); } 65% { transform: rotate(10deg); } }
 @keyframes top-bell { 15% { transform: rotate(16deg); } 35% { transform: rotate(-13deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
 
@@ -162,28 +173,28 @@
 
 .home:not([data-editing="true"]) .widget {
   transition:
-    transform calc(280ms * var(--motion-scale)) var(--ease-spring),
+    transform calc(280ms * var(--motion-scale)) var(--spring-view),
     background-color calc(180ms * var(--motion-scale)) ease,
     box-shadow calc(200ms * var(--motion-scale)) ease,
-    rotate calc(460ms * var(--motion-scale)) var(--ease-spring);
+    rotate calc(460ms * var(--motion-scale)) var(--spring-view);
 }
 
 /* Mientras sigue al ratón (fx.js, 30 veces por segundo) la inclinación no lleva fundido. */
 .home:not([data-editing="true"]) .widget.is-tilting {
   transition:
-    transform calc(280ms * var(--motion-scale)) var(--ease-spring),
+    transform calc(280ms * var(--motion-scale)) var(--spring-view),
     background-color calc(180ms * var(--motion-scale)) ease,
     box-shadow calc(200ms * var(--motion-scale)) ease;
 }
 
-.widget .mini-ring { transition: scale calc(320ms * var(--motion-scale)) var(--ease-spring); }
+.widget .mini-ring { transition: scale calc(320ms * var(--motion-scale)) var(--spring-view); }
 .home:not([data-editing="true"]) .widget:hover .mini-ring { scale: 1.07; }
-.home-customize svg { transition: rotate calc(420ms * var(--motion-scale)) var(--ease-spring); }
+.home-customize svg { transition: rotate calc(420ms * var(--motion-scale)) var(--spring-view); }
 .home-customize:hover svg { rotate: 90deg; }
 
 /* Al entrar en Personalizar, los botones de la barra de edición llegan en cascada. */
 .island[data-shape="expanded"] .panel[data-editing="true"] .editbar > * {
-  animation: motion-rise calc(420ms * var(--motion-scale)) var(--ease-spring) backwards;
+  animation: motion-rise calc(420ms * var(--motion-scale)) var(--spring-view) backwards;
 }
 .panel[data-editing="true"] .editbar > :nth-child(1) { animation-delay: calc(90ms * var(--motion-scale)); }
 .panel[data-editing="true"] .editbar > :nth-child(2) { animation-delay: calc(130ms * var(--motion-scale)); }
@@ -232,15 +243,12 @@
 @keyframes ring-burst { from { opacity: 0.8; scale: 1; } to { opacity: 0; scale: 1.7; } }
 @keyframes ring-burst-back { from { opacity: 0.6; scale: 1.5; } to { opacity: 0; scale: 1; } }
 
-.ctrl svg { transition: scale calc(260ms * var(--motion-scale)) var(--ease-spring); }
+.ctrl svg { transition: scale calc(260ms * var(--motion-scale)) var(--spring-snappy); }
 .ctrl:not(.ctrl-main):not(:disabled):hover svg { scale: 1.14; }
 .ctrl-small[aria-pressed="true"] svg { animation: motion-pop calc(380ms * var(--motion-scale)) var(--ease-out); }
 
 /* ---------- 7. IA ---------- */
-.island[data-shape="expanded"] .view.is-active .ai[data-mode="chat"] .ai-intelligence-mark {
-  animation: motion-float calc(3600ms * var(--motion-scale)) steps(14, end) infinite alternate;
-}
-.composer-send svg { animation: icon-swap calc(320ms * var(--motion-scale)) var(--ease-spring); }
+.composer-send svg { animation: icon-swap calc(320ms * var(--motion-scale)) var(--spring-snappy); }
 .segment.is-active svg { animation: motion-pop calc(380ms * var(--motion-scale)) var(--ease-out); }
 
 /* ---------- 8. Focus ---------- */
@@ -249,7 +257,7 @@
 .focus-presets button[aria-pressed="true"],
 .clip-filter-bar button[aria-pressed="true"] { animation: motion-pop calc(340ms * var(--motion-scale)) var(--ease-out); }
 .focus .link-btn {
-  transition: background-color var(--d-fast), border-color var(--d-fast), translate calc(260ms * var(--motion-scale)) var(--ease-spring);
+  transition: background-color var(--d-fast), border-color var(--d-fast), translate calc(260ms * var(--motion-scale)) var(--spring-snappy);
 }
 .focus .link-btn:hover { translate: 0 -2px; }
 
@@ -260,15 +268,20 @@
 .note { transition: box-shadow calc(220ms * var(--motion-scale)) ease; }
 .note:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-accent, var(--accent)) 45%, transparent); }
 .note-toolbar button {
-  transition: background-color var(--d-fast), color var(--d-fast), translate calc(220ms * var(--motion-scale)) var(--ease-spring), scale calc(160ms * var(--motion-scale)) var(--ease-out);
+  transition: background-color var(--d-fast), color var(--d-fast), translate calc(220ms * var(--motion-scale)) var(--spring-snappy), scale calc(160ms * var(--motion-scale)) var(--ease-out);
 }
 .note-toolbar button:hover { translate: 0 -1px; }
-.note-toolbar button:active { scale: 0.9; }
-.task-item { transition: translate calc(240ms * var(--motion-scale)) var(--ease-spring); }
+.note-toolbar button:active { scale: 0.96; }
+.task-item { transition: translate calc(240ms * var(--motion-scale)) var(--spring-view); }
 .task-item:hover { translate: 2px 0; }
 .task-item.is-completed .task-checkbox { animation: motion-pop calc(360ms * var(--motion-scale)) var(--ease-out); }
 
 /* ---------- 10. Dictado ---------- */
+.voice-bar {
+  height: 22px;
+  min-height: 4px;
+  transform-origin: center;
+}
 /* Mientras escucha, una onda sale del micrófono (a saltos). */
 .island[data-shape="voice"] .voice-banner[data-state="recording"] .voice-mic-icon::before {
   content: "";
@@ -285,24 +298,23 @@
 /* El texto dictado se descubre de izquierda a derecha y sus acciones llegan una a una. */
 .voice-banner[data-state="done"] .voice-transcript { animation: transcript-wipe calc(620ms * var(--motion-scale)) var(--ease-out) calc(80ms * var(--motion-scale)) both; }
 @keyframes transcript-wipe { from { clip-path: inset(0 100% 0 0); translate: -6px 0; } to { clip-path: inset(0 0 0 0); } }
-.voice-banner[data-state="done"] .voice-actions .voice-btn { animation: motion-rise calc(380ms * var(--motion-scale)) var(--ease-spring) backwards; }
+.voice-banner[data-state="done"] .voice-actions .voice-btn { animation: motion-rise calc(380ms * var(--motion-scale)) var(--spring-view) backwards; }
 .voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(1) { animation-delay: calc(160ms * var(--motion-scale)); }
 .voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(2) { animation-delay: calc(205ms * var(--motion-scale)); }
 .voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(3) { animation-delay: calc(250ms * var(--motion-scale)); }
 .voice-banner[data-state="done"] .voice-actions .voice-btn:nth-child(4) { animation-delay: calc(295ms * var(--motion-scale)); }
 
 /* ---------- 11. IA rápida ---------- */
-.island[data-shape="ai-input"] .ai-input-view > * { animation: motion-rise calc(420ms * var(--motion-scale)) var(--ease-out) backwards; }
 .island[data-shape="ai-input"] .ai-input-view > :nth-child(1) { animation-delay: calc(90ms * var(--motion-scale)); }
 .island[data-shape="ai-input"] .ai-input-view > :nth-child(2) { animation-delay: calc(140ms * var(--motion-scale)); }
 .quick-prompts button {
-  transition: background-color var(--d-fast), color var(--d-fast), translate calc(240ms * var(--motion-scale)) var(--ease-spring);
+  transition: background-color var(--d-fast), color var(--d-fast), translate calc(240ms * var(--motion-scale)) var(--spring-snappy);
 }
 .quick-prompts button:hover { translate: 0 -2px; }
 
 /* Mientras piensa, un arco gira alrededor del icono (12 saltos por vuelta) y la flecha de enviar despega. */
 .ai-quick-glyph { position: relative; }
-.ai-input-view[data-phase="working"] .ai-quick-glyph::after {
+:where(.island[data-shape="ai-input"]) .ai-input-view[data-phase="working"]:where(:not([data-motion-active="false"])) .ai-quick-glyph::after {
   content: "";
   position: absolute;
   inset: -4px;
@@ -313,7 +325,6 @@
   animation: motion-spin calc(900ms * var(--motion-scale)) steps(12, end) infinite;
 }
 .ai-input-view[data-phase="working"] .quick-submit svg { animation: quick-launch calc(560ms * var(--motion-scale)) var(--ease-out); }
-.island[data-shape="ai-input"][data-ai-expanded="true"] .ai-input-response-wrap:not([hidden]) { animation: motion-rise calc(360ms * var(--motion-scale)) var(--ease-out) backwards; }
 @keyframes quick-launch { 40% { translate: 0 -14px; opacity: 0; } 41% { translate: 0 12px; opacity: 0; } }
 
 /* ---------- 12. Dictado (transcribing), pegar y soltar documentos ---------- */
@@ -345,7 +356,7 @@
 
 /* Al soltar: pop de confirmación y anillo efímero (animación finita). */
 .island[data-shape="drop"] .drop[data-state="done"] .drop-icon {
-  animation: drop-done-pop calc(460ms * var(--motion-scale)) var(--ease-spring) both;
+  animation: drop-done-pop calc(460ms * var(--motion-scale)) var(--spring-snappy) both;
 }
 .island[data-shape="drop"] .drop[data-state="done"] .drop-icon::after {
   animation: drop-done-ring calc(620ms * var(--motion-scale)) var(--ease-out) both;
@@ -377,10 +388,10 @@
   animation: paste-sheen calc(560ms * var(--motion-scale)) var(--ease-out) both;
 }
 .island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse .key-chip {
-  animation: paste-chip-stamp calc(460ms * var(--motion-scale)) var(--ease-spring) both;
+  animation: paste-chip-stamp calc(460ms * var(--motion-scale)) var(--spring-snappy) both;
 }
 .island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse .key-trailing kbd {
-  animation: paste-kbd-tap calc(340ms * var(--motion-scale)) var(--ease-spring) both;
+  animation: paste-kbd-tap calc(340ms * var(--motion-scale)) var(--spring-snappy) both;
 }
 .island[data-shape="keys"][data-cue="paste"] .key-alert.is-pulse .key-trailing kbd:nth-child(2) {
   animation-delay: calc(65ms * var(--motion-scale));
@@ -400,15 +411,122 @@
   100% { scale: 1; translate: 0 0; }
 }
 
+/* Contenido de las formas compactas. El contorno lleva su propia transición. */
+.island[data-shape="activity"] .activity :is(.activity-leading, .activity-trailing),
+.island[data-shape="volume"] :is(.volume-device-art, .volume-content),
+.island[data-shape="charging"] :is(.charging-leading, .charging-trailing),
+.island[data-shape="keys"] :is(.key-label, .key-trailing),
+.island[data-shape="drop"] .drop-text,
+.island[data-shape="call"] :is(.call-avatar, .call-info, .call-open, .call-dismiss),
+.island[data-shape="game-prompt"] :is(.gaming-invitation-icon, .gaming-invitation-copy, .gaming-invitation-actions),
+.island:is([data-shape="decision"], [data-decision="true"]) .decision :is(.decision-head, .decision-body, .decision-actions) {
+  animation: compact-content-in var(--motion-enter) var(--spring-arrival) backwards;
+}
+.island:is([data-shape="activity"], [data-shape="volume"], [data-shape="charging"], [data-shape="keys"], [data-shape="call"], [data-shape="game-prompt"], [data-shape="decision"], [data-decision="true"])
+  :is(.activity-trailing, .volume-content, .charging-trailing, .key-trailing, .call-info, .gaming-invitation-copy, .decision-body) {
+  animation-delay: calc(42ms * var(--motion-scale));
+}
+.island:is([data-shape="call"], [data-shape="game-prompt"], [data-shape="decision"], [data-decision="true"])
+  :is(.call-open, .call-dismiss, .gaming-invitation-actions, .decision-actions) {
+  animation-delay: calc(70ms * var(--motion-scale));
+}
+@keyframes compact-content-in {
+  from { opacity: .32; translate: 0 6px; scale: .98; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+/* La barra central toma forma desde la mascota y se extiende a ambos lados. */
+.island[data-shape="expanded"][data-panel-transition="opening"] .topbar > :is(.topbar-start, .topbar-center, .topbar-end) {
+  animation: topbar-open-group var(--motion-sheet) var(--spring-sheet) backwards;
+  animation-delay: calc(var(--topbar-open-delay, 42ms) * var(--motion-scale, 1));
+}
+
+.topbar-start { --topbar-open-x: -9px; }
+.topbar-end { --topbar-open-x: 9px; }
+
+@keyframes topbar-open-group {
+  from { opacity: .52; translate: var(--topbar-open-x, 0px) 5px; scale: .976; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+/* La superficie y las primeras filas llegan desde su punto de apertura. */
+.coucou-more-menu:is(:popover-open, .\:popover-open) > .coucou-more-item:nth-child(-n+6):not(:focus-visible),
+.notices.is-open .notice:nth-child(-n+6),
+.outputs.is-open .output:nth-child(-n+6):not(:focus-visible),
+.notices.is-open .notices-empty:not([hidden]) {
+  animation: sheet-row-arrive var(--motion-sheet-row) var(--spring-sheet) backwards;
+  animation-delay: calc(var(--sheet-row-delay, 34ms) * var(--motion-scale, 1));
+}
+
+@keyframes sheet-row-arrive {
+  from { opacity: .3; translate: 0 calc(7px * var(--sheet-direction, -1)); scale: .972; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+.island[data-shape="expanded"] .topbar-tools > .bell[aria-expanded="true"] > svg {
+  animation: topbar-tool-open calc(285ms * var(--motion-scale, 1)) var(--spring-mark);
+}
+
+@keyframes topbar-tool-open {
+  from { scale: .77; translate: 0 1px; }
+  to { scale: 1; translate: 0 0; }
+}
+
+/* Los editores nacen dentro de su página y se pueden enfocar de inmediato. */
+.island[data-shape="expanded"] .view.is-active :is(.agenda-drawer, .link-editor, .gaming-details, .clip-detail, .note-preview, .file-tools):not([hidden]) {
+  animation: editor-arrive var(--motion-enter) var(--spring-arrival);
+}
+
+@keyframes editor-arrive {
+  from { opacity: .3; translate: 0 9px; scale: .988; }
+}
+
+.island[data-shape="expanded"] .view.is-active .gaming[data-phase="active"] .gaming-session-dot {
+  animation: gaming-confirm calc(395ms * var(--motion-scale)) var(--spring-snappy);
+}
+
+@keyframes gaming-confirm {
+  0% { scale: .56; opacity: .6; }
+  48% { scale: 1.42; opacity: 1; }
+  100% { scale: 1; }
+}
+
+/* Presión y retorno en los controles que no pertenecen a la barra superior. */
+.island :is(.ctrl, .composer-send, .segment, .clip-filter-bar button, .note-toolbar button, .file-tools button, .gaming-tools button, .gaming-launch, .voice-btn, .call-open, .call-dismiss, .gaming-invitation-actions button, .decision-btn, .choice, .pomo-actions button, .focus-presets button, .agenda-cal-nav button) {
+  transition:
+    background-color var(--d-fast) ease-out, color var(--d-fast) ease-out, border-color var(--d-fast) ease-out,
+    opacity var(--motion-return) ease-out,
+    transform var(--motion-return) var(--spring-snappy), scale var(--motion-return) var(--spring-snappy);
+}
+.island :is(.ctrl, .composer-send, .segment, .clip-filter-bar button, .note-toolbar button, .file-tools button, .gaming-tools button, .gaming-launch, .voice-btn, .call-open, .call-dismiss, .gaming-invitation-actions button, .decision-btn, .choice, .pomo-actions button, .focus-presets button, .agenda-cal-nav button):active:not(:disabled) {
+  scale: .96;
+  opacity: .88;
+  transition-duration: var(--motion-press);
+  transition-timing-function: var(--motion-press-curve, ease-out);
+}
+
 /* Reducción de movimiento: sin animaciones de pegado/arrastre continuas ni bruscas. */
 :root:is([data-reduce-motion="true"], [data-animations="off"]) :is(.drop-doc-badge, .drop-overlay-doc, .drop-overlay-icon::before, .voice-banner[data-state="transcribing"] .voice-mic-icon::after) {
   animation: none !important;
 }
+:root[data-animations="off"] {
+  --motion-scale: 0 !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  .island[data-shape="drop"] .drop[data-state="over"] .drop-doc-badge,
-  .island[data-drop="over"] .drop-overlay-doc,
-  .island[data-drop="over"] .drop-overlay-icon::before,
-  .island[data-shape="voice"] .voice-banner[data-state="transcribing"] .voice-mic-icon::after {
+  :root:not([data-reduce-motion="false"]) .island[data-shape="drop"] .drop[data-state="over"] .drop-doc-badge,
+  :root:not([data-reduce-motion="false"]) .island[data-drop="over"] .drop-overlay-doc,
+  :root:not([data-reduce-motion="false"]) .island[data-drop="over"] .drop-overlay-icon::before,
+  :root:not([data-reduce-motion="false"]) .island[data-shape="voice"] .voice-banner[data-state="transcribing"] .voice-mic-icon::after {
+    animation: none !important;
+  }
+  :root:not([data-reduce-motion="false"]) {
+    --motion-scale: 0 !important;
+  }
+  :root:not([data-reduce-motion="false"]) *,
+  :root:not([data-reduce-motion="false"]) *::before,
+  :root:not([data-reduce-motion="false"]) *::after {
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
     animation: none !important;
   }
 }

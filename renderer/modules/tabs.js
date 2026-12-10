@@ -2,14 +2,14 @@
 //  renderer/modules/tabs.js — Las páginas del panel
 // -----------------------------------------------------------------------------
 //  Home, Música, IA, Focus, Portapapeles y Nota (Ctrl+Alt+1…6).
-//  El fondo de la pestaña activa se desliza de una a otra, y las vistas se
-//  cruzan con un fundido suave (la vieja sale, la nueva entra con un leve zoom).
+//  Las vistas y el indicador comparten un relevo físico interrumpible.
 //  Cada cambio se le cuenta a main.js: así sabe que, si pulsas el atajo de la
 //  página que ya se ve, debe cerrar el panel.
 // =============================================================================
 
-import { $, animate, cssEasing, prettyAccelerator, getMotionScale, isMotionReduced } from './utils.js';
+import { $, animate, prettyAccelerator, getMotionScale } from './utils.js';
 import { state } from './state.js';
+import { planPanelHandoff, planTabMarker } from './panel-motion.js';
 
 // ⚠️ Mismos nombres y orden que PAGES en main/state.js y que index.html.
 const TAB_ORDER = ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'];
@@ -26,21 +26,27 @@ const TAB_NAMES = {
 
 const panelEl = document.querySelector('.panel');
 const tabbar = $('tabbar');
+const topbarNav = tabbar?.parentElement;
 const tabIndicator = $('tab-indicator');
 const tabButtons = document.querySelectorAll('.tab');
 const tabListeners = [];
 const COUCOU_PRIMARY_TABS = 5;
+const tabGeometry = new Map();
+const HIDDEN_INDICATOR = { x: 0, width: 0 };
 
 let currentTab = 'home';
 let entering = null;
 let leaving = null;
-let outgoingView = null;
+let tabWidths = null;
+let primaryCount = COUCOU_PRIMARY_TABS;
 
 function stopTabMotion() {
-  entering?.cancel();
-  leaving?.cancel();
-  outgoingView?.classList.remove('is-leaving');
-  entering = leaving = outgoingView = null;
+  const incoming = entering;
+  const outgoing = leaving;
+  entering = leaving = null;
+  incoming?.effect.cancel();
+  outgoing?.effect.cancel();
+  outgoing?.element.classList.remove('is-leaving');
 }
 
 function getOrderedTabs() {
@@ -96,38 +102,83 @@ export function syncTallState() {
   const tab = getCurrentTab();
   const editing = document.getElementById('home')?.dataset?.editing === 'true';
   const tall = state.airpodsOpen || (tab === 'home' && editing) || ['ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'].includes(tab);
+  const tallValue = String(tall);
   const island = document.getElementById('island');
   const panel = document.querySelector('.panel');
-  if (island) {
-    island.dataset.tall = String(tall);
-    island.dataset.viewTab = tab;
+  const stage = document.getElementById('stage');
+  for (const element of [island, panel, stage]) {
+    if (element && element.dataset.tall !== tallValue) element.dataset.tall = tallValue;
   }
-  if (panel) panel.dataset.tall = String(tall);
+  if (island && island.dataset.viewTab !== tab) island.dataset.viewTab = tab;
 }
 
 export function onTabChange(listener) {
   tabListeners.push(listener);
 }
 
+function sampleView(motion) {
+  return motion?.track.at(Number(motion.effect.currentTime) / motion.scale);
+}
+
+function playView(element, track, scale, outgoing = false) {
+  if (outgoing) element.classList.add('is-leaving');
+  // Inactive content cannot take focus. CSS visibility is only overridden for
+  // the outgoing layer while its opacity unwinds.
+  const frames = outgoing
+    ? track.keyframes.map(frame => ({ ...frame, visibility: 'visible' }))
+    : track.keyframes;
+  const effect = animate(element, frames, { duration: Math.round(track.duration * scale), fill: 'both' });
+  if (!effect) {
+    if (outgoing) element.classList.remove('is-leaving');
+    return null;
+  }
+  const motion = { element, effect, track, scale };
+  effect.oncancel = effect.onfinish = () => {
+    if (outgoing && leaving === motion) {
+      leaving = null;
+      element.classList.remove('is-leaving');
+    } else if (!outgoing && entering === motion) entering = null;
+    // The final pose is the CSS resting pose. Release fill and the layer.
+    if (effect.playState === 'finished') effect.cancel();
+  };
+  return motion;
+}
+
 export function showTab(name) {
   if (!TAB_ORDER.includes(name) || name === currentTab) return;
 
+  const scale = state.isExpanded ? getMotionScale() : 0;
+  const from = scale ? sampleTabIndicator() : null;
+  const previousTab = currentTab;
+  const oldView = getView(previousTab);
+  const newView = getView(name);
+  let handoff;
+  let visibleExit = oldView;
+  if (scale) {
+    const order = getVisibleTabs();
+    const direction = Math.sign(order.indexOf(name) - order.indexOf(previousTab)) || 1;
+    let oldPose = sampleView(entering);
+    const tail = sampleView(leaving);
+    const returning = leaving?.element === newView ? tail : undefined;
+    if (!returning && tail && tail.opacity > (oldPose?.opacity ?? 1)) {
+      // A fast third selection can arrive before the middle view has appeared.
+      // Keep the still-visible layer instead of briefly exposing an empty shell.
+      visibleExit = leaving.element;
+      oldPose = tail;
+    }
+    handoff = planPanelHandoff(direction, oldPose, returning);
+  }
   tabButtons.forEach((button) => {
     const isActive = button.dataset.tab === name;
     button.classList.toggle('is-active', isActive);
     button.setAttribute('aria-selected', String(isActive));
     button.tabIndex = isActive ? 0 : -1;
   });
-  moveTabIndicator(state.isExpanded);
-
   stopTabMotion();
-  const previousTab = currentTab;
   currentTab = name;
   panelEl.dataset.tab = name; // p. ej. la página Música pinta el fondo con la carátula
-  syncCoucouOverflow(getVisibleTabs());
+  updateMoreSelection($('coucou-more-btn'), $('coucou-more-menu'));
   window.notch.setCurrentTab(name);
-  const oldView = getView(previousTab);
-  const newView = getView(name);
   // Outgoing views remain painted briefly, but must immediately stop accepting
   // keyboard input. Move focus only if it would otherwise be left behind.
   const restoreFocus = oldView.contains(document.activeElement)
@@ -138,44 +189,20 @@ export function showTab(name) {
   oldView.setAttribute('aria-hidden', 'true');
   newView.inert = false;
   newView.setAttribute('aria-hidden', 'false');
+  syncTallState();
   if (restoreFocus) {
     const activeTab = tabbar.querySelector(`.tab[data-tab="${name}"]`);
-    if (activeTab?.classList?.contains?.('is-overflow')) $('coucou-more-btn')?.focus?.({ preventScroll: true });
-    else activeTab?.focus?.({ preventScroll: true });
-  }
-  syncTallState();
-
-  if (state.isExpanded && !isMotionReduced()) {
-    const scale = getMotionScale();
-    const enterEase = cssEasing('--ease-morph-tab') || 'cubic-bezier(0.22, 1, 0.36, 1)';
-    const leaveEase = cssEasing('--ease-out') || 'ease-out';
-    entering = animate(
-      newView,
-      [
-        { opacity: 0.35, translate: '0 4px', scale: 0.996 },
-        { opacity: 1, translate: '0 0', scale: 1 },
-      ],
-      { duration: Math.round(260 * scale), easing: enterEase, fill: 'backwards' }
-    );
-    leaving = animate(
-      oldView,
-      [
-        { opacity: 0.65, translate: '0 0', visibility: 'visible' },
-        { opacity: 0, translate: '0 -2px', visibility: 'visible' },
-      ],
-      { duration: Math.round(140 * scale), easing: leaveEase }
-    );
-    if (leaving) {
-      outgoingView = oldView;
-      oldView.classList.add('is-leaving');
-      leaving.onfinish = () => {
-        outgoingView = leaving = null;
-        oldView.classList.remove('is-leaving');
-      };
-    }
+    const target = activeTab?.classList?.contains?.('is-overflow') ? $('coucou-more-btn') : activeTab;
+    if (target !== document.activeElement) target?.focus?.({ preventScroll: true });
   }
 
-  tabListeners.forEach((listener) => listener(name, previousTab));
+  if (handoff) {
+    entering = playView(newView, handoff.entry, scale);
+    if (handoff.exit.at(0).opacity > .01) leaving = playView(visibleExit, handoff.exit, scale, true);
+  }
+
+  tabListeners.forEach((listener) => listener(name, previousTab, handoff));
+  if (state.isExpanded) paintTabIndicator(true, from);
 }
 
 /** Pestaña siguiente (+1) o anterior (-1), dando la vuelta al llegar al final. */
@@ -188,69 +215,148 @@ export function showTabByOffset(offset) {
 
 let indicatorStretch = null;
 
+function sampleTabIndicator() {
+  if (indicatorStretch?.playState !== 'running') return null;
+  const visible = getComputedStyle(tabIndicator);
+  const [horizontal, vertical] = (visible.scale || '').split(' ');
+  return { x: parseFloat(visible.translate) || 0, scale: parseFloat(horizontal) || 1, vertical: parseFloat(vertical) || 1 };
+}
+
+/** Usa las posiciones ya medidas, incluso si el cambio de página acaba de invalidar estilos. */
+export function paintTabIndicator(withAnimation = false, from) {
+  moveTabIndicator(withAnimation, tabGeometry.get(currentTab) || HIDDEN_INDICATOR, from);
+}
+
+function measureTabPositions() {
+  tabGeometry.clear();
+  // «Más» comparte offsetParent con la barra. Cachear su posición evita
+  // medir al saltar entre una pestaña principal y una del menú.
+  const more = $('coucou-more-btn');
+  const moreWidth = more?.hidden ? 0 : more?.offsetWidth;
+  const moreBox = moreWidth ? { x: more.offsetLeft - tabbar.offsetLeft, width: moreWidth } : HIDDEN_INDICATOR;
+  for (const button of tabButtons) {
+    if (button.hidden) continue;
+    if (button.classList.contains('is-overflow')) tabGeometry.set(button.dataset.tab, moreBox);
+    else {
+      const width = button.offsetWidth;
+      if (width) tabGeometry.set(button.dataset.tab, { x: button.offsetLeft, width });
+    }
+  }
+  paintTabIndicator(indicatorStretch?.playState === 'running');
+}
+
 /**
  * Coloca el fondo deslizante debajo de la pestaña activa. Al cambiar de pestaña viaja como una
  * gota: primero se estira hasta abarcar las dos y luego suelta el extremo de atrás.
  */
-export function moveTabIndicator(withAnimation) {
+export function moveTabIndicator(withAnimation, geometry, from) {
   const activeButton = tabbar.querySelector('.tab.is-active');
   if (!activeButton) return;
-  const x = activeButton.offsetLeft;
-  const width = activeButton.offsetWidth;
-  if (activeButton.classList?.contains?.('is-overflow') || !width) {
+  const overflow = activeButton.classList?.contains?.('is-overflow');
+  const target = geometry ?? (overflow ? tabGeometry.get(currentTab) || HIDDEN_INDICATOR : {
+    x: activeButton.offsetLeft, width: activeButton.offsetWidth,
+  });
+  const { x, width } = target;
+  if (!width || activeButton.hidden) {
     if (tabIndicator.style) tabIndicator.style.opacity = '0';
+    indicatorStretch?.cancel();
+    indicatorStretch = null;
     return;
   }
   if (tabIndicator.style) tabIndicator.style.opacity = '';
   const previousX = parseFloat(tabIndicator.style.getPropertyValue('--indicator-x')) || 0;
   const previousWidth = parseFloat(tabIndicator.style.getPropertyValue('--indicator-width')) || 0;
-  const reduced = isMotionReduced();
-  if (reduced) indicatorStretch?.cancel();
-  withAnimation = withAnimation && !reduced;
+  const scale = getMotionScale();
+  if (!scale) indicatorStretch?.cancel();
+  withAnimation = withAnimation && Boolean(scale);
   tabIndicator.classList.toggle('no-animation', !withAnimation);
   if (x === previousX && width === previousWidth) return;
-  const visible = indicatorStretch?.playState === 'running' ? getComputedStyle(tabIndicator) : null;
-  const fromX = visible ? parseFloat(visible.translate) || 0 : previousX;
-  const fromWidth = previousWidth * (parseFloat(visible?.scale) || 1);
+  const visible = withAnimation ? (from === undefined ? sampleTabIndicator() : from) : null;
+  const fromX = visible?.x ?? previousX;
+  const fromWidth = previousWidth * (visible?.scale ?? 1);
   tabIndicator.style.setProperty('--indicator-x', `${x}px`);
   tabIndicator.style.setProperty('--indicator-width', `${width}px`);
   indicatorStretch?.cancel();
   indicatorStretch = null;
   if (!withAnimation || !fromWidth || !width) return;
-  // A small deformation reads as liquid without flooding all intermediate tabs.
-  const direction = Math.sign(x - fromX);
-  const stretch = Math.min(Math.abs(x - fromX) * .18, 22);
-  const middleX = fromX + (x - fromX) * .6 - (direction < 0 ? stretch : 0);
-  indicatorStretch = animate(
-    tabIndicator,
-    [
-      { translate: `${fromX}px 0`, scale: `${fromWidth / width} 1` },
-      { translate: `${middleX}px 0`, scale: `${(fromWidth + (width - fromWidth) * .6 + stretch) / width} 1`, offset: 0.55 },
-      { translate: `${x}px 0`, scale: '1 1' },
-    ],
-    { duration: Math.round(250 * getMotionScale()), easing: cssEasing('--ease-out') }
-  );
+  const track = planTabMarker({ x: fromX, width: fromWidth, vertical: visible?.vertical }, target);
+  indicatorStretch = animate(tabIndicator, track.keyframes, { duration: Math.round(track.duration * scale) });
+  if (indicatorStretch) {
+    const effect = indicatorStretch;
+    effect.onfinish = effect.oncancel = () => { if (indicatorStretch === effect) indicatorStretch = null; };
+  }
+}
+
+function countPrimaryTabs(visible, moreBtn, space = topbarNav?.clientWidth) {
+  const limit = Math.min(COUCOU_PRIMARY_TABS, visible.length);
+  if (!space || !moreBtn) return limit;
+
+  if (!tabWidths) {
+    topbarNav.dataset.measuring = 'true';
+    const tabGap = parseFloat(getComputedStyle(tabbar).columnGap) || 0;
+    const moreGap = parseFloat(getComputedStyle(topbarNav).columnGap) || 0;
+    const buttonWidths = new Map([...tabButtons].map(button => [button.dataset.tab, button.offsetWidth]));
+    tabWidths = { buttonWidths, tabGap, moreWidth: moreBtn.offsetWidth, moreGap };
+    delete topbarNav.dataset.measuring;
+  }
+
+  const { buttonWidths, tabGap, moreWidth, moreGap } = tabWidths;
+  const widths = visible.slice(0, limit).map(name => buttonWidths.get(name) || 0);
+  const allWidth = widths.reduce((sum, width) => sum + width, (widths.length - 1) * tabGap);
+  if (limit === visible.length && allWidth <= space) return limit;
+
+  const roomForTabs = space - moreWidth - moreGap;
+  let used = 0;
+  for (const [index, width] of widths.entries()) {
+    used += width + (index > 0 ? tabGap : 0);
+    if (used > roomForTabs) return index;
+  }
+  return limit;
+}
+
+function updateMoreSelection(moreBtn, moreMenu) {
+  if (!moreBtn || !moreMenu) return;
+  const previous = moreMenu.querySelector('.is-active');
+  const active = moreMenu.querySelector(`[data-tab-jump="${currentTab}"]`);
+  if (previous !== active) {
+    previous?.classList.remove('is-active');
+    previous?.removeAttribute('aria-current');
+    active?.classList.add('is-active');
+    active?.setAttribute('aria-current', 'page');
+  }
+  moreBtn.classList.toggle('is-active', Boolean(active));
+  const label = active ? `Más secciones · Actual: ${TAB_NAMES[currentTab]}` : 'Más secciones';
+  if (moreBtn.getAttribute('aria-label') !== label) moreBtn.setAttribute('aria-label', label);
 }
 
 /**
  * Sincroniza en caliente el orden y la visibilidad de las pestañas en #tabbar
  * según state.settings.pageOrder y state.settings.hiddenPages (Hito 3 · Imagen 7).
  */
-export function syncCoucouOverflow(visible = getVisibleTabs()) {
-  const primarySet = new Set(visible.slice(0, COUCOU_PRIMARY_TABS));
-  const overflow = visible.slice(COUCOU_PRIMARY_TABS);
+export function syncCoucouOverflow(visible = getVisibleTabs(), space) {
+  const moreBtn = $('coucou-more-btn');
+  const moreMenu = $('coucou-more-menu');
+  const focusedTab = document.activeElement;
+  primaryCount = countPrimaryTabs(visible, moreBtn, space);
+  const primarySet = new Set(visible.slice(0, primaryCount));
+  const overflow = visible.slice(primaryCount);
   tabButtons.forEach((btn) => {
     const name = btn?.dataset?.tab;
     const isOverflow = Boolean(name && visible.includes(name) && !primarySet.has(name));
     btn?.classList?.toggle?.('is-overflow', isOverflow);
   });
 
-  const moreBtn = $('coucou-more-btn');
-  const moreMenu = $('coucou-more-menu');
   if (!moreBtn || !moreMenu) return;
 
   moreBtn.hidden = overflow.length === 0;
-  moreBtn.classList?.toggle?.('is-active', overflow.includes(currentTab));
+  moreBtn.title = overflow.map(name => TAB_NAMES[name]).join(', ');
+  if (focusedTab?.classList?.contains('is-overflow')) moreBtn.focus({ preventScroll: true });
+  if (!overflow.length) {
+    moreMenu.hidePopover?.();
+    if (focusedTab === moreBtn || moreMenu.contains(focusedTab)) {
+      tabbar.querySelector('.tab.is-active')?.focus({ preventScroll: true });
+    }
+  }
 
   if (typeof document.createElement !== 'function') return;
   const shortcuts = (typeof state !== 'undefined' && state?.settings?.pageShortcuts) || {};
@@ -261,24 +367,29 @@ export function syncCoucouOverflow(visible = getVisibleTabs()) {
     item.type = 'button';
     item.className = 'coucou-more-item';
     item.dataset.tabJump = name;
-    if (name === currentTab) {
-      item.classList.add('is-active');
-      item.setAttribute('aria-current', 'page');
-    }
     const labelText = TAB_NAMES[name] || name;
     const shortcut = shortcuts[name];
-    item.title = shortcut ? `${labelText} · ${prettyAccelerator(shortcut)}` : labelText;
+    const shortcutLabel = shortcut ? prettyAccelerator(shortcut) : '';
+    item.title = shortcutLabel ? `${labelText} · ${shortcutLabel}` : labelText;
     const svgClone = sourceBtn?.querySelector?.('svg')?.cloneNode?.(true);
     if (svgClone) item.appendChild(svgClone);
     const label = document.createElement('span');
     label.textContent = labelText;
     item.appendChild(label);
+    if (shortcutLabel) {
+      const keys = document.createElement('kbd');
+      keys.className = 'coucou-more-key';
+      keys.textContent = shortcutLabel;
+      item.appendChild(keys);
+    }
     moreMenu.appendChild(item);
   }
+  updateMoreSelection(moreBtn, moreMenu);
 }
 
 export function applyTabConfig() {
   if (!tabbar) return;
+  tabWidths = null;
   const order = getOrderedTabs();
   const hidden = getHiddenTabsSet(order);
   const byName = new Map();
@@ -308,9 +419,8 @@ export function applyTabConfig() {
 
   if (hidden.has(currentTab) && visible.length > 0) {
     showTab(visible[0]);
-  } else {
-    moveTabIndicator(false);
   }
+  measureTabPositions();
 }
 
 /** Al pasar el ratón por una pestaña se ve su atajo: "Música · Ctrl+Alt+2". */
@@ -348,7 +458,7 @@ export function setTabBadge(tabName, count, tone = 'warning') {
     badge.hidden = true;
   }
   if (button.classList.contains('is-active')) {
-    moveTabIndicator(false);
+    paintTabIndicator();
   }
 }
 
@@ -363,7 +473,8 @@ export function initTabs() {
       : (index + (event.key === 'ArrowRight' ? 1 : -1) + visible.length) % visible.length;
     const nextTab = visible[next];
     showTab(nextTab);
-    tabbar.querySelector(`.tab[data-tab="${nextTab}"]`)?.focus({ preventScroll: true });
+    const button = tabbar.querySelector(`.tab[data-tab="${nextTab}"]`);
+    (button?.classList.contains('is-overflow') ? $('coucou-more-btn') : button)?.focus({ preventScroll: true });
   });
   tabButtons.forEach((button) => {
     const view = getView(button.dataset.tab);
@@ -394,6 +505,8 @@ export function initTabs() {
     if (!item) return;
     showTab(item.dataset.tabJump);
     moreMenu.hidePopover?.();
+    const active = tabbar.querySelector('.tab.is-active');
+    (active?.classList.contains('is-overflow') ? moreBtn : active)?.focus({ preventScroll: true });
   });
   moreMenu?.addEventListener?.('beforetoggle', (event) => {
     if (event.newState !== 'open' || !moreBtn) return;
@@ -404,16 +517,42 @@ export function initTabs() {
     moreMenu.style.left = `${Math.round(r.left)}px`;
   });
   moreMenu?.addEventListener?.('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+    if (!['Escape', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    moreMenu.hidePopover?.();
-    moreBtn?.focus?.({ preventScroll: true });
+    if (event.key === 'Escape') {
+      moreMenu.hidePopover?.();
+      moreBtn?.focus?.({ preventScroll: true });
+      return;
+    }
+    const items = [...moreMenu.querySelectorAll('.coucou-more-item')];
+    if (!items.length) return;
+    const index = items.indexOf(document.activeElement);
+    let next = event.key === 'ArrowUp' ? index - 1 : index + 1;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End' || (event.key === 'ArrowUp' && index < 0)) next = items.length - 1;
+    items[(next + items.length) % items.length]?.focus({ preventScroll: true });
+  });
+  moreBtn?.addEventListener?.('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (!moreMenu?.showPopover) return;
+    event.preventDefault();
+    if (!moreMenu.matches(':popover-open')) moreMenu.showPopover();
+    const items = moreMenu.querySelectorAll('.coucou-more-item');
+    items[event.key === 'ArrowUp' ? items.length - 1 : 0]?.focus({ preventScroll: true });
   });
 
-  // Font loading, badges and display scaling can change button widths.
-  const observer = new ResizeObserver(() => moveTabIndicator(false));
-  tabButtons.forEach(button => observer.observe(button));
-  document.fonts?.ready.then(() => moveTabIndicator(false));
+  // El ancho del encabezado cambia entre páginas y cuando aparece Clawd.
+  const fitNavigation = (space) => {
+    const visible = getVisibleTabs();
+    if (countPrimaryTabs(visible, moreBtn, space) !== primaryCount) syncCoucouOverflow(visible, space);
+    measureTabPositions();
+  };
+  const observer = new ResizeObserver(([entry]) => fitNavigation(Math.round(entry.contentRect.width)));
+  if (topbarNav) observer.observe(topbarNav);
+  document.fonts?.ready.then(() => {
+    tabWidths = null;
+    fitNavigation();
+  });
 
   // Event-driven highlight: one frame at most per pointer move, idle costs zero.
   let pointerFrame = 0;
@@ -425,24 +564,33 @@ export function initTabs() {
     tabbar.style.removeProperty('--glass-pointer-x');
   };
   tabbar.addEventListener('pointermove', event => {
-    if (!state.isExpanded || event.pointerType === 'touch' || isMotionReduced()) return;
+    if (!state.isExpanded || event.pointerType === 'touch' || !getMotionScale()) return;
     if (event.timeStamp - lastPointerMove < 33) return;
     lastPointerMove = event.timeStamp;
     pointerX = event.clientX;
     if (pointerFrame) return;
     pointerFrame = requestAnimationFrame(() => {
       pointerFrame = 0;
-      if (!state.isExpanded || document.hidden || isMotionReduced()) return;
+      if (!state.isExpanded || !getMotionScale()) return;
       tabbar.style.setProperty('--glass-pointer-x', `${Math.round(pointerX - tabbar.getBoundingClientRect().left)}px`);
     });
   }, { passive: true });
   tabbar.addEventListener('pointerleave', clearHighlight);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearHighlight(); });
+  function stopNavigationMotion() {
+    clearHighlight();
+    stopTabMotion();
+    indicatorStretch?.cancel();
+    indicatorStretch = null;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopNavigationMotion(); });
+  window.notch.onFullscreenChange?.(hidden => { if (hidden) stopNavigationMotion(); });
+  window.notch.onPausedChange?.(paused => { if (paused) stopNavigationMotion(); });
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(() => {
-      if (!isMotionReduced()) return;
-      stopTabMotion();
-      indicatorStretch?.cancel();
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+    const motion = new MutationObserver(() => {
+      if (!state.isExpanded || !getMotionScale()) stopNavigationMotion();
+    });
+    motion.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion', 'data-animations', 'data-animation-suspended'] });
+    const island = $('island');
+    if (island) motion.observe(island, { attributes: true, attributeFilter: ['data-shape'] });
   }
 }

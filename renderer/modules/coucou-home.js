@@ -2,7 +2,7 @@
 //  renderer/modules/coucou-home.js — Escenario Coucou Inicio e indicadores 2x2
 // -----------------------------------------------------------------------------
 //  Conecta de forma puramente reactiva (cero temporizadores propios) la vista
-//  protagonista de Inicio (mascota grande + 6 pills interactivas) y la cuadrícula
+//  protagonista de Inicio (mascota + seis accesos rápidos) y la cuadrícula
 //  2×2 de puntos vivos en la muesca cerrada con los módulos propietarios reales.
 // =============================================================================
 
@@ -11,35 +11,27 @@ import { state } from './state.js';
 import { onMediaChange } from './music.js';
 import { onPomodoroRender } from './pomodoro.js';
 import { onAiChange } from './ai.js';
+import { onChatBusyChange } from './chat.js';
 import { onClockTick } from './clock.js';
-import { onPanelChange } from './panel.js';
-import { onTabChange, showTab } from './tabs.js';
+import { onShapeChange } from './island.js';
+import { getCurrentTab, onTabChange, showTab } from './tabs.js';
 import { getClips, onClipsChange } from './clipboard.js';
 import { getTray, onTrayChange } from './tray.js';
-import { getNoteStatus, onNoteChange } from './note.js';
+import { getNoteStatusText, onNoteChange } from './note.js';
 
 function pad2(value) {
   return String(value).padStart(2, '0');
 }
 
-function formatClockTime(now = new Date()) {
+function formatClockTime(now, hour12) {
   const rawHours = now.getHours();
-  const hours = state.settings?.hour12 ? (rawHours % 12 || 12) : rawHours;
-  const suffix = state.settings?.hour12 ? (rawHours < 12 ? ' a. m.' : ' p. m.') : '';
-  return `${pad2(hours)}:${pad2(now.getMinutes())}${suffix}`;
+  const hours = hour12 ? (rawHours % 12 || 12) : rawHours;
+  return `${pad2(hours)}:${pad2(now.getMinutes())}`;
 }
 
-function formatShortDate(now = new Date()) {
-  try {
-    const label = new Intl.DateTimeFormat(state.settings?.locale || 'es-ES', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-    }).format(now);
-    return label.charAt(0).toUpperCase() + label.slice(1);
-  } catch {
-    return $('home-greeting')?.textContent || 'Tu espacio';
-  }
+function setData(element, key, value) {
+  const text = String(value);
+  if (element && element.dataset[key] !== text) element.dataset[key] = text;
 }
 
 export function initCoucouHome() {
@@ -48,6 +40,7 @@ export function initCoucouHome() {
   if (!rootEl && !dotsRoot) return;
 
   const timeEl = $('coucou-home-time');
+  const periodEl = $('coucou-home-period');
   const dateEl = $('coucou-home-date');
   const dotEl = $('coucou-home-dot');
   const stateEl = $('coucou-home-state');
@@ -74,36 +67,69 @@ export function initCoucouHome() {
 
   const agendaRatio = $('agenda-todo-ratio');
   const noticesCount = $('notices-count');
+  const homeEl = $('home');
+  const island = $('island');
+  let formatter;
+  let locale;
+  let dateKey;
+  let frame = null;
+  let fullscreen = false;
+  let paused = false;
+
+  const showHome = () => rootEl && state.isExpanded && getCurrentTab() === 'home' && homeEl?.dataset.editing !== 'true';
+  const showDots = () => dotsRoot && state.shape === 'pill' && island?.dataset.greeting !== 'true';
+  const canRender = () => !document.hidden && !fullscreen && !paused && (showHome() || showDots());
+
+  function renderDate(now) {
+    const nextLocale = state.settings.locale || 'es-ES';
+    if (locale !== nextLocale) {
+      locale = nextLocale;
+      dateKey = undefined;
+      const options = { weekday: 'long', day: 'numeric', month: 'short' };
+      try { formatter = new Intl.DateTimeFormat(locale, options); }
+      catch { formatter = new Intl.DateTimeFormat('es-ES', options); }
+    }
+    const day = now.toDateString();
+    if (dateKey === day) return;
+    dateKey = day;
+    const label = formatter.format(now);
+    setText(dateEl, label.charAt(0).toUpperCase() + label.slice(1));
+  }
 
   const render = () => {
-    const now = new Date();
-    const nowMs = now.getTime();
-    const mascotName = state.settings?.mascot === 'kitten' ? 'Gatito' : 'Clawd';
-
-    // Hora y fecha del héroe
-    setText(timeEl, formatClockTime(now));
-    setText(dateEl, formatShortDate(now));
-
-    // Estado real de módulos
-    const media = state.media || {};
+    const { media, pomodoro: pomo } = state;
     const musicOn = media.available === 'ok' && Boolean(media.title) && ['playing', 'paused'].includes(media.status);
     const musicPlaying = musicOn && media.status === 'playing';
-
-    const pomo = state.pomodoro || {};
     const pomoRunning = pomo.status === 'running';
     const pomoPaused = pomo.status === 'paused';
-    const pomoMs = pomoRunning && pomo.endsAt ? Math.max(0, pomo.endsAt - nowMs) : Math.max(0, pomo.remainingMs ?? ((pomo.minutes || 25) * 60 * 1000));
-    const pomoClock = formatCountdown(pomoMs);
-
-    const pendingCount = Array.isArray(state.ai?.pending) ? state.ai.pending.length : 0;
-    const liveSessions = Array.isArray(state.ai?.sessions)
-      ? state.ai.sessions.filter((s) => s.status === 'working' || s.status === 'waiting')
-      : [];
-    const aiWorking = liveSessions.some((s) => s.status === 'working') || Boolean(state.chat?.busy);
-    const aiWaiting = pendingCount > 0 || liveSessions.some((s) => s.status === 'waiting');
-
-    const unreadNotices = parseInt(noticesCount?.textContent || '0', 10) || 0;
+    const pendingCount = state.ai.pending.length;
+    const liveSessions = state.ai.sessions.filter(session => session.status === 'working' || session.status === 'waiting');
+    const aiWorking = state.chat.busy || liveSessions.some(session => session.status === 'working');
+    const aiWaiting = pendingCount > 0 || liveSessions.some(session => session.status === 'waiting');
     const gamingActive = state.gaming?.phase === 'active';
+
+    if (showDots()) {
+      const unreadNotices = parseInt(noticesCount?.textContent || '0', 10) || 0;
+      setData(dotFocus, 'on', pomoRunning || pomoPaused);
+      setData(dotFocus, 'tone', pomoRunning ? 'running' : pomoPaused ? 'paused' : 'off');
+      setData(dotAi, 'on', aiWorking || aiWaiting);
+      setData(dotAi, 'tone', aiWaiting ? 'attention' : aiWorking ? 'working' : 'off');
+      setData(dotMusic, 'on', musicOn);
+      setData(dotMusic, 'tone', musicPlaying ? 'running' : musicOn ? 'paused' : 'off');
+      setData(dotNotice, 'on', unreadNotices > 0 || gamingActive);
+      setData(dotNotice, 'tone', gamingActive ? 'gaming' : unreadNotices > 0 ? 'attention' : 'off');
+    }
+    if (!showHome()) return;
+
+    const now = new Date();
+    const mascotName = state.settings.mascot === 'kitten' ? 'Gatito' : 'Clawd';
+    const pomoMs = pomoRunning && pomo.endsAt ? pomo.endsAt - now.getTime() : pomo.remainingMs ?? (pomo.minutes || 25) * 60000;
+    const pomoClock = formatCountdown(Math.max(0, pomoMs));
+    const hour12 = state.settings.hour12 === true;
+    setText(timeEl, formatClockTime(now, hour12));
+    setText(periodEl, hour12 ? (now.getHours() < 12 ? 'a. m.' : 'p. m.') : '');
+    if (periodEl && periodEl.hidden === hour12) periodEl.hidden = !hour12;
+    renderDate(now);
 
     // Estado protagonista junto a la mascota
     let statusTone = 'ready';
@@ -124,57 +150,47 @@ export function initCoucouHome() {
       statusTone = 'gaming';
       statusText = 'Modo Bestia activo';
     }
-    if (dotEl) dotEl.dataset.tone = statusTone;
+    setData(dotEl, 'tone', statusTone);
     setText(stateEl, statusText);
+    if (stateEl && stateEl.title !== statusText) stateEl.title = statusText;
 
-    // Mini cuadrícula 2×2 en la muesca cerrada
-    if (dotFocus) {
-      dotFocus.dataset.on = String(pomoRunning || pomoPaused);
-      dotFocus.dataset.tone = pomoRunning ? 'running' : pomoPaused ? 'paused' : 'off';
-    }
-    if (dotAi) {
-      dotAi.dataset.on = String(aiWorking || aiWaiting);
-      dotAi.dataset.tone = aiWaiting ? 'attention' : aiWorking ? 'working' : 'off';
-    }
-    if (dotMusic) {
-      dotMusic.dataset.on = String(musicOn);
-      dotMusic.dataset.tone = musicPlaying ? 'running' : musicOn ? 'paused' : 'off';
-    }
-    if (dotNotice) {
-      dotNotice.dataset.on = String(unreadNotices > 0 || gamingActive);
-      dotNotice.dataset.tone = gamingActive ? 'gaming' : unreadNotices > 0 ? 'attention' : 'off';
-    }
-
-    // 6 Pills interactivas de Inicio
-    if (pillMusic) pillMusic.dataset.active = String(musicOn);
+    // Accesos rápidos de Inicio
+    setData(pillMusic, 'active', musicOn);
     setText(musicSub, musicOn ? `${musicPausedPrefix(media.status)}${media.title}` : 'En silencio');
 
-    if (pillFocus) pillFocus.dataset.active = String(pomoRunning || pomoPaused);
+    setData(pillFocus, 'active', pomoRunning || pomoPaused);
     setText(focusSub, pomoRunning || pomoPaused ? `${pomo.phase === 'break' ? 'Descanso ' : ''}${pomoClock}` : `${pomo.minutes || 25}:00 · Listo`);
 
-    if (pillAi) pillAi.dataset.active = String(aiWorking || aiWaiting || liveSessions.length > 0);
+    setData(pillAi, 'active', aiWorking || aiWaiting);
     setText(aiSub, pendingCount > 0 ? `Aprobar · ${pendingCount}` : liveSessions.length ? `${liveSessions.length} ${liveSessions.length === 1 ? 'sesión' : 'sesiones'}` : 'Chat listo');
 
     const ratioText = agendaRatio?.textContent?.trim();
-    if (pillAgenda) pillAgenda.dataset.active = String(Boolean(ratioText && ratioText !== '0/0'));
-    setText(agendaSub, ratioText ? `${ratioText} tareas` : 'Tu día');
+    const hasTasks = Boolean(ratioText && ratioText !== '0/0');
+    setData(pillAgenda, 'active', hasTasks);
+    setText(agendaSub, hasTasks ? `${ratioText} tareas` : 'Sin tareas');
 
     const clipCount = getClips()?.items?.length ?? 0;
     const trayCount = getTray()?.items?.length ?? 0;
-    if (pillClipboard) pillClipboard.dataset.active = String(clipCount > 0 || trayCount > 0);
+    setData(pillClipboard, 'active', clipCount > 0 || trayCount > 0);
     setText(clipSub, `${clipCount} clips · ${trayCount} arch.`);
 
-    if (gamingActive) {
-      if (pillMore) pillMore.dataset.active = 'true';
-      setText(extraTitle, 'Gaming');
-      setText(extraSub, 'Modo Bestia activo');
-    } else {
-      const noteStatus = getNoteStatus();
-      if (pillMore) pillMore.dataset.active = 'false';
-      setText(extraTitle, 'Nota rápida');
-      setText(extraSub, noteStatus || 'Lista para escribir');
-    }
+    setData(pillMore, 'active', gamingActive);
+    setText(extraTitle, gamingActive ? 'Gaming' : 'Nota rápida');
+    setText(extraSub, gamingActive ? 'Modo Bestia activo' : getNoteStatusText() || 'Lista para escribir');
   };
+
+  function scheduleRender() {
+    if (!canRender()) {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      return;
+    }
+    if (frame !== null) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      if (canRender()) render();
+    });
+  }
 
   function musicPausedPrefix(status) {
     return status === 'paused' ? 'En pausa · ' : '';
@@ -198,23 +214,26 @@ export function initCoucouHome() {
     }
   });
 
-  onMediaChange(render);
-  onAiChange(render);
-  onPomodoroRender(() => render());
-  onClockTick(render);
-  onPanelChange(render);
-  onTabChange(render);
-  onClipsChange?.(render);
-  onTrayChange?.(render);
-  onNoteChange?.(render);
+  onMediaChange(scheduleRender);
+  onAiChange(scheduleRender);
+  onChatBusyChange(scheduleRender);
+  onPomodoroRender(scheduleRender);
+  onClockTick(scheduleRender);
+  onShapeChange(scheduleRender);
+  onTabChange(scheduleRender);
+  onClipsChange?.(scheduleRender);
+  onTrayChange?.(scheduleRender);
+  onNoteChange?.(scheduleRender);
+  document.addEventListener('visibilitychange', scheduleRender);
+  window.notch.onFullscreenChange?.(value => { fullscreen = value; scheduleRender(); });
+  window.notch.onPausedChange?.(value => { paused = value; scheduleRender(); });
 
   if (typeof MutationObserver === 'function') {
-    const mo = new MutationObserver(render);
+    const mo = new MutationObserver(scheduleRender);
     if (agendaRatio) mo.observe(agendaRatio, { childList: true, characterData: true, subtree: true });
     if (noticesCount) mo.observe(noticesCount, { childList: true, characterData: true, attributes: true });
-    const homeEl = $('home');
     if (homeEl) mo.observe(homeEl, { attributes: true, attributeFilter: ['data-editing'] });
   }
 
-  render();
+  scheduleRender();
 }

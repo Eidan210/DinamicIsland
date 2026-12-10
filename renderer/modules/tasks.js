@@ -133,12 +133,10 @@ export function renderTasks() {
     if (task.completed) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 24 24');
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', 'M5 13l4 4L19 7');
-      path.setAttribute('stroke', '#fff');
-      path.setAttribute('stroke-width', '2.5');
-      path.setAttribute('fill', 'none');
-      svg.appendChild(path);
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#i-check-mark');
+      svg.appendChild(use);
       checkBtn.appendChild(svg);
     }
     checkBtn.addEventListener('click', async () => {
@@ -171,12 +169,10 @@ export function renderTasks() {
     delBtn.title = 'Eliminar tarea';
     const delSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     delSvg.setAttribute('viewBox', '0 0 24 24');
-    const delPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    delPath.setAttribute('d', 'M18 6L6 18M6 6l12 12');
-    delPath.setAttribute('stroke', 'currentColor');
-    delPath.setAttribute('stroke-width', '2');
-    delPath.setAttribute('stroke-linecap', 'round');
-    delSvg.appendChild(delPath);
+    delSvg.setAttribute('aria-hidden', 'true');
+    const delUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    delUse.setAttribute('href', '#i-close');
+    delSvg.appendChild(delUse);
     delBtn.appendChild(delSvg);
 
     delBtn.addEventListener('click', async (e) => {

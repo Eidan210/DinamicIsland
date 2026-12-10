@@ -33,10 +33,11 @@
 //  (si duerme, es que no estás mirando).
 // =============================================================================
 
-import { $, animate, isMotionReduced, getMotionScale, SPRING_POP } from './utils.js';
+import { $, animate, createMotionGroup, cssEasing, isMotionReduced, getMotionScale, SPRING_POP } from './utils.js';
 import { state } from './state.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
 import { initGamingScene } from './gaming-scene.js';
+import { ensureKittenPoses, initKitten } from './kitten.js';
 
 const DONE_MS = 1600; // feliz al terminar Claude
 const ERROR_MS = 1800; // enfadado (ojos rojos) con un error
@@ -99,6 +100,8 @@ const GAMING_SCENES = [
   { id: 'victory', label: 'GG · VICTORIA', title: 'Celebrando la victoria' },
 ];
 let gamingSceneOffset = 0;
+let gamingEffects;
+let gamingParts;
 const SECTION_LABELS = {
   home: ['Cuidando su planta', 'Un café en casa'],
   music: ['Escuchando con auriculares', 'Eligiendo un vinilo'],
@@ -136,6 +139,9 @@ const homeButton = $('home-clawd-btn');
 const homeStage = $('home-clawd-stage');
 const callStage = $('call-clawd-stage');
 const gamingStage = $('gaming-clawd-stage');
+const gamingLabel = $('gaming-scene-label');
+const gamingScan = $('gaming-stage-scan');
+const sprite = clawdEl.querySelector('.clawd-svg');
 const allEl = clawdEl.querySelector('.clawd-all');
 const armRight = clawdEl.querySelector('.clawd-arm-r');
 const blinkable = clawdEl.querySelectorAll('.eyes-open, .eyes-tired');
@@ -146,6 +152,7 @@ let moodUntil = 0;
 let moodTimer = null;
 let blushTimer = null;
 let greetTimers = [];
+let startupGreeting = false;
 let errorUntil = 0;
 let chargeUntil = 0;
 let wasCharging = null;
@@ -187,6 +194,7 @@ export function isClawdOn() {
 
 function isVisible() {
   return isClawdOn() && !document.hidden && !fullscreenHidden && !appPaused &&
+    !(state.shape === 'mini' && document.documentElement.dataset.closedContent === 'clock') &&
     (state.isExpanded || ['mini', 'pill', 'activity', 'call', 'decision'].includes(state.shape));
 }
 
@@ -206,6 +214,16 @@ function syncMount() {
   if (clawdEl.parentElement === target) return;
   cancelGestures();
   target.appendChild(clawdEl);
+  const island = $('island');
+  const inHeader = String(target === panelStage);
+  if (island && island.dataset.panelMascot !== inHeader) island.dataset.panelMascot = inHeader;
+  if (target !== faceHome) {
+    animateClawd(clawdEl, [
+      { opacity: .62, translate: '0 4px', scale: '.97 .91' },
+      { opacity: 1, translate: '0 -1px', scale: '1 1.025', offset: .58 },
+      { opacity: 1, translate: '0 0', scale: 1 },
+    ], { duration: 320, easing: cssEasing('--spring-smooth') });
+  }
 }
 
 export function syncClawdMount() {
@@ -231,7 +249,9 @@ function clearGreetTimers() {
 
 function cancelGestures() {
   for (const effect of [...gestures]) effect.cancel();
+  gamingEffects?.cancel();
   clearGreetTimers();
+  startupGreeting = false;
   clearTimeout(blushTimer);
   blushTimer = null;
   clawdEl.classList.remove('is-loving', 'is-blushing');
@@ -245,14 +265,16 @@ function computeMode() {
   const { ai, media, pomodoro, battery } = state;
   if (['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed) return 'calling';
   if (state.isExpanded) {
-    if (ai.pending.length || ai.sessions.some(session => session.status === 'waiting')) return 'waiting';
+    if (ai.pending.length) return 'waiting';
+    if (section === 'gaming') return 'gaming';
+    if (ai.sessions.some(session => session.status === 'waiting')) return 'waiting';
     if (section === 'ai' && (state.chat.busy || ai.sessions.some(session => session.status === 'working'))) return 'working';
     if (section === 'focus' && pomodoro.phase === 'break' && ['running', 'paused'].includes(pomodoro.status)) return 'resting';
     if (section === 'focus' && pomodoro.status === 'running') return 'focused';
     if (section === 'music' && media.status === 'playing' && media.title) return 'dancing';
-    if (section === 'gaming') return 'gaming';
     return 'browsing';
   }
+  if (state.shape === 'pill' && $('island')?.dataset?.greeting === 'true') return 'idle';
   if (ai.sessions.some((session) => session.status === 'working') || state.chat.busy) return 'working';
   if (ai.pending.length || ai.sessions.some((session) => session.status === 'waiting')) return 'waiting';
   if (pomodoro.phase === 'break' && ['running', 'paused'].includes(pomodoro.status)) return 'resting';
@@ -359,12 +381,47 @@ function updatePanelLabel() {
   }
 }
 
+function refreshGamingScene(now) {
+  if (clawdEl.dataset.mode !== 'gaming') {
+    setData('gamingScene', '');
+    return;
+  }
+  gamingParts ??= initGamingScene(clawdEl);
+  const scene = GAMING_SCENES[(Math.floor(Math.max(0, now - modeSince) / 11000) + gamingSceneOffset) % GAMING_SCENES.length];
+  if (clawdEl.dataset.gamingScene === scene.id) return;
+  setData('gamingScene', scene.id);
+  if (gamingLabel) gamingLabel.textContent = scene.label;
+  updatePanelLabel();
+
+  const motionScale = getMotionScale();
+  if (!motionScale || !isVisible() || clawdEl.parentElement !== gamingStage || !gamingParts) return;
+  gamingEffects ??= createMotionGroup();
+  gamingEffects.cancel();
+  const play = (element, frames, duration) => {
+    if (element) gamingEffects.play(element, frames, { duration: duration * motionScale, easing: 'ease-out' });
+  };
+  play(gamingScan, [
+    { opacity: 0, translate: '0 -39px', scale: '.58 1' },
+    { opacity: .95, translate: '0 -4px', scale: '1 1', offset: .42 },
+    { opacity: 0, translate: '0 36px', scale: '1 1' },
+  ], 570);
+  play(gamingLabel, [{ opacity: .35, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], 300);
+  if (scene.id === 'controller') play(gamingParts.controller, [
+    { rotate: '-12deg', translate: '0 -1.2px' }, { rotate: '7deg', offset: .55 }, { rotate: '0deg', translate: '0 0' },
+  ], 490);
+  if (scene.id === 'arcade') play(gamingParts.ship, [
+    { translate: '-2.7px 1.3px', opacity: .35 }, { translate: '3px -1px', opacity: 1, offset: .54 }, { translate: '0 0' },
+  ], 660);
+  if (scene.id === 'victory') {
+    play(gamingParts.trophy, [{ opacity: .4, scale: .45, rotate: '-18deg' },
+      { opacity: 1, scale: 1.22, rotate: '9deg', offset: .53 }, { opacity: 1, scale: 1, rotate: '0deg' }], 630);
+    play(gamingParts.confetti, [{ opacity: 0, scale: .35 }, { opacity: 1, scale: 1.17, offset: .45 }, { opacity: .6, scale: 1 }], 840);
+  }
+}
+
 function refreshScene(now = Date.now()) {
   const mode = clawdEl.dataset.mode;
-  const gaming = mode === 'gaming' ? GAMING_SCENES[(Math.floor((now - modeSince) / 11000) + gamingSceneOffset) % GAMING_SCENES.length] : null;
-  setData('gamingScene', gaming?.id || '');
-  const gamingLabel = $('gaming-scene-label');
-  if (gamingLabel && gamingLabel.textContent !== (gaming?.label || 'PLAYER 01')) gamingLabel.textContent = gaming?.label || 'PLAYER 01';
+  refreshGamingScene(now);
   const nextAct = mode === 'browsing' ? String((Math.floor((now - modeSince) / 10000) + sectionOffset) % 2) : '';
   const changedAct = clawdEl.dataset.sectionAct !== nextAct;
   const changedSection = clawdEl.dataset.section !== section;
@@ -373,8 +430,8 @@ function refreshScene(now = Date.now()) {
     setData('sectionBeat', '0');
     if (changedAct && !changedSection && clawdEl.dataset.sectionAct) {
       animateClawd(clawdEl.querySelector('.clawd-section-props'), [
-        { opacity: .2, translate: '1px 1px' }, { opacity: 1, translate: '0 0' },
-      ], { duration: 280, easing: 'ease-out' });
+        { opacity: .42, translate: '2px 2px' }, { opacity: 1, translate: '0 0' },
+      ], { duration: 290, easing: cssEasing('--spring-smooth') });
     }
   }
   setData('section', state.isExpanded ? section : '');
@@ -400,6 +457,7 @@ function refreshScene(now = Date.now()) {
   setData('dj', music === 'dj' ? DJ_SCENES[djSceneIndex].id : '');
   syncRestProgress(now);
   setData('restScene', mode === 'resting' ? restSceneAt(restElapsed).id : '');
+  if (mode === 'resting' && clawdEl.dataset.mascot === 'kitten' && ['lounge', 'breathe'].includes(clawdEl.dataset.restScene)) ensureKittenPoses('acostado');
   if (mode === 'resting' && !(now < moodUntil && mood)) setData('eyes', ['lounge', 'breathe'].includes(clawdEl.dataset.restScene) ? 'closed' : 'happy');
   syncFocusProgress(now);
   setData('focusScene', mode === 'focused' ? focusSceneAt(focusElapsed).id : '');
@@ -422,7 +480,6 @@ function syncMascotFrame() {
   const performing = clawdEl.dataset.mode === 'dancing' && clawdEl.dataset.musicScene;
   const workspace = ['focused', 'working'].includes(clawdEl.dataset.mode);
   const viewBox = clawdEl.dataset.mode === 'gaming' ? '-2 -11 41 24' : kitten ? performing ? '-4 -11 26 27' : workspace ? '-2 -11 41 23' : '-2 -10 22 20' : '0 0 18 10';
-  const sprite = clawdEl.querySelector('.clawd-svg');
   if (sprite?.getAttribute?.('viewBox') !== viewBox) sprite?.setAttribute?.('viewBox', viewBox);
 }
 
@@ -498,11 +555,14 @@ function detectEvents() {
 export function updateClawd() {
   const on = isClawdOn();
   const mascot = state.settings.mascot === 'kitten' ? 'kitten' : 'clawd';
+  if (mascot === 'kitten' && clawdEl.dataset.mascot !== mascot) initKitten();
   if (clawdEl.dataset.mascot && clawdEl.dataset.mascot !== mascot) cancelGestures();
   setData('mascot', mascot);
-  root.dataset.mascot = mascot;
-  root.dataset.face = on ? 'clawd' : 'eyes';
+  if (root.dataset.mascot !== mascot) root.dataset.mascot = mascot;
+  const face = on ? 'clawd' : 'eyes';
+  if (root.dataset.face !== face) root.dataset.face = face;
   syncMount();
+  if (startupGreeting && $('island')?.dataset.greeting !== 'true') cancelGestures();
   if (!on) {
     focusTickAt = 0;
     restTickAt = 0;
@@ -515,13 +575,15 @@ export function updateClawd() {
   detectEvents();
   const now = Date.now();
   const mode = computeMode();
+  if (mascot === 'kitten' && mode === 'sleeping') ensureKittenPoses('durmiendo');
+  if (mascot === 'kitten' && mode === 'tired') ensureKittenPoses('acostado');
   if (mode !== 'dancing') {
     previewDanceUntil = 0;
     previewDance = '';
   }
   if (mode !== clawdEl.dataset.mode) modeSince = now;
-  clawdEl.dataset.mode = mode;
-  clawdEl.dataset.eyes = now < moodUntil && mood ? mood : EYES[mode];
+  setData('mode', mode);
+  setData('eyes', now < moodUntil && mood ? mood : EYES[mode]);
   const key = `${state.media.title}\n${state.media.artist}`;
   if (key !== songKey || (mode === 'dancing' && motion !== 'dancing')) {
     songKey = key;
@@ -529,7 +591,7 @@ export function updateClawd() {
     danceOffset = 0;
   }
   refreshScene(now);
-  clawdEl.dataset.costume = costumeFor();
+  setData('costume', costumeFor());
   clawdEl.classList.toggle('is-error', now < errorUntil);
   const celebrating = now < state.celebrateUntil;
   clawdEl.classList.toggle('is-celebrating', celebrating);
@@ -552,7 +614,7 @@ export function updateClawd() {
 function updateMotion(mode) {
   const visible = isVisible() && !isMotionReduced();
   const next = visible && !(mode === 'resting' && state.pomodoro.status === 'paused') && MOTION_SHAPES[mode]?.includes(state.shape) ? mode : '';
-  clawdEl.dataset.motionActive = String(visible);
+  setData('motionActive', visible);
   if (next !== motion) {
     motion = next;
     motionSince = Date.now();
@@ -568,6 +630,13 @@ function updateMotion(mode) {
 
 /** Un paso: el CSS mira estos números para colocar patitas, bracitos y "z". */
 function setFrame(beat) {
+  if (motion === 'gaming') {
+    if (beat % 4 === 0) refreshGamingScene(Date.now());
+    setData('f2', Math.floor(beat / 2) % 2);
+    setData('f4', Math.floor(beat / 2) % 2);
+    setData('f8', beat % 8);
+    return;
+  }
   if (clawdEl.dataset.mode === 'browsing') {
     if (beat % 2) return;
     refreshScene();
@@ -643,12 +712,13 @@ function jump(times = 1) {
     allEl,
     [
       { transform: 'translateY(0) scale(1, 1)' },
-      { transform: 'translateY(0) scale(1.15, 0.85)', offset: 0.15 },
-      { transform: 'translateY(-4px) scale(0.92, 1.1)', offset: 0.45 },
-      { transform: 'translateY(0) scale(1.1, 0.9)', offset: 0.8 },
+      { transform: 'translateY(.4px) scale(1.10, .89)', offset: .16, easing: 'cubic-bezier(.18,.72,.3,1)' },
+      { transform: 'translateY(-4.5px) scale(.94, 1.08)', offset: .43, easing: 'cubic-bezier(.48,.04,.82,.4)' },
+      { transform: 'translateY(0) scale(1.08, .93)', offset: .72 },
+      { transform: 'translateY(-.45px) scale(.99, 1.02)', offset: .87 },
       { transform: 'translateY(0) scale(1, 1)' },
     ],
-    { duration: 560, iterations: times, easing: 'ease-out', delay: 120 }
+    { duration: 520, iterations: times, easing: 'ease-in-out', delay: 72 }
   );
 }
 
@@ -676,14 +746,20 @@ function wobble() {
 }
 
 /** Saluda con el brazo. */
-function wave(times = 3) {
+function wave(times = 3, { greeting = false } = {}) {
   const generation = ++waveGeneration;
   const kitten = state.settings.mascot === 'kitten';
   if (kitten) clawdEl.classList.add('is-waving');
   else clawdEl.classList.remove('is-waving');
-  const arm = kitten ? clawdEl.querySelector('.kitten-greeting-paw') : armRight;
-  const effect = animateClawd(arm, [{ transform: 'translateY(0) rotate(0deg)' }, { transform: `translateY(${kitten ? -1 : -3}px) rotate(-18deg)` }, { transform: `translateY(${kitten ? -1 : -2}px) rotate(12deg)` }, { transform: 'translateY(0) rotate(0deg)' }], {
-    duration: 420,
+  const arm = kitten ? clawdEl.querySelector('.kitten-pose-wave .kitten-greeting-paw') : armRight;
+  const lift = kitten ? (greeting ? -1.6 : -1) : -3;
+  const effect = animateClawd(arm, [
+    { transform: 'translateY(0) rotate(0deg)' },
+    { transform: `translateY(${lift}px) rotate(-25deg)`, offset: .32 },
+    { transform: `translateY(${lift * .72}px) rotate(16deg)`, offset: .65 },
+    { transform: 'translateY(0) rotate(0deg)' },
+  ], {
+    duration: greeting ? 520 : 420,
     iterations: times,
     easing: 'ease-in-out',
   });
@@ -697,6 +773,7 @@ function wave(times = 3) {
 /** Un paseíto: va a un lado y al otro moviendo las patitas. */
 function walk() {
   if (!isVisible() || isMotionReduced()) return;
+  if (clawdEl.dataset.mascot === 'kitten') ensureKittenPoses('caminando_1', 'caminando_2', 'caminando_3', 'caminando_4');
   clawdEl.classList.add('is-walking');
   extras.set('walking', Date.now() + WALK_MS);
   updateMotion(clawdEl.dataset.mode);
@@ -825,8 +902,8 @@ function approvalBounce() {
 }
 
 /** Emoción cariñosa estilo Coucou: rubor, squash y corazones flotantes. */
-function loveEmote() {
-  squash();
+function loveEmote({ bounce = true } = {}) {
+  if (bounce) squash();
   const hearts = clawdEl.querySelector?.('.clawd-hearts');
   const effect = hearts && animateClawd(
     hearts,
@@ -864,36 +941,37 @@ function proudEmote() {
 }
 
 /** Saludo completo de entrada estilo Coucou (funciona en Clawd y Gatito). */
-export function greetClawd({ duration = 3100 } = {}) {
+export function greetClawd({ duration = 3100, startup = false } = {}) {
   if (!isClawdOn() || !isVisible() || isMotionReduced()) return;
   cancelGestures();
+  startupGreeting = startup;
   setMood('happy', duration);
   updateClawd();
   const scale = getMotionScale();
   animateClawd(
     allEl,
     [
-      { transform: 'translateY(-12px) scale(0.62, 0.72)', opacity: 0.25 },
-      { transform: 'translateY(2px) scale(1.22, 0.76)', opacity: 1, offset: 0.36 },
-      { transform: 'translateY(-4.5px) scale(0.92, 1.12)', opacity: 1, offset: 0.68 },
-      { transform: 'translateY(0.6px) scale(1.06, 0.94)', opacity: 1, offset: 0.86 },
+      { transform: 'translateY(7px) scale(.58, .52)', opacity: .28, easing: 'ease-out' },
+      { transform: 'translateY(-5px) scale(.96, 1.10)', opacity: 1, offset: .43 },
+      { transform: 'translateY(1.2px) scale(1.10, .89)', opacity: 1, offset: .70 },
+      { transform: 'translateY(-.65px) scale(.98, 1.04)', opacity: 1, offset: .87 },
       { transform: 'translateY(0) scale(1, 1)', opacity: 1 },
     ],
-    { duration: 680, easing: COUCOU_SPRING }
+    { duration: 720, easing: 'ease-in-out' }
   );
   blushFor(Math.min(duration, 2800));
   sparkle();
   greetTimers.push(
     setTimeout(() => {
       if (!isVisible() || isMotionReduced()) return;
-      wave(4);
-      loveEmote();
-    }, Math.round(220 * scale)),
+      wave(3, { greeting: true });
+      loveEmote({ bounce: false });
+    }, Math.round((startup ? 530 : 340) * scale)),
     setTimeout(() => {
       if (!isVisible() || isMotionReduced()) return;
       blinkClawd(2);
       proudEmote();
-    }, Math.round(1850 * scale))
+    }, Math.round((startup ? 2380 : 1850) * scale))
   );
 }
 
@@ -904,18 +982,18 @@ export function popClawd() {
   setMood('happy', WAKE_HAPPY_MS);
   updateClawd();
   animateClawd(
-    panelStage || allEl,
+    allEl,
     [
-      { transform: 'translateY(6px) scale(.84, .78)', opacity: .2 },
-      { transform: 'translateY(-2.5px) scale(.94, 1.10)', opacity: 1, offset: .52 },
-      { transform: 'translateY(.5px) scale(1.09, .90)', opacity: 1, offset: .78 },
+      { transform: 'translateY(3.5px) scale(.86, .81)', opacity: .48 },
+      { transform: 'translateY(-2.7px) scale(.96, 1.09)', opacity: 1, offset: .47 },
+      { transform: 'translateY(.35px) scale(1.065, .94)', opacity: 1, offset: .76 },
       { transform: 'translateY(0) scale(1, 1)', opacity: 1 },
     ],
-    { duration: 580, delay: 110, easing: COUCOU_SPRING }
+    { duration: 465, easing: 'ease-out' }
   );
   blushFor(WAKE_HAPPY_MS);
-  wave(3);
-  loveEmote();
+  wave(2);
+  loveEmote({ bounce: false });
 }
 
 function stretch() {
@@ -1017,8 +1095,7 @@ export function reactClawd(kind) {
 export function cycleGamingScene() {
   if (clawdEl.dataset.mode !== 'gaming') return;
   gamingSceneOffset = (gamingSceneOffset + 1) % GAMING_SCENES.length;
-  refreshScene();
-  animateClawd(clawdEl.querySelector('.gaming-screen-glass'), [{ opacity: .25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  refreshGamingScene(Date.now());
 }
 
 function interact() {
@@ -1137,11 +1214,10 @@ export function setClawdSleeping(sleeping) {
 }
 
 /**
- * @param {{ keepAwakeFor: (ms: number) => void }} options
+ * @param {{ keepAwakeFor?: (ms: number) => void, onChatBusyChange?: (listener: Function) => void }} options
  *   keepAwakeFor: que la isla se quede como píldora un rato (para la despedida)
  */
 export function initClawd(options = {}) {
-  initGamingScene(clawdEl);
   if (typeof options.keepAwakeFor === 'function') keepAwakeFor = options.keepAwakeFor;
 
   // El botón admite ratón, Enter y Espacio; el sprite cerrado deja abrir la isla.
@@ -1166,8 +1242,7 @@ export function initClawd(options = {}) {
   document.addEventListener('visibilitychange', updateClawd);
   window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; updateClawd(); });
   window.notch.onPausedChange?.(paused => { appPaused = paused; updateClawd(); });
-  window.notch.chat?.onUpdate?.(() => updateClawd());
-  window.notch.chat?.onClear?.(() => updateClawd());
+  options.onChatBusyChange?.(updateClawd);
   new MutationObserver(updateClawd).observe(root, { attributes: true, attributeFilter: ['data-reduce-motion'] });
   scheduleBye();
   updateClawd();

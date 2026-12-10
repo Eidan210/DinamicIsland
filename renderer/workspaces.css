@@ -2,19 +2,27 @@
 [hidden] { display: none !important; }
 
 .panel {
+  --control-edge: color-mix(in srgb, var(--text-dim) 15%, transparent);
+}
+
+/* Cada vista conserva su color. Al navegar solo cambia el tono de la cabecera. */
+.panel :is(.topbar, .view) {
   --page-tone: var(--info);
   --page-line: color-mix(in srgb, var(--page-tone) 17%, var(--stroke));
   --page-surface: color-mix(in srgb, var(--page-tone) 3%, var(--surface-1));
   --page-tint: color-mix(in srgb, var(--page-tone) 9%, transparent);
-  --control-edge: color-mix(in srgb, var(--text-dim) 15%, transparent);
 }
-.panel[data-tab="music"] { --page-tone: var(--music-color); }
-.panel[data-tab="ai"] { --page-tone: var(--ai-color); }
-.panel:is([data-tab="home"], [data-tab="focus"]) { --page-tone: var(--accent); }
-.panel[data-tab="agenda"] { --page-tone: var(--info); }
-.panel[data-tab="clipboard"] { --page-tone: var(--links-color); }
-.panel[data-tab="note"] { --page-tone: var(--warning); }
-.panel[data-tab="gaming"] { --page-tone: var(--ai-color); }
+
+.panel[data-tab="music"] .topbar,
+.view[data-view="music"] { --page-tone: var(--music-color); }
+.panel:is([data-tab="ai"], [data-tab="gaming"]) .topbar,
+.view:is([data-view="ai"], [data-view="gaming"]) { --page-tone: var(--ai-color); }
+.panel:is([data-tab="home"], [data-tab="focus"]) .topbar,
+.view:is([data-view="home"], [data-view="focus"]) { --page-tone: var(--accent); }
+.panel[data-tab="clipboard"] .topbar,
+.view[data-view="clipboard"] { --page-tone: var(--links-color); }
+.panel[data-tab="note"] .topbar,
+.view[data-view="note"] { --page-tone: var(--warning); }
 
 .panel :is(.topbar, .topbar-copy, .topbar-end) { min-width: 0; }
 .panel .topbar {
@@ -211,14 +219,14 @@
 }
 .panel .gaming-hero h2 { width: 176px; margin-block: 17px 9px; font-size: 26px; letter-spacing: -.04em; }
 .panel .gaming-overline { font-size: 10px; letter-spacing: 0; }
-.panel .gaming-status { font-size: 9px; line-height: 12px; }
+.panel .gaming-status { font-size: 10px; line-height: 12px; }
 .panel .gaming-preset { width: 145px; font-size: 11px; line-height: 1.45; }
-.panel .gaming-preset > span:last-child { font-size: 9.5px; }
+.panel .gaming-preset > span:last-child { font-size: 10px; }
 .panel .gaming-metric, .panel .gaming-insight {
   border-color: var(--page-line);
   background: var(--page-surface);
 }
-.panel .gaming-live-label { font-size: 9px; letter-spacing: 0; }
+.panel .gaming-live-label { font-size: 10px; letter-spacing: 0; }
 
 /* Quick tools retain the shared voice and provider light. */
 .island[data-shape="voice"] .voice-status-text { font-weight: 670; letter-spacing: -.02em; }

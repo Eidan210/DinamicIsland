@@ -51,6 +51,12 @@
   overflow: hidden;
 }
 
+#voice-banner[data-state="recording"] .voice-banner-left {
+  flex: 1 1 161px;
+  min-width: 161px;
+  overflow: visible;
+}
+
 #voice-banner[data-state="error"] .voice-banner-left {
   flex: 1 1 auto;
 }
@@ -67,20 +73,27 @@
 }
 
 /* ---------- 2. Quick Surfaces Matte Coucou Shell Polish ---------- */
+#island { --quick-card-width: 644px; }
+#island[data-ai-mode="translate"] { --quick-card-width: 660px; }
+#island[data-ai-mode="ocr"] { --quick-card-width: 560px; }
+
 #island[data-shape="ai-input"] {
-  width: 644px;
-  border-radius: 0 0 22px 22px;
+  width: var(--quick-card-width);
+  --island-radius: 22px;
   background-color: var(--coucou-shell);
   background-image: radial-gradient(280px 140px at 50% 114%, rgba(99, 102, 241, 0.14), transparent 72%);
   box-shadow: 0 14px 28px var(--panel-shadow);
 }
 
-:root[data-island-style="floating"] #island[data-shape="ai-input"] {
-  border-radius: 22px;
-}
-
 #island[data-shape="ai-input"][data-ai-expanded="true"] {
   height: 416px;
+}
+
+#ai-input-view {
+  /* El contorno se anima. El formulario se dispone una vez en el ancho de su modo. */
+  left: calc(50% - var(--quick-card-width) / 2);
+  right: auto;
+  width: var(--quick-card-width);
 }
 
 #island[data-shape="ai-input"] .ai-input-view {
@@ -88,32 +101,46 @@
   gap: 12px;
 }
 
-#island[data-shape="ai-input"] :is(.ai-btn, .quick-prompts button, .ai-ocr-btn, .ai-mode-toggle, .ai-input-attach-btn) {
+#island[data-shape="ai-input"] :is(.ai-btn, .quick-prompts button, .ai-ocr-btn, .ai-mode-toggle, .ai-input-attach-btn, .quick-submit, .quick-cancel, .ai-calc-copy, .ai-translate-copy),
+#voice-banner :is(.voice-cancel, .voice-btn) {
   transition:
-    background-color calc(150ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
-    border-color calc(150ms * var(--motion-scale, 1)) var(--ease-coucou-close, ease),
-    transform calc(200ms * var(--motion-scale, 1)) var(--ease-coucou, ease-out);
+    background-color var(--d-fast) ease-out,
+    border-color var(--d-fast) ease-out,
+    opacity var(--motion-press) var(--motion-press-curve, ease-out),
+    translate var(--motion-return) var(--spring-snappy),
+    scale var(--motion-return) var(--spring-snappy);
+}
+
+#island[data-shape="ai-input"] :is(.ai-btn, .quick-prompts button, .ai-ocr-btn, .ai-mode-toggle, .ai-input-attach-btn, .quick-submit, .quick-cancel, .ai-calc-copy, .ai-translate-copy):active:not(:disabled),
+#voice-banner :is(.voice-cancel, .voice-btn):active:not(:disabled) {
+  scale: 0.96;
+  opacity: 0.85;
+  transition-duration: var(--motion-press);
 }
 
 #island[data-shape="voice"] {
   width: 544px;
   height: 74px;
-  border-radius: 0 0 24px 24px;
+  --island-radius: 24px;
   background-color: var(--coucou-shell);
   background-image: none;
   box-shadow: 0 12px 24px var(--panel-shadow);
 }
 
 :root[data-island-style="floating"] #island[data-shape="voice"] {
-  border-radius: 37px;
+  --island-radius: 37px;
 }
 
 #island[data-shape="voice"][data-voice-state="done"],
 #island[data-shape="voice"]:has(.voice-banner[data-state="done"]) {
   width: 580px;
   height: var(--voice-card-h, 190px);
-  border-radius: 0 0 22px 22px;
+  --island-radius: 22px;
   background-image: radial-gradient(260px 130px at 50% 114%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 72%);
+}
+
+:root[data-island-style="floating"] #island[data-shape="voice"]:is([data-voice-state="done"], :has(.voice-banner[data-state="done"])) {
+  --island-radius: 22px;
 }
 
 #island[data-shape="ai-input"][data-ai-mode="translate"] {
@@ -130,10 +157,11 @@
 :root[data-theme="light"] #island[data-shape="voice"] {
   background-color: var(--glass) !important;
   color: var(--text) !important;
-  box-shadow:
-    0 14px 26px var(--panel-shadow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 0 0 1px var(--stroke) !important;
+  box-shadow: 0 14px 26px var(--panel-shadow);
+}
+
+.stage:has(> .island-bottom-spill[data-active="true"]) > #island:is([data-shape="voice"], [data-shape="ai-input"]) {
+  box-shadow: none;
 }
 
 :root[data-theme="light"] #island[data-shape="ai-input"]:has(.ai-input-view[data-mode="ocr"]) {
@@ -149,8 +177,36 @@
   color: var(--text);
 }
 
+:root[data-theme="light"] #ai-input-view,
+:root[data-theme="light"] #ai-input-view[data-provider="gemini"] {
+  --quick-accent: var(--info, #135ab3);
+}
+
+:root[data-theme="light"] #ai-input-view[data-provider="claude"] {
+  --quick-accent: var(--claude-color, #9c3914);
+}
+
+:root[data-theme="light"] #ai-input-view[data-provider="both"] {
+  --quick-accent: var(--ai-color, #5b45b8);
+}
+
+#ai-input-view[data-provider="chatgpt"] { --quick-accent: #63d9bc; }
+:root[data-theme="light"] #ai-input-view[data-provider="chatgpt"] { --quick-accent: #0c6653; }
+
+#ai-btn-copy[data-copied] {
+  border-color: color-mix(in oklab, var(--accent) 43%, var(--stroke));
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface-1));
+  color: var(--accent);
+}
+
+#ai-btn-copy[data-failed] {
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--stroke));
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-1));
+  color: var(--danger);
+}
+
 /* Unified focus rings across Quick Surfaces */
-#ai-input-view :is(button, select, input, textarea):focus-visible,
+#ai-input-view :is(button, select, input, textarea, summary, .ai-input-response):focus-visible,
 #voice-banner :is(button, input, textarea):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -178,10 +234,23 @@
   min-width: 0;
 }
 
-#ai-input-view .ai-quick-glyph {
+#ai-input-view .ai-quick-glyph,
+#ai-input-view[data-provider="both"] .ai-quick-glyph {
   width: 30px;
   height: 30px;
   border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--quick-accent, var(--info)) 14%, var(--surface-1));
+  color: var(--quick-accent, var(--info));
+}
+
+#ai-input-view[data-phase="done"] .ai-quick-glyph {
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface-1));
+  color: var(--accent);
+}
+
+#ai-input-view[data-phase="error"] .ai-quick-glyph {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-1));
+  color: var(--danger);
 }
 
 #ai-input-view .ai-input-app-chip {
@@ -219,6 +288,13 @@
   color: var(--text);
 }
 
+#ai-input-view .ai-mode-toggle[aria-pressed="true"],
+#ai-input-view .ai-mode-toggle[aria-pressed="true"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--info) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--info) 44%, var(--stroke));
+  color: var(--info);
+}
+
 #ai-input-view .ai-input-models {
   display: inline-flex;
   align-items: center;
@@ -247,6 +323,56 @@
   border-radius: 6px;
   font-size: 10.5px;
   font-weight: 600;
+}
+
+#ai-input-view[data-provider="chatgpt"] .ai-input-model-badge {
+  color: var(--quick-accent);
+  background: color-mix(in oklab, var(--quick-accent) 11%, var(--surface-1));
+}
+
+#ai-input-view .ai-input-status {
+  min-height: 34px;
+  margin-top: 0;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--text);
+}
+
+#ai-input-view .ai-status-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#ai-input-view .quick-retry {
+  flex: none;
+  min-height: 26px;
+  padding: 3px 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--stroke);
+}
+
+#ai-input-view :is(.quick-retry, .computer-choice, #ai-input-attach-btn)[hidden] { display: none; }
+
+#ai-input-view[data-phase="error"] .ai-input-status :is(.ai-spinner, .ai-cancel-btn) { display: none; }
+#ai-input-view[data-phase="error"] .ai-status-text { color: var(--danger); }
+
+#ai-input-view .ai-cancel-btn,
+:root[data-theme="light"] #ai-input-view .ai-cancel-btn {
+  background: var(--surface-2);
+  color: var(--text-dim);
+  border: 1px solid var(--stroke);
+}
+
+#ai-input-view .ai-cancel-btn:hover:not(:disabled),
+:root[data-theme="light"] #ai-input-view .ai-cancel-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--stroke));
+  color: var(--danger);
 }
 
 #ai-input-view :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn):hover:not(:disabled) {
@@ -334,9 +460,62 @@
   background: var(--surface-1);
 }
 
+#ai-input-view .ai-answer-header {
+  padding-bottom: 6px;
+  color: var(--quick-accent, var(--info));
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#ai-input-view .ai-input-response {
+  min-height: 0;
+  padding: 2px 4px 3px 2px;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+
+#ai-input-view .ai-input-response[data-formatted="true"] { white-space: normal; }
+#ai-input-view .ai-input-response :is(p, ul, ol, blockquote, .msg-code-block) { margin: 0 0 0.65em; }
+#ai-input-view .ai-input-response :is(ul, ol) { padding-inline-start: 20px; }
+#ai-input-view .ai-input-response :is(h3, h4, h5, h6) {
+  margin: 0 0 0.45em;
+  color: var(--text-strong);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#ai-input-view[data-provider="both"] .ai-input-response[data-formatted="true"] {
+  line-height: 1.45;
+}
+
+#ai-input-view[data-provider="both"] .ai-input-response :is(h3, h4, h5, h6, p, ul, ol) {
+  margin-bottom: 0.38em;
+}
+
+#ai-input-view .ai-quick-progress {
+  flex: none;
+  margin-top: 4px;
+  border-top: 1px solid var(--stroke);
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+#ai-input-view .ai-quick-progress summary {
+  padding: 6px 2px 2px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+#ai-input-view .ai-quick-progress ol {
+  max-height: 84px;
+  overflow-y: auto;
+  padding-inline-start: 23px;
+  padding-bottom: 3px;
+  line-height: 1.5;
+}
+
 /* ---------- 4. Traductor (#ai-translate-pane) ---------- */
 #island[data-shape="ai-input"][data-ai-mode="translate"] {
-  width: 660px;
   height: 296px;
 }
 
@@ -396,7 +575,6 @@
 
 /* ---------- 5. Smart OCR (#ai-ocr-pane) ---------- */
 #island[data-shape="ai-input"][data-ai-mode="ocr"] {
-  width: 560px;
   height: 268px;
 }
 
@@ -463,6 +641,38 @@
   background-color: var(--surface-3) !important;
 }
 
+#ai-ocr-pane .ai-ocr-warning,
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-warning {
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--warning) 44%, var(--stroke));
+  color: var(--warning);
+}
+
+#ai-ocr-pane .ai-ocr-lang-btn,
+#ai-ocr-pane .ai-ocr-lang-btn:hover:not(:disabled),
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-lang-btn,
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-lang-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--warning) 44%, var(--stroke));
+  color: var(--warning);
+}
+
+#ai-ocr-pane .ai-ocr-btn[data-copied],
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-btn[data-copied],
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-btn[data-copied]:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--accent) 14%, var(--surface-1)) !important;
+  border-color: color-mix(in oklab, var(--accent) 44%, var(--stroke)) !important;
+  color: var(--accent) !important;
+}
+
+#ai-ocr-pane .ai-ocr-btn[data-failed],
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-btn[data-failed],
+:root[data-theme="light"] #ai-ocr-pane .ai-ocr-btn[data-failed]:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--danger) 14%, var(--surface-1)) !important;
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--stroke)) !important;
+  color: var(--danger) !important;
+}
+
 :root[data-theme="light"] #ai-ocr-pane .ai-ocr-body,
 :root[data-theme="light"] #ai-ocr-pane #ai-ocr-text {
   background-color: #ffffff !important;
@@ -502,8 +712,17 @@
   display: none;
 }
 
-#voice-banner .voice-cancel:hover {
-  background: color-mix(in srgb, var(--danger) 16%, var(--surface-2));
+:root[data-theme="light"] #voice-banner[data-state="error"] {
+  --voice-tone: var(--danger);
+}
+
+#voice-banner .voice-mic-icon {
+  background: color-mix(in oklab, var(--voice-tone) 14%, var(--surface-1));
+}
+
+#voice-banner .voice-cancel:hover,
+#voice-banner .voice-btn.is-close:hover {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-1));
   color: var(--danger);
 }
 
@@ -549,4 +768,147 @@
   background: var(--surface-2);
   color: var(--text-strong);
   border: 1px solid var(--stroke);
+}
+
+:root[data-theme="light"] #voice-banner .voice-btn.is-close:hover {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--stroke));
+  color: var(--danger);
+}
+
+/* #computer-status Coucou matte polish */
+#computer-status,
+.computer-status {
+  --computer-accent: var(--info, #60a5fa);
+  background:
+    radial-gradient(70% 140% at 12% 50%, color-mix(in oklab, var(--computer-accent) 12%, transparent), transparent 68%),
+    var(--popover-bg);
+  border: 1px solid var(--stroke);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ink), 0.08),
+    0 12px 28px var(--panel-shadow);
+}
+
+#computer-status[data-provider="claude"] { --computer-accent: var(--claude-color, #e99560); }
+#computer-status[data-state="done"] { --computer-accent: var(--accent, #34d399); }
+#computer-status[data-state="error"],
+#computer-status[data-state="stopped"] { --computer-accent: var(--danger, #ff6b78); }
+
+#computer-status .computer-badge,
+:root[data-theme="light"] #computer-status .computer-badge {
+  background: color-mix(in oklab, var(--computer-accent) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--computer-accent) 32%, var(--stroke));
+  color: var(--computer-accent);
+}
+
+#computer-status[data-state="active"][data-action="screenshot"] .computer-badge {
+  background: color-mix(in oklab, var(--computer-accent) 14%, var(--surface-1));
+}
+
+#computer-status .computer-eyebrow {
+  font-size: 10px;
+  color: var(--computer-accent);
+}
+
+#computer-status .computer-detail {
+  font-size: 12px;
+  color: var(--text-strong);
+}
+
+#computer-status .computer-shortcut {
+  font-size: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  color: var(--text-dim);
+}
+
+#computer-status .computer-action,
+#computer-status .computer-stop {
+  font-size: 11px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--stroke);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  transition:
+    background-color var(--d-fast) ease-out,
+    border-color var(--d-fast) ease-out,
+    opacity var(--motion-press) var(--motion-press-curve, ease-out),
+    scale var(--motion-return) var(--spring-snappy);
+}
+
+#computer-status .computer-action:hover:not(:disabled),
+#computer-status .computer-stop:hover:not(:disabled),
+:root[data-theme="light"] #computer-status .computer-action:hover:not(:disabled),
+:root[data-theme="light"] #computer-status .computer-stop:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+#computer-status[data-state="active"] .computer-stop:hover:not(:disabled),
+:root[data-theme="light"] #computer-status[data-state="active"] .computer-stop:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--stroke));
+  color: var(--danger);
+}
+
+#computer-status button:active:not(:disabled) {
+  scale: 0.96;
+  opacity: 0.85;
+  transition-duration: var(--motion-press);
+}
+
+#computer-status:focus-visible,
+#computer-status button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:root[data-theme="light"] #computer-status {
+  background:
+    radial-gradient(70% 140% at 12% 50%, color-mix(in oklab, var(--computer-accent) 10%, transparent), transparent 68%),
+    var(--popover-bg);
+  border-color: var(--stroke);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 12px 28px var(--panel-shadow);
+}
+
+:root[data-theme="light"] #computer-status .computer-eyebrow {
+  color: var(--computer-accent);
+}
+
+:root[data-theme="light"] #computer-status .computer-shortcut {
+  background: var(--surface-2);
+  border-color: var(--stroke);
+  color: var(--text-dim);
+}
+
+:root[data-theme="light"] #computer-status .computer-action,
+:root[data-theme="light"] #computer-status .computer-stop {
+  background: var(--surface-2);
+  border-color: var(--stroke);
+  color: var(--text-strong);
+}
+
+:root[data-reduce-motion="true"] #computer-status,
+:root[data-reduce-motion="true"] #computer-status .computer-live-ring {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (forced-colors: active) {
+  #ai-input-view .ai-quick-compose,
+  #ai-input-view .ai-input-response-wrap,
+  #ai-input-view .ai-translate-box,
+  #ai-input-view .ai-ocr-bar,
+  #ai-input-view .ai-ocr-body,
+  #ai-input-view #ai-calc-card,
+  #voice-banner[data-state="done"] textarea.voice-transcript,
+  #voice-banner .voice-btn,
+  #computer-status,
+  #computer-status button {
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
 }

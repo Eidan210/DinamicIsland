@@ -31,13 +31,15 @@ const MESSAGES = {
   off: '',
   idle: 'Pon una canción para ver su letra',
   loading: 'Buscando letra…',
-  instrumental: 'Instrumental ♪',
+  instrumental: 'Instrumental',
   none: 'Sin letra disponible',
   error: 'No se pudo buscar la letra',
 };
 
 const lyricsEl = $('lyrics');
+const viewport = $('lyrics-viewport') || lyricsEl;
 const linesEl = $('lyrics-lines');
+const modeLabel = $('lyrics-mode');
 const messageText = $('lyrics-message-text');
 const retryButton = $('lyrics-retry');
 
@@ -47,10 +49,19 @@ let lineEls = [];
 let currentIndex = null; // null = aún no se ha resaltado ninguna
 let lineTimer = null;
 let enterTimer = null;
-let fillWords = []; // las palabras de la línea que se está iluminando: { element, from, to, fill, lift }
+let fillRaf = 0;
+let fillNestedRaf = 0;
+let fullscreenHidden = false;
+let appPaused = false;
+let fillWords = []; // las palabras de la línea que se está iluminando: { element, from, to, fill, lift, done }
 
 function isVisible() {
-  return state.isExpanded && getCurrentTab() === 'music' && state.settings?.lyricsVisible !== false;
+  return state.isExpanded
+    && getCurrentTab() === 'music'
+    && state.settings?.lyricsVisible !== false
+    && !document.hidden
+    && !fullscreenHidden
+    && !appPaused;
 }
 
 /** ¿La letra es de la canción que suena? (al cambiar de canción, un instante puede no serlo) */
@@ -74,6 +85,10 @@ export function setLyrics(next) {
 function renderLyrics(previousStatus) {
   const { status } = lyrics;
   lyricsEl.dataset.status = status;
+  if (modeLabel) {
+    modeLabel.hidden = status !== 'synced' && status !== 'plain';
+    setText(modeLabel, status === 'synced' ? 'Sincronizada' : 'Texto');
+  }
   setText(messageText, MESSAGES[status] ?? '');
   retryButton.hidden = status !== 'error';
   if (status !== previousStatus && MESSAGES[status]) {
@@ -100,7 +115,7 @@ function renderLyrics(previousStatus) {
   }
   linesEl.replaceChildren(...lineEls);
   currentIndex = null;
-  lyricsEl.scrollTop = 0;
+  viewport.scrollTop = 0;
 
   // La letra nueva entra en cascada.
   if (lineEls.length) {
@@ -202,6 +217,11 @@ function syncLyrics({ animate: withAnimation = true, resync = false } = {}) {
 function showLine(index, withAnimation) {
   currentIndex = index;
   const center = Math.max(index, 0); // antes de la primera línea, centramos la primera
+  const target = lineEls[center];
+  const scrollY = target
+    ? viewport.clientHeight / 2 - (target.offsetTop + target.offsetHeight / 2)
+    : null;
+
   lineEls.forEach((line, i) => {
     const distance = Math.abs(i - center);
     line.classList.toggle('is-current', i === index);
@@ -214,11 +234,9 @@ function showLine(index, withAnimation) {
     line.style.setProperty('--delay', `${delay}ms`);
   });
 
-  const target = lineEls[center];
-  if (target) {
-    const y = lyricsEl.clientHeight / 2 - (target.offsetTop + target.offsetHeight / 2);
+  if (scrollY !== null) {
     linesEl.classList.toggle('no-animation', !withAnimation);
-    linesEl.style.setProperty('--lyrics-y', `${Math.round(y)}px`);
+    linesEl.style.setProperty('--lyrics-y', `${Math.round(scrollY)}px`);
   }
   if (index >= 0) startLineFill(index);
 }
@@ -242,10 +260,26 @@ function startLineFill(index) {
   if (element.classList.contains('is-interlude')) {
     element.style.setProperty('--gap', `${(gap / rate).toFixed(3)}s`);
     element.style.setProperty('--elapsed', `${(elapsed / rate).toFixed(3)}s`);
-    // Quitar y volver a poner la clase reinicia los puntos con los tiempos nuevos.
+    // Quitar y volver a poner la clase en el siguiente cuadro reinicia los puntos sin reflow síncrono.
+    const wasFilling = element.classList.contains('is-filling');
+    if (!wasFilling) {
+      element.classList.add('is-filling');
+      return;
+    }
     element.classList.remove('is-filling');
-    void element.offsetWidth;
-    element.classList.add('is-filling');
+    if (typeof requestAnimationFrame === 'function') {
+      fillRaf = requestAnimationFrame(() => {
+        fillRaf = 0;
+        fillNestedRaf = requestAnimationFrame(() => {
+          fillNestedRaf = 0;
+          if (lyrics.status === 'synced' && isVisible() && currentIndex === index && element.isConnected !== false) {
+            element.classList.add('is-filling');
+          }
+        });
+      });
+    } else {
+      element.classList.add('is-filling');
+    }
     return;
   }
 
@@ -262,7 +296,7 @@ function startLineFill(index) {
     const share = ((word.textContent.length + 1) / letters) * fill;
     const from = now + ((start - elapsed) * 1000) / rate;
     start += share;
-    return { element: word, from, to: from + (share * 1000) / rate, fill: null, lift: null };
+    return { element: word, from, to: from + (share * 1000) / rate, fill: null, lift: null, done: false };
   });
   paintFill(now);
   // En pausa se queda como está (al seguir, syncLyrics vuelve a cuadrarla)
@@ -274,10 +308,21 @@ function startLineFill(index) {
  * 3 px, uno a uno (con medios píxeles, las letras temblarían).
  */
 function paintFill(now) {
+  if (!fillWords.length) {
+    stopOnBeat('lyrics');
+    return;
+  }
   let done = true;
   for (const word of fillWords) {
-    const progress = Math.min(1, Math.max(0, (now - word.from) / (word.to - word.from)));
+    if (word.done) continue;
+    if (word.fill !== null && now <= word.from) {
+      done = false;
+      continue;
+    }
+    const span = word.to - word.from;
+    const progress = span > 0 ? Math.min(1, Math.max(0, (now - word.from) / span)) : 1;
     if (progress < 1) done = false;
+    else word.done = true;
     const fill = Math.round(-140 + 1280 * progress) / 10;
     const lift = 2 - Math.ceil(progress * 3);
     if (fill !== word.fill) {
@@ -292,8 +337,18 @@ function paintFill(now) {
   if (done) stopOnBeat('lyrics');
 }
 
+function cancelFillRaf() {
+  if (typeof cancelAnimationFrame === 'function') {
+    if (fillRaf) cancelAnimationFrame(fillRaf);
+    if (fillNestedRaf) cancelAnimationFrame(fillNestedRaf);
+  }
+  fillRaf = 0;
+  fillNestedRaf = 0;
+}
+
 /** La línea anterior vuelve a su aspecto normal. */
 function clearFill() {
+  cancelFillRaf();
   stopOnBeat('lyrics');
   for (const { element } of fillWords) {
     element.style.removeProperty('--fill');
@@ -325,4 +380,13 @@ export function initLyrics() {
   onMediaChange(() => syncLyrics({ resync: true })); // pausa, salto, canción nueva...
   onPanelChange(onVisibilityChange);
   onTabChange(onVisibilityChange);
+  document.addEventListener?.('visibilitychange', onVisibilityChange);
+  window.notch?.onFullscreenChange?.((hidden) => {
+    fullscreenHidden = Boolean(hidden);
+    onVisibilityChange();
+  });
+  window.notch?.onPausedChange?.((paused) => {
+    appPaused = Boolean(paused);
+    onVisibilityChange();
+  });
 }

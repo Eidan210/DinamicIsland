@@ -12,7 +12,8 @@
 //  Solo viven en memoria: al cerrar Notch se olvidan.
 // =============================================================================
 
-import { $, animate, setText, getMotionScale } from './utils.js';
+import { $, animate, cssEasing, setText, getMotionScale } from './utils.js';
+import { springEasing } from './spring.js';
 import { state } from './state.js';
 import { showAlert, updateShape } from './island.js';
 import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
@@ -47,6 +48,9 @@ let notices = []; // del más antiguo al más nuevo
 let localCount = 0;
 let openOnExpand = false; // pulsaste un aviso de la isla: al abrirse el panel, enseñamos la lista
 let alertSwapGeneration = 0;
+let alertTextEffect = null;
+let bellMotion = null;
+const noticeRows = new Map();
 
 function iconFor(notice) {
   return KIND_ICONS[notice.kind] || TONE_ICONS[notice.tone] || 'i-info';
@@ -120,6 +124,7 @@ function removeByKey(key) {
 }
 
 function clearAll() {
+  if (document.activeElement === clearButton) popover.focus({ preventScroll: true });
   notices = [];
   window.notch.notices.clear();
   renderCount();
@@ -149,6 +154,8 @@ export function getAlertDuration(variant) {
 
 function renderAlert(notice) {
   alertSwapGeneration++;
+  alertTextEffect?.cancel();
+  alertTextEffect = null;
   const accessory = notice.kind === 'airpods' || notice.kind === 'headphones';
   const isWinNotif = notice.kind === 'windows-notification' || notice.variant === 'notification';
   alertEl.dataset.tone = notice.tone;
@@ -190,51 +197,31 @@ function renderAlert(notice) {
  */
 function animateAlertSwap(notice, duration, variant) {
   const generation = ++alertSwapGeneration;
-  const scale = typeof getMotionScale === 'function' ? getMotionScale() : 1;
-  const exitDuration = Math.round(120 * scale);
-  const enterDuration = Math.round(220 * scale);
-  const enterDelay = Math.round(60 * scale);
+  const scale = getMotionScale();
+  const text = alertTitle?.parentElement;
+  const visible = alertTextEffect && text ? getComputedStyle(text) : null;
+  const from = visible ? { opacity: visible.opacity, translate: visible.translate, scale: visible.scale } : { opacity: 1, translate: '0 0', scale: '1' };
+  alertTextEffect?.cancel();
 
-  animate(
-    alertTitle,
-    [
-      { opacity: 1, transform: 'translateY(0)' },
-      { opacity: 0, transform: 'translateY(-6px)' },
-    ],
-    { duration: exitDuration, easing: 'ease-in' }
-  );
-  animate(
-    alertBody,
-    [
-      { opacity: 1, transform: 'translateY(0)' },
-      { opacity: 0, transform: 'translateY(-6px)' },
-    ],
-    { duration: exitDuration, easing: 'ease-in' }
-  );
-
-  setTimeout(() => {
+  const reveal = () => {
     if (generation !== alertSwapGeneration) return;
     renderAlert(notice);
     showAlert(duration, { variant });
     updateShape();
+    alertTextEffect?.cancel();
+    const next = animate(text, [
+      { opacity: .22, translate: '14px 4px', scale: '.963 .975' },
+      { opacity: 1, translate: '0 0', scale: '1' },
+    ], { duration: 330 * scale, easing: springEasing({ response: .32, damping: .8, duration: 330 }) });
+    alertTextEffect = next;
+    if (next) next.onfinish = () => { if (alertTextEffect === next) alertTextEffect = null; };
+  };
 
-    animate(
-      alertTitle,
-      [
-        { opacity: 0, transform: 'translateY(6px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-      ],
-      { duration: enterDuration, delay: enterDelay, easing: 'ease-out' }
-    );
-    animate(
-      alertBody,
-      [
-        { opacity: 0, transform: 'translateY(6px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-      ],
-      { duration: enterDuration, delay: enterDelay, easing: 'ease-out' }
-    );
-  }, exitDuration);
+  alertTextEffect = animate(text, [from, { opacity: 0, translate: '-10px -3px', scale: '.98' }], {
+    duration: 124 * scale, easing: cssEasing('--ease-departure'), fill: 'forwards',
+  });
+  if (alertTextEffect) alertTextEffect.onfinish = reveal;
+  else reveal();
 }
 
 /** El aviso grande de la isla (Fase C: pastilla corta C1 o aviso que baja C2). */
@@ -264,20 +251,35 @@ function renderCount() {
 
 /** La lista, del más nuevo al más antiguo. */
 function renderList() {
-  const items = notices
-    .slice()
-    .reverse()
-    .map((notice, index) => createNoticeItem(notice, index));
-  listEl.replaceChildren(...items);
+  const retained = new Set(notices);
+  for (const [notice, row] of noticeRows) {
+    if (retained.has(notice)) continue;
+    row.item.remove();
+    noticeRows.delete(notice);
+  }
+  for (let i = notices.length - 1, position = 0; i >= 0; i--, position++) {
+    const notice = notices[i];
+    let row = noticeRows.get(notice);
+    if (!row) {
+      row = createNoticeItem(notice);
+      noticeRows.set(notice, row);
+      listEl.insertBefore(row.item, listEl.children[position] || null);
+    }
+    row.item.classList.toggle('is-unread', notice.unread);
+  }
+  refreshNoticeTimes();
   emptyEl.hidden = notices.length > 0;
+  clearButton.disabled = notices.length === 0;
 }
 
-function createNoticeItem(notice, index) {
+function refreshNoticeTimes() {
+  for (const [notice, row] of noticeRows) setText(row.time, timeAgo(notice.time));
+}
+
+function createNoticeItem(notice) {
   const item = document.createElement('li');
   item.className = 'notice';
-  item.classList.toggle('is-unread', notice.unread);
   item.dataset.tone = notice.tone;
-  item.style.setProperty('--i', String(Math.min(index, 6))); // para la entrada en cascada
 
   const icon = document.createElement('span');
   icon.className = 'notice-icon';
@@ -298,7 +300,6 @@ function createNoticeItem(notice, index) {
   title.textContent = notice.title;
   const time = document.createElement('span');
   time.className = 'notice-time';
-  time.textContent = timeAgo(notice.time);
   const top = document.createElement('div');
   top.className = 'notice-top';
   top.append(title, time);
@@ -314,7 +315,7 @@ function createNoticeItem(notice, index) {
   }
 
   item.append(icon, body);
-  return item;
+  return { item, time };
 }
 
 /** <svg><use href="#i-..."></use></svg> */
@@ -329,18 +330,39 @@ function createIcon(id) {
 }
 
 let minuteScheduleTimer = null;
+let fullscreenHidden = false;
+let appPaused = false;
+
+function canRunMinuteUpdates() {
+  return isOpen() && !document.hidden && !fullscreenHidden && !appPaused;
+}
+
+function stopMinuteUpdate() {
+  clearTimeout(minuteScheduleTimer);
+  minuteScheduleTimer = null;
+}
 
 /** Programa la actualización de los textos relativos al segundo exacto :00 de cada minuto. */
 export function scheduleMinuteUpdate() {
-  clearTimeout(minuteScheduleTimer);
+  stopMinuteUpdate();
+  if (!canRunMinuteUpdates()) return;
   const now = new Date();
   const msToNext = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
   minuteScheduleTimer = setTimeout(() => {
-    if (isOpen()) {
-      renderList();
-    }
+    minuteScheduleTimer = null;
+    if (!canRunMinuteUpdates()) return;
+    refreshNoticeTimes();
     scheduleMinuteUpdate();
   }, Math.max(1000, msToNext));
+}
+
+function syncMinuteUpdates() {
+  if (canRunMinuteUpdates()) {
+    refreshNoticeTimes();
+    scheduleMinuteUpdate();
+  } else {
+    stopMinuteUpdate();
+  }
 }
 
 /** "ahora", "12 min", "1 h" o la fecha (Fase C1, actualizado una vez por minuto). */
@@ -359,8 +381,9 @@ export function timeAgo(time) {
 
 /** La campana se balancea al llegar un aviso con el panel abierto. */
 function ringBell() {
-  animate(
-    bellButton,
+  bellMotion?.cancel();
+  bellMotion = animate(
+    bellButton.querySelector?.('svg'),
     [
       { rotate: '0deg' },
       { rotate: '16deg' },
@@ -369,7 +392,7 @@ function ringBell() {
       { rotate: '-4deg' },
       { rotate: '0deg' },
     ],
-    { duration: 650, easing: 'ease-in-out' }
+    { duration: 340 * getMotionScale(), easing: cssEasing('--spring-mark') }
   );
 }
 
@@ -393,10 +416,12 @@ function openList() {
   });
   renderCount();
   popover.focus({ preventScroll: true });
+  scheduleMinuteUpdate();
 }
 
 function closeList() {
   if (!isOpen()) return;
+  stopMinuteUpdate();
   releasePanelPopover(closeList);
   popover.classList.remove('is-open');
   popover.inert = true;
@@ -455,6 +480,14 @@ export function initNotices() {
 
   window.notch.notices.onAdd((notice) => addNotice(notice));
   window.notch.notices.onRemove(removeByKey);
+  document.addEventListener?.('visibilitychange', syncMinuteUpdates);
+  window.notch?.onFullscreenChange?.((hidden) => {
+    fullscreenHidden = Boolean(hidden);
+    syncMinuteUpdates();
+  });
+  window.notch?.onPausedChange?.((paused) => {
+    appPaused = Boolean(paused);
+    syncMinuteUpdates();
+  });
   renderCount();
-  scheduleMinuteUpdate();
 }

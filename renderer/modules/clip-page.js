@@ -74,10 +74,10 @@ export function showSegment(name) {
     segmentEntrance = animate(
       page.querySelector(`.clip-pane[data-pane="${name}"]`),
       [
-        { opacity: 0.45, translate: `${8 * direction}px 0` },
-        { opacity: 1, translate: '0 0' },
+        { opacity: .48, translate: `${12 * direction}px 2px`, scale: .992 },
+        { opacity: 1, translate: '0 0', scale: 1 },
       ],
-      { duration: Math.round(195 * getMotionScale()), easing: cssEasing('--ease-out') }
+      { duration: Math.round(290 * getMotionScale()), easing: cssEasing('--spring-smooth') }
     );
   }
   listeners.forEach((listener) => listener(name, previous));

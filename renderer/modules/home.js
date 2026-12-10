@@ -17,10 +17,10 @@
 //  encima, al tocarlo o al abrir su página.
 // =============================================================================
 
-import { $, animate, cssEasing, getMotionScale, isMotionReduced, setText } from './utils.js';
+import { $, animate, createMotionGroup, cssEasing, getMotionScale, isMotionReduced, setText } from './utils.js';
 import { state } from './state.js';
 import { onShapeChange } from './island.js';
-import { onPanelChange } from './panel.js';
+import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
 import { onClockTick } from './clock.js';
 import { getCurrentTab, onTabChange, showTab, syncTallState } from './tabs.js';
 import { syncClawdMount } from './clawd.js';
@@ -137,6 +137,7 @@ function syncPresentation() {
   }
   if (!visible || isMotionReduced()) {
     finishEntry();
+    widgetMoves.cancel();
   }
   homeWasVisible = visible;
 }
@@ -226,26 +227,32 @@ function measure() {
   return rects;
 }
 
+const widgetMoves = createMotionGroup();
+
 function playFlip(before, skip) {
-  if (isMotionReduced()) return;
-  const easing = cssEasing('--spring-open');
+  widgetMoves.cancel();
+  const scale = getMotionScale();
+  if (!scale) return;
+  const after = measure();
+  const easing = cssEasing('--spring-smooth');
+  const settled = { opacity: 1, translate: '0 0', scale: 1 };
   for (const [type, el] of elements) {
-    if (el.hidden || type === skip) continue;
+    const next = after.get(type);
+    if (!next || type === skip) continue;
     const old = before.get(type);
     if (!old) {
-      // Recién añadido: aparece con un rebote
-      animate(el, [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: cssEasing('--spring-bouncy') });
+      widgetMoves.play(el, [{ opacity: .22, translate: '0 7px', scale: .85 }, settled], {
+        duration: 345 * scale, easing: cssEasing('--spring-snappy'),
+      });
       continue;
     }
-    const rect = el.getBoundingClientRect();
-    const dx = old.rect.left - rect.left;
-    const dy = old.rect.top - rect.top;
-    if (old.size !== el.dataset.size) {
-      // Cambió de tamaño: un pequeño "pop" desde donde estaba
-      animate(el, [{ opacity: 0.6, transform: `translate(${dx}px, ${dy}px) scale(0.92)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing });
-    } else if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
-      animate(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 420, easing });
-    }
+    const dx = old.rect.left + old.rect.width / 2 - next.rect.left - next.rect.width / 2;
+    const dy = old.rect.top + old.rect.height / 2 - next.rect.top - next.rect.height / 2;
+    const resized = old.size !== next.size;
+    if (!resized && Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    widgetMoves.play(el, [{ translate: `${dx}px ${dy}px`, scale: resized ? .95 : 1 }, settled], {
+      duration: 318 * scale, easing,
+    });
   }
 }
 
@@ -328,11 +335,13 @@ function enterEditMode() {
   syncClawdMount();
   finishEntry();
   syncEditControls();
+  renderWidgets();
   showHint(DEFAULT_HINT, { sticky: true });
 }
 
 function exitEditMode() {
   if (!editing) return;
+  widgetMoves.cancel();
   cancelDrag();
   closePopovers();
   editing = false;
@@ -341,6 +350,7 @@ function exitEditMode() {
   syncTallState();
   syncClawdMount();
   syncEditControls();
+  renderWidgets();
   flushSave();
 }
 
@@ -564,6 +574,7 @@ function openPopover(popover, button, { toggle = true } = {}) {
   const wasOpen = popover.classList.contains('is-open');
   closePopovers();
   if (wasOpen && toggle) return;
+  if (typeof claimPanelPopover === 'function') claimPanelPopover(closePopovers);
   if (popover === catalogEl) renderCatalog();
   else renderLayouts();
   popover.classList.add('is-open', 'is-entering');
@@ -581,6 +592,7 @@ function closePopovers() {
     popover.classList.remove('is-open');
     button.setAttribute('aria-expanded', 'false');
   }
+  if (typeof releasePanelPopover === 'function') releasePanelPopover(closePopovers);
 }
 
 // -----------------------------------------------------------------------------
@@ -799,7 +811,7 @@ export function initHome() {
       event.preventDefault();
       activateWidget(widget);
     });
-    widget.init({ isVisible: () => isHomeVisible() && !el.hidden });
+    widget.init({ isVisible: () => editing && isHomeVisible() && !el.hidden });
   }
 
   grid.addEventListener('pointerdown', onPointerDown);
@@ -908,14 +920,12 @@ export function initHome() {
       cancelPress();
       exitEditMode();
     }
-    renderWidgets(); // p. ej. la barra de la música solo se anima con el panel abierto
     syncPresentation();
   });
-  onTabChange((tab, previousTab) => {
+  onTabChange((tab) => {
     if (tab !== 'home') exitEditMode();
     // Abrir la página de un widget = ver sus novedades
     for (const widget of WIDGETS) if (widget.goto === tab) markSeen(widget.type);
-    if (tab === 'home' || previousTab === 'home') renderWidgets();
     syncPresentation();
   });
   // Cada vez que cambia algo (la IA, la música, el Pomodoro, la batería...),

@@ -1,0 +1,365 @@
+:root {
+  --finish-shell: #101620;
+  --finish-deck: #1b2532;
+  --finish-well: #111923;
+  --finish-metal: #bad4e1;
+  --finish-edge: #b9cde036;
+  --finish-sheen: #deeaff0e;
+  --finish-accent: #a2e4cd;
+  --finish-accent-ink: #10382e;
+  --finish-warm: #f1b38d;
+  --finish-pet-wash: #d18c522c;
+  --finish-underlay: #08101872;
+}
+
+:root[data-theme="light"] {
+  --finish-shell: #e7eef4;
+  --finish-deck: #f9fbfd;
+  --finish-well: #edf2f7;
+  --finish-metal: #49737d;
+  --finish-edge: #3d536c35;
+  --finish-sheen: #ffffffdb;
+  --finish-accent: #16674d;
+  --finish-accent-ink: #fff;
+  --finish-warm: #ae632e;
+  --finish-pet-wash: #d9a67145;
+  --finish-underlay: #22334950;
+}
+
+/* El material y el borde interior siguen la forma de la cápsula. */
+:root:not([data-island-glass="true"]) #island:is([data-shape="mini"], [data-shape="pill"], [data-shape="activity"]):not([data-greeting="true"]) {
+  background-color: #0c121b;
+  background-image:
+    radial-gradient(ellipse at 67% 0%, #a0bfff22, transparent 72%),
+    linear-gradient(180deg, #c9d4ed14, transparent 60%, #779abd1b),
+    linear-gradient(105deg, var(--island-tint-1), transparent 57%, var(--island-tint-2));
+}
+
+:root:not([data-island-glass="true"]) #island:is([data-shape="mini"], [data-shape="pill"], [data-shape="activity"]):not([data-greeting="true"], [data-glow="attention"], [data-glow="seen"])::before {
+  opacity: 1;
+  background: linear-gradient(180deg, #e2f0fd13, transparent 43%, #03070c0d);
+  box-shadow: inset 0 0 0 1px #d7e7ff21, inset 0 1px 0 #e0eeff51;
+}
+
+:root:not([data-island-glass="true"]) #island[data-shape="bar"] {
+  background: linear-gradient(90deg, #0e1520, #6a8797 50%, #0e1520);
+}
+
+:root[data-island-style="attached"]:not([data-island-glass="true"]) .stage:is([data-shape="pill"], [data-shape="activity"]):not(:has(#island[data-greeting="true"])) {
+  --notch-shoulder-fill: #161e2b;
+}
+
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]) .island-clock {
+  color: #edf5ff;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]) .island-clock::before {
+  content: "";
+  position: absolute;
+  inset: 7px -9px;
+  z-index: -1;
+  border-radius: 8px;
+  border: 1px solid #d8e5ff22;
+  background: #b6d2ff0c;
+}
+
+:root[data-closed-content="both"] #island[data-shape="mini"] .island-clock {
+  color: #eef4ff;
+  font-weight: 700;
+}
+
+#island[data-shape="activity"] :is(.activity-ai-time, .activity-text) {
+  font-variant-numeric: tabular-nums;
+}
+
+#island[data-shape="activity"][data-activity="ai"] .activity-ai-time {
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: #d1ddee;
+  background: #d8e5ff14;
+}
+
+.stage[data-shape="expanded"] { --notch-shoulder-fill: var(--finish-shell); }
+
+#island[data-shape="expanded"],
+:root[data-theme="light"] #island[data-shape="expanded"] {
+  background-image:
+    radial-gradient(ellipse 78% 65% at 48% 0%, var(--finish-sheen), transparent 93%),
+    linear-gradient(152deg, var(--finish-deck), var(--finish-shell) 68%);
+  box-shadow:
+    inset 0 0 0 1px var(--finish-edge),
+    inset 0 1px 0 color-mix(in oklab, var(--finish-metal) 56%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--finish-metal) 12%, transparent);
+}
+
+:root[data-island-glass="true"] #island[data-shape="expanded"] {
+  background-image: radial-gradient(ellipse 78% 68% at 48% 0%, color-mix(in srgb, var(--finish-metal) 22%, transparent), transparent 92%);
+}
+
+.panel .topbar .tabbar,
+.panel[data-tab="home"] .topbar .tabbar {
+  background: color-mix(in srgb, var(--finish-well) 76%, transparent);
+  box-shadow: inset 0 0 0 1px var(--finish-edge), inset 0 1px 0 var(--finish-sheen);
+  border-radius: 12px;
+}
+
+:root[data-tabbar-transparent="true"] .panel .topbar .tabbar {
+  background: transparent;
+  box-shadow: none;
+}
+
+.panel .topbar .tabbar .tab-indicator,
+:root[data-tabbar-transparent="true"] .panel .topbar .tabbar .tab-indicator {
+  background-color: color-mix(in oklab, var(--tab-accent, var(--finish-accent)) 16%, var(--finish-deck));
+  border-color: color-mix(in oklab, var(--tab-accent, var(--finish-accent)) 34%, var(--finish-edge));
+  box-shadow: inset 0 1px 0 var(--finish-sheen);
+}
+
+.panel .topbar .topbar-tools {
+  background: linear-gradient(180deg, var(--finish-sheen), transparent), var(--finish-well);
+  border-color: var(--finish-edge);
+}
+
+.panel .topbar-tools > #action-palette-open,
+:root[data-theme="light"] .panel .topbar-tools > #action-palette-open {
+  color: var(--finish-accent);
+  background: color-mix(in oklab, var(--finish-accent) 12%, var(--finish-deck));
+}
+
+.panel .topbar-tools > #action-palette-open:hover {
+  background: color-mix(in oklab, var(--finish-accent) 22%, var(--finish-deck));
+}
+
+.panel .topbar-tools > #action-palette-open[hidden],
+.panel #chat-suggest-note[hidden] { display: none; }
+
+.panel .views {
+  border-color: var(--finish-edge);
+  background-image:
+    radial-gradient(ellipse at 42% 0%, color-mix(in oklab, var(--tab-accent, var(--finish-accent)) 7%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--finish-sheen), transparent 48%);
+}
+
+.panel[data-tab="home"]:not([data-editing="true"]) .views { background-image: none; }
+
+.panel {
+  --michi-dialog-width: var(--panel-width);
+  --michi-dialog-height: var(--panel-height);
+}
+
+.panel:has(.michi-dialog[open])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--finish-underlay);
+  pointer-events: none;
+}
+
+.michi-dialog:not([open]) { display: none; }
+
+.michi-dialog[open] {
+  position: fixed;
+  inset: calc(var(--island-gap) + 13px) 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(488px, calc(100vw - 26px), calc(var(--michi-dialog-width) - 24px));
+  max-height: min(calc(100vh - var(--island-gap) - 23px), calc(var(--michi-dialog-height) - 26px));
+  margin: 0 auto;
+  padding: 13px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--finish-edge);
+  border-radius: 19px;
+  background: linear-gradient(145deg, var(--finish-sheen), transparent 53%), var(--finish-deck);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 var(--finish-sheen), 0 12px 28px #0005;
+  font: 12px/1.5 var(--font-ui);
+  animation: michi-dialog-in calc(230ms * var(--motion-scale, 1)) var(--spring-smooth);
+}
+
+.michi-dialog::backdrop { background: transparent; }
+
+@keyframes michi-dialog-in {
+  from { opacity: 0; translate: 0 -5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+:root[data-reduce-motion="true"] .michi-dialog[open] { animation: none; }
+
+.michi-dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+}
+
+.michi-dialog-head h2 {
+  margin: 0;
+  flex: 1;
+  color: var(--text-strong);
+  font: 720 17px/1.3 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.michi-dialog-icon,
+.action-palette-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--finish-edge);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--finish-accent) 12%, var(--finish-deck));
+  color: var(--finish-accent);
+}
+
+.michi-dialog svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.michi-dialog button:not([hidden]) { cursor: pointer; }
+
+.michi-dialog button:disabled { cursor: default; }
+
+.michi-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--finish-edge);
+  border-radius: 8px;
+  background: var(--finish-deck);
+  color: var(--text-dim);
+}
+
+.michi-dialog-close:hover { color: var(--text-strong); background: var(--surface-2); }
+
+.michi-dialog :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--finish-edge);
+  border-radius: 9px;
+  background: var(--code-well-bg);
+  color: var(--text-strong);
+  font: inherit;
+}
+
+.michi-dialog :is(input, textarea)::placeholder { color: var(--text-faint); }
+
+.action-palette-search {
+  position: relative;
+  flex: none;
+}
+
+.action-palette-search input { padding-inline-end: 66px; }
+
+.action-palette-search kbd {
+  position: absolute;
+  inset: 50% 9px auto auto;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.action-palette-results {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 1px;
+  list-style: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.action-palette-results li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 41px;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.action-palette-results li:hover { background: var(--hover-overlay); }
+
+.action-palette-results li[aria-selected="true"] {
+  border-color: var(--finish-edge);
+  background: color-mix(in oklab, var(--finish-accent) 13%, var(--finish-deck));
+}
+
+.action-palette-labels { display: grid; min-width: 0; line-height: 1.25; }
+.action-palette-labels strong { color: var(--text-strong); }
+.action-palette-labels small { color: var(--text-dim); font-size: 11px; }
+.action-palette-labels > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.action-palette-keys {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  gap: 12px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.action-palette kbd {
+  display: inline-block;
+  min-width: 15px;
+  padding: 0 4px;
+  border: 1px solid var(--finish-edge);
+  border-radius: 4px;
+  background: var(--finish-deck);
+  color: var(--text);
+  text-align: center;
+  font: 600 10.5px/16px var(--font-ui);
+}
+
+.michi-dialog-intro,
+.michi-dialog-status { margin: 0; color: var(--text-dim); }
+.michi-dialog-status:empty { display: none; }
+
+.chat-note-form:not([hidden]) { display: grid; gap: 9px; }
+.chat-note-form label { display: grid; gap: 4px; color: var(--text-dim); font-weight: 600; }
+.chat-note-form textarea { resize: vertical; min-height: 98px; max-height: 180px; font-weight: 400; }
+
+.michi-dialog-primary {
+  align-self: start;
+  justify-self: start;
+  padding: 7px 12px;
+  border: 1px solid var(--finish-edge);
+  border-radius: 9px;
+  background: var(--finish-accent);
+  color: var(--finish-accent-ink);
+  font: 700 12px/1.5 var(--font-ui);
+}
+
+.michi-dialog-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--finish-accent) 80%, var(--text-strong));
+}
+
+.panel #chat-suggest-note {
+  border-color: var(--finish-edge);
+  color: var(--finish-accent);
+}
+
+@media (forced-colors: active) {
+  .michi-dialog[open],
+  .action-palette-results li[aria-selected="true"] { border-color: Highlight; }
+}

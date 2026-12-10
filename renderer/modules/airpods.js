@@ -1,4 +1,4 @@
-import { $, setRollingText, animate, getMotionScale } from './utils.js';
+import { $, setRollingText, createMotionGroup, cssEasing, getMotionScale } from './utils.js';
 import { state } from './state.js';
 import { onAudioChange } from './outputs.js';
 import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
@@ -6,6 +6,7 @@ import { onTabChange, syncTallState } from './tabs.js';
 import { updateShape } from './island.js';
 
 const pane = $('airpods-panel'), button = $('airpods-button');
+const panelMotion = createMotionGroup();
 const modeButtons = [...pane.querySelectorAll('[data-airpods-mode]')];
 let telemetry = {}, pendingMode = null, failure = '', freshnessTimer = null, refreshGeneration = 0;
 let stateGeneration = 0;
@@ -18,6 +19,8 @@ const isAirPods = device => /airpods/i.test(device?.name || '') && !/airpods\s*m
 export function setAirPodsState(next) { telemetry = next && typeof next === 'object' ? next : {};render(); }
 
 function render() {
+  const previousMode = pane.dataset.mode;
+  const previouslyConnected = pane.dataset.connected === 'true';
   const device = state.audio?.devices?.find(device => isAirPods(device) && device.isDefault)
     || state.audio?.devices?.find(isAirPods);
   const connected = Boolean(device || telemetry.connected);
@@ -58,7 +61,9 @@ function render() {
   $('airpods-freshness').textContent = telemetry.status === 'ambiguous' ? 'Hay varios AirPods cerca. Acerca tu estuche.'
     : fresh && telemetry.source ? `${telemetry.source === 'nearby' ? 'Batería cercana · aprox. de 10%' : 'Batería del dispositivo'} · ${age < 60000 ? 'ahora' : `hace ${Math.floor(age / 60000)} min`}`
     : 'Abre el estuche cerca del PC para leer la batería';
-  $('airpods-current-mode').textContent = canControl && MODE_LABELS[telemetry.mode] ? MODE_LABELS[telemetry.mode] : 'Control de ruido';
+  $('airpods-current-mode').textContent = canControl && MODE_LABELS[telemetry.mode]
+    ? MODE_LABELS[telemetry.mode]
+    : connected ? 'Modos de escucha' : 'Conecta tus AirPods';
   modeButtons.forEach(item => {
     item.disabled = !canControl || repairing || Boolean(pendingMode) || (item.dataset.airpodsMode === 'off' && !telemetry.allowOff);
     item.setAttribute('aria-pressed', String(canControl && telemetry.mode === item.dataset.airpodsMode));
@@ -80,6 +85,29 @@ function render() {
     : telemetry.status === 'scanning' ? 'Buscando batería por Bluetooth…'
     : telemetry.status === 'unavailable' ? 'La lectura Bluetooth no está disponible en este momento.'
     : 'La lectura cercana requiere abrir el estuche junto al PC.';
+  if (visible() && connected && (!previouslyConnected || (canControl && previousMode !== pane.dataset.mode))) {
+    animateModeConfirmation();
+  }
+}
+
+function animateModeConfirmation() {
+  const scale = getMotionScale();
+  if (!scale) return;
+  const spring = cssEasing('--spring-smooth');
+  panelMotion.play(pane.querySelector('.airpods-wavefront'), [
+    { opacity: 0, scale: '.33 .65' },
+    { opacity: .95, scale: '.72 .9', offset: .32 },
+    { opacity: 0, scale: '1.44 1.21' },
+  ], { duration: 740 * scale, easing: 'ease-out' });
+  panelMotion.play($('airpods-current-mode'), [
+    { opacity: .32, translate: '0 6px' },
+    { opacity: 1, translate: '0 0' },
+  ], { duration: 320 * scale, easing: spring });
+  panelMotion.play(pane.querySelector('[data-airpods-mode][aria-pressed="true"] svg'), [
+    { scale: .76, rotate: '-9deg' },
+    { scale: 1.16, rotate: '4deg', offset: .52 },
+    { scale: 1, rotate: '0deg' },
+  ], { duration: 390 * scale, easing: spring });
 }
 
 async function refresh() {
@@ -98,6 +126,7 @@ async function refresh() {
 function syncVisibility() {
   clearInterval(freshnessTimer);freshnessTimer = null;
   if (!visible()) {
+    panelMotion.cancel();
     refreshGeneration++;refreshing = false;
     if (state.airpodsOpen) window.notch.airpods.stopScan();
     return;
@@ -110,6 +139,7 @@ export function closeAirPods({ restoreFocus = false } = {}) {
   if (!state.airpodsOpen) return;
   releasePanelPopover(closeAirPods);
   state.airpodsOpen = false;refreshGeneration++;refreshing = false;
+  panelMotion.cancel();
   clearInterval(freshnessTimer);freshnessTimer = null;
   pane.classList.remove('is-open');pane.inert = true;pane.setAttribute('aria-hidden', 'true');
   button.setAttribute('aria-expanded', 'false');
@@ -124,8 +154,21 @@ export function initAirPods() {
     claimPanelPopover(closeAirPods);
     state.airpodsOpen = true;pane.classList.add('is-open');pane.inert = false;pane.setAttribute('aria-hidden', 'false');
     button.setAttribute('aria-expanded', 'true');syncTallState();updateShape();render();syncVisibility();
-    [pane.querySelector('.airpods-product'), pane.querySelector('.airpods-batteries'), pane.querySelector('.airpods-controls')].forEach((element, index) => {
-      animate(element, [{opacity:0,transform:'translateY(10px) scale(.96)'},{opacity:1,transform:'translateY(0) scale(1)'}], {duration:420*getMotionScale(),delay:index*45*getMotionScale(),easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+    const scale = getMotionScale();
+    const spring = cssEasing('--spring-smooth');
+    const frames = [
+      ['.airpods-product', { translate: '0 24px', scale: .61, rotate: '-17deg' }, 75, 690],
+      ['.airpods-batteries', { translate: '0 11px' }, 170, 415],
+      ['.airpods-control-heading', { translate: '12px 0', scale: .985 }, 90, 390],
+      ['.airpods-modes', { translate: '15px 7px', scale: .964 }, 140, 450],
+    ];
+    frames.forEach(([selector, from, delay, duration]) => {
+      panelMotion.play(pane.querySelector(selector), [
+        { opacity: 0, ...from },
+        { opacity: 1, translate: '0 0', scale: 1, rotate: '0deg' },
+      ], {
+        duration: duration * scale, delay: delay * scale, easing: spring, fill: 'backwards',
+      });
     });
     $('airpods-close').focus({ preventScroll: true });
   });

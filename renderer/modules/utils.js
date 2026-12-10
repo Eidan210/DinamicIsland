@@ -2,16 +2,56 @@
 //  renderer/modules/utils.js — Pequeñas utilidades que usan todos los módulos
 // =============================================================================
 
-// Curvas de animación (las mismas que en styles.css).
-export const SPRING = 'cubic-bezier(0.32, 0.72, 0, 1)';
-export const SPRING_POP = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+// Curvas de animación calibradas estilo Apple / Cou Cou (EDO Spring(0.4, 0.8) 510ms y Spring(0.3, 0.8) 380ms).
+export const SPRING = 'linear(0, 0.0245, 0.0862, 0.1705, 0.2666, 0.3663, 0.4638, 0.5554, 0.6387, 0.7125, 0.7763, 0.8304, 0.8753, 0.9118, 0.941, 0.9637, 0.9809, 0.9936, 1.0026, 1.0087, 1.0124, 1.0144, 1.0151, 1.0149, 1.0141, 1.0129, 1.0115, 1.0099, 1.0085, 1.007, 1.0057, 1.0046, 1.0036, 1.0027, 1)';
+export const SPRING_POP = 'linear(0, 0.0398, 0.1347, 0.2565, 0.3858, 0.5101, 0.6224, 0.7189, 0.7987, 0.8624, 0.9115, 0.9482, 0.9744, 0.9924, 1.004, 1.0108, 1.0141, 1.0152, 1.0147, 1.0133, 1.0115, 1.0095, 1.0076, 1.0059, 1.0044, 1.0032, 1)';
+
+const motionDefaults = new WeakMap();
+const activeEffects = new Set();
+
+function readMotionToken(name) {
+  const root = document.documentElement;
+  // Los valores de la hoja son constantes. Un ajuste de depuración en línea
+  // puede cambiar al vuelo y conserva la resolución de variables de CSS.
+  if (root.style?.getPropertyValue?.(name)) return getComputedStyle(root).getPropertyValue(name).trim();
+  let defaults = motionDefaults.get(root);
+  if (!defaults) motionDefaults.set(root, defaults = new Map());
+  if (!defaults.has(name)) defaults.set(name, getComputedStyle(root).getPropertyValue(name).trim());
+  return defaults.get(name);
+}
+
+function resolveCssEasing(nameOrValue, depth = 0, visited = new Set()) {
+  const raw = typeof nameOrValue === 'string' ? nameOrValue.trim() : '';
+  if (!raw) return '';
+  let value = raw;
+  if (raw.startsWith('--')) {
+    if (visited.has(raw) || depth >= 8) return '';
+    visited.add(raw);
+    value = readMotionToken(raw);
+    if (!value) return '';
+  }
+  if (value.startsWith('var(--')) {
+    if (depth >= 8 || !value.endsWith(')')) return '';
+    const inner = value.slice(4, -1);
+    const comma = inner.indexOf(',');
+    const ref = (comma === -1 ? inner : inner.slice(0, comma)).trim();
+    const fallback = comma === -1 ? '' : inner.slice(comma + 1).trim();
+    const resolved = resolveCssEasing(ref, depth + 1, visited);
+    if (resolved) return resolved;
+    if (!fallback) return '';
+    return fallback.startsWith('var(--')
+      ? resolveCssEasing(fallback, depth + 1, visited)
+      : fallback;
+  }
+  return value;
+}
 
 /**
- * Una curva de muelle de styles.css (p. ej. '--spring-open'), para usarla en
+ * Una curva de muelle de motion-tokens.css (p. ej. '--spring-island-open'), para usarla en
  * animate(). Son curvas linear() largas: así solo están escritas en un sitio.
  */
 export function cssEasing(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || SPRING;
+  return resolveCssEasing(name) || SPRING;
 }
 
 /**
@@ -20,7 +60,8 @@ export function cssEasing(name) {
  * tenga apagados los "Efectos de animación".
  */
 export function isMotionReduced() {
-  return document.documentElement.dataset.reduceMotion === 'true';
+  const dataset = document.documentElement.dataset;
+  return dataset?.reduceMotion === 'true' || dataset?.animations === 'off';
 }
 
 /**
@@ -29,9 +70,8 @@ export function isMotionReduced() {
  */
 export function getMotionScale() {
   if (typeof document === 'undefined') return 1;
-  if (isMotionReduced()) return 0;
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--motion-scale').trim();
-  const val = parseFloat(raw);
+  if (isMotionReduced() || document.hidden || document.documentElement.dataset?.animationSuspended === 'true') return 0;
+  const val = parseFloat(readMotionToken('--motion-scale'));
   return Number.isFinite(val) ? val : 1;
 }
 
@@ -75,8 +115,46 @@ export function syncSegmentTabs(buttons, name) {
  * @returns {Animation | null}
  */
 export function animate(element, keyframes, options) {
-  if (!element || isMotionReduced() || document.hidden || document.documentElement.dataset.animationSuspended === 'true') return null;
-  return element.animate(keyframes, options);
+  if (!element || !getMotionScale()) return null;
+  const effect = element.animate(keyframes, options);
+  if (effect?.addEventListener) {
+    activeEffects.add(effect);
+    const remove = () => activeEffects.delete(effect);
+    effect.addEventListener('finish', remove, { once: true });
+    effect.addEventListener('cancel', remove, { once: true });
+  }
+  return effect;
+}
+
+/** Asienta los gestos en curso al ocultar la app o apagar el movimiento. */
+export function finishMotion() {
+  for (const effect of [...activeEffects]) {
+    if (effect.playState === 'running' || effect.pending) {
+      try { effect.finish(); }
+      catch { try { effect.cancel(); } catch {} }
+    }
+  }
+  activeEffects.clear();
+}
+
+/** Un efecto por elemento. Cambiar de vista libera todas las piezas del grupo. */
+export function createMotionGroup() {
+  const effects = new Map();
+  return {
+    play(element, keyframes, options) {
+      effects.get(element)?.cancel();
+      const effect = animate(element, keyframes, options);
+      if (!effect) return;
+      effects.set(element, effect);
+      effect.onfinish = effect.oncancel = () => {
+        if (effects.get(element) === effect) effects.delete(element);
+      };
+    },
+    cancel() {
+      for (const effect of effects.values()) effect.cancel();
+      effects.clear();
+    },
+  };
 }
 
 /** Cambia el texto solo si es distinto (cada cambio obliga a redibujar). */

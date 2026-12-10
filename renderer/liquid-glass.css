@@ -29,9 +29,9 @@
   --stroke: #ffffff16;
   --workspace-stroke: #ffffff0e;
   --popover-bg: #232428;
-  --panel-radius: 30px;
-  --r-card: 20px;
-  --r-control: 12px;
+  --panel-radius: 24px;
+  --r-card: 16px;
+  --r-control: 8px;
   --glass-track: #ffffff09;
   --glass-lens: #ffffff14;
   --glass-edge: #ffffff24;
@@ -45,7 +45,7 @@ body { letter-spacing: -.015em; -webkit-font-smoothing: antialiased; }
 .clock, .island-clock, .widget-big, .ring-time { font-variant-numeric: tabular-nums; }
 button { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--info); outline-offset: 3px;
+  outline: 2px solid var(--focus-ring, var(--info)); outline-offset: 2px;
 }
 ::selection { background: #78baff40; }
 
@@ -75,7 +75,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .panel-clawd::after { left: calc(50% - 10px); }
 .topbar-end, .panel[data-tab="home"] .topbar-end { gap: 4px; }
 .topbar .bell { width: 29px; height: 29px; border-radius: 50%; color: var(--text-dim); }
-.topbar .bell svg { width: 15px; height: 15px; stroke-width: 1.7; }
+.topbar .bell svg { width: 15px; height: 15px; stroke-width: 1.75; }
 .topbar .bell:hover { background: rgba(var(--ink), .08); }
 .clock { font-size: 17px; font-weight: 550; border: 0; padding-left: 7px; margin-left: 3px; }
 .clock-seconds { font-size: 10px; }
@@ -88,7 +88,6 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
   height: 40px; margin: 0 auto; padding: 3px; gap: 2px; border-radius: 999px;
   border: 1px solid var(--glass-edge);
   background: linear-gradient(180deg, #ffffff09, #ffffff01), var(--glass-track);
-  backdrop-filter: blur(18px) saturate(1.35);
   box-shadow: 0 5px 14px var(--glass-shadow), inset 0 1px 0 #ffffff16, inset 0 -1px 0 #ffffff04;
   overflow: visible;
 }
@@ -114,7 +113,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .tab.is-active, :root[data-tabbar-transparent="true"] .tab.is-active {
   color: var(--text-strong);
 }
-.tab svg { width: 14px; height: 14px; stroke-width: 1.7; }
+.tab svg { width: 14px; height: 14px; stroke-width: 1.75; }
 .nav-symbol-fill { fill: var(--nav-symbol-fill, none); }
 .tab.is-active { --nav-symbol-fill: currentColor; }
 .tab.is-active { color: var(--text-strong); font-weight: 550; }
@@ -162,7 +161,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .live-activity[data-live-activity="ai"] { --live-color: var(--ai-color); }
 .live-activity[data-status="paused"] { --live-color: var(--text-dim); }
 .live-activity[data-status="attention"] { --live-color: var(--warning); border-color: color-mix(in srgb, var(--warning) 24%, transparent); }
-.live-activity svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.live-activity svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .live-activity-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .live-activity:hover { background: color-mix(in srgb, var(--live-color) 18%, transparent); }
 .live-activity:active { transform: scale(.96); }
@@ -188,7 +187,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
   box-shadow: inset 0 1px 0 #ffffff10;
   transition: background-color var(--d-fast) ease, transform var(--d-fast) var(--ease-out);
 }
-.panel-collapse svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.panel-collapse svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .panel-collapse:hover { color: var(--text-strong); background: var(--surface-2); }
 .panel-collapse:active { transform: scale(.94); }
 .panel[data-editing="true"] .panel-collapse { display: none; }
@@ -215,7 +214,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 }
 .home:not([data-editing="true"]) .widget:active { transform: scale(.985); }
 .widget-eyebrow {
-  display: block; flex: none; color: var(--text-faint); font-size: 9px;
+  display: block; flex: none; color: var(--text-faint); font-size: 10px;
   font-weight: 500; line-height: 12px; letter-spacing: .015em;
 }
 .widget-text { gap: 3px; }
@@ -223,7 +222,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .widget-title { font-size: 12px; font-weight: 600; line-height: 17px; letter-spacing: -.025em; }
 .widget-sub { font-size: 10px; line-height: 14px; color: var(--text-faint); }
 .widget-icon { width: 32px; height: 32px; border-radius: 11px; background: color-mix(in srgb, var(--widget-accent) 10%, transparent); }
-.widget-icon svg { width: 19px; height: 19px; stroke-width: 1.7; }
+.widget-icon svg { width: 19px; height: 19px; stroke-width: 1.75; }
 .widget:hover .widget-icon, .widget:hover .widget-art-wrap { transform: scale(1.025); }
 .widget-ring { flex: none; width: 34px; height: 34px; }
 .widget[data-size="2x1"] .widget-ring { width: 46px; height: 46px; }
@@ -246,7 +245,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .widget-links-list { flex: 0 1 auto; justify-content: flex-start; gap: 8px; }
 .widget-links[data-size="1x1"] .widget-eyebrow { display: none; }
 .widget-links[data-size="2x1"] .widget-link-circle { width: 27px; height: 27px; }
-.widget-links[data-size="2x1"] .widget-link-name { font-size: 9px; }
+.widget-links[data-size="2x1"] .widget-link-name { font-size: 10px; }
 .widget-notepad { flex-direction: column; align-items: stretch; justify-content: center; gap: 7px; }
 .widget-notepad .widget-eyebrow { color: var(--text-dim); }
 .widget-notepad .notepad-placeholder { align-self: flex-start; }
@@ -266,7 +265,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .widget-clock .clock-dial { fill: var(--surface-2); }
 .widget-clock[data-size="1x1"]:has(.clock-period:not(:empty)) { padding: 12px; gap: 8px; }
 .widget-clock[data-size="1x1"]:has(.clock-period:not(:empty)) .clock-face { width: 32px; height: 32px; }
-.widget-clock[data-size="1x1"] .clock-period { margin-left: 2px; font-size: 9px; letter-spacing: 0; }
+.widget-clock[data-size="1x1"] .clock-period { margin-left: 2px; font-size: 10px; letter-spacing: 0; }
 
 /* Shared controls keep a consistent radius and optical weight. */
 .btn, .workspace-primary, .workspace-secondary, .text-btn { border-radius: 999px; font-weight: 550; }
@@ -274,28 +273,26 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .btn-primary:hover, .workspace-primary:hover { filter: brightness(.92); }
 .btn-ghost, .workspace-secondary { background: rgba(var(--ink), .065); box-shadow: inset 0 0 0 1px var(--stroke); }
 .workspace-heading h2 { font-size: 19px; font-weight: 600; letter-spacing: -.04em; }
-.workspace-eyebrow { font-size: 9px; letter-spacing: .04em; text-transform: none; }
+.workspace-eyebrow { font-size: 10px; letter-spacing: .04em; text-transform: none; }
 .workspace-search { border-radius: 12px; background: rgba(var(--ink), .045); }
 .segmented { border-radius: 999px; padding: 3px; background: rgba(var(--ink), .045); box-shadow: inset 0 0 0 1px var(--stroke); }
 .segment { border-radius: 999px; }
 .segmented-indicator { border-radius: 999px; background: rgba(var(--ink), .11); box-shadow: inset 0 1px 0 #ffffff15, 0 1px 4px #00000012; }
-.popover { border-radius: 22px; box-shadow: 0 12px 32px #00000038, inset 0 1px 0 #ffffff0b; }
+.popover { border-radius: 20px; box-shadow: 0 12px 32px #00000038, inset 0 1px 0 #ffffff0b; }
 
 /* Music is centered on the artwork and the transport controls. */
 .player { gap: 24px; padding: 0 8px; }
 .player-art-wrap { width: 124px; height: 124px; border-radius: 21px; }
 .player-title { font-size: 25px; font-weight: 600; line-height: 1.16; letter-spacing: -.05em; }
 .player-artist { font-size: 12px; line-height: 1.5; }
-.player-source { font-size: 9px; letter-spacing: .035em; }
+.player-source { font-size: 10px; letter-spacing: .035em; }
 .player[data-playing="true"] .player-art-wrap { transform: none; }
 .ctrl-main { background: var(--text-strong); color: var(--glass); border-radius: 50%; }
 .ctrl-small { border-radius: 50%; }
-.music-backdrop { opacity: .26; }
-.music-atmosphere { opacity: .16; }
 .lyrics { border-color: var(--stroke); }
 
 /* Focus, notes, clipboard and Intelligence share the Home's surfaces. */
-.focus .pomodoro, .focus .links, .session, .note, .tasks-container, .tray, .clip-detail { border-radius: 20px; }
+.focus .pomodoro, .focus .links, .session, .note, .tasks-container, .tray, .clip-detail { border-radius: 16px; }
 .focus .pomodoro { background: var(--surface-1); box-shadow: inset 0 1px 0 #ffffff08; }
 .focus .ring-time { font-weight: 500; font-size: 28px; letter-spacing: -.05em; }
 .focus-presets button { border-radius: 999px; }
@@ -308,7 +305,7 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .clip-filter-bar button.is-active { background: rgba(var(--ink), .1); }
 .note { background: var(--surface-1); border-color: var(--workspace-stroke); }
 .note-toolbar { background: rgba(var(--ink), .02); }
-.note-toolbar button { border-radius: 9px; }
+.note-toolbar button { border-radius: 8px; }
 .note .note-text, .note .note-text:focus, .note-preview { font-size: 13px; line-height: 1.85; }
 .note .note-foot { border-color: var(--workspace-stroke); font-size: 10px; }
 .chat-welcome-title { font-size: 25px; font-weight: 580; letter-spacing: -.05em; }
@@ -323,10 +320,6 @@ button:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, textare
 .airpods-modes button { border-radius: 15px; }
 .airpods-batteries > div { border-radius: 13px; }
 
-/* Finite, softer gestures. Reduce Motion and higher contrast are first class. */
-.tab[data-tab].is-active svg { animation: glass-symbol-in calc(340ms * var(--motion-scale)) var(--ease-out); }
-.tab.is-active > span:not(.tab-badge) { animation: none; }
-@keyframes glass-symbol-in { from { opacity: .65; transform: translateY(2px) scale(.9); } to { opacity: 1; transform: none; } }
 :root[data-theme="light"], :root[data-theme="light"] .panel {
   --glass: #f4f4f6; --surface-1: #ffffff; --surface-1-hover: #f9f9fc;
   --surface-2: #e9e9ee; --surface-3: #dddde4; --text-strong: #202127;

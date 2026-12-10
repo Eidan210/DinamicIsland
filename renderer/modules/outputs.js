@@ -21,10 +21,7 @@ const button = $('media-output'); // con el icono de AirPlay, como en Apple Musi
 const popover = $('outputs');
 const listEl = $('outputs-list');
 
-const ENTER_MS = 700; // lo que dura la entrada en cascada de la lista
-
 let audio = { devices: [], pendingId: null };
-let enterTimer = null;
 const changeListeners = [];
 
 export function getCurrentOutput() {
@@ -77,19 +74,19 @@ function renderOutputs() {
   const current = audio.devices.find((device) => device.isDefault);
   button.hidden = audio.devices.length === 0;
   button.title = current ? `Salida de audio: ${current.name}` : 'Salida de audio';
-  listEl.replaceChildren(...audio.devices.map((device, index) => createOutputItem(device, index)));
+  listEl.replaceChildren(...audio.devices.map(createOutputItem));
   if (button.hidden) closeOutputs();
 }
 
-function createOutputItem(device, index) {
+function createOutputItem(device) {
+  const isDefault = device.isDefault === true;
   const item = document.createElement('button');
   item.type = 'button';
   item.className = 'output';
-  item.style.setProperty('--i', String(index)); // para la entrada en cascada
-  item.classList.toggle('is-default', device.isDefault);
+  item.classList.toggle('is-default', isDefault);
   item.classList.toggle('is-pending', device.id === audio.pendingId);
   item.disabled = Boolean(audio.pendingId);
-  item.setAttribute('aria-pressed', String(device.isDefault));
+  item.setAttribute('aria-pressed', String(isDefault));
 
   const name = document.createElement('span');
   name.className = 'output-name';
@@ -100,7 +97,7 @@ function createOutputItem(device, index) {
     // La lista se vuelve a dibujar al cambiar la salida: que el clic no llegue
     // al documento (lo tomaría por un "clic fuera" y cerraría la lista).
     event.stopPropagation();
-    if (!device.isDefault && !audio.pendingId) window.notch.audio.setOutput(device.id);
+    if (!isDefault && !audio.pendingId) window.notch.audio.setOutput(device.id);
   });
   return item;
 }
@@ -120,20 +117,17 @@ function placeOutputs() {
 function openOutputs() {
   claimPanelPopover(closeOutputs);
   placeOutputs();
-  popover.classList.add('is-open', 'is-entering');
+  popover.classList.add('is-open');
   popover.inert = false;
   popover.setAttribute('aria-hidden', 'false');
   button.setAttribute('aria-expanded', 'true');
-  clearTimeout(enterTimer);
-  enterTimer = setTimeout(() => popover.classList.remove('is-entering'), ENTER_MS);
   popover.focus({ preventScroll: true });
 }
 
 function closeOutputs() {
   if (!isOpen()) return;
   releasePanelPopover(closeOutputs);
-  clearTimeout(enterTimer);
-  popover.classList.remove('is-open', 'is-entering');
+  popover.classList.remove('is-open');
   popover.inert = true;
   popover.setAttribute('aria-hidden', 'true');
   button.setAttribute('aria-expanded', 'false');

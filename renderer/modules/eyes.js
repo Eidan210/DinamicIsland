@@ -4,14 +4,12 @@
 //  Parpadea, mira alrededor, sigue al ratón y cambia de expresión.
 //  Todo son animaciones cortas lanzadas de vez en cuando: nada se anima en
 //  bucle infinito (eso tendría a la GPU dibujando todo el rato).
-//  Desde la Fase 5 la cara es Clawd (clawd.js): cada gesto se hace en los
-//  dos (los ojos de siempre y Clawd); solo se ve el que toca ("clawd" en
-//  settings.json).
+//  Los gestos se aplican a la cara visible según el ajuste "clawd".
 // =============================================================================
 
 import { $, animate, isMotionReduced, SPRING_POP } from './utils.js';
 import { state } from './state.js';
-import { blinkClawd, glanceClawd, popClawd, updateClawd, wakeClawd } from './clawd.js';
+import { blinkClawd, glanceClawd, isClawdOn, popClawd, updateClawd, wakeClawd } from './clawd.js';
 
 const faceEl = $('face');
 const eyesEl = $('eyes');
@@ -43,6 +41,7 @@ function stopEyesTimers() {
 /** Un parpadeo (a veces doble). */
 function blink() {
   const times = Math.random() < 0.2 ? 2 : 1;
+  if (isClawdOn()) { blinkClawd(times); return; }
   eyeEls.forEach((eye) => {
     animate(eye, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }], {
       duration: 180,
@@ -50,7 +49,6 @@ function blink() {
       easing: 'ease-in-out',
     });
   });
-  blinkClawd(times);
 }
 
 function scheduleBlink() {
@@ -70,6 +68,7 @@ function scheduleBlink() {
 
 /** Al despertar, los ojos se abren como si el notch se levantara. */
 export function wakeEyes() {
+  if (isClawdOn()) { wakeClawd(); return; }
   eyeEls.forEach((eye) => {
     animate(
       eye,
@@ -77,13 +76,12 @@ export function wakeEyes() {
       { duration: 520, easing: SPRING_POP }
     );
   });
-  wakeClawd();
 }
 
 /** Al abrir el panel, los ojos dan un pequeño salto de alegría. */
 export function popEyes() {
+  if (isClawdOn()) { popClawd(); return; }
   animate(eyesEl, [{ scale: '1' }, { scale: '1.3' }, { scale: '1' }], { duration: 420, easing: 'ease-out' });
-  popClawd();
 }
 
 /**
@@ -91,28 +89,37 @@ export function popEyes() {
  * arriba/abajo). Las variables van en la cara: las usan los ojos y Clawd.
  */
 let lastLook = 0;
+let lookX = '';
+let lookY = '';
 export function lookAt(x, y) {
   // El ratón avisa hasta 240 veces por segundo y cada aviso redibuja la isla: con 30 se ve igual.
   const now = performance.now();
-  if (now - lastLook < 33) return;
+  if (now - lastLook < 33 || isMotionReduced()) return;
   lastLook = now;
   const rect = faceEl.getBoundingClientRect();
   const dx = x - (rect.left + rect.width / 2);
   const dy = y - (rect.top + rect.height / 2);
   const distance = Math.hypot(dx, dy) || 1;
   const strength = Math.min(1, distance / 140); // cerca del centro se mueven menos
-  faceEl.style.setProperty('--look-x', `${((dx / distance) * strength * 3.5).toFixed(2)}px`);
-  faceEl.style.setProperty('--look-y', `${((dy / distance) * strength * 2.5).toFixed(2)}px`);
+  const nextX = `${((dx / distance) * strength * 3.5).toFixed(1)}px`;
+  const nextY = `${((dy / distance) * strength * 2.5).toFixed(1)}px`;
+  if (lookX !== nextX) faceEl.style.setProperty('--look-x', nextX);
+  if (lookY !== nextY) faceEl.style.setProperty('--look-y', nextY);
+  lookX = nextX;
+  lookY = nextY;
 }
 
 export function resetLook() {
-  faceEl.style.setProperty('--look-x', '0px');
-  faceEl.style.setProperty('--look-y', '0px');
+  if (lookX) faceEl.style.removeProperty('--look-x');
+  if (lookY) faceEl.style.removeProperty('--look-y');
+  lookX = '';
+  lookY = '';
 }
 
 /** De vez en cuando, si no tienes el ratón cerca, mira a un lado y a otro. */
 function glance() {
   const side = Math.random() < 0.5 ? -1 : 1;
+  if (isClawdOn()) { glanceClawd(side); return; }
   animate(
     eyesEl,
     [
@@ -125,7 +132,6 @@ function glance() {
     ],
     { duration: 2200, easing: 'ease-in-out' }
   );
-  glanceClawd(side);
 }
 
 function scheduleGlance() {
@@ -146,6 +152,7 @@ export function syncEyesTimers() {
   if (!started) return;
   if (shouldIdleSleepTimers()) {
     stopEyesTimers();
+    resetLook();
     return;
   }
   if (!blinkTimer) scheduleBlink();

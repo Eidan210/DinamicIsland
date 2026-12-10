@@ -71,7 +71,7 @@ function renderBattery() {
   statusBattery.style.setProperty('--level', String(level));
   setRollingText(statusBatteryText, `${percent}%`, { countDown: !charging });
   if (chargingPercent) chargingPercent.textContent = `${percent}%`;
-  if (chargingBatteryLevel) chargingBatteryLevel.setAttribute('width', String(Math.max(2, Math.round(percent * 0.26))));
+  if (chargingBatteryLevel) chargingBatteryLevel.style.setProperty('--level', String(Math.max(0.08, level)));
   if (chargingLabel) chargingLabel.textContent = 'Conectado';
 }
 

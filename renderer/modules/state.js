@@ -55,6 +55,8 @@ export const state = {
   pomodoro: {
     status: 'idle',
     phase: 'focus',
+    preset: 'custom',
+    blockMinutes: 25,
     blockIndex: 1,
     blocksTotal: 1,
     blocksCompleted: 0,

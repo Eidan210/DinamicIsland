@@ -1,4 +1,5 @@
 import { $, plural, setText } from './utils.js';
+import { playClipboardMotion } from './clipboard-motion.js';
 
 const LABELS = { png: 'PNG', jpg: 'JPG', webp: 'WebP', pdf: 'PDF' };
 const ERROR_TEXT = {
@@ -203,12 +204,16 @@ export function initFileTools() {
   save.addEventListener('click', convertFile);
   send.addEventListener('click', sendFiles);
   networkField.addEventListener('change', showQr);
-  $('file-tools-copy').addEventListener('click', async () => {
+  $('file-tools-copy').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
     const link = networkLink();
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link.url);
-      if (share) feedback('Enlace copiado.');
+      if (share) {
+        feedback('Enlace copiado.');
+        playClipboardMotion(button);
+      }
     } catch {
       feedback('No se pudo copiar el enlace.', true);
     }

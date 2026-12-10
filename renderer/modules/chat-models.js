@@ -1,5 +1,4 @@
-// Selector de modelos del Chat. Usa los modelos ya configurados, sin consultas
-// a proveedores ni catálogos remotos. Gemini conserva su ID y su ejecutor por separado.
+// Selector de modelos configurados y estado de la conexión con Codex.
 import { $, animate, cssEasing, getMotionScale, setText, shortModel } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
@@ -99,11 +98,22 @@ function renderCurrent() {
     const part = document.createElement('span');
     part.className = `model-current-part is-${source}`;
     const label = document.createElement('span');
-    label.textContent = source === 'claude' ? claudeName : (provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName);
-    part.append(icon(source === 'claude' ? '#i-claude' : '#i-gemini'), label);
+    label.textContent = source === 'local' ? 'Qwen3 4B' : source === 'claude' ? claudeName : source === 'chatgpt' ? 'Codex CLI'
+      : provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName;
+    part.append(icon({ claude: '#i-claude', chatgpt: '#i-w-ai', gemini: '#i-gemini', local: '#i-monitor' }[source]), label);
     parts.push(part);
   }
   current.replaceChildren(...parts);
+  if (provider === 'local') {
+    trigger.title = 'Modelo local Qwen3 4B';
+    trigger.setAttribute('aria-label', trigger.title);
+    return;
+  }
+  if (provider === 'chatgpt') {
+    trigger.title = 'Conexión de ChatGPT';
+    trigger.setAttribute('aria-label', trigger.title);
+    return;
+  }
   const description = provider === 'both' ? `Claude ${claudeName} y ${geminiName}` : provider === 'claude' ? `Claude ${claudeName}` : geminiName;
   trigger.title = `Elegir modelos: ${description}`;
   trigger.setAttribute('aria-label', `Elegir modelos: ${description}`);
@@ -143,7 +153,7 @@ export function renderChatModels() {
   if (previousProvider && previousProvider !== state.chat.provider) closeChatModels();
   previousProvider = state.chat.provider;
   menu.dataset.provider = state.chat.provider;
-  setText(title, state.chat.provider === 'both' ? 'Elige tus modelos' : state.chat.provider === 'claude' ? 'Modelo de Claude' : 'Modelo de Gemini');
+  setText(title, { both: 'Elige tus modelos', claude: 'Modelo de Claude', chatgpt: 'Conexión de ChatGPT', local: 'IA local' }[state.chat.provider] || 'Modelo de Gemini');
   renderCurrent();
   const available = state.chat.available;
   const noClaude = available ? !available.claude : false;
@@ -156,6 +166,8 @@ export function renderChatModels() {
   }
   $('chat-claude-unavailable').hidden = !noClaude;
   $('chat-gemini-unavailable').hidden = !noGemini;
+  const codexUnavailable = $('chat-codex-unavailable');
+  if (codexUnavailable) codexUnavailable.hidden = available?.codex !== false;
   renderGeminiOptions(noGemini);
   customInput.disabled = noGemini;
   customApply.disabled = noGemini || !customInput.value.trim();

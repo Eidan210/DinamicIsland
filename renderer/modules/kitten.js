@@ -115,8 +115,8 @@ function makePose(doc, pose, articulated = true) {
   rows.forEach((row, y) => [...row].forEach((token, x) => { if (token === 'E') eyePixels.push({ x, y }); }));
   const eyeHighlight = (x, y) => rows[y][x] === 'L' && eyePixels.some(p => Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1);
   const partFor = (x, y) => {
-    if (!articulated) return 'chest';
     if (pose === 'saludando' && y >= 7 && y <= 12 && x >= 20) return 'greeting';
+    if (!articulated) return 'chest';
     if (front && x >= 21 && y >= 11) return 'tail';
     if (front && y <= 4 && x <= 12) return 'ear-l';
     if (front && y <= 4 && x >= 17) return 'ear-r';
@@ -196,6 +196,29 @@ export function createKittenPreview(doc = document, pose = 'sentado', { costume 
   return svg;
 }
 
+export function ensureKittenPoses(...poses) {
+  const host = document.getElementById('clawd');
+  const art = host?.querySelector('.kitten-art');
+  if (!art) return;
+  for (const pose of poses) {
+    if (art.querySelector(`[data-pose="${pose}"]`)) continue;
+    const front = pose === 'sentado' || pose === 'saludando';
+    const sprite = makePose(document, pose);
+    const head = sprite.querySelector('.kitten-head');
+    head.appendChild(makeHat(document, pose, 'christmas'));
+    head.appendChild(makeHat(document, pose, 'halloween'));
+    if (front) {
+      head.appendChild(makeHeadphones(document));
+      const mask = host.querySelector('.clawd-body > .clawd-anonymous')?.cloneNode(true);
+      if (mask) {
+        mask.setAttribute('class', 'kitten-mask');
+        head.appendChild(mask);
+      }
+    }
+    art.appendChild(sprite);
+  }
+}
+
 export function initKitten() {
   const host = document.getElementById('clawd');
   const body = host?.querySelector('.clawd-body');
@@ -203,22 +226,6 @@ export function initKitten() {
   const all = host.querySelector('.clawd-all');
   all.insertBefore(makeWorkspace(document), body.nextSibling);
   const art = node(document, 'g', { class: 'kitten-art', 'aria-hidden': 'true', transform: 'translate(-5.5 -9)' });
-  for (const pose of Object.keys(KITTEN_POSES)) {
-    const sprite = makePose(document, pose);
-    const head = sprite.querySelector('.kitten-head');
-    const front = pose === 'sentado' || pose === 'saludando';
-    head.appendChild(makeHat(document, pose, 'christmas'));
-    head.appendChild(makeHat(document, pose, 'halloween'));
-    if (front) head.appendChild(makeHeadphones(document));
-    for (const [selector, classes] of [
-      ...(front ? [['.clawd-anonymous', 'kitten-mask']] : []),
-    ]) {
-      const accessory = body.querySelector(selector)?.cloneNode(true);
-      if (!accessory) continue;
-      accessory.setAttribute('class', classes);
-      head.appendChild(accessory);
-    }
-    art.appendChild(sprite);
-  }
   body.insertBefore(art, body.querySelector('.clawd-anonymous'));
+  ensureKittenPoses('sentado', 'saludando');
 }

@@ -1,145 +1,131 @@
-// Presentation only: the existing modules continue to own data and actions.
-// Entrances are finite effects (under a second) that are cancelled when the
-// scene hides: no animation loop, polling, external assets or dependencies.
+// The selected view and its content groups share the handoff scheduled by tabs.
 import { onTabChange, getCurrentTab } from './tabs.js';
 import { onPanelChange } from './panel.js';
-import { onMediaChange } from './music.js';
 import { getSegment, onSegmentChange } from './clip-page.js';
 import { state } from './state.js';
-import { animate, cssEasing, getMotionScale, isMotionReduced } from './utils.js';
+import { createMotionGroup, getMotionScale } from './utils.js';
+import { planPanelPiece } from './panel-motion.js';
 
 const sections = {
   home: 'Inicio', music: 'Música', ai: 'Inteligencia',
   focus: 'Focus', agenda: 'Agenda', clipboard: 'Portapapeles', note: 'Notas y tareas', gaming: 'Gaming',
 };
 
-// De dónde viene cada pieza al entrar (siempre acaba en su sitio).
-const FROM = {
-  rise: 'translateY(8px) scale(.985)',
-  pop: 'scale(.9)',
-  left: 'translateX(-10px) scale(.97)',
-  right: 'translateX(10px)',
-  fan: 'translateY(10px) scale(.98)',
+const arrival = {
+  down: { opacity: .44, y: -16, scaleY: .92 },
+  up: { opacity: .34, y: 19, scaleY: .93 },
+  left: { opacity: .42, x: -29, y: 7, scaleX: .955, scaleY: .97 },
+  right: { opacity: .42, x: 29, y: 7, scaleX: .955, scaleY: .97 },
+  dial: { opacity: .29, y: 21, scaleX: .85, scaleY: .89 },
+  case: { opacity: .37, y: 15, scaleX: .96, scaleY: .88 },
 };
 
-// Qué entra en cada página y en qué orden: [selector, movimiento].
-// La IA tiene su propia entrada (ai.js).
-const SCENES = {
-  gaming: [['.gaming-hero', 'left'], ['.gaming-metric', 'rise'], ['.gaming-insight, .gaming-tools', 'rise']],
-  agenda: [['.agenda-left', 'left'], ['.agenda-center', 'rise'], ['.agenda-right', 'right']],
-  home: [['.widget:not([hidden])', 'rise']],
+// Reuse the same small set of tracks across all pages. Long lists are one
+// composited group, so switching to a page with many rows costs the same.
+const tracks = Object.fromEntries(Object.entries(arrival).map(([name, pose]) => [
+  name, planPanelPiece(pose, name === 'dial' ? { response: .41, damping: .71, duration: 435 } : undefined),
+]));
+const titleTrack = planPanelPiece({ opacity: .31, y: -9, scaleX: .97, scaleY: .94 }, { response: .26, damping: .74, duration: 275 });
+
+const scenes = {
+  home: [
+    ['.coucou-hero-card', 'down'],
+    ['.widgets', 'case'],
+    ['.coucou-pills-card', 'right'],
+  ],
   music: [
-    ['.player-art-wrap', 'left'],
-    ['.player-source, .player-title, .player-artist, .player-progress', 'rise'],
-    ['.player-controls .ctrl', 'pop'],
+    ['.player-art-wrap', 'dial'],
+    ['.player-info', 'left'],
     ['.lyrics', 'right'],
+    ['.player-transport, .player-options', 'up'],
+  ],
+  ai: [
+    ['.ai-head', 'down'],
+    ['.ai-sessions-body, .ai-chat-body', 'case'],
   ],
   focus: [
-    ['.focus-card-head', 'rise'],
-    ['.ring-wrap', 'pop'],
-    ['.pomo-side > *', 'right'],
-    ['.focus-presets button', 'pop'],
-    ['.pomo-plan, .focus-goal', 'rise'],
-    ['.links-head, .workspace-search', 'rise'],
+    ['.ring-wrap', 'dial'],
+    ['.pomo-side', 'right'],
+    ['.focus-presets, .focus-session-plan, .focus-goal', 'up'],
+    ['.links', 'right'],
+  ],
+  agenda: [
+    ['.agenda-center', 'down'],
+    ['.agenda-left', 'left'],
+    ['.agenda-right', 'right'],
   ],
   clipboard: [
-    ['.clip-head .segmented, .clip-tools > *', 'rise'],
-    ['.clip-filter-bar button', 'pop'],
-    ['.clip, .file, .clip-empty > *', 'fan'],
+    ['.clip-head', 'down'],
+    ['.clip-panes', 'case'],
   ],
   note: [
-    ['.note-head > *', 'rise'],
-    ['.note-toolbar button', 'pop'],
-    ['.note-text, .note-preview, .note-foot', 'rise'],
-    ['.tasks-composer > *', 'rise'],
-    ['.tasks-list > li, .tasks-empty', 'right'],
+    ['.note-head', 'down'],
+    ['.note-panes', 'case'],
+  ],
+  gaming: [
+    ['.gaming-hero', 'left'],
+    ['.gaming-telemetry-head', 'right'],
+    ['.gaming-metrics', 'case'],
+    ['.gaming-insight, .gaming-tools', 'up'],
   ],
 };
-const MAX_PIECES = 10; // Las demás piezas entran con la transición de la página.
 
-const isShown = (element) => element.offsetWidth > 0 && element.checkVisibility?.({ visibilityProperty: true }) !== false;
+const isShown = (element) => element?.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
 
 export function initStudio() {
   const section = document.getElementById('panel-section');
+  const sectionLabel = section.firstChild;
   const greeting = document.getElementById('home-greeting');
-  const effects = new Map();
-  let revealFrame = 0;
-  let trackKey = '';
+  const effects = createMotionGroup();
+  let revealFrame = null;
   function cancel() {
-    cancelAnimationFrame(revealFrame);revealFrame = 0;
-    for (const effect of effects.values()) effect.cancel();
-    effects.clear();
+    if (revealFrame !== null) cancelAnimationFrame(revealFrame);
+    revealFrame = null;
+    effects.cancel();
   }
-  function play(element, keyframes, options) {
-    effects.get(element)?.cancel();
-    const effect = animate(element, keyframes, options);
-    if (!effect) return;
-    effects.set(element, effect);
-    effect.onfinish = effect.oncancel = () => { if (effects.get(element) === effect) effects.delete(element); };
+  function play(element, track, delay, scale) {
+    effects.play(element, track.keyframes, { duration: track.duration * scale, delay, fill: 'backwards' });
   }
-  function reveal(view, scene) {
-    const scale = getMotionScale();
-    const spring = cssEasing('--ease-coucou');
-    let index = 0;
-    for (const [selector, move] of scene) {
-      for (const element of view.querySelectorAll(selector)) {
-        if (index >= MAX_PIECES) return;
-        if (!isShown(element)) continue;
-        play(element, [{ opacity: .6, transform: FROM[move] }, { opacity: 1, transform: 'none' }], {
-          duration: (move === 'rise' || move === 'right' ? 220 : 280) * scale,
-          delay: Math.min(index * 18, 110) * scale,
-          easing: move === 'rise' || move === 'right' ? 'cubic-bezier(.18,.85,.22,1.04)' : spring,
-          fill: 'backwards',
-        });
-        index++;
-      }
-    }
-  }
-  /** Los anillos se dibujan desde vacío hasta su valor. */
-  function drawRings(view) {
-    const scale = getMotionScale();
-    for (const ring of view.querySelectorAll('.ring-progress')) {
-      // Pomodoro owns its progress; a second entrance animation can override a reset.
-      if (ring.classList.contains('is-empty') || ring.closest('#pomodoro, #home-focus')) continue;
-      if (!isShown(ring.closest('.widget, .ring-wrap') || ring)) continue;
-      play(ring, [{ strokeDashoffset: 100 }, { strokeDashoffset: getComputedStyle(ring).strokeDashoffset }], {
-        duration: 420 * scale, delay: 60 * scale, easing: cssEasing('--ease-out'), fill: 'backwards',
-      });
-    }
-  }
-  function enter() {
+  function enter(handoff) {
     cancel();
-    if (!state.isExpanded || document.hidden || isMotionReduced()) return;
-    revealFrame = requestAnimationFrame(() => {
-      revealFrame = 0;
+    if (!state.isExpanded || !getMotionScale() || handoff?.returning) return;
+    const start = performance.now();
+    revealFrame = requestAnimationFrame(now => {
+      revealFrame = null;
+      const scale = getMotionScale();
+      if (!scale || !state.isExpanded) return;
       const name = getCurrentTab();
       const view = document.querySelector(`.view[data-view="${name}"]`);
-      if (!SCENES[name] || !view) return;
-      reveal(view, SCENES[name]);
-      if (name === 'home' || name === 'focus') drawRings(view);
+      if (!view || !scenes[name]) return;
+      const groups = handoff?.direction < 0 ? scenes[name].slice().reverse() : scenes[name];
+      const parties = groups.flatMap(([selector, pose], index) => [...view.querySelectorAll(selector)]
+        .filter(isShown).map(element => ({ element, track: tracks[pose], delay: 40 + index * 28 })));
+      const lead = handoff?.delay ?? 112;
+      const elapsed = Math.max(0, now - start);
+      for (const { element, track, delay } of parties) {
+        play(element, track, Math.max(0, (lead + delay) * scale - elapsed), scale);
+      }
     });
   }
   function swapTitle(name) {
-    section.textContent = name === 'clipboard' && getSegment() === 'files' ? 'Bandeja de archivos' : sections[name] || 'Tu espacio';
-    if (!state.isExpanded || isMotionReduced()) return;
-    play(name === 'home' ? greeting : section, [{ opacity: .55, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], {
-      duration: 190 * getMotionScale(), easing: cssEasing('--ease-out'),
-    });
+    const title = name === 'clipboard' && getSegment() === 'files' ? 'Bandeja de archivos' : sections[name] || 'Tu espacio';
+    if (sectionLabel.data !== title) sectionLabel.data = title;
+    const scale = getMotionScale();
+    if (!state.isExpanded || !scale) return;
+    const heading = name === 'home' ? greeting : section;
+    if (!isShown(heading)) return;
+    play(heading, titleTrack, 0, scale);
   }
-  onTabChange(name => { enter();swapTitle(name); }); // enter() cancela lo anterior: el título va después
+  onTabChange((name, _previous, handoff) => { enter(handoff); swapTitle(name); });
   onSegmentChange(() => { if (getCurrentTab() === 'clipboard') swapTitle('clipboard'); });
-  onPanelChange(enter);
-  onMediaChange(() => {
-    const key = `${state.media.title}|${state.media.artist}`;
-    if (key === trackKey) return;
-    trackKey = key;
-    if (getCurrentTab() === 'music') enter();
-  });
+  onPanelChange(expanded => expanded ? enter() : cancel());
   document.getElementById('music-airpods')?.addEventListener('click', event => {
     event.stopPropagation();document.getElementById('airpods-button').click();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
   window.notch.onFullscreenChange?.(hidden => { if (hidden) cancel(); });
   window.notch.onPausedChange?.(paused => { if (paused) cancel(); });
-  new MutationObserver(() => { if (isMotionReduced()) cancel(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
+  new MutationObserver(() => { if (!getMotionScale()) cancel(); }).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-reduce-motion', 'data-animations', 'data-animation-suspended'],
+  });
 }

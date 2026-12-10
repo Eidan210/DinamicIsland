@@ -2,13 +2,14 @@
 //  renderer/modules/clock.js — Fecha y hora en vivo (barra superior del panel)
 // -----------------------------------------------------------------------------
 //  El panel y el widget de Home comparten un pulso por segundo. El reloj junto
-//  a Clawd solo necesita un pulso por minuto, y se detiene si no está visible.
+//  a Clawd solo necesita un pulso por minuto y la fecha cambia a medianoche.
 // =============================================================================
 
 import { $, setText, setRollingText, capitalize } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
 import { onShapeChange } from './island.js';
+import { createClosedDateFormatter, getClosedIslandContent } from './island-appearance.js';
 
 const dateEl = $('date');
 const clockMainEl = $('clock-main');
@@ -20,7 +21,8 @@ let timeFormatter = null;
 let clockTimer = null;
 let clockMode = '';
 let compactFormatter = null;
-let compactMinute = -1;
+let compactDateFormatter = null;
+let compactKey = '';
 let fullscreenHidden = false;
 let appPaused = false;
 const tickListeners = [];
@@ -46,30 +48,45 @@ function createFormatters() {
   compactFormatter = new Intl.DateTimeFormat(dateFormatter.resolvedOptions().locale, {
     hour: '2-digit', minute: '2-digit', hour12: state.settings.hour12,
   });
-  compactMinute = -1;
+  compactDateFormatter = null;
+  compactKey = '';
 }
 
-function compactVisible() {
-  return state.settings.islandClock === true && ['mini', 'pill', 'activity'].includes(state.shape);
+function getCompactMode() {
+  if (state.shape === 'mini') {
+    const content = getClosedIslandContent(state.settings);
+    if (content === 'date') return 'date';
+    return content === 'mascot' ? '' : 'time';
+  }
+  return state.settings.islandClock === true && ['pill', 'activity'].includes(state.shape) ? 'time' : '';
 }
 
-function renderCompactClock(now) {
-  if (!islandClockEl || !compactVisible()) return;
-  const minute = Math.floor(now.getTime() / 60000);
-  if (minute === compactMinute) return;
-  compactMinute = minute;
-  const parts = compactFormatter.formatToParts(now);
-  const hour = parts.find(part => part.type === 'hour')?.value || '';
-  const minutes = parts.find(part => part.type === 'minute')?.value || '';
-  setText(islandClockEl, `${hour}:${minutes}`);
-  islandClockEl.dateTime = now.toISOString();
-  islandClockEl.setAttribute('aria-label', compactFormatter.format(now));
-  islandClockEl.title = compactFormatter.format(now);
+function renderCompactClock(now, mode) {
+  if (!islandClockEl || !mode) return;
+  const date = mode === 'date';
+  const localDay = date ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` : '';
+  const key = `${mode}:${date ? localDay : Math.floor(now.getTime() / 60000)}`;
+  if (key === compactKey) return;
+  compactKey = key;
+
+  let label, text;
+  if (date) {
+    compactDateFormatter ??= createClosedDateFormatter(dateFormatter.resolvedOptions().locale);
+    label = text = compactDateFormatter.format(now);
+  } else {
+    const parts = compactFormatter.formatToParts(now);
+    const hour = parts.find(part => part.type === 'hour')?.value || '';
+    const minutes = parts.find(part => part.type === 'minute')?.value || '';
+    text = `${hour}:${minutes}`;
+    label = compactFormatter.format(now);
+  }
+  setText(islandClockEl, text);
+  islandClockEl.dateTime = date ? localDay : now.toISOString();
+  islandClockEl.setAttribute('aria-label', label);
+  islandClockEl.title = label;
 }
 
-function renderClock() {
-  const now = new Date();
-
+function renderClock(now) {
   // "sábado, 31 de octubre" → "Sábado, 31 de octubre"
   setText(dateEl, capitalize(dateFormatter.format(now)));
 
@@ -87,20 +104,23 @@ function renderClock() {
 
 function syncClock(force = false) {
   const visible = !document.hidden && !fullscreenHidden && !appPaused;
-  const mode = visible && (state.isExpanded ? 'panel' : compactVisible() ? 'compact' : '');
+  const compact = getCompactMode();
+  const mode = visible && (state.isExpanded ? 'panel' : compact);
   if (force !== true && clockTimer && mode === clockMode) return;
   stopClock();
   clockMode = mode;
   if (!mode) return;
   if (!dateFormatter) createFormatters();
-  if (state.isExpanded) renderClock();
-  renderCompactClock(new Date());
-  // El panel usa segundos; con la isla cerrada basta un único despertar al minuto.
-  const period = state.isExpanded ? 1000 : 60000;
+  const now = new Date();
+  if (mode === 'panel') renderClock(now);
+  renderCompactClock(now, compact);
+  const period = mode === 'panel' ? 1000 : 60000;
+  // La fecha sola se actualiza a medianoche local, también al cambiar el horario de verano.
+  const delay = mode === 'date' ? new Date(now).setHours(24, 0, 0, 0) - now.getTime() : period - (now.getTime() % period);
   clockTimer = setTimeout(() => {
     clockTimer = null;
     syncClock();
-  }, period - (Date.now() % period) + 5);
+  }, delay + 5);
 }
 
 function stopClock() {

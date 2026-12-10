@@ -1,7 +1,7 @@
 // =============================================================================
 //  renderer/modules/island.js — La forma de la isla y sus actividades
 // -----------------------------------------------------------------------------
-//   mini      → muesca pequeña pegada arriba: no hay nada que contar
+//   mini      → isla cerrada: no hay nada que contar
 //   pill      → píldora normal: al pasar el ratón por la mini (o al arrancar)
 //   activity  → píldora ancha con información en vivo (Pomodoro, música)
 //   volume    → barra de volumen, 1,5 s después de cambiarlo
@@ -22,9 +22,10 @@
 // de abajo salvo cuando el ratón está sobre la isla o una burbuja (se lo avisamos).
 // =============================================================================
 
-import { $, isMotionReduced } from './utils.js';
+import { $, getMotionScale, isMotionReduced } from './utils.js';
 import { state } from './state.js';
 import { wakeEyes, lookAt, resetLook, updateMood } from './eyes.js';
+import { initIslandMorph } from './island-motion.js';
 
 const island = $('island');
 const stage = $('stage');
@@ -33,7 +34,7 @@ const activityEl = $('activity');
 const bubbleEls = [...document.querySelectorAll('.bubble')];
 const bubblePomodoro = $('bubble-pomodoro');
 
-// De menor a mayor (al crecer la isla rebota; al encoger, no)
+// De menor a mayor, para elegir el ritmo al cambiar de forma.
 const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'game-prompt', 'alert', 'drop', 'decision', 'call', 'ai-input', 'voice', 'expanded'];
 let lastInteractionTime = Date.now();
 let hoverOpenTimer = null;
@@ -54,13 +55,19 @@ let alertUntil = 0; // aviso importante
 let alertRemaining = 0; // Fase C1: tiempo restante para congelación por hover
 let alertFrozen = false;
 let alertVariant = 'pill'; // Fase C: 'pill' (C1) o 'notch-drop' (C2)
+let closingAlertTimer = null;
 let dropUntil = 0; // "Guardado en la bandeja" tras soltar archivos
 let wakeTimer = null;
 let sleepTimer = null;
 let shapeTimer = null;
-let greetingTimer = null;
+let greetingCueTimer = null;
 let greetingUntil = 0;
+let pendingGreeting = false;
 let launchGreetingListener = null;
+let launchGreetingComplete = null;
+const GREETING_DURATION_MS = 5400;
+const GREETING_EXIT_MS = 340;
+let greetingDuration = GREETING_DURATION_MS;
 let shapeDeadline = Infinity;
 const shapeListeners = [];
 
@@ -68,44 +75,78 @@ export function onLaunchGreeting(listener) {
   launchGreetingListener = typeof listener === 'function' ? listener : null;
 }
 
-export function stopLaunchGreeting({ refresh = false } = {}) {
-  clearTimeout(greetingTimer);
-  greetingTimer = null;
-  const wasGreeting = greetingUntil > 0 || island?.dataset?.greeting === 'true';
+function clearLaunchGreeting() {
+  clearTimeout(greetingCueTimer);
+  greetingCueTimer = null;
+  pendingGreeting = false;
   greetingUntil = 0;
-  if (island?.dataset) delete island.dataset.greeting;
+  if (island?.dataset) {
+    delete island.dataset.greeting;
+    delete island.dataset.greetingPeriod;
+    delete island.dataset.greetingPhase;
+  }
   const greetingEl = $('island-greeting');
-  if (greetingEl) greetingEl.hidden = true;
-  if (refresh && wasGreeting) updateShape();
+  if (greetingEl && !greetingEl.hidden) greetingEl.hidden = true;
 }
 
-export function startLaunchGreeting({ duration = 3400, force = false } = {}) {
-  if (state.isExpanded) return false;
-  if (!force && isMotionReduced()) return false;
-  stopLaunchGreeting();
-  const hour = new Date().getHours();
-  const titleText = hour >= 5 && hour < 12 ? '¡Buenos días!' : hour < 20 ? '¡Buenas tardes!' : '¡Buenas noches!';
-  const activeMascot = state.settings?.mascot === 'kitten' || $('clawd')?.dataset?.mascot === 'kitten' ? 'kitten' : 'clawd';
-  const mascotName = activeMascot === 'kitten' ? 'Gatito listo' : 'Clawd listo';
+export function stopLaunchGreeting({ refresh = false } = {}) {
+  const wasGreeting = Boolean(pendingGreeting || greetingUntil);
+  const complete = launchGreetingComplete;
+  launchGreetingComplete = null;
+  clearLaunchGreeting();
+  if (refresh && wasGreeting) updateShape();
+  complete?.();
+}
+
+function deferLaunchGreeting() {
+  clearLaunchGreeting();
+  pendingGreeting = true;
+}
+
+export function startLaunchGreeting({ duration = GREETING_DURATION_MS, onComplete } = {}) {
+  if (state.isExpanded) {
+    onComplete?.();
+    return false;
+  }
+  clearLaunchGreeting();
+  if (onComplete) launchGreetingComplete = onComplete;
+  greetingDuration = Math.max(1000, duration);
+  pendingGreeting = true;
+  updateShape();
+  return true;
+}
+
+function greetingIsVisible() {
+  return !document.hidden && document.documentElement?.dataset?.animationSuspended !== 'true';
+}
+
+function revealLaunchGreeting(now) {
+  pendingGreeting = false;
+  greetingUntil = now + greetingDuration;
+  const hour = new Date(now).getHours();
+  const period = hour < 5 || hour >= 20 ? 'night' : hour < 12 ? 'morning' : 'afternoon';
+  const titleText = { morning: '¡Buenos días!', afternoon: '¡Buenas tardes!', night: '¡Buenas noches!' }[period];
+  const activeMascot = state.settings?.mascot === 'kitten' ? 'kitten' : 'clawd';
+  const mascotName = state.settings?.clawd === false ? 'Notch listo' : activeMascot === 'kitten' ? 'Gatito listo' : 'Clawd listo';
   const titleEl = $('island-greeting-title');
   const subEl = $('island-greeting-sub');
   const greetingEl = $('island-greeting');
   if (titleEl) titleEl.textContent = titleText;
   if (subEl) subEl.textContent = mascotName;
 
-  const greetingMs = Math.max(400, duration - 220);
-  greetingUntil = Date.now() + greetingMs;
-  keepAwakeFor(duration);
-  if (state.shape !== 'pill') {
-    greetingUntil = 0;
-    return false;
+  if (island?.dataset) {
+    island.dataset.greetingPeriod = period;
+    island.dataset.greetingPhase = 'entering';
+    island.dataset.greeting = 'true';
   }
-  if (island?.dataset) island.dataset.greeting = 'true';
   if (greetingEl) greetingEl.hidden = false;
-  launchGreetingListener?.({ duration: Math.max(1200, duration - 300) });
-
-  greetingTimer = setTimeout(() => stopLaunchGreeting({ refresh: true }), greetingMs);
-  return true;
+  const scale = getMotionScale();
+  if (scale && state.settings?.clawd !== false) {
+    greetingCueTimer = setTimeout(() => {
+      greetingCueTimer = null;
+      if (greetingIsVisible()) launchGreetingListener?.({ duration: greetingDuration - 720, startup: true });
+    }, Math.min(320 * scale, greetingDuration / 3));
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -151,11 +192,15 @@ export function getActivities(now = Date.now()) {
 
   // Claude Code (o Antigravity) trabajando o esperándote; al terminar, se ve
   // "Hecho" unos segundos.
-  const aiLive = ai.sessions.some((session) => session.status === 'working' || session.status === 'waiting');
-  if (aiLive || now < state.aiDoneUntil) activities.push('ai');
+  const aiLive = settings.aiActivity !== false && (
+    now < state.aiDoneUntil || ai.sessions.some((session) => session.status === 'working' || session.status === 'waiting')
+  );
+  if (aiLive) activities.push('ai');
 
   const celebrating = now < state.celebrateUntil;
-  if (celebrating || pomodoro.status === 'running' || pomodoro.status === 'paused') activities.push('pomodoro');
+  if (settings.focusActivity !== false && (celebrating || pomodoro.status === 'running' || pomodoro.status === 'paused')) {
+    activities.push('pomodoro');
+  }
 
   // Al cambiar de canción, algunas apps pasan un instante por "changing": la
   // actividad aguanta 1,5 s para no parpadear.
@@ -187,10 +232,11 @@ function computeShape(activities, now) {
   // Debajo de los avisos y la decisión: una tecla nunca los tapa.
   if (now < keysUntil) return 'keys';
   if (now < greetingUntil) return 'pill';
+  if (pendingGreeting && greetingIsVisible()) return 'pill';
   if (activities.length) return 'activity';
-  if (awake || now < keepAwakeUntil || !state.settings.autoHide) return 'pill';
+  if (awake || now < keepAwakeUntil) return 'pill';
   if (state.settings.autoHideIdle && (now - lastInteractionTime >= (state.settings.autoHideIdleSeconds || 30) * 1000)) return 'bar';
-  return 'mini';
+  return state.settings.autoHide ? 'mini' : 'pill';
 }
 
 // -----------------------------------------------------------------------------
@@ -211,10 +257,13 @@ export const transitionDirector = {
     clearTimeout(transitionSafetyTimer);
     let motionScale = 1;
     try {
-      motionScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-scale')) || 1;
+      motionScale = getMotionScale();
     } catch {}
-    // width, height y border-radius siguen necesitando layout y pintura.
-    if (island) island.style.willChange = 'transform';
+    if (island && motionScale > 0 && (fromShape === 'expanded' || toShape === 'expanded')) {
+      island.dataset.panelTransition = toShape === 'expanded' ? 'opening' : 'closing';
+    } else if (island) {
+      delete island.dataset.panelTransition;
+    }
     const safetyMs = Math.max(120, Math.round(700 * motionScale));
 
     transitionSafetyTimer = setTimeout(() => {
@@ -230,17 +279,26 @@ export const transitionDirector = {
       clearTimeout(transitionSafetyTimer);
       transitionSafetyTimer = null;
       activeTransition = null;
-      if (island) {
-        island.style.willChange = 'auto';
-      }
+      if (island) delete island.dataset.panelTransition;
     }
   },
 };
 
 export function updateShape() {
   const now = Date.now();
+  if (greetingUntil && !greetingIsVisible()) {
+    deferLaunchGreeting();
+  } else if (greetingUntil && now >= greetingUntil) {
+    stopLaunchGreeting();
+  } else if (greetingUntil && now >= greetingUntil - GREETING_EXIT_MS && island.dataset.greetingPhase !== 'leaving') {
+    island.dataset.greetingPhase = 'leaving';
+  }
   const activities = getActivities(now);
   const next = computeShape(activities, now);
+  const previous = state.shape;
+  if (next === 'pill' && pendingGreeting && greetingIsVisible()) revealLaunchGreeting(now);
+  if (next === 'expanded' && (pendingGreeting || greetingUntil)) stopLaunchGreeting();
+  else if (next !== 'pill' && greetingUntil) deferLaunchGreeting();
   const kind = activities[0] || '';
   const status = now < state.celebrateUntil ? 'finished' : state.pomodoro.status;
   const decision = String(state.ai.pending.length > 0);
@@ -248,16 +306,15 @@ export function updateShape() {
   if (activityEl.dataset.status !== status) activityEl.dataset.status = status;
   if (island.dataset.activity !== kind) island.dataset.activity = kind;
   if (island.dataset.decision !== decision) island.dataset.decision = decision;
+  if (stage && next === 'activity' && stage.dataset.bubbleAnchor !== kind) stage.dataset.bubbleAnchor = kind;
 
-  if (next !== state.shape) {
-    const previous = state.shape;
+  if (next !== previous) {
     state.shape = next;
-    if (next !== 'pill') stopLaunchGreeting();
     transitionDirector.start(previous, next);
     island.dataset.motion = SHAPE_ORDER.indexOf(next) > SHAPE_ORDER.indexOf(previous) ? 'grow' : 'shrink';
-    island.dataset.shape = next; // ← esto dispara la animación CSS
-    if (island.scrollTop) island.scrollTop = 0;
-    if (stage) stage.dataset.shape = next;
+    island.dataset.shape = next;
+    clearTimeout(closingAlertTimer);
+    delete island.dataset.closingVariant;
     bottomSpill?.style.setProperty('--spill-active', (next === 'voice' || next === 'ai-input') ? '1' : '0');
     if (previous === 'mini' || previous === 'bar') {
       if (state.pointerInside) lookAt(state.lastPointer.x, state.lastPointer.y);
@@ -265,10 +322,11 @@ export function updateShape() {
     }
     if (previous === 'alert') {
       if (alertVariant === 'notch-drop' && island) {
-        island.dataset.closingVariant = 'notch-drop';
-        setTimeout(() => {
-          if (island) island.dataset.closingVariant = '';
-        }, 300);
+        const alertCloseMs = Math.round(300 * getMotionScale());
+        if (alertCloseMs > 0) {
+          island.dataset.closingVariant = 'notch-drop';
+          closingAlertTimer = setTimeout(() => { delete island.dataset.closingVariant; }, alertCloseMs);
+        }
       }
       alertUntil = 0;
       alertFrozen = false;
@@ -285,6 +343,7 @@ export function updateShape() {
     }
   }
 
+  if (stage && stage.dataset.shape !== next) stage.dataset.shape = next;
   updateBubbles(activities);
   updateMood();
   scheduleShapeTimer(activities, now);
@@ -299,8 +358,13 @@ function updateBubbles(activities) {
   const extra = state.shape === 'activity' ? activities.slice(1) : [];
   for (const bubble of bubbleEls) {
     const slot = extra.indexOf(bubble.dataset.kind);
-    bubble.classList.toggle('is-visible', slot !== -1);
-    if (slot !== -1 && bubble.style.getPropertyValue('--slot') !== String(slot)) bubble.style.setProperty('--slot', String(slot));
+    const visible = slot !== -1;
+    if (visible && bubble.style.getPropertyValue('--slot') !== String(slot)) bubble.style.setProperty('--slot', String(slot));
+    if (isBubbleVisible(bubble) === visible) continue;
+    if (!visible && document.activeElement === bubble) bubble.blur();
+    bubble.tabIndex = visible ? 0 : -1;
+    bubble.setAttribute('aria-hidden', String(!visible));
+    bubble.classList.toggle('is-visible', visible);
   }
   if (bubblePomodoro.dataset.status !== activityEl.dataset.status) bubblePomodoro.dataset.status = activityEl.dataset.status;
 }
@@ -308,7 +372,7 @@ function updateBubbles(activities) {
 /** Revisa la forma justo cuando caduque el saludo, un aviso, la celebración... */
 function scheduleShapeTimer(activities = getActivities(), now = Date.now()) {
   // isFinite: un aviso congelado por el cursor tiene alertUntil = Infinity y setTimeout(Infinity) salta al instante.
-  const upcoming = [keepAwakeUntil, greetingUntil, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt].filter(
+  const upcoming = [keepAwakeUntil, greetingUntil, greetingUntil - GREETING_EXIT_MS, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt].filter(
     (time) => Number.isFinite(time) && time > now
   );
   if (state.settings.autoHideIdle && !activities.length && !state.isExpanded && !awake) {
@@ -444,19 +508,17 @@ function cancelWake() {
   wakeTimer = null;
 }
 
-/** ¿Está el ratón sobre la mini-muesca (o justo al lado)? */
-function isOverMini(x, y) {
-  const rect = island.getBoundingClientRect();
-  return x >= rect.left - WAKE_MARGIN && x <= rect.right + WAKE_MARGIN && y <= rect.bottom + WAKE_MARGIN / 2;
-}
-
 /** ¿Está el ratón encima de la isla o muy cerca? */
-function isNearIsland(x, y) {
-  const rect = island.getBoundingClientRect();
-  return x >= rect.left - NEAR_DISTANCE && x <= rect.right + NEAR_DISTANCE && y <= rect.bottom + NEAR_DISTANCE;
+function isNearIsland(rect, x, y, horizontal = NEAR_DISTANCE, below = horizontal) {
+  return x >= rect.left - horizontal && x <= rect.right + horizontal && y >= rect.top - below && y <= rect.bottom + below;
 }
 
 export function initIsland() {
+  // El desplazamiento pertenece a las vistas internas, no al contorno.
+  island.addEventListener('scroll', () => {
+    if (island.scrollTop) island.scrollTop = 0;
+  });
+
   // El ratón entra o sale de la isla (o de una burbuja) → la ventana acepta o
   // deja pasar los clics. (La mini-muesca tiene pointer-events: none, así que
   // nunca "atrapa" el ratón.)
@@ -530,41 +592,89 @@ export function initIsland() {
   // que el cursor (quieto) haya quedado dentro o fuera: lo comprobamos de nuevo.
   const recheckPointer = (event) => {
     if (event.target !== event.currentTarget) return;
-    if (['height', 'width', 'translate', 'scale'].includes(event.propertyName)) {
+    if (['height', 'width', 'translate', 'scale', 'transform', 'visibility'].includes(event.propertyName)) {
       setMouseInteractive(isPointerOnIsland());
-      if (event.currentTarget === island) {
+      if (event.currentTarget === island && event.propertyName === 'height') {
         transitionDirector.finish();
       }
     }
   };
   island.addEventListener('transitionend', recheckPointer);
-  bubbleEls.forEach((bubble) => bubble.addEventListener('transitionend', recheckPointer));
+  for (const bubble of bubbleEls) {
+    bubble.addEventListener('transitionend', recheckPointer);
+  }
 
-  // Solo recibimos movimientos cuando el ratón pasa por la zona de la ventana
-  // (820x318 px arriba en el centro); el resto de la pantalla no nos llega.
+  // La ventana transparente es mucho mayor que la isla. Reutiliza el rectángulo
+  // mientras esté quieto y vuelve a medir solo si movieron su contorno o posición.
+  let bounds = null;
+  let boundsShape = '';
+  const movingBounds = new Set();
+  const invalidateBounds = () => { bounds = null; };
+  const isMorphing = initIslandMorph(island, {
+    getMotionScale,
+    onSettled() {
+      invalidateBounds();
+      transitionDirector.finish();
+      setMouseInteractive(isPointerOnIsland());
+      island.dispatchEvent(new Event('island-morph-end'));
+    },
+  });
+  const resize = new ResizeObserver(invalidateBounds);
+  resize.observe(island);
+  window.addEventListener('resize', invalidateBounds);
+  new MutationObserver(invalidateBounds).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['style', 'data-island-style', 'data-dock-idle'],
+  });
+  const resumeGreeting = () => { if (pendingGreeting || greetingUntil) updateShape(); };
+  document.addEventListener('visibilitychange', resumeGreeting);
+  new MutationObserver(resumeGreeting).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-animation-suspended'],
+  });
+  for (const target of [island, stage]) {
+    for (const type of ['transitionrun', 'transitionend', 'transitioncancel']) {
+      target.addEventListener(type, event => {
+        if (event.target !== target || !['width', 'height', 'translate', 'scale', 'transform', 'margin-top'].includes(event.propertyName)) return;
+        const key = `${target.id}:${event.propertyName}`;
+        if (type === 'transitionrun') movingBounds.add(key);
+        else movingBounds.delete(key);
+        invalidateBounds();
+      });
+    }
+  }
+  function getPointerBounds() {
+    if (isMorphing?.() || movingBounds.size) return island.getBoundingClientRect();
+    if (!bounds || boundsShape !== state.shape) {
+      bounds = island.getBoundingClientRect();
+      boundsShape = state.shape;
+    }
+    return bounds;
+  }
+
   let pointerFrame = 0;
   const updatePointer = () => {
     pointerFrame = 0;
     const { x, y } = state.lastPointer;
-    if (state.shape === 'pill' || state.shape === 'activity') lookAt(x, y);
-
     if (state.shape === 'bar') {
-      const rect = island.getBoundingClientRect();
-      const floatY = document.documentElement.dataset.islandStyle === 'floating' ? 14 : 0; // la barra también baja
-      if (y <= 24 + floatY && x >= rect.left - 40 && x <= rect.right + 40) {
+      const rect = getPointerBounds();
+      if (isNearIsland(rect, x, y, 40, 18)) {
         wake();
       }
     }
 
+    const canLook = (state.shape === 'pill' || state.shape === 'activity') && !isMotionReduced();
+    const near = (canLook || (awake && !state.isExpanded)) && isNearIsland(getPointerBounds(), x, y);
+    if (canLook && near) lookAt(x, y);
+    else resetLook();
+
     if (state.shape === 'mini') {
       // Si el ratón se queda un instante sobre la mini-muesca, se despierta.
-      if (state.settings.revealOnHover && isOverMini(x, y)) {
+      if (state.settings.revealOnHover && isNearIsland(getPointerBounds(), x, y, WAKE_MARGIN, WAKE_MARGIN / 2)) {
         if (!wakeTimer) wakeTimer = setTimeout(wake, WAKE_DELAY);
       } else {
         cancelWake();
       }
     } else if (awake && !state.isExpanded) {
-      if (isNearIsland(x, y)) cancelSleep(); // sigues cerca: que no se encoja
+      if (near) cancelSleep(); // sigues cerca: que no se encoja
       else if (!sleepTimer) scheduleSleep(); // te alejaste: se encoge en un momento
     }
 

@@ -7,9 +7,10 @@
 //  Todo es de una vez o sigue al puntero: aquí no hay bucles ni relojes.
 // =============================================================================
 
-import { $, animate, getMotionScale, isMotionReduced } from './utils.js';
+import { $, animate, cssEasing, getMotionScale, isMotionReduced } from './utils.js';
 import { state } from './state.js';
 import { onShapeChange } from './island.js';
+import { onPanelChange } from './panel.js';
 import { onTabChange } from './tabs.js';
 import { reactClawd } from './clawd.js';
 
@@ -26,11 +27,12 @@ function initGlint() {
     last = shape;
     effect?.cancel();
     if (!glint || !GLINT_SHAPES.includes(shape) || $('island').dataset.motion !== 'grow') return;
+    const scale = getMotionScale();
     effect = animate(glint, [
-      { opacity: 0, transform: 'translateX(-70%)' },
-      { opacity: 1, offset: 0.3 },
-      { opacity: 0, transform: 'translateX(70%)' },
-    ], { duration: 760 * getMotionScale(), delay: 120 * getMotionScale(), easing: 'ease-out' });
+      { opacity: 0, transform: 'translateX(-66%)' },
+      { opacity: .92, offset: .33 },
+      { opacity: 0, transform: 'translateX(66%)' },
+    ], { duration: 510 * scale, delay: 78 * scale, easing: cssEasing('--spring-smooth') });
   });
 }
 
@@ -68,6 +70,8 @@ function initTilt() {
     widget.style.rotate = `${(-dy).toFixed(3)} ${dx.toFixed(3)} 0 ${tilt.toFixed(2)}deg`;
   });
   grid.addEventListener('pointerleave', release);
+  onTabChange(name => { if (name !== 'home') release(); });
+  onPanelChange(expanded => { if (!expanded) release(); });
 }
 
 function initClawdReactions() {

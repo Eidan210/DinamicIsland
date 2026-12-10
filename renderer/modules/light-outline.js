@@ -46,6 +46,7 @@ export function initLightOutline(light, island) {
   const outline = light?.querySelector?.('.light-outline-path');
   if (!outline?.setAttribute || !island || typeof ResizeObserver === 'undefined') return;
   const update = () => {
+    if (light.dataset.effect !== 'music' || light.dataset.active !== 'true' || island.dataset.shape === 'expanded') return;
     const style = getComputedStyle(light);
     const radii = [
       style.borderTopLeftRadius,
@@ -53,7 +54,7 @@ export function initLightOutline(light, island) {
       style.borderBottomRightRadius,
       style.borderBottomLeftRadius,
     ];
-    const isAttachedNotch = document.documentElement.dataset.islandStyle !== 'floating'
+    const isAttachedNotch = style.getPropertyValue('--notch-shoulders').trim() === '1'
       && (parseFloat(radii[0]) || 0) === 0
       && (parseFloat(radii[1]) || 0) === 0;
     const path = isAttachedNotch
@@ -62,12 +63,17 @@ export function initLightOutline(light, island) {
     if (outline.getAttribute('d') !== path) outline.setAttribute('d', path);
   };
   new ResizeObserver(update).observe(light);
-  new MutationObserver(update).observe(document.documentElement, {
+  const changes = new MutationObserver(update);
+  changes.observe(document.documentElement, {
     attributes: true, attributeFilter: ['data-island-style', 'data-island-clock'],
   });
-  new MutationObserver(update).observe(island, {
+  changes.observe(island, {
     attributes: true, attributeFilter: ['data-shape'],
   });
+  changes.observe(light, {
+    attributes: true, attributeFilter: ['data-active', 'data-effect'],
+  });
   island.addEventListener('transitionend', event => { if (event.target === island) update(); });
+  island.addEventListener('island-morph-end', update);
   update();
 }

@@ -11,9 +11,11 @@
 import { $, animate, bindSegmentKeys, cssEasing, getMotionScale, plural, setText, syncSegmentTabs } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
-import { getCurrentTab, onTabChange } from './tabs.js';
+import { getCurrentTab, onTabChange, showTab } from './tabs.js';
 import { initTasksModule, loadInitialTasks } from './tasks.js';
 import { renderNotePreview, noteFormatEdit } from './note-format.js';
+import { playClipboardMotion } from './clipboard-motion.js';
+import { initMemory, openMemory, saveMemory } from './memory.js';
 
 const SAVE_DELAY = 500; // ms sin escribir antes de guardar
 const STATUS_TEXT = {
@@ -24,7 +26,7 @@ const STATUS_TEXT = {
   error: 'No se pudo guardar',
 };
 
-const SEGMENTS = ['note', 'tasks'];
+const SEGMENTS = ['note', 'tasks', 'memory'];
 let currentSegment = 'note';
 
 const notePage = $('note-page');
@@ -63,6 +65,10 @@ export function getNoteText() {
 /** Cómo va la nota: 'idle', 'typing', 'saving', 'saved', 'error' o 'readonly'. */
 export function getNoteStatus() {
   return noteEl?.dataset?.state || 'idle';
+}
+
+export function getNoteStatusText() {
+  return statusEl?.textContent || STATUS_TEXT[getNoteStatus()] || '';
 }
 
 /** Avisa a `listener()` cuando la nota cambia de estado (al cargarla, al escribir, al guardar...). */
@@ -180,8 +186,8 @@ function togglePreview() {
   if(previewMode)preview.focus({preventScroll:true});else focusNote();
 }
 
-/** Cambia la parte activa entre 'note' y 'tasks'. */
-export function setNoteSegment(name, { focusInput = true } = {}) {
+/** Cambia la sección activa de Notas. */
+export function setNoteSegment(name, { focusInput = true, noteId } = {}) {
   if (!SEGMENTS.includes(name)) return;
   const previous = currentSegment;
   currentSegment = name;
@@ -191,11 +197,12 @@ export function setNoteSegment(name, { focusInput = true } = {}) {
 
   const visible = state.isExpanded && getCurrentTab() === 'note';
   moveNoteSegmentIndicator(visible);
+  if (previous === 'memory' && name !== previous) void saveMemory();
+  if (previous === 'note' && name !== previous) void saveNote();
 
   if (name === 'note') {
     if (focusInput) focusNote();
   } else if (name === 'tasks') {
-    saveNote();
     const tasksInput = $('tasks-input');
     if (visible && tasksInput && focusInput) {
       requestAnimationFrame(() => {
@@ -204,6 +211,8 @@ export function setNoteSegment(name, { focusInput = true } = {}) {
         }
       });
     }
+  } else if (visible) {
+    void openMemory(noteId);
   }
 
   if (name !== previous && visible) {
@@ -217,10 +226,15 @@ export function setNoteSegment(name, { focusInput = true } = {}) {
           { opacity: .55, translate: `${7 * direction}px 0` },
           { opacity: 1, translate: '0 0' },
         ],
-        { duration: Math.round(170 * getMotionScale()), easing: cssEasing('--ease-out') }
+        { duration: Math.round(260 * getMotionScale()), easing: cssEasing('--spring-smooth') }
       );
     }
   }
+}
+
+export function openMemoryWorkspace(id) {
+  showTab('note');
+  setNoteSegment('memory', { noteId: id });
 }
 
 /** Desplaza el indicador deslizante del segmento activo. */
@@ -247,7 +261,10 @@ export function initNote() {
   $('note-copy')?.addEventListener('click',async (event) => {
     const button = event.currentTarget;
     let result = 'Copiado';
-    try { await navigator.clipboard.writeText(textarea.value); }
+    try {
+      await navigator.clipboard.writeText(textarea.value);
+      playClipboardMotion(button);
+    }
     catch { result = 'No se pudo copiar'; }
     setText(button, result);
     clearTimeout(copyTimer);
@@ -269,9 +286,10 @@ export function initNote() {
   // Módulo de tareas (Fase 12)
   initTasksModule();
   loadInitialTasks();
+  initMemory();
 
   onTabChange((tab, previousTab) => {
-    if (previousTab === 'note') saveNote();
+    if (previousTab === 'note') { void saveNote(); void saveMemory(); }
     if (tab === 'note' && state.isExpanded) {
       moveNoteSegmentIndicator(false);
       if (currentSegment === 'note') focusNote();
@@ -280,13 +298,14 @@ export function initNote() {
         if (input) requestAnimationFrame(() => {
           if (state.isExpanded && getCurrentTab() === 'note' && currentSegment === 'tasks' && !document.activeElement?.closest?.('#tabbar')) input.focus({ preventScroll: true });
         });
-      }
+      } else void openMemory();
     }
   });
 
   onPanelChange((expanded) => {
     if (!expanded) {
       saveNote();
+      void saveMemory();
     } else if (getCurrentTab() === 'note') {
       moveNoteSegmentIndicator(false);
       if (currentSegment === 'note') focusNote();
@@ -295,7 +314,7 @@ export function initNote() {
         if (input) requestAnimationFrame(() => {
           if (state.isExpanded && getCurrentTab() === 'note' && currentSegment === 'tasks' && !document.activeElement?.closest?.('#tabbar')) input.focus({ preventScroll: true });
         });
-      }
+      } else void openMemory();
     }
   });
 

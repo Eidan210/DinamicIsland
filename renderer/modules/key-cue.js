@@ -17,14 +17,12 @@
 
 import { $ } from './utils.js';
 import { state } from './state.js';
-import { showKeys } from './island.js';
+import { onShapeChange, showKeys } from './island.js';
 import { testLight } from './light.js';
+import { playClipboardMotion, stopClipboardMotion } from './clipboard-motion.js';
 
-const island = $('island');
-const alertEl = $('key-alert');
-const iconEl = $('key-icon');
-const labelEl = $('key-label');
-const trailingEl = $('key-trailing');
+let alertEl;
+let motionElements = [];
 
 const REPEAT_MS = 250; // mantener una tecla pulsada repite el evento: no se rehace el aviso
 
@@ -49,16 +47,36 @@ const CUES = {
   copy: { icon: 'i-copy', label: 'Copiado', trailing: () => keys('Ctrl', 'C'), ms: 1300 },
   cut: { icon: 'i-scissors', label: 'Cortado', trailing: () => keys('Ctrl', 'X'), ms: 1300 },
   paste: { icon: 'i-clipboard', label: 'Pegado', trailing: () => keys('Ctrl', 'V'), ms: 1300 },
+  'app-paste': { icon: 'i-clipboard', label: 'Pegando…', trailing: () => [], ms: 950, tone: 'paste' },
   'select-all': { icon: 'i-select-all', label: 'Todo seleccionado', trailing: () => keys('Ctrl', 'A'), ms: 1300 },
 };
 
 let lastKind = '';
 let lastAt = 0;
+let inlineTimer = null;
+const clipboardCues = new Set(['copy', 'cut', 'paste', 'app-paste', 'select-all']);
+
+function hideInlineCue() {
+  clearTimeout(inlineTimer);
+  inlineTimer = null;
+  if (alertEl) delete alertEl.dataset.inline;
+}
+
+onShapeChange(shape => {
+  if (shape === 'expanded') return;
+  hideInlineCue();
+  if (shape === 'keys') return;
+  for (const element of motionElements) stopClipboardMotion(element);
+});
 
 /** Muestra el aviso. Devuelve true si la isla lo está enseñando. */
 export function showKeyCue(kind) {
   const cue = CUES[kind];
+  alertEl = $('key-alert');
   if (!cue || !alertEl) return false;
+  const island = $('island');
+  const labelEl = $('key-label');
+  const trailingEl = $('key-trailing');
 
   const now = Date.now();
   const repeat = kind === lastKind && now - lastAt < REPEAT_MS;
@@ -66,16 +84,31 @@ export function showKeyCue(kind) {
   lastAt = now;
 
   if (!repeat) {
-    island.dataset.cue = kind;
-    iconEl.setAttribute('href', `#${cue.icon}`);
+    island.dataset.cue = cue.tone || kind;
+    $('key-icon').setAttribute('href', `#${cue.icon}`);
     labelEl.textContent = cue.label;
     trailingEl.replaceChildren(...cue.trailing());
-    // Quitar y volver a poner la clase repite el salto del icono y el fundido del texto
-    alertEl.classList.remove('is-pulse');
-    void alertEl.offsetWidth;
-    alertEl.classList.add('is-pulse');
   }
-  return showKeys(cue.ms);
+  const onIsland = showKeys(cue.ms);
+  const inline = state.isExpanded && clipboardCues.has(kind);
+  hideInlineCue();
+  if (inline) {
+    alertEl.dataset.inline = 'true';
+    inlineTimer = setTimeout(hideInlineCue, cue.ms);
+  }
+  if (!repeat && (onIsland || inline)) {
+    const iconChip = alertEl.querySelector?.('.key-chip svg');
+    motionElements = [iconChip, labelEl, trailingEl];
+    playClipboardMotion(iconChip, cue.tone || kind);
+    playClipboardMotion(labelEl, 'label');
+    playClipboardMotion(trailingEl, 'label');
+  }
+  return onIsland || inline;
+}
+
+/** Indica que se solicitó pegar en la aplicación anterior. */
+export function showPasteHandoff() {
+  if (state.settings?.keyboardShortcuts !== false) showKeyCue('app-paste');
 }
 
 /** Lo que manda main (keyboard:event). Respeta los ajustes keyboardCaps / keyboardShortcuts / keyboardShift. */

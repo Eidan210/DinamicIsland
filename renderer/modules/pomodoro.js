@@ -8,10 +8,11 @@
 //  de cada cambio con onPomodoroRender.
 // =============================================================================
 
-import { $, animate, setText, setRollingText, formatCountdown, plural, SPRING, SPRING_POP } from './utils.js';
+import { $, animate, cssEasing, getMotionScale, setText, setRollingText, formatCountdown, plural, SPRING } from './utils.js';
 import { state } from './state.js';
 import { getActivities, onShapeChange, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
+import { getCurrentTab, onTabChange } from './tabs.js';
 import { testLight } from './light.js';
 import { addLocalNotice } from './notices.js';
 import { reactClawd } from './clawd.js';
@@ -23,7 +24,7 @@ const CELEBRATION_MS = 5000;
 
 export function getPomodoroLabel(pomodoro = state.pomodoro) {
   if (pomodoro.phase === 'break' && ['running', 'paused'].includes(pomodoro.status)) {
-    return pomodoro.status === 'paused' ? 'Descanso en pausa' : 'Descanso · 5 min';
+    return pomodoro.status === 'paused' ? 'Descanso en pausa' : `Descanso · ${pomodoro.breakMinutes ?? 5} min`;
   }
   return POMODORO_LABELS[pomodoro.status] || '';
 }
@@ -42,6 +43,7 @@ const pomoToggle = $('pomo-toggle');
 const pomoToggleText = $('pomo-toggle-text');
 const pomoReset = $('pomo-reset');
 const pomoCount = $('pomo-count');
+let presetButtons = [];
 // ...la isla y su burbuja.
 const activityProgress = $('activity-progress');
 const activityText = $('activity-text');
@@ -109,12 +111,13 @@ export function renderPomodoro({ animateRings = false } = {}) {
   setRollingText(pomoTime, time, { countDown: true });
   setText(pomoLabel, label);
   setText(pomoMinutes, `${pomodoro.minutes} min`);
-  const blocks = Math.max(1, Math.ceil(pomodoro.minutes / 25));
+  const blocks = pomodoro.blocksTotal ?? Math.max(1, Math.ceil(pomodoro.minutes / 25));
+  const breakMinutes = pomodoro.breakMinutes ?? 5;
   setText(pomoCount, `Bloque ${pomodoro.blockIndex || 1}/${blocks} · ${pomodoro.completedToday || 0} hoy`);
   const plan = $('pomo-plan');
   if (plan) {
-    setText(plan, `${plural(blocks, 'bloque', 'bloques')} de foco · ${plural(blocks, 'descanso', 'descansos')} de 5 min`);
-    plan.title = `${pomodoro.minutes} min de concentración + ${blocks * 5} min de descanso`;
+    setText(plan, `${plural(blocks, 'bloque', 'bloques')} de foco · ${plural(blocks, 'descanso', 'descansos')} de ${breakMinutes} min`);
+    plan.title = `${pomodoro.minutes} min de concentración + ${blocks * breakMinutes} min de descanso`;
   }
   setText(pomoToggleText, POMODORO_BUTTON[status] || 'Iniciar');
   pomoToggle.dataset.running = String(running);
@@ -122,9 +125,11 @@ export function renderPomodoro({ animateRings = false } = {}) {
   pomoReset.disabled = status === 'idle';
   pomoMinus.disabled = locked || pomodoro.minutes <= STEP_MINUTES;
   pomoPlus.disabled = locked || pomodoro.minutes >= MAX_MINUTES;
-  document.querySelectorAll('[data-focus-minutes]').forEach(button => {
+  const customMinutes = $('focus-custom-minutes');
+  if (customMinutes) setText(customMinutes, `${pomodoro.customMinutes ?? pomodoro.minutes} min`);
+  presetButtons.forEach(button => {
     button.disabled = locked;
-    button.setAttribute('aria-pressed', String(Number(button.dataset.focusMinutes) === pomodoro.minutes));
+    button.setAttribute('aria-pressed', String(button.dataset.focusPreset === (pomodoro.preset ?? 'custom')));
   });
 
   // Isla
@@ -138,32 +143,46 @@ export function renderPomodoro({ animateRings = false } = {}) {
 /** Lo único que cambia cada segundo: el tiempo y los anillos. */
 function renderPomodoroTick() {
   const time = formatCountdown(getRemainingMs());
+  const progress = getProgress();
   // Los dígitos que cambian ruedan hacia abajo (es una cuenta atrás).
-  setRollingText(pomoTime, time, { countDown: true });
-  setRollingText(activityText, time, { countDown: true });
-  setRings(getProgress(), false);
-  renderFocusPlan();
+  if (state.isExpanded && getCurrentTab() === 'focus') {
+    setRollingText(pomoTime, time, { countDown: true });
+    setFocusRing(progress, false);
+    renderFocusPlan();
+  } else if (state.shape === 'activity' && getActivities().includes('pomodoro')) {
+    setRollingText(activityText, time, { countDown: true });
+    setRing(activityProgress, progress, false);
+    setRing(bubbleProgress, progress, false);
+  }
   renderListeners.forEach((listener) => listener({ animateRings: false, tick: true }));
 }
 
 function setRings(progress, withAnimation) {
-  const percent = Math.round(progress * 100);
-  pomoRingWrap.setAttribute('aria-valuenow', String(percent));
-  pomoRingWrap.setAttribute('aria-valuetext', `${percent}% del bloque · ${getPomodoroLabel()}`);
-  [pomoProgress, activityProgress, bubbleProgress].forEach((ring) =>
-    setRing(ring, progress, withAnimation)
-  );
+  setFocusRing(progress, withAnimation);
+  setRing(activityProgress, progress, withAnimation);
+  setRing(bubbleProgress, progress, withAnimation);
 }
 
-/** La secuencia muestra los bloques reales de 25 min y sus descansos. */
+function setFocusRing(progress, withAnimation) {
+  const percent = Math.round(progress * 100);
+  const valueText = `${percent}% del bloque · ${getPomodoroLabel()}`;
+  if (pomoRingWrap.getAttribute('aria-valuenow') !== String(percent)) pomoRingWrap.setAttribute('aria-valuenow', String(percent));
+  if (pomoRingWrap.getAttribute('aria-valuetext') !== valueText) pomoRingWrap.setAttribute('aria-valuetext', valueText);
+  setRing(pomoProgress, progress, withAnimation);
+}
+
+/** La secuencia representa la duración real de cada bloque y descanso. */
 function renderFocusPlan() {
   const timeline = $('focus-timeline');
   if (!timeline) return;
   const { pomodoro } = state;
   const minutes = Math.min(MAX_MINUTES, Math.max(STEP_MINUTES, Number(pomodoro.minutes) || 25));
-  const blocks = Math.ceil(minutes / 25);
-  if (timeline.dataset.minutes !== String(minutes)) {
-    timeline.dataset.minutes = String(minutes);
+  const blockMinutes = pomodoro.blockMinutes ?? 25;
+  const breakMinutes = pomodoro.breakMinutes ?? 5;
+  const blocks = Math.ceil(minutes / blockMinutes);
+  const planKey = `${minutes}/${blockMinutes}/${breakMinutes}`;
+  if (timeline.dataset.plan !== planKey) {
+    timeline.dataset.plan = planKey;
     const nodes = [];
     for (let index = 0; index < blocks; index++) {
       for (const phase of ['focus', 'break']) {
@@ -171,7 +190,7 @@ function renderFocusPlan() {
         part.className = 'focus-plan-phase';
         part.dataset.phase = phase;
         part.dataset.block = String(index + 1);
-        const duration = phase === 'break' ? 5 : Math.min(25, minutes - index * 25);
+        const duration = phase === 'break' ? breakMinutes : Math.min(blockMinutes, minutes - index * blockMinutes);
         part.style.flexGrow = String(duration);
         part.title = `${phase === 'break' ? 'Descanso' : 'Foco'} · ${duration} min`;
         part.appendChild(document.createElement('i'));
@@ -186,7 +205,9 @@ function renderFocusPlan() {
     const block = Number(part.dataset.block);
     const complete = pomodoro.status === 'finished' || block < current || (block === current && pomodoro.phase === 'break' && part.dataset.phase === 'focus');
     const active = started && !complete && block === current && part.dataset.phase === (pomodoro.phase || 'focus');
-    part.dataset.state = complete ? 'done' : active ? 'active' : 'next';
+    const phaseState = complete ? 'done' : active ? 'active' : 'next';
+    if (!active && part.dataset.state === phaseState) continue;
+    if (part.dataset.state !== phaseState) part.dataset.state = phaseState;
     part.style.setProperty('--phase-progress', String(complete ? 1 : active ? getProgress() : 0));
   }
 }
@@ -210,7 +231,7 @@ export function setRing(circle, progress, withAnimation) {
 
   if (withAnimation && Math.abs(previousOffset - offset) > 1) {
     const animation = animate(circle, [{ strokeDashoffset: previousOffset }, { strokeDashoffset: offset }], {
-      duration: 750,
+      duration: 520,
       easing: SPRING,
     });
     if (animation) {
@@ -227,7 +248,7 @@ export function setRing(circle, progress, withAnimation) {
  * ve (panel abierto, o la isla o una burbuja con él): si no se ve, no gasta nada.
  */
 function updatePomodoroTicker() {
-  const visible = state.isExpanded || (state.shape === 'activity' && getActivities().includes('pomodoro'));
+  const visible = !document.hidden && (state.isExpanded || (state.shape === 'activity' && getActivities().includes('pomodoro')));
   if (state.pomodoro.status !== 'running' || !visible) {
     clearTimeout(pomodoroTicker);
     pomodoroTicker = null;
@@ -248,7 +269,7 @@ function updatePomodoroTicker() {
   tick();
 }
 
-/** ¡Pomodoro terminado! Ojos felices, rebote y destello verde. */
+/** El aviso marca el fin del bloque y el dial hace un gesto breve. */
 function celebrate() {
   state.celebrateUntil = Date.now() + CELEBRATION_MS;
   updateShape(); // la isla muestra "¡Listo!" aunque estuviera encogida
@@ -261,32 +282,29 @@ function celebrate() {
     tone: 'success',
   });
 
-  animate(island, [{ scale: '1' }, { scale: '1.12' }, { scale: '0.97' }, { scale: '1' }], {
-    duration: 650,
-    delay: 300,
-    easing: 'ease-out',
-  });
-  animate(
-    island,
-    [{ boxShadow: '0 0 0 0 rgba(61, 255, 143, 0.6)' }, { boxShadow: '0 0 0 18px rgba(61, 255, 143, 0)' }],
-    { duration: 1000, delay: 300, iterations: 2 }
-  );
-  if (state.isExpanded) {
-    animate(pomoRingWrap, [{ scale: '1' }, { scale: '1.08' }, { scale: '1' }], { duration: 600, easing: SPRING_POP });
-  }
+  if (pomoRingWrap.checkVisibility({ visibilityProperty: true })) tapDial(1.065, 480);
+}
+
+let dialFeedback = null;
+function tapDial(peak, duration = 320) {
+  dialFeedback?.cancel();
+  dialFeedback = animate(pomoRingWrap, [
+    { scale: 1 },
+    { scale: peak > 1 ? .98 : 1.016, offset: .18 },
+    { scale: peak, offset: .46 },
+    { scale: 1 },
+  ], { duration: duration * getMotionScale(), easing: cssEasing('--spring-response') });
 }
 
 /** Empieza o pausa (si ya terminó, empieza otro). */
 export function togglePomodoro() {
   if (state.pomodoro.status === 'running') {
     window.notch.pomodoro.pause();
+    tapDial(.97);
   } else {
     window.notch.pomodoro.start();
     if (typeof reactClawd === 'function') reactClawd('focusStart');
-    animate(pomoRingWrap, [{ scale: '1' }, { scale: '1.045' }, { scale: '1' }], {
-      duration: 320,
-      easing: 'cubic-bezier(0.3, 1.2, 0.4, 1)',
-    });
+    tapDial(1.047);
   }
 }
 
@@ -305,22 +323,23 @@ function changeMinutes(direction) {
       { transform: `translateY(${direction > 0 ? 7 : -7}px)`, opacity: 0.2 },
       { transform: 'translateY(0)', opacity: 1 },
     ],
-    { duration: 280, easing: SPRING }
+    { duration: 240 * getMotionScale(), easing: cssEasing('--spring-smooth') }
   );
 }
 
 export function initPomodoro() {
+  presetButtons = document.querySelectorAll('[data-focus-preset]');
   pomoToggle.addEventListener('click', togglePomodoro);
-  pomoReset.addEventListener('click', () => window.notch.pomodoro.reset());
+  pomoReset.addEventListener('click', () => {
+    window.notch.pomodoro.reset();
+    tapDial(.963);
+  });
   pomoMinus.addEventListener('click', () => changeMinutes(-1));
   pomoPlus.addEventListener('click', () => changeMinutes(1));
-  document.querySelectorAll('[data-focus-minutes]').forEach(button => button.addEventListener('click', () => {
-    if (button.disabled) return;
-    window.notch.pomodoro.setMinutes(Number(button.dataset.focusMinutes));
-    animate(pomoRingWrap, [{ scale: '0.97' }, { scale: '1.02' }, { scale: '1' }], {
-      duration: 280,
-      easing: 'cubic-bezier(0.3, 1.2, 0.4, 1)',
-    });
+  presetButtons.forEach(button => button.addEventListener('click', () => {
+    if (button.disabled || button.getAttribute('aria-pressed') === 'true') return;
+    window.notch.pomodoro.setPreset(button.dataset.focusPreset);
+    tapDial(1.032);
   }));
   const renderGoal = stats => {
     if (!stats || !Number.isFinite(stats.todayMinutes) || !Number.isFinite(stats.dailyTargetMinutes)) return;
@@ -340,7 +359,10 @@ export function initPomodoro() {
   window.notch.pomodoro.onChange(onPomodoroState);
   onPanelChange((expanded) => {
     if (expanded) renderPomodoro();
+    updatePomodoroTicker();
   });
+  onTabChange(tab => { if (tab === 'focus' && state.isExpanded) renderPomodoro(); });
+  document.addEventListener('visibilitychange', updatePomodoroTicker);
   // Cada vez que la isla cambia de forma, la cuenta atrás se enciende o se apaga.
   onShapeChange(updatePomodoroTicker);
 }

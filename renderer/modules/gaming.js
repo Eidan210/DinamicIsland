@@ -2,8 +2,9 @@ import { state } from './state.js';
 import { getCurrentTab, onTabChange } from './tabs.js';
 import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
-import { updateClawd, cycleGamingScene } from './clawd.js';
+import { cycleGamingScene } from './clawd.js';
 import { updateShape, onShapeChange } from './island.js';
+import { getMotionScale, setRollingText } from './utils.js';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { const node = el(id); if (node && node.textContent !== value) node.textContent = value; };
@@ -24,34 +25,57 @@ function syncPrompt() {
   if (!node) return;
   const offer = state.gaming.prompt;
   const visible = Boolean(offer && Date.now() < offer.expiresAt && state.shape === 'game-prompt');
-  node.dataset.visible = String(visible);
-  node.inert = !visible;
-  node.setAttribute('aria-hidden', String(!visible));
+  if (node.dataset.visible !== String(visible)) {
+    node.dataset.visible = String(visible);
+    node.inert = !visible;
+    node.setAttribute('aria-hidden', String(!visible));
+  }
+  if (!visible) return;
   text('gaming-invitation-name', offer?.name || 'Juego detectado');
   for (const id of ['gaming-invitation-accept', 'gaming-invitation-decline']) el(id).disabled = pendingAction;
 }
 
 function metric(id, value) {
-  const node = el(id);
-  if (node?.firstChild?.nodeType === Node.TEXT_NODE && node.firstChild.nodeValue !== value) node.firstChild.nodeValue = value;
+  const node = el(id)?.querySelector('.gaming-reading');
+  if (!node || node.dataset.rollText === value) return;
+  if (shown && getMotionScale()) setRollingText(node, value);
+  else {
+    node.textContent = value;
+    node.dataset.rollText = value;
+  }
 }
-function setMeter(id, value) { el(id)?.style.setProperty('--level', `${Math.min(100, Math.max(0, value || 0))}%`); }
+function setMeter(id, value) {
+  const style = el(id)?.style;
+  const level = `${Math.round(Math.min(100, Math.max(0, value || 0)))}%`;
+  if (style && style.getPropertyValue('--level') !== level) style.setProperty('--level', level);
+}
 function drawHistory(gpu, at) {
   if (at === lastSampleAt) return;
   lastSampleAt = at;
-  if (!valid(gpu?.utilization)) { history.length = 0; el('gaming-gpu-line').setAttribute('d', ''); el('gaming-gpu-area').setAttribute('d', ''); return; }
-  history.push(gpu.utilization);
+  const point = el('gaming-gpu-point');
+  const hasReading = valid(gpu?.utilization);
+  point.toggleAttribute('hidden', !hasReading);
+  if (!hasReading) {
+    history.length = 0;
+    el('gaming-gpu-line').setAttribute('d', '');
+    el('gaming-gpu-area').setAttribute('d', '');
+    return;
+  }
+  history.push(Math.min(100, Math.max(0, gpu.utilization)));
   if (history.length > 30) history.shift();
-  const points = history.map((v, i) => [120 - (history.length - i - 1) * (120 / 29), 30 - v * .27]);
+  const step = 108 / Math.max(8, history.length - 1);
+  const points = history.map((v, i) => [114 - (history.length - i - 1) * step, 28 - v * .23]);
   const path = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   el('gaming-gpu-line').setAttribute('d', path);
-  el('gaming-gpu-area').setAttribute('d', points.length > 1 ? `${path} L120,32 L${points[0][0].toFixed(1)},32 Z` : '');
+  el('gaming-gpu-area').setAttribute('d', points.length > 1 ? `${path} L114,32 L${points[0][0].toFixed(1)},32 Z` : '');
+  point.setAttribute('cy', points.at(-1)[1].toFixed(1));
 }
 function renderClock() {
   const gaming = state.gaming;
   const age = gaming.telemetry?.at ? Math.max(0, Date.now() - gaming.telemetry.at) : Infinity;
   const stale = age > 12000;
-  el('gaming')?.setAttribute('data-stale', String(stale));
+  const panel = el('gaming');
+  if (panel.dataset.stale !== String(stale)) panel.dataset.stale = String(stale);
   text('gaming-live-text', stale ? 'Telemetría' : 'En vivo');
   text('gaming-freshness', !Number.isFinite(age) ? 'Sin datos' : stale ? 'Última lectura' : 'Actualizada');
   if (gaming.phase === 'active' && gaming.startedAt) {
@@ -67,9 +91,6 @@ function render() {
   const busy = ['starting', 'active', 'restoring'].includes(phase);
   const unavailable = !source.available;
   const recovery = source.recoveryNeeded && !busy;
-  el('gaming').dataset.phase = phase;
-  document.documentElement.dataset.gamingPhase = phase;
-  el('island').dataset.gamingPhase = phase;
   el('gaming').dataset.connected = String(!unavailable);
   text('gaming-status', unavailable ? 'Sin script' : { idle: 'Listo', starting: 'Preparando', active: 'Activo', restoring: 'Restaurando', error: 'Revisar' }[phase] || 'Listo');
   text('gaming-launch-label', unavailable ? 'Conectar tu script' : recovery ? 'Recuperar ajustes' : phase === 'active' ? 'Terminar sesión' : phase === 'starting' ? 'Cancelar inicio' : phase === 'restoring' ? 'Restaurando…' : 'Activar Bestia');
@@ -78,7 +99,7 @@ function render() {
   el('gaming-choose-script').disabled = busy || pendingAction;
   el('gaming-restore').hidden = !recovery;
   el('gaming-config').disabled = unavailable;
-  el('gaming-source-path').textContent = source.path || 'Selecciona tu MODO_BESTIA_PRO.bat';
+  text('gaming-source-path', source.path || 'Selecciona tu MODO_BESTIA_PRO.bat');
   el('gaming-source-path').title = source.path || '';
   if (phase !== 'active') text('gaming-session', phase === 'restoring' ? 'Un momento: guardando la restauración' : phase === 'starting' ? 'Windows puede pedir permisos de administrador' : 'Ajustes reversibles · permisos de Windows al activar');
   const sample = gaming.telemetry;
@@ -95,7 +116,7 @@ function render() {
   setMeter('gaming-gpu-bar', g?.utilization);
   setMeter('gaming-cpu-bar', sample?.cpu);
   setMeter('gaming-vram-bar', g?.vramTotalMB ? 100 * g.vramUsedMB / g.vramTotalMB : 0);
-  if (sample) drawHistory(g, sample.at);
+  drawHistory(g, sample?.at);
   const game = sample?.games?.[0];
   text('gaming-game', game?.name || 'Sin juego activo');
   text('gaming-game-status', game ? 'Jugando' : phase === 'active' ? 'Modo Bestia activo' : 'En espera');
@@ -118,22 +139,32 @@ function render() {
   el('gaming-message').dataset.error = String(Boolean(localError || scriptWarning) || phase === 'error' || unavailable);
   el('gaming-launch').title = busy ? 'Al terminar se restauran los ajustes guardados por el script' : 'Inicia la opción 1 con el perfil 3 · requiere permisos de administrador';
   renderClock();
-  syncPrompt();
 }
 
 export function setGamingState(value) {
   if (!value || typeof value !== 'object') return;
+  const previous = state.gaming;
   state.gaming = value;
-  localError = '';
-  render();
-  updateShape();
-  updateClawd();
+  const phase = value.phase || 'idle';
+  if (el('gaming').dataset.phase !== phase) {
+    el('gaming').dataset.phase = phase;
+    document.documentElement.dataset.gamingPhase = phase;
+    el('island').dataset.gamingPhase = phase;
+  }
+  if (shown) render();
+  if (previous.phase !== value.phase || previous.prompt?.id !== value.prompt?.id) updateShape();
 }
 function syncVisibility() {
   const visible = state.isExpanded && getCurrentTab() === 'gaming' && !document.hidden && !fullscreenHidden && !appPaused;
-  if (visible !== shown) { shown = visible; window.notch.gaming?.setVisible(visible); }
-  if (visible) runOnBeat('gaming-hud', beat => { if (beat % 8 === 0) renderClock(); });
-  else stopOnBeat('gaming-hud');
+  if (visible === shown) return;
+  shown = visible;
+  window.notch.gaming?.setVisible(visible);
+  if (visible) {
+    render();
+    runOnBeat('gaming-hud', beat => { if (beat % 8 === 0) renderClock(); });
+  } else {
+    stopOnBeat('gaming-hud');
+  }
 }
 async function perform(action) {
   if (pendingAction || !window.notch.gaming) return;
@@ -179,7 +210,7 @@ export function initGaming() {
       pendingAction = true; syncPrompt();
       try { const result = await window.notch.gaming[action](offer.id); if (result) setGamingState(result); }
       catch { localError = 'No se pudo iniciar Gaming. Puedes reintentarlo desde la pestaña Gaming.'; }
-      finally { pendingAction = false; render(); }
+      finally { pendingAction = false; syncPrompt(); if (shown) render(); }
     });
   }
   el('gaming-invitation')?.addEventListener('keydown', event => {

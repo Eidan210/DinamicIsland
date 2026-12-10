@@ -72,11 +72,10 @@ import { initNote, loadNote } from './note.js';
 import { initTheme, setTheme } from './theme.js';
 import { initMotion, applyMotionSetting } from './motion.js';
 import { initAi, setAiState } from './ai.js';
-import { initChat, loadChat, applyChatSettings } from './chat.js';
+import { initChat, loadChat, applyChatSettings, onChatBusyChange } from './chat.js';
 import { initAiQuick } from './ai-quick.js';
 import { initGlow } from './glow.js';
 import { initClawd, greetClawd, scheduleBye, setClawdSleeping } from './clawd.js';
-import { initKitten } from './kitten.js';
 import { initClipPage } from './clip-page.js';
 import { initClipboard, loadClipboard } from './clipboard.js';
 import { initTray, loadTray } from './tray.js';
@@ -88,13 +87,25 @@ import { initComputer } from './computer.js';
 import { initGaming, setGamingState } from './gaming.js';
 import { initAgenda, loadInitialAgenda } from './agenda.js';
 
-const HELLO_MS = 3400; // al arrancar, la isla saluda brevemente antes de asentarse
 
 /** Pide a main.js el estado de todo. Si algo falla, lo demás se carga igual. */
-async function loadInitialState() {
-  const requests = {
-    settings: window.notch.getSettings(),
-    theme: window.notch.theme.get(),
+async function loadInitialState(requests) {
+  const names = Object.keys(requests);
+  const results = await Promise.allSettled(Object.values(requests));
+  const loaded = {};
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      loaded[names[index]] = result.value;
+    } else {
+      console.warn(`No se pudo cargar "${names[index]}", uso valores por defecto:`, result.reason);
+      loaded[names[index]] = null;
+    }
+  });
+  return loaded;
+}
+
+function loadInitialContent() {
+  return loadInitialState({
     pomodoro: window.notch.pomodoro.getState(),
     links: window.notch.links.getAll(),
     media: window.notch.media.getState(),
@@ -110,19 +121,7 @@ async function loadInitialState() {
     clipboard: window.notch.clipboard.getState(),
     tray: window.notch.tray.getState(),
     gaming: window.notch.gaming?.getState(),
-  };
-  const names = Object.keys(requests);
-  const results = await Promise.allSettled(Object.values(requests));
-  const loaded = {};
-  results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
-      loaded[names[index]] = result.value;
-    } else {
-      console.warn(`No se pudo cargar "${names[index]}", uso valores por defecto:`, result.reason);
-      loaded[names[index]] = null;
-    }
   });
-  return loaded;
 }
 
 async function init() {
@@ -135,7 +134,7 @@ async function init() {
   initPanel();
   initTabs();
   initStudio();
-  initLiveActivities();
+  const renderLiveActivities = initLiveActivities();
   initClock();
   initPomodoro();
   initMusic();
@@ -158,8 +157,7 @@ async function init() {
   initTopbarActions();
   initAi();
   initGlow();
-  initKitten();
-  initClawd({ keepAwakeFor });
+  initClawd({ keepAwakeFor, onChatBusyChange });
   onLaunchGreeting((opts) => greetClawd(opts));
   initClipPage();
   initClipboard();
@@ -168,30 +166,45 @@ async function init() {
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo
   initCoucouHome();
 
+  void window.notch.getEdition?.().then(async edition => {
+    if (edition !== 'premium') return;
+    const { initPremiumTools } = await import('./premium-tools.js');
+    initPremiumTools();
+  }).catch(error => console.warn('No se pudieron cargar las herramientas Premium.', error));
+
   // Al guardar config/settings.json, se aplica al momento.
   window.notch.onSettingsChange((newSettings) => {
     state.settings = { ...state.settings, ...newSettings };
     applyMotionSetting();
     applyLightSettings();
-    if (typeof state.settings.topGap === "number") document.documentElement.style.setProperty("--top-gap", `${state.settings.topGap}px`);
     applyClockSettings();
     applyTabShortcuts();
     applyTopbarShortcuts();
     applyIslandStyle();
     renderIslandToggle();
     renderLyricsToggle();
+    renderLiveActivities?.();
     applyChatSettings();
     scheduleBye(); // "clawdByeTime" puede haber cambiado
     updateShape(); // (también revisa el glow y a Clawd)
   });
 
   // 2. Pedimos a main.js el estado actual de todo.
-  const loaded = await loadInitialState();
-  if (loaded.settings) state.settings = { ...state.settings, ...loaded.settings };
+  const appearance = loadInitialState({ settings: window.notch.getSettings(), theme: window.notch.theme.get() });
+  const content = loadInitialContent();
+  const { settings, theme } = await appearance;
+  if (settings) state.settings = { ...state.settings, ...settings };
   applyLightSettings(); // initLight() corrió antes con los valores por defecto
   applyMotionSetting();
-  if (state.settings && typeof state.settings.topGap === "number") document.documentElement.style.setProperty("--top-gap", `${state.settings.topGap}px`);
-  if (loaded.theme) setTheme(loaded.theme);
+  if (theme) setTheme(theme);
+  applyIslandStyle();
+  // La ventana puede estar oculta aunque Chromium ya haya cargado la página.
+  // El saludo no depende de que terminen de cargar los datos del panel.
+  void window.notch.waitForLaunchWindow().then((visible) => {
+    if (visible) startLaunchGreeting({ onComplete: () => window.notch.finishLaunchGreeting() });
+  });
+
+  const loaded = await content;
   if (loaded.pomodoro) state.pomodoro = loaded.pomodoro;
   if (loaded.media) loadInitialMedia(loaded.media);
   if (loaded.lyrics) setLyrics(loaded.lyrics);
@@ -213,7 +226,6 @@ async function init() {
   applyClockSettings();
   applyTabShortcuts();
   applyTopbarShortcuts();
-  applyIslandStyle();
   renderIslandToggle();
   renderLyricsToggle();
   renderPomodoro();
@@ -225,7 +237,6 @@ async function init() {
   //    funcionando (si hay un aviso importante, se ve el aviso).
   startHome(); // lo que ya había no brilla como novedad
   state.initialized = true;
-  if (!startLaunchGreeting({ duration: HELLO_MS })) keepAwakeFor(HELLO_MS);
   loadInitialNotices(loaded.notices);
   initBattery();
   // 5. Escucha de teclado y portapapeles global (Fase 11)
@@ -251,4 +262,4 @@ init();
 
 // Para pruebas de luz y saludo en consola o scripts
 window.__notchLight = { playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName, state };
-window.__notchGreeting = () => startLaunchGreeting({ duration: 3400, force: true });
+window.__notchGreeting = startLaunchGreeting;

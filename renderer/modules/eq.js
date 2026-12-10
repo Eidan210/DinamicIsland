@@ -27,7 +27,7 @@ const LIVE =
   '.island[data-shape="activity"] .activity[data-kind="music"] .eq, ' +
   '.island[data-shape="banner"] .banner .eq, ' +
   '.island[data-shape="expanded"] .view.is-active .player[data-state="ok"] .eq, ' +
-  '.island[data-shape="expanded"] .view.is-active .widget-music:not([hidden]):not([data-size="2x1"])[data-has-track="true"] .eq';
+  '.island[data-shape="expanded"] .view.is-active .home[data-editing="true"] .widget-music:not([hidden]):not([data-size="2x1"])[data-has-track="true"] .eq';
 
 export const REST = 0.35; // altura de reposo (coincide con scaleY(0.35) en styles.css)
 export const MIN_BAR = 0.25;
@@ -245,6 +245,8 @@ export function initEq() {
     attributes: true,
     attributeFilter: ['data-reduce-motion'],
   });
+  const home = $('home');
+  if (home) observer.observe(home, { attributes: true, attributeFilter: ['data-editing'] });
   const homeMusic = $('home-music');
   if (homeMusic) {
     observer.observe(homeMusic, {

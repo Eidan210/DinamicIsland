@@ -13,6 +13,7 @@
 // =============================================================================
 
 import { state } from './state.js';
+import { finishMotion, getMotionScale } from './utils.js';
 
 // Lo que pide Windows (cambia al momento si tocas el ajuste de Windows).
 const systemReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,10 +21,21 @@ const systemReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 export function applyMotionSetting() {
   const mode = state.settings.animations;
   const reduce = mode === 'off' || (mode === 'system' && systemReduce.matches);
-  document.documentElement.dataset.reduceMotion = String(reduce);
+  const dataset = document.documentElement.dataset;
+  const nextAnimations = String(mode || 'always');
+  if (dataset.animations !== nextAnimations) dataset.animations = nextAnimations;
+  if (dataset.reduceMotion !== String(reduce)) dataset.reduceMotion = String(reduce);
 }
 
 export function initMotion() {
   systemReduce.addEventListener('change', applyMotionSetting);
   applyMotionSetting();
+  new MutationObserver(() => {
+    if (!getMotionScale()) finishMotion();
+  }).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-reduce-motion', 'data-animation-suspended', 'data-animations'],
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!getMotionScale()) finishMotion();
+  });
 }

@@ -160,7 +160,10 @@ function createTile(id) {
   const meta = el('span', 'file-meta');
   const actions = el('span', 'file-actions');
   actions.append(iconButton('file-show', 'i-folder', 'Mostrar en la carpeta'), iconButton('file-remove', 'i-close', 'Quitar de la bandeja'));
-  tile.append(icon, name, meta, actions);
+  const newBadge = el('span', 'file-new-badge');
+  newBadge.setAttribute('aria-hidden', 'true');
+  newBadge.append(svgIcon('i-check-mark'));
+  tile.append(icon, name, meta, actions, newBadge);
   tile.addEventListener('animationend', (event) => {
     if (event.target === tile) tile.classList.remove('is-new');
   });

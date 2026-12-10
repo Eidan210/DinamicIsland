@@ -100,7 +100,7 @@ function render(now = new Date()) {
       dot.setAttribute('cx', String(pos.x));
       dot.setAttribute('cy', String(pos.y));
       dot.setAttribute('r', '2.5');
-      dot.setAttribute('fill', ev.minutes < nowMinutes ? 'rgba(255,255,255,0.3)' : '#fff');
+      dot.classList.add(ev.minutes < nowMinutes ? 'is-past' : 'is-upcoming');
       pointsGroup.appendChild(dot);
     });
   }

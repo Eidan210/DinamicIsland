@@ -1,32 +1,28 @@
 // =============================================================================
 //  renderer/modules/agenda.js — Pestaña dedicada «Agenda» (Hito 3 · Imagen 6)
 // -----------------------------------------------------------------------------
-//  Tablero de 3 bloques adaptado al panel de 720px (oscuro y claro):
-//    1. Bloque izquierdo (TodoList / resumen): contador hechas/total (ej. 4/5),
-//       icono de calendario (.ics), fecha seleccionada y botones "+ Nueva tarea"
-//       y "Editar tarea" con edición completa (texto, hora opcional y urgencia).
-//    2. Bloque central: lista combinada de eventos del calendario iCal/Horario
-//       y tareas del día (con check interactivo y hora a la derecha).
-//    3. Bloque derecho: calendario interactivo con conmutador Semana / Mes,
-//       navegación < >, puntos indicadores de actividad y tira horaria inferior
-//       (06  09  12  18  24) con marcador de la hora actual.
+//  Resumen del día, lista de eventos y tareas, y calendario semanal o mensual.
 // =============================================================================
 
-import { $, setText, capitalize } from './utils.js';
+import { $, setText, capitalize, createMotionGroup, cssEasing, getMotionScale } from './utils.js';
 import { state } from './state.js';
 import { onClockTick } from './clock.js';
 import { setTasks as syncNoteTasks } from './tasks.js';
 import { reactClawd } from './clawd.js';
+import { getCurrentTab, onTabChange } from './tabs.js';
+import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
 
 let selectedDateStr = formatLocalDate(new Date());
 let calendarCursor = new Date();
 let calendarMode = 'month'; // 'week' | 'month'
+let dayFilter = 'all';
 let selectedTaskId = null;
 let editingTaskId = null;
 let taskDate = null;
 let urgentDraft = false;
 let taskPending = false;
 let lastClockMinute = -1;
+const calendarMotion = createMotionGroup();
 
 let tasksData = { tasks: [], urgentCount: 0, completedCount: 0, totalCount: 0 };
 let calendarData = {
@@ -77,10 +73,14 @@ function getEventsForDate(dateStr) {
   return all.filter((ev) => ev && ev.date === dateStr);
 }
 
-function hasActivityOnDate(dateStr, todayStr) {
-  const evCount = getEventsForDate(dateStr).length;
+function getActivityCounts(dateStr, todayStr) {
+  const eventCount = getEventsForDate(dateStr).length;
   const taskCount = getTasksForDate(dateStr, todayStr).length;
-  return { hasEvents: evCount > 0, hasTasks: taskCount > 0, total: evCount + taskCount };
+  return { eventCount, taskCount };
+}
+
+function formatCounts(events, tasks) {
+  return `${events} ${events === 1 ? 'evento' : 'eventos'} · ${tasks} ${tasks === 1 ? 'tarea' : 'tareas'}`;
 }
 
 function moveCalendarPeriod(direction) {
@@ -93,6 +93,27 @@ function moveCalendarPeriod(direction) {
   }
   calendarCursor = next;
   renderRightCalendar();
+  revealCalendar(`${direction * 14}px 0`);
+}
+
+function setCalendarMode(mode) {
+  if (mode === calendarMode) return;
+  calendarMode = mode;
+  renderRightCalendar();
+  revealCalendar('0 7px');
+}
+
+function revealCalendar(translate) {
+  if (!state.isExpanded || getCurrentTab() !== 'agenda') return;
+  const scale = getMotionScale();
+  if (!scale) return;
+  calendarMotion.play($('agenda-cal-grid'), [
+    { opacity: .42, translate },
+    { opacity: 1, translate: '0 0' },
+  ], { duration: 260 * scale, easing: cssEasing('--spring-smooth') });
+  calendarMotion.play($('agenda-cal-period'), [
+    { opacity: .5 }, { opacity: 1 },
+  ], { duration: 190 * scale, easing: 'ease-out' });
 }
 
 function formatDateHeader(dateStr) {
@@ -167,7 +188,7 @@ function renderLeftBlock() {
       setText(syncStatusEl, 'Error iCal · revisar enlace');
     } else if (hasUrl) {
       const icalCount = calendarData.icalCount ?? (calendarData.events || []).filter((e) => e.source === 'ical').length;
-      setText(syncStatusEl, `Google Calendar · ${icalCount} ev.`);
+      setText(syncStatusEl, `Calendario .ics · ${icalCount} ${icalCount === 1 ? 'evento' : 'eventos'}`);
     } else {
       setText(syncStatusEl, 'Conectar calendario .ics');
     }
@@ -197,10 +218,7 @@ function renderCenterList() {
   }
 
   setText(titleEl, selectedDateStr === todayStr ? 'Hoy en tu agenda' : `Agenda · ${formatDateHeader(selectedDateStr).label}`);
-  setText(
-    countsEl,
-    `${dayEvents.length} ${dayEvents.length === 1 ? 'evento' : 'eventos'} · ${dayTasks.length} ${dayTasks.length === 1 ? 'tarea' : 'tareas'}`
-  );
+  setText(countsEl, formatCounts(dayEvents.length, dayTasks.length));
 
   // Combinar y ordenar cronológicamente:
   // 1. Eventos todo el día
@@ -226,26 +244,39 @@ function renderCenterList() {
   combined.sort((a, b) => {
     if (a.minutes !== b.minutes) return a.minutes - b.minutes;
     if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1;
+    if (a.kind === 'task' && a.minutes >= 24 * 60) {
+      return Number(b.item.priority === 'urgent') - Number(a.item.priority === 'urgent');
+    }
     return 0;
   });
 
+  const visible = dayFilter === 'all' ? combined : combined.filter((entry) => entry.kind === dayFilter);
+  const activeButton = document.activeElement;
   listEl.replaceChildren();
-  if (emptyEl) emptyEl.hidden = combined.length > 0;
+  if (emptyEl) emptyEl.hidden = visible.length > 0;
+  if (visible.length === 0) {
+    setText($('agenda-empty-title'), {
+      all: 'Sin actividades para este día',
+      event: 'Sin eventos para este día',
+      task: 'Sin tareas para este día',
+    }[dayFilter]);
+    setText($('agenda-empty-sub'), {
+      all: 'Crea una tarea o conecta tu calendario.',
+      event: 'Los eventos del horario y del calendario .ics aparecen aquí.',
+      task: 'Usa Nueva tarea para programar algo este día.',
+    }[dayFilter]);
+  }
 
-  for (const entry of combined) {
+  for (const entry of visible) {
     const li = document.createElement('li');
     if (entry.kind === 'event') {
       const ev = entry.item;
       li.className = `agenda-item is-event${ev.source === 'schedule' ? ' is-schedule' : ' is-ical'}`;
       li.dataset.eventId = ev.id;
 
-      const bar = document.createElement('span');
-      bar.className = 'agenda-event-pill';
-      bar.setAttribute('aria-hidden', 'true');
-
       const tag = document.createElement('span');
       tag.className = 'agenda-event-tag';
-      tag.textContent = ev.source === 'schedule' ? 'HOR' : 'CAL';
+      tag.textContent = ev.source === 'schedule' ? 'Horario' : 'iCal';
 
       const title = document.createElement('span');
       title.className = 'agenda-item-title';
@@ -256,7 +287,7 @@ function renderCenterList() {
       time.className = 'agenda-item-time';
       time.textContent = ev.allDay ? 'Todo el día' : (ev.time || '--:--');
 
-      li.append(bar, tag, title, time);
+      li.append(tag, title, time);
     } else {
       const task = entry.item;
       const isSelected = task.id === selectedTaskId;
@@ -268,18 +299,15 @@ function renderCenterList() {
       checkBtn.className = 'agenda-task-check';
       checkBtn.setAttribute('role', 'checkbox');
       checkBtn.setAttribute('aria-checked', String(Boolean(task.completed)));
+      checkBtn.setAttribute('aria-label', task.text);
       checkBtn.title = task.completed ? 'Marcar como pendiente' : 'Completar tarea';
       if (task.completed) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 24 24');
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', 'M5 13l4 4L19 7');
-        path.setAttribute('stroke', 'currentColor');
-        path.setAttribute('stroke-width', '2.6');
-        path.setAttribute('stroke-linecap', 'round');
-        path.setAttribute('stroke-linejoin', 'round');
-        path.setAttribute('fill', 'none');
-        svg.appendChild(path);
+        svg.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '#i-check-mark');
+        svg.appendChild(use);
         checkBtn.appendChild(svg);
       }
 
@@ -303,7 +331,13 @@ function renderCenterList() {
       editInline.className = 'agenda-task-inline-edit';
       editInline.title = 'Editar esta tarea';
       editInline.setAttribute('aria-label', `Editar ${task.text}`);
-      editInline.textContent = '✎';
+      const editSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      editSvg.setAttribute('viewBox', '0 0 24 24');
+      editSvg.setAttribute('aria-hidden', 'true');
+      const editUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      editUse.setAttribute('href', '#i-compose');
+      editSvg.appendChild(editUse);
+      editInline.appendChild(editSvg);
       editInline.addEventListener('click', (e) => {
         e.stopPropagation();
         selectedTaskId = task.id;
@@ -327,6 +361,9 @@ function renderCenterList() {
     }
 
     listEl.appendChild(li);
+    if (entry.kind === 'task' && activeButton?.parentElement?.dataset.taskId === li.dataset.taskId) {
+      li.querySelector?.(`.${activeButton.className}`)?.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -340,9 +377,9 @@ function renderRightCalendar(now = new Date()) {
   if (weekBtn && monthBtn) {
     const isWeek = calendarMode === 'week';
     weekBtn.classList.toggle('is-active', isWeek);
-    weekBtn.setAttribute('aria-selected', String(isWeek));
+    weekBtn.setAttribute('aria-pressed', String(isWeek));
     monthBtn.classList.toggle('is-active', !isWeek);
-    monthBtn.setAttribute('aria-selected', String(!isWeek));
+    monthBtn.setAttribute('aria-pressed', String(!isWeek));
   }
 
   gridEl.dataset.mode = calendarMode;
@@ -395,7 +432,7 @@ function createDayCell(dateObj, activeMonth, todayStr) {
   const isToday = dateStr === todayStr;
   const isSelected = dateStr === selectedDateStr;
   const isOutside = dateObj.getMonth() !== activeMonth;
-  const activity = hasActivityOnDate(dateStr, todayStr);
+  const { eventCount, taskCount } = getActivityCounts(dateStr, todayStr);
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -404,7 +441,7 @@ function createDayCell(dateObj, activeMonth, todayStr) {
   btn.tabIndex = isSelected ? 0 : -1;
   if (isToday) btn.setAttribute('aria-current', 'date');
   btn.setAttribute('aria-pressed', String(isSelected));
-  btn.setAttribute('aria-label', `${dateObj.getDate()}-${dateObj.getMonth() + 1}-${dateObj.getFullYear()}`);
+  btn.setAttribute('aria-label', `${dateObj.getDate()}/${dateObj.getMonth() + 1}/${dateObj.getFullYear()}, ${formatCounts(eventCount, taskCount)}`);
 
   const num = document.createElement('span');
   num.className = 'agenda-day-num';
@@ -414,18 +451,29 @@ function createDayCell(dateObj, activeMonth, todayStr) {
   dots.className = 'agenda-day-dots';
   dots.setAttribute('aria-hidden', 'true');
 
-  if (activity.hasEvents) {
+  if (eventCount) {
     const evDot = document.createElement('i');
     evDot.className = 'agenda-cal-dot is-event';
     dots.appendChild(evDot);
   }
-  if (activity.hasTasks) {
+  if (taskCount) {
     const taskDot = document.createElement('i');
     taskDot.className = 'agenda-cal-dot is-task';
     dots.appendChild(taskDot);
   }
 
-  btn.append(num, dots);
+  if (calendarMode === 'week') {
+    const { eyebrow } = formatDateHeader(dateStr);
+    const weekday = document.createElement('span');
+    weekday.className = 'agenda-weekday-name';
+    weekday.textContent = isToday ? 'Hoy' : eyebrow;
+    const counts = document.createElement('span');
+    counts.className = 'agenda-weekday-counts';
+    counts.textContent = eventCount || taskCount ? formatCounts(eventCount, taskCount) : 'Libre';
+    btn.append(num, weekday, counts);
+  } else {
+    btn.append(num, dots);
+  }
   btn.addEventListener('click', () => selectDay(dateStr, { focus: true }));
   return btn;
 }
@@ -444,7 +492,11 @@ function renderTimeStrip(now = new Date(), { events = true } = {}) {
 
   markerEl.style.setProperty('--time-pos', pct);
   markerEl.title = `Hora actual · ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-  if (fillEl) fillEl.style.setProperty('--time-pos', pct);
+  markerEl.hidden = selectedDateStr !== formatLocalDate(now);
+  if (fillEl) {
+    fillEl.style.setProperty('--time-pos', pct);
+    fillEl.hidden = markerEl.hidden;
+  }
 
   if (events && eventsTrackEl) {
     eventsTrackEl.replaceChildren();
@@ -463,6 +515,17 @@ function renderTimeStrip(now = new Date(), { events = true } = {}) {
   }
 }
 
+function closeAgendaDrawers() {
+  const taskDrawer = $('agenda-task-drawer');
+  const icalDrawer = $('agenda-ical-drawer');
+  if (taskDrawer && !taskDrawer.hidden) closeTaskDrawer();
+  if (icalDrawer && !icalDrawer.hidden) {
+    icalDrawer.hidden = true;
+    $('agenda-ical-btn')?.setAttribute('aria-expanded', 'false');
+  }
+  if (typeof releasePanelPopover === 'function') releasePanelPopover(closeAgendaDrawers);
+}
+
 export function openTaskDrawer(mode = 'add', task = null) {
   const taskDrawer = $('agenda-task-drawer');
   const icalDrawer = $('agenda-ical-drawer');
@@ -473,6 +536,7 @@ export function openTaskDrawer(mode = 'add', task = null) {
   const deleteBtn = $('agenda-task-delete');
 
   if (!taskDrawer || !titleInput || taskPending) return;
+  if (typeof claimPanelPopover === 'function') claimPanelPopover(closeAgendaDrawers);
   if (icalDrawer) icalDrawer.hidden = true;
   $('agenda-ical-btn')?.setAttribute('aria-expanded', 'false');
 
@@ -507,6 +571,9 @@ export function closeTaskDrawer() {
   if (taskDrawer) taskDrawer.hidden = true;
   editingTaskId = null;
   taskDate = null;
+  if ($('agenda-ical-drawer')?.hidden !== false && typeof releasePanelPopover === 'function') {
+    releasePanelPopover(closeAgendaDrawers);
+  }
 }
 
 function setTaskFeedback(message) {
@@ -534,8 +601,10 @@ export function openIcalDrawer() {
   if (taskDrawer && !taskDrawer.hidden) closeTaskDrawer();
 
   const isHidden = !icalDrawer.hidden;
+  if (!isHidden && typeof claimPanelPopover === 'function') claimPanelPopover(closeAgendaDrawers);
   icalDrawer.hidden = isHidden;
   btn?.setAttribute('aria-expanded', String(!isHidden));
+  if (isHidden && typeof releasePanelPopover === 'function') releasePanelPopover(closeAgendaDrawers);
 
   if (!isHidden) {
     if (input) input.value = calendarData.url || state.settings?.calendarIcsUrl || '';
@@ -614,10 +683,20 @@ export function initAgenda() {
   const nextBtn = $('agenda-cal-next');
   const periodBtn = $('agenda-cal-period');
   const calendarGrid = $('agenda-cal-grid');
+  const filterButtons = document.querySelectorAll?.('[data-agenda-filter]') || [];
+
+  for (const button of filterButtons) {
+    button.addEventListener('click', () => {
+      dayFilter = button.dataset.agendaFilter;
+      for (const choice of filterButtons) choice.setAttribute('aria-pressed', String(choice === button));
+      renderCenterList();
+    });
+  }
 
   calendarGrid?.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.target.dataset?.date) return;
-    const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    const verticalStep = calendarMode === 'week' ? 1 : 7;
+    const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -verticalStep, ArrowDown: verticalStep };
     const offset = offsets[event.key];
     if (typeof offset !== 'number') return;
     event.preventDefault();
@@ -641,6 +720,9 @@ export function initAgenda() {
       event.preventDefault();
       calendarDrawer.hidden = true;
       icalBtn?.setAttribute('aria-expanded', 'false');
+      if ($('agenda-task-drawer')?.hidden !== false && typeof releasePanelPopover === 'function') {
+        releasePanelPopover(closeAgendaDrawers);
+      }
       icalBtn?.focus({ preventScroll: true });
     }
   });
@@ -715,7 +797,28 @@ export function initAgenda() {
     const icalDrawer = $('agenda-ical-drawer');
     if (icalDrawer) icalDrawer.hidden = true;
     icalBtn?.setAttribute('aria-expanded', 'false');
+    if ($('agenda-task-drawer')?.hidden !== false && typeof releasePanelPopover === 'function') {
+      releasePanelPopover(closeAgendaDrawers);
+    }
   });
+
+  function setIcalFeedback(feedback, ok, message) {
+    if (!feedback) return;
+    if (ok && typeof document.createElementNS === 'function' && typeof feedback.replaceChildren === 'function') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('class', 'agenda-feedback-icon');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#i-check-mark');
+      svg.appendChild(use);
+      const label = document.createElement('span');
+      setText(label, message);
+      feedback.replaceChildren(svg, label);
+      return;
+    }
+    setText(feedback, message);
+  }
 
   icalForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -727,11 +830,16 @@ export function initAgenda() {
       const res = await window.notch.calendar.setUrl(url);
       if (res?.ok) {
         if (res.state) setAgendaCalendar(res.state);
-        if (feedback) setText(feedback, url ? `✓ Conectado (${res.count || 0} eventos)` : 'Calendario desconectado');
+        if (feedback) {
+          setIcalFeedback(feedback, Boolean(url), url ? `Conectado (${res.count || 0} eventos)` : 'Calendario desconectado');
+        }
         setTimeout(() => {
           const icalDrawer = $('agenda-ical-drawer');
           if (icalDrawer) icalDrawer.hidden = true;
           icalBtn?.setAttribute('aria-expanded', 'false');
+          if ($('agenda-task-drawer')?.hidden !== false && typeof releasePanelPopover === 'function') {
+            releasePanelPopover(closeAgendaDrawers);
+          }
         }, 650);
       } else if (feedback) {
         setText(feedback, res?.error || 'No se pudo conectar el enlace .ics');
@@ -748,22 +856,15 @@ export function initAgenda() {
       const res = await window.notch.calendar.sync();
       if (res?.state) setAgendaCalendar(res.state);
       if (feedback) {
-        setText(feedback, res?.ok ? `✓ Sincronizado (${res.count || 0} eventos)` : (res?.error || 'Error al sincronizar'));
+        setIcalFeedback(feedback, Boolean(res?.ok), res?.ok ? `Sincronizado (${res.count || 0} eventos)` : (res?.error || 'Error al sincronizar'));
       }
     } catch (err) {
       if (feedback) setText(feedback, err.message || 'Error al sincronizar');
     }
   });
 
-  weekBtn?.addEventListener('click', () => {
-    calendarMode = 'week';
-    renderRightCalendar();
-  });
-
-  monthBtn?.addEventListener('click', () => {
-    calendarMode = 'month';
-    renderRightCalendar();
-  });
+  weekBtn?.addEventListener('click', () => setCalendarMode('week'));
+  monthBtn?.addEventListener('click', () => setCalendarMode('month'));
 
   prevBtn?.addEventListener('click', () => moveCalendarPeriod(-1));
   nextBtn?.addEventListener('click', () => moveCalendarPeriod(1));
@@ -773,7 +874,10 @@ export function initAgenda() {
     selectedDateStr = formatLocalDate(now);
     calendarCursor = now;
     renderAgenda(now);
+    revealCalendar('0 7px');
   });
+  onPanelChange(expanded => { if (!expanded) calendarMotion.cancel(); });
+  onTabChange(tab => { if (tab !== 'agenda') calendarMotion.cancel(); });
 
   window.notch?.tasks?.onChange?.(setAgendaTasks);
   window.notch?.calendar?.onChange?.(setAgendaCalendar);

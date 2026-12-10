@@ -10,16 +10,94 @@
 import { $ } from './utils.js';
 import { state } from './state.js';
 import { getActivity, handlePanelToggle, updateShape } from './island.js';
-import { showTab, showTabByOffset, moveTabIndicator } from './tabs.js';
+import { showTab, showTabByOffset, paintTabIndicator } from './tabs.js';
 import { popEyes } from './eyes.js';
 
 const stage = $('stage');
 const island = $('island');
+const panel = island?.querySelector?.('.panel');
 const panelListeners = [];
 let closePopover = null;
+let moreMenuOpen = false;
+
+function isMoreMenuOpen() {
+  if (moreMenuOpen) return true;
+  const menu = $('coucou-more-menu');
+  if (!menu) return false;
+  try {
+    return Boolean(menu.matches?.(':popover-open') || menu.classList?.contains?.(':popover-open'));
+  } catch {
+    return Boolean(menu.classList?.contains?.(':popover-open'));
+  }
+}
+
+function hideMoreMenu() {
+  const menu = $('coucou-more-menu');
+  const wasOpen = isMoreMenuOpen();
+  moreMenuOpen = false;
+  if (!menu || !wasOpen) return;
+  try { menu.hidePopover?.(); } catch {}
+}
+
+function focusMoreMenu() {
+  const menu = $('coucou-more-menu');
+  if (!menu) return;
+  const item = menu.querySelector?.('.coucou-more-item, button, [href], [tabindex]:not([tabindex="-1"])');
+  const prevActive = document?.activeElement;
+  item?.focus?.({ preventScroll: true });
+  if (document?.activeElement !== prevActive && menu.contains?.(document?.activeElement)) return;
+  menu.focus?.({ preventScroll: true });
+  if (document?.activeElement === menu) return;
+  $('coucou-more-btn')?.focus?.({ preventScroll: true });
+}
+
+function closeOverlaySafely(overlayEl, closeBtnEl, triggerEl) {
+  if (!overlayEl || overlayEl.hidden !== false) return;
+  const prevFocus = document?.activeElement || null;
+  const wasInside = Boolean(prevFocus && overlayEl.contains?.(prevFocus));
+  closeBtnEl?.click?.();
+  const afterFocus = document?.activeElement || null;
+  const movedToTrigger = Boolean(triggerEl && afterFocus === triggerEl) || Boolean(afterFocus && overlayEl.contains?.(afterFocus));
+  if (!movedToTrigger) return;
+  if (!state.isExpanded) {
+    afterFocus?.blur?.();
+    return;
+  }
+  if (isMoreMenuOpen()) {
+    const moreMenu = $('coucou-more-menu');
+    const moreBtn = $('coucou-more-btn');
+    afterFocus?.blur?.();
+    if (!wasInside && prevFocus && (prevFocus === moreBtn || moreMenu?.contains?.(prevFocus))) {
+      prevFocus.focus?.({ preventScroll: true });
+    } else {
+      focusMoreMenu();
+    }
+    return;
+  }
+  if (!wasInside && prevFocus && prevFocus !== triggerEl && prevFocus.isConnected !== false) {
+    prevFocus.focus?.({ preventScroll: true });
+  }
+}
+
+const closeChatMenu = () => {
+  closeOverlaySafely($('chat-model-menu'), $('chat-model-menu-close'), $('chat-model-trigger'));
+};
+closeChatMenu._overlayId = 'chat-model-menu';
+
+const closeLinkEditor = () => {
+  closeOverlaySafely($('link-editor'), $('link-editor-close'), $('link-add'));
+};
+closeLinkEditor._overlayId = 'link-editor';
+
+function closeExternalOverlays(except) {
+  if (except !== 'chat-model-menu') closeChatMenu();
+  if (except !== 'link-editor') closeLinkEditor();
+}
 
 export function claimPanelPopover(close) {
   if (closePopover !== close) closePopover?.();
+  if (close !== hideMoreMenu) hideMoreMenu();
+  closeExternalOverlays(close?._overlayId);
   closePopover = close;
 }
 
@@ -37,14 +115,20 @@ function onExpandedChange(expanded) {
   state.isExpanded = expanded;
   handlePanelToggle(expanded);
 
-  if (!expanded && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  if (!expanded) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    closePopover?.();
+    closePopover = null;
+    hideMoreMenu();
+    closeExternalOverlays();
+  }
+  if (panel) panel.inert = !expanded;
   updateShape();
+  panelListeners.forEach((listener) => listener(expanded));
   if (expanded) {
-    moveTabIndicator(false);
+    paintTabIndicator();
     popEyes();
   }
-
-  panelListeners.forEach((listener) => listener(expanded));
 }
 
 /** ¿Estás escribiendo en un cuadro de texto? (entonces las flechas son tuyas) */
@@ -104,6 +188,12 @@ export function initPanel() {
   document.addEventListener('keydown', (event) => {
     if (!state.isExpanded || event.defaultPrevented) return;
     if (event.key === 'Escape') {
+      if (isMoreMenuOpen()) {
+        event.preventDefault();
+        hideMoreMenu();
+        $('coucou-more-btn')?.focus?.({ preventScroll: true });
+        return;
+      }
       window.notch.collapse();
       return;
     }
@@ -114,6 +204,57 @@ export function initPanel() {
       showTabByOffset(event.key === 'ArrowRight' ? 1 : -1);
     }
   });
+
+  const moreMenu = $('coucou-more-menu');
+  moreMenu?.addEventListener?.('toggle', (event) => {
+    const isOpen = event?.newState ? event.newState === 'open' : Boolean(moreMenu.matches?.(':popover-open'));
+    moreMenuOpen = isOpen;
+    if (isOpen) claimPanelPopover(hideMoreMenu);
+    else releasePanelPopover(hideMoreMenu);
+  });
+
+  const noMoSyncs = [];
+  let noMoScheduled = false;
+  let noMoListening = false;
+  const scheduleNoMoSyncs = () => {
+    if (!noMoSyncs.length || noMoScheduled) return;
+    noMoScheduled = true;
+    Promise.resolve().then(() => {
+      noMoScheduled = false;
+      noMoSyncs.forEach((fn) => fn());
+    });
+  };
+
+  const observeExternalOverlay = (el, closeFn) => {
+    if (!el) return;
+    let wasHidden = el.hidden !== false;
+    const sync = () => {
+      const isHidden = el.hidden !== false;
+      if (!isHidden) {
+        if (closePopover !== closeFn) claimPanelPopover(closeFn);
+      } else if (wasHidden === false || closePopover === closeFn) {
+        releasePanelPopover(closeFn);
+      }
+      wasHidden = isHidden;
+    };
+    if (typeof MutationObserver !== 'function') {
+      noMoSyncs.push(sync);
+      if (!noMoListening) {
+        noMoListening = true;
+        document.addEventListener?.('click', scheduleNoMoSyncs, true);
+        document.addEventListener?.('keydown', scheduleNoMoSyncs, true);
+        document.addEventListener?.('pointerdown', scheduleNoMoSyncs, true);
+        document.addEventListener?.('focusout', scheduleNoMoSyncs, true);
+        panel?.addEventListener?.('click', scheduleNoMoSyncs, true);
+      }
+      return;
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  };
+
+  observeExternalOverlay($('chat-model-menu'), closeChatMenu);
+  observeExternalOverlay($('link-editor'), closeLinkEditor);
 
   window.notch.onExpandedChange(onExpandedChange);
 }

@@ -1,17 +1,25 @@
-import { $, setText } from './utils.js';
+import { $, createMotionGroup, cssEasing, getMotionScale, setText } from './utils.js';
 import { state } from './state.js';
 import { updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
 
 const card = $('call-card'), open = $('call-open');
+const callMotion = createMotionGroup();
 let timer = null, generation = 0, opening = false, failed = false;
 
 export function setCallState(next) {
   if (!next || !['idle', 'ringing', 'active'].includes(next.status)) return;
+  const previousStatus = state.call.status;
   const same = next.id && next.id === state.call.id && !(state.call.status === 'active' && next.status === 'ringing');
   state.call = { ...next, dismissed: Boolean(same && state.call.dismissed) };
   if (!same) failed = false;
   render();updateShape();
+  if (card.inert) callMotion.cancel();
+  else if (previousStatus === 'ringing' && next.status === 'active') {
+    callMotion.play($('call-label'), [
+      { opacity: .35, translate: '0 4px' }, { opacity: 1, translate: '0 0' },
+    ], { duration: 240 * getMotionScale(), easing: cssEasing('--spring-smooth') });
+  }
 }
 
 function elapsed() {

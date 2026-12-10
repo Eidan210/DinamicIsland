@@ -8,14 +8,14 @@
 // =============================================================================
 
 import { state } from './state.js';
+import { applyIslandPlacement } from './island-appearance.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function applyIslandStyle() {
   const root = document.documentElement;
   const settings = state.settings || {};
-  root.dataset.islandStyle = ['notch', 'floating', 'attached'].includes(settings.islandStyle) ? settings.islandStyle : 'notch';
-  root.dataset.dockMini = String(settings.dockWhenMinimized !== false);
+  applyIslandPlacement(root, settings);
   root.dataset.islandGlass = String(settings.glass === true);
   root.dataset.tabbarTransparent = String(settings.tabbarTransparent === true);
   root.dataset.christmas = String(settings.christmasDecor === true);

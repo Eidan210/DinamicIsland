@@ -1,44 +1,53 @@
 // =============================================================================
-//  renderer/modules/chat.js — El chat de la página IA (Claude y Gemini)
+//  renderer/modules/chat.js — El chat de la página IA
 // -----------------------------------------------------------------------------
 //  main/ai-chat.js lanza el CLI que elijas y nos va mandando cada mensaje
 //  (nuevo o actualizado mientras se escribe). Aquí:
-//    • Elegir con quién hablas: Gemini, Claude (con su modelo) o Ambos.
+//    • Elegir entre Gemini, Claude, ChatGPT o comparar Gemini y Claude.
 //    • Escribir: Enter manda, Mayús+Enter hace un salto de línea. Mientras
 //      responde, el botón de enviar pasa a ser "parar".
 //    • Las respuestas se ven mientras se escriben (el indicador de escritura
 //      avanza con el reloj compartido de beat.js solo mientras se ve, sin
 //      animaciones CSS infinitas). Con "Ambos", las dos van lado a lado.
-//  El texto de las respuestas se pinta SIEMPRE como texto (nunca como HTML):
-//  solo damos formato a los bloques de código, al `código` y a la **negrita**.
+//  El formato de las respuestas se construye con nodos DOM y texto.
 // =============================================================================
 
 import { $, setText, shortModel, animate, cssEasing, getMotionScale } from './utils.js';
 import { state } from './state.js';
 import { getCurrentTab } from './tabs.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
-import { updateAiBackdrop } from './backdrop.js';
+import { syncBackdrop } from './backdrop.js';
 import { initChatModels, renderChatModels, closeChatModels } from './chat-models.js';
+import { playClipboardMotion } from './clipboard-motion.js';
+import { renderMarkdown } from './chat-markdown.js';
+import { bindLocalSetup, localAiReady } from './local-ai.js';
+import { showComputerOutcome } from './computer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const NAMES = { claude: 'Claude', gemini: 'Gemini' };
-const ICONS = { claude: '#i-claude', gemini: '#i-gemini' };
-const CLI_NAMES = { agy: 'Antigravity', gemini: 'Gemini CLI', claude: '' };
+const NAMES = { claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT', local: 'IA local' };
+const ICONS = { claude: '#i-claude', gemini: '#i-gemini', chatgpt: '#i-w-ai', local: '#i-monitor' };
+const CLI_NAMES = { agy: 'Antigravity', gemini: 'Gemini CLI', codex: 'Codex CLI' };
 const PLACEHOLDERS = {
-  gemini: 'Escribe a Gemini… (va a Google)',
-  claude: 'Escribe a Claude… (va a Anthropic)',
-  both: 'Escribe a los dos… (va a Google y a Anthropic)',
+  gemini: 'Escribe a Gemini…',
+  claude: 'Escribe a Claude…',
+  chatgpt: 'Escribe a ChatGPT…',
+  local: 'Escribe a Qwen3…',
+  both: 'Envía el mismo mensaje a Gemini y Claude…',
 };
 const EMPTY_COPIES = {
-  gemini: 'Con Agy y tu cuenta. También puedes pedirle que use tu PC.',
-  claude: 'Con Claude y tu cuenta. También puedes pedirle que use tu PC.',
-  both: 'Compara las respuestas de Gemini y Claude, lado a lado.',
+  gemini: 'Pregunta a Gemini o adjunta un archivo de texto.',
+  claude: 'Pregunta a Claude o adjunta un archivo de texto.',
+  chatgpt: 'Habla con ChatGPT a través de Codex o adjunta un archivo de texto.',
+  local: 'Conversa con Qwen3 gratis, en tu equipo.',
+  both: 'Gemini y Claude responden al mismo mensaje, lado a lado.',
 };
 const ERRORS = {
   busy: 'Espera a que termine la respuesta (o párala).',
   'too-long': 'El mensaje es demasiado largo (máximo 8000 caracteres).',
 };
 const MAX_INPUT_LINES = 4;
+const MAX_MESSAGE_CHARS = 8000;
+const TEXT_FILE = /\.(txt|md|csv|json|log|ya?ml|xml)$/i;
 
 const aiEl = $('ai');
 const log = $('chat-log');
@@ -51,16 +60,37 @@ const providerEl = $('chat-provider');
 const providerIndicator = $('chat-provider-indicator');
 const providerButtons = [...document.querySelectorAll('#chat-provider .segment')];
 const newButton = $('chat-new');
+const MESSAGE_LIMIT = 60;
+const renderedText = new WeakMap();
+const renderedSteps = new WeakMap();
+const copyConversation = $('chat-copy-all');
+const fileInput = $('chat-file');
+const attachButton = $('chat-attach');
+const attachmentEl = $('chat-attachment');
+const fileName = $('chat-file-name');
+const removeFile = $('chat-file-remove');
+const budgetEl = $('chat-budget');
 const statusEl = $('chat-status');
 
 const nodes = new Map(); // id del mensaje → su elemento
+const pairs = new Map(); // grupo → sus respuestas lado a lado
+const pendingMessages = new Map(); // solo la última versión de cada mensaje mientras Chat está oculto
+const busyListeners = [];
 const chatAnimations = new Set();
 let fullscreenHidden = false;
 let appPaused = false;
+let attachment = null;
+let readingFile = false;
+let submitting = false;
+let composerNotice = '';
+let releaseTimer = null;
+let logReleased = false;
+let savedScroll = null;
+let renderLocalSetup = () => {};
 
 function animateChat(element, keyframes, duration = 300) {
   if (!isChatVisible() || !getMotionScale()) return;
-  const effect = animate(element, keyframes, { duration: duration * getMotionScale(), easing: cssEasing('--ease-out') });
+  const effect = animate(element, keyframes, { duration: duration * getMotionScale(), easing: cssEasing('--spring-smooth') });
   if (!effect) return;
   chatAnimations.add(effect);
   effect.onfinish = effect.oncancel = () => chatAnimations.delete(effect);
@@ -75,83 +105,6 @@ function createSvgIcon(href, className) {
   use.setAttribute('href', href);
   svg.append(use);
   return svg;
-}
-
-// -----------------------------------------------------------------------------
-// Formato del texto (seguro: solo nodos de texto)
-// -----------------------------------------------------------------------------
-
-/** `código` y **negrita** dentro de una línea. */
-function inlineFormat(text) {
-  const fragment = document.createDocumentFragment();
-  const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
-  let last = 0;
-  for (const match of text.matchAll(pattern)) {
-    if (match.index > last) fragment.append(text.slice(last, match.index));
-    const token = match[0];
-    const element = document.createElement(token.startsWith('`') ? 'code' : 'strong');
-    element.textContent = token.startsWith('`') ? token.slice(1, -1) : token.slice(2, -2);
-    fragment.append(element);
-    last = match.index + token.length;
-  }
-  if (last < text.length) fragment.append(text.slice(last));
-  return fragment;
-}
-
-/** El texto de una respuesta: bloques ``` como código; el resto, párrafos con formato. */
-function formatText(text) {
-  const fragment = document.createDocumentFragment();
-  const parts = String(text || '').split(/```/);
-  parts.forEach((part, index) => {
-    if (index % 2 === 1) {
-      // Dentro de ```: la primera línea puede ser el lenguaje (```js)
-      const langMatch = /^([\w+-]+)\n/.exec(part);
-      const lang = langMatch ? langMatch[1].toUpperCase() : 'CODE';
-      const codeText = part.replace(/^[\w+-]*\n/, '').replace(/\n$/, '');
-
-      const wrap = document.createElement('div');
-      wrap.className = 'msg-code-block';
-
-      const head = document.createElement('div');
-      head.className = 'msg-code-head';
-      const langEl = document.createElement('span');
-      langEl.className = 'msg-code-lang';
-      langEl.textContent = lang;
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.className = 'msg-code-copy';
-      copyBtn.textContent = 'Copiar';
-      copyBtn.addEventListener('click', (event) => {
-        event.stopPropagation();
-        navigator.clipboard?.writeText?.(codeText).then(
-          () => {
-            copyBtn.textContent = 'Copiado';
-            clearTimeout(copyBtn._codeTimer);
-            copyBtn._codeTimer = setTimeout(() => {
-              copyBtn.textContent = 'Copiar';
-            }, 1300);
-          },
-          () => {}
-        );
-      });
-      head.append(langEl, copyBtn);
-
-      const pre = document.createElement('pre');
-      const code = document.createElement('code');
-      code.textContent = codeText;
-      pre.append(code);
-      wrap.append(head, pre);
-      fragment.append(wrap);
-      return;
-    }
-    const lines = part.split('\n');
-    lines.forEach((line, lineIndex) => {
-      const bullet = /^\s*[-*+]\s+/.exec(line);
-      fragment.append(inlineFormat(bullet ? `• ${line.slice(bullet[0].length)}` : line));
-      if (lineIndex < lines.length - 1) fragment.append(document.createElement('br'));
-    });
-  });
-  return fragment;
 }
 
 // -----------------------------------------------------------------------------
@@ -192,14 +145,25 @@ function syncStreamingBeat() {
 
 /** Llamado por ai.js cuando se abre el panel, cambia la pestaña o pasa a Chat. */
 export function syncChatVisibility() {
-  log.dataset.motionActive = String(isChatVisible() && Boolean(getMotionScale()));
-  if (!isChatVisible() || !getMotionScale()) {
+  const visible = isChatVisible();
+  const motion = visible && Boolean(getMotionScale());
+  if (log.dataset.motionActive !== String(motion)) log.dataset.motionActive = String(motion);
+  if (!motion) {
     for (const effect of [...chatAnimations]) effect.cancel();
   }
-  if (!isChatVisible()) closeChatModels();
-  moveProviderIndicator(false);
+  if (!visible) {
+    closeChatModels();
+    // Conserva el panel durante la salida y si el usuario vuelve enseguida.
+    if (nodes.size && releaseTimer === null) releaseTimer = setTimeout(releaseLog, 900);
+  } else {
+    clearTimeout(releaseTimer);
+    releaseTimer = null;
+    if (logReleased) restoreLog();
+    else if (pendingMessages.size) flushMessages(true);
+    else moveProviderIndicator(false);
+  }
   syncStreamingBeat();
-  updateAiBackdrop();
+  syncBackdrop();
 }
 
 // -----------------------------------------------------------------------------
@@ -213,19 +177,67 @@ async function copyReply(id, buttonEl) {
   } catch {
     ok = false;
   }
-  if (!ok) return;
-  const useEl = buttonEl.querySelector('use');
-  buttonEl.dataset.copied = 'true';
-  if (useEl) useEl.setAttribute('href', '#i-check-mark');
   clearTimeout(buttonEl._copyTimer);
+  const useEl = buttonEl.querySelector('use');
+  const label = buttonEl.querySelector('.msg-copy-label');
+  if (ok) {
+    buttonEl.dataset.copied = 'true';
+    if (useEl) useEl.setAttribute('href', '#i-check-mark');
+    playClipboardMotion(buttonEl.querySelector('svg'));
+  } else {
+    delete buttonEl.dataset.copied;
+    if (useEl) useEl.setAttribute('href', '#i-copy');
+  }
+  setText(label, ok ? 'Copiado' : 'Reintentar');
+  buttonEl.setAttribute('aria-label', ok ? 'Respuesta copiada' : 'Reintentar copiar respuesta');
   buttonEl._copyTimer = setTimeout(() => {
     delete buttonEl.dataset.copied;
     if (useEl) useEl.setAttribute('href', '#i-copy');
+    setText(label, 'Copiar');
+    buttonEl.setAttribute('aria-label', 'Copiar respuesta');
   }, 1300);
 }
 
+function createReplyProgress() {
+  const details = document.createElement('details');
+  details.className = 'msg-process';
+  details.hidden = true;
+  const summary = document.createElement('summary');
+  const indicator = document.createElement('i');
+  indicator.className = 'msg-process-indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('strong');
+  label.textContent = 'Proceso';
+  const current = document.createElement('span');
+  current.className = 'msg-process-current';
+  const list = document.createElement('ol');
+  list.className = 'msg-process-list';
+  summary.append(indicator, label, current, createSvgIcon('#i-chevron', 'msg-process-chevron'));
+  details.append(summary, list);
+  return details;
+}
+
+function renderReplyProgress(node, message, streaming) {
+  const progress = node.querySelector('.msg-process');
+  const steps = Array.isArray(message.steps)
+    ? message.steps.slice(-8).filter(step => typeof step === 'string' && step.trim()).map(step => step.trim().slice(0, 120))
+    : [];
+  if (!steps.length && streaming) steps.push(message.activity || (message.text ? 'Recibiendo respuesta' : 'Esperando al proveedor'));
+  progress.hidden = !steps.length;
+  if (progress.hidden) return;
+  const signature = steps.join('\n');
+  if (renderedSteps.get(progress) === signature) return;
+  renderedSteps.set(progress, signature);
+  setText(progress.querySelector('.msg-process-current'), steps.at(-1));
+  progress.querySelector('.msg-process-list').replaceChildren(...steps.map(step => {
+    const item = document.createElement('li');
+    item.textContent = step;
+    return item;
+  }));
+}
+
 /** El elemento de un mensaje (lo crea la primera vez). */
-function messageNode(message) {
+function messageNode(message, withMotion) {
   let node = nodes.get(message.id);
   if (node) return node;
   node = document.createElement('div');
@@ -234,7 +246,21 @@ function messageNode(message) {
   if (message.role === 'user') {
     const bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
-    node.append(bubble);
+    const reuse = document.createElement('button');
+    reuse.type = 'button';
+    reuse.className = 'msg-reuse';
+    reuse.title = 'Insertar en el borrador';
+    reuse.setAttribute('aria-label', 'Insertar mensaje en el borrador');
+    reuse.append(createSvgIcon('#i-reuse', ''));
+    reuse.addEventListener('click', () => {
+      const original = state.chat.messages.find((item) => item.id === message.id);
+      if (original) {
+        const computer = $('chat-computer');
+        if (computer) computer.checked = false;
+        insertDraft(original.text);
+      }
+    });
+    node.append(bubble, reuse);
     log.append(node);
   } else {
     const head = document.createElement('div');
@@ -252,7 +278,10 @@ function messageNode(message) {
     copyBtn.title = 'Copiar respuesta';
     copyBtn.setAttribute('aria-label', 'Copiar respuesta');
     copyBtn.hidden = true;
-    copyBtn.append(createSvgIcon('#i-copy', ''));
+    const copyLabel = document.createElement('span');
+    copyLabel.className = 'msg-copy-label';
+    copyLabel.textContent = 'Copiar';
+    copyBtn.append(createSvgIcon('#i-copy', ''), copyLabel);
     copyBtn.addEventListener('click', () => copyReply(message.id, copyBtn));
     head.append(providerIcon, name, meta, phase, copyBtn);
 
@@ -264,33 +293,38 @@ function messageNode(message) {
     for (let i = 0; i < 4; i++) thinking.append(document.createElement('i'));
     const status = document.createElement('div');
     status.className = 'msg-status';
-    node.append(head, thinking, body, status);
+    node.append(head, createReplyProgress(), thinking, body, status);
     // Con "Ambos", las respuestas del mismo mensaje van juntas, lado a lado.
-    let pair = log.querySelector(`.msg-pair[data-group="${CSS.escape(message.group || message.id)}"]`);
+    const group = message.group || message.id;
+    let pair = pairs.get(group);
     if (!pair) {
       pair = document.createElement('div');
       pair.className = 'msg-pair';
-      pair.dataset.group = message.group || message.id;
+      pair.dataset.group = group;
+      pairs.set(group, pair);
       log.append(pair);
     }
     pair.append(node);
     pair.dataset.count = String(pair.children.length);
   }
   nodes.set(message.id, node);
-  animateChat(node, [{ opacity: 0, transform: 'translateY(5px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }]);
+  if (withMotion) animateChat(node, [{ opacity: 0, translate: '0 7px', scale: .985 }, { opacity: 1, translate: '0 0', scale: 1 }]);
   return node;
 }
 
-function renderMessage(message) {
-  const node = messageNode(message);
+function renderMessage(message, withMotion = true) {
+  const node = messageNode(message, withMotion);
   if (message.role === 'user') {
     setText(node.firstChild, message.text);
     return;
   }
   const previousStatus = node.dataset.status;
-  node.dataset.provider = message.provider;
-  node.dataset.status = message.status;
-  node.setAttribute('aria-busy', String(message.status === 'streaming'));
+  const streaming = message.status === 'streaming';
+  if (node.dataset.provider !== message.provider) node.dataset.provider = message.provider;
+  if (previousStatus !== message.status) {
+    node.dataset.status = message.status;
+    node.setAttribute('aria-busy', String(streaming));
+  }
   const iconUse = node.querySelector('.msg-icon use');
   const expectedIcon = ICONS[message.provider] || '#i-w-ai';
   if (iconUse && iconUse.getAttribute('href') !== expectedIcon) iconUse.setAttribute('href', expectedIcon);
@@ -298,10 +332,11 @@ function renderMessage(message) {
   setText(node.querySelector('.msg-name'), NAMES[message.provider] || 'IA');
   const cli = CLI_NAMES[message.cli] || '';
   const modelText = shortModel(message.model);
-  setText(node.querySelector('.msg-meta'), [modelText, message.provider === 'gemini' ? cli : ''].filter(Boolean).join(' · '));
+  setText(node.querySelector('.msg-meta'), [modelText, cli].filter(Boolean).join(' · '));
   const phase = node.querySelector('.msg-state');
-  setText(phase, { streaming: message.text ? 'Escribiendo' : 'Pensando', done: 'Listo', cancelled: 'Detenida', error: 'Error' }[message.status] || '');
-  node.querySelector('.msg-thinking').hidden = message.status !== 'streaming' || Boolean(message.text);
+  setText(phase, { streaming: 'En curso', done: 'Listo', cancelled: 'Detenida', error: 'Error' }[message.status] || '');
+  node.querySelector('.msg-thinking').hidden = !streaming || Boolean(message.text);
+  renderReplyProgress(node, message, streaming);
   if (previousStatus === 'streaming' && message.status !== previousStatus) {
     animateChat(phase, [{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], 260);
   }
@@ -310,23 +345,25 @@ function renderMessage(message) {
   }
 
   const copyBtn = node.querySelector('.msg-copy');
-  if (copyBtn) copyBtn.hidden = !message.text || message.status === 'streaming';
+  if (copyBtn) copyBtn.hidden = !message.text || streaming;
 
   const body = node.querySelector('.msg-body');
-  // Solo rehacemos el texto si cambió (llega a trozos mientras se escribe).
-  if (body.dataset.text !== message.text) {
-    const firstText = !body.dataset.text && Boolean(message.text);
-    body.dataset.text = message.text;
-    body.replaceChildren(formatText(message.text));
-    if (firstText) animateChat(body, [{ opacity: 0, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], 280);
+  // Mantiene un nodo de texto durante el stream y compone el Markdown al final.
+  const before = renderedText.get(body);
+  if (before !== message.text || (previousStatus === 'streaming') !== streaming) {
+    const firstText = !before && Boolean(message.text);
+    renderedText.set(body, message.text);
+    if (streaming) setText(body, message.text);
+    else body.replaceChildren(renderMarkdown(message.text));
+    if (withMotion && firstText) animateChat(body, [{ opacity: 0, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], 280);
   }
   const status = node.querySelector('.msg-status');
   const notes = [];
-  if (message.activity && message.status === 'streaming') notes.push(message.activity);
   if (message.note) notes.push(message.note);
   if (message.status === 'error') notes.push(message.error || 'No se pudo responder');
-  if (message.status === 'cancelled') notes.push('Respuesta detenida');
-  setText(status, notes.join(' · '));
+  if (message.status === 'cancelled' && !message.text) notes.push('La respuesta se detuvo antes de recibir texto.');
+  setText(status, notes.join('\n'));
+  status.hidden = notes.length === 0;
 }
 
 /** ¿Estás viendo el final de la conversación? (entonces seguimos bajando con lo nuevo) */
@@ -335,24 +372,56 @@ function isNearBottom() {
 }
 
 function scrollToBottom() {
+  savedScroll = null;
   log.scrollTop = log.scrollHeight;
 }
 
 function syncComposerEmpty() {
-  form.dataset.empty = String(!input.value.trim());
-  sendButton.disabled = !state.chat.busy && !input.value.trim();
+  const text = input.value.trim();
+  const length = text.length + (attachment?.suffix.length || 0);
+  form.dataset.empty = String(!text);
+  sendButton.disabled = !state.chat.busy && (!text || submitting || readingFile || length > MAX_MESSAGE_CHARS
+    || (state.chat.provider === 'local' && !localAiReady()));
+  budgetEl.hidden = !attachment && length < 7200;
+  budgetEl.dataset.exceeded = String(length > MAX_MESSAGE_CHARS);
+  setText(budgetEl, `${length}/${MAX_MESSAGE_CHARS}`);
+  const note = length > MAX_MESSAGE_CHARS ? ERRORS['too-long'] : composerNotice;
+  const feedback = state.chat.busy ? 'Generando respuesta…' : (note || (attachment ? 'El archivo se envía con el mensaje.' : ''));
+  setText(statusEl, feedback);
+}
+
+function renderAttachment() {
+  attachmentEl.hidden = !attachment;
+  setText(fileName, attachment?.name || '');
+  fileName.title = attachment?.name || '';
+  attachButton.disabled = state.chat.busy || submitting || readingFile;
+  removeFile.disabled = state.chat.busy || submitting;
+  const computer = $('chat-computer');
+  if (computer) {
+    const { provider, geminiCli, busy } = state.chat;
+    const supported = provider === 'claude' || (provider === 'gemini' && geminiCli !== 'gemini');
+    computer.disabled = busy || submitting || readingFile || !supported || Boolean(attachment);
+    computer.closest('label').title = attachment
+      ? 'Los archivos de texto se envían en modo chat.'
+      : supported
+        ? 'Usa tu computador cuando lo pidas. Detener: Ctrl+Alt+Esc.'
+        : 'Elige Antigravity o Claude para usar el computador.';
+  }
+  syncComposerEmpty();
 }
 
 function renderComposer({ animateProvider = false } = {}) {
   const { busy, provider } = state.chat;
-  aiEl.dataset.chatBusy = String(busy);
   aiEl.dataset.provider = provider;
   form.dataset.busy = String(busy);
-  syncComposerEmpty();
+  renderAttachment();
+  renderLocalSetup();
   sendButton.setAttribute('aria-label', busy ? 'Parar' : 'Enviar');
   sendButton.title = busy ? 'Parar la respuesta' : 'Enviar (Enter)';
   input.placeholder = PLACEHOLDERS[provider] || PLACEHOLDERS.gemini;
-  if (emptyCopy) setText(emptyCopy, EMPTY_COPIES[provider] || EMPTY_COPIES.gemini);
+  if (emptyCopy) setText(emptyCopy, provider === 'chatgpt' && state.chat.available?.codex === false
+    ? 'Configura Codex CLI y entra con tu cuenta de ChatGPT.'
+    : EMPTY_COPIES[provider] || EMPTY_COPIES.gemini);
 
   providerButtons.forEach((segment) => {
     const active = segment.dataset.provider === provider;
@@ -360,48 +429,139 @@ function renderComposer({ animateProvider = false } = {}) {
     segment.setAttribute('aria-checked', String(active));
     segment.tabIndex = active ? 0 : -1;
   });
-  moveProviderIndicator(animateProvider && isChatVisible());
+  if (isChatVisible()) moveProviderIndicator(animateProvider);
 
   renderChatModels();
-  const computer = $('chat-computer');
-  if (computer) {
-    const supported = provider !== 'both' && (provider === 'claude' || state.chat.geminiCli !== 'gemini');
-    computer.disabled = busy || !supported;
-    computer.closest('label').title = supported
-      ? 'Usa tu computador cuando lo pidas. Detener: Ctrl+Alt+Esc.'
-      : 'Elige Agy o Claude para usar el computador. Esta opción permite conversar.';
-  }
   const hasMessages = state.chat.messages.length > 0;
   empty.hidden = hasMessages;
-  newButton.disabled = !hasMessages && !busy;
-  setText(statusEl, busy ? 'La IA está respondiendo…' : 'Listo para ayudarte');
+  newButton.disabled = submitting || readingFile || (!hasMessages && !busy);
+  copyConversation.disabled = busy || !hasMessages;
+  const suggestNote = $('chat-suggest-note');
+  if (suggestNote && !suggestNote.hidden) {
+    suggestNote.disabled = busy || !state.chat.messages.some(message =>
+      message.role === 'assistant' && message.status === 'done' && message.text?.trim());
+  }
   form.setAttribute('aria-busy', String(busy));
   if (animateProvider && !empty.hidden && isChatVisible()) {
-    animateChat(empty.querySelector('.chat-empty-intro'), [{ opacity: 0.35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], 300);
+    animateChat(empty.querySelector('.ai-intelligence-mark'), [
+      { opacity: .58, scale: '.74 1.03', rotate: '-21deg', translate: '0 4px' },
+      { opacity: 1, scale: '1.09 .96', rotate: '7deg', translate: '0 -3px', offset: .52 },
+      { opacity: 1, scale: 1, rotate: '0deg', translate: '0 0' },
+    ], 555);
+    animateChat(empty.querySelector('.chat-empty-copy'), [{ opacity: .35, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], 280);
   }
   syncStreamingBeat();
-  updateAiBackdrop();
 }
 
-/** main.js manda un mensaje nuevo o actualizado. */
+/** Para la mascota y el resumen de Inicio, alcanza con el inicio y el fin. */
+export function onChatBusyChange(listener) {
+  busyListeners.push(listener);
+}
+
+function setBusy(busy) {
+  if (state.chat.busy === busy) return false;
+  state.chat.busy = busy;
+  aiEl.dataset.chatBusy = String(busy);
+  syncBackdrop();
+  for (const listener of busyListeners) listener();
+  return true;
+}
+
+function flushMessages(updateComposer) {
+  let follow = isNearBottom();
+  for (const message of pendingMessages.values()) {
+    renderMessage(message);
+    if (message.role === 'user') follow = true;
+  }
+  pendingMessages.clear();
+  if (updateComposer) renderComposer();
+  if (follow) scrollToBottom();
+}
+
+function clearRenderedMessages() {
+  for (const effect of [...chatAnimations]) effect.cancel();
+  nodes.clear();
+  pairs.clear();
+  pendingMessages.clear();
+  log.replaceChildren();
+}
+
+function releaseLog() {
+  releaseTimer = null;
+  if (isChatVisible()) return;
+  clearRenderedMessages();
+  logReleased = true;
+}
+
+function restoreLog() {
+  logReleased = false;
+  for (const message of state.chat.messages) renderMessage(message, false);
+  renderComposer();
+  if (savedScroll === null) scrollToBottom();
+  else log.scrollTop = savedScroll;
+  if (nodes.size) animateChat(log, [{ opacity: .35, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], 260);
+}
+
+/** El estado sigue al stream. El DOM se actualiza solo mientras Chat se ve. */
 function onUpdate({ message, busy } = {}) {
   if (!message?.id) return;
-  const follow = isNearBottom();
+  const busyChanged = setBusy(busy === true);
+  if (message.quick) {
+    if (busyChanged && isChatVisible()) renderComposer();
+    return;
+  }
   const index = state.chat.messages.findIndex((item) => item.id === message.id);
-  if (index === -1) state.chat.messages.push(message);
-  else state.chat.messages[index] = message;
-  state.chat.busy = busy === true;
-  renderMessage(message);
-  renderComposer();
-  if (follow || message.role === 'user') scrollToBottom();
+  const previous = state.chat.messages[index];
+  if (index === -1) {
+    state.chat.messages.push(message);
+    if (state.chat.messages.length > MESSAGE_LIMIT) {
+      const removed = state.chat.messages.shift();
+      const node = nodes.get(removed.id);
+      const group = removed.group || removed.id;
+      const pair = removed.role === 'assistant' ? pairs.get(group) : null;
+      node?.remove();
+      if (pair?.children.length) pair.dataset.count = String(pair.children.length);
+      else if (pair) { pair.remove(); pairs.delete(group); }
+      nodes.delete(removed.id);
+      pendingMessages.delete(removed.id);
+    }
+  } else state.chat.messages[index] = message;
+  if (message.computer && message.role === 'assistant' && !state.isExpanded && previous?.status !== message.status &&
+      ['done', 'error'].includes(message.status)) {
+    const failed = message.status === 'error';
+    const detail = (failed ? message.error : message.text)?.replace(/\s+/g, ' ').trim() || '';
+    showComputerOutcome({
+      outcomeState: failed ? 'error' : 'done',
+      provider: message.provider,
+      title: failed ? 'No se pudo completar' : 'Listo en tu equipo',
+      detail: detail.length > 82 ? `${detail.slice(0, 81)}…` : detail,
+      actionLabel: failed ? 'Ver detalle' : 'Ver respuesta',
+      durationMs: failed ? 9000 : 6000,
+      onAction: () => window.notch.chat.open(),
+    });
+  }
+  if (logReleased) {
+    if (index === -1 && message.role === 'user') savedScroll = null;
+    if (isChatVisible()) restoreLog();
+    return;
+  }
+  pendingMessages.set(message.id, message);
+  if (isChatVisible()) flushMessages(busyChanged || index === -1);
+}
+
+function resetLog() {
+  clearTimeout(releaseTimer);
+  releaseTimer = null;
+  state.chat.messages = [];
+  clearRenderedMessages();
+  savedScroll = null;
+  logReleased = false;
+  composerNotice = '';
 }
 
 function onClear() {
-  for (const effect of [...chatAnimations]) effect.cancel();
-  state.chat.messages = [];
-  state.chat.busy = false;
-  nodes.clear();
-  log.replaceChildren();
+  resetLog();
+  setBusy(false);
   renderComposer();
 }
 
@@ -413,9 +573,12 @@ export function loadChat(initial) {
   state.chat.geminiCli = initial.geminiCli || state.chat.geminiCli || 'auto';
   state.chat.geminiModel = initial.geminiModel ?? state.chat.geminiModel ?? '';
   if (initial.available) state.chat.available = initial.available;
-  onClear();
-  for (const message of initial.messages || []) onUpdate({ message, busy: initial.busy });
-  renderComposer();
+  resetLog();
+  state.chat.messages = (initial.messages || []).filter(message => !message.quick).slice(-MESSAGE_LIMIT);
+  setBusy(initial.busy === true);
+  logReleased = state.chat.messages.length > 0;
+  if (isChatVisible() && logReleased) restoreLog();
+  else renderComposer();
 }
 
 /** settings.json cambió (p. ej. lo editaste a mano): el selector lo refleja. */
@@ -442,13 +605,64 @@ function autosize() {
   input.style.overflowY = needed > maxHeight + 2 ? 'auto' : 'hidden';
 }
 
+function insertDraft(text) {
+  const newDraft = input.value ? `${input.value}\n\n${text}` : text;
+  if (newDraft.length + (attachment?.suffix.length || 0) > MAX_MESSAGE_CHARS) {
+    composerNotice = 'El mensaje no cabe en el borrador actual.';
+    syncComposerEmpty();
+    return;
+  }
+  input.value = newDraft;
+  composerNotice = '';
+  syncComposerEmpty();
+  autosize();
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(newDraft.length, newDraft.length);
+}
+
+async function attachText(file) {
+  if (!file || readingFile || submitting || state.chat.busy) return;
+  if (!TEXT_FILE.test(file.name) || file.size > MAX_MESSAGE_CHARS * 4) {
+    composerNotice = 'Elige un archivo de texto de hasta 8.000 caracteres.';
+    syncComposerEmpty();
+    return;
+  }
+  readingFile = true;
+  renderAttachment();
+  try {
+    const text = (await file.text()).trim();
+    const name = file.name.replace(/[\r\n]/g, ' ');
+    const suffix = `\n\nArchivo: ${name}\n---\n${text}\n---`;
+    if (!text || text.includes('\0') || suffix.length >= MAX_MESSAGE_CHARS) {
+      composerNotice = 'El archivo debe contener texto que quepa en el mensaje.';
+    } else {
+      attachment = { name, suffix };
+      composerNotice = '';
+    }
+  } catch {
+    composerNotice = 'No se pudo leer el archivo.';
+  } finally {
+    readingFile = false;
+    renderComposer();
+  }
+}
+
 async function submit() {
   if (state.chat.busy) {
     window.notch.chat.cancel();
     return;
   }
-  const text = input.value.trim();
-  if (!text) return;
+  if (submitting || readingFile) return;
+  if (state.chat.provider === 'local' && !localAiReady()) return;
+  const draft = input.value;
+  if (!draft.trim()) return;
+  const text = draft.trim() + (attachment?.suffix || '');
+  if (text.length > MAX_MESSAGE_CHARS) return;
+  const computerChoice = $('chat-computer');
+  const useComputer = computerChoice?.checked === true && !computerChoice.disabled && !attachment;
+  composerNotice = '';
+  submitting = true;
+  renderComposer();
   let result;
   try {
     result = await window.notch.chat.send(text, {
@@ -456,20 +670,20 @@ async function submit() {
       claudeModel: state.chat.claudeModel,
       geminiCli: state.chat.geminiCli,
       geminiModel: state.chat.geminiModel,
-      computer: $('chat-computer')?.checked === true && !$('chat-computer').disabled,
+      computer: useComputer,
     });
   } catch {
     result = { ok: false };
   }
+  submitting = false;
   if (result?.ok) {
-    input.value = '';
-    syncComposerEmpty();
+    if (input.value === draft) input.value = '';
+    attachment = null;
     autosize();
-    return;
+  } else {
+    composerNotice = ERRORS[result?.error] || result?.error || 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
   }
-  // No se mandó: lo dejamos escrito y avisamos en el propio cuadro.
-  input.setCustomValidity(ERRORS[result?.error] || '');
-  input.title = ERRORS[result?.error] || '';
+  renderComposer();
 }
 
 /** Pone el cursor en el cuadro del chat (al abrir la página en modo Chat). */
@@ -484,20 +698,23 @@ export function focusChatInput() {
 
 export function initChat() {
   initChatModels(() => renderComposer());
+  renderLocalSetup = bindLocalSetup('chat-local-setup', () => state.chat.provider === 'local', () => renderComposer());
+  log.addEventListener('scroll', () => {
+    if (isChatVisible() && !logReleased) savedScroll = isNearBottom() ? null : log.scrollTop;
+  }, { passive: true });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     submit();
   });
   input.addEventListener('keydown', (event) => {
-    // Enter manda; Mayús+Enter, salto de línea (y nada mientras escribes con un IME)
+    // Enter envía el borrador. Durante una respuesta, solo el botón Detener cancela.
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      submit();
+      if (!state.chat.busy) submit();
     }
   });
   input.addEventListener('input', () => {
-    input.setCustomValidity('');
-    input.title = '';
+    composerNotice = '';
     syncComposerEmpty();
     autosize();
   });
@@ -520,18 +737,37 @@ export function initChat() {
     providerButtons[next].focus({ preventScroll: true });
   });
   empty.querySelectorAll('.chat-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const promptText = chip.dataset.prompt || '';
-      input.value = promptText;
-      input.setCustomValidity('');
-      input.title = '';
-      syncComposerEmpty();
-      autosize();
-      input.focus({ preventScroll: true });
-      input.setSelectionRange(promptText.length, promptText.length);
-    });
+    chip.addEventListener('click', () => insertDraft(chip.dataset.prompt || ''));
+  });
+  attachButton.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    attachText(file);
+  });
+  removeFile.addEventListener('click', () => {
+    attachment = null;
+    composerNotice = '';
+    renderAttachment();
+    attachButton.focus({ preventScroll: true });
+  });
+  copyConversation.addEventListener('click', async () => {
+    const conversation = state.chat.messages.filter((message) => message.text)
+      .map((message) => `${message.role === 'user' ? 'Tú' : (NAMES[message.provider] || 'IA')}\n${message.text}`)
+      .join('\n\n');
+    if (!conversation) return;
+    try {
+      await navigator.clipboard.writeText(conversation);
+      composerNotice = 'Conversación copiada.';
+      playClipboardMotion(copyConversation.querySelector('svg'));
+    } catch {
+      composerNotice = 'No se pudo copiar la conversación.';
+    }
+    syncComposerEmpty();
   });
   newButton.addEventListener('click', () => {
+    attachment = null;
+    renderAttachment();
     window.notch.chat.clear();
     input.focus({ preventScroll: true });
   });
@@ -539,6 +775,7 @@ export function initChat() {
   autosize();
   window.notch.chat.onUpdate(onUpdate);
   window.notch.chat.onClear(onClear);
+  window.notch.chat.onRestore?.(loadChat);
   document.addEventListener('visibilitychange', syncChatVisibility);
   const motionObserver = new MutationObserver(syncChatVisibility);
   motionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });

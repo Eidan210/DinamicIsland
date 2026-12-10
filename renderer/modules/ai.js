@@ -26,9 +26,10 @@ import { syncClawdMount } from './clawd.js';
 
 const DONE_MS = 6000; // al terminar, la isla enseña "Hecho" estos milisegundos
 const MODES = ['sessions', 'chat'];
+const SESSION_GROUP = { working: 'working', waiting: 'waiting', done: 'finished', error: 'finished' };
 export const SOURCE = {
   claude: { name: 'Claude', icon: '#i-claude' },
-  agy: { name: 'Antigravity', icon: '#i-gemini' },
+  agy: { name: 'Antigravity', icon: '#i-antigravity' },
 };
 // Qué quiere hacer, para el título del permiso ("Claude quiere ejecutar")
 const ACTIONS = {
@@ -80,6 +81,10 @@ const decisionCount = $('decision-count');
 const decisionBody = $('decision-body');
 const decisionActions = $('decision-actions');
 const sessionsEl = $('ai-sessions');
+const sessionFilters = $('session-filters');
+const sessionFilterButtons = [...sessionFilters.querySelectorAll('button')];
+const sessionFilterEmpty = $('session-filter-empty');
+let sessionFilter = 'all';
 const setupEl = $('ai-setup');
 const setupStatus = $('ai-setup-status');
 const serverEl = $('ai-server');
@@ -106,8 +111,8 @@ function animatePage(element, keyframes, options = {}) {
   const scale = getMotionScale();
   if (!scale) return;
   const effect = animate(element, keyframes, {
-    easing: cssEasing('--ease-out'), ...options,
-    duration: (options.duration || 360) * scale,
+    easing: cssEasing('--spring-smooth'), ...options,
+    duration: (options.duration || 300) * scale,
     delay: (options.delay || 0) * scale,
   });
   if (!effect) return;
@@ -125,13 +130,13 @@ function syncPagePresentation() {
   }
   if (!entering) return;
   const content = aiEl.dataset.mode === 'sessions'
-    ? (setupEl.hidden ? [...sessionCards.values()].map(entry => entry.card) : [setupEl])
-    : [...aiEl.querySelectorAll(emptyChat() ? '.chat-empty-intro, .chat-chip, .composer, .composer-foot' : '.chat-log, .composer, .composer-foot')];
+    ? (setupEl.hidden ? [...sessionsEl.querySelectorAll('.session:not([hidden])')].slice(0, 4) : [setupEl])
+    : [...aiEl.querySelectorAll(emptyChat() ? '.composer, .composer-foot' : '.chat-log, .composer, .composer-foot')];
   [aiEl.querySelector('.ai-head'), ...content].forEach((element, index) => {
     animatePage(element, [
-      { opacity: 0, transform: 'translateY(7px) scale(0.985)' },
-      { opacity: 1, transform: 'translateY(0) scale(1)' },
-    ], { duration: 440, delay: Math.min(index * 35, 160), fill: 'backwards' });
+      { opacity: .42, translate: `0 ${index < 2 ? 12 : 8}px`, scale: .977 },
+      { opacity: 1, translate: '0 0', scale: 1 },
+    ], { duration: 330, delay: index * 34, fill: 'backwards' });
   });
 }
 
@@ -304,10 +309,10 @@ function renderPage({ animateMode = false } = {}) {
     animatePage(
       pane,
       [
-        { opacity: 0, transform: `translateX(${10 * direction}px) scale(0.99)` },
-        { opacity: 1, transform: 'translateX(0) scale(1)' },
+        { opacity: .36, translate: `${13 * direction}px 3px`, scale: .988 },
+        { opacity: 1, translate: '0 0', scale: 1 },
       ],
-      { duration: 360 }
+      { duration: 285 }
     );
   }
 
@@ -332,8 +337,7 @@ function renderPage({ animateMode = false } = {}) {
       : 'Servidor local de IA apagado';
 
   setupEl.hidden = sessions.length > 0;
-  sessionsEl.hidden = sessions.length === 0;
-  sessionsEl.dataset.count = String(sessions.length);
+  renderSessionFilter(sessions);
   if (sessions.length) renderSessions(sessions);
   else clearSessionCards();
   syncPagePresentation();
@@ -515,7 +519,26 @@ function createSessionCard(id) {
   };
 }
 
-/** Actualiza las tarjetas en su sitio (sin recrear el DOM en cada evento de herramienta). */
+function renderSessionFilter(sessions) {
+  const counts = { all: sessions.length, working: 0, waiting: 0, finished: 0 };
+  for (const { status } of sessions) {
+    const group = SESSION_GROUP[status];
+    if (group) counts[group]++;
+  }
+  if (!sessions.length) sessionFilter = 'all';
+  sessionFilters.hidden = sessions.length === 0;
+  const visibleCount = counts[sessionFilter];
+  sessionsEl.hidden = visibleCount === 0;
+  sessionsEl.dataset.count = String(visibleCount);
+  sessionFilterEmpty.hidden = !sessions.length || visibleCount > 0;
+  for (const button of sessionFilterButtons) {
+    const filter = button.dataset.sessionFilter;
+    button.setAttribute('aria-pressed', String(filter === sessionFilter));
+    setText(button.lastElementChild, String(counts[filter]));
+  }
+}
+
+/** Actualiza las tarjetas conservando el diff y la posición de lectura. */
 function renderSessions(sessions) {
   const seen = new Set();
 
@@ -539,11 +562,12 @@ function renderSessions(sessions) {
     const previousVerb = verbEl.textContent;
     card.dataset.status = session.status;
     card.dataset.source = session.source;
+    card.hidden = sessionFilter !== 'all' && sessionFilter !== SESSION_GROUP[session.status];
     const glyph = session.status === 'done' ? '#i-check-mark' : source.icon;
     if (iconUse.getAttribute('href') !== glyph) iconUse.setAttribute('href', glyph);
     card.setAttribute('aria-label', `${session.project || source.name}: ${verbOf(session)}`);
 
-    const showCardMascot = sessions.length === 1;
+    const showCardMascot = !card.hidden && sessionsEl.dataset.count === '1';
     mascotStage.hidden = !showCardMascot;
     if (showCardMascot) mascotStage.id = 'ai-clawd-stage';
     else if (mascotStage.id === 'ai-clawd-stage') mascotStage.id = '';
@@ -775,6 +799,11 @@ function renderSessions(sessions) {
           { transform: 'scale(1.08)', opacity: 1, offset: 0.6 },
           { transform: 'scale(1)', opacity: 1 },
         ], { duration: 420 });
+        animatePage(card, [
+          { scale: 1 },
+          { scale: 1.012, offset: .43 },
+          { scale: 1 },
+        ], { duration: 390, easing: cssEasing('--spring-smooth') });
       }
       if (previousVerb !== verbEl.textContent) {
         animatePage(verbEl, [{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 240 });
@@ -788,8 +817,20 @@ function renderSessions(sessions) {
       files.title = session.files.join('\n');
       footParts.push(files);
     }
-    if (session.tests) footParts.push(span(`session-result is-${session.tests}`, session.tests === 'passed' ? 'Pruebas ✓' : 'Pruebas con errores'));
-    if (session.build) footParts.push(span(`session-result is-${session.build}`, session.build === 'passed' ? 'Build ✓' : 'Build con errores'));
+    if (session.tests) {
+      const result = span(`session-result is-${session.tests}`, session.tests === 'passed' ? 'Pruebas' : 'Pruebas con errores');
+      if (session.tests === 'passed' && typeof document.createElementNS === 'function') {
+        result.append(icon('#i-check-mark', 'session-result-icon'));
+      }
+      footParts.push(result);
+    }
+    if (session.build) {
+      const result = span(`session-result is-${session.build}`, session.build === 'passed' ? 'Build' : 'Build con errores');
+      if (session.build === 'passed' && typeof document.createElementNS === 'function') {
+        result.append(icon('#i-check-mark', 'session-result-icon'));
+      }
+      footParts.push(result);
+    }
     if (session.errors?.length) {
       const error = span('session-error', session.errors[0]);
       error.title = session.errors.join('\n');
@@ -801,7 +842,7 @@ function renderSessions(sessions) {
     const currentAtSlot = sessionsEl.children[index];
     if (currentAtSlot !== card) sessionsEl.insertBefore(card, currentAtSlot || null);
 
-    if (isNew && isPageVisible() && aiEl.dataset.mode === 'sessions') {
+    if (isNew && !card.hidden && isPageVisible() && aiEl.dataset.mode === 'sessions') {
       animatePage(
         card,
         [
@@ -1220,10 +1261,20 @@ async function copySetup(kind, buttonEl, defaultLabel) {
   setupStatus.dataset.state = copied ? 'ok' : 'error';
   if (buttonEl) {
     const labelSpan = buttonEl.querySelector('span');
+    const useEl = buttonEl.querySelector('use');
+    if (useEl && !useEl.dataset.defaultHref) {
+      useEl.dataset.defaultHref = useEl.getAttribute('href') || '';
+    }
     if (labelSpan) {
-      setText(labelSpan, copied ? 'Copiado ✓' : 'Error');
+      setText(labelSpan, copied ? 'Copiado' : 'Error');
+      if (useEl) {
+        useEl.setAttribute('href', copied ? '#i-check-mark' : (useEl.dataset.defaultHref || useEl.getAttribute('href') || ''));
+      }
       clearTimeout(buttonEl._copyTimer);
-      buttonEl._copyTimer = setTimeout(() => setText(labelSpan, defaultLabel), 1800);
+      buttonEl._copyTimer = setTimeout(() => {
+        setText(labelSpan, defaultLabel);
+        if (useEl && useEl.dataset.defaultHref) useEl.setAttribute('href', useEl.dataset.defaultHref);
+      }, 1800);
     }
   }
 }
@@ -1253,7 +1304,17 @@ function scheduleSpinners() {
 }
 
 export function initAi() {
+  window.notch.chat?.onOpen?.(() => setMode('chat'));
   updateSessionEdges = trackScrollEdges(sessionsEl);
+  for (const button of sessionFilterButtons) {
+    button.addEventListener('click', () => {
+      if (sessionFilter === button.dataset.sessionFilter) return;
+      sessionFilter = button.dataset.sessionFilter;
+      sessionsEl.scrollLeft = 0;
+      renderSessionFilter(state.ai.sessions);
+      renderSessions(state.ai.sessions);
+    });
+  }
   // Con varias sesiones, la rueda del ratón desplaza la fila de lado sin barra vertical
   sessionsEl.addEventListener(
     'wheel',

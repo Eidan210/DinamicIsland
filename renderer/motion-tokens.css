@@ -1,0 +1,37 @@
+/* Muelles amortiguados compartidos por la isla y la Casa (Apple / Cou Cou).
+   El contorno al contraerse usa la curva sin rebote (--ease-island-close).
+   Los controles pequeños usan curvas rápidas con mínimo overshoot. */
+:root {
+  /* Tokens canónicos Apple / Cou Cou (EDO armónica SwiftUI asentada a <= 0.2%) */
+  --spring-island-open: linear(0, 0.0162, 0.0591, 0.121, 0.1954, 0.2771, 0.3618, 0.4462, 0.5277, 0.6045, 0.6753, 0.7393, 0.7962, 0.8459, 0.8886, 0.9246, 0.9543, 0.9785, 0.9975, 1.0121, 1.0228, 1.0303, 1.0351, 1.0376, 1.0384, 1.0378, 1.0362, 1.0338, 1.031, 1.0278, 1.0246, 1.0213, 1.0182, 1.0152, 1.0125, 1.0101, 1.0079, 1.0059, 1.0043, 1.0029, 1);
+  --ease-island-close: cubic-bezier(0.45, 0, 0.2, 1);
+  --spring-view: linear(0, 0.0245, 0.0862, 0.1705, 0.2666, 0.3663, 0.4638, 0.5554, 0.6387, 0.7125, 0.7763, 0.8304, 0.8753, 0.9118, 0.941, 0.9637, 0.9809, 0.9936, 1.0026, 1.0087, 1.0124, 1.0144, 1.0151, 1.0149, 1.0141, 1.0129, 1.0115, 1.0099, 1.0085, 1.007, 1.0057, 1.0046, 1.0036, 1.0027, 1);
+  --spring-snappy: linear(0, 0.0398, 0.1347, 0.2565, 0.3858, 0.5101, 0.6224, 0.7189, 0.7987, 0.8624, 0.9115, 0.9482, 0.9744, 0.9924, 1.004, 1.0108, 1.0141, 1.0152, 1.0147, 1.0133, 1.0115, 1.0095, 1.0076, 1.0059, 1.0044, 1.0032, 1);
+
+  /* Alias unificados para hojas de estilo y WAAPI */
+  --spring-smooth: var(--spring-view);
+  --ease-spring: var(--spring-island-open);
+  --spring-open: var(--spring-island-open);
+  --spring-bounce: var(--spring-view);
+  --spring-bouncy: var(--spring-snappy);
+  --spring-close: var(--ease-island-close);
+  --ease-expand: var(--spring-island-open);
+  --ease-contract: var(--ease-island-close);
+  --ease-departure: cubic-bezier(.38, .06, .68, .6);
+  --ease-coucou: cubic-bezier(0.3, 1.2, 0.4, 1);
+  --ease-coucou-close: var(--ease-island-close);
+  --motion-press-curve: ease-out;
+
+  /* Duraciones calibradas según --motion-scale */
+  --motion-expand: calc(600ms * var(--motion-scale, 1));
+  --motion-contract: calc(340ms * var(--motion-scale, 1));
+  --motion-view: calc(510ms * var(--motion-scale, 1));
+  --motion-snappy: calc(380ms * var(--motion-scale, 1));
+  --motion-resize: calc(300ms * var(--motion-scale, 1));
+  --motion-enter: calc(280ms * var(--motion-scale, 1));
+  --motion-sheet: calc(375ms * var(--motion-scale, 1));
+  --motion-sheet-row: calc(265ms * var(--motion-scale, 1));
+  --motion-exit: calc(140ms * var(--motion-scale, 1));
+  --motion-press: calc(80ms * var(--motion-scale, 1));
+  --motion-return: calc(250ms * var(--motion-scale, 1));
+}

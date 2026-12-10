@@ -1,0 +1,320 @@
+import { $, setText } from './utils.js';
+import { state } from './state.js';
+import { claimPanelPopover, releasePanelPopover } from './panel.js';
+import { getVisibleTabs, showTab } from './tabs.js';
+import { openMemoryWorkspace } from './note.js';
+import { togglePomodoro } from './pomodoro.js';
+import { bindLocalSetup, localAiReady } from './local-ai.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const PAGE_ACTIONS = {
+  home: ['Inicio', 'Tus widgets y accesos', 'i-nav-home'],
+  music: ['Música', 'Reproducción y salidas de audio', 'i-nav-music'],
+  ai: ['IA', 'Sesiones y conversación', 'i-nav-ai'],
+  focus: ['Focus', 'Temporizador y sesiones de concentración', 'i-timer'],
+  agenda: ['Agenda', 'Calendario y próximos eventos', 'i-w-event'],
+  clipboard: ['Portapapeles', 'Historial y bandeja de archivos', 'i-copy'],
+  note: ['Nota', 'Nota rápida, tareas y biblioteca', 'i-w-note'],
+  gaming: ['Gaming', 'Actividad y herramientas de juego', 'i-gaming'],
+};
+
+function bindPanelDialog(dialog, trigger, onClose) {
+  let opener;
+  function close() {
+    if (!dialog.open) return;
+    dialog.close();
+    releasePanelPopover(close);
+    onClose();
+    if (state.isExpanded && opener?.isConnected) opener.focus({ preventScroll: true });
+    if (!state.isExpanded) document.activeElement?.blur();
+    opener = null;
+  }
+
+  dialog.querySelector('[data-dialog-close]').addEventListener('click', close);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  });
+  trigger.hidden = false;
+
+  return {
+    close,
+    open() {
+      if (dialog.open || !state.isExpanded || document.querySelector('dialog[open]')) return false;
+      const focused = document.activeElement;
+      opener = focused && focused !== document.body ? focused : trigger;
+      claimPanelPopover(close);
+      dialog.showModal();
+      return true;
+    },
+  };
+}
+
+function paletteActions(pages) {
+  const actions = [];
+  if (pages.includes('focus')) {
+    const { status, minutes } = state.pomodoro;
+    const name = status === 'running' ? 'Pausar Focus' : status === 'paused' ? 'Reanudar Focus' : 'Iniciar Focus';
+    actions.push([name, `Temporizador · ${minutes || 25} min`, 'i-timer', () => {
+      showTab('focus');
+      togglePomodoro();
+    }]);
+  }
+  if (pages.includes('ai')) actions.push(['Abrir Chat', 'Conversar con tu modelo', 'i-nav-ai', () => {
+    showTab('ai');
+    $('ai-mode-chat').click();
+  }]);
+  if (pages.includes('note')) actions.push(['Abrir Memoria', 'Biblioteca de notas Markdown', 'i-w-note', () => openMemoryWorkspace()]);
+  for (const page of pages) actions.push([...PAGE_ACTIONS[page], () => showTab(page)]);
+  actions.push(['Ajustes', 'Casa de Clawd y preferencias', 'i-gear', () => window.notch.openCasaDeClawd()]);
+  return actions;
+}
+
+const fold = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+function paletteRow(entry, index) {
+  const [name, detail, icon] = entry;
+  const row = document.createElement('li');
+  row.id = `action-palette-result-${index}`;
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
+  row.dataset.index = String(index);
+  const badge = document.createElement('span');
+  badge.className = 'action-palette-icon';
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#${icon}`);
+  svg.append(use);
+  badge.append(svg);
+  const labels = document.createElement('span');
+  labels.className = 'action-palette-labels';
+  const title = document.createElement('strong');
+  const description = document.createElement('small');
+  title.textContent = name;
+  description.textContent = detail;
+  labels.append(title, description);
+  row.append(badge, labels);
+  return row;
+}
+
+function initActionPalette() {
+  const trigger = $('action-palette-open');
+  const dialog = $('action-palette');
+  const query = $('action-palette-query');
+  const list = $('action-palette-results');
+  const status = $('action-palette-status');
+  let base = [];
+  let notesAllowed = false;
+  let entries = [];
+  let active = -1;
+  let searchVersion = 0;
+  let searchTimer;
+  const modal = bindPanelDialog(dialog, trigger, () => {
+    searchVersion++;
+    clearTimeout(searchTimer);
+    query.value = '';
+    list.replaceChildren();
+    query.removeAttribute('aria-activedescendant');
+  });
+
+  function select(index, scroll = false) {
+    list.children[active]?.setAttribute('aria-selected', 'false');
+    active = index;
+    const row = list.children[active];
+    if (!row) {
+      query.removeAttribute('aria-activedescendant');
+      return;
+    }
+    row.setAttribute('aria-selected', 'true');
+    query.setAttribute('aria-activedescendant', row.id);
+    if (scroll) row.scrollIntoView({ block: 'nearest', container: 'nearest' });
+  }
+
+  function render(actions, notes, { searching = false, readFailed = false, keepActive = false } = {}) {
+    const selected = keepActive ? entries[active] : null;
+    entries = [...actions, ...notes];
+    list.replaceChildren(...entries.map(paletteRow));
+    list.scrollTop = 0;
+    select(entries.length ? Math.max(0, entries.indexOf(selected)) : -1, Boolean(selected));
+    const message = readFailed ? 'No se pudo leer la biblioteca.' : searching ? 'Buscando en Memoria…'
+      : entries.length ? '' : 'Sin coincidencias.';
+    status.hidden = !message;
+    setText(status, message);
+  }
+
+  function search() {
+    clearTimeout(searchTimer);
+    const version = ++searchVersion;
+    const value = query.value.trim();
+    const words = fold(value).split(/\s+/).filter(Boolean);
+    const actions = base.filter(([name, detail]) => words.every(word => fold(`${name} ${detail}`).includes(word)));
+    const findNotes = notesAllowed && Boolean(value);
+    render(actions, [], { searching: findNotes });
+    if (!findNotes) return;
+    searchTimer = setTimeout(async () => {
+      const result = await window.notch.memory.list(value).catch(() => null);
+      if (version !== searchVersion || !dialog.open) return;
+      const notes = (result?.notes || []).filter(note => !note.error).slice(0, 8)
+        .map(note => [note.title, 'Nota de Memoria', 'i-w-note', () => openMemoryWorkspace(note.id)]);
+      render(actions, notes, { keepActive: true, readFailed: !result?.ok });
+    }, 100);
+  }
+
+  function open() {
+    if (!modal.open()) return;
+    const pages = getVisibleTabs();
+    base = paletteActions(pages);
+    notesAllowed = pages.includes('note') && Boolean(window.notch.memory);
+    search();
+    query.focus({ preventScroll: true });
+  }
+
+  function run(index) {
+    const action = entries[index]?.[3];
+    if (!action) return;
+    modal.close();
+    action();
+  }
+
+  trigger.addEventListener('click', open);
+  query.addEventListener('input', search);
+  query.addEventListener('keydown', event => {
+    if (event.isComposing || !['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'Enter') { run(active); return; }
+    if (!entries.length) return;
+    const next = (active + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
+    select(next, true);
+  });
+  list.addEventListener('pointerdown', event => { if (event.target.closest('[role="option"]')) event.preventDefault(); });
+  list.addEventListener('click', event => {
+    const row = event.target.closest('[data-index]');
+    if (row) run(Number(row.dataset.index));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.repeat || !state.isExpanded ||
+        !event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+    if (document.querySelector('#chat-note-draft[open]')) return;
+    event.preventDefault();
+    if (dialog.open) query.focus({ preventScroll: true });
+    else open();
+  });
+}
+
+const DRAFT_ERRORS = {
+  busy: 'Espera a que termine la respuesta actual y vuelve a intentarlo.',
+  empty: 'Hace falta una respuesta en el chat para preparar la nota.',
+  draft: 'Qwen3 no devolvió un borrador utilizable. Puedes volver a intentarlo.',
+  title: 'Usa un título válido para un archivo. Evita dos puntos, barras y corchetes.',
+  exists: 'Ya hay una nota con ese título. Cámbialo y vuelve a guardar.',
+  invalid: 'Añade un título y algo de contenido a la nota.',
+};
+
+function initChatNoteDraft() {
+  const trigger = $('chat-suggest-note');
+  const dialog = $('chat-note-draft');
+  const form = $('chat-note-draft-form');
+  const title = $('chat-note-draft-title');
+  const body = $('chat-note-draft-text');
+  const generateButton = $('chat-note-draft-generate');
+  const savedButton = $('chat-note-draft-view');
+  const saveButton = $('chat-note-draft-save');
+  const status = $('chat-note-draft-status');
+  const api = window.notch.premium;
+  let request;
+  let savedId;
+  let session;
+  let saving = false;
+
+  const modal = bindPanelDialog(dialog, trigger, () => {
+    if (request) api.cancelNote(request);
+    request = null;
+    session = null;
+    savedId = null;
+    saving = false;
+    form.reset();
+    form.hidden = true;
+    savedButton.hidden = true;
+    setText(status, '');
+  });
+  const renderSetup = bindLocalSetup('chat-note-draft-setup',
+    () => dialog.open && form.hidden && !request && !savedId,
+    () => renderGenerate());
+  trigger.disabled = state.chat.busy || !state.chat.messages.some(message =>
+    message.role === 'assistant' && message.status === 'done' && message.text?.trim());
+
+  function renderGenerate() {
+    generateButton.hidden = !dialog.open || !form.hidden || Boolean(request || savedId) || !localAiReady();
+  }
+
+  async function generate() {
+    if (!dialog.open || request || !localAiReady()) return;
+    const id = crypto.randomUUID();
+    request = id;
+    generateButton.hidden = true;
+    renderSetup();
+    setText(status, 'Qwen3 está preparando el borrador…');
+    const result = await api.suggestNote(id).catch(() => null);
+    if (request !== id || !dialog.open) return;
+    request = null;
+    if (result?.ok) {
+      title.value = result.draft.title;
+      body.value = result.draft.text;
+      form.hidden = false;
+      saveButton.disabled = false;
+      setText(status, '');
+      title.focus({ preventScroll: true });
+    } else {
+      setText(status, DRAFT_ERRORS[result?.error] || 'No se pudo preparar la nota.');
+    }
+    renderSetup();
+    renderGenerate();
+  }
+
+  trigger.addEventListener('click', () => {
+    if (!modal.open()) return;
+    session = {};
+    renderSetup();
+    renderGenerate();
+    if (localAiReady()) void generate();
+  });
+  generateButton.addEventListener('click', generate);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving || !dialog.open) return;
+    const current = session;
+    saving = saveButton.disabled = true;
+    setText(status, 'Guardando en Memoria…');
+    const result = await api.saveNote(title.value, body.value).catch(() => null);
+    if (current !== session || !dialog.open) return;
+    saving = saveButton.disabled = false;
+    if (!result?.ok || !result.id) {
+      setText(status, DRAFT_ERRORS[result?.error] || 'No se pudo guardar la nota.');
+      return;
+    }
+    savedId = result.id;
+    form.reset();
+    form.hidden = true;
+    setText(status, 'Guardada como Markdown en Memoria.');
+    savedButton.hidden = !getVisibleTabs().includes('note');
+    (savedButton.hidden ? dialog.querySelector('[data-dialog-close]') : savedButton).focus({ preventScroll: true });
+  });
+  savedButton.addEventListener('click', () => {
+    const id = savedId;
+    if (!id) return;
+    modal.close();
+    openMemoryWorkspace(id);
+  });
+  window.notch.chat.onClear(modal.close);
+  window.notch.chat.onRestore(modal.close);
+}
+
+export function initPremiumTools() {
+  initActionPalette();
+  initChatNoteDraft();
+}

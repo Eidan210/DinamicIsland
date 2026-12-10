@@ -55,7 +55,15 @@ function render() {
 
     const check = document.createElement('span');
     check.className = 'tasks-widget-check';
-    check.innerHTML = '<svg viewBox="0 0 24 24"><use href="#i-check-mark"></use></svg>';
+    if (typeof document.createElementNS === 'function') {
+      const checkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      checkSvg.setAttribute('viewBox', '0 0 24 24');
+      checkSvg.setAttribute('aria-hidden', 'true');
+      const checkUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      checkUse.setAttribute('href', '#i-check-mark');
+      checkSvg.appendChild(checkUse);
+      check.appendChild(checkSvg);
+    }
 
     const label = document.createElement('span');
     label.className = 'tasks-widget-label';

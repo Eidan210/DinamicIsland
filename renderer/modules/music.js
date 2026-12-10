@@ -14,7 +14,8 @@
 //  El widget de Home está en renderer/widgets/music.js (usa lo que exportamos aquí).
 // =============================================================================
 
-import { $, animate, setText, formatTime, SPRING, SPRING_POP, getMotionScale, cssEasing } from './utils.js';
+import { $, animate, setText, formatTime, getMotionScale, cssEasing } from './utils.js';
+import { transientCue } from './transient-motion.js';
 import { state } from './state.js';
 import { getActivity, onShapeChange, showBanner, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
@@ -50,6 +51,7 @@ const playerArtGlow = $('player-art-glow');
 const playerArtBadge = $('player-art-badge');
 const playerArtBadgeIcon = $('player-art-badge-icon');
 const playerApp = $('player-app');
+const playerStateLabel = $('player-state-label');
 const playerTitle = $('player-title');
 const playerTitleText = $('player-title-text');
 const playerArtist = $('player-artist');
@@ -104,8 +106,12 @@ let artFling = null; // la carátula saliendo hacia un lado tras deslizar
 const mediaListeners = [];
 const trackEffects = new Set();
 const bannerEffects = new Set();
+let outgoingCover = null;
 let bannerLayoutKey = '';
 let bannerMeasure = null;
+let lastBannerWidth = 0;
+let lastRenderedWavePath = '';
+let waveActive = false;
 let fullscreenHidden = false;
 let appPaused = false;
 
@@ -124,9 +130,27 @@ function animateMediaElement(effects, element, frames, options) {
   if (!canAnimateMusic()) return;
   const scale = getMotionScale();
   const effect = animate(element, frames, { ...options, duration: options.duration * scale, delay: (options.delay || 0) * scale });
-  if (!effect) return;
+  if (!effect) return null;
   effects.add(effect);
   effect.onfinish = effect.oncancel = () => effects.delete(effect);
+  return effect;
+}
+
+function cueMusic(effects, element, role, variant) {
+  const { frames, opacity, options } = transientCue(role, variant);
+  animateMediaElement(effects, element, frames, options);
+  animateMediaElement(effects, element, opacity, { ...options, duration: 220, easing: 'ease-out' });
+}
+
+function releaseOutgoingCover() {
+  outgoingCover?.remove();
+  outgoingCover = null;
+}
+
+function setPlayerWavePath(nextPath) {
+  if (!playerWavePath || !nextPath || nextPath === lastRenderedWavePath) return;
+  lastRenderedWavePath = nextPath;
+  playerWavePath.setAttribute('d', nextPath);
 }
 
 /** Mueve suavemente la cresta SVG como ola mientras suena y descansa al pausar. */
@@ -143,24 +167,35 @@ function syncWaveMotion() {
     && canAnimateMusic()
   );
   if (!active) {
-    stopOnBeat('music-wave');
+    if (waveActive) {
+      waveActive = false;
+      stopOnBeat('music-wave');
+    }
     return;
   }
+  if (waveActive) return;
+  waveActive = true;
   runOnFrames('music-wave', (now) => {
+    if (!isPlayerVisible() || !canAnimateMusic() || !hasTrack() || !isPlaying() || !baseWaveSamples || lastWaveSeed === 'idle') {
+      waveActive = false;
+      stopOnBeat('music-wave');
+      return;
+    }
     if (isScrubbing) {
-      if (baseWavePath) playerWavePath?.setAttribute('d', baseWavePath);
+      setPlayerWavePath(baseWavePath);
       return;
     }
     if (now - lastWaveFrameAt < 78) return;
     lastWaveFrameAt = now;
-    playerWavePath?.setAttribute('d', formatSongWavePath(baseWaveSamples, {
+    setPlayerWavePath(formatSongWavePath(baseWaveSamples, {
       phase: now * 0.0028,
       ripple: 0.062,
     }));
   }, {
     onStop() {
+      waveActive = false;
       lastWaveFrameAt = -Infinity;
-      if (baseWavePath) playerWavePath?.setAttribute('d', baseWavePath);
+      setPlayerWavePath(baseWavePath);
     },
   });
 }
@@ -168,7 +203,15 @@ function syncWaveMotion() {
 /** No acumula efectos al saltar canciones ni anima superficies que ya no se ven. */
 function syncMusicMotion() {
   const moving = canAnimateMusic();
-  if (!moving || !isPlayerVisible()) cancelEffects(trackEffects);
+  if (!moving || !isPlayerVisible()) {
+    cancelEffects(trackEffects);
+    releaseOutgoingCover();
+  }
+  const flingInPlayer = artFling?.effect?.target === playerArtWrap;
+  if (!moving || (flingInPlayer ? !isPlayerVisible() : !canSwipeIsland())) {
+    artFling?.cancel();
+    artFling = null;
+  }
   if (!moving || state.shape !== 'banner') cancelEffects(bannerEffects);
   syncSongProgress();
   syncWaveMotion();
@@ -183,22 +226,45 @@ function syncSongProgress() {
   });
 }
 
-function sizeBanner(appName) {
+function readBannerFonts() {
+  const read = (element) => {
+    if (!element) return null;
+    const style = getComputedStyle(element);
+    return {
+      fontWeight: style.fontWeight,
+      fontSize: style.fontSize,
+      fontFamily: style.fontFamily,
+      letterSpacing: style.letterSpacing,
+    };
+  };
+  return {
+    label: read(bannerLabel),
+    app: read(bannerApp),
+    title: read(bannerTitle),
+    artist: read(bannerArtist),
+  };
+}
+
+function sizeBanner(appName, bannerFonts = null) {
   const key = [bannerTitle.textContent, bannerArtist.textContent, appName].join('|');
   if (key === bannerLayoutKey) return;
   bannerLayoutKey = key;
   bannerMeasure ||= document.createElement('canvas').getContext('2d');
   if (!bannerMeasure) return;
-  const widthOf = element => {
-    const style = getComputedStyle(element);
+  const fonts = bannerFonts || readBannerFonts();
+  const widthOf = (element, style) => {
+    if (!element || !style) return 0;
     bannerMeasure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const spacing = parseFloat(style.letterSpacing) || 0;
     return bannerMeasure.measureText(element.textContent).width + Math.max(0, element.textContent.length - 1) * spacing;
   };
-  const heading = widthOf(bannerLabel) + (appName ? Math.min(114, widthOf(bannerApp) + 7) + 6 : 0);
+  const heading = widthOf(bannerLabel, fonts.label) + (appName ? Math.min(114, widthOf(bannerApp, fonts.app) + 7) + 6 : 0);
   // 52 px de carátula + 18 de ecualizador + 20 entre bloques + 28 de márgenes.
-  const width = Math.ceil(Math.min(404, Math.max(310, 118 + Math.max(heading, widthOf(bannerTitle), widthOf(bannerArtist)))));
-  island.style.setProperty('--music-banner-width', `${width}px`);
+  const width = Math.ceil(Math.min(404, Math.max(310, 118 + Math.max(heading, widthOf(bannerTitle, fonts.title), widthOf(bannerArtist, fonts.artist)))));
+  if (width !== lastBannerWidth) {
+    lastBannerWidth = width;
+    island.style.setProperty('--music-banner-width', `${width}px`);
+  }
 }
 
 /** Si llega otra canción con el aviso abierto, reemplaza solo su contenido. */
@@ -206,14 +272,8 @@ function animateBannerChange() {
   cancelEffects(bannerEffects);
   if (!canAnimateMusic() || state.shape !== 'banner') return;
   bannerEl.getAnimations({ subtree: true }).forEach(effect => effect.cancel());
-  animateMediaElement(bannerEffects, bannerArtWrap, [
-    { opacity: 0.35, transform: 'translateX(-5px) scale(0.94)' },
-    { opacity: 1, transform: 'translateX(0) scale(1)' },
-  ], { duration: 280, easing: cssEasing('--ease-out') });
-  animateMediaElement(bannerEffects, bannerText, [
-    { opacity: 0.2, transform: 'translateY(5px)' },
-    { opacity: 1, transform: 'translateY(0)' },
-  ], { duration: 240, delay: 20, easing: cssEasing('--ease-out') });
+  cueMusic(bannerEffects, bannerArtWrap, 'signal', { x: -12, tilt: -7 });
+  cueMusic(bannerEffects, bannerText, 'mode', { x: 16 });
 }
 
 /** Avisa a `listener()` cada vez que cambia algo de la música (la usa la letra). */
@@ -251,6 +311,7 @@ export function getMediaPosition(now = Date.now()) {
 /** main.js nos manda el estado nuevo cada vez que algo cambia. */
 function onMediaState(newState) {
   const previousKey = trackKey(state.media);
+  const previousArt = mediaArt;
   const wasPlaying = isPlaying();
   const { art, ...rest } = newState;
   state.media = { ...state.media, ...rest };
@@ -258,7 +319,7 @@ function onMediaState(newState) {
   if (wasPlaying && !isPlaying()) state.musicGraceUntil = Date.now() + MUSIC_GRACE_MS;
 
   const key = trackKey(state.media);
-  renderMedia({ trackChanged: key !== previousKey });
+  renderMedia({ trackChanged: key !== previousKey, previousArt });
   if (isPlaying() && state.settings.musicActivity) {
     testLight('music');
     syncMusicLight({ trackChanged: key !== previousKey });
@@ -306,22 +367,25 @@ export function getMediaArt() {
 }
 
 /** Dibuja la música en la pestaña y el aviso. */
-export function renderMedia({ trackChanged = false } = {}) {
+export function renderMedia({ trackChanged = false, previousArt = null } = {}) {
   const { media } = state;
   const track = hasTrack();
   const playing = isPlaying();
   const status = media.available !== 'ok' ? media.available : track ? 'ok' : 'empty';
   const [emptyTitle, emptyHint] = MEDIA_MESSAGES[status] || MEDIA_MESSAGES.empty;
   const subtitle = [media.artist, media.album].filter(Boolean).join(' — ');
+  const nextBannerKey = [media.title || '', media.artist || '', media.appName || ''].join('|');
+  const bannerFonts = nextBannerKey !== bannerLayoutKey ? readBannerFonts() : null;
 
   // Pestaña Música
-  document.documentElement.dataset.musicPlaying = String(playing); // el fondo animado solo se mueve sonando
+  document.documentElement.dataset.musicPlaying = String(playing);
   playerEl.dataset.state = status;
   playerEl.dataset.playing = String(playing);
   playerEl.dataset.canSeek = String(media.canSeek && media.duration > 0);
   playerBar.setAttribute('aria-disabled', String(!track || !media.canSeek || media.duration <= 0));
   playerBar.tabIndex = track && media.canSeek && media.duration > 0 ? 0 : -1;
   setText(playerApp, media.appName || 'Música');
+  if (playerStateLabel) setText(playerStateLabel, playing ? 'Reproduciendo' : 'En pausa');
   if (playerArtBadge) {
     playerArtBadge.hidden = !track;
     if (track) {
@@ -336,12 +400,14 @@ export function renderMedia({ trackChanged = false } = {}) {
     lastWaveSeed = waveSeed;
     baseWaveSamples = sampleSongWave(waveSeed);
     baseWavePath = formatSongWavePath(baseWaveSamples);
-    playerWavePath?.setAttribute('d', baseWavePath);
+    setPlayerWavePath(baseWavePath);
   }
   syncWaveMotion();
   const titleChanged = playerTitleText.textContent !== (track ? media.title : emptyTitle);
   setText(playerTitleText, track ? media.title : emptyTitle);
   setText(playerArtist, track ? subtitle : emptyHint);
+  playerTitle.title = track ? media.title : '';
+  playerArtist.title = track ? subtitle : '';
   mediaToggle.dataset.running = String(playing);
   mediaToggle.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
   mediaToggle.disabled = !media.canPlayPause;
@@ -356,11 +422,11 @@ export function renderMedia({ trackChanged = false } = {}) {
   setText(bannerArtist, media.artist);
   bannerTitle.title = media.title || '';
   bannerArtist.title = media.artist || '';
-  sizeBanner(media.appName || '');
+  sizeBanner(media.appName || '', bannerFonts);
 
   renderMediaProgress();
   if (titleChanged && isPlayerVisible()) updateTitleMarquee();
-  if (trackChanged && track) animateTrackChange();
+  if (trackChanged && track) animateTrackChange(previousArt);
 }
 
 /**
@@ -435,7 +501,7 @@ function renderMediaProgress() {
  * Apple Music. --marquee = cuánto hay que moverlo; --marquee-time, en cuánto.
  */
 function updateTitleMarquee() {
-  playerTitle.classList.remove('is-marquee');
+  if (playerTitle.classList.contains('is-marquee')) playerTitle.classList.remove('is-marquee');
   const overflow = playerTitleText.scrollWidth - playerTitle.clientWidth;
   if (overflow <= 4) return;
   const seconds = Math.max(5, overflow / 22 + 3);
@@ -465,28 +531,36 @@ function updateMediaTicker() {
 }
 
 /** Canción nueva: la carátula llega desde el lado del botón que pulsaste (o del gesto). */
-function animateTrackChange() {
+function animateTrackChange(previousArt) {
   const direction = Date.now() < skipUntil ? skipDirection : 0;
   skipDirection = 0;
   artFling?.cancel(); // la carátula que salió al deslizar deja paso a la nueva
   artFling = null;
   cancelEffects(trackEffects);
+  releaseOutgoingCover();
   if (!isPlayerVisible() || !canAnimateMusic()) return;
-  const from = direction ? `translateX(${direction * 28}px) scale(0.92)` : 'scale(0.86)';
-  animateMediaElement(trackEffects, playerArtWrap, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], {
-    duration: 560,
-    easing: SPRING_POP,
-  });
-  animateMediaElement(trackEffects, playerTitle, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
-    duration: 400,
-    delay: 60,
-    easing: SPRING,
-  });
-  animateMediaElement(trackEffects, playerArtist, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], {
-    duration: 400,
-    delay: 110,
-    easing: SPRING,
-  });
+  const side = direction || 1;
+  if (previousArt && mediaArt && previousArt !== mediaArt && playerArt.parentElement) {
+    const oldImage = document.createElement('img');
+    oldImage.className = 'player-art player-art-outgoing';
+    oldImage.alt = '';
+    oldImage.setAttribute('aria-hidden', 'true');
+    oldImage.src = previousArt;
+    playerArt.parentElement.append(oldImage);
+    outgoingCover = oldImage;
+    const exit = animateMediaElement(trackEffects, oldImage, [
+      { opacity: 1, translate: '0 0', scale: '1', rotate: '0deg' },
+      { opacity: 0, translate: `${side * -40}px -6px`, scale: '.92', rotate: `${side * -7}deg` },
+    ], { duration: 265, easing: 'cubic-bezier(.29, .12, .47, 1)' });
+    if (exit?.addEventListener) exit.addEventListener('finish', () => {
+      if (outgoingCover === oldImage) releaseOutgoingCover();
+    }, { once: true });
+    else releaseOutgoingCover();
+  }
+  cueMusic(trackEffects, mediaArt ? playerArt : playerArtWrap, 'cover', { x: side * 36, tilt: side * 8 });
+  cueMusic(trackEffects, playerTitle, 'mode', { x: side * 11 });
+  cueMusic(trackEffects, playerArtist, 'label', { x: side * 7 });
+  cueMusic(trackEffects, mediaToggle, 'transport');
 }
 
 /**
@@ -543,10 +617,11 @@ export function skipTrack(direction) {
   skipUntil = Date.now() + 4000;
   // La flecha del botón da un pequeño salto hacia su lado.
   const icon = (direction > 0 ? mediaNext : mediaPrev).querySelector('svg');
-  animate(icon, [{ translate: '0 0' }, { translate: `${direction * 5}px 0` }, { translate: '0 0' }], {
-    duration: 380,
-    easing: SPRING_POP,
-  });
+  if (isPlayerVisible()) animate(icon, [
+    { translate: '0 0', scale: 1 },
+    { translate: `${direction * 4}px 0`, scale: '.87 1.08', offset: .34 },
+    { translate: '0 0', scale: 1 },
+  ], { duration: 285 * getMotionScale(), easing: cssEasing('--spring-snappy') });
   if (direction > 0) window.notch.media.next();
   else window.notch.media.previous();
 }
@@ -567,45 +642,31 @@ export function seekTo(seconds) {
 /**
  * Deslizar (swipe) para cambiar de canción, en la isla, en la burbuja o en la
  * página. En la página, la carátula sale hacia el lado del gesto y la nueva
- * entra por el otro (animateTrackChange); en la isla, la isla da un pequeño
- * empujón hacia ese lado y luego llega el aviso "Ahora suena".
+ * entra por el otro (animateTrackChange). En compacto se desplaza el texto
+ * mientras la silueta y la zona que recibe clics siguen ancladas.
  */
 function swipeTrack(direction) {
   const { media } = state;
   const allowed = direction > 0 ? media.canNext : media.canPrevious;
-  const target = state.isExpanded ? playerArtWrap : island;
+  const expanded = isPlayerVisible();
+  const target = expanded ? playerArtWrap : state.shape === 'banner' ? bannerText : document.querySelector('.activity-trailing');
   if (!allowed) {
     // La app no deja: un pequeño "no" con la cabeza.
     animate(target, [{ translate: '0 0' }, { translate: '-6px 0' }, { translate: '5px 0' }, { translate: '0 0' }], {
-      duration: 320,
+      duration: 270 * getMotionScale(),
       easing: 'ease-in-out',
     });
     return;
   }
   skipTrack(direction);
-  if (state.isExpanded) {
-    artFling?.cancel();
-    const fling = animate(
-      playerArtWrap,
-      [
-        { opacity: 1, transform: 'translateX(0)' },
-        { opacity: 0, transform: `translateX(${-40 * direction}px) scale(0.9)` },
-      ],
-      { duration: 220, easing: 'ease-in', fill: 'forwards' }
-    );
-    artFling = fling;
-    // Si la app tarda en mandar la canción nueva, la carátula vuelve igualmente.
-    setTimeout(() => {
-      if (artFling !== fling) return;
-      fling?.cancel();
-      artFling = null;
-    }, 1500);
-  } else {
-    animate(island, [{ translate: '0 0' }, { translate: `${-12 * direction}px 0` }, { translate: '0 0' }], {
-      duration: 420,
-      easing: SPRING_POP,
-    });
-  }
+  artFling?.cancel();
+  const fling = animate(target, [
+    { opacity: 1, translate: '0 0', scale: 1 },
+    { opacity: expanded ? .51 : .72, translate: `${(expanded ? -24 : -7) * direction}px 0`, scale: .95, offset: .36 },
+    { opacity: 1, translate: '0 0', scale: 1 },
+  ], { duration: (expanded ? 380 : 285) * getMotionScale(), easing: cssEasing('--spring-smooth') });
+  artFling = fling;
+  if (fling) fling.onfinish = fling.oncancel = () => { if (artFling === fling) artFling = null; };
 }
 
 /** ¿Se ve la música en la isla (o en el aviso), para poder deslizarla ahí? */
@@ -688,11 +749,11 @@ export function initMusic() {
     dragStartX = event.clientX;
     dragMoved = false;
     isScrubbing = true;
+    lastFraction = fractionFromPointer(event);
     playerBar.dataset.scrubbing = 'true';
     barWave.cancel();
     playheadGlide.cancel();
     try { playerBar.setPointerCapture?.(event.pointerId); } catch {}
-    lastFraction = fractionFromPointer(event);
     applyDirectProgress(lastFraction);
   });
 

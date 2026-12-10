@@ -52,7 +52,8 @@ function renderLinks() {
   const visible = links.map((link,index)=>({link,index})).filter(({link})=>`${link.name} ${link.host}`.toLocaleLowerCase().includes(needle));
   linksGrid.replaceChildren(...visible.map(({link,index}) => createLinkButton(link, index)));
   linksEmpty.hidden = visible.length > 0;
-  linksEmpty.textContent = links.length ? 'No hay enlaces que coincidan. Prueba otro nombre.' : 'Tus sitios favoritos, a un toque. Añade tu primer enlace.';
+  const linksEmptyText = $('links-empty-text') || linksEmpty;
+  linksEmptyText.textContent = links.length ? 'No hay enlaces que coincidan. Prueba otro nombre.' : 'Tus sitios favoritos, a un toque. Añade tu primer enlace.';
   if ($('links-total')) $('links-total').textContent = links.length ? String(links.length) : '';
 }
 
@@ -81,7 +82,16 @@ function createLinkButton(link, index) {
   button.addEventListener('click', () => openLink(index, circle));
   tile.append(button);
   if (link.id) {
-    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'link-edit'; edit.textContent = '✎';
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'link-edit';
+    if (typeof document.createElementNS === 'function') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#i-compose');
+      svg.appendChild(use);
+      edit.appendChild(svg);
+    }
     edit.title = `Editar ${link.name}`; edit.setAttribute('aria-label', `Editar ${link.name}`);
     edit.addEventListener('click', () => openEditor(link.id)); tile.append(edit);
   }

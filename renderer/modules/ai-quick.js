@@ -5,7 +5,9 @@
 //  el envío al chat de IA, el botón de copia y el pegado nativo en la app anterior.
 // =============================================================================
 
-import { $, shortModel, animate, cssEasing, getMotionScale } from './utils.js';
+import { $, shortModel, createMotionGroup, getMotionScale, setText } from './utils.js';
+import { renderMarkdown } from './chat-markdown.js';
+import { transientCue } from './transient-motion.js';
 import { state } from './state.js';
 import { updateShape, onShapeChange } from './island.js';
 import { testLight, stopLightByName, syncQuickAiLight } from './light.js';
@@ -14,10 +16,13 @@ import { showComputerOutcome, clearComputerOutcome } from './computer.js';
 import { evaluateQuickExpression } from './quick-eval.js';
 import { TRANSLATE_LANGUAGES, languageLabelByCode } from './translate-langs.js';
 import { createUndoHistory } from './undo-history.js';
+import { playClipboardMotion, stopClipboardMotion } from './clipboard-motion.js';
+import { showPasteHandoff } from './key-cue.js';
 
 const TRANSLATE_MAX_CHARS = 800;
 const TRANSLATE_FROM_STORAGE_KEY = 'notch.translate.from';
 const TRANSLATE_TO_STORAGE_KEY = 'notch.translate.to';
+const PROVIDER_LABELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', local: 'Qwen3 local', both: 'Gemini + Claude' };
 
 let quickViewEl;
 let appChipEl;
@@ -79,15 +84,21 @@ let attachedScreenData = null;
 let currentActiveApp = null;
 let includeApp = true;
 let isWorking = false;
-const quickAnimations = new Set();
+const quickAnimations = createMotionGroup();
+const quickFades = createMotionGroup();
 let fullscreenHidden = false;
 let appPaused = false;
 let focusTimer = null;
 let queryGeneration = 0;
 let submitBtnEl;
-let quickProvider = null;
+let quickProvider = 'auto';
+let queryRoute = null;
 let queryGroup = null;
 const quickReplies = new Map();
+let answerText = '';
+let answerView = '';
+let stepsSignature = '';
+let queryTask = 'ask';
 let queryComputer = false;
 let queryPrompt = '';
 let detachedRun = null;
@@ -99,19 +110,25 @@ let translateUndo = null;
 let ocrAskUndo = null;
 let currentOcrData = null;
 let currentOcrText = '';
-let ocrCopyTimer = null;
-let lastCopyAnnouncement = '';
+const copyFeedback = new Map();
 let cachedRatesSnapshot = null;
 let ratesFetchedAt = 0;
 let ratesPromise = null;
 let currentCalcResult = null;
-let calcCopyTimer = null;
-let translateCopyTimer = null;
 let translateDebounceTimer = null;
 let translateGeneration = 0;
 let lastDetectedCode = null;
 let lastComposeWidth = 0;
 let resyncHeightTimer = null;
+let askHeadEl = null;
+let askComposeEl = null;
+let askOptsEl = null;
+let askHeightRaf = 0;
+let lastQuickHeight = '';
+let lastQuickInputVal = null;
+let lastQuickInputHeight = '';
+let lastHasInput = null;
+let lastSubmitState = '';
 const translateCache = new Map();
 
 function readStorage(key, fallback) {
@@ -151,37 +168,85 @@ function ensureCurrencyRates() {
   return ratesPromise;
 }
 
-function showButtonCopyFeedback(buttonEl, tipEl, timerRefSetter, getTimer, ok = true) {
-  if (!buttonEl) return;
-  clearTimeout(getTimer());
+function clearCopyFeedback(buttonEl) {
+  const feedback = copyFeedback.get(buttonEl);
+  if (!feedback) return;
+  clearTimeout(feedback.timer);
+  stopClipboardMotion(feedback.motionTarget);
   delete buttonEl.dataset.copied;
   delete buttonEl.dataset.failed;
-  if (tipEl) tipEl.textContent = '';
-  void buttonEl.offsetWidth;
-  if (ok) buttonEl.dataset.copied = '';
-  else buttonEl.dataset.failed = '';
-  let message = ok ? '¡Copiado!' : 'Error al copiar';
-  if (message === lastCopyAnnouncement) message += '\u00A0';
-  lastCopyAnnouncement = message;
-  const applyTip = () => { if (tipEl) tipEl.textContent = message; };
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyTip);
-  else applyTip();
-  timerRefSetter(
-    setTimeout(() => {
-      delete buttonEl.dataset.copied;
-      delete buttonEl.dataset.failed;
-      if (tipEl) tipEl.textContent = '';
-    }, 1500)
-  );
+  if (feedback.label) feedback.label.textContent = feedback.original;
+  copyFeedback.delete(buttonEl);
 }
 
-function copyTextSafe(text) {
-  if (!text) return false;
+async function copyQuickResult(text, buttonEl, tipEl, fallback) {
+  if (!text || !buttonEl) return false;
+  clearCopyFeedback(buttonEl);
+  const label = tipEl || buttonEl.querySelector('span');
+  const motionTarget = buttonEl.querySelector('svg') || buttonEl;
+  const feedback = { label, original: label?.textContent, motionTarget, timer: null };
+  copyFeedback.set(buttonEl, feedback);
+
+  let ok = false;
   try {
-    navigator?.clipboard?.writeText?.(text);
-    return true;
-  } catch {
-    return false;
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch {}
+  if (!ok && fallback) {
+    try { ok = (await fallback(text))?.ok === true; } catch {}
+  }
+  if (copyFeedback.get(buttonEl) !== feedback || !state.aiQuickOpen) return false;
+  if (ok) buttonEl.dataset.copied = '';
+  else buttonEl.dataset.failed = '';
+  if (label) label.textContent = ok ? 'Copiado' : 'Error al copiar';
+  if (ok) playClipboardMotion(motionTarget);
+  feedback.timer = setTimeout(() => clearCopyFeedback(buttonEl), 1500);
+  return ok;
+}
+
+function cancelAskHeightRaf() {
+  if (askHeightRaf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(askHeightRaf);
+  }
+  askHeightRaf = 0;
+}
+
+function applyAskContainerHeight() {
+  const islandEl = $('island');
+  if (!islandEl || !islandEl.style) return;
+  if (!state.aiQuickOpen || state.shape !== 'ai-input' || currentMode !== 'ask' || islandEl.dataset.aiExpanded === 'true') {
+    if (lastQuickHeight !== '') {
+      lastQuickHeight = '';
+      islandEl.style.removeProperty('--ai-quick-h');
+    }
+    return;
+  }
+  const headEl = askHeadEl || quickViewEl?.querySelector('.ai-input-head');
+  const composeWrap = askComposeEl || quickViewEl?.querySelector('.ai-quick-compose');
+  const optsEl = askOptsEl || quickViewEl?.querySelector('.quick-options');
+  const headH = headEl?.offsetHeight || 0;
+  const composeH = composeWrap?.offsetHeight || 0;
+  if (!quickViewEl || !headH || !composeH) return;
+
+  const previewOffsetH = screenPreviewWrapEl && !screenPreviewWrapEl.hidden ? screenPreviewWrapEl.offsetHeight : 0;
+  const calcOffsetH = calcCardEl && !calcCardEl.hidden ? calcCardEl.offsetHeight : 0;
+  const optsOffsetH = optsEl ? optsEl.offsetHeight : 0;
+  const statusOffsetH = statusEl && !statusEl.hidden ? statusEl.offsetHeight : 0;
+
+  const baseMin = currentCalcResult ? 252 : (isWorking ? 208 : 196);
+  const previewH = screenPreviewWrapEl && !screenPreviewWrapEl.hidden ? (previewOffsetH || 44) + 10 : 0;
+  const calcH = calcCardEl && !calcCardEl.hidden ? (calcOffsetH || 46) + 10 : 0;
+  const optsH = optsEl ? (optsOffsetH || 28) + 10 : 38;
+  const statusH = statusEl && !statusEl.hidden ? (statusOffsetH || 28) + 12 : 0;
+
+  // Padding vertical de .ai-input-view (32px) + gap entre bloques (12px) + margen inferior respirable (14px)
+  const measured = 32 + headH + 12 + previewH + composeH + calcH + optsH + statusH + 14;
+  const nextHeight = `${Math.max(baseMin, Math.ceil(measured))}px`;
+  if (nextHeight !== lastQuickHeight) {
+    lastQuickHeight = nextHeight;
+    islandEl.style.setProperty('--ai-quick-h', nextHeight);
   }
 }
 
@@ -189,23 +254,23 @@ function syncAskContainerHeight() {
   const islandEl = $('island');
   if (!islandEl || !islandEl.style) return;
   if (!state.aiQuickOpen || state.shape !== 'ai-input' || currentMode !== 'ask' || islandEl.dataset.aiExpanded === 'true') {
-    islandEl.style.removeProperty('--ai-quick-h');
+    cancelAskHeightRaf();
+    if (lastQuickHeight !== '') {
+      lastQuickHeight = '';
+      islandEl.style.removeProperty('--ai-quick-h');
+    }
     return;
   }
-  const headEl = quickViewEl?.querySelector('.ai-input-head');
-  const composeWrap = quickViewEl?.querySelector('.ai-quick-compose');
-  const optsEl = quickViewEl?.querySelector('.quick-options');
-  if (!quickViewEl || !headEl?.offsetHeight || !composeWrap?.offsetHeight) return;
-
-  const baseMin = currentCalcResult ? 252 : (isWorking ? 208 : 196);
-  const previewH = screenPreviewWrapEl && !screenPreviewWrapEl.hidden ? (screenPreviewWrapEl.offsetHeight || 44) + 10 : 0;
-  const calcH = calcCardEl && !calcCardEl.hidden ? (calcCardEl.offsetHeight || 46) + 10 : 0;
-  const optsH = optsEl ? (optsEl.offsetHeight || 28) + 10 : 38;
-  const statusH = statusEl && !statusEl.hidden ? (statusEl.offsetHeight || 28) + 12 : 0;
-
-  // Padding vertical de .ai-input-view (32px) + gap entre bloques (12px) + margen inferior respirable (14px)
-  const measured = 32 + headEl.offsetHeight + 12 + previewH + composeWrap.offsetHeight + calcH + optsH + statusH + 14;
-  islandEl.style.setProperty('--ai-quick-h', `${Math.max(baseMin, Math.ceil(measured))}px`);
+  if (typeof requestAnimationFrame === 'function') {
+    if (!askHeightRaf) {
+      askHeightRaf = requestAnimationFrame(() => {
+        askHeightRaf = 0;
+        applyAskContainerHeight();
+      });
+    }
+  } else {
+    applyAskContainerHeight();
+  }
 }
 
 function syncQuickEval() {
@@ -237,22 +302,105 @@ function setTranslating(active) {
     if (active) translatePaneEl.dataset.translating = 'true';
     else delete translatePaneEl.dataset.translating;
   }
-  if (translateMetaEl && active) {
-    translateMetaEl.textContent = `Traduciendo con ${activeProviderLabel()}…`;
+  if (translateMetaEl && active) translateMetaEl.textContent = 'Traduciendo…';
+}
+
+function activeQuickProvider() {
+  const selection = selectedProvider();
+  if (selection !== 'auto') return selection;
+  const preferred = state.settings.chatProvider;
+  return queryRoute?.provider || (['claude', 'chatgpt', 'local'].includes(preferred) ? preferred : 'gemini');
+}
+
+function selectedProvider() {
+  return currentMode === 'translate' && quickProvider === 'both' ? 'auto' : quickProvider;
+}
+
+function syncProviderSelect() {
+  const select = $('ai-quick-provider');
+  if (!select) return;
+  const both = select.querySelector?.('option[value="both"]');
+  if (both) both.hidden = both.disabled = currentMode === 'translate';
+  select.value = selectedProvider();
+}
+
+function asksToUseComputer(text) {
+  const [request] = text.split(/\r?\n|:\s/, 1);
+  const instruction = request.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/^[¿¡\s]+/, '');
+  return /^(?:(?:por favor|puedes|podrias|please|can you|could you)\s+)*(?:abre|abrir|cierra|lanzar|inicia|haz clic|pulsa|presiona|desplazate|captura|mueve el (?:raton|cursor)|open|launch|close|click|press|scroll|take a screenshot)\b/.test(instruction)
+    || /\b(?:mi (?:pc|computador[ao]?|pantalla|escritorio|portapapeles)|el navegador|en windows|my (?:computer|pc|screen|desktop|clipboard))\b/.test(instruction);
+}
+
+function modelLabel(provider, model) {
+  const name = shortModel(model);
+  if (!name) return '';
+  if (provider === 'claude') return `Claude ${name[0].toUpperCase()}${name.slice(1)}`;
+  if (model === 'flash-lite') return 'Gemini Flash-Lite';
+  if (model === 'flash') return 'Gemini Flash';
+  if (model === 'pro') return 'Gemini Pro';
+  if (/^gemini-4-hydrogen-(low|medium)$/.test(model)) return `Hydrogen · ${model.endsWith('-low') ? 'Bajo' : 'Medio'}`;
+  return name;
+}
+
+function setAnswer(text, { label = '', rich = false } = {}) {
+  answerText = text;
+  const source = $('ai-answer-source');
+  if (source) {
+    source.hidden = !label || !text.trim();
+    setText(source, label);
   }
+  if (!responseEl) return;
+  const view = `${rich}|${text}`;
+  if (view === answerView) return;
+  answerView = view;
+  if (rich && text.trim() && responseEl.replaceChildren) responseEl.replaceChildren(renderMarkdown(text));
+  else setText(responseEl, text);
+  if (responseEl.dataset) responseEl.dataset.formatted = String(rich);
 }
 
-function activeProviderLabel() {
-  const provider = quickProvider || state.settings.chatProvider || 'gemini';
-  if (provider === 'claude') return 'Claude';
-  if (state.settings.geminiCli === 'gemini') return 'Gemini';
-  return 'Gemini / Antigravity';
+function renderQuickProgress(replies) {
+  const progress = $('ai-quick-progress');
+  const list = $('ai-quick-steps');
+  if (!progress || !list) return;
+  const comparing = quickProvider === 'both' && replies.length > 1;
+  const steps = replies.flatMap(reply => (reply.steps || []).map(step =>
+    comparing ? `${PROVIDER_LABELS[reply.provider]} · ${step}` : step));
+  const signature = steps.join('\n');
+  if (signature === stepsSignature) return;
+  stepsSignature = signature;
+  progress.hidden = !steps.length;
+  if (!steps.length) progress.open = false;
+  list.replaceChildren(...steps.map(step => {
+    const item = document.createElement('li');
+    item.textContent = step;
+    return item;
+  }));
 }
 
-function updateTranslateMeta(providerLabel) {
+function renderQuickAnswer(replies, rich = false) {
+  const comparing = quickProvider === 'both' && !(replies.length === 1 && replies[0].provider === 'both');
+  if (!comparing) {
+    const reply = replies[0];
+    const label = PROVIDER_LABELS[reply?.provider] || '';
+    setAnswer(reply?.text || '', { label, rich });
+    return;
+  }
+  const repliesWithText = replies.filter(reply => reply.text?.trim());
+  const sections = (rich ? replies.filter(reply => reply.text?.trim() || reply.status === 'error') : replies).map(reply => {
+    const label = PROVIDER_LABELS[reply.provider] || 'IA';
+    const body = reply.text || (reply.status === 'error' ? reply.error || 'No se pudo responder.' : 'Preparando respuesta…');
+    return `${rich ? '### ' : ''}${label}\n${body}`;
+  });
+  setAnswer(sections.join('\n\n'), { rich });
+  answerText = repliesWithText.map(reply => `${PROVIDER_LABELS[reply.provider]}\n${reply.text}`).join('\n\n');
+}
+
+function updateTranslateMeta(result) {
   if (!translateMetaEl) return;
-  const label = providerLabel || activeProviderLabel();
-  translateMetaEl.textContent = `Traducido con ${label} · Ctrl+Z deshacer · Ctrl+Shift+Z rehacer`;
+  translateMetaEl.title = result?.model || '';
+  if (result?.provider === 'local') translateMetaEl.textContent = 'Mismo idioma';
+  else if (result?.providerLabel) translateMetaEl.textContent = `Traducido con ${modelLabel(result.provider, result.model) || result.providerLabel}`;
+  else translateMetaEl.textContent = 'Ctrl+Z deshacer · Ctrl+Shift+Z rehacer';
 }
 
 function updateTranslateCounter() {
@@ -280,6 +428,8 @@ function clearTranslateResult(placeholderText = 'La traducción aparecerá aquí
 
 function setMode(nextMode, { focus = true, prefillFromAsk = false, prefillText = '' } = {}) {
   const normalized = nextMode === 'translate' ? 'translate' : nextMode === 'ocr' ? 'ocr' : 'ask';
+  const previousMode = currentMode;
+  const changed = normalized !== previousMode;
   currentMode = normalized;
   const isTranslate = normalized === 'translate';
   const isOcr = normalized === 'ocr';
@@ -296,11 +446,22 @@ function setMode(nextMode, { focus = true, prefillFromAsk = false, prefillText =
   if (askPaneEl) askPaneEl.hidden = normalized !== 'ask';
   if (translatePaneEl) translatePaneEl.hidden = !isTranslate;
   if (ocrPaneEl) ocrPaneEl.hidden = !isOcr;
+  if (changed) {
+    quickAnimations.cancel();
+    quickFades.cancel();
+    syncProviderSelect();
+    updateModelBadge();
+    const order = ['ask', 'translate', 'ocr'];
+    const x = 18 * Math.sign(order.indexOf(normalized) - order.indexOf(previousMode));
+    animateQuick(isTranslate ? translatePaneEl : isOcr ? ocrPaneEl : askPaneEl, 'mode', { x });
+  }
 
   if (isOcr) {
     clearTimeout(translateDebounceTimer);
     setTranslating(false);
     window.notch?.aiQuick?.cancelTranslate?.();
+    cancelAskHeightRaf();
+    lastQuickHeight = '';
     if (statusEl) statusEl.hidden = true;
     if (responseWrapEl) responseWrapEl.hidden = true;
     if (islandEl) {
@@ -319,6 +480,8 @@ function setMode(nextMode, { focus = true, prefillFromAsk = false, prefillText =
   }
 
   if (isTranslate) {
+    cancelAskHeightRaf();
+    lastQuickHeight = '';
     if (statusEl) statusEl.hidden = true;
     if (responseWrapEl) responseWrapEl.hidden = true;
     if (islandEl) {
@@ -458,26 +621,27 @@ function askAboutOcrText() {
   if (askUndo) askUndo.setValueProgrammatic(promptToAsk, { caretEnd: true });
   else if (inputEl) inputEl.value = promptToAsk;
   syncQuickInput();
-  void submitQuery();
+  void submitQuery('ocr');
 }
 
 function scheduleTranslation(delayMs = 320) {
   clearTimeout(translateDebounceTimer);
+  const gen = ++translateGeneration;
+  window.notch?.aiQuick?.cancelTranslate?.();
   const raw = (translateSourceEl?.value || '').slice(0, TRANSLATE_MAX_CHARS);
   const trimmed = raw.trim();
   const from = translateFromEl?.value || 'auto';
   const to = translateToEl?.value || 'en';
-  const provider = quickProvider || state.settings.chatProvider || 'gemini';
+  const selection = selectedProvider();
+  const provider = selection === 'auto' && state.settings.chatProvider === 'local' ? 'local' : selection;
 
   if (!trimmed) {
-    translateGeneration++;
-    window.notch?.aiQuick?.cancelTranslate?.();
     lastDetectedCode = null;
     clearTranslateResult('La traducción aparecerá aquí');
     return;
   }
 
-  const cacheKey = `${provider}|${from}|${to}|${trimmed}`;
+  const cacheKey = `${provider}|${state.settings.geminiCli || ''}|${from}|${to}|${trimmed}`;
   if (translateCache.has(cacheKey)) {
     const cached = translateCache.get(cacheKey);
     setTranslating(false);
@@ -486,12 +650,12 @@ function scheduleTranslation(delayMs = 320) {
   }
 
   setTranslating(true);
+  if (translateCopyEl) translateCopyEl.disabled = true;
   if (translateTargetEl) delete translateTargetEl.dataset.error;
   if (translateTargetEl && translateTargetEl.dataset.empty === 'true') {
     translateTargetEl.textContent = 'Traduciendo…';
   }
 
-  const gen = ++translateGeneration;
   translateDebounceTimer = setTimeout(async () => {
     translateDebounceTimer = null;
     if (gen !== translateGeneration || !state.aiQuickOpen || currentMode !== 'translate') return;
@@ -519,7 +683,7 @@ function scheduleTranslation(delayMs = 320) {
         setTranslating(false);
         updateTranslateMeta();
         if (translateTargetEl) {
-          translateTargetEl.textContent = `⚠️ ${res.error || 'No se pudo traducir'}`;
+          translateTargetEl.textContent = res.error || 'No se pudo traducir';
           translateTargetEl.dataset.empty = 'false';
           translateTargetEl.dataset.error = 'true';
         }
@@ -538,7 +702,7 @@ function scheduleTranslation(delayMs = 320) {
       setTranslating(false);
       updateTranslateMeta();
       if (translateTargetEl) {
-        translateTargetEl.textContent = `⚠️ ${err?.message || 'Error traduciendo'}`;
+        translateTargetEl.textContent = err?.message || 'Error traduciendo';
         translateTargetEl.dataset.empty = 'false';
         translateTargetEl.dataset.error = 'true';
       }
@@ -568,7 +732,7 @@ function applyTranslationResult(res) {
       translateDetectedEl.textContent = '';
     }
   }
-  if (res.providerLabel) updateTranslateMeta(res.providerLabel);
+  updateTranslateMeta(res);
 }
 
 function handleTranslateSourceChanged() {
@@ -581,29 +745,61 @@ function handleTranslateSourceChanged() {
   }
 }
 
-function syncQuickInput() {
+function syncQuickInput(options = {}) {
   if (!inputEl) return;
-  if (submitBtnEl) submitBtnEl.disabled = isWorking || !inputEl.value.trim();
-  if (quickViewEl) quickViewEl.dataset.hasInput = String(Boolean(inputEl.value.trim()));
-  inputEl.style.height = 'auto';
-  inputEl.style.height = `${Math.min(76, Math.max(38, inputEl.scrollHeight))}px`;
+  const forceMeasure = Boolean(options && options.forceMeasure);
+  const raw = inputEl.value || '';
+  const hasInput = Boolean(raw.trim());
+  if (quickViewEl && hasInput !== lastHasInput) {
+    lastHasInput = hasInput;
+    quickViewEl.dataset.hasInput = String(hasInput);
+  }
+  if (raw === '') {
+    if (lastQuickInputHeight !== '38px') {
+      lastQuickInputHeight = '38px';
+      inputEl.style.height = '38px';
+    }
+    lastQuickInputVal = '';
+  } else if (forceMeasure || raw !== lastQuickInputVal || lastQuickInputHeight === '') {
+    lastQuickInputVal = raw;
+    inputEl.style.height = 'auto';
+    const nextH = `${Math.min(76, Math.max(38, inputEl.scrollHeight))}px`;
+    if (nextH !== lastQuickInputHeight || inputEl.style.height !== nextH) {
+      lastQuickInputHeight = nextH;
+      inputEl.style.height = nextH;
+    }
+  }
   syncQuickEval();
+  if (submitBtnEl) {
+    const disabled = isWorking || !hasInput;
+    const label = currentCalcResult ? 'Copiar resultado' : 'Enviar consulta';
+    const nextState = `${disabled}|${label}`;
+    if (nextState !== lastSubmitState) {
+      lastSubmitState = nextState;
+      submitBtnEl.disabled = disabled;
+      submitBtnEl.setAttribute('aria-label', label);
+      submitBtnEl.title = label;
+    }
+  }
 }
 
-function animateQuick(element, keyframes = [{ opacity: 0, transform: 'translateY(6px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], options = {}) {
-  if (!element || !state.aiQuickOpen || state.shape !== 'ai-input' || document.hidden || fullscreenHidden || appPaused || !getMotionScale()) return;
-  const effect = animate(element, keyframes, {
-    duration: 280 * getMotionScale(), easing: cssEasing('--ease-out'), ...options,
-  });
-  if (!effect) return;
-  quickAnimations.add(effect);
-  effect.onfinish = effect.oncancel = () => quickAnimations.delete(effect);
+function animateQuick(element, role = 'label', variant) {
+  if (!element || !state.aiQuickOpen || state.shape !== 'ai-input' || fullscreenHidden || appPaused) return;
+  const scale = getMotionScale();
+  if (!scale) return;
+  const { frames, opacity, options } = transientCue(role, variant);
+  const delay = options.delay * scale;
+  quickAnimations.play(element, frames, { ...options, duration: options.duration * scale, delay });
+  quickFades.play(element, opacity, { duration: 190 * scale, delay, easing: 'ease-out', fill: 'backwards' });
 }
 
 function syncQuickMotion() {
   const visible = state.aiQuickOpen && state.shape === 'ai-input' && !document.hidden && !fullscreenHidden && !appPaused;
   if (quickViewEl) quickViewEl.dataset.motionActive = String(visible && Boolean(getMotionScale()));
-  if (!visible || !getMotionScale()) for (const effect of [...quickAnimations]) effect.cancel();
+  if (!visible || !getMotionScale()) {
+    quickAnimations.cancel();
+    quickFades.cancel();
+  }
   if (visible && isWorking && getMotionScale()) {
     runOnBeat('ai-quick-status', step => {
       quickViewEl.dataset.signalStep = String(step % 8);
@@ -613,6 +809,9 @@ function syncQuickMotion() {
 
 function setQuickPhase(phase) {
   if (!quickViewEl) return;
+  askHeadEl = quickViewEl.querySelector('.ai-input-head') || null;
+  askComposeEl = quickViewEl.querySelector('.ai-quick-compose') || null;
+  askOptsEl = quickViewEl.querySelector('.quick-options') || null;
   state.quickPhase = phase;
   quickViewEl.dataset.phase = phase;
   const islandEl = $('island');
@@ -624,7 +823,7 @@ function setQuickPhase(phase) {
   if ($('ai-quick-provider')) $('ai-quick-provider').disabled = phase === 'working' || phase === 'writing';
   syncQuickInput();
   syncQuickMotion();
-  const provider = quickProvider || state.settings.chatProvider || 'gemini';
+  const provider = activeQuickProvider();
   if (state.aiQuickOpen) syncQuickAiLight(provider, phase);
 }
 
@@ -684,6 +883,9 @@ export function initAiQuick() {
   ocrCloseBtnEl = $('ai-ocr-close');
 
   if (!quickViewEl) return;
+  askHeadEl = quickViewEl.querySelector('.ai-input-head') || null;
+  askComposeEl = quickViewEl.querySelector('.ai-quick-compose') || null;
+  askOptsEl = quickViewEl.querySelector('.quick-options') || null;
 
   // Poblar selectores de idiomas (Detectar + 28 idiomas)
   if (translateFromEl && typeof translateFromEl.appendChild === 'function' && typeof document.createElement === 'function') {
@@ -731,11 +933,20 @@ export function initAiQuick() {
 
   $('ai-quick-provider')?.addEventListener('change', event => {
     quickProvider = event.target.value;
+    queryRoute = null;
     updateModelBadge();
     if (currentMode === 'translate') scheduleTranslation(50);
   });
-  submitBtnEl?.addEventListener('click', submitQuery);
+  submitBtnEl?.addEventListener('click', () => {
+    if (currentCalcResult) copyQuickResult(currentCalcResult.copyText, calcCopyEl, calcTipEl);
+    else void submitQuery();
+  });
   inputEl?.addEventListener('input', syncQuickInput);
+  $('ai-quick-retry')?.addEventListener('click', () => {
+    if (isWorking || queryComputer || quickViewEl.dataset.phase !== 'error') return;
+    inputEl?.focus({ preventScroll: true });
+    void submitQuery(queryTask);
+  });
 
   translateToggleEl?.addEventListener('click', () => {
     if (isWorking) return;
@@ -744,16 +955,13 @@ export function initAiQuick() {
 
   calcCopyEl?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!currentCalcResult?.copyText) return;
-    copyTextSafe(currentCalcResult.copyText);
-    showButtonCopyFeedback(calcCopyEl, calcTipEl, (t) => { calcCopyTimer = t; }, () => calcCopyTimer);
+    copyQuickResult(currentCalcResult?.copyText, calcCopyEl, calcTipEl);
   });
 
   calcValueEl?.addEventListener('click', () => {
     const sel = window.getSelection?.()?.toString?.() ?? '';
-    if (sel.trim() || !currentCalcResult?.copyText) return;
-    copyTextSafe(currentCalcResult.copyText);
-    showButtonCopyFeedback(calcCopyEl, calcTipEl, (t) => { calcCopyTimer = t; }, () => calcCopyTimer);
+    if (sel.trim()) return;
+    copyQuickResult(currentCalcResult?.copyText, calcCopyEl, calcTipEl);
   });
 
   translateFromEl?.addEventListener('change', () => {
@@ -810,8 +1018,7 @@ export function initAiQuick() {
     if (!translateTargetEl || translateTargetEl.dataset.empty === 'true' || translateTargetEl.dataset.error === 'true') return;
     const text = translateTargetEl.textContent || '';
     if (!text.trim()) return;
-    copyTextSafe(text);
-    showButtonCopyFeedback(translateCopyEl, translateCopyTipEl, (t) => { translateCopyTimer = t; }, () => translateCopyTimer);
+    copyQuickResult(text, translateCopyEl, translateCopyTipEl);
   });
 
   // Hito 2: Smart OCR (Imagen 4)
@@ -841,12 +1048,12 @@ export function initAiQuick() {
     }
   });
 
-  ocrCopyBtnEl?.addEventListener('click', () => {
-    if (!currentOcrText) return;
-    copyTextSafe(currentOcrText);
-    window.notch?.ocr?.copy?.(currentOcrText);
-    if (ocrStatusEl) ocrStatusEl.textContent = 'Smart OCR · Copied to clipboard';
-    showButtonCopyFeedback(ocrCopyBtnEl, ocrCopyTipEl, (t) => { ocrCopyTimer = t; }, () => ocrCopyTimer);
+  ocrCopyBtnEl?.addEventListener('click', async () => {
+    const text = currentOcrText;
+    const ok = await copyQuickResult(text, ocrCopyBtnEl, ocrCopyTipEl, window.notch?.ocr?.copy);
+    if (ok && currentMode === 'ocr' && text === currentOcrText && ocrStatusEl) {
+      ocrStatusEl.textContent = 'Smart OCR · Copied to clipboard';
+    }
   });
 
   ocrCloseBtnEl?.addEventListener('click', () => {
@@ -895,8 +1102,8 @@ export function initAiQuick() {
   // Escuchar apertura desde el proceso principal
   window.notch.aiQuick.onShow((data) => {
     state.aiQuickOpen = true;
-    quickProvider = state.settings.chatProvider || 'gemini';
-    if ($('ai-quick-provider')) $('ai-quick-provider').value = quickProvider;
+    quickProvider = 'auto';
+    syncProviderSelect();
     currentActiveApp = data?.activeApp || null;
     includeApp = Boolean(currentActiveApp && currentActiveApp.appName);
 
@@ -922,15 +1129,20 @@ export function initAiQuick() {
       updateModelBadge();
       applyOcrPayload(data.ocr || {});
     } else if (restored) {
-      quickProvider = restored.provider || quickProvider;
-      if ($('ai-quick-provider')) $('ai-quick-provider').value = quickProvider;
+      quickProvider = restored.selection || 'auto';
+      queryRoute = restored.route;
+      syncProviderSelect();
       if (askUndo) askUndo.setValueProgrammatic(restored.prompt || '', { reset: true });
       else if (inputEl) inputEl.value = restored.prompt || '';
-      if (responseEl) responseEl.textContent = restored.error ? `⚠️ ${restored.error}` : (restored.text || '');
-      if (responseWrapEl) responseWrapEl.hidden = !Boolean(responseEl?.textContent?.trim());
+      setAnswer(restored.error ? '' : (restored.text || ''), {
+        label: PROVIDER_LABELS[restored.route?.provider], rich: true,
+      });
+      renderQuickProgress(restored.route ? [restored.route] : []);
+      if (responseWrapEl) responseWrapEl.hidden = !answerText.trim();
       const island = $('island');
       if (island && responseWrapEl && !responseWrapEl.hidden) island.dataset.aiExpanded = 'true';
       updateModelBadge();
+      if (restored.error) showQuickError(restored.error);
       syncQuickInput();
       setQuickPhase(restored.error ? 'error' : 'done');
       syncActionButtons(!restored.error);
@@ -944,8 +1156,8 @@ export function initAiQuick() {
     }
     const islandEl = $('island');
     if (islandEl && islandEl.scrollTop) islandEl.scrollTop = 0;
-    animateQuick(quickViewEl, [{ opacity: 0, transform: 'translateY(-4px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 240 * getMotionScale() });
-    animateQuick(quickViewEl.querySelector('.ai-input-body'));
+    animateQuick(quickViewEl.querySelector('.ai-input-head'), 'header');
+    if (currentMode !== 'ocr') animateQuick(currentMode === 'translate' ? translatePaneEl : askPaneEl, 'editor');
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => { if (state.aiQuickOpen && currentMode === 'ask') syncQuickInput(); });
     }
@@ -979,7 +1191,8 @@ export function initAiQuick() {
       detachedRun = {
         group: queryGroup,
         generation: queryGeneration,
-        provider: quickProvider || state.settings.chatProvider || 'gemini',
+        provider: activeQuickProvider(),
+        selection: quickProvider,
         prompt: queryPrompt || inputEl?.value || '',
         replies: new Map(quickReplies),
         expectingUserGroup: !queryGroup,
@@ -1045,15 +1258,19 @@ export function initAiQuick() {
       if (Math.abs(nextWidth - lastComposeWidth) < 1) return;
       lastComposeWidth = nextWidth;
       if (state.aiQuickOpen && state.shape === 'ai-input' && currentMode === 'ask') {
-        syncQuickInput();
+        syncQuickInput({ forceMeasure: true });
       }
     });
     widthObserver.observe(inputEl);
   }
-  $('island')?.addEventListener('transitionend', (e) => {
-    if (e.propertyName === 'width' && state.aiQuickOpen && state.shape === 'ai-input' && currentMode === 'ask') {
-      syncQuickInput();
+  const settleComposer = () => {
+    if (state.aiQuickOpen && state.shape === 'ai-input' && currentMode === 'ask') {
+      syncQuickInput({ forceMeasure: true });
     }
+  };
+  $('island')?.addEventListener('island-morph-end', settleComposer);
+  $('island')?.addEventListener('transitionend', (e) => {
+    if (e.propertyName === 'width') settleComposer();
   });
 
   // Teclado en el input
@@ -1067,8 +1284,7 @@ export function initAiQuick() {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         if (currentCalcResult && !e.ctrlKey && !e.metaKey) {
-          copyTextSafe(currentCalcResult.copyText);
-          showButtonCopyFeedback(calcCopyEl, calcTipEl, (t) => { calcCopyTimer = t; }, () => calcCopyTimer);
+          copyQuickResult(currentCalcResult.copyText, calcCopyEl, calcTipEl);
           return;
         }
         submitQuery();
@@ -1089,27 +1305,20 @@ export function initAiQuick() {
   // Botón copiar
   if (copyBtnEl) {
     copyBtnEl.addEventListener('click', () => {
-      const text = responseEl ? (responseEl.textContent || '') : '';
-      if (isWorking || !text.trim()) return;
-      navigator.clipboard.writeText(text);
-      const span = copyBtnEl.querySelector('span');
-      const orig = span ? span.textContent : '';
-      if (span) span.textContent = '¡Copiado!';
-      setTimeout(() => {
-        if (span) span.textContent = orig;
-      }, 1500);
+      if (isWorking || copyBtnEl.disabled || !answerText.trim()) return;
+      copyQuickResult(answerText, copyBtnEl);
     });
   }
 
   // Botón pegar en la app anterior
   if (pasteBtnEl) {
     pasteBtnEl.addEventListener('click', () => {
-      const text = responseEl ? (responseEl.textContent || '') : '';
-      if (isWorking || !text.trim()) return;
-      window.notch.aiQuick.pasteToApp(text);
+      if (isWorking || pasteBtnEl.disabled || !answerText.trim()) return;
+      window.notch.aiQuick.pasteToApp(answerText);
       state.aiQuickOpen = false;
       updateShape();
       resetQueryUI();
+      showPasteHandoff();
     });
   }
 
@@ -1149,7 +1358,7 @@ export function initAiQuick() {
 
       showComputerOutcome({
         outcomeState: errorMessage ? 'error' : 'done',
-        provider: finished.provider,
+        provider: (textReply || errorReply)?.provider || finished.provider,
         title: errorMessage ? 'No se pudo completar' : 'Listo en tu equipo',
         detail: clipped,
         actionLabel: errorMessage ? 'Ver detalle' : 'Ver respuesta',
@@ -1158,7 +1367,8 @@ export function initAiQuick() {
           pendingRestoreResult = {
             at: Date.now(),
             prompt: finished.prompt,
-            provider: finished.provider,
+            selection: finished.selection,
+            route: textReply || errorReply,
             text: fullText,
             error: errorMessage,
           };
@@ -1171,27 +1381,32 @@ export function initAiQuick() {
     if (!state.aiQuickOpen || !isWorking) return;
     if (msg?.role === 'user') { queryGroup = msg.id;return; }
     if (!msg || msg.role !== 'assistant') return;
-    if (queryGroup && msg.group !== queryGroup) return;
+    if (!queryGroup || msg.group !== queryGroup) return;
+
+    if (quickProvider !== 'both' && (queryRoute?.provider !== msg.provider || queryRoute?.model !== msg.model)) {
+      queryRoute = msg;
+      updateModelBadge();
+    }
 
     const firstResponse = responseWrapEl?.hidden;
     quickReplies.set(msg.provider || 'assistant', msg);
     const replies = [...quickReplies.values()];
     const hasResponseText = replies.some(reply => Boolean(reply.text && reply.text.trim()));
-    const hasErrorReply = replies.some(reply => reply.status === 'error');
-    if (statusTextEl) statusTextEl.textContent = msg.activity || (hasResponseText ? 'Escribiendo…' : 'Pensando…');
+    const step = msg.activity || msg.steps?.at(-1) || (hasResponseText ? 'Escribiendo la respuesta…' : 'Preparando la respuesta…');
+    const status = quickProvider === 'both' && PROVIDER_LABELS[msg.provider] ? `${PROVIDER_LABELS[msg.provider]} · ${step}` : step;
+    if (statusTextEl) setText(statusTextEl, status);
+    renderQuickProgress(replies);
     if (hasResponseText && quickViewEl?.dataset.phase !== 'writing') setQuickPhase('writing');
 
-    if (hasResponseText || hasErrorReply) {
-      if (responseEl) responseEl.textContent = quickProvider === 'both' && !(replies.length === 1 && replies[0].provider === 'both')
-        ? replies.map(reply => `${reply.provider === 'claude' ? 'Claude' : 'Gemini'}\n${reply.text || (reply.status === 'error' ? reply.error || 'No se pudo responder.' : 'Pensando…')}`).join('\n\n')
-        : msg.text || (msg.status === 'error' ? msg.error || 'No se pudo responder.' : '');
+    if (hasResponseText) {
+      renderQuickAnswer(replies);
       if (responseWrapEl) responseWrapEl.hidden = false;
       syncActionButtons(false);
-      if (firstResponse) animateQuick(responseWrapEl);
+      if (firstResponse) animateQuick(responseWrapEl, 'result');
       const island = $('island');
       if (island) island.dataset.aiExpanded = 'true';
     } else {
-      if (responseEl) responseEl.textContent = '';
+      setAnswer('');
       if (responseWrapEl) responseWrapEl.hidden = true;
       syncActionButtons(false);
     }
@@ -1225,28 +1440,40 @@ export function initAiQuick() {
 }
 
 function updateModelBadge() {
-  if (!modelBadgeEl) return;
-  const provider = quickProvider || state.settings.chatProvider || 'gemini';
+  const provider = activeQuickProvider();
   state.quickProvider = provider;
+  const textOnly = selectedProvider() === 'chatgpt' || provider === 'local';
+  if (attachBtnEl) attachBtnEl.hidden = textOnly;
+  if (screenPreviewWrapEl && attachedScreenData) screenPreviewWrapEl.hidden = textOnly;
   const computer = $('quick-computer');
   if (computer) {
-    const supported = provider !== 'both' && (provider === 'claude' || state.settings.geminiCli !== 'gemini');
+    const supported = provider !== 'local' && (quickProvider === 'auto' || provider === 'claude' || (provider === 'gemini' && state.settings.geminiCli !== 'gemini'));
     computer.disabled = !supported;
-    computer.closest('label').title = supported
-      ? 'Usa tu computador cuando lo pidas. Detener: Ctrl+Alt+Esc.'
-      : 'Elige Agy o Claude para usar el computador. Esta opción permite conversar.';
+    const label = computer.closest('label');
+    if (label) {
+      label.hidden = textOnly;
+      label.title = supported ? 'Usa tu computador cuando lo pidas. Detén el control con Ctrl+Alt+Esc.'
+        : 'Elige Antigravity o Claude para usar el computador.';
+    }
   }
   if (quickViewEl) quickViewEl.dataset.provider = provider;
   const islandEl = $('island');
   const stageEl = $('stage');
   if (islandEl) islandEl.dataset.quickProvider = provider;
   if (stageEl) stageEl.dataset.quickProvider = provider;
-  if (provider === 'claude') {
-    modelBadgeEl.textContent = `Claude ${state.settings.claudeModel || 'Sonnet'}`;
-  } else if (provider === 'both') {
-    modelBadgeEl.textContent = 'Gemini + Claude';
-  } else {
-    modelBadgeEl.textContent = shortModel(state.settings.geminiModel) || 'Gemini';
+  if (modelBadgeEl) {
+    let label = '';
+    if (currentMode === 'ask') {
+      if (provider === 'both') label = PROVIDER_LABELS.both;
+      else if (provider === 'chatgpt') label = 'Codex';
+      else if (provider === 'local') label = 'Qwen3';
+      else if (queryRoute?.model) label = modelLabel(provider, queryRoute.model);
+      else if (quickProvider === 'claude') label = modelLabel(provider, state.settings.claudeModel || 'sonnet');
+      else if (quickProvider === 'gemini') label = modelLabel(provider, state.settings.geminiModel) || 'Gemini';
+    }
+    modelBadgeEl.textContent = label;
+    modelBadgeEl.title = queryRoute?.model || '';
+    modelBadgeEl.hidden = !label;
   }
   if (state.aiQuickOpen) {
     syncQuickAiLight(provider, quickViewEl?.dataset.phase || (isWorking ? 'working' : 'idle'));
@@ -1254,7 +1481,7 @@ function updateModelBadge() {
 }
 
 function syncActionButtons(show = false) {
-  const hasText = Boolean(responseEl?.textContent?.trim());
+  const hasText = Boolean(answerText.trim());
   const enabled = Boolean(show && hasText && !isWorking);
   if (actionsEl) actionsEl.hidden = !enabled;
   if (copyBtnEl) copyBtnEl.disabled = !enabled;
@@ -1262,7 +1489,15 @@ function syncActionButtons(show = false) {
 }
 
 function resetQueryUI() {
+  cancelAskHeightRaf();
+  lastQuickHeight = '';
+  lastQuickInputVal = null;
+  lastQuickInputHeight = '';
+  lastHasInput = null;
+  lastSubmitState = '';
+  for (const button of copyFeedback.keys()) clearCopyFeedback(button);
   queryGeneration++;
+  queryRoute = null;
   translateGeneration++;
   clearTimeout(translateDebounceTimer);
   translateDebounceTimer = null;
@@ -1270,7 +1505,9 @@ function resetQueryUI() {
   resyncHeightTimer = null;
   setTranslating(false);
   window.notch?.aiQuick?.cancelTranslate?.();
-  queryGroup = null;quickReplies.clear();
+  queryGroup = null;
+  quickReplies.clear();
+  renderQuickProgress([]);
   clearTimeout(focusTimer);
   focusTimer = null;
   if (!state.aiQuickOpen && quickViewEl?.contains(document.activeElement)) {
@@ -1295,7 +1532,9 @@ function resetQueryUI() {
   if (screenPreviewWrapEl) screenPreviewWrapEl.hidden = true;
   if (statusEl) statusEl.hidden = true;
   if (responseWrapEl) responseWrapEl.hidden = true;
-  if (responseEl) responseEl.textContent = '';
+  setAnswer('');
+  const retry = $('ai-quick-retry');
+  if (retry) retry.hidden = true;
   const island = $('island');
   const stageEl = $('stage');
   if (island) {
@@ -1317,7 +1556,7 @@ function resetQueryUI() {
   stopLightByName('aiWorking');
   setQuickPhase('idle');
   if (!state.aiQuickOpen && state.shape !== 'voice') {
-    syncQuickAiLight(quickProvider || state.settings.chatProvider || 'gemini', 'idle');
+    syncQuickAiLight(activeQuickProvider(), 'idle');
   }
 }
 
@@ -1334,19 +1573,25 @@ function closeQuick() {
   resetQueryUI();
 }
 
-async function submitQuery() {
+async function submitQuery(quickTask = 'ask') {
   if (isWorking) return;
   const rawText = inputEl ? (inputEl.value || '').trim() : '';
   let text = rawText;
   if (!text) return;
-  const useComputer = Boolean($('quick-computer')?.checked && !$('quick-computer').disabled);
+  const computer = $('quick-computer');
+  const useComputer = quickTask === 'ask' && Boolean(computer?.checked && !computer.disabled)
+    && (quickProvider !== 'auto' || asksToUseComputer(rawText));
   queryComputer = useComputer;
+  queryTask = quickTask;
   queryPrompt = rawText;
+  queryRoute = null;
   detachedRun = null;
   pendingRestoreResult = null;
   clearComputerOutcome();
-  queryGroup = null;quickReplies.clear();
-  if (responseEl) responseEl.textContent = '';
+  queryGroup = null;
+  quickReplies.clear();
+  renderQuickProgress([]);
+  setAnswer('');
   if (responseWrapEl) responseWrapEl.hidden = true;
 
   if (includeApp && currentActiveApp && currentActiveApp.appName) {
@@ -1357,16 +1602,29 @@ async function submitQuery() {
   syncActionButtons(false);
   const generation = ++queryGeneration;
   if (statusEl) statusEl.hidden = false;
-  if (statusTextEl) statusTextEl.textContent = 'Trabajando…';
+  if (cancelBtnEl) cancelBtnEl.hidden = false;
+  const retry = $('ai-quick-retry');
+  if (retry) retry.hidden = true;
+  if (statusTextEl) setText(statusTextEl, quickProvider === 'auto' ? 'Eligiendo modelo…' : `Conectando con ${PROVIDER_LABELS[quickProvider]}…`);
+  updateModelBadge();
   setQuickPhase('working');
   animateQuick(statusEl);
   testLight('aiWorking');
 
   try {
-    const res = await window.notch.chat.send(text, { provider: quickProvider || state.settings.chatProvider || 'gemini', claudeModel: state.settings.claudeModel, geminiModel: state.settings.geminiModel, geminiCli: state.settings.geminiCli, computer: useComputer });
+    const res = await window.notch.chat.send(text, {
+      provider: quickProvider,
+      claudeModel: state.settings.claudeModel,
+      geminiModel: state.settings.geminiModel,
+      geminiCli: state.settings.geminiCli,
+      computer: useComputer,
+      quickTask,
+    });
     if (generation !== queryGeneration || !state.aiQuickOpen) return;
     if (!res || !res.ok) {
-      finishWorking(false, 'No se pudo iniciar la consulta: ' + (res?.error || 'desconocido'));
+      const message = { busy: 'Hay otra consulta en curso. Espera a que termine o detenla antes de reintentar.',
+        'too-long': 'Acorta la consulta antes de enviarla.', empty: 'Escribe una consulta para continuar.' }[res?.error];
+      finishWorking(false, message || res?.error || 'No se pudo iniciar la consulta.');
     }
   } catch (err) {
     if (generation !== queryGeneration || !state.aiQuickOpen) return;
@@ -1374,28 +1632,27 @@ async function submitQuery() {
   }
 }
 
+function showQuickError(errorMessage) {
+  if (statusEl) statusEl.hidden = false;
+  if (cancelBtnEl) cancelBtnEl.hidden = true;
+  if (statusTextEl) setText(statusTextEl, String(errorMessage || ''));
+}
+
 function finishWorking(cancelled = false, errorMessage = null) {
   isWorking = false;
   if (statusEl) statusEl.hidden = true;
+  if (errorMessage) showQuickError(errorMessage);
+  const retry = $('ai-quick-retry');
+  if (retry) retry.hidden = !errorMessage || queryComputer || !queryPrompt;
   stopLightByName('aiWorking');
+  if (answerText.trim() && quickReplies.size) renderQuickAnswer([...quickReplies.values()], true);
   setQuickPhase(cancelled ? 'cancelled' : errorMessage ? 'error' : 'done');
 
-  if (cancelled) {
-    if (responseEl && !responseEl.textContent?.trim()) {
-      if (responseWrapEl) responseWrapEl.hidden = true;
-      const island = $('island');
-      if (island) delete island.dataset.aiExpanded;
-    }
-    syncActionButtons(true);
-  } else if (errorMessage) {
-    if (responseEl) responseEl.textContent = `⚠️ ${errorMessage}`;
-    if (responseWrapEl) responseWrapEl.hidden = false;
+  if (!answerText.trim()) {
+    if (responseWrapEl) responseWrapEl.hidden = true;
     const island = $('island');
-    if (island) island.dataset.aiExpanded = 'true';
-    syncActionButtons(false);
-  } else {
-    syncQuickAiLight(quickProvider || state.settings.chatProvider || 'gemini', 'done');
-    syncActionButtons(true);
-    animateQuick(actionsEl);
+    if (island) delete island.dataset.aiExpanded;
   }
+  syncActionButtons(true);
+  if (answerText.trim() && !errorMessage && !cancelled) animateQuick(actionsEl, 'action');
 }

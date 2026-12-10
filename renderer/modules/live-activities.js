@@ -12,28 +12,32 @@ import { formatCountdown, setText } from './utils.js';
 /** Derive display text from real state; paused work stays available to resume. */
 export function describeActivities(snapshot, now = Date.now()) {
   const activities = {};
+  const settings = snapshot.settings;
   const media = snapshot.media;
-  if (media.available === 'ok' && media.title && ['playing', 'paused'].includes(media.status)) {
+  const hasMusic = media.available === 'ok' && media.title && ['playing', 'paused'].includes(media.status);
+  if (settings?.musicActivity !== false && hasMusic) {
     const paused = media.status === 'paused';
     activities.music = {
-      label: `${paused ? 'Ⅱ ' : ''}${media.title}`, status: paused ? 'paused' : 'running',
+      label: media.title, status: paused ? 'paused' : 'running',
       description: `${paused ? 'En pausa' : 'Sonando'}: ${media.title}${media.artist ? ` · ${media.artist}` : ''}`,
     };
   }
   const timer = snapshot.pomodoro;
-  if (['running', 'paused'].includes(timer.status)) {
+  if (settings?.focusActivity !== false && ['running', 'paused'].includes(timer.status)) {
     const remaining = timer.status === 'running' && timer.endsAt ? timer.endsAt - now : timer.remainingMs;
     const time = formatCountdown(Number.isFinite(remaining) ? Math.max(0, remaining) : 0);
     const paused = timer.status === 'paused';
     const name = timer.phase === 'break' ? 'Descanso' : 'Enfoque';
     activities.focus = {
-      label: `${paused ? 'Ⅱ ' : ''}${time}`, status: paused ? 'paused' : 'running',
+      label: time, status: paused ? 'paused' : 'running',
       phase: timer.phase === 'break' ? 'break' : 'focus',
       description: `${name}${paused ? ' en pausa' : ''} · ${time} restantes`,
     };
   }
   const pending = snapshot.ai.pending.length;
-  const sessions = snapshot.ai.sessions.filter(session => ['working', 'waiting'].includes(session.status));
+  const sessions = !pending && settings?.aiActivity !== false
+    ? snapshot.ai.sessions.filter(session => ['working', 'waiting'].includes(session.status))
+    : [];
   if (pending || sessions.length) {
     const working = sessions.some(session => session.status === 'working');
     activities.ai = {
@@ -66,12 +70,17 @@ export function initLiveActivities() {
       const activity = activities[name];
       const tab = tabs.get(name);
       if (!activity && button.contains(document.activeElement)) {
-        document.querySelector(`.tab[data-tab="${getCurrentTab()}"]`)?.focus({ preventScroll: true });
+        const currentTab = document.querySelector(`.tab[data-tab="${getCurrentTab()}"]`);
+        const target = currentTab?.classList.contains('is-overflow')
+          ? document.getElementById('coucou-more-btn') : currentTab;
+        (target && !target.hidden ? target : document.getElementById('topbar-casa'))?.focus({ preventScroll: true });
       }
       if (button.hidden !== !activity) button.hidden = !activity;
       if (!activity) {
-        if (tab.dataset.activity) delete tab.dataset.activity;
-        tab.removeAttribute('aria-label');
+        if (tab.dataset.activity) {
+          delete tab.dataset.activity;
+          tab.removeAttribute('aria-label');
+        }
         continue;
       }
       setText(button.querySelector('.live-activity-label'), activity.label);
@@ -109,4 +118,5 @@ export function initLiveActivities() {
   window.notch.onFullscreenChange?.(hidden => { fullscreen = hidden; render(); });
   window.notch.onPausedChange?.(value => { paused = value; render(); });
   render();
+  return render;
 }

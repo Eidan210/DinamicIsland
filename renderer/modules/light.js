@@ -16,7 +16,7 @@
 //    testLight(nombreEvento)
 // =============================================================================
 
-import { $, animate, getMotionScale, isMotionReduced } from './utils.js';
+import { $, animate, cssEasing, getMotionScale, isMotionReduced } from './utils.js';
 import { runOnBeat, runOnFrames, stopOnBeat } from './beat.js';
 import { state } from './state.js';
 import { initLightOutline } from './light-outline.js';
@@ -189,10 +189,10 @@ function revealAura() {
   auraReveal?.cancel();
   if (!spillRimEl || spillEl?.dataset.active !== 'true' || lightSuspended()) return;
   auraReveal = animate(spillRimEl, [
-    { opacity: 0, transform: 'scaleX(0.35)' },
-    { opacity: 1, transform: 'scaleX(1)' },
-    { opacity: 0.72, transform: 'scaleX(0.9)' },
-  ], { duration: 1100, easing: 'ease-out' });
+    { opacity: 0, transform: 'scaleX(.58)', easing: cssEasing('--spring-smooth') },
+    { opacity: 1, transform: 'scaleX(1)', offset: .48 },
+    {},
+  ], { duration: 700 * flowScale, easing: 'ease-out' });
   if (['agentDone', 'claudeDone', 'autoApproved', 'focusDone'].includes(currentLight?.name)) rippleAura(spillField);
 }
 
@@ -584,10 +584,16 @@ export function syncBottomSpill({ active = false, mode = '', provider = '', leve
 }
 
 export function syncQuickAiLight(provider = 'gemini', phase = 'idle') {
-  const p = provider === 'claude' || provider === 'both' ? provider : 'gemini';
+  const palettes = {
+    gemini: ['#669dff', '#8cb6ff'],
+    claude: ['#e99560', '#f5b07a'],
+    chatgpt: ['#52cfb2', '#a2edcf'],
+    local: ['#a0a6fd', '#c2cbff'],
+    both: ['#669dff', '#e99560'],
+  };
+  const p = Object.hasOwn(palettes, provider) ? provider : 'gemini';
   const isError = phase === 'error';
-  const a = isError ? '#fb9baf' : p === 'claude' ? '#e99560' : '#669dff';
-  const b = isError ? '#ed91af' : p === 'claude' ? '#f5b07a' : p === 'both' ? '#e99560' : '#8cb6ff';
+  const [a, b] = isError ? ['#fb9baf', '#ed91af'] : palettes[p];
   const level = phase === 'working' ? 0.92 : phase === 'writing' ? 0.78 : phase === 'done' ? 0.56 : isError ? 0.62 : 0.44;
   const active = canShowAiBottomLight();
   if (!active && canShowVoiceBottomLight()) return;
@@ -630,7 +636,8 @@ export function testLight(eventName) {
     const source = eventName === 'agentWorking'
       ? state.ai?.sessions?.find(session => session.status === 'working')?.source || 'claude'
       : (state.shape === 'ai-input' ? (state.quickProvider || state.chat?.provider) : state.chat?.provider);
-    options.color = source === 'claude' ? '#e99560' : source === 'both' ? '#a98bff' : '#669dff';
+    const colors = { claude: '#e99560', both: '#a98bff', chatgpt: '#52cfb2', local: '#a0a6fd' };
+    options.color = colors[source] || '#669dff';
   }
   return playLight(conf.effect, options);
 }
@@ -652,7 +659,9 @@ export function syncMusicLight({ trackChanged = false } = {}) {
   if (!lightEl || currentLight?.effect !== 'music') return;
   // Un pulso al cambiar de canción: el anillo se enciende y se calma
   const edge = lightEl.querySelector('.light-outline');
-  if (trackChanged && typeof edge?.animate === 'function') animate(edge, [{ opacity: 1 }, { opacity: 0.65 }], { duration: 1100, easing: 'ease-out' });
+  if (trackChanged && typeof edge?.animate === 'function') animate(edge, [
+    { opacity: .5 }, { opacity: 1, offset: .24 }, {},
+  ], { duration: 650 * flowScale, easing: 'ease-out' });
   if (trackChanged && currentLight?.name === 'music') revealAura();
 }
 

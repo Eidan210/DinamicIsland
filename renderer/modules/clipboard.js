@@ -15,14 +15,16 @@
 
 import { $, animate, setText, plural, trackScrollEdges } from './utils.js';
 import { state } from './state.js';
-import { onPanelChange } from './panel.js';
+import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
 import { getCurrentTab, onTabChange } from './tabs.js';
 import { onClockTick } from './clock.js';
 import { getSegment, isSegmentVisible, moveSegmentIndicator, onSegmentChange, setSegmentCount } from './clip-page.js';
 import { testLight } from './light.js';
+import { playClipboardMotion } from './clipboard-motion.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COPIED_MS = 1100; // lo que dura el "Copiado" sobre la tarjeta
+const COPY_ERROR = 'No se pudo copiar. Vuelve a intentarlo.';
 const CONFIRM_MS = 3000; // "¿Borrar?" espera la confirmación este tiempo
 const HINT_MS = 2600;
 const KIND_ICONS = { link: 'i-w-links', email: 'i-k-mail', path: 'i-folder', code: 'i-k-code', text: 'i-k-text' };
@@ -30,7 +32,7 @@ const KIND_NAMES = { link: 'Enlace', email: 'Correo', color: 'Color', path: 'Rut
 
 // Lo que se ve cuando no hay tarjetas (o en la cabecera, si las hay), según el estado
 const STATUS_TEXT = {
-  paused: { chip: 'En pausa', title: 'En pausa', text: 'No se guarda lo que copias. Pulsa ▶ para seguir.' },
+  paused: { chip: 'En pausa', title: 'En pausa', text: 'No se guarda lo que copias. Pulsa Reanudar para seguir.' },
   off: { chip: 'Apagado', title: 'Historial desactivado', text: 'El historial está desactivado en los ajustes de Notch.' },
   'old-helper': { chip: 'Actualizar', title: 'El historial necesita una actualización', text: 'Actualiza el servicio de Notch y vuelve a abrir la aplicación.' },
   'no-helper': { chip: 'Sin conexión', title: 'El historial no está disponible', text: 'Comprueba la instalación del servicio de Notch para Windows.' },
@@ -392,15 +394,25 @@ function playFlip(before) {
 // Acciones
 // -----------------------------------------------------------------------------
 
+async function copyClip(id) {
+  let ok = false;
+  try { ok = await window.notch.clipboard.copy(id); } catch {}
+  if (!ok) {
+    showHint(COPY_ERROR);
+    return false;
+  }
+  if (stateChip.dataset.status === 'hint' && stateChip.textContent === COPY_ERROR) {
+    clearTimeout(hintTimer);
+    renderStatus(visibleItems().length);
+  }
+  return true;
+}
+
 async function copyCard(card) {
   focusId = card.dataset.id;
-  let ok = false;
-  try {ok = await window.notch.clipboard.copy(card.dataset.id);} catch {}
-  if (!ok) {showHint('No se pudo copiar. Vuelve a intentarlo.');return}
-  card.classList.remove('is-copied');
-  void card.offsetWidth; // para que la animación empiece otra vez si pulsas dos veces
+  if (!await copyClip(card.dataset.id)) return;
   card.classList.add('is-copied');
-  animate(card, [{ scale: 1 }, { scale: 0.95 }, { scale: 1.02 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+  playClipboardMotion(card.querySelector('.clip-copied svg'));
   clearTimeout(card.copiedTimer);
   card.copiedTimer = setTimeout(() => card.classList.remove('is-copied'), COPIED_MS);
 }
@@ -417,7 +429,7 @@ function updateDetailMeta(item) {
 async function openDetail(id) {
   const item = clips.items.find(item => item.id === id);
   if (!item) return;
-  const generation = ++detailGeneration;
+  const generation = ++detailGeneration; if (typeof claimPanelPopover === 'function') claimPanelPopover(closeDetail);
   detailId = id; detail.hidden = false; updateDetailMeta(item);
   clearTimeout(detailCopiedTimer);
   $('clip-pane-clips').inert = true;
@@ -434,7 +446,7 @@ async function openDetail(id) {
 
 function closeDetail() {
   detailGeneration++;
-  const previousId = detailId; detailId = ''; detail.hidden = true;
+  const previousId = detailId; detailId = ''; detail.hidden = true; if (typeof releasePanelPopover === 'function') releasePanelPopover(closeDetail);
   $('clip-pane-clips').inert = false;
   clearTimeout(detailCopiedTimer);
   if (isSegmentVisible('clips')) cards.get(previousId)?.focus({preventScroll:true});
@@ -537,9 +549,14 @@ export function initClipboard() {
     const item=clips.items.find(item=>item.id===detailId);if(!item)return;
     try{const result=await window.notch.clipboard.pin(detailId,!item.pinned);if(result?.error==='too-many')showHint('Como mucho 10 fijados')}catch{showHint('No se pudo fijar el texto')}
   });
-  $('clip-detail-copy')?.addEventListener('click',async()=>{
-    const id=detailId;
-    try{if(await window.notch.clipboard.copy(id)){if(id!==detailId)return;setText($('clip-detail-copy'),'Copiado');clearTimeout(detailCopiedTimer);detailCopiedTimer=setTimeout(()=>setText($('clip-detail-copy'),'Copiar texto'),COPIED_MS)}}catch{showHint('No se pudo copiar el texto')}
+  $('clip-detail-copy')?.addEventListener('click', async (event) => {
+    const id = detailId;
+    const button = event.currentTarget;
+    if (!id || !await copyClip(id) || id !== detailId) return;
+    setText(button, 'Copiado');
+    playClipboardMotion(button);
+    clearTimeout(detailCopiedTimer);
+    detailCopiedTimer = setTimeout(() => setText(button, 'Copiar texto'), COPIED_MS);
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&isSegmentVisible('clips')&&!detail.hidden){event.preventDefault();event.stopPropagation();closeDetail()}

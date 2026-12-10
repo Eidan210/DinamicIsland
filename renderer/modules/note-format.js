@@ -1,17 +1,26 @@
 /** Vista previa construida con nodos de texto: una nota nunca ejecuta HTML. */
-export function renderNotePreview(container, text) {
+export function renderNotePreview(container, text, { wikiLink } = {}) {
   text = String(text ?? '');
   const doc = container.ownerDocument;
   const fragment = doc.createDocumentFragment();
   const lines = String(text).split(/\r?\n/);
   let code = null, list = null;
   const inline = (parent, value) => {
-    const pattern = /\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
+    const pattern = wikiLink
+      ? /\*\*([^*\n]+)\*\*|`([^`\n]+)`|(?<!\\)\[\[([^\]#|\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]+))?\]\]/g
+      : /\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
     let last = 0, match;
     while ((match = pattern.exec(value))) {
       parent.append(doc.createTextNode(value.slice(last, match.index)));
-      const node = doc.createElement(match[1] !== undefined ? 'strong' : 'code');
-      node.textContent = match[1] ?? match[2]; parent.append(node); last = pattern.lastIndex;
+      if (match[3] !== undefined) {
+        const target = match[3].trim();
+        parent.append(wikiLink(target, match[4]?.trim() || target) || doc.createTextNode(match[0]));
+      } else {
+        const node = doc.createElement(match[1] !== undefined ? 'strong' : 'code');
+        node.textContent = match[1] ?? match[2];
+        parent.append(node);
+      }
+      last = pattern.lastIndex;
     }
     parent.append(doc.createTextNode(value.slice(last)));
   };
@@ -33,7 +42,7 @@ export function renderNotePreview(container, text) {
     else if (item) {
       if (!list) {list=doc.createElement('ul');fragment.append(list)}
       const node=doc.createElement('li');
-      if(item[1]!==undefined){node.className='note-preview-task';const mark=doc.createElement('span');mark.className='note-preview-check';mark.dataset.checked=String(item[1].toLowerCase()==='x');mark.textContent=item[1].toLowerCase()==='x'?'✓':'';mark.setAttribute('aria-label',item[1].toLowerCase()==='x'?'Completada':'Pendiente');node.append(mark)}
+      if(item[1]!==undefined){node.className='note-preview-task';const mark=doc.createElement('span');const checked=item[1].toLowerCase()==='x';mark.className='note-preview-check';mark.dataset.checked=String(checked);mark.setAttribute('aria-label',checked?'Completada':'Pendiente');if(checked&&typeof doc.createElementNS==='function'){const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const use=doc.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href','#i-check-mark');svg.appendChild(use);mark.appendChild(svg)}node.append(mark)}
       inline(node,item[2]);list.append(node);
     } else {list=null;const node=doc.createElement('p');inline(node,line);fragment.append(node)}
   }
