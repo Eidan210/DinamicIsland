@@ -3736,7 +3736,11 @@ describe('Tier 4: Headless VM Smoke & Environment Scenarios', () => {
     if (fs.existsSync(path.join(ROOT, '.git'))) {
       const branch = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
       assert.equal(branch.status, 0);
-      assert.equal(branch.stdout.trim(), 'feat/coucou-notch', 'Must remain on feat/coucou-notch branch');
+      // La rama de trabajo se renombró de feat/coucou-notch a michi-notch.
+      assert.ok(
+        ['michi-notch', 'feat/coucou-notch'].includes(branch.stdout.trim()),
+        'Must remain on the michi-notch working branch'
+      );
 
       const tracked = spawnSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).stdout.split(/\r?\n/);
       const staged = spawnSync('git', ['diff', '--cached', '--name-only'], { cwd: ROOT, encoding: 'utf8' }).stdout.split(/\r?\n/);
@@ -3834,6 +3838,7 @@ describe('Tier 4: Headless VM Smoke & Environment Scenarios', () => {
         'node:path': path,
         './state': { IS_DEV: true, ROOT_DIR: ROOT, state: {} },
         './bridge': { sendToRenderer() {} },
+        './window-security': { islandPage: () => 'renderer/index.html', protectNavigation() {} },
         './pomodoro': {},
         './music': {},
       },
@@ -3890,7 +3895,8 @@ describe('Tier 4: Headless VM Smoke & Environment Scenarios', () => {
       {
         document: fakeDoc,
         window: fakeWin,
-        process: { ...process, getBlinkMemoryInfo: () => ({ allocated: 80 * 1024 }) },
+        // preload.js solo expone window.notch en el marco principal (no en iframes).
+        process: { ...process, isMainFrame: true, getBlinkMemoryInfo: () => ({ allocated: 80 * 1024 }) },
         Date: clock.Date,
         setTimeout: clock.setTimeout,
         clearTimeout: clock.clearTimeout,
