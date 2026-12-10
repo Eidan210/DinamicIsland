@@ -12,27 +12,29 @@
     content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>Notch</title>
+  <!-- Fuentes: se piden antes que las hojas. Sin crossorigin: en file:// Chromium carga las
+       @font-face sin CORS y un preload con crossorigin se descartaba y bajaba la fuente dos veces. -->
+  <link rel="preload" href="../assets/fonts/InterVariable.woff2" as="font" type="font/woff2" />
+  <link rel="preload" href="../assets/fonts/PlusJakartaSansVariable.ttf" as="font" type="font/ttf" />
   <link rel="stylesheet" href="motion-tokens.css" />
   <link rel="stylesheet" href="motion-curves.css" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="studio.css" />
   <link rel="stylesheet" href="motion.css" />
-  <link rel="preload" href="../assets/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="../assets/fonts/PlusJakartaSansVariable.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="liquid-glass.css" />
-    <link rel="stylesheet" href="companion.css" />
-    <link rel="stylesheet" href="kitten.css" />
-    <link rel="stylesheet" href="christmas.css" />
-    <link rel="stylesheet" href="gaming.css" />
-    <link rel="stylesheet" href="battery-widget.css" />
-    <link rel="stylesheet" href="file-tools.css" />
-    <link rel="stylesheet" href="workspaces.css" />
-    <link rel="stylesheet" href="island-placement.css" />
-    <link rel="stylesheet" href="redesign-shell.css" />
-    <link rel="stylesheet" href="redesign-sections.css" />
-    <link rel="stylesheet" href="redesign-quick.css" />
-    <link rel="stylesheet" href="memory.css" />
-    <link rel="stylesheet" href="island-finish.css" />
+  <link rel="stylesheet" href="liquid-glass.css" />
+  <link rel="stylesheet" href="companion.css" />
+  <link rel="stylesheet" href="kitten.css" />
+  <link rel="stylesheet" href="christmas.css" />
+  <link rel="stylesheet" href="gaming.css" />
+  <link rel="stylesheet" href="battery-widget.css" />
+  <link rel="stylesheet" href="file-tools.css" />
+  <link rel="stylesheet" href="workspaces.css" />
+  <link rel="stylesheet" href="island-placement.css" />
+  <link rel="stylesheet" href="redesign-shell.css" />
+  <link rel="stylesheet" href="redesign-sections.css" />
+  <link rel="stylesheet" href="redesign-quick.css" />
+  <link rel="stylesheet" href="memory.css" />
+  <link rel="stylesheet" href="island-finish.css" />
 </head>
 <body>
   <!--

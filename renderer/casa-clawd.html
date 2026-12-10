@@ -9,14 +9,16 @@
     content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>Casa de Clawd — Ajustes de Notch</title>
+  <!-- Fuentes: se piden antes que las hojas. Sin crossorigin: en file:// Chromium carga las
+       @font-face sin CORS y un preload con crossorigin se descartaba y bajaba la fuente dos veces. -->
+  <link rel="preload" href="../assets/fonts/InterVariable.woff2" as="font" type="font/woff2" />
+  <link rel="preload" href="../assets/fonts/PlusJakartaSansVariable.ttf" as="font" type="font/ttf" />
   <link rel="stylesheet" href="motion-tokens.css">
   <link rel="stylesheet" href="motion-curves.css">
   <link rel="stylesheet" href="island-placement.css">
   <link rel="stylesheet" href="casa-clawd.css">
   <link rel="stylesheet" href="kitten.css">
   <link rel="stylesheet" href="christmas.css">
-  <link rel="preload" href="../assets/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="../assets/fonts/PlusJakartaSansVariable.ttf" as="font" type="font/ttf" crossorigin />
 </head>
 <body>
   <svg class="sprite" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" aria-hidden="true">
