@@ -2732,6 +2732,15 @@ img {
   scrollbar-width: thin;
 }
 
+/* Comando corto: la caja mide lo que su texto, no todo el alto libre */
+.decision[data-compact="true"] .decision-command {
+  flex: none;
+}
+
+.island[data-shape="expanded"][data-decision="true"] .decision[data-compact="true"] {
+  height: 160px;
+}
+
 .decision-command[data-shell="true"]::before {
   content: "$ ";
   color: var(--decision-color);

@@ -876,6 +876,7 @@ function renderDecision() {
   if (!decision) {
     decisionEl.dataset.kind = '';
     delete decisionEl.dataset.answered;
+    delete decisionEl.dataset.compact;
     shownDecisionId = '';
     questionState = null;
     deciding = false;
@@ -892,6 +893,7 @@ function renderDecision() {
   const source = SOURCE[decision.source] || SOURCE.claude;
   decisionEl.dataset.kind = decision.kind;
   decisionEl.dataset.source = decision.source;
+  delete decisionEl.dataset.compact;
   decisionIcon.setAttribute('href', source.icon);
   setText(decisionProject, decision.project || '');
   updateDecisionCount(pending.length);
@@ -957,6 +959,8 @@ function renderPermission(decision) {
     command.dataset.shell = String(decision.tool === 'Bash' || decision.tool === 'PowerShell');
     command.textContent = decision.detail || decision.tool;
     parts.push(command);
+    // Un comando de una línea no necesita una caja alta y vacía: la tarjeta se ajusta a él.
+    if (isShortCommand(command.textContent)) decisionEl.dataset.compact = 'true';
   }
   if (decision.description) parts.push(span('decision-note', decision.description));
   decisionBody.replaceChildren(...parts);
@@ -969,6 +973,12 @@ function renderPermission(decision) {
   }
   buttons.push(buttonWithKey('Permitir', 'Y', 'decision-btn is-allow', () => decide('allow')));
   setActions(buttons);
+}
+
+/** Cabe en una sola línea de la tarjeta (unos 70 caracteres de letra de código). */
+function isShortCommand(text) {
+  const value = String(text || '');
+  return !value.includes('\n') && value.length <= 64;
 }
 
 /** Una pregunta (si hay varias, de una en una; "Responder" en la última). */
