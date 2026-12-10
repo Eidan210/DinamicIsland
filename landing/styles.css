@@ -1496,6 +1496,12 @@ html:not([data-motion-active]) .marquee-pause-btn {
   border-radius: 14px;
 }
 
+.rig-media-island img {
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 0;
+}
+
 .rig-view-0 .rig-media img {
   aspect-ratio: 820 / 200;
 }
