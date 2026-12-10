@@ -128,7 +128,8 @@ describe('Hito 2 · Configuración, atajos globales y Casa de Clawd', () => {
 // -----------------------------------------------------------------------------
 
 describe('Hito 2 · WinHelper.exe en vivo (OcrModule y NotificationsModule)', () => {
-  it('ejecuta OCR offline real, detecta paquete de idioma faltante y parsea notificaciones Toast XML', async () => {
+  // Necesita WinHelper.exe compilado con .NET: solo corre en Windows, como gaming-bridge.
+  it('ejecuta OCR offline real, detecta paquete de idioma faltante y parsea notificaciones Toast XML', { skip: process.platform !== 'win32' }, async () => {
     const helperExe = path.join(ROOT, 'helpers', 'WinHelper', 'publish', 'WinHelper.exe');
     assert.ok(fs.existsSync(helperExe), 'WinHelper.exe debe estar compilado en publish/');
 

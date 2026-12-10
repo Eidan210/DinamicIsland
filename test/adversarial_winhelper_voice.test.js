@@ -613,7 +613,10 @@ async function runAllSuites() {
   return failedTests === 0;
 }
 
-if (require.main === module) {
+if (require.main === module && process.platform !== 'win32') {
+  // WinHelper.exe es un binario de Windows (.NET): fuera de Windows no hay nada que probar.
+  console.log('# SKIP WinHelper voice harness: requiere Windows');
+} else if (require.main === module) {
   runAllSuites().then((success) => {
     process.exitCode = success ? 0 : 1;
   });
