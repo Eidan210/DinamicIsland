@@ -1162,9 +1162,10 @@
   height: var(--panel-nav-height);
   gap: 5px;
   padding: 0 9px;
-  border: 1px solid var(--stroke);
+  /* «Más» se lee como una pestaña más, no como un botón aparte: sin relleno hasta el hover. */
+  border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--surface-1);
+  background: transparent;
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -1353,8 +1354,9 @@
   flex: 0 0 auto;
 }
 
+/* La cámara de la muesca solo tiene sentido sobre el panel oscuro; en claro quedaba como un punto gris suelto. */
 :root[data-theme="light"] .coucou-notch-cam {
-  opacity: 0.35;
+  visibility: hidden;
 }
 
 #island[data-panel-mascot="true"] .coucou-notch-cam {
