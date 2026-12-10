@@ -91,6 +91,9 @@ export function syncBackdrop() {
     const solo = String(hasMusic && lyricsOff);
     if (music.element.dataset.solo !== solo) music.element.dataset.solo = solo;
     if (music.element.dataset.playing !== String(playing)) music.element.dataset.playing = String(playing);
+    // Sin canción, las corrientes solo dan un toque de color: no ensucian la tarjeta vacía.
+    const idle = String(!hasMusic);
+    if (music.element.dataset.idle !== idle) music.element.dataset.idle = idle;
   }
   const motionScale = getMotionScale();
   const visibleScene = tab === 'ai' ? ai : tab === 'music' && hasMusic ? music : null;

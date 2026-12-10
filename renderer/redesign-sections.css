@@ -705,6 +705,15 @@
   opacity: .69;
 }
 
+/* Sin canción: un velo de color muy suave en lugar del lavado completo */
+.panel[data-tab="music"] .music-backdrop[data-idle="true"] {
+  opacity: .4;
+}
+
+:root[data-theme="light"] .panel[data-tab="music"] .music-backdrop[data-idle="true"] {
+  opacity: .22;
+}
+
 .panel .player[data-state="ok"] .player-art-wrap {
   width: 132px;
   height: 132px;
