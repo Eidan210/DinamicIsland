@@ -11,7 +11,7 @@ function setup() {
   const events = {}, callbacks = {}, jobs = new Map(), timers = new Map(), animations = [];
   let nextTimer = 0, motionObserver;
   const element = () => ({ dataset: {}, parentElement: null, title: '', attributes: {}, children: [],
-    style: { values: {}, setProperty(key, value) { this.values[key] = value; }, removeProperty(key) { delete this.values[key]; } },
+    style: { values: {}, setProperty(key, value) { this.values[key] = value; }, getPropertyValue(key) { return this.values[key] ?? ''; }, removeProperty(key) { delete this.values[key]; } },
     classList: { toggle() {}, add() {}, remove() {} },
     appendChild(child) { child.parentElement = this; this.children.push(child); },
     setAttribute(key, value) { this.attributes[key] = value; },
@@ -41,7 +41,7 @@ function setup() {
   });
   const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/clawd.js'), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
   vm.runInContext(source + '\ninitClawd({ onChatBusyChange });', context);
-  return { state, clawd, face, stage, gamingStage, button, root, document, events, callbacks, jobs, timers, animations,
+  return { state, clawd, body, eye, face, stage, gamingStage, button, root, document, events, callbacks, jobs, timers, animations,
     run: code => vm.runInContext(code, context), advance: ms => { now += ms; }, tick: beat => jobs.get('clawd')?.fn(beat), motionChange: () => motionObserver() };
 }
 
@@ -101,7 +101,9 @@ test('la música recorre ocho bailes y mueve el moonwalk sin cambiar la isla', (
   assert.equal(seen.size, 8);
   assert.ok(seen.has('5'), 'moonwalk incluido');
   assert.equal(env.state.shape, 'activity');
-  assert.ok(env.clawd.style.values['--clawd-drift']);
+  // La deriva vive en .clawd-all y no en #clawd: así el paso no recalcula todo el SVG heredando la variable.
+  assert.ok(env.body.style.values['--clawd-drift']);
+  assert.equal(env.clawd.style.values['--clawd-drift'], undefined);
 });
 
 test('una llamada interrumpe música e IA, conserva el disfraz y después retoma la escena', () => {
@@ -293,14 +295,16 @@ test('pausar, actualizar la posición o abrir el panel no adelanta la cabina de 
 test('los platos y luces usan el metrónomo compartido y se detienen con movimiento reducido', () => {
   const env = setup();
   env.state.media = { status: 'playing', title: 'Mezcla', artist: 'Clawd' };env.run('updateClawd()');
-  env.tick(7);const first = parseFloat(env.clawd.style.values['--dj-turn']);
-  env.advance(125);env.tick(0);const second = parseFloat(env.clawd.style.values['--dj-turn']);
+  // El giro se escribe en cada plato (aquí, el primero que devuelve querySelectorAll) y no en #clawd.
+  env.tick(7);const first = parseFloat(env.eye.style.values['--dj-turn']);
+  assert.equal(env.clawd.style.values['--dj-turn'], undefined);
+  env.advance(125);env.tick(0);const second = parseFloat(env.eye.style.values['--dj-turn']);
   assert.ok(first > 0 && second > first, 'los platos siguen girando hacia delante al reiniciarse el ciclo del metrónomo');
   env.advance(10000);env.tick(1);
-  assert.ok(parseFloat(env.clawd.style.values['--dj-turn']) - second <= 45, 'un salto de tiempo no provoca un giro brusco');
+  assert.ok(parseFloat(env.eye.style.values['--dj-turn']) - second <= 45, 'un salto de tiempo no provoca un giro brusco');
   assert.equal(env.jobs.size, 1);
   env.root.dataset.reduceMotion = 'true';env.motionChange();
-  assert.equal(env.jobs.size, 0);assert.equal(env.clawd.style.values['--dj-turn'], undefined);
+  assert.equal(env.jobs.size, 0);assert.equal(env.eye.style.values['--dj-turn'], undefined);
   assert.equal(env.clawd.dataset.dj, 'vinyl', 'sin movimiento conserva la estación visible');
 });
 

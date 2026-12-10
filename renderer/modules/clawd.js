@@ -658,14 +658,17 @@ function setFrame(beat) {
   if (clawdEl.dataset.mode === 'resting') setData('restBeat', Math.floor(beat / 8) % 6);
   else delete clawdEl.dataset.restBeat;
   if (clawdEl.dataset.mode === 'dancing') {
-    clawdEl.style.setProperty('--clawd-drift', `${(Math.sin(beat * Math.PI / 8) * 2).toFixed(2)}px`);
+    // La variable va en el nodo que la usa (.clawd-all), no en #clawd: una propiedad
+    // personalizada se hereda, y en #clawd obligaba a recalcular sus ~700 píxeles 8 veces por segundo.
+    setBeatVar(allEl, '--clawd-drift', `${(Math.sin(beat * Math.PI / 8) * 2).toFixed(2)}px`);
   }
   if (clawdEl.dataset.dj) {
     const now = Date.now();
     const elapsed = platterFrameAt ? Math.min(250, Math.max(0, now - platterFrameAt)) : 125;
     platterRotation += elapsed * .18;
     platterFrameAt = now;
-    clawdEl.style.setProperty('--dj-turn', `${platterRotation.toFixed(1)}deg`);
+    const turn = `${platterRotation.toFixed(1)}deg`;
+    for (const platter of getPlatters()) setBeatVar(platter, '--dj-turn', turn);
   } else platterFrameAt = 0;
   const z = Math.floor(beat / 3) % 7; // las "z": 7 posiciones, una cada 375 ms
   setData('z', z);
@@ -691,10 +694,24 @@ function updateWorkActing() {
 function restPose() {
   delete clawdEl.dataset.sectionBeat;
   for (const key of ['f2', 'f4', 'f8', 'z', 'z2', 'restBeat', 'workLook', 'workBlink', 'workBeat']) delete clawdEl.dataset[key];
-  clawdEl.style.removeProperty('--clawd-drift');
-  clawdEl.style.removeProperty('--dj-turn');
+  setBeatVar(allEl, '--clawd-drift', null);
+  for (const platter of getPlatters()) setBeatVar(platter, '--dj-turn', null);
   platterFrameAt = 0;
   platterRotation = 0;
+}
+
+let platters = null;
+/** Los platos del DJ (se buscan una vez: el sprite no cambia). */
+function getPlatters() {
+  if (!platters) platters = [...(clawdEl.querySelectorAll?.('.dj-platter') || [])];
+  return platters;
+}
+
+/** Escribe una variable del paso solo en su nodo y solo si cambia (null = quitarla). */
+function setBeatVar(element, name, value) {
+  if (!element?.style) return;
+  if (value === null) element.style.removeProperty(name);
+  else if (element.style.getPropertyValue?.(name) !== value) element.style.setProperty(name, value);
 }
 
 function setData(key, value) {

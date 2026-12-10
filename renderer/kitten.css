@@ -98,8 +98,8 @@
 #clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path:nth-child(3n+1) { fill: #a194c5; }
 #clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path:nth-child(3n+2) { fill: #82c3b8; }
 #clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-tiles path:nth-child(3n) { fill: #d79fae; }
-#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="1"] .floor-tiles path:nth-child(odd),
-#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="0"] .floor-tiles path:nth-child(even) { fill: #c6ddd7; }
+#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="1"] .floor-tiles .beat-odd,
+#clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="0"] .floor-tiles .beat-even { fill: #c6ddd7; }
 #clawd[data-mascot="kitten"][data-music-scene="floor"] .floor-beam { opacity: .1; }
 #clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="1"] .floor-beam-a,
 #clawd[data-mascot="kitten"][data-music-scene="floor"][data-f4="0"] .floor-beam-b { opacity: .18; }
@@ -149,7 +149,7 @@
 #clawd[data-mascot="kitten"][data-focus-scene="dual"] :is(.kitten-monitor-left, .kitten-monitor-right),
 #clawd[data-mascot="kitten"]:is([data-focus-scene="notes"], [data-work="reading"]) .kitten-work-paper,
 #clawd[data-mascot="kitten"][data-work="thinking"] .kitten-work-thought { display: inline; }
-#clawd[data-mascot="kitten"][data-work="thinking"][data-f4="1"] .kitten-work-thought circle:nth-child(2) { opacity: .3; }
+#clawd[data-mascot="kitten"][data-work="thinking"][data-f4="1"] .kitten-work-thought .kitten-thought-dot-2 { opacity: .3; }
 #clawd[data-mascot="kitten"][data-work="testing"]:is([data-f8="4"], [data-f8="5"], [data-f8="6"], [data-f8="7"]) .kitten-work-check { display: inline; }
 #clawd[data-mascot="kitten"][data-work="testing"]:is([data-f8="4"], [data-f8="5"], [data-f8="6"], [data-f8="7"]) .kitten-code { opacity: .2; }
 #clawd[data-mascot="kitten"]:is([data-work="reading"], [data-focus-scene="notes"])[data-f4="1"] .kitten-paper-pencil { translate: .4px -.2px; }

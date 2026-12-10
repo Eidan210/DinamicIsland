@@ -159,6 +159,20 @@
   initial-value: #1d3a2e;
 }
 
+/* Variables del compás de Clawd: cambian hasta 16 veces por segundo. Sin herencia,
+   cada cambio recalcula solo el nodo que la usa y no los ~700 píxeles del SVG. */
+@property --clawd-drift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --dj-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* Tinte de la isla con los colores de la carátula (transparente si no suena música) */
 @property --island-tint-1 {
   syntax: "<color>";
@@ -1115,12 +1129,12 @@ img {
   &[data-f2="1"] .clawd-arm-l, &[data-f2="0"] .clawd-arm-r { translate: 0 2px; }
   &[data-f2="0"] .key-a, &[data-f2="1"] .key-b { opacity: 1; }
   &[data-f4="1"] .code-cursor { opacity: 0; }
-  &[data-z="0"] { --t: .14; }
-  &[data-z="1"] { --t: .28; }
-  &[data-z="2"] { --t: .43; }
-  &[data-z="3"] { --t: .57; }
-  &[data-z="4"] { --t: .71; }
-  &[data-z="5"] { --t: .86; }
+  &[data-z="0"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: .14; }
+  &[data-z="1"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: .28; }
+  &[data-z="2"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: .43; }
+  &[data-z="3"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: .57; }
+  &[data-z="4"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: .71; }
+  &[data-z="5"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: .86; }
 }
 
 .clawd[data-mode="working"][data-work="reading"] {
@@ -1187,12 +1201,12 @@ img {
     translate: 0 2px;
   }
 
-  &[data-z="0"] { --t: 0.14; }
-  &[data-z="1"] { --t: 0.28; }
-  &[data-z="2"] { --t: 0.43; }
-  &[data-z="3"] { --t: 0.57; }
-  &[data-z="4"] { --t: 0.71; }
-  &[data-z="5"] { --t: 0.86; }
+  &[data-z="0"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: 0.14; }
+  &[data-z="1"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: 0.28; }
+  &[data-z="2"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: 0.43; }
+  &[data-z="3"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: 0.57; }
+  &[data-z="4"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: 0.71; }
+  &[data-z="5"] :is(.code-3, .code-cursor, .kitten-code-2, .screen-status-fill) { --t: 0.86; }
 
   &[data-f2="0"] .key-a,
   &[data-f2="1"] .key-b {
@@ -1448,8 +1462,8 @@ img {
 #clawd[data-dj]:not([data-dj=""])[data-f4="1"] .dj-hand-left { translate: 1px .6px; }
 #clawd[data-dj]:not([data-dj=""])[data-f4="0"] .dj-hand-right { translate: -1px .6px; }
 #clawd[data-dj]:not([data-dj=""])[data-f2="1"] .dj-woofer { scale: 1.08; }
-#clawd[data-dj]:not([data-dj=""])[data-f2="1"] .dj-levels rect:nth-child(odd) { scale: 1 1; }
-#clawd[data-dj]:not([data-dj=""])[data-f2="0"] .dj-levels rect:nth-child(even) { scale: 1 1; }
+#clawd[data-dj]:not([data-dj=""])[data-f2="1"] .dj-levels .beat-odd { scale: 1 1; }
+#clawd[data-dj]:not([data-dj=""])[data-f2="0"] .dj-levels .beat-even { scale: 1 1; }
 #clawd[data-dj]:not([data-dj=""])[data-f4="1"] .dj-fader { translate: 0 .6px; }
 #clawd[data-dj]:not([data-dj=""])[data-f4="1"] .dj-fader-right { translate: 0 -.5px; }
 #clawd[data-dj]:not([data-dj=""])[data-f4="1"] .dj-pad-a,
@@ -1475,7 +1489,8 @@ img {
 .floor-beam { fill: #7edcff; opacity: .14; transform-box: fill-box; transform-origin: 50% 0; }
 .floor-beam-b { fill: #e18aff; }
 .clawd[data-f4="1"] .floor-beam-a, .clawd[data-f4="0"] .floor-beam-b { opacity: .3; }
-.clawd[data-f2="1"] .floor-tiles path:nth-child(odd), .clawd[data-f2="0"] .floor-tiles path:nth-child(even) { fill: #d9fbff; }
+/* Los selectores del compás terminan en clase: así un cambio de data-f* no invalida cada <path>/<rect> del SVG. */
+.clawd[data-f2="1"] .floor-tiles .beat-odd, .clawd[data-f2="0"] .floor-tiles .beat-even { fill: #d9fbff; }
 .guitar-body { fill: #ef5a62; stroke: #ffb5ae; stroke-width: .35; }
 .guitar-pickguard { fill: #f5e9d0; }
 .guitar-neck { fill: #a57852; }.guitar-head { fill: #e6bf82; }
@@ -1613,15 +1628,16 @@ img {
   display: inline;
 }
 
-/* El confeti cae a pasos con data-z (0..6, un paso cada 375 ms); dos tandas desfasadas en bucle */
+/* El confeti cae a pasos con data-z (0..6, un paso cada 375 ms); dos tandas desfasadas en bucle.
+   Las variables van en cada pieza y no en .clawd, para no recalcular todo el SVG en cada paso. */
 .clawd.is-celebrating {
-  &[data-z="0"] { --fall: 0; --fall-b: 3; }
-  &[data-z="1"] { --fall: 1; --fall-b: 4; }
-  &[data-z="2"] { --fall: 2; --fall-b: 5; }
-  &[data-z="3"] { --fall: 3; --fall-b: 6; }
-  &[data-z="4"] { --fall: 4; --fall-b: 0; }
-  &[data-z="5"] { --fall: 5; --fall-b: 1; }
-  &[data-z="6"] { --fall: 6; --fall-b: 2; }
+  &[data-z="0"] :is(.confetti-a, .confetti-b) { --fall: 0; --fall-b: 3; }
+  &[data-z="1"] :is(.confetti-a, .confetti-b) { --fall: 1; --fall-b: 4; }
+  &[data-z="2"] :is(.confetti-a, .confetti-b) { --fall: 2; --fall-b: 5; }
+  &[data-z="3"] :is(.confetti-a, .confetti-b) { --fall: 3; --fall-b: 6; }
+  &[data-z="4"] :is(.confetti-a, .confetti-b) { --fall: 4; --fall-b: 0; }
+  &[data-z="5"] :is(.confetti-a, .confetti-b) { --fall: 5; --fall-b: 1; }
+  &[data-z="6"] :is(.confetti-a, .confetti-b) { --fall: 6; --fall-b: 2; }
 }
 
 .confetti-a {

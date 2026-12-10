@@ -81,7 +81,7 @@ function makeWorkspace(doc) {
   paper.appendChild(node(doc, 'path', { class: 'kitten-paper-pencil', d: 'm17 5.8 4.3-2.1' }));
   workspace.appendChild(paper);
   const thought = node(doc, 'g', { class: 'kitten-work-thought' });
-  for (let i = 0; i < 3; i++) thought.appendChild(node(doc, 'circle', { cx: 19.4 + i * 1.5, cy: '-8', r: '.45' }));
+  for (let i = 0; i < 3; i++) thought.appendChild(node(doc, 'circle', { class: `kitten-thought-dot kitten-thought-dot-${i + 1}`, cx: 19.4 + i * 1.5, cy: '-8', r: '.45' }));
   workspace.appendChild(thought);
   workspace.appendChild(node(doc, 'path', { class: 'kitten-work-check', d: 'm28-.1 1.5 1.5 3-3' }));
   return workspace;
