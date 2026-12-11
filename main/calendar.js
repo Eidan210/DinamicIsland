@@ -528,10 +528,25 @@ function expandScheduleEvents(now = new Date(), pastDays = 14, futureDays = 35) 
   return result;
 }
 
+/** Premium: eventos de Outlook y Google conectados (main/calendar-accounts.js). */
+function accountEvents() {
+  try { return require('./calendar-accounts').getAccountEvents() || []; } catch { return []; }
+}
+
+function syncAccountsSummary() {
+  try {
+    const status = require('./calendar-accounts').describe();
+    if (!status.premium) return [];
+    return status.accounts.map((account) => ({ id: account.id, label: account.label, email: account.email }));
+  } catch {
+    return [];
+  }
+}
+
 function getCombinedEvents(now = new Date()) {
   const icalEvents = Array.isArray(calendarCache.events) ? calendarCache.events : [];
   const scheduleEvents = expandScheduleEvents(now);
-  const all = [...icalEvents, ...scheduleEvents];
+  const all = [...icalEvents, ...accountEvents(), ...scheduleEvents];
   all.sort((a, b) => {
     if (a.date !== b.date) return a.date.localeCompare(b.date);
     if (a.allDay && !b.allDay) return -1;
@@ -553,6 +568,7 @@ function getCalendarState(now = new Date()) {
     icalCount: Array.isArray(calendarCache.events) ? calendarCache.events.length : 0,
     reminderMinutes: Number(state.settings?.calendarReminderMinutes ?? 10),
     remindersEnabled: state.settings?.calendarReminders !== false,
+    syncAccounts: syncAccountsSummary(),
   };
 }
 
@@ -758,7 +774,7 @@ function scheduleNextReminder(now = new Date()) {
   if (state.settings && state.settings.calendarReminders === false) return null;
 
   const reminderMinutes = Number(state.settings?.calendarReminderMinutes ?? 10);
-  const found = findNextCalendarReminder(calendarCache.events, now, reminderMinutes);
+  const found = findNextCalendarReminder([...(calendarCache.events || []), ...accountEvents()], now, reminderMinutes);
   if (!found) return null;
 
   if (found.diffMs <= 1000) {
@@ -862,7 +878,14 @@ function initCalendar() {
   }
 }
 
+/** Las cuentas sincronizadas cambiaron: recordatorios y Agenda al día. */
+function refreshCombined() {
+  scheduleNextReminder();
+  broadcast();
+}
+
 module.exports = {
+  refreshCombined,
   initCalendar,
   stopCalendar,
   loadCalendarCache,

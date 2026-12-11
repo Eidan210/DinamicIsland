@@ -18,6 +18,7 @@ const fs = require('node:fs');
 const { sendToRenderer } = require('./bridge');
 const { addNotice } = require('./notices');
 const { stripBom } = require('./config');
+const insights = require('./focus-insights');
 
 const DEFAULT_TARGET_MINUTES = 120;
 const LONG_BREAK_BLOCKS = 4;
@@ -26,6 +27,7 @@ const LONG_BREAK_MINUTES = 15;
 let focusData = {
   version: 1,
   history: {},
+  hourly: {}, // { 'YYYY-MM-DD': { hora: minutos } } — últimos 60 días, para la mejor hora
   dailyTargetMinutes: DEFAULT_TARGET_MINUTES,
   completedBlocksToday: 0,
   lastDate: getTodayDateString(),
@@ -58,6 +60,7 @@ async function loadFocusStats() {
       focusData = {
         version: 1,
         history: parsed.history && typeof parsed.history === 'object' ? parsed.history : {},
+        hourly: insights.pruneHourly(parsed.hourly && typeof parsed.hourly === 'object' ? parsed.hourly : {}),
         dailyTargetMinutes: Math.max(15, Number(parsed.dailyTargetMinutes) || DEFAULT_TARGET_MINUTES),
         completedBlocksToday: parsed.lastDate === today ? Math.max(0, Number(parsed.completedBlocksToday) || 0) : 0,
         lastDate: today,
@@ -122,9 +125,12 @@ function recordFocusBlock(minutes, { notifyLongBreak = true } = {}) {
   const added = Math.max(1, Math.round(Number(minutes) || 25));
 
   focusData.history[today] = (focusData.history[today] || 0) + added;
+  focusData.hourly = insights.addHourly(focusData.hourly, added, new Date());
   focusData.completedBlocksToday += 1;
   saveFocusStats();
   broadcast();
+  // Premium: si está activado, el bloque se anota como «Concentración» en el calendario conectado.
+  try { void require('./calendar-accounts').onFocusBlock(added); } catch {}
 
   // Cada 4 bloques: aviso de descanso largo de 15 minutos
   if (notifyLongBreak && focusData.completedBlocksToday % LONG_BREAK_BLOCKS === 0) {
@@ -141,6 +147,12 @@ function recordFocusBlock(minutes, { notifyLongBreak = true } = {}) {
   return getFocusStats();
 }
 
+/** Casa › Concentración: la semana en barras, racha, mejor hora y comparación. */
+function getFocusInsights(now = new Date()) {
+  checkDayReset();
+  return insights.computeInsights(focusData, now);
+}
+
 function initFocusStats() {
   loadFocusStats();
 }
@@ -150,4 +162,5 @@ module.exports = {
   loadFocusStats,
   getFocusStats,
   recordFocusBlock,
+  getFocusInsights,
 };

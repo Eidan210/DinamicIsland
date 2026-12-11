@@ -124,6 +124,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   config.stopConfigWatcher?.();
   notchWindow.stopDevMetricsLogger?.();
   calendar.stopCalendar?.();
+  try { require('./main/calendar-accounts').stopCalendarAccounts(); } catch {}
   water.stopWater?.();
   tasks.stopTasks?.();
   schedule.stopSchedule?.();
@@ -216,6 +217,9 @@ if (!hasSingleInstanceLock) {
       if (premium !== lastEdition) { lastEdition = premium; sendToRenderer('edition:changed', premium ? 'premium' : 'beta'); }
     });
     updater.onChange((status) => sendToRenderer('update:state', status));
+    const calendarAccounts = require('./main/calendar-accounts');
+    calendarAccounts.onChange((status) => sendToRenderer('calendar-accounts:state', status));
+    calendarAccounts.initCalendarAccounts();
     license.initLicense();
     updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
     helper.onHelperMessage('fullscreen', (msg) => {

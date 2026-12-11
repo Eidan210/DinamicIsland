@@ -498,6 +498,10 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     sync: (options) => ipcRenderer.invoke('calendar:sync', options ?? {}),
     setUrl: (url) => ipcRenderer.invoke('calendar:set-url', String(url || '')),
     onChange: (callback) => subscribe('calendar:state', callback),
+    /** Premium: crear, cambiar o borrar un evento de Outlook o Google desde la Agenda. */
+    createEvent: (accountId, draft) => ipcRenderer.invoke('calendar:event-create', String(accountId), draft ?? {}),
+    updateEvent: (accountId, remoteId, draft) => ipcRenderer.invoke('calendar:event-update', String(accountId), String(remoteId), draft ?? {}),
+    deleteEvent: (accountId, remoteId) => ipcRenderer.invoke('calendar:event-delete', String(accountId), String(remoteId)),
   },
 
   // ---------- Agua / Hidratación (Fase 12) ----------
@@ -519,7 +523,18 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   // ---------- Focus Stats (Fase 12) ----------
   focusStats: {
     get: () => ipcRenderer.invoke('focus:get-stats'),
+    /** Semana en barras, racha, mejor hora y comparación con la semana anterior. */
+    insights: () => ipcRenderer.invoke('focus:get-insights'),
     onChange: (callback) => subscribe('focus:stats', callback),
+  },
+
+  // ---------- Premium: cuentas de calendario (Outlook y Google) ----------
+  calendarAccounts: {
+    get: () => ipcRenderer.invoke('calendar-accounts:get'),
+    connect: (provider) => ipcRenderer.invoke('calendar-accounts:connect', String(provider)),
+    disconnect: (id) => ipcRenderer.invoke('calendar-accounts:disconnect', String(id)),
+    sync: () => ipcRenderer.invoke('calendar-accounts:sync'),
+    onChange: (callback) => subscribe('calendar-accounts:state', callback),
   },
 
   // ---------- Clima (Fase 13) ----------

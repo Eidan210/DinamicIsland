@@ -356,3 +356,25 @@ body {
 .casa-app .notification-app label { display: inline-flex; align-items: center; gap: 8px; }
 .casa-app .notification-app-icon { width: 18px; height: 18px; border-radius: 5px; }
 .casa-app .notification-apps-card[data-premium="false"] .notification-apps { opacity: .6; }
+
+/* Casa › Horario › calendarios conectados y Casa › Focus › semana */
+.casa-app .premium-tag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--btn-fill); font-size: 11px; font-weight: 600; vertical-align: middle; }
+.casa-app .calendar-accounts { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.casa-app .calendar-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-nested); }
+.casa-app .calendar-account-info { display: grid; gap: 2px; min-width: 0; }
+.casa-app .calendar-account-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casa-app .calendar-account-info small { opacity: .7; }
+.casa-app .calendar-account[data-error="true"] small { opacity: 1; color: #ff8a80; }
+.casa-app .calendar-accounts-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.casa-app .calendar-accounts-card[data-premium="false"] .calendar-accounts-actions { opacity: .6; }
+.casa-app .focus-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; margin: 12px 0 8px; padding: 0; list-style: none; }
+.casa-app .focus-day { display: grid; grid-template-rows: 1fr auto; gap: 4px; height: 100%; text-align: center; font-size: 11px; }
+.casa-app .focus-day-track { display: flex; align-items: flex-end; height: 100%; border-radius: 6px; background: var(--casa-hover); }
+.casa-app .focus-day-bar { width: 100%; min-height: 2px; border-radius: 6px; background: var(--btn-fill-hover); }
+.casa-app .focus-day[data-target="true"] .focus-day-bar { background: var(--focus-ring); }
+.casa-app .focus-day[data-today="true"] span { font-weight: 700; }
+.casa-app .focus-day[data-future="true"] { opacity: .45; }
+.casa-app .focus-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.casa-app .focus-facts div { display: grid; gap: 2px; }
+.casa-app .focus-facts dt { font-size: 11px; opacity: .7; }
+.casa-app .focus-facts dd { margin: 0; font-weight: 600; }

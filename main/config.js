@@ -137,6 +137,7 @@ const DEFAULT_SETTINGS = {
   ocrShortcut: 'Control+Alt+O', // atajo global para capturar texto con Smart OCR
   ocrLanguage: 'auto', // 'auto' (idiomas de Windows) o etiqueta BCP-47 (ej. 'es', 'en')
   windowsNotifications: true, // mostrar notificaciones de Windows calmadamente en la isla
+  focusCalendarEvents: false, // Premium: cada bloque de Focus crea un evento «Concentración» en el calendario conectado
   mutedNotificationApps: [], // Premium: apps de Windows cuyos avisos no pasan a la isla ([{ id, name }])
   autoUpdate: true, // buscar y descargar versiones nuevas firmadas (main/updater.js)
   doNotDisturb: false, // silenciar avisos emergentes y notificaciones en la isla
@@ -490,6 +491,7 @@ function validateSettings(data) {
 
   result.windowsNotifications = result.windowsNotifications !== false;
   result.mutedNotificationApps = normalizeMutedApps(result.mutedNotificationApps);
+  result.focusCalendarEvents = result.focusCalendarEvents === true;
   result.autoUpdate = result.autoUpdate !== false;
   result.doNotDisturb = result.doNotDisturb === true;
   result.respectSystemDnd = result.respectSystemDnd !== false;

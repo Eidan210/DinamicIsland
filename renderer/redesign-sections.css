@@ -2998,6 +2998,11 @@
   color: var(--ai-color);
 }
 
+/* Eventos de Outlook y Google: se tocan para editarlos */
+.panel .agenda-item.is-event.is-editable { cursor: pointer; }
+.panel .agenda-item.is-event.is-editable:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+.panel #agenda-event-account[hidden] { display: none; }
+
 .panel .agenda-item.is-task.is-selected {
   border-color: color-mix(in oklab, var(--accent) 40%, var(--stroke));
   border-left-color: var(--accent);

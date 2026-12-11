@@ -5,6 +5,11 @@
   "michiEdition": "beta",
   "michiServer": "",
   "michiLicenseKey": "",
+  "michiOAuth": {
+    "microsoftClientId": "",
+    "googleClientId": "",
+    "googleClientSecret": ""
+  },
   "description": "Isla dinámica estilo iPhone para Windows 11, hecha con Electron.",
   "main": "main.js",
   "private": true,

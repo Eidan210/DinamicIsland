@@ -2156,6 +2156,9 @@
                   <button type="button" class="agenda-action-btn is-secondary" id="agenda-edit-task-btn" aria-label="Editar tarea seleccionada" title="Editar tarea seleccionada">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-compose"></use></svg>
                   </button>
+                  <button type="button" class="agenda-action-btn is-secondary" id="agenda-add-event-btn" aria-label="Nuevo evento en tu calendario" title="Nuevo evento en Outlook o Google" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-clock"></use></svg>
+                  </button>
                 </div>
 
                 <!-- Drawer inline para crear/editar tarea -->
@@ -2198,6 +2201,27 @@
                     <div class="agenda-drawer-actions">
                       <button type="button" class="agenda-btn-danger" id="agenda-task-delete" hidden>Eliminar</button>
                       <button type="submit" class="agenda-btn-save" id="agenda-task-save">Guardar</button>
+                    </div>
+                  </form>
+                </div>
+
+                <!-- Drawer inline para crear/editar un evento de Outlook o Google (Premium) -->
+                <div class="agenda-drawer" id="agenda-event-drawer" role="dialog" aria-labelledby="agenda-event-form-title" hidden>
+                  <form class="agenda-task-form" id="agenda-event-form">
+                    <header class="agenda-drawer-head">
+                      <div><strong id="agenda-event-form-title">Nuevo evento</strong><p id="agenda-event-when"></p></div>
+                      <button type="button" class="agenda-drawer-close" id="agenda-event-cancel" aria-label="Cerrar editor de evento"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+                    </header>
+                    <input type="text" id="agenda-event-title" class="agenda-input" placeholder="Nombre del evento…" maxlength="240" autocomplete="off" spellcheck="false" aria-label="Nombre del evento" required />
+                    <div class="agenda-task-meta-row">
+                      <input type="time" id="agenda-event-start" class="agenda-time-input" aria-label="Hora de inicio (vacía para todo el día)" title="Déjala vacía para un evento de todo el día" />
+                      <input type="time" id="agenda-event-end" class="agenda-time-input" aria-label="Hora de fin" />
+                    </div>
+                    <select id="agenda-event-account" class="agenda-input" aria-label="Calendario donde se guarda"></select>
+                    <p id="agenda-event-feedback" class="agenda-task-feedback" role="status" hidden></p>
+                    <div class="agenda-drawer-actions">
+                      <button type="button" class="agenda-btn-danger" id="agenda-event-delete" hidden>Eliminar</button>
+                      <button type="submit" class="agenda-btn-save" id="agenda-event-save">Guardar</button>
                     </div>
                   </form>
                 </div>

@@ -308,6 +308,17 @@ function registerIpcHandlers() {
   onRendererRequest('calendar:sync', (opts) => calendar.syncCalendar(opts && typeof opts === 'object' ? opts : {}));
   onRendererRequest('calendar:set-url', (url) => calendar.setCalendarUrl(typeof url === 'string' ? url : ''));
 
+  // Premium: Outlook y Google en los dos sentidos (main/calendar-accounts.js)
+  const calendarAccounts = require('./calendar-accounts');
+  const cleanId = (value) => (typeof value === 'string' && value.length <= 1024 ? value : '');
+  onRendererRequest('calendar-accounts:get', () => calendarAccounts.describe(), { casa: true });
+  onRendererRequest('calendar-accounts:connect', (provider) => calendarAccounts.connect(cleanId(provider)), { casa: true });
+  onRendererRequest('calendar-accounts:disconnect', (id) => calendarAccounts.disconnect(cleanId(id)), { casa: true });
+  onRendererRequest('calendar-accounts:sync', () => calendarAccounts.syncAll(), { casa: true });
+  onRendererRequest('calendar:event-create', (accountId, draft) => calendarAccounts.createEvent(cleanId(accountId), draft));
+  onRendererRequest('calendar:event-update', (accountId, remoteId, draft) => calendarAccounts.updateEvent(cleanId(accountId), cleanId(remoteId), draft));
+  onRendererRequest('calendar:event-delete', (accountId, remoteId) => calendarAccounts.deleteEvent(cleanId(accountId), cleanId(remoteId)));
+
   // Agua / Hidratación (Fase 12)
   onRendererRequest('water:get', () => water.getWaterState());
   onRendererRequest('water:drink', (ml) => water.drinkWater(ml));
@@ -320,6 +331,7 @@ function registerIpcHandlers() {
 
   // Focus Stats (Fase 12)
   onRendererRequest('focus:get-stats', () => focusStats.getFocusStats());
+  onRendererRequest('focus:get-insights', () => focusStats.getFocusInsights(), { casa: true });
 
   // Clima (Fase 13)
   onRendererRequest('weather:get', () => weather.getWeather());

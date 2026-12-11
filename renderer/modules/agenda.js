@@ -22,6 +22,8 @@ let taskDate = null;
 let urgentDraft = false;
 let taskPending = false;
 let lastClockMinute = -1;
+let editingEvent = null; // evento de Outlook o Google abierto en el editor
+let eventPending = false;
 const calendarMotion = createMotionGroup();
 
 let tasksData = { tasks: [], urgentCount: 0, completedCount: 0, totalCount: 0 };
@@ -197,6 +199,20 @@ function renderLeftBlock() {
   if (editBtn) {
     editBtn.disabled = dayTasks.length === 0;
   }
+
+  const addEventBtn = $('agenda-add-event-btn');
+  if (addEventBtn) addEventBtn.hidden = getSyncAccounts().length === 0;
+}
+
+const EVENT_SOURCE_LABELS = { schedule: 'Horario', outlook: 'Outlook', google: 'Google' };
+
+function getSyncAccounts() {
+  return Array.isArray(calendarData.syncAccounts) ? calendarData.syncAccounts : [];
+}
+
+function isEditableEvent(ev) {
+  return Boolean(ev && ev.editable === true && ev.accountId && ev.remoteId
+    && getSyncAccounts().some((account) => account.id === ev.accountId));
 }
 
 function renderCenterList() {
@@ -271,12 +287,25 @@ function renderCenterList() {
     const li = document.createElement('li');
     if (entry.kind === 'event') {
       const ev = entry.item;
-      li.className = `agenda-item is-event${ev.source === 'schedule' ? ' is-schedule' : ' is-ical'}`;
+      const editable = isEditableEvent(ev);
+      li.className = `agenda-item is-event${ev.source === 'schedule' ? ' is-schedule' : ' is-ical'}${editable ? ' is-editable' : ''}`;
       li.dataset.eventId = ev.id;
 
       const tag = document.createElement('span');
       tag.className = 'agenda-event-tag';
-      tag.textContent = ev.source === 'schedule' ? 'Horario' : 'iCal';
+      tag.textContent = EVENT_SOURCE_LABELS[ev.source] || 'iCal';
+
+      if (editable) {
+        li.tabIndex = 0;
+        li.setAttribute('role', 'button');
+        li.setAttribute('aria-label', `Editar ${ev.title} en ${tag.textContent}`);
+        li.addEventListener('click', () => openEventDrawer(ev));
+        li.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          openEventDrawer(ev);
+        });
+      }
 
       const title = document.createElement('span');
       title.className = 'agenda-item-title';
@@ -519,6 +548,8 @@ function closeAgendaDrawers() {
   const taskDrawer = $('agenda-task-drawer');
   const icalDrawer = $('agenda-ical-drawer');
   if (taskDrawer && !taskDrawer.hidden) closeTaskDrawer();
+  const eventDrawer = $('agenda-event-drawer');
+  if (eventDrawer && !eventDrawer.hidden) closeEventDrawer();
   if (icalDrawer && !icalDrawer.hidden) {
     icalDrawer.hidden = true;
     $('agenda-ical-btn')?.setAttribute('aria-expanded', 'false');
@@ -539,6 +570,7 @@ export function openTaskDrawer(mode = 'add', task = null) {
   if (typeof claimPanelPopover === 'function') claimPanelPopover(closeAgendaDrawers);
   if (icalDrawer) icalDrawer.hidden = true;
   $('agenda-ical-btn')?.setAttribute('aria-expanded', 'false');
+  hideEventDrawer();
 
   if (mode === 'edit' && task) {
     editingTaskId = task.id;
@@ -591,6 +623,127 @@ function setTaskPending(pending) {
   }
 }
 
+// -----------------------------------------------------------------------------
+// Eventos de Outlook y Google (Premium): crear, editar y borrar desde la Agenda
+// -----------------------------------------------------------------------------
+
+function setEventFeedback(message) {
+  const feedback = $('agenda-event-feedback');
+  if (!feedback) return;
+  setText(feedback, message);
+  feedback.hidden = !message;
+}
+
+function setEventPending(pending) {
+  eventPending = pending;
+  for (const id of ['agenda-event-save', 'agenda-event-delete', 'agenda-event-cancel']) {
+    const button = $(id);
+    if (button) button.disabled = pending;
+  }
+}
+
+function hideEventDrawer() {
+  const drawer = $('agenda-event-drawer');
+  if (drawer) drawer.hidden = true;
+  editingEvent = null;
+}
+
+export function openEventDrawer(ev = null) {
+  const drawer = $('agenda-event-drawer');
+  const titleInput = $('agenda-event-title');
+  const accounts = getSyncAccounts();
+  if (!drawer || !titleInput || eventPending || taskPending || accounts.length === 0) return;
+  if (ev && !isEditableEvent(ev)) return;
+  if (typeof claimPanelPopover === 'function') claimPanelPopover(closeAgendaDrawers);
+  const taskDrawer = $('agenda-task-drawer');
+  if (taskDrawer && !taskDrawer.hidden) {
+    taskDrawer.hidden = true;
+    editingTaskId = null;
+    taskDate = null;
+  }
+  const icalDrawer = $('agenda-ical-drawer');
+  if (icalDrawer) icalDrawer.hidden = true;
+  $('agenda-ical-btn')?.setAttribute('aria-expanded', 'false');
+
+  editingEvent = ev;
+  const date = ev ? ev.date : selectedDateStr;
+  drawer.dataset.date = date;
+  setText($('agenda-event-form-title'), ev ? 'Editar evento' : 'Nuevo evento');
+  const account = ev ? accounts.find((item) => item.id === ev.accountId) : null;
+  setText($('agenda-event-when'), `${formatDateHeader(date).label}${account ? ` · ${account.label}` : ''}`);
+  titleInput.value = ev ? ev.title || '' : '';
+  const startInput = $('agenda-event-start');
+  const endInput = $('agenda-event-end');
+  if (startInput) startInput.value = ev && !ev.allDay ? ev.time || '' : '';
+  if (endInput) endInput.value = ev && !ev.allDay ? ev.endTime || '' : '';
+
+  const select = $('agenda-event-account');
+  if (select) {
+    select.replaceChildren(...accounts.map((item) => {
+      const option = document.createElement('option');
+      option.value = item.id;
+      option.textContent = `${item.label} · ${item.email || 'cuenta'}`;
+      return option;
+    }));
+    select.hidden = Boolean(ev) || accounts.length < 2;
+  }
+  const deleteBtn = $('agenda-event-delete');
+  if (deleteBtn) deleteBtn.hidden = !ev;
+  setEventFeedback('');
+  drawer.hidden = false;
+  titleInput.focus({ preventScroll: true });
+}
+
+export function closeEventDrawer() {
+  hideEventDrawer();
+  const others = ['agenda-task-drawer', 'agenda-ical-drawer'].every((id) => $(id)?.hidden !== false);
+  if (others && typeof releasePanelPopover === 'function') releasePanelPopover(closeAgendaDrawers);
+}
+
+function readEventDraft() {
+  const title = $('agenda-event-title')?.value.trim() || '';
+  const time = $('agenda-event-start')?.value || '';
+  const endTime = $('agenda-event-end')?.value || '';
+  const date = $('agenda-event-drawer')?.dataset.date || selectedDateStr;
+  return time ? { title, date, time, endTime, allDay: false } : { title, date, allDay: true };
+}
+
+async function submitEventDraft() {
+  if (eventPending) return;
+  const draft = readEventDraft();
+  if (!draft.title) return;
+  const api = window.notch?.calendar;
+  if (!api?.createEvent) return;
+  setEventFeedback('');
+  setEventPending(true);
+  try {
+    const result = editingEvent
+      ? await api.updateEvent(editingEvent.accountId, editingEvent.remoteId, draft)
+      : await api.createEvent($('agenda-event-account')?.value || getSyncAccounts()[0]?.id, draft);
+    if (result?.ok) closeEventDrawer();
+    else setEventFeedback(result?.error || 'No se pudo guardar el evento.');
+  } catch {
+    setEventFeedback('No se pudo guardar el evento. Inténtalo de nuevo.');
+  } finally {
+    setEventPending(false);
+  }
+}
+
+async function deleteEditingEvent() {
+  if (!editingEvent || eventPending) return;
+  const { accountId, remoteId } = editingEvent;
+  setEventPending(true);
+  try {
+    const result = await window.notch.calendar.deleteEvent(accountId, remoteId);
+    if (result?.ok) closeEventDrawer();
+    else setEventFeedback(result?.error || 'No se pudo borrar el evento.');
+  } catch {
+    setEventFeedback('No se pudo borrar el evento.');
+  } finally {
+    setEventPending(false);
+  }
+}
+
 export function openIcalDrawer() {
   const icalDrawer = $('agenda-ical-drawer');
   const taskDrawer = $('agenda-task-drawer');
@@ -599,6 +752,7 @@ export function openIcalDrawer() {
   const btn = $('agenda-ical-btn');
   if (!icalDrawer || taskPending) return;
   if (taskDrawer && !taskDrawer.hidden) closeTaskDrawer();
+  hideEventDrawer();
 
   const isHidden = !icalDrawer.hidden;
   if (!isHidden && typeof claimPanelPopover === 'function') claimPanelPopover(closeAgendaDrawers);
@@ -710,7 +864,13 @@ export function initAgenda() {
     if (event.key !== 'Escape') return;
     const taskDrawer = $('agenda-task-drawer');
     const calendarDrawer = $('agenda-ical-drawer');
-    if (taskDrawer && !taskDrawer.hidden) {
+    const eventDrawer = $('agenda-event-drawer');
+    if (eventDrawer && !eventDrawer.hidden) {
+      event.preventDefault();
+      if (eventPending) return;
+      closeEventDrawer();
+      $('agenda-add-event-btn')?.focus({ preventScroll: true });
+    } else if (taskDrawer && !taskDrawer.hidden) {
       event.preventDefault();
       if (taskPending) return;
       const trigger = editingTaskId ? editBtn : addBtn;
@@ -728,6 +888,13 @@ export function initAgenda() {
   });
 
   addBtn?.addEventListener('click', () => openTaskDrawer('add'));
+  $('agenda-add-event-btn')?.addEventListener('click', () => openEventDrawer(null));
+  $('agenda-event-cancel')?.addEventListener('click', closeEventDrawer);
+  $('agenda-event-delete')?.addEventListener('click', () => void deleteEditingEvent());
+  $('agenda-event-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void submitEventDraft();
+  });
 
   editBtn?.addEventListener('click', () => {
     const todayStr = formatLocalDate(new Date());

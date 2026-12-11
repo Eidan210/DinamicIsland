@@ -3,7 +3,8 @@
 // -----------------------------------------------------------------------------
 //  Solo pinta lo que devuelve main/license.js y main/updater.js. La clave nunca
 //  se muestra completa: el estado trae una referencia recortada del pedido.
-//  También pinta en Casa › Avisos qué apps de Windows pasan a la isla.
+//  También pinta en Casa › Avisos qué apps de Windows pasan a la isla, en
+//  Casa › Horario los calendarios conectados y en Casa › Focus la semana.
 // =============================================================================
 
 const $ = id => document.getElementById(id);
@@ -150,12 +151,139 @@ function loadNotificationApps() {
   void notch.notices.apps().then(renderNotificationApps).catch(() => {});
 }
 
+// -----------------------------------------------------------------------------
+// Casa › Horario › Outlook y Google (Premium)
+// -----------------------------------------------------------------------------
+
+const timeFormat = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+function renderCalendarAccounts(status) {
+  const list = $('calendar-accounts');
+  if (!list || !status) return;
+  $('calendar-accounts-card').dataset.premium = String(status.premium === true);
+  const accounts = Array.isArray(status.accounts) ? status.accounts : [];
+  const detail = $('calendar-accounts-detail');
+  if (!status.premium) detail.textContent = 'Con Premium conectas Outlook o Google y creas, editas o borras eventos desde la Agenda.';
+  else if (status.connecting) detail.textContent = 'Termina el inicio de sesión en el navegador que se abrió.';
+  else if (!accounts.length) detail.textContent = 'Conecta tu calendario para ver, crear y editar eventos desde la Agenda.';
+  else detail.textContent = 'Michi sincroniza cada 15 minutos. Los cambios que hagas en la Agenda van directo a tu calendario.';
+
+  list.replaceChildren(...accounts.map(account => {
+    const item = document.createElement('li');
+    item.className = 'calendar-account';
+    item.dataset.error = String(Boolean(account.lastError));
+    const info = document.createElement('div');
+    info.className = 'calendar-account-info';
+    const name = document.createElement('strong');
+    name.textContent = `${account.label} · ${account.email || 'cuenta conectada'}`;
+    const meta = document.createElement('small');
+    if (account.syncing) meta.textContent = 'Sincronizando…';
+    else if (account.lastError) meta.textContent = account.lastError;
+    else if (account.lastSyncAt) meta.textContent = `${account.count} eventos · última sincronización ${timeFormat.format(new Date(account.lastSyncAt))}`;
+    else meta.textContent = 'Aún sin sincronizar';
+    if (account.persisted === false) meta.textContent += ' · Windows no permitió cifrar el acceso, así que habrá que conectar otra vez al reiniciar.';
+    info.append(name, meta);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn-secondary';
+    remove.textContent = 'Desconectar';
+    remove.addEventListener('click', async () => {
+      remove.disabled = true;
+      try { renderCalendarAccounts(await notch.calendarAccounts.disconnect(account.id)); }
+      finally { remove.disabled = false; }
+    });
+    item.append(info, remove);
+    return item;
+  }));
+
+  for (const provider of ['microsoft', 'google']) {
+    const button = $(`btn-calendar-connect-${provider}`);
+    const info = status.providers?.[provider];
+    button.disabled = !status.premium || !info?.configured || Boolean(status.connecting);
+    button.title = info?.configured ? '' : 'Esta versión aún no trae el id de cliente para este calendario.';
+  }
+  $('btn-calendar-accounts-sync').hidden = !accounts.length;
+}
+
+async function connectCalendar(provider) {
+  const statusLine = $('calendar-accounts-status');
+  statusLine.textContent = 'Se abrió el navegador para iniciar sesión…';
+  const result = await notch.calendarAccounts.connect(provider).catch(() => ({ ok: false, error: 'No se pudo conectar el calendario.' }));
+  if (result?.status) renderCalendarAccounts(result.status);
+  statusLine.textContent = result?.ok ? 'Calendario conectado.' : (result?.error || 'No se pudo conectar el calendario.');
+}
+
+function loadCalendarAccounts() {
+  if (!notch?.calendarAccounts) return;
+  void notch.calendarAccounts.get().then(renderCalendarAccounts).catch(() => {});
+}
+
+// -----------------------------------------------------------------------------
+// Casa › Focus › la semana en barras
+// -----------------------------------------------------------------------------
+
+const hourLabel = hour => new Intl.DateTimeFormat('es-CO', { hour: 'numeric' }).format(new Date(2000, 0, 1, hour));
+const minutesLabel = minutes => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60 ? (minutes % 60) + ' min' : ''}`.trim() : `${minutes} min`);
+
+function renderFocusInsights(data) {
+  const week = $('focus-week');
+  if (!week || !data || !Array.isArray(data.week)) return;
+  const top = Math.max(data.dailyTargetMinutes || 0, ...data.week.map(day => day.minutes), 1);
+  week.replaceChildren(...data.week.map(day => {
+    const item = document.createElement('li');
+    item.className = 'focus-day';
+    item.dataset.today = String(day.isToday);
+    item.dataset.future = String(day.isFuture);
+    item.dataset.target = String(data.dailyTargetMinutes > 0 && day.minutes >= data.dailyTargetMinutes);
+    item.setAttribute('aria-label', `${day.label}: ${minutesLabel(day.minutes)}`);
+    const track = document.createElement('div');
+    track.className = 'focus-day-track';
+    const bar = document.createElement('div');
+    bar.className = 'focus-day-bar';
+    bar.style.height = `${Math.round((day.minutes / top) * 100)}%`;
+    track.append(bar);
+    const label = document.createElement('span');
+    label.textContent = day.label;
+    item.append(track, label);
+    return item;
+  }));
+  $('focus-insights-summary').textContent = data.weekTotal > 0
+    ? `${minutesLabel(data.weekTotal)} esta semana; ${data.daysOnTarget} ${data.daysOnTarget === 1 ? 'día llegó' : 'días llegaron'} a la meta.`
+    : 'Aún no hay bloques de Focus esta semana.';
+  $('focus-streak').textContent = data.streak > 0 ? `${data.streak} ${data.streak === 1 ? 'día' : 'días'}` : '—';
+  $('focus-best-hour').textContent = data.bestHour === null || data.bestHour === undefined ? '—' : hourLabel(data.bestHour);
+  $('focus-change').textContent = data.change === null || data.change === undefined
+    ? '—'
+    : `${data.change > 0 ? '+' : ''}${data.change} %`;
+}
+
+function loadFocusInsights() {
+  if (!notch?.focusStats?.insights) return;
+  void notch.focusStats.insights().then(renderFocusInsights).catch(() => {});
+}
+
 function init() {
   if ($('notification-apps')) {
     loadNotificationApps();
     $('btn-notification-apps-refresh').addEventListener('click', loadNotificationApps);
     document.querySelector('[data-section="sec-avisos"]')?.addEventListener('click', loadNotificationApps);
     notch?.onEditionChange?.(loadNotificationApps);
+  }
+
+  if ($('calendar-accounts') && notch?.calendarAccounts) {
+    loadCalendarAccounts();
+    for (const provider of ['microsoft', 'google']) {
+      $(`btn-calendar-connect-${provider}`).addEventListener('click', () => void connectCalendar(provider));
+    }
+    $('btn-calendar-accounts-sync').addEventListener('click', () => void notch.calendarAccounts.sync().then(renderCalendarAccounts).catch(() => {}));
+    notch.calendarAccounts.onChange(renderCalendarAccounts);
+    notch?.onEditionChange?.(loadCalendarAccounts);
+  }
+
+  if ($('focus-week')) {
+    loadFocusInsights();
+    notch?.focusStats?.onChange?.(loadFocusInsights);
+    document.querySelector('[data-section="sec-focus"]')?.addEventListener('click', loadFocusInsights);
   }
 
   if (!notch?.license || !$('sec-premium')) return;
