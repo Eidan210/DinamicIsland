@@ -1329,12 +1329,12 @@
 }
 
 :root #stage {
-  --cc-light-strength: 75%;
+  --cc-light-strength: 85%;
   --cc-light-tint: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength)), transparent);
-  --cc-light-tint-2: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.82), transparent);
-  --cc-light-tint-3: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.6), transparent);
-  --cc-light-tint-4: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.35), transparent);
-  --cc-light-tint-5: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.12), transparent);
+  --cc-light-tint-2: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.78), transparent);
+  --cc-light-tint-3: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.52), transparent);
+  --cc-light-tint-4: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.28), transparent);
+  --cc-light-tint-5: color-mix(in oklab, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.1), transparent);
 }
 
 :root #stage:has(> #island .island-light[data-active="true"]:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"], [data-effect="agent"])) {
@@ -1380,7 +1380,7 @@
   /* Degradado continuo a todo el ancho: seis paradas con una caída suave
      (tipo smoothstep), en oklab para que no salgan escalones de color, solo
      en el 30 % de abajo de la isla; de ahí para arriba queda negra. */
-  background: linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-2) 8%, var(--cc-light-tint-3) 15%, var(--cc-light-tint-4) 21%, var(--cc-light-tint-5) 26%, transparent 30%);
+  background: linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-2) 6%, var(--cc-light-tint-3) 13%, var(--cc-light-tint-4) 20%, var(--cc-light-tint-5) 26%, transparent 30%);
   transition: none;
 }
 
