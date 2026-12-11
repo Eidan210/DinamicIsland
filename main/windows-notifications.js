@@ -13,6 +13,18 @@ const { state } = require('./state');
 const { sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus } = require('./helper');
 const { addNotice } = require('./notices');
 
+// Premium se consulta al momento: la licencia puede activarse con Michi abierto.
+function isPremiumEdition() {
+  try { return require('./edition').isPremiumEdition() === true; } catch { return false; }
+}
+
+// Identificador de app de Windows (AUMID): letras, cifras y . _ - ! { } \ y espacios.
+// Se abre con explorer.exe shell:AppsFolder\<AUMID>, sin consola de por medio.
+const AUMID_PATTERN = /^[A-Za-z0-9{][A-Za-z0-9 ._\-!{}\\]{0,199}$/;
+const MAX_SEEN_APPS = 60;
+// Apps que mandaron avisos en esta sesión (solo id, nombre, icono y color; nunca los mensajes).
+const seenApps = new Map();
+
 const notifState = {
   helperStatus: 'off',
   dbAvailable: false,
@@ -35,6 +47,59 @@ function resolveAppBrandColor(appId = '', appName = '') {
   if (haystack.includes('firefox')) return '#ff7139';
   if (haystack.includes('code') || haystack.includes('github') || haystack.includes('antigravity')) return '#38bdf8';
   return '#30d158'; // Verde calmado de referencia (Imagen 7)
+}
+
+function rememberApp(appId, appName, appIcon, appColor) {
+  if (!appId) return;
+  seenApps.delete(appId);
+  seenApps.set(appId, { id: appId, name: appName, icon: appIcon, color: appColor, lastSeen: Date.now() });
+  while (seenApps.size > MAX_SEEN_APPS) seenApps.delete(seenApps.keys().next().value);
+}
+
+function mutedApps() {
+  const list = state.settings?.mutedNotificationApps;
+  return Array.isArray(list) ? list : [];
+}
+
+/** Premium: el usuario eligió que esta app no pase a la isla. */
+function isAppMuted(appId) {
+  if (!appId || !isPremiumEdition()) return false;
+  const key = appId.toLowerCase();
+  return mutedApps().some((item) => item.id.toLowerCase() === key);
+}
+
+function canOpenApp(appId) {
+  return process.platform === 'win32' && AUMID_PATTERN.test(appId) && !appId.includes('..');
+}
+
+/** Las apps que se pueden silenciar en la Casa: las vistas en esta sesión y las ya silenciadas. */
+function getNotificationApps() {
+  const premium = isPremiumEdition();
+  const muted = new Set(mutedApps().map((item) => item.id.toLowerCase()));
+  const apps = [...seenApps.values()].reverse().map((app) => ({
+    id: app.id, name: app.name, icon: app.icon, color: app.color, muted: muted.has(app.id.toLowerCase()),
+  }));
+  for (const item of mutedApps()) {
+    if (!seenApps.has(item.id)) apps.push({ id: item.id, name: item.name, icon: '', color: resolveAppBrandColor(item.id, item.name), muted: true });
+  }
+  return { premium, apps };
+}
+
+/** Premium: abre la app del aviso. Solo apps que mandaron un aviso en esta sesión. */
+function openNotificationApp(appId) {
+  if (!isPremiumEdition()) return { ok: false, error: 'edition' };
+  if (typeof appId !== 'string' || !seenApps.has(appId)) return { ok: false, error: 'unknown' };
+  if (!canOpenApp(appId)) return { ok: false, error: 'unsupported' };
+  try {
+    const child = require('node:child_process').spawn('explorer.exe', [`shell:AppsFolder\\${appId}`], {
+      detached: true, stdio: 'ignore', windowsHide: true,
+    });
+    child.on('error', () => {});
+    child.unref();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'open-failed' };
+  }
 }
 
 function shouldListenNotifications() {
@@ -76,6 +141,8 @@ function handleWindowsNotification(msg) {
   const appId = typeof msg.appId === 'string' ? msg.appId.trim() : '';
   const appIcon = typeof msg.icon === 'string' && msg.icon.startsWith('data:image/') ? msg.icon : '';
   const appColor = resolveAppBrandColor(appId, appName);
+  rememberApp(appId, appName, appIcon, appColor);
+  if (isAppMuted(appId)) return null;
 
   let fullscreenActive = Boolean(state.fullscreenHidden);
   if (!fullscreenActive) {
@@ -98,6 +165,8 @@ function handleWindowsNotification(msg) {
     appColor,
     timeLabel: 'ahora',
     alert: showPopupAlert,
+    conversation: sender.slice(0, 120),
+    canOpen: isPremiumEdition() && canOpenApp(appId),
   });
 }
 
@@ -138,4 +207,7 @@ module.exports = {
   resolveAppBrandColor,
   getNotificationsStatus,
   syncHelperSubscription,
+  getNotificationApps,
+  openNotificationApp,
+  isAppMuted,
 };

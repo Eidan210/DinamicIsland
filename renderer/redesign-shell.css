@@ -1733,6 +1733,58 @@
 .panel .notice-time { color: var(--text-faint); font-size: 10.5px; }
 .panel .notice-text { color: var(--text-dim); font-size: 11.5px; line-height: 1.4; }
 .panel .notices-empty { margin: 12px 0 14px; color: var(--text-faint); font-size: 12px; }
+
+/* Avisos agrupados: contador, app de origen, acciones y botón para quitar */
+.panel .notice { position: relative; align-items: flex-start; }
+.panel .notice-count {
+  flex: none;
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--app-color, var(--tone)) 22%, transparent);
+  color: var(--text-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+}
+.panel .notice-top .notice-time { margin-left: auto; }
+.panel .notice-app { display: block; color: var(--text-faint); font-size: 10.5px; }
+.panel .notice-text + .notice-text { margin-top: 3px; }
+.panel .notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.panel .notice-action {
+  padding: 3px 9px;
+  border: 1px solid var(--stroke);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.panel .notice-action:hover { background: var(--surface-1-hover); color: var(--text-strong); }
+.panel .notice-action:disabled { cursor: default; opacity: .6; }
+.panel .notice-dismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+.panel .notice:is(:hover, :focus-within) .notice-dismiss { opacity: 1; }
+.panel .notice-dismiss:hover { background: var(--surface-1-hover); color: var(--text-strong); }
+.panel .notice-dismiss svg { width: 13px; height: 13px; }
+.panel :is(.notice-action, .notice-dismiss):focus-visible { outline: 2px solid var(--info); outline-offset: 1px; opacity: 1; }
 .panel .notices-empty:not([hidden]) { display: grid; justify-items: center; gap: 8px; }
 .notices-empty-icon {
   display: grid;

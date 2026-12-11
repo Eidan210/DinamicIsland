@@ -252,6 +252,12 @@ function registerIpcHandlers() {
   // Centro de avisos
   onRendererRequest('notices:get', () => notices.getNotices());
   onRendererMessage('notices:clear', () => notices.clearAllNotices());
+  onRendererMessage('notices:dismiss', (ids) => {
+    if (!Array.isArray(ids)) return;
+    ids.slice(0, 50).forEach((id) => { if (Number.isSafeInteger(id)) notices.dismissNotice(id); });
+  });
+  onRendererRequest('notifications:open-app', (appId) => require('./windows-notifications').openNotificationApp(appId));
+  onRendererRequest('notifications:apps', () => require('./windows-notifications').getNotificationApps(), { casa: true });
 
   // IA: sesiones de Claude Code / Antigravity y sus decisiones
   onRendererRequest('ai:get', () => aiSessions.getAiState(), { casa: true });

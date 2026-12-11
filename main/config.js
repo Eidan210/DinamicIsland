@@ -137,6 +137,7 @@ const DEFAULT_SETTINGS = {
   ocrShortcut: 'Control+Alt+O', // atajo global para capturar texto con Smart OCR
   ocrLanguage: 'auto', // 'auto' (idiomas de Windows) o etiqueta BCP-47 (ej. 'es', 'en')
   windowsNotifications: true, // mostrar notificaciones de Windows calmadamente en la isla
+  mutedNotificationApps: [], // Premium: apps de Windows cuyos avisos no pasan a la isla ([{ id, name }])
   autoUpdate: true, // buscar y descargar versiones nuevas firmadas (main/updater.js)
   doNotDisturb: false, // silenciar avisos emergentes y notificaciones en la isla
   respectSystemDnd: true, // respetar No Molestar / Asistente de concentración de Windows
@@ -295,6 +296,22 @@ function normalizeHiddenPages(value, pageOrder = DEFAULT_SETTINGS.pageOrder) {
 }
 
 /** Valida y corrige cualquier objeto de ajustes asegurando tipos válidos. */
+/** Apps de Windows silenciadas en la isla: [{ id, name }], sin repetir y como mucho 60. */
+function normalizeMutedApps(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const item of list) {
+    const id = typeof item?.id === 'string' ? item.id.trim().slice(0, 200) : '';
+    if (!id || seen.has(id.toLowerCase())) continue;
+    seen.add(id.toLowerCase());
+    const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 80) : id;
+    result.push({ id, name });
+    if (result.length >= 60) break;
+  }
+  return result;
+}
+
 function validateSettings(data) {
   const result = { ...DEFAULT_SETTINGS };
   if (data && typeof data === 'object' && !Array.isArray(data)) Object.assign(result, data);
@@ -472,6 +489,7 @@ function validateSettings(data) {
   result.ocrLanguage = result.ocrLanguage.trim();
 
   result.windowsNotifications = result.windowsNotifications !== false;
+  result.mutedNotificationApps = normalizeMutedApps(result.mutedNotificationApps);
   result.autoUpdate = result.autoUpdate !== false;
   result.doNotDisturb = result.doNotDisturb === true;
   result.respectSystemDnd = result.respectSystemDnd !== false;

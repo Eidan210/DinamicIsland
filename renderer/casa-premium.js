@@ -3,6 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Solo pinta lo que devuelve main/license.js y main/updater.js. La clave nunca
 //  se muestra completa: el estado trae una referencia recortada del pedido.
+//  También pinta en Casa › Avisos qué apps de Windows pasan a la isla.
 // =============================================================================
 
 const $ = id => document.getElementById(id);
@@ -88,7 +89,75 @@ async function deactivateLicense() {
   finally { button.disabled = false; }
 }
 
+// -----------------------------------------------------------------------------
+// Casa › Avisos › Qué apps pasan a la isla (Premium)
+// -----------------------------------------------------------------------------
+
+let notificationApps = [];
+
+function renderNotificationApps(result) {
+  const list = $('notification-apps');
+  if (!list || !result) return;
+  notificationApps = Array.isArray(result.apps) ? result.apps : [];
+  $('notification-apps-card').dataset.premium = String(result.premium === true);
+  const detail = $('notification-apps-detail');
+  if (!result.premium) detail.textContent = 'Con Premium eliges qué apps pasan a la isla y abres cada una al tocar su aviso.';
+  else if (!notificationApps.length) detail.textContent = 'Las apps aparecen aquí cuando mandan su primer aviso.';
+  else detail.textContent = 'Apaga las apps cuyos avisos no quieres ver en la isla. Los mensajes no se guardan en el equipo.';
+  list.replaceChildren(...notificationApps.map((app, index) => {
+    const item = document.createElement('li');
+    item.className = 'form-group-toggle notification-app';
+    const id = `notification-app-${index}`;
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'toggle-cb';
+    input.id = id;
+    input.checked = !app.muted;
+    input.disabled = !result.premium;
+    input.addEventListener('change', () => void setAppMuted(app, !input.checked, input));
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    if (typeof app.icon === 'string' && app.icon.startsWith('data:image/')) {
+      const img = document.createElement('img');
+      img.className = 'notification-app-icon';
+      img.src = app.icon;
+      img.alt = '';
+      label.append(img);
+    }
+    label.append(document.createTextNode(app.name || app.id));
+    item.append(input, label);
+    return item;
+  }));
+}
+
+async function setAppMuted(app, muted, input) {
+  app.muted = muted;
+  const next = notificationApps.filter(item => item.muted).map(item => ({ id: item.id, name: item.name || item.id }));
+  input.disabled = true;
+  try {
+    const result = await notch.saveSetting('mutedNotificationApps', next);
+    if (result && result.ok === false) throw new Error('save');
+  } catch {
+    app.muted = !muted;
+    input.checked = !app.muted;
+  } finally {
+    input.disabled = false;
+  }
+}
+
+function loadNotificationApps() {
+  if (!notch?.notices?.apps) return;
+  void notch.notices.apps().then(renderNotificationApps).catch(() => {});
+}
+
 function init() {
+  if ($('notification-apps')) {
+    loadNotificationApps();
+    $('btn-notification-apps-refresh').addEventListener('click', loadNotificationApps);
+    document.querySelector('[data-section="sec-avisos"]')?.addEventListener('click', loadNotificationApps);
+    notch?.onEditionChange?.(loadNotificationApps);
+  }
+
   if (!notch?.license || !$('sec-premium')) return;
   $('btn-license-activate').addEventListener('click', () => void activateLicense());
   $('license-input').addEventListener('keydown', event => { if (event.key === 'Enter') void activateLicense(); });

@@ -50,7 +50,8 @@ let openOnExpand = false; // pulsaste un aviso de la isla: al abrirse el panel, 
 let alertSwapGeneration = 0;
 let alertTextEffect = null;
 let bellMotion = null;
-const noticeRows = new Map();
+const noticeRows = new Map(); // clave del grupo → fila
+const expandedGroups = new Set(); // grupos de mensajes desplegados
 
 function iconFor(notice) {
   return KIND_ICONS[notice.kind] || TONE_ICONS[notice.tone] || 'i-info';
@@ -73,6 +74,8 @@ function cleanNotice(notice) {
     appIcon: typeof notice.appIcon === 'string' && notice.appIcon.startsWith('data:image/') ? notice.appIcon : '',
     appColor: typeof notice.appColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(notice.appColor) ? notice.appColor : '',
     timeLabel: typeof notice.timeLabel === 'string' ? notice.timeLabel : '',
+    conversation: typeof notice.conversation === 'string' ? notice.conversation.slice(0, 120) : '',
+    canOpen: notice.canOpen === true && typeof notice.appId === 'string' && notice.appId.length > 0,
     time: Number(notice.time) || Date.now(),
     unread: true,
   };
@@ -249,37 +252,104 @@ function renderCount() {
   clearButton.disabled = notices.length === 0;
 }
 
-/** La lista, del más nuevo al más antiguo. */
+/**
+ * Las notificaciones de Windows de una misma app y conversación (p. ej. los
+ * mensajes de Ana en WhatsApp) se juntan en una sola fila; lo demás va suelto.
+ */
+export function groupKeyFor(notice) {
+  if (notice.kind === 'windows-notification' && notice.appId) {
+    return `win\u0000${notice.appId}\u0000${notice.conversation || notice.title}`;
+  }
+  return `id\u0000${notice.id}`;
+}
+
+/** Grupos del más nuevo al más antiguo; dentro de cada grupo, también del más nuevo. */
+export function groupNotices(list) {
+  const groups = new Map();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const notice = list[i];
+    const key = groupKeyFor(notice);
+    const group = groups.get(key);
+    if (group) group.items.push(notice);
+    else groups.set(key, { key, items: [notice] });
+  }
+  return [...groups.values()];
+}
+
+/** La lista, del más nuevo al más antiguo, con los mensajes agrupados. */
 function renderList() {
-  const retained = new Set(notices);
-  for (const [notice, row] of noticeRows) {
-    if (retained.has(notice)) continue;
+  const groups = groupNotices(notices);
+  const keys = new Set(groups.map((group) => group.key));
+  for (const [key, row] of noticeRows) {
+    if (keys.has(key)) continue;
     row.item.remove();
-    noticeRows.delete(notice);
+    noticeRows.delete(key);
+    expandedGroups.delete(key);
   }
-  for (let i = notices.length - 1, position = 0; i >= 0; i--, position++) {
-    const notice = notices[i];
-    let row = noticeRows.get(notice);
-    if (!row) {
-      row = createNoticeItem(notice);
-      noticeRows.set(notice, row);
-      listEl.insertBefore(row.item, listEl.children[position] || null);
+  groups.forEach((group, position) => {
+    const signature = group.items.map((notice) => notice.id).join(',') + (expandedGroups.has(group.key) ? '+' : '');
+    let row = noticeRows.get(group.key);
+    if (row && row.signature !== signature) {
+      const fresh = createNoticeItem(group);
+      row.item.replaceWith(fresh.item);
+      row = fresh;
+      noticeRows.set(group.key, row);
+    } else if (!row) {
+      row = createNoticeItem(group);
+      noticeRows.set(group.key, row);
     }
-    row.item.classList.toggle('is-unread', notice.unread);
-  }
+    row.signature = signature;
+    if (listEl.children[position] !== row.item) listEl.insertBefore(row.item, listEl.children[position] || null);
+    row.item.classList.toggle('is-unread', group.items.some((notice) => notice.unread));
+  });
   refreshNoticeTimes();
   emptyEl.hidden = notices.length > 0;
   clearButton.disabled = notices.length === 0;
 }
 
 function refreshNoticeTimes() {
-  for (const [notice, row] of noticeRows) setText(row.time, timeAgo(notice.time));
+  for (const row of noticeRows.values()) setText(row.time, timeAgo(row.newest.time));
 }
 
-function createNoticeItem(notice) {
+/** Quita un grupo entero (o un aviso suelto) de la lista y de main. */
+function dismissGroup(key) {
+  const group = groupNotices(notices).find((item) => item.key === key);
+  if (!group) return;
+  const ids = new Set(group.items.map((notice) => notice.id));
+  const row = noticeRows.get(key);
+  if (row?.item.contains(document.activeElement)) popover.focus({ preventScroll: true });
+  notices = notices.filter((notice) => !ids.has(notice.id));
+  const mainIds = [...ids].map(Number).filter(Number.isSafeInteger);
+  if (mainIds.length) window.notch.notices.dismiss?.(mainIds);
+  renderCount();
+  renderList();
+}
+
+async function openApp(notice, button) {
+  if (!notice.canOpen) return;
+  if (button) button.disabled = true;
+  try {
+    const result = await window.notch.notices.openApp?.(notice.appId);
+    if (result?.ok) {
+      closeList();
+      window.notch.collapse?.();
+      return;
+    }
+  } catch {}
+  if (button) {
+    button.disabled = false;
+    button.textContent = 'No se pudo abrir';
+  }
+}
+
+function createNoticeItem(group) {
+  const [notice] = group.items;
+  const count = group.items.length;
+  const expanded = expandedGroups.has(group.key);
   const item = document.createElement('li');
   item.className = 'notice';
   item.dataset.tone = notice.tone;
+  if (count > 1) item.dataset.count = String(count);
 
   const icon = document.createElement('span');
   icon.className = 'notice-icon';
@@ -302,20 +372,76 @@ function createNoticeItem(notice) {
   time.className = 'notice-time';
   const top = document.createElement('div');
   top.className = 'notice-top';
-  top.append(title, time);
+  top.append(title);
+  if (count > 1) {
+    const badge = document.createElement('span');
+    badge.className = 'notice-count';
+    badge.textContent = String(count);
+    badge.setAttribute('aria-label', `${count} mensajes`);
+    top.append(badge);
+  }
+  top.append(time);
 
   const body = document.createElement('div');
   body.className = 'notice-body';
   body.append(top);
-  if (notice.text) {
+  if (notice.appName && notice.kind === 'windows-notification' && notice.appName !== notice.title) {
+    const app = document.createElement('span');
+    app.className = 'notice-app';
+    app.textContent = notice.appName;
+    body.append(app);
+  }
+  const texts = expanded ? group.items : [notice];
+  for (const entry of texts) {
+    if (!entry.text) continue;
     const text = document.createElement('p');
     text.className = 'notice-text';
-    text.textContent = notice.text;
+    text.textContent = entry.text;
     body.append(text);
   }
 
-  item.append(icon, body);
-  return { item, time };
+  const actions = document.createElement('div');
+  actions.className = 'notice-actions';
+  if (count > 1) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'notice-action';
+    more.textContent = expanded ? 'Ver menos' : `Ver ${count - 1} más`;
+    more.setAttribute('aria-expanded', String(expanded));
+    more.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (expandedGroups.has(group.key)) expandedGroups.delete(group.key);
+      else expandedGroups.add(group.key);
+      renderList();
+      noticeRows.get(group.key)?.item.querySelector('.notice-action')?.focus({ preventScroll: true });
+    });
+    actions.append(more);
+  }
+  if (notice.canOpen) {
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'notice-action notice-open';
+    open.textContent = `Abrir ${notice.appName || 'app'}`;
+    open.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void openApp(notice, open);
+    });
+    actions.append(open);
+  }
+  if (actions.childElementCount) body.append(actions);
+
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.className = 'notice-dismiss';
+  dismiss.setAttribute('aria-label', count > 1 ? `Quitar los ${count} avisos de ${notice.title}` : `Quitar aviso: ${notice.title}`);
+  dismiss.append(createIcon('i-close'));
+  dismiss.addEventListener('click', (event) => {
+    event.stopPropagation();
+    dismissGroup(group.key);
+  });
+
+  item.append(icon, body, dismiss);
+  return { item, time, newest: notice, signature: '' };
 }
 
 /** <svg><use href="#i-..."></use></svg> */

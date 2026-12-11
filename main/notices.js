@@ -44,6 +44,8 @@ function addNotice({
   appIcon = '',
   appColor = '',
   timeLabel = '',
+  conversation = '',
+  canOpen = false,
 }) {
   if (key) removeFromList(key);
   const notice = {
@@ -61,6 +63,8 @@ function addNotice({
     ...(appIcon ? { appIcon: String(appIcon) } : {}),
     ...(appColor ? { appColor: String(appColor) } : {}),
     ...(timeLabel ? { timeLabel: String(timeLabel) } : {}),
+    ...(conversation ? { conversation: String(conversation) } : {}),
+    ...(canOpen === true ? { canOpen: true } : {}),
     time: Date.now(),
   };
   notices.push(notice);
@@ -83,6 +87,14 @@ function removeFromList(key) {
   return true;
 }
 
+/** "Quitar" un aviso concreto desde la lista del panel. */
+function dismissNotice(id) {
+  const index = notices.findIndex((notice) => notice.id === id);
+  if (index === -1) return false;
+  notices.splice(index, 1);
+  return true;
+}
+
 /** Todos los avisos guardados (la página los pide al arrancar). */
 function getNotices() {
   return notices.slice();
@@ -93,4 +105,4 @@ function clearAllNotices() {
   notices.length = 0;
 }
 
-module.exports = { addNotice, clearNotice, getNotices, clearAllNotices };
+module.exports = { addNotice, clearNotice, dismissNotice, getNotices, clearAllNotices };

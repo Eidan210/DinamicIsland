@@ -686,6 +686,10 @@ Sin telemetría ni analíticas. La **única** conexión a internet que hace Notc
 
 El corrector ortográfico que trae Electron descargaba diccionarios de Google al arrancar: está desactivado (la nota no lo usa) y esa descarga se redirige a tu propio PC. Tu nota, tus avisos, tu configuración, tus widgets de Home (`%APPDATA%\Notch\home.json`) y la caché de letras (`%APPDATA%\Notch\lyrics\`, se puede borrar cuando quieras) se quedan en tu PC. Los logos de los links vienen dentro de Notch (Simple Icons): no se descarga ninguno.
 
+**Notificaciones de Windows.** Los avisos de otras apps solo viven en la memoria de Notch mientras está abierto: no se escriben en el disco ni salen del PC. De cada app se recuerda su nombre e icono para la lista de la Casa; la lista de apps silenciadas guarda solo su identificador y nombre en `settings.json`. «Abrir» lanza la app con `explorer.exe shell:AppsFolder\<id>`, sin pasar por la consola.
+
+**Licencia y actualizaciones.** Es otra conexión, además de LRCLIB, y solo existe si el instalador trae la dirección de tu servidor (`michiServer`). Notch manda al activar o renovar la licencia la clave y un identificador del equipo (un hash SHA-256 del MachineGuid de Windows, no el MachineGuid). Cada 6 horas pide `latest.yml` al mismo servidor y solo instala versiones firmadas con la clave de licencias. Con `"autoUpdate": false` no busca versiones nuevas.
+
 **Portapapeles.** Lo que copias se queda **solo en la memoria** de Notch: nunca se escribe en el disco ni sale de tu PC, y se olvida al cerrar Notch. Notch no lee lo que los gestores de contraseñas marcan como privado. Con la pausa (o `"clipboard": false`), no mira el portapapeles. De la **bandeja** solo se guarda la ruta de cada archivo, en `%APPDATA%\Notch\bandeja.json`; los archivos no se copian ni se suben a ningún sitio.
 
 </details>

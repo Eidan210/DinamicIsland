@@ -595,6 +595,12 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onRemove: (callback) => subscribe('notice:remove', callback),
     /** "Borrar todo". */
     clear: () => ipcRenderer.send('notices:clear'),
+    /** Quita avisos concretos (ids numéricos de main). */
+    dismiss: (ids) => ipcRenderer.send('notices:dismiss', Array.isArray(ids) ? ids : []),
+    /** Premium: abre la app que mandó la notificación de Windows. */
+    openApp: (appId) => ipcRenderer.invoke('notifications:open-app', String(appId)),
+    /** Casa: apps que mandaron avisos y cuáles están silenciadas. */
+    apps: () => ipcRenderer.invoke('notifications:apps'),
   },
 
   // ---------- Smart OCR local (Hito 2 · Imagen 4) ----------
