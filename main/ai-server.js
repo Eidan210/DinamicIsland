@@ -34,6 +34,8 @@ const sessions = require('./ai-sessions');
 const MAX_BODY = 1024 * 1024; // 1 MB
 const TOKEN_FILE = 'ai-token.txt';
 const AGY_SCRIPT_FILE = 'agy-hook.cmd';
+const ACTIVITY_SCRIPT_FILE = 'michi-actividad.ps1';
+const ACTIVITY_CMD_FILE = 'michi-actividad.cmd';
 const AGY_PERMISSION_MATCHER =
   'run_command|write_file|write_to_file|edit_file|multi_edit_file|replace_file_content|multi_replace_file_content|replace';
 
@@ -100,6 +102,52 @@ function ensureAgyHookScript(portOverride) {
   return filePath;
 }
 
+/**
+ * Crea «michi-actividad» en %APPDATA%\notch: ejecuta un comando y lo muestra en la isla
+ * mientras dura (Premium · Actividades en vivo).
+ *   michi-actividad "Compilar" npm run build
+ * Si Michi está cerrado, el comando se ejecuta igual.
+ */
+function ensureActivityScript(portOverride) {
+  const dir = app.getPath('userData');
+  const port = portOverride || activePort || state.settings.aiPort;
+  const secret = getToken();
+  const ps1 = [
+    'param([Parameter(Mandatory=$true)][string]$Titulo, [Parameter(ValueFromRemainingArguments=$true)][string[]]$Comando)',
+    `$url = 'http://127.0.0.1:${port}/activity'`,
+    `$headers = @{ Authorization = 'Bearer ${secret}' }`,
+    '$id = [guid]::NewGuid().ToString("N").Substring(0, 12)',
+    'function Send-Michi($estado, $codigo) {',
+    '  $body = @{ id = $id; title = $Titulo; state = $estado }',
+    '  if ($null -ne $codigo) { $body.code = $codigo }',
+    '  try { Invoke-RestMethod -Uri $url -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress))) -TimeoutSec 2 | Out-Null } catch {}',
+    '}',
+    'Send-Michi "running" $null',
+    '$codigo = 0',
+    'if ($Comando -and $Comando.Count -gt 0) {',
+    '  & cmd.exe /d /c ($Comando -join " ")',
+    '  $codigo = $LASTEXITCODE',
+    '}',
+    'if ($codigo -eq 0) { Send-Michi "done" 0 } else { Send-Michi "error" $codigo }',
+    'exit $codigo',
+    '',
+  ];
+  const cmd = [
+    '@echo off',
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0${ACTIVITY_SCRIPT_FILE}" %*`,
+    'exit /b %errorlevel%',
+    '',
+  ];
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, ACTIVITY_SCRIPT_FILE), ps1.join('\r\n'), { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(path.join(dir, ACTIVITY_CMD_FILE), cmd.join('\r\n'), { encoding: 'utf8', mode: 0o600 });
+  } catch (error) {
+    console.warn(`[ia] No se pudo guardar ${ACTIVITY_CMD_FILE}: ${error.message}`);
+  }
+  return path.join(dir, ACTIVITY_CMD_FILE);
+}
+
 /** ¿Trae el token bueno? (comparación en tiempo constante) */
 function isAuthorized(header) {
   const match = /^Bearer\s+([a-f0-9]{48})$/i.exec(String(header || '').trim());
@@ -153,7 +201,7 @@ async function handleRequest(req, res) {
   if (req.method !== 'POST') return reply(res, 405);
 
   const agyMatch = /^\/agy\/([A-Za-z]{1,40})$/.exec(pathname);
-  if (pathname !== '/claude' && !agyMatch) return reply(res, 404);
+  if (pathname !== '/claude' && pathname !== '/activity' && !agyMatch) return reply(res, 404);
 
   let payload;
   try {
@@ -169,6 +217,11 @@ async function handleRequest(req, res) {
   res.on('close', () => {
     if (!res.writableEnded) controller.abort();
   });
+
+  // Actividades en vivo (Premium): lo que manda «michi-actividad».
+  if (pathname === '/activity') {
+    try { return replyJson(res, 200, require('./plus/live').report(payload)); } catch { return replyJson(res, 200, { ok: false }); }
+  }
 
   if (agyMatch) {
     const eventName = agyMatch[1];
@@ -238,6 +291,7 @@ function startAiServer(overridePort) {
     const boundPort = currentServer.address()?.port || port;
     activePort = boundPort;
     ensureAgyHookScript(boundPort);
+    ensureActivityScript(boundPort);
     clearNotice('ai:server');
     sessions.setServerStatus({ listening: true, port: boundPort, error: '' });
     console.log(`[ia] Escuchando a Claude Code y Antigravity en http://127.0.0.1:${boundPort}`);

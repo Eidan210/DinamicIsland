@@ -371,6 +371,15 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onListen: callback => subscribe('plus:listen', callback),
     wantPulse: value => ipcRenderer.send('plus:pulse-want', value === true),
     onPulse: callback => subscribe('plus:pulse', callback),
+    wantMonitor: value => ipcRenderer.send('plus:monitor-want', value === true),
+    onMonitor: callback => subscribe('plus:monitor', callback),
+    controls: () => ipcRenderer.invoke('plus:controls-get'),
+    setAppVolume: (pid, value) => ipcRenderer.invoke('plus:app-volume', Number(pid), Number(value)),
+    setAppMute: (pid, muted) => ipcRenderer.invoke('plus:app-mute', Number(pid), muted === true),
+    setBluetooth: on => ipcRenderer.invoke('plus:bluetooth', on === true),
+    setBrightness: value => ipcRenderer.invoke('plus:brightness', Number(value)),
+    liveList: () => ipcRenderer.invoke('plus:live-get'),
+    onLive: callback => subscribe('plus:live', callback),
   },
 
   localAi: {

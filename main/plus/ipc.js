@@ -37,6 +37,15 @@ function registerPlusIpc() {
   // Isla al ritmo de la música: solo la isla dice cuándo se ve la música.
   onRendererMessage('plus:pulse-want', value => require('./pulse').setWanted(value === true));
 
+  // Tanda 3: monitor del PC, control rápido y actividades en vivo (solo la isla).
+  onRendererMessage('plus:monitor-want', value => require('./monitor').setWanted(value === true));
+  onRendererRequest('plus:controls-get', () => require('./controls').describe());
+  onRendererRequest('plus:app-volume', (pid, value) => require('./controls').setAppVolume(Number(pid), Number(value)));
+  onRendererRequest('plus:app-mute', (pid, muted) => require('./controls').setAppMute(Number(pid), muted === true));
+  onRendererRequest('plus:bluetooth', on => require('./controls').setBluetooth(on === true));
+  onRendererRequest('plus:brightness', value => require('./controls').setBrightness(Number(value)));
+  onRendererRequest('plus:live-get', () => require('./live').list());
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

@@ -1045,6 +1045,46 @@
         </div>
         <h4 class="settings-heading">¿Qué es esto?</h4>
         <p class="field-hint">Abre la IA rápida y toca «¿Qué es esto?»: Michi mira la pantalla donde está el ratón y te explica lo que ves, un error, un gráfico o un documento. La captura no se guarda.</p>
+        <h4 class="settings-heading">Focus sin distracciones</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-focusBlock" data-key="focusBlock" class="toggle-cb">
+          <label for="setting-focusBlock">Durante Focus, minimizar apps y páginas que distraen</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-focusBlockApps">Apps</label>
+          <input type="text" id="setting-focusBlockApps" data-key="focusBlockApps" class="input-text" placeholder="Discord, Steam, WhatsApp" spellcheck="false" maxlength="600">
+        </div>
+        <div class="form-group">
+          <label for="setting-focusBlockSites">Páginas</label>
+          <input type="text" id="setting-focusBlockSites" data-key="focusBlockSites" class="input-text" placeholder="youtube.com, instagram.com" spellcheck="false" maxlength="600">
+          <span class="field-hint">Separadas por comas. Si abres una mientras corre un bloque de Focus, Michi minimiza la ventana y te dice a qué hora terminas. En los descansos no bloquea nada.</span>
+        </div>
+        <h4 class="settings-heading">Bienestar</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-wellbeingEyes" data-key="wellbeingEyes" class="toggle-cb">
+          <label for="setting-wellbeingEyes">Descansar la vista cada 20 minutos</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-wellbeingPosture" data-key="wellbeingPosture" class="toggle-cb">
+          <label for="setting-wellbeingPosture">Revisar la postura cada 45 minutos</label>
+        </div>
+        <p class="field-hint">Solo cuentan los minutos que pasas frente al PC, de 7 a 22 h. Si te levantas 5 minutos, vuelve a empezar. Nunca avisa en pantalla completa ni con Michi en pausa. El recordatorio de agua sigue en Agua.</p>
+        <h4 class="settings-heading">Tu PC</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-pcMonitorAlerts" data-key="pcMonitorAlerts" class="toggle-cb">
+          <label for="setting-pcMonitorAlerts">Avisar si la CPU o la RAM se quedan al límite</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-startupSummary" data-key="startupSummary" class="toggle-cb">
+          <label for="setting-startupSummary">Resumen del día al encender</label>
+        </div>
+        <p class="field-hint">El resumen sale una vez al día con el clima, tus eventos y tus tareas pendientes. Control rápido (el botón de pantalla arriba en la isla o Ctrl+K) muestra CPU, RAM y disco, el brillo, el Bluetooth, la salida de audio y el volumen de cada app.</p>
+        <h4 class="settings-heading">Actividades en vivo</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-liveActivities" data-key="liveActivities" class="toggle-cb">
+          <label for="setting-liveActivities">Seguir descargas y tareas largas</label>
+        </div>
+        <p class="field-hint">Michi ve las descargas de tu carpeta Descargas y te avisa al terminar. Para una compilación o una copia larga, escribe en la terminal <code>michi-actividad "Compilar" npm run build</code> . Michi crea ese comando en <code>%APPDATA%\notch</code> cuando el servidor de IA está activado.</p>
       </section>
 
       <!-- 16. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->

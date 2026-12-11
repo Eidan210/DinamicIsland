@@ -96,6 +96,7 @@ function onConfigChanged(changedFiles) {
     clipboardHistory.onSettingsChanged(previous); // "clipboard": encender o apagar el historial
     windowsNotifications.onSettingsChanged(previous); // "windowsNotifications" / "doNotDisturb"
     try { require('./main/plus/pulse').sync(); } catch {} // "musicPulse": dejar de escuchar al momento
+    try { require('./main/plus/live').startLive(); } catch {} // "liveActivities": empezar a vigilar Descargas
     calendar.onSettingsChanged(previous); // "calendarIcsUrl" / "calendarSyncMinutes" / "calendarReminderMinutes"
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
@@ -134,6 +135,9 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   try { require('./main/hey-michi').stopHeyMichi(); } catch {}
   try { require('./main/plus/listen').stopListening(); } catch {}
   try { require('./main/plus/pulse').stopPulse(); } catch {}
+  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive']]) {
+    try { require(`./main/plus/${file}`)[stop](); } catch {}
+  }
   voice.stopVoiceModule?.();
   systemTray.destroySystemTray?.();
   airpods.stopAirPods?.();
@@ -203,6 +207,10 @@ if (!hasSingleInstanceLock) {
     keyboard.initKeyboard();
     tasks.initTasks();
     water.initWater();
+    // Premium · tanda 3 (cada uno comprueba la edición y su ajuste antes de actuar).
+    for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive']]) {
+      try { require(`./main/plus/${file}`)[start](); } catch (error) { console.warn(`[plus] ${file}: ${error.message}`); }
+    }
     schedule.initSchedule();
     calendar.initCalendar();
     focusStats.initFocusStats();

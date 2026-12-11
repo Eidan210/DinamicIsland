@@ -133,6 +133,15 @@ const DEFAULT_SETTINGS = {
   // IA local: 'auto' usa la tarjeta gráfica si puede (Vulkan), 'off' solo el procesador
   localAiGpu: 'auto',
   musicPulse: true, // Premium: la isla se mueve con lo que suena (bandas del WinHelper)
+  // Premium · tanda 3
+  wellbeingEyes: true, // descansar la vista cada 20 min frente al PC (20-20-20)
+  wellbeingPosture: true, // revisar la postura cada 45 min frente al PC
+  pcMonitorAlerts: true, // avisar si la CPU o la RAM siguen al límite un minuto
+  startupSummary: true, // resumen del día al encender (una vez al día)
+  focusBlock: false, // durante Focus, minimizar las apps y páginas de la lista
+  focusBlockApps: '', // p. ej. "Discord, Steam"
+  focusBlockSites: 'youtube.com, instagram.com, tiktok.com, facebook.com, reddit.com',
+  liveActivities: true, // descargas y «michi-actividad» en el widget Actividades
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -482,6 +491,11 @@ function validateSettings(data) {
   result.heyMichiModelDir = typeof result.heyMichiModelDir === 'string' ? result.heyMichiModelDir.trim().slice(0, 500) : '';
   result.localAiGpu = result.localAiGpu === 'off' ? 'off' : 'auto';
   result.musicPulse = result.musicPulse !== false;
+  for (const key of ['wellbeingEyes', 'wellbeingPosture', 'pcMonitorAlerts', 'startupSummary', 'liveActivities']) result[key] = result[key] !== false;
+  result.focusBlock = result.focusBlock === true;
+  for (const key of ['focusBlockApps', 'focusBlockSites']) {
+    result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
+  }
   result.liveCaptionsTarget = ['off', 'es', 'en'].includes(result.liveCaptionsTarget) ? result.liveCaptionsTarget : 'es';
 
   if (typeof result.voiceMicDevice !== 'string' || !result.voiceMicDevice.trim()) {

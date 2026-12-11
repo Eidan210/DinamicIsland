@@ -7,6 +7,9 @@ import { togglePomodoro } from './pomodoro.js';
 import { bindLocalSetup, localAiReady } from './local-ai.js';
 import { enableClipboardAi } from './clipboard.js';
 import { initMusicPulse } from './music-pulse.js';
+import { initQuickControls } from './quick-controls.js';
+
+let quickControls = null;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Subtítulos en vivo y notas de reunión (lo cuenta el proceso principal).
@@ -89,6 +92,7 @@ function paletteActions(pages) {
       meeting ? 'Guardar resumen, tareas y transcripción en Memoria' : 'Escucha la llamada y tu micrófono, y resume en Memoria',
       'i-mic', () => runListen('meeting')]);
   }
+  if (quickControls) actions.push(['Control rápido', 'CPU, RAM, brillo, Bluetooth y volumen por app', 'i-monitor', () => quickControls.open()]);
   actions.push(['Ajustes', 'Casa de Clawd y preferencias', 'i-gear', () => window.notch.openCasaDeClawd()]);
   return actions;
 }
@@ -341,6 +345,7 @@ function initChatNoteDraft() {
 }
 
 export function initPremiumTools() {
+  quickControls = initQuickControls(bindPanelDialog);
   initActionPalette();
   initChatNoteDraft();
   const explain = $('quick-explain');
