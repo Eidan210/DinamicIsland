@@ -13861,27 +13861,30 @@ code {
 }
 .activity-song-title { color: rgba(255, 255, 255, .95); font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
 .activity-song-artist { color: color-mix(in srgb, var(--music-accent) 55%, rgba(255, 255, 255, .62)); font-size: 11.5px; font-weight: 500; }
-/* Clawd y la hora, arriba al centro (la isla crece hacia abajo). */
+/* Columna central, en el hueco entre la canción y el ecualizador: Clawd y la
+   hora arriba, el tiempo de la canción debajo, todo sobre el mismo eje
+   (--rich-mid, medido desde el borde izquierdo de la isla). */
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] { --rich-mid: 294px; }
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] :is(.face, .island-clock) {
   height: 34px;
   top: 2px;
 }
-:root[data-music-rich="true"][data-island-clock="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(50% - 38px); top: 4px; scale: 1.22; transform-origin: 50% 0; }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: calc(50% + 6px); top: 4px; height: 32px; font-size: 19px; font-weight: 700; }
-/* El tiempo de la canción: 1:02 ━━━━──── -2:33, debajo de la hora. */
+:root[data-music-rich="true"][data-island-clock="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(var(--rich-mid) - 33px); top: 4px; scale: 1.22; transform-origin: 50% 0; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: calc(var(--rich-mid) + 27px); translate: -50% 0; top: 4px; height: 32px; font-size: 19px; font-weight: 700; }
+/* El tiempo de la canción: 1:02 ━━━━──── -2:33, centrado bajo Clawd y la hora. */
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress {
-  left: calc(50% - 46px);
-  right: 112px;
-  bottom: 9px;
+  left: calc(var(--rich-mid) - 72px);
+  right: calc(100% - var(--rich-mid) - 72px);
+  bottom: 10px;
   height: 4px;
 }
 .song-times { display: none; }
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress[data-visible="true"] ~ .song-times:not([hidden]) {
   position: absolute;
   z-index: 11;
-  left: calc(50% - 84px);
-  right: 72px;
-  bottom: 4px;
+  left: calc(var(--rich-mid) - 110px);
+  right: calc(100% - var(--rich-mid) - 110px);
+  bottom: 5px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -13892,6 +13895,8 @@ code {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.song-times > span { min-width: 34px; }
+.song-times > span:first-child { text-align: right; }
 /* Ecualizador más grande y ancho. */
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq { height: 28px; gap: 3.5px; }
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq i { width: 4.5px; border-radius: 3px; }
