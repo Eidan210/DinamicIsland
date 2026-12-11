@@ -1,0 +1,139 @@
+// =============================================================================
+//  renderer/modules/music-pulse.js — La isla al ritmo de la música (Premium)
+// -----------------------------------------------------------------------------
+//  Mientras se ve la música (la píldora, el aviso de canción o la página
+//  Música) le pedimos a main.js que escuche lo que suena. Con lo que llega:
+//    • las barritas del ecualizador siguen las bandas de verdad (eq.js),
+//    • el brillo con el color de la carátula sube y baja con el volumen,
+//    • la carátula da un pequeño salto con cada golpe de graves.
+//  Los valores van en variables CSS de una hoja propia (no tocan los atributos
+//  de la isla, así island-motion.js no recalcula la forma en cada cuadro), con
+//  el reloj compartido de beat.js. Con las animaciones apagadas o el ajuste
+//  "musicPulse": false, no se escucha nada.
+// =============================================================================
+
+import { $, isMotionReduced } from './utils.js';
+import { state } from './state.js';
+import { runOnFrames, stopOnBeat } from './beat.js';
+import { onShapeChange } from './island.js';
+import { onPanelChange } from './panel.js';
+import { onTabChange } from './tabs.js';
+import { isPlaying, onMediaChange } from './music.js';
+import { EQ_LIVE } from './eq.js';
+import { clearPulse, decayBeat, liveLevel, pulseLook, setPulseFrame, smoothLevel } from './music-pulse-core.js';
+
+const island = $('island');
+let rule = null;
+let wanted = false;
+let running = false;
+let level = 0;
+let beat = 0;
+let lastTime = 0;
+
+function ensureRule() {
+  if (rule) return rule;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(':root { --music-level: 0; --music-beat: 0; --music-glow-near: 30%; --music-glow-far: 20%; --music-glow-size: 9px; --music-cover: 1; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  rule = sheet.cssRules[0];
+  return rule;
+}
+
+function paint() {
+  const look = pulseLook(level, beat);
+  const style = ensureRule().style;
+  style.setProperty('--music-level', level.toFixed(3));
+  style.setProperty('--music-beat', beat.toFixed(3));
+  style.setProperty('--music-glow-near', `${look.near}%`);
+  style.setProperty('--music-glow-far', `${look.far}%`);
+  style.setProperty('--music-glow-size', `${look.size}px`);
+  style.setProperty('--music-cover', String(look.cover));
+}
+
+function setActive(on) {
+  const value = on ? 'on' : '';
+  if ((island.dataset.pulse || '') !== value) island.dataset.pulse = value;
+}
+
+function stopLoop() {
+  if (running) stopOnBeat('music-pulse');
+  running = false;
+}
+
+function onFrame(now) {
+  const dt = now - lastTime;
+  lastTime = now;
+  level = smoothLevel(level, liveLevel(now), dt);
+  beat = decayBeat(beat, dt);
+  paint();
+  if (!wanted && level < 0.01 && beat < 0.01) {
+    level = beat = 0;
+    paint();
+    setActive(false);
+    stopLoop();
+  }
+}
+
+function startLoop() {
+  if (running || isMotionReduced()) return;
+  running = true;
+  lastTime = performance.now();
+  runOnFrames('music-pulse', onFrame, {
+    onStop: () => {
+      running = false;
+      level = beat = 0;
+      if (rule) paint();
+      setActive(false);
+    },
+  });
+}
+
+function onPulse(frame) {
+  if (!wanted) return;
+  const now = performance.now();
+  if (setPulseFrame(frame, now)) beat = 1;
+  if (liveLevel(now) > 0) {
+    setActive(true);
+    startLoop();
+  }
+}
+
+function shouldListen() {
+  if (state.settings.musicPulse === false || isMotionReduced()) return false;
+  if (!isPlaying() || !state.media.title) return false;
+  if (island.dataset.glow === 'music') return true;
+  return [...document.querySelectorAll('.eq')].some(group => group.matches(EQ_LIVE));
+}
+
+function update() {
+  const next = shouldListen();
+  if (next === wanted) return;
+  wanted = next;
+  window.notch.plus?.wantPulse?.(next);
+  if (!next) clearPulse();
+}
+
+let pending = false;
+function scheduleUpdate() {
+  if (pending) return;
+  pending = true;
+  queueMicrotask(() => {
+    pending = false;
+    update();
+  });
+}
+
+export function initMusicPulse() {
+  if (!island || !window.notch.plus?.wantPulse) return;
+  window.notch.plus.onPulse?.(onPulse);
+  onShapeChange(scheduleUpdate);
+  onPanelChange(scheduleUpdate);
+  onTabChange(scheduleUpdate);
+  onMediaChange(scheduleUpdate);
+  window.notch.onSettingsChange?.(scheduleUpdate);
+  new MutationObserver(scheduleUpdate).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-reduce-motion'],
+  });
+  scheduleUpdate();
+}

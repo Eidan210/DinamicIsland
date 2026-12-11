@@ -406,6 +406,15 @@ img {
   --glow-far: 40%;
 }
 
+/* Michi Premium · isla al ritmo de la música (music-pulse.js): el brillo de la
+   carátula sigue el volumen de lo que suena. Los valores llegan en variables de
+   una hoja propia, 24 veces por segundo, solo mientras suena algo. */
+.island[data-glow="music"][data-pulse="on"] {
+  --glow-near: var(--music-glow-near, 55%);
+  --glow-far: var(--music-glow-far, 40%);
+  --glow-size: var(--music-glow-size, 12px);
+}
+
 /* Atención: más fuerte y late despacio unas veces (luego se queda encendido:
    un brillo que late sin parar haría redibujar la ventana 60 veces por segundo) */
 .island[data-glow="attention"] {
@@ -1751,6 +1760,8 @@ img {
 :root[data-has-art="true"] .activity-art-fallback { display: none; }
 :root:not([data-has-art="true"]) .activity-cover .activity-art { display: none; }
 .activity[data-kind="music"] .activity-cover { display: flex; }
+/* Isla al ritmo: la carátula da un saltito con cada golpe de graves (scale, aparte del transform de su entrada). */
+.island[data-pulse="on"] .activity[data-kind="music"] .activity-cover { scale: var(--music-cover, 1); }
 .island[data-shape="activity"][data-activity="music"] .activity-cover { animation: music-cover-arrive calc(300ms * var(--motion-scale)) var(--ease-out) calc(80ms * var(--motion-scale)) backwards; }
 @keyframes music-cover-arrive { from { opacity: 0; transform: translateX(-3px) scale(.92); } to { opacity: 1; transform: translateX(0) scale(1); } }
 
@@ -11534,6 +11545,10 @@ code {
 
 .light-outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; }
 .island-light[data-effect="music"] .light-outline { opacity: 0.65; }
+/* Michi Premium · isla al ritmo (music-pulse.js): el anillo sube y baja con el volumen de lo que
+   suena (la carátula salta con cada golpe de graves, más arriba). Sin transiciones:
+   los valores ya llegan suavizados, 24 veces por segundo y solo mientras suena algo. */
+.island[data-pulse="on"] .island-light[data-effect="music"] .light-outline { opacity: calc(0.3 + var(--music-level, 0) * 0.7); }
 .outline-start { stop-color: var(--art-1, var(--light-color)); }
 .outline-middle { stop-color: var(--art-2, var(--light-color)); }
 .outline-end { stop-color: var(--art-3, var(--light-color)); }

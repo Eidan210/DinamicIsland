@@ -369,6 +369,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     listenState: () => ipcRenderer.invoke('plus:listen-get'),
     toggleListen: mode => ipcRenderer.invoke('plus:listen-toggle', mode === 'meeting' ? 'meeting' : 'subtitles'),
     onListen: callback => subscribe('plus:listen', callback),
+    wantPulse: value => ipcRenderer.send('plus:pulse-want', value === true),
+    onPulse: callback => subscribe('plus:pulse', callback),
   },
 
   localAi: {

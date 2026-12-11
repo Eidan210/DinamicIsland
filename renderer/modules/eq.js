@@ -11,6 +11,9 @@
 //      y en cuanto llegan al reposo se para el reloj.
 //    • Solo se mueven las que se ven ahora mismo, y con "animations": "off"
 //      quedan quietas.
+//    • Con Michi Premium y la isla al ritmo de la música (music-pulse.js), cada
+//      barra sigue su banda de verdad (graves, medios graves, medios, agudos)
+//      en vez del paseo aleatorio, con el mismo muelle.
 // =============================================================================
 
 import { $, isMotionReduced } from './utils.js';
@@ -20,10 +23,11 @@ import { onShapeChange } from './island.js';
 import { onPanelChange } from './panel.js';
 import { onTabChange } from './tabs.js';
 import { isPlaying, onMediaChange } from './music.js';
+import { bandTarget, liveBands } from './music-pulse-core.js';
 
 // Cuándo está a la vista cada grupo: en la píldora con música, en el aviso de
 // canción nueva, en la página Música (con canción cargada) o en el widget 1x1.
-const LIVE =
+export const EQ_LIVE =
   '.island[data-shape="activity"] .activity[data-kind="music"] .eq, ' +
   '.island[data-shape="banner"] .banner .eq, ' +
   '.island[data-shape="expanded"] .view.is-active .player[data-state="ok"] .eq, ' +
@@ -82,9 +86,10 @@ export function wakeBars(barList, now, random = Math.random) {
 /**
  * Avanza las barras `dtMs` ms con la solución exacta de un muelle subamortiguado
  * (estable para cualquier `dtMs`, incluso si el PC salta algún fotograma).
+ * Con `bands` (las cuatro bandas reales, 0–1) cada barra apunta a la suya.
  * Devuelve true mientras sigan moviéndose.
  */
-export function stepBars(barList, now, dtMs, playing, random = Math.random) {
+export function stepBars(barList, now, dtMs, playing, random = Math.random, bands = null) {
   const seconds = Math.max(0, dtMs) / 1000;
   if (playing) {
     const decay = seconds > 0 ? Math.exp(-ZETA * OMEGA * seconds) : 1;
@@ -93,7 +98,10 @@ export function stepBars(barList, now, dtMs, playing, random = Math.random) {
 
     barList.forEach((bar, index) => {
       const rhythm = BAR_RHYTHMS[index % BAR_RHYTHMS.length];
-      if (now >= bar.nextAt) {
+      if (bands) {
+        bar.target = bandTarget(bands[index % bands.length], rhythm.peak, MIN_BAR);
+        bar.nextAt = now;
+      } else if (now >= bar.nextAt) {
         bar.target = nextBarTarget(bar.target, rhythm.peak, random);
         bar.nextAt = now + rhythm.minMs + random() * (rhythm.maxMs - rhythm.minMs);
       }
@@ -167,7 +175,7 @@ function onFrame(now) {
     stopLoop();
     return;
   }
-  if (stepBars(bars, now, dt, isMusicActive())) {
+  if (stepBars(bars, now, dt, isMusicActive(), Math.random, liveBands(now))) {
     applyBars();
   } else {
     stopLoop();
@@ -200,7 +208,7 @@ function stopLoop() {
 function updateEq() {
   const active = isMusicActive();
   const still = isMotionReduced();
-  const next = still ? [] : groups.filter((group) => group.matches(LIVE));
+  const next = still ? [] : groups.filter((group) => group.matches(EQ_LIVE));
   rest(live.filter((group) => !next.includes(group)));
   live = next;
 

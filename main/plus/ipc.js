@@ -34,6 +34,9 @@ function registerPlusIpc() {
   onRendererRequest('plus:listen-get', () => require('./listen').describe(), { casa: true });
   onRendererRequest('plus:listen-toggle', mode => require('./listen').toggle(String(mode)), { casa: true });
 
+  // Isla al ritmo de la música: solo la isla dice cuándo se ve la música.
+  onRendererMessage('plus:pulse-want', value => require('./pulse').setWanted(value === true));
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

@@ -83,6 +83,9 @@ function registerIpcHandlers() {
       if (cleanKey.startsWith('heyMichi')) {
         try { require('./hey-michi').onSettingsChanged(previous); } catch {}
       }
+      if (cleanKey === 'musicPulse') {
+        try { require('./plus/pulse').sync(); } catch {}
+      }
       notchWindow.applyScreenPlacement(previous);
       sendToRenderer('settings:changed', state.settings);
     }

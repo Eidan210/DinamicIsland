@@ -6,6 +6,7 @@ import { openMemoryWorkspace } from './note.js';
 import { togglePomodoro } from './pomodoro.js';
 import { bindLocalSetup, localAiReady } from './local-ai.js';
 import { enableClipboardAi } from './clipboard.js';
+import { initMusicPulse } from './music-pulse.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Subtítulos en vivo y notas de reunión (lo cuenta el proceso principal).
@@ -345,6 +346,7 @@ export function initPremiumTools() {
   const explain = $('quick-explain');
   if (explain) explain.hidden = false;
   enableClipboardAi();
+  initMusicPulse();
   window.notch.plus?.onListen?.(value => { if (value) listen = value; });
   window.notch.plus?.listenState?.().then(value => { if (value) listen = value; }).catch(() => {});
 }

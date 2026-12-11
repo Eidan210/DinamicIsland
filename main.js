@@ -95,6 +95,7 @@ function onConfigChanged(changedFiles) {
     idle.onSettingsChanged(); // "clawd" / "clawdSleepMinutes"
     clipboardHistory.onSettingsChanged(previous); // "clipboard": encender o apagar el historial
     windowsNotifications.onSettingsChanged(previous); // "windowsNotifications" / "doNotDisturb"
+    try { require('./main/plus/pulse').sync(); } catch {} // "musicPulse": dejar de escuchar al momento
     calendar.onSettingsChanged(previous); // "calendarIcsUrl" / "calendarSyncMinutes" / "calendarReminderMinutes"
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
@@ -132,6 +133,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   pomodoro.stopPomodoro?.();
   try { require('./main/hey-michi').stopHeyMichi(); } catch {}
   try { require('./main/plus/listen').stopListening(); } catch {}
+  try { require('./main/plus/pulse').stopPulse(); } catch {}
   voice.stopVoiceModule?.();
   systemTray.destroySystemTray?.();
   airpods.stopAirPods?.();
