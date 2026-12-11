@@ -1120,3 +1120,358 @@
     outline: 1px solid Highlight;
   }
 }
+
+/* =============================================================================
+   9. Superficies rápidas: IA rápida, Traductor, Smart OCR, Dictado, luces,
+      avisos y AirPods
+   -----------------------------------------------------------------------------
+   Mismo lenguaje que las páginas: cápsulas sin borde, barra de escritura de
+   Cou Cou, envío en círculo blanco, cajas planas con borde de un pelo y la luz
+   como un anillo fino con un velo que sube desde abajo, sin resplandor fuera.
+   Los selectores con dos ids (#island + la vista) ganan a las capas anteriores
+   sin !important. El anillo de foco de los campos sigue existiendo: solo pasa
+   de azul a la tinta del tema, igual que en Cou Cou.
+   ============================================================================= */
+
+/* ---------- 9.1 IA rápida ---------- */
+
+:root #island #ai-input-view :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn, .ai-input-models) {
+  border-color: transparent;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root #island #ai-input-view :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn):hover:not(:disabled) {
+  background: var(--cc-btn-2-hover);
+  color: var(--cc-ink);
+}
+
+:root #island #ai-input-view .ai-mode-toggle[aria-pressed="true"],
+:root #island #ai-input-view .ai-mode-toggle[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--cc-seg-on);
+  color: var(--cc-ink);
+  box-shadow: inset 0 0 0 1px var(--cc-pill-edge);
+}
+
+:root #island #ai-input-view .quick-provider {
+  color: var(--cc-ink);
+}
+
+:root #island #ai-input-view .ai-quick-glyph {
+  background: var(--cc-tab-on);
+}
+
+/* La barra de escritura de Cou Cou; con foco, el borde pasa a la tinta del tema. */
+:root #island #ai-input-view :is(.ai-quick-compose, .ai-ocr-bar) {
+  --focus-ring: color-mix(in srgb, var(--cc-ink) 38%, transparent);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 14px;
+  background: var(--cc-bar);
+  box-shadow: none;
+}
+
+:root #island #ai-input-view .quick-submit {
+  width: 30px;
+  height: 30px;
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+}
+
+:root #island #ai-input-view .quick-submit:disabled {
+  opacity: 1;
+  background: var(--cc-btn-2);
+  color: var(--cc-dim-3);
+}
+
+:root #island #ai-input-view .quick-prompts button,
+:root #island #ai-input-view .computer-choice {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-dim);
+  box-shadow: none;
+}
+
+:root #island #ai-input-view .quick-prompts button:hover:not(:disabled) {
+  background: var(--cc-btn-2-hover);
+  color: var(--cc-ink);
+}
+
+:root #island #ai-input-view .computer-choice {
+  color: var(--cc-ink);
+}
+
+:root #island #ai-input-view :is(#ai-calc-card, .ai-input-status) {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+}
+
+:root #island #ai-input-view :is(.ai-btn:not(.is-primary), .quick-retry, .ai-cancel-btn, .ai-calc-copy) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+/* ---------- 9.2 Traductor ---------- */
+
+:root #island #ai-translate-pane .ai-lang-pill {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  box-shadow: none;
+}
+
+:root #island #ai-translate-pane .ai-lang-swap {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root #island #ai-translate-pane .ai-translate-box {
+  --focus-ring: color-mix(in srgb, var(--cc-ink) 38%, transparent);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+  box-shadow: none;
+}
+
+:root #island #ai-translate-pane .ai-translate-copy {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+/* ---------- 9.3 Smart OCR ---------- */
+
+:root #island #ai-ocr-pane .ai-ocr-body {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+}
+
+:root #island #ai-ocr-pane :is(.ai-ocr-btn, .ai-ocr-action-btn, .ai-ocr-lang-btn) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root #island #ai-ocr-pane :is(.ai-ocr-btn, .ai-ocr-action-btn, .ai-ocr-lang-btn):hover:not(:disabled) {
+  background: var(--cc-btn-2-hover);
+}
+
+/* ---------- 9.4 Dictado ---------- */
+
+:root #island #voice-banner :is(.voice-cancel, .voice-stop, .voice-retry, .voice-duration, .voice-btn:not(.is-primary):not([data-copied="true"])) {
+  border-color: transparent;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root #island #voice-banner .voice-btn {
+  border-radius: 999px;
+}
+
+:root #island #voice-banner #voice-btn-paste.is-primary {
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+}
+
+:root #island #voice-banner .voice-mic-icon {
+  border-color: transparent;
+  background: var(--cc-tab-on);
+  box-shadow: none;
+}
+
+:root #island #voice-banner textarea.voice-transcript {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+}
+
+/* La luz que asoma bajo IA rápida y Dictado se queda en un velo suave. */
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"] {
+  opacity: calc(min(1, (0.72 + var(--spill-level, 0.5) * 0.3) * var(--spill-intensity, 1)) * 0.5);
+}
+
+:root[data-theme="light"] #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"] {
+  opacity: calc(min(0.75, (0.52 + var(--spill-level, 0.5) * 0.24) * var(--spill-intensity, 1)) * 0.5);
+}
+
+/* ---------- 9.5 Luces: anillo de un pelo y velo desde abajo ---------- */
+
+:root #island .island-light .light-edge {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--light-color, #3dff8f) 80%, transparent);
+}
+
+:root #island .island-light:is([data-effect="border"], [data-effect="breathe"]) .light-wash {
+  opacity: 0.18;
+}
+
+:root #island .island-light .light-sweep {
+  height: 2px;
+  filter: none;
+}
+
+/* ---------- 9.6 Avisos: volumen, teclas, llamadas y accesorios ---------- */
+
+:root #island .volume .volume-device-art,
+:root #island .key-alert .key-chip {
+  border-color: transparent;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+:root #island .volume .volume-device-art {
+  background: var(--cc-tab-on);
+}
+
+:root #island .call-card .call-open {
+  border-color: transparent;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+:root #island .call-card .call-dismiss {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+/* ---------- 9.7 AirPods ---------- */
+
+:root .panel.panel .popover.airpods-pane {
+  --focus-ring: var(--cc-ink);
+  border: 1px solid var(--cc-hairline);
+  background: var(--cc-card);
+  box-shadow: none;
+}
+
+:root .panel.panel .airpods-pane .airpods-device {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 20px;
+  background: var(--cc-card-flat);
+}
+
+:root .panel.panel .airpods-pane .airpods-close {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .airpods-pane .airpods-batteries > div {
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--cc-hover);
+}
+
+:root .panel.panel .airpods-pane .airpods-batteries i {
+  --airpods-charge: var(--cc-ink);
+  background: var(--cc-btn-2);
+}
+
+:root .panel.panel .airpods-pane .airpods-batteries [data-low="true"] i {
+  --airpods-charge: var(--warning, #f59e0b);
+}
+
+:root .panel.panel .airpods-pane .airpods-live {
+  background: var(--cc-btn-2);
+  color: var(--cc-dim);
+}
+
+:root .panel.panel .airpods-pane[data-connected="true"] .airpods-live {
+  background: var(--cc-btn-2);
+  color: var(--accent);
+}
+
+:root .panel.panel .airpods-pane .airpods-modes button {
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+  color: var(--cc-dim);
+  box-shadow: none;
+}
+
+:root .panel.panel .airpods-pane .airpods-modes button svg {
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .airpods-pane .airpods-modes button:not(:disabled):hover {
+  border-color: transparent;
+  background: var(--cc-hover);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .airpods-pane .airpods-modes button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--cc-seg-on);
+  color: var(--cc-ink);
+  box-shadow: inset 0 0 0 1px var(--cc-pill-edge);
+}
+
+:root .panel.panel .airpods-pane .airpods-modes button[aria-pressed="true"] svg {
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+}
+
+:root .panel.panel .airpods-pane .airpods-actions button {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .airpods-pane .airpods-actions button:hover:not(:disabled) {
+  background: var(--cc-btn-2-hover);
+}
+
+/* ---------- 9.8 Movimiento y accesibilidad de las superficies ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) .panel.panel .airpods-pane .airpods-modes button:not(:disabled):hover {
+    transform: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .panel.panel .airpods-pane .airpods-modes button:not(:disabled):hover {
+  transform: none;
+}
+
+:root #island #ai-input-view :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn, .quick-provider, .quick-submit, .quick-prompts button, .ai-lang-swap, .ai-translate-copy, .ai-ocr-btn, .ai-ocr-action-btn):focus-visible,
+:root #island #voice-banner :is(.voice-cancel, .voice-stop, .voice-retry, .voice-btn):focus-visible,
+:root #island .call-card :is(.call-open, .call-dismiss):focus-visible,
+:root .panel.panel .airpods-pane :is(.airpods-close, .airpods-modes button, .airpods-actions button):focus-visible {
+  outline: 2px solid var(--cc-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  :root #island #ai-input-view :is(.ai-quick-compose, .ai-ocr-bar, #ai-calc-card),
+  :root #island #ai-translate-pane .ai-translate-box,
+  :root #island #ai-ocr-pane .ai-ocr-body,
+  :root .panel.panel .airpods-pane :is(.airpods-device, .airpods-batteries > div, .airpods-modes button) {
+    border: 1px solid CanvasText;
+  }
+
+  :root #island .island-light .light-edge {
+    box-shadow: inset 0 0 0 1px Highlight;
+  }
+
+  :root .panel.panel .airpods-pane .airpods-modes button[aria-pressed="true"],
+  :root #island #ai-input-view .ai-mode-toggle[aria-pressed="true"] {
+    outline: 1px solid Highlight;
+  }
+}

@@ -177,8 +177,49 @@
 :root[data-reduce-motion="true"] .kitten-art * { transition: none !important; }
 
 /* Coucou-inspired playful reactions, blush & hearts alignment for Kitten */
-.clawd[data-mascot="kitten"] .clawd-blush { transform-origin: 9px 4px; scale: .84 1; translate: .8px -4px; }
+/* El rubor genérico de Clawd no cae sobre su cara: el gatito usa el suyo (.kitten-blush). */
+.clawd[data-mascot="kitten"] .clawd-blush { display: none; }
 .clawd[data-mascot="kitten"] .clawd-hearts { translate: 0 -3px; }
 .clawd[data-mascot="kitten"][data-mode="waiting"] .kitten-head { rotate: 7deg; }
 .clawd[data-mascot="kitten"][data-mode="dancing"][data-f2="0"] .kitten-head { translate: 0 .35px; rotate: -3deg; }
 .clawd[data-mascot="kitten"][data-mode="dancing"][data-f2="1"] .kitten-head { translate: 0 -.25px; rotate: 3deg; }
+
+/* Reacciones propias del gatito: orejas, cola, patitas y rubor dicen cómo se siente.
+   Son posturas fijas; el único ritmo sigue viniendo de clawd.js/beat.js (data-f4).
+   El rubor queda oculto en reposo para respetar el dibujo original píxel a píxel. */
+.kitten-art .kitten-blush { opacity: 0; }
+.clawd[data-mascot="kitten"][data-motion-active="true"] .kitten-art .kitten-blush { transition: opacity calc(180ms * var(--motion-scale)) ease-out; }
+.clawd[data-mascot="kitten"]:is([data-eyes="happy"], .is-sparkling) .kitten-art .kitten-blush { opacity: .4; }
+.clawd[data-mascot="kitten"]:is(.is-blushing, .is-loving) .kitten-art .kitten-blush { opacity: .8; }
+
+/* Mimos: cola en alto y la cabeza ladeada hacia ti. */
+.clawd[data-mascot="kitten"]:is(.is-loving, .is-blushing) .kitten-art {
+  & .kitten-tail { rotate: -10deg; }
+  & .kitten-head { rotate: -4deg; }
+}
+
+/* Orgullo: barbilla arriba y cola erguida. */
+.clawd[data-mascot="kitten"].is-sparkling .kitten-art {
+  & .kitten-head { translate: 0 -.3px; rotate: -5deg; }
+  & .kitten-tail { rotate: -12deg; }
+}
+
+/* Fiesta: patitas abiertas que se turnan con el compás y cola en alto. */
+.clawd[data-mascot="kitten"].is-celebrating .kitten-art {
+  & .kitten-paw-l { translate: 0 -.9px; rotate: 22deg; }
+  & .kitten-paw-r { translate: 0 -.9px; rotate: -22deg; }
+  & .kitten-tail { rotate: -10deg; }
+}
+.clawd[data-mascot="kitten"][data-motion-active="true"].is-celebrating[data-f4="1"] .kitten-art .kitten-paw-l { translate: 0 -1.4px; rotate: 32deg; }
+.clawd[data-mascot="kitten"][data-motion-active="true"].is-celebrating[data-f4="0"] .kitten-art .kitten-paw-r { translate: 0 -1.4px; rotate: -32deg; }
+
+/* Enfado o error: orejas aplastadas hacia atrás y cola baja y esponjada. */
+.clawd[data-mascot="kitten"]:is([data-eyes="angry"], .is-error) .kitten-art {
+  & .kitten-ear-l { translate: .3px .7px; rotate: -24deg; }
+  & .kitten-ear-r { translate: -.3px .7px; rotate: 24deg; }
+  & .kitten-tail { rotate: 6deg; scale: 1.06; }
+}
+
+/* Cargando: ojos de rayo y una oreja que se mueve con el parpadeo del rayo. */
+.clawd.is-charging .kitten-art { --kitten-eye: #ffd60a; }
+.clawd[data-mascot="kitten"][data-motion-active="true"].is-charging[data-f4="1"] .kitten-art .kitten-ear-r { rotate: 7deg; }

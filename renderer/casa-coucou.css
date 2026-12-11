@@ -1,0 +1,257 @@
+/* =============================================================================
+   renderer/casa-coucou.css — Casa de Clawd con la ventana de Cou Cou
+   -----------------------------------------------------------------------------
+   Se carga la última en casa-clawd.html. Lleva los ajustes al mismo lenguaje
+   que la ventana de Cou Cou para Windows: barra lateral negra, las páginas
+   dentro de un panel grafito redondeado, tarjetas de borde de un pelo, campos
+   oscuros, elementos de la barra sin acento de color y el elegido en gris.
+
+   Los valores de color, radios y tamaños vienen de la hoja de la ventana de
+   Cou Cou para Windows (windows/src/hub/hub.css), publicada con licencia MIT.
+   El aviso de copyright y la licencia están en THIRD_PARTY_NOTICES.md.
+   Solo se toma el estilo: el nombre, la mascota, los iconos, los sonidos y las
+   imágenes de Cou Cou no se usan. La ventana sigue siendo la Casa de Clawd.
+
+   El tema claro es propio de Michi (Cou Cou solo tiene oscuro). Sin blur, sin
+   animaciones infinitas, textos >= 10px, foco visible y contraste forzado.
+   ============================================================================= */
+
+:root {
+  /* Ventana de Cou Cou (MIT). */
+  --casa-window: #000000;
+  --casa-panel: #0e0f11;
+  --casa-field: #1f2024;
+  --casa-field-edge: rgba(255, 255, 255, 0.08);
+  --casa-line: rgba(255, 255, 255, 0.07);
+  --casa-hover: rgba(255, 255, 255, 0.05);
+  --casa-on: rgba(255, 255, 255, 0.09);
+  --casa-seg-on: rgba(255, 255, 255, 0.14);
+  --casa-hero: #020203;
+  --casa-hero-line: rgba(255, 255, 255, 0.1);
+
+  --bg-main: var(--casa-panel);
+  --bg-sidebar: var(--casa-window);
+  --bg-card: #18191c;
+  --bg-card-hover: #1d1e22;
+  --nav-active: var(--casa-on);
+  --btn-fill: rgba(255, 255, 255, 0.09);
+  --btn-fill-hover: rgba(255, 255, 255, 0.15);
+  --border: var(--casa-line);
+  --card-specular: transparent;
+  --card-shadow: none;
+  --focus-ring: #f5f6f8;
+  --border-focus: var(--focus-ring);
+
+  --r-card: 18px;
+  --r-nested: 14px;
+  --r-control: 9px;
+}
+
+:root[data-theme="light"] {
+  --casa-window: #ececef;
+  --casa-panel: #f7f7f9;
+  --casa-field: #ffffff;
+  --casa-field-edge: rgba(17, 19, 24, 0.1);
+  --casa-line: rgba(17, 19, 24, 0.08);
+  --casa-hover: rgba(17, 19, 24, 0.05);
+  --casa-on: rgba(17, 19, 24, 0.08);
+  --casa-seg-on: rgba(17, 19, 24, 0.12);
+  --casa-hero: #ffffff;
+  --casa-hero-line: rgba(17, 19, 24, 0.1);
+
+  --bg-main: var(--casa-panel);
+  --bg-card: #ffffff;
+  --bg-card-hover: #f4f4f6;
+  --btn-fill: rgba(17, 19, 24, 0.07);
+  --btn-fill-hover: rgba(17, 19, 24, 0.12);
+  --focus-ring: #16171b;
+}
+
+/* ---------- 1. Ventana: barra negra y panel redondeado ---------- */
+
+body {
+  background-color: var(--casa-window);
+}
+
+.casa-app .casa-sidebar {
+  background: transparent;
+  border-right: 0;
+}
+
+.casa-app .casa-content {
+  margin: 12px 12px 12px 0;
+  border: 1px solid var(--casa-line);
+  border-radius: 22px;
+  background: var(--casa-panel);
+}
+
+.casa-app .casa-footer {
+  border-top: 0;
+}
+
+.festive-lights.festive-house {
+  top: 14px;
+}
+
+/* ---------- 2. Barra lateral ---------- */
+
+.casa-app .casa-search {
+  border: 1px solid var(--casa-line);
+  border-radius: 9px;
+  background: var(--bg-card);
+}
+
+.casa-app .nav-group {
+  padding: 12px 13px 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.casa-app .nav-item {
+  min-height: 32px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.casa-app .nav-item::before {
+  display: none;
+}
+
+.casa-app .nav-item:hover {
+  background: var(--casa-hover);
+}
+
+.casa-app .nav-item.is-active {
+  background: var(--casa-on);
+}
+
+.casa-app .nav-item.is-active svg {
+  color: currentColor;
+}
+
+/* ---------- 3. Tarjetas, filas y campos ---------- */
+
+.casa-app :is(.form-group, .form-group-toggle, .settings-card, .info-card) {
+  border-color: var(--casa-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.casa-app .settings-card > :is(.form-group, .form-group-toggle) {
+  border-radius: 0;
+}
+
+.casa-app :is(.input-text, .input-number, .select-field) {
+  border-color: var(--casa-field-edge);
+  border-radius: 9px;
+  background: var(--casa-field);
+}
+
+.casa-app :is(.input-text, .input-number, .select-field):focus {
+  border-color: color-mix(in srgb, var(--focus-ring) 55%, transparent);
+}
+
+/* Interruptor de Cou Cou: más pequeño, mismo verde al encenderse. */
+.casa-app .toggle-cb {
+  width: 34px;
+  height: 20px;
+}
+
+.casa-app .toggle-cb::after {
+  width: 16px;
+  height: 16px;
+  box-shadow: none;
+}
+
+.casa-app .toggle-cb:checked::after {
+  transform: translateX(14px);
+}
+
+/* ---------- 4. Botones ---------- */
+
+.casa-app :is(.btn-primary, .btn-secondary) {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.casa-app .btn-secondary {
+  border-color: transparent;
+  background: var(--btn-fill);
+}
+
+.casa-app .btn-secondary:hover:not(:disabled) {
+  background: var(--btn-fill-hover);
+}
+
+/* ---------- 5. Portada, accesos y elecciones ---------- */
+
+.casa-app .casa-welcome {
+  border-color: var(--casa-hero-line);
+  border-radius: 18px;
+  background: linear-gradient(to bottom left, light-dark(#f6e8d6, #2a1d12), transparent 65%), var(--casa-hero);
+  box-shadow: none;
+}
+
+.casa-app .casa-shortcuts button {
+  border-color: var(--casa-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.casa-app .casa-shortcuts button:is(:hover, :focus-visible) {
+  border-color: var(--casa-line);
+  background: var(--bg-card-hover);
+}
+
+.casa-app :is(.shortcut-symbol, .casa-file-guide svg) {
+  border-radius: 9px;
+}
+
+.casa-app :is(.island-choice, .mascot-option) {
+  border-color: var(--casa-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.casa-app .island-choice {
+  background: var(--bg-card);
+}
+
+.casa-app :is(.island-choice, .mascot-option)[aria-pressed="true"] {
+  border-color: var(--casa-line);
+  background: var(--casa-seg-on);
+  box-shadow: inset 0 0 0 1px var(--casa-seg-on);
+}
+
+.casa-app .island-choice[aria-pressed="true"] .style-sketch i {
+  background: var(--text-primary);
+}
+
+.casa-app .setting-result:hover {
+  border-color: var(--casa-line);
+}
+
+/* ---------- 6. Accesibilidad ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .casa-app .nav-item:is(:hover, :focus-visible) svg {
+    translate: none;
+  }
+}
+
+.casa-app :is(.nav-item, .island-choice, .mascot-option, .casa-shortcuts button, .btn-primary, .btn-secondary):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .casa-app :is(.casa-content, .form-group, .form-group-toggle, .settings-card, .island-choice, .mascot-option, .casa-shortcuts button) {
+    border: 1px solid CanvasText;
+  }
+
+  .casa-app :is(.nav-item.is-active, .island-choice[aria-pressed="true"], .mascot-option[aria-pressed="true"]) {
+    outline: 1px solid Highlight;
+  }
+}

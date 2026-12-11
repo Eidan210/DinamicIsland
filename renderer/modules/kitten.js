@@ -173,6 +173,15 @@ function makePose(doc, pose, articulated = true) {
       });
       eyes.appendChild(face);
     }
+    // Rubor propio sobre los mofletes rosados del dibujo: oculto en reposo, así
+    // la ilustración original queda intacta píxel a píxel hasta que hay mimos.
+    if (front) {
+      const eyeY = Math.max(...eyePixels.map(p => p.y));
+      rows.forEach((row, y) => [...row].forEach((token, x) => {
+        if (token !== 'P' || y <= eyeY || y > eyeY + 2) return;
+        head.insertBefore(node(doc, 'rect', { class: 'kitten-blush', x: x - .45, y: y + .05, width: '1.9', height: '.9', rx: '.42', fill: KITTEN_PALETTE.N }), eyes);
+      }));
+    }
     // Ojos oscuros con iris de estado y brillo pequeño: se leen sobre el pelaje blanco.
     for (const cluster of clusters) {
       const points = eyePixels.filter(p => cluster.includes(p.x));

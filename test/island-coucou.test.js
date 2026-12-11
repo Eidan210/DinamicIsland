@@ -74,3 +74,18 @@ test('las páginas siguen el mismo lenguaje: sin fondos de degradado, sin !impor
   }
   assert.match(pages, /@media \(forced-colors: active\)[\s\S]*?\.agenda-item, \.link-btn, \.gaming-hero, \.ai-backdrop/);
 });
+
+test('las superficies rápidas (IA, dictado, luces, avisos y AirPods) siguen el mismo lenguaje', () => {
+  const quick = css.slice(css.indexOf('9. Superficies rápidas'));
+  assert.ok(quick.length > 1000, 'falta la sección de superficies rápidas');
+  // Ningún desenfoque ni !important: la especificidad se gana con selectores dobles.
+  assert.doesNotMatch(quick, /:[^;{}]*!important\s*;/);
+  assert.doesNotMatch(quick, /blur\(/);
+  for (const surface of ['#ai-input-view', '#ai-translate-pane', '.ai-ocr-body', '#voice-banner', '.light-edge', '.call-open', '.airpods-']) {
+    assert.ok(quick.includes(surface), `estilo de ${surface}`);
+  }
+  // Foco visible con la tinta del tema, sin halo azul, y contraste forzado.
+  assert.match(quick, /:focus-visible[\s\S]*?outline: 2px solid var\(--cc-ink\);[\s\S]*?box-shadow: none;/);
+  assert.match(quick, /@media \(forced-colors: active\)/);
+  assert.match(quick, /@media \(prefers-reduced-motion: reduce\)/);
+});
