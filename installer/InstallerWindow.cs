@@ -25,13 +25,13 @@ namespace MichiSetup
         private const double RingRadius = 70;
         private const double RingThickness = 2.5;
         private const double RingLength = 2 * Math.PI * RingRadius / RingThickness;
-        private static readonly Brush Paper = ColorBrush("#11191E");
-        private static readonly Brush Panel = ColorBrush("#142329");
-        private static readonly Brush Edge = ColorBrush("#30434A");
-        private static readonly Brush Ink = ColorBrush("#EFF7F3");
-        private static readonly Brush Dim = ColorBrush("#A9BDC0");
-        private static readonly Brush Mint = ColorBrush("#8FF3BD");
-        private static readonly Brush Dark = ColorBrush("#0A281C");
+        private static readonly Brush Paper = ColorBrush("#0A0A0B");
+        private static readonly Brush Panel = ColorBrush("#141518");
+        private static readonly Brush Edge = ColorBrush("#2A2B30");
+        private static readonly Brush Ink = ColorBrush("#F5F6F8");
+        private static readonly Brush Dim = ColorBrush("#A3A6AF");
+        private static readonly Brush Mint = ColorBrush("#F5F6F8");
+        private static readonly Brush Dark = ColorBrush("#0B0C0E");
 
         private readonly ImageSource logo;
         private readonly Grid viewport = new Grid { ClipToBounds = true };
@@ -134,11 +134,11 @@ namespace MichiSetup
             {
                 Center = new Point(.48, .30), GradientOrigin = new Point(.48, .30), RadiusX = .82, RadiusY = .60
             };
-            light.GradientStops.Add(new GradientStop(ColorFrom("#244A43"), 0));
-            light.GradientStops.Add(new GradientStop(ColorFrom("#142329"), .75));
-            light.GradientStops.Add(new GradientStop(ColorFrom("#101E24"), 1));
+            light.GradientStops.Add(new GradientStop(ColorFrom("#1D1E22"), 0));
+            light.GradientStops.Add(new GradientStop(ColorFrom("#141518"), .75));
+            light.GradientStops.Add(new GradientStop(ColorFrom("#0E0F11"), 1));
             var stack = new StackPanel { Margin = new Thickness(25, 23, 25, 22) };
-            stack.Children.Add(Label("MICHI PARA WINDOWS", 11, Mint, FontWeights.SemiBold));
+            stack.Children.Add(Label("MICHI PARA WINDOWS", 11, Dim, FontWeights.SemiBold));
             stack.Children.Add(CreateArtwork());
 
             var labels = new[] { "Bienvenida", "Instalación", "Finalización" };
@@ -146,7 +146,7 @@ namespace MichiSetup
             steps.Children.Add(new Border
             {
                 Height = 34, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(10),
-                Background = ColorBrush("#244139"), BorderBrush = ColorBrush("#41665A"), BorderThickness = new Thickness(1),
+                Background = ColorBrush("#1E1F23"), BorderBrush = ColorBrush("#33353A"), BorderThickness = new Thickness(1),
                 RenderTransform = stepPosition, IsHitTestVisible = false
             });
             var rows = new StackPanel();
@@ -187,14 +187,14 @@ namespace MichiSetup
                 Width = ArtCenter * 2, Height = ArtCenter * 2,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
-            var halo = new RadialGradientBrush(ColorFrom("#53386F5C"), Colors.Transparent);
+            var halo = new RadialGradientBrush(ColorFrom("#1FFFFFFF"), Colors.Transparent);
             var glow = new Ellipse { Width = 168, Height = 168, Fill = halo };
             Canvas.SetLeft(glow, 4);
             Canvas.SetTop(glow, 4);
             track.Children.Add(glow);
             var outline = new Ellipse
             {
-                Width = 160, Height = 160, Stroke = ColorBrush("#3B6860"), StrokeThickness = 1,
+                Width = 160, Height = 160, Stroke = ColorBrush("#303237"), StrokeThickness = 1,
                 StrokeDashArray = new DoubleCollection { 1.2, 4.8 }
             };
             Canvas.SetLeft(outline, ArtCenter - 80);
@@ -209,21 +209,21 @@ namespace MichiSetup
             figure.Segments.Add(new ArcSegment(top, radius, 0, false, SweepDirection.Clockwise, true));
             var circle = new PathGeometry(new[] { figure });
             circle.Freeze();
-            track.Children.Add(new System.Windows.Shapes.Path { Data = circle, Stroke = ColorBrush("#41695E"), StrokeThickness = 1 });
+            track.Children.Add(new System.Windows.Shapes.Path { Data = circle, Stroke = ColorBrush("#2C2E33"), StrokeThickness = 1 });
             progressRing = new System.Windows.Shapes.Path
             {
-                Data = circle, Stroke = new LinearGradientBrush(ColorFrom("#C1FCD5"), ColorFrom("#65CDCF"), 45),
+                Data = circle, Stroke = new LinearGradientBrush(ColorFrom("#FFFFFF"), ColorFrom("#9A9DA6"), 45),
                 StrokeThickness = RingThickness, StrokeDashArray = new DoubleCollection { RingLength, RingLength },
                 StrokeDashCap = PenLineCap.Flat, StrokeDashOffset = RingLength
             };
             track.Children.Add(progressRing);
 
             var orbit = new Canvas { Width = ArtCenter * 2, Height = ArtCenter * 2, RenderTransform = orbitRotation };
-            var signal = new Ellipse { Width = 8, Height = 8, Fill = ColorBrush("#B5F7CC"), Stroke = ColorBrush("#478D73"), StrokeThickness = 1 };
+            var signal = new Ellipse { Width = 8, Height = 8, Fill = ColorBrush("#FFFFFF"), Stroke = ColorBrush("#6E717A"), StrokeThickness = 1 };
             Canvas.SetLeft(signal, ArtCenter - 4);
             Canvas.SetTop(signal, ArtCenter - RingRadius - 4);
             orbit.Children.Add(signal);
-            var echo = new Ellipse { Width = 4, Height = 4, Fill = ColorBrush("#72ABA3") };
+            var echo = new Ellipse { Width = 4, Height = 4, Fill = ColorBrush("#8E919A") };
             Canvas.SetLeft(echo, ArtCenter - 2);
             Canvas.SetTop(echo, ArtCenter + RingRadius - 2);
             orbit.Children.Add(echo);
@@ -260,7 +260,7 @@ namespace MichiSetup
         private void ShowWelcome()
         {
             var stack = ContentStack();
-            stack.Children.Add(Label("Tu isla en Windows 11", 14, Mint, FontWeights.SemiBold));
+            stack.Children.Add(Label("Tu isla en Windows 11", 14, Dim, FontWeights.SemiBold));
             stack.Children.Add(Heading("Bienvenido a " + Program.ProductName));
 #if PREMIUM
             stack.Children.Add(Paragraph("Abre acciones y notas con la paleta. Convierte conversaciones en borradores con Qwen3 local."));
@@ -337,7 +337,7 @@ namespace MichiSetup
             frame.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
             var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = frame };
             var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-            hover.Setters.Add(new Setter(Control.BorderBrushProperty, ColorBrush("#648B80")));
+            hover.Setters.Add(new Setter(Control.BorderBrushProperty, ColorBrush("#55575E")));
             template.Triggers.Add(hover);
             var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
             focus.Setters.Add(new Setter(Control.BorderBrushProperty, Mint));
@@ -355,11 +355,11 @@ namespace MichiSetup
 
             Action<bool, bool> paint = (enabled, animate) =>
             {
-                Tone(surface, enabled ? "#192F2B" : "#17252B", animate);
-                Tone(outline, enabled ? "#548570" : "#30434A", animate);
-                Tone(iconSurface, enabled ? "#265344" : "#233A3D", animate);
-                Tone(trackSurface, enabled ? "#8FF3BD" : "#33464D", animate);
-                Tone(knobSurface, enabled ? "#143A2A" : "#D2E3E1", animate);
+                Tone(surface, enabled ? "#1A1B1F" : "#141518", animate);
+                Tone(outline, enabled ? "#45474D" : "#2A2B30", animate);
+                Tone(iconSurface, enabled ? "#2A2B30" : "#1E1F23", animate);
+                Tone(trackSurface, enabled ? "#30D158" : "#3A3B40", animate);
+                Tone(knobSurface, enabled ? "#FFFFFF" : "#E8E9EC", animate);
                 var initial = knobPosition.X;
                 var target = enabled ? 22 : 0;
                 knobPosition.BeginAnimation(TranslateTransform.XProperty, null);
@@ -423,7 +423,7 @@ namespace MichiSetup
         private void ShowInstallation()
         {
             var stack = ContentStack();
-            stack.Children.Add(Label("Instalación en curso", 14, Mint, FontWeights.SemiBold));
+            stack.Children.Add(Label("Instalación en curso", 14, Dim, FontWeights.SemiBold));
             var title = Heading("Instalando " + Program.ProductName);
             title.Focusable = true;
             stack.Children.Add(title);
@@ -445,7 +445,7 @@ namespace MichiSetup
             var fill = new Grid
             {
                 Clip = progressClip,
-                Background = new LinearGradientBrush(ColorFrom("#73D9AB"), ColorFrom("#A6F8CA"), 0)
+                Background = new LinearGradientBrush(ColorFrom("#C9CBD1"), ColorFrom("#FFFFFF"), 0)
             };
             sweep = new TranslateTransform(-104, 0);
             fill.Children.Add(new Border
@@ -453,7 +453,7 @@ namespace MichiSetup
                 Width = 102, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = sweep,
                 Background = new LinearGradientBrush(new GradientStopCollection
                 {
-                    new GradientStop(Colors.Transparent, 0), new GradientStop(ColorFrom("#CCF0FFF5"), .50), new GradientStop(Colors.Transparent, 1)
+                    new GradientStop(Colors.Transparent, 0), new GradientStop(ColorFrom("#99FFFFFF"), .50), new GradientStop(Colors.Transparent, 1)
                 }, new Point(0, 0), new Point(1, 0))
             });
             bar.Children.Add(fill);
@@ -564,7 +564,7 @@ namespace MichiSetup
             var check = new Border
             {
                 CornerRadius = new CornerRadius(17),
-                Background = ColorBrush("#203E34"), BorderBrush = ColorBrush("#4C8C6B"), BorderThickness = new Thickness(1),
+                Background = ColorBrush("#1A1B1F"), BorderBrush = ColorBrush("#3A3C42"), BorderThickness = new Thickness(1),
                 Child = trace
             };
             mark.Children.Add(check);
@@ -693,13 +693,13 @@ namespace MichiSetup
             border.AppendChild(presenter);
             var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
             var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-            hover.Setters.Add(new Setter(Control.BackgroundProperty, primary ? ColorBrush("#C0FFDD") : ColorBrush("#293D44")));
+            hover.Setters.Add(new Setter(Control.BackgroundProperty, primary ? ColorBrush("#FFFFFF") : ColorBrush("#232428")));
             template.Triggers.Add(hover);
             var pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
-            pressed.Setters.Add(new Setter(Control.BackgroundProperty, primary ? ColorBrush("#78DCAB") : ColorBrush("#203239")));
+            pressed.Setters.Add(new Setter(Control.BackgroundProperty, primary ? ColorBrush("#D6D7DC") : ColorBrush("#1B1C20")));
             template.Triggers.Add(pressed);
             var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
-            focus.Setters.Add(new Setter(Control.BorderBrushProperty, ColorBrush("#C9F8DF")));
+            focus.Setters.Add(new Setter(Control.BorderBrushProperty, ColorBrush("#60A5FA")));
             template.Triggers.Add(focus);
             var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
             disabled.Setters.Add(new Setter(OpacityProperty, .48));
