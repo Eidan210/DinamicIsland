@@ -1,0 +1,311 @@
+/* =============================================================================
+   renderer/island-minimal.css — Capa «minimalista premium»
+   -----------------------------------------------------------------------------
+   Se carga la última, sobre island-fusion.css. Quita ruido sin quitar funciones:
+   - Pestañas solo con texto y una pastilla neutra para la activa, sin subrayado.
+   - Herramientas de la barra en gris tenue; se encienden al pasar el puntero.
+   - Inicio: tarjeta de la hora lisa, reloj más grande y más fino, mascota sin
+     marco ni aros, y accesos con iconos monocromos en círculo. El color solo
+     aparece cuando algo está activo (como el Centro de control).
+   - Menos sombras internas y degradados; esquinas concéntricas.
+   El tema claro hereda los mismos tokens. Contraste AA, :focus-visible y
+   contraste forzado se mantienen (ver el final del archivo).
+   ============================================================================= */
+
+:root {
+  --minimal-card-radius: 20px;
+  --minimal-tile-radius: 18px;
+  --minimal-chip: color-mix(in oklab, var(--text-strong) 8%, transparent);
+  --minimal-chip-hover: color-mix(in oklab, var(--text-strong) 13%, transparent);
+  --minimal-tile-hover: color-mix(in oklab, var(--text-strong) 4%, var(--fusion-card));
+}
+
+:root[data-theme="light"] {
+  --minimal-chip: color-mix(in oklab, var(--text-strong) 6%, transparent);
+  --minimal-chip-hover: color-mix(in oklab, var(--text-strong) 10%, transparent);
+  --minimal-tile-hover: color-mix(in oklab, var(--text-strong) 3%, var(--fusion-card));
+}
+
+/* ---------- 1. Barra superior ---------- */
+
+/* Pestañas: solo la palabra. El icono sigue en el DOM para lectores y para
+   la vista estrecha, pero aquí no hace falta: la etiqueta ya dice la página. */
+.panel .topbar .tabbar .tab svg {
+  display: none;
+}
+
+.panel .topbar .tabbar .tab {
+  padding: 0 11px;
+  border-radius: 999px;
+  color: var(--text-dim);
+}
+
+.panel .topbar .tabbar .tab > span:not(.tab-badge) {
+  font-size: 12.5px;
+  font-weight: 560;
+  letter-spacing: -0.005em;
+}
+
+.panel .topbar .tabbar .tab.is-active {
+  color: var(--text-strong);
+}
+
+.panel .topbar .tabbar .tab.is-active > span:not(.tab-badge) {
+  font-weight: 620;
+}
+
+.panel .topbar .tabbar .tab-indicator,
+:root[data-tabbar-transparent="true"] .panel .topbar .tabbar .tab-indicator {
+  border-radius: 999px;
+}
+
+/* Sin subrayado bajo la pestaña activa: la pastilla ya la marca. */
+.panel .topbar .tabbar .tab-indicator::after {
+  display: none;
+}
+
+/* Trabajo en segundo plano: un punto de 4 px en vez de una raya. */
+.panel .topbar .tabbar .tab:is([data-activity="running"], [data-activity="paused"])::after {
+  bottom: 3px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+}
+
+.panel .coucou-more-btn {
+  border-radius: 999px;
+  color: var(--text-dim);
+}
+
+/* Herramientas: tenues hasta que las necesitas. */
+.panel .topbar .topbar-tools > :is(.bell, .panel-collapse) {
+  color: var(--text-dim);
+  border-radius: 999px;
+}
+
+.panel .topbar .topbar-tools > :is(.bell, .panel-collapse):hover:not(:disabled),
+.panel .topbar .topbar-tools > .bell[aria-expanded="true"] {
+  color: var(--text-strong);
+  background: var(--minimal-chip);
+}
+
+.panel .topbar-tools > #action-palette-open,
+:root[data-theme="light"] .panel .topbar-tools > #action-palette-open {
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.panel .topbar-tools > #action-palette-open:hover {
+  background: var(--minimal-chip);
+  color: var(--text-strong);
+}
+
+/* La mascota de la barra, sin marco. */
+:root[data-face="clawd"] .panel:not([data-tab="home"], [data-tab="gaming"]) .panel-clawd,
+:root[data-face="clawd"] .panel[data-tab="home"][data-editing="true"] .panel-clawd,
+.panel:not([data-tab="home"], [data-tab="gaming"]) .panel-clawd,
+.panel[data-tab="home"][data-editing="true"] .panel-clawd {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Botón de cerrar: un círculo, como el resto de herramientas. */
+.panel .topbar .topbar-tools > .panel-collapse {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+/* ---------- 2. Inicio ---------- */
+
+.coucou-hero-card {
+  padding: 16px;
+  border: 0;
+  border-radius: var(--minimal-card-radius);
+  background: var(--fusion-card);
+  box-shadow: inset 0 0 0 1px var(--fusion-hairline);
+}
+
+/* Reloj: más grande y con menos peso, como una pantalla de bloqueo. */
+.coucou-hero-time {
+  font-size: 40px;
+  font-weight: 560;
+  letter-spacing: -0.045em;
+}
+
+.coucou-hero-date {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* El estado deja de ser una cápsula: punto y texto, nada más. */
+.coucou-hero-status {
+  padding: 0;
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+}
+
+.coucou-hero-state {
+  color: var(--text-dim);
+  font-weight: 540;
+}
+
+/* Mascota sin marco, aro ni sombra: solo un resplandor muy suave. */
+.coucou-hero-mascot {
+  border: 0;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 56%, var(--minimal-chip), transparent 68%);
+  box-shadow: none;
+}
+
+.coucou-hero-mascot:hover {
+  border-color: transparent;
+  background: radial-gradient(circle at 50% 56%, var(--minimal-chip-hover), transparent 70%);
+}
+
+.coucou-mascot-spotlight,
+.coucou-hero-mascot::after {
+  display: none;
+}
+
+.coucou-hero-btn {
+  min-height: 36px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.coucou-hero-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.coucou-hero-btn.is-muted {
+  border-color: transparent;
+  background: var(--minimal-chip);
+}
+
+.coucou-hero-btn.is-muted:hover {
+  background: var(--minimal-chip-hover);
+}
+
+/* Accesos: tarjetas lisas, sin borde de color al pasar ni al estar activos. */
+.coucou-pill {
+  gap: 9px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--minimal-tile-radius);
+  background: var(--fusion-card);
+  box-shadow: inset 0 0 0 1px var(--fusion-hairline);
+}
+
+.coucou-pill:hover,
+.coucou-pill[data-active="true"] {
+  border-color: transparent;
+  background: var(--minimal-tile-hover);
+}
+
+/* Con el icono relleno ya se ve que está activo: sobra el punto. */
+.coucou-pill[data-active="true"]::after {
+  display: none;
+}
+
+/* Iconos monocromos en un círculo; se rellenan de color solo si están activos. */
+.coucou-pill-icon,
+:root[data-theme="light"] .panel .coucou-pill-icon {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--minimal-chip);
+  color: var(--text-strong);
+  transition-property: background-color, color;
+  transition-duration: var(--d-fast, 160ms);
+}
+
+.coucou-pill[data-active="true"] .coucou-pill-icon,
+:root[data-theme="light"] .panel .coucou-pill[data-active="true"] .coucou-pill-icon {
+  background: var(--pill-tone);
+  color: #fff;
+}
+
+.coucou-pill-title {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+/* ---------- 2a. Focus ----------
+   Tarjeta lisa; el color del estado (verde, azul en descanso, ámbar en pausa)
+   queda como velo suave detrás de la esfera, no como borde. */
+
+.panel .focus .pomodoro,
+.panel .focus .links,
+:root[data-theme="light"] .panel .focus .links {
+  border: 0;
+  border-radius: var(--minimal-card-radius);
+  box-shadow: inset 0 0 0 1px var(--fusion-hairline);
+}
+
+.panel .focus .pomodoro {
+  background:
+    radial-gradient(70% 80% at 22% 45%, color-mix(in srgb, var(--focus-tone) 9%, transparent), transparent 72%),
+    var(--fusion-card);
+}
+
+.panel .focus .links {
+  background: var(--fusion-card);
+}
+
+/* ---------- 2b. Modo Bestia ----------
+   La tarjeta pasa a grafito liso; el color del modo queda como un velo bajo
+   la mascota (violeta en reposo, rojo cuando está activo). */
+
+.panel .gaming-hero {
+  border: 0;
+  border-radius: var(--minimal-card-radius);
+  box-shadow: inset 0 0 0 1px var(--fusion-hairline);
+  background:
+    radial-gradient(120% 70% at 50% 120%, color-mix(in srgb, var(--game-accent) 22%, transparent), transparent 70%),
+    var(--fusion-card);
+}
+
+.panel .gaming[data-phase="active"] .gaming-hero {
+  border: 0;
+  background:
+    radial-gradient(120% 70% at 50% 120%, color-mix(in srgb, var(--danger) 24%, transparent), transparent 70%),
+    var(--fusion-card);
+}
+
+:root[data-theme="light"] .panel .gaming-hero {
+  background:
+    radial-gradient(120% 70% at 50% 120%, color-mix(in srgb, var(--game-accent) 14%, transparent), transparent 70%),
+    var(--fusion-card);
+}
+
+:root[data-theme="light"] .panel .gaming[data-phase="active"] .gaming-hero {
+  background:
+    radial-gradient(120% 70% at 50% 120%, color-mix(in srgb, var(--danger) 14%, transparent), transparent 70%),
+    var(--fusion-card);
+}
+
+.panel .gaming-hero-grid {
+  opacity: .12;
+}
+
+/* ---------- 3. Accesibilidad ---------- */
+
+@media (forced-colors: active) {
+  .coucou-pill-icon,
+  .coucou-pill[data-active="true"] .coucou-pill-icon {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .coucou-hero-card,
+  .coucou-pill {
+    border: 1px solid CanvasText;
+  }
+}
