@@ -15,12 +15,11 @@
 **La isla dinámica del iPhone, en el borde de tu pantalla de Windows.**<br/>
 Música con letra, Focus, IA, portapapeles y avisos en vivo, a un atajo de distancia.
 
-[Estado](#estado) ·
-[Instalar](#instalar) ·
-[Cómo se usa](#cómo-se-usa) ·
-[Conectar Claude Code](#conectar-claude-code) ·
-[Configuración](#configuración) ·
-[Solución de problemas](#solución-de-problemas)
+[Así se ve](#así-se-ve) ·
+[Lo que hace](#lo-que-hace) ·
+[Empieza](#empieza-en-3-pasos) ·
+[Atajos](#atajos) ·
+[Documentación](#documentación)
 
 </div>
 
@@ -28,13 +27,57 @@ Música con letra, Focus, IA, portapapeles y avisos en vivo, a un atajo de dista
 
 ## Sobre el proyecto
 
-Isla dinámica estilo iPhone para **Windows 11**. En reposo es una mini-muesca negra con dos ojos verdes, pegada al borde superior de la pantalla. Cuando pasa algo (un Pomodoro, una canción, cambias el volumen, se acaba la batería), se convierte en una píldora con información en vivo, como la isla dinámica de Apple; si pasan dos cosas a la vez, la segunda sale en una burbuja a su lado. Con **Ctrl + Alt + T** se despliega en un panel con 7 páginas (Home, Música, IA, Focus, Portapapeles, Nota y Gaming), y con **Ctrl + Alt + 1…7** vas directo a cada una. En la página Música ves la **letra sincronizada**, los colores de la carátula y puedes cambiar la **salida de audio**; para pasar de canción basta con **deslizar** a los lados.
+Una isla dinámica estilo iPhone para **Windows 11**. En reposo es una mini-muesca negra con dos ojos verdes; cuando pasa algo, se convierte en una píldora con información en vivo.
 
-Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en **C#** (WinHelper) que habla con Windows: la música, el volumen, las salidas de audio y el portapapeles. Código comentado en español.
+## Así se ve
 
-![Notch desplegado en la página Inicio](landing/assets/launch/home.webp)
+<table>
+  <tr>
+    <td colspan="2" align="center"><img src="landing/assets/launch/home.webp" alt="Panel en la página Inicio" width="100%"/><br/><sub><b>Inicio</b> con tus widgets</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="landing/assets/launch/music.webp" alt="Página Música con letra" width="100%"/><br/><sub><b>Música</b> con letra sincronizada</sub></td>
+    <td width="50%" align="center"><img src="landing/assets/launch/agenda.webp" alt="Página Agenda" width="100%"/><br/><sub><b>Agenda</b> y tareas</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="landing/assets/launch/gaming.webp" alt="Página Gaming" width="100%"/><br/><sub><b>Gaming</b> con telemetría</sub></td>
+    <td width="50%" align="center"><img src="landing/assets/launch/casa.webp" alt="Casa de Clawd" width="100%"/><br/><sub><b>Casa de Clawd</b>, los ajustes</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="landing/assets/launch/decision.webp" alt="Claude Code pide permiso desde la isla" width="80%"/><br/><sub>Claude Code te pide <b>permiso</b> desde la isla</sub></td>
+  </tr>
+</table>
 
-## Estado
+## Lo que hace
+
+<img src="docs/assets/features.svg" alt="Música, IA en vivo, Focus, Home, Portapapeles, Nota, Gaming y Clawd" width="100%"/>
+
+## Empieza en 3 pasos
+
+Necesitas **Windows 11**, **Node.js 22.12+** y el **.NET 8 SDK**.
+
+```bash
+git clone https://github.com/Eidan210/DinamicIsland.git && cd DinamicIsland
+npm install && npm run build:helper
+npm start
+```
+
+## Atajos
+
+| Atajo | Qué hace |
+| --- | --- |
+| `Ctrl + Alt + T` | Abre o cierra el panel |
+| `Ctrl + Alt + 1` … `7` | Va directo a Home, Música, IA, Focus, Portapapeles, Nota o Gaming |
+| `Esc` | Cierra el panel |
+| Deslizar sobre la música | Cambia de canción |
+
+## Documentación
+
+Todo el detalle, plegado por temas. Haz clic en uno para abrirlo.
+
+<a name="estado"></a>
+<details>
+<summary><b>Estado del proyecto</b></summary>
 
 **Versión 1** (hecha):
 
@@ -69,7 +112,13 @@ Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en 
 | B | Morph de la isla: apertura elástica (ancho → alto → contenido), cierre suave (contenido → encoger), intercambio compacto, cambio de pestaña y micro-respuestas | ✅ Hecha |
 | C | Avisos: pastilla temporal C1 con hover freeze y aviso que baja del notch C2 en degradado azul-violeta | ✅ Hecha |
 
-## Requisitos
+</details>
+
+<a name="instalar"></a>
+<details>
+<summary><b>Requisitos, instalar y correr</b></summary>
+
+### Requisitos
 
 - **Windows 11** (en Windows 10 también debería funcionar).
 - **Node.js 22.12 o superior.** Electron 44 no arranca con versiones más antiguas. Descárgalo en <https://nodejs.org> (la versión LTS) y comprueba con `node --version`.
@@ -77,7 +126,7 @@ Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en 
 - **Git.**
 - **Para la IA (opcional):** el instalador de Windows x64 incluye el motor local. Elige **Local** en Chat o **Nota → Memoria** para descargar Qwen3 4B una vez (2,5 GB). También puedes conectar [Claude Code](https://code.claude.com), Antigravity (`agy`), Gemini CLI (`gemini`) o [Codex CLI](https://developers.openai.com/codex/auth) con tu cuenta de ChatGPT.
 
-## Instalar
+### Instalar
 
 ```bash
 git clone https://github.com/Eidan210/DinamicIsland.git
@@ -94,7 +143,7 @@ En una copia del código fuente, `npm run prepare:local-ai` prepara el motor par
 
 > La **primera vez** que arranques, Electron descarga su ejecutable (unos 100 MB), así que tarda un poco más. Las siguientes veces arranca enseguida.
 
-## Correr
+### Correr
 
 ```bash
 npm start
@@ -108,7 +157,15 @@ npm run dev
 
 Para cerrar Notch: **clic derecho sobre la isla → «Salir de Notch»**. Si lo arrancaste desde una terminal, también vale `Ctrl + C` en esa terminal.
 
-## Cómo se usa
+</details>
+
+<a name="cómo-se-usa"></a>
+<details>
+<summary><b>Cómo se usa</b></summary>
+
+Isla dinámica estilo iPhone para **Windows 11**. En reposo es una mini-muesca negra con dos ojos verdes, pegada al borde superior de la pantalla. Cuando pasa algo (un Pomodoro, una canción, cambias el volumen, se acaba la batería), se convierte en una píldora con información en vivo, como la isla dinámica de Apple; si pasan dos cosas a la vez, la segunda sale en una burbuja a su lado. Con **Ctrl + Alt + T** se despliega en un panel con 7 páginas (Home, Música, IA, Focus, Portapapeles, Nota y Gaming), y con **Ctrl + Alt + 1…7** vas directo a cada una. En la página Música ves la **letra sincronizada**, los colores de la carátula y puedes cambiar la **salida de audio**; para pasar de canción basta con **deslizar** a los lados.
+
+Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en **C#** (WinHelper) que habla con Windows: la música, el volumen, las salidas de audio y el portapapeles. Código comentado en español.
 
 La isla cambia de forma según lo que pasa:
 
@@ -137,7 +194,7 @@ La isla cambia de forma según lo que pasa:
 | Clic derecho en la nota | Cortar, copiar, pegar… |
 | `Alt + F4` con el panel abierto | Solo cierra el panel (no sale de la app) |
 
-### Clawd
+#### Clawd
 
 En **Casa de Clawd → Apariencia y luz → Tu mascota** puedes elegir entre **Clawd** y el **Gatito bebé**. La elección se guarda y se aplica al momento. El gatito conserva las poses del archivo aportado (`gatito_bebe_poses.html`) y adapta las escenas de las seis secciones, los ocho bailes, los cuatro diseños de DJ, el trabajo de IA, Focus, descansos, llamadas, celebraciones y disfraces. Sus orejas, cola y patitas tienen gestos propios; los audífonos y gorros acompañan la cabeza. Las animaciones se detienen al ocultar la isla o desactivarlas.
 
@@ -164,7 +221,7 @@ Además, de vez en cuando:
 
 Si prefieres los ojos de siempre, pon `"clawd": false`. Clawd es la mascota de Claude Code (de Anthropic): este es un dibujo propio inspirado en ella, para tu uso personal. Si algún día publicas la app, conviene cambiarlo.
 
-### El brillo (glow)
+#### El brillo (glow)
 
 Un brillo de color alrededor de la isla te cuenta lo que pasa sin tener que abrirla:
 
@@ -182,7 +239,7 @@ Con el teclado latinoamericano (Colombia), `AltGr` equivale a `Ctrl + Alt`, pero
 
 En la barra de arriba del panel están la **campana** (con el número de avisos sin ver: púlsala para ver la lista), la **batería** (si no está llena y enchufada) y la hora. La batería es como la del iPhone: el porcentaje va dentro de la pila; se pone verde con un rayo al lado si está cargando, amarilla con 20 % o menos y roja con 10 %.
 
-### Páginas
+#### Páginas
 
 - **Home**: tus widgets (Reloj, Música, Focus, IA, Links, Batería, Nota y Portapapeles), en una rejilla que tú eliges. Ver [Home y sus widgets](#home-y-sus-widgets).
 - **Música**: lo que suena en **cualquier app** que se integre con Windows (Apple Music, Spotify, el navegador…).
@@ -209,7 +266,7 @@ En la barra de arriba del panel están la **campana** (con el número de avisos 
 
 - **Gaming**: tu zona de juego con telemetría real, escenas de mando, arcade y victoria, y acceso a MODO BESTIA PRO. El perfil predeterminado equivale a **opción 1 → perfil 3**, con inicio explícito y restauración al terminar. `Ctrl + Alt + 7`. Ver [Gaming y MODO BESTIA](docs/gaming.md).
 
-### Home y sus widgets
+#### Home y sus widgets
 
 Home es una rejilla de **4 × 2 celdas**. Cada widget ocupa **1 celda (1×1)** o **2 seguidas (2×1)**, y en el ancho se ven más cosas:
 
@@ -236,7 +293,7 @@ Lo que elijas se guarda en `%APPDATA%\Notch\home.json` (no en `config/`: no hace
 
 **Novedades.** Un widget brilla con un borde de luz cuando su módulo tiene algo nuevo que aún no viste: Claude te espera o terminó (IA, en azul), el Pomodoro acabó (Focus), empezó otra canción (Música, con el color de la carátula), queda poca batería (Batería, en amarillo o rojo), cambiaste `links.json` (Links), la nota no se pudo guardar (Nota, en rojo) o soltaste archivos nuevos en la bandeja (Portapapeles; lo que copias no, que sería a todas horas). Al pasar el ratón por encima, tocarlo o abrir su página, se da por visto.
 
-### Portapapeles y bandeja
+#### Portapapeles y bandeja
 
 La página **Portapapeles** (`Ctrl + Alt + 5`) tiene dos partes; arriba a la izquierda eliges cuál ves.
 
@@ -260,7 +317,11 @@ La página **Portapapeles** (`Ctrl + Alt + 5`) tiene dos partes; arriba a la izq
 - Las fotos, vídeos y PDF salen con su **miniatura** (la misma del Explorador); los demás, con el icono de su tipo.
 - Se guarda solo **la ruta** de cada archivo (en `%APPDATA%\Notch\bandeja.json`), nunca una copia, y sigue ahí al reiniciar. Si mueves o borras el archivo, sale apagado y con «No está».
 
-## Conectar Claude Code
+</details>
+
+<a name="conectar-claude-code"></a>
+<details>
+<summary><b>Conectar Claude Code</b></summary>
 
 Claude Code puede avisar a otros programas de lo que hace (sus [hooks](https://code.claude.com/docs/en/hooks)). Notch abre un pequeño servidor **solo en tu PC** (`127.0.0.1:47823`) para recibir esos avisos. **Notch no modifica tus archivos**: tú pegas la configuración.
 
@@ -291,7 +352,7 @@ Claude Code puede avisar a otros programas de lo que hace (sus [hooks](https://c
 - **«Permitir siempre»** guarda la regla que propone el propio Claude Code (la misma que su opción «no volver a preguntar»). Solo aparece cuando Claude Code la propone.
 - Si cambias `aiPort` en `settings.json`, cambia también el puerto de las URLs de este bloque.
 
-### Antigravity (en prueba)
+#### Antigravity (en prueba)
 
 Antigravity (`agy`) también tiene hooks, pero todavía no están bien documentados (cada fuente dice una cosa). Por ahora Notch **solo enseña su estado** (qué herramienta usó), nunca decide nada por él. Con «Antigravity (en prueba)» en la página IA se copia esto, para `%USERPROFILE%\.gemini\config\hooks.json`:
 
@@ -301,7 +362,7 @@ Antigravity (`agy`) también tiene hooks, pero todavía no están bien documenta
 
 Usa `curl.exe` (viene con Windows) y solo el evento de *después* de cada herramienta: así, aunque Notch esté cerrado, agy no se bloquea. Como agy no avisa al terminar, si pasa minuto y medio sin eventos, Notch lo da por terminado. Si algo no encaja con tu versión de agy, cuéntamelo con lo que salga en `/hooks`.
 
-### El chat
+#### El chat
 
 No necesita API keys: usa tus programas con su sesión iniciada.
 
@@ -312,11 +373,15 @@ No necesita API keys: usa tus programas con su sesión iniciada.
 - **Usar mi PC** está disponible en el chat y la IA rápida. Deja la opción marcada y pide una tarea concreta: la IA puede mirar la pantalla, mover el cursor real, hacer clic y escribir. La isla muestra la acción y permite detenerla con **Detener** o **Ctrl+Alt+Esc**. «Ambos» compara respuestas sin controlar el equipo. [Funcionamiento y comprobaciones](docs/computer-control.md).
 - El dictado permite corregir la transcripción antes de copiarla, pegarla o pasarla a IA. Muestra la duración, permite cancelar durante la transcripción y ofrece reintento o acceso a configuración según el error.
 
-## Configuración
+</details>
+
+<a name="configuración"></a>
+<details>
+<summary><b>Configuración</b></summary>
 
 Todo está en la carpeta `config/`. **Al guardar un archivo, Notch lo aplica al momento**: no hace falta reiniciar. Si un archivo tiene un error de sintaxis, Notch usa los valores por defecto y te lo dice con un aviso en la isla (y en la terminal). En cuanto lo arreglas, el aviso desaparece. Si falta una clave, también se usa su valor por defecto.
 
-### `config/settings.json`
+#### `config/settings.json`
 
 ```json
 {
@@ -391,7 +456,7 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | `glassTint` | `"#101014"` | Tinte del cristal, en formato `#rrggbb` (cualquier otro valor se ignora). |
 | `agentSweep` | `false` | Barrido de luz por el borde de abajo cada ~15 s mientras Claude Code o Antigravity trabajan. Medido: +0,3 puntos de CPU. |
 
-### `config/links.json`
+#### `config/links.json`
 
 Una lista de links. Cada uno es un botón redondo con el **logo de la web** (o su inicial) sobre su color:
 
@@ -426,7 +491,11 @@ Sin `color`, el círculo toma el color de la marca (el verde de Spotify, el rojo
 
 En Focus caben 10 links sin scroll; en el widget de Home, 8 (1×1) o 6 con su nombre (2×1). Los links con errores se ignoran y el motivo aparece en la terminal.
 
-## Compilar (crear el `.exe`)
+</details>
+
+<a name="compilar-crear-el-exe"></a>
+<details>
+<summary><b>Compilar (crear el <code>.exe</code>)</b></summary>
 
 El instalador beta está preparado para **Windows 11 x64**. Incluye el runtime .NET de WinHelper y se instala para tu usuario.
 
@@ -444,7 +513,11 @@ Genera `dist\Notch-Setup-<versión>-x64.exe` y copia el mismo instalador a `land
 
 La app instalada guarda sus ajustes en `%APPDATA%\Notch\config\settings.json`. Puedes cambiar los ajustes desde la Casa de Clawd. El chat usa los CLI que tengas instalados y el dictado puede descargar su modelo desde los ajustes de voz.
 
-## Estructura del proyecto
+</details>
+
+<a name="estructura-del-proyecto"></a>
+<details>
+<summary><b>Estructura del proyecto</b></summary>
 
 ```text
 main.js                  Punto de entrada: arranca la app y conecta los módulos de main/
@@ -528,7 +601,11 @@ assets/
   icon.png               Icono de la app (notificaciones e instalador)
 ```
 
-## Cómo funciona
+</details>
+
+<a name="cómo-funciona"></a>
+<details>
+<summary><b>Cómo funciona</b></summary>
 
 - **Una ventana fija y transparente.** Mide 820 × 318 px, siempre lo mismo: lo que ocupa el panel abierto más un margen para la sombra. Todas las formas de la isla son transiciones CSS dentro de esa ventana, porque mover o redimensionar ventanas transparentes en Windows produce parpadeos. Al crecer, la isla rebota un poco; al encogerse, no.
 - **Siempre encima, pero discreta.** No tiene marco, está siempre por encima del resto, no aparece en la barra de tareas ni en `Alt + Tab` y se coloca centrada arriba del **monitor principal**. Si cambias de monitor, de resolución o de escala, se recoloca sola.
@@ -593,7 +670,11 @@ assets/
   - Medido (en el equipo de pruebas, sin tarjeta gráfica): en reposo ~0,2 % de CPU; con música o con Claude trabajando y el panel cerrado, ~2 %; con la página Música abierta, ~7 %. La memoria (250-300 MB) es lo normal en una app de Electron: lleva dentro un Chromium entero.
   - Notch anima aunque Windows tenga apagados los «Efectos de animación» (muchos portátiles gamer vienen así). Para que le haga caso a Windows, pon `"animations": "system"`; para no animar nada, `"off"` (entonces la línea de la letra se ve entera iluminada).
 
-## Privacidad
+</details>
+
+<a name="privacidad"></a>
+<details>
+<summary><b>Privacidad</b></summary>
 
 Sin telemetría ni analíticas. La **única** conexión a internet que hace Notch es **LRCLIB** (<https://lrclib.net>), una base de datos libre de letras: por cada canción nueva le manda el **título, el artista, el álbum y la duración** (nada más: ni quién eres ni qué más haces), y solo si no tenía ya la letra guardada. Con `"lyrics": false` en `settings.json` no hay ninguna conexión.
 
@@ -607,7 +688,11 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 
 **Portapapeles.** Lo que copias se queda **solo en la memoria** de Notch: nunca se escribe en el disco ni sale de tu PC, y se olvida al cerrar Notch. Notch no lee lo que los gestores de contraseñas marcan como privado. Con la pausa (o `"clipboard": false`), no mira el portapapeles. De la **bandeja** solo se guarda la ruta de cada archivo, en `%APPDATA%\Notch\bandeja.json`; los archivos no se copian ni se suben a ningún sitio.
 
-## Solución de problemas
+</details>
+
+<a name="solución-de-problemas"></a>
+<details>
+<summary><b>Solución de problemas</b></summary>
 
 - **Al arrancar salen errores `Unable to move the cache: Acceso denegado`.** Ya tenías Notch abierto. La copia nueva no puede usar la caché de la que ya está funcionando, le pide que abra su panel y se cierra sola (en la terminal aparece `[notch] Notch ya estaba abierto…`). Es inofensivo.
 - **La isla avisa «Falta el helper de Windows».** Ejecuta `npm run build:helper` (necesitas el .NET 8 SDK) y reinicia Notch. Sin el helper no hay música ni volumen; lo demás funciona igual.
@@ -654,25 +739,25 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 - **Clawd se duerme demasiado pronto (o tarde).** Cambia `clawdSleepMinutes`. Viendo una película sin tocar el ratón también se duerme; si suena música, baila en vez de dormir.
 - **No quiero que se despida (o a otra hora).** Pon `"clawdByeTime": ""` o la hora que quieras, p. ej. `"20:30"`.
 
----
+</details>
 
-## Fase 12: Tareas, Agua y Horario
+<a name="historial-de-fases"></a>
+<details>
+<summary><b>Historial de fases recientes</b></summary>
+
+### Fase 12: Tareas, Agua y Horario
 
 - **Tareas en la página Nota (Ctrl+Alt+6):** Nuevo selector segmentado para alternar entre tu nota rápida de siempre y tu lista de tareas. Añade tareas pulsando Enter, márcalas como urgentes (rosa `#F43F5E`) o asígnales hora límite. Las tareas completadas se tachan al final y se purgan solas cada nuevo día en `%APPDATA%\Notch\tareas.json`.
 - **Recordatorio inteligente de agua:** Notch te recuerda hidratarte cada hora (solo entre las 7:00 y las 22:00) con aviso en la isla y luz celeste. Se recalcula solo al suspender y reanudar Windows sin gastar CPU.
 - **Horario semanal:** Programación de eventos recurrentes en `%APPDATA%\Notch\eventos.json` con temporizadores exactos.
 - **Historial de Focus:** Acumula minutos diarios de concentración en `%APPDATA%\Notch\focus.json` y premia 4 bloques de Pomodoro con aviso de descanso largo de 15 minutos.
 
----
-
-## Fase D: Animación de Batería y Ajustes de Enfoque
+### Fase D: Animación de Batería y Ajustes de Enfoque
 
 - **Animación de batería limpia (estilo Apple Dynamic Island):** Al conectar el cargador, la isla se expande ágilmente mostrando el rayo verde, porcentaje y nivel de carga sin anillos externos sobrecargados.
 - **Temporizador de enfoque:** Concluir un bloque de concentración emite el aviso C1 («🍅 ¡Bloque terminado!») y preserva el diseño limpio de la cápsula.
 
----
-
-## Fase E: Acabado visual y Casa de Clawd renovada (v0.21.0)
+### Fase E: Acabado visual y Casa de Clawd renovada (v0.21.0)
 
 - **Estilo flotante (`islandStyle`):** la isla, sus burbujas y el derrame de luz bajan 14 px juntos (un solo `translate` de 420 ms con muelle). La ventana fija crece 14 px solo en ese estilo para no cortar la sombra; sin clics perdidos fuera de la isla.
 - **Cristal simulado (`glass`, `glassTint`):** relleno translúcido (80 %) con brillo en el borde superior. La ventana es transparente, así que `backdrop-filter` no difuminaría el escritorio: es cristal *simulado*, no real. Contraste AA comprobado sobre un escritorio blanco.
@@ -688,9 +773,7 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 - **El estilo flotante no tiene degradado.** En tema claro (`"theme": "light"` o Windows en claro con `"auto"`) solo baja la isla. También se oculta el degradado si activas `glass`.
 - **El cristal se lee mal sobre mi escritorio.** Prueba un `glassTint` más oscuro o desactiva `glass`.
 
----
-
-## Fase F: Luz de escucha y borde de agente (v0.22.0)
+### Fase F: Luz de escucha y borde de agente (v0.22.0)
 
 - **Luz de escucha (F1):** al dictar con voz, un halo azul y blanco aparece alrededor de la isla (200 ms) y su intensidad **sigue el nivel de tu micrófono** (sube en 60 ms, baja en 220 ms). Solo corre mientras grabas, solo anima `opacity` y `scale`, y se apaga en 300 ms. Con `"animations": "off"` queda fijo.
 - **Borde de agente (F2):** mientras Claude Code o Antigravity trabajan, la isla lleva un borde de 1,5 px en degradado naranja → rosa → violeta. Al empezar da **una sola vuelta** (1,6 s) con 3 respiraciones y luego queda fijo (nunca gira sin parar). Al terminar pasa a verde agua con un barrido y se apaga (~1,2 s). Si pide permiso: ámbar, 4 respiraciones y fijo hasta que respondas; esa luz gana a la de "trabajando".
@@ -705,6 +788,8 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 
 - **No veo el borde de agente.** Comprueba que `"light": true` y que Notch recibe eventos de Claude Code (Casa de Clawd → Claude Code: servidor en verde).
 - **El halo no aparece al dictar.** Necesita `"light": true`; si el micrófono está bloqueado por Windows, el dictado no empieza (ver la sección de voz).
+
+</details>
 
 <div align="center">
 <br/>
