@@ -1306,11 +1306,11 @@
   opacity: calc(min(0.75, (0.52 + var(--spill-level, 0.5) * 0.24) * var(--spill-intensity, 1)) * 0.5);
 }
 
-/* ---------- 9.5 Luces: el color sube desde abajo y se difumina ----------
-   Sin aro, sin línea y sin halo (la aureola de .island-spill se apaga): el
-   aviso es un degradado del color que nace fuerte en el borde inferior y se
-   desvanece a todo el ancho en el 30 % de abajo; el resto queda negro,
-   igual que las esquinas que la unen a la pantalla. Va detrás del gato y del texto
+/* ---------- 9.5 Luces: brillo interior pegado al borde ----------
+   Sin línea y sin halo hacia fuera (la aureola de .island-spill se apaga): el
+   aviso es un brillo del color por dentro del borde, fuerte abajo, que sube
+   por los lados y se desvanece hacia arriba; el centro y lo alto quedan
+   negros, igual que las esquinas que la unen a la pantalla. Va detrás del gato y del texto
    (z-index -1 dentro de la isla).
    El latido es un número registrado (--cc-light, de 0 a 1) que vive en
    #stage y lo hereda el velo.
@@ -1377,10 +1377,17 @@
   inset: 0;
   border-radius: inherit;
   opacity: 1;
-  /* Degradado continuo a todo el ancho: seis paradas con una caída suave
-     (tipo smoothstep), en oklab para que no salgan escalones de color, solo
-     en el 30 % de abajo de la isla; de ahí para arriba queda negra. */
-  background: linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-2) 6%, var(--cc-light-tint-3) 13%, var(--cc-light-tint-4) 20%, var(--cc-light-tint-5) 26%, transparent 30%);
+  /* Luz pegada al borde: un brillo interior que sigue la curva de la isla,
+     fuerte en el borde de abajo y subiendo por los lados; la máscara lo
+     desvanece hacia arriba, así que el centro y lo alto quedan negros. Un
+     degradado corto abajo rellena la base para que no se vea solo un aro. */
+  background: linear-gradient(to top, var(--cc-light-tint-2), var(--cc-light-tint-4) 10%, var(--cc-light-tint-5) 18%, transparent 24%);
+  box-shadow:
+    inset 0 -6px 12px -4px var(--cc-light-tint),
+    inset 0 0 18px 1px var(--cc-light-tint-2),
+    inset 0 0 4px 0 var(--cc-light-tint);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, rgb(0 0 0 / 0.4) 58%, transparent 85%);
+  mask-image: linear-gradient(to top, #000 0%, #000 30%, rgb(0 0 0 / 0.4) 58%, transparent 85%);
   transition: none;
 }
 
