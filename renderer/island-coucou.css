@@ -1309,7 +1309,7 @@
 /* ---------- 9.5 Luces: el color sube desde abajo y se difumina ----------
    Sin aro, sin línea y sin halo (la aureola de .island-spill se apaga): el
    aviso es un degradado del color que nace fuerte en el borde inferior y se
-   desvanece hacia arriba a todo el ancho; la franja de arriba queda negra,
+   desvanece a todo el ancho en el 30 % de abajo; el resto queda negro,
    igual que las esquinas que la unen a la pantalla. Va detrás del gato y del texto
    (z-index -1 dentro de la isla).
    El latido es un número registrado (--cc-light, de 0 a 1) que vive en
@@ -1378,9 +1378,9 @@
   border-radius: inherit;
   opacity: 1;
   /* Degradado continuo a todo el ancho: seis paradas con una caída suave
-     (tipo smoothstep), en oklab para que no salgan escalones de color, desde
-     el borde inferior hasta cerca de lo alto; la franja de arriba queda negra. */
-  background: linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-2) 18%, var(--cc-light-tint-3) 36%, var(--cc-light-tint-4) 54%, var(--cc-light-tint-5) 70%, transparent 84%);
+     (tipo smoothstep), en oklab para que no salgan escalones de color, solo
+     en el 30 % de abajo de la isla; de ahí para arriba queda negra. */
+  background: linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-2) 6%, var(--cc-light-tint-3) 13%, var(--cc-light-tint-4) 19%, var(--cc-light-tint-5) 25%, transparent 30%);
   transition: none;
 }
 
