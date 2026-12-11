@@ -8,8 +8,10 @@ const { pipeline } = require('node:stream/promises');
 
 const root = path.resolve(__dirname, '..');
 const version = 'b12758';
-const name = `llama-${version}-bin-win-cpu-x64.zip`;
-const digest = 'cc705feb715dd11e2710007710d878e19e16a5a6f6a8d003bf9dda6ded4fe6c8';
+// Paquete Vulkan: usa la tarjeta gráfica (NVIDIA, AMD o Intel) y, si no hay una
+// compatible, las mismas bibliotecas de procesador que el paquete solo CPU.
+const name = `llama-${version}-bin-win-vulkan-x64.zip`;
+const digest = '45902f11e019fa8fc1acc9a815cc230a1a590fd2f64109124550bbb969585123';
 const archive = path.join(root, 'out', name);
 const destination = path.join(root, 'out', 'installer-local-ai');
 
@@ -37,7 +39,7 @@ async function main() {
   }
 
   const files = execFileSync('tar.exe', ['-tf', archive], { encoding: 'utf8' }).split(/\r?\n/)
-    .filter(file => /^(?:ggml(?:-base|-cpu-[\w-]+)?\.dll|libomp\.dll|llama(?:-common|-server-impl)?\.dll|mtmd\.dll|llama-server\.exe|LICENSE-LLVM-OpenMP)$/.test(file));
+    .filter(file => /^(?:ggml(?:-base|-vulkan|-cpu-[\w-]+)?\.dll|libomp\.dll|llama(?:-common|-server-impl)?\.dll|mtmd\.dll|llama-server\.exe|LICENSE-LLVM-OpenMP)$/.test(file));
   if (!files.includes('llama-server.exe')) throw new Error('El paquete oficial no contiene llama-server.exe.');
   fs.mkdirSync(destination, { recursive: true });
   execFileSync('tar.exe', ['-xf', archive, '-C', destination, ...files]);

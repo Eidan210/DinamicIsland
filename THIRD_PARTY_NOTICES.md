@@ -41,3 +41,13 @@ para detectar «Hey Michi» en el equipo. El modelo de palabras clave que Michi
 descarga a la carpeta de modelos viene del mismo proyecto. Revisa la licencia
 del modelo en su página de descarga antes de distribuirlo dentro del
 instalador.
+
+## llama.cpp y modelos Qwen (IA en el equipo)
+
+El instalador incluye `llama-server` de llama.cpp
+(https://github.com/ggml-org/llama.cpp), publicado con licencia MIT, en su
+versión con Vulkan para usar la tarjeta gráfica. Michi no incluye modelos en el
+instalador: los descarga cuando la persona lo pide desde Hugging Face.
+Qwen3-4B-Instruct-2507 y Qwen3-VL-4B-Instruct (con su proyector de visión) son
+de Qwen (Alibaba Cloud) y se publican con licencia Apache 2.0, que permite
+usarlos en una app que se vende.

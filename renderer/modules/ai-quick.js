@@ -1089,6 +1089,9 @@ export function initAiQuick() {
       setMode(currentMode === 'ask' ? 'translate' : 'ask', { prefillFromAsk: currentMode === 'ask' });
     }
   });
+  $('quick-explain')?.addEventListener('click', () => {
+    if (!isWorking) void submitQuery('explain');
+  });
   quickViewEl.querySelectorAll('[data-quick-prompt]').forEach(button => button.addEventListener('click', () => {
     if (isWorking) return;
     const nextPrompt = button.dataset.quickPrompt;
@@ -1575,15 +1578,16 @@ function closeQuick() {
 
 async function submitQuery(quickTask = 'ask') {
   if (isWorking) return;
+  const explain = quickTask === 'explain';
   const rawText = inputEl ? (inputEl.value || '').trim() : '';
   let text = rawText;
-  if (!text) return;
+  if (!text && !explain) return;
   const computer = $('quick-computer');
   const useComputer = quickTask === 'ask' && Boolean(computer?.checked && !computer.disabled)
     && (quickProvider !== 'auto' || asksToUseComputer(rawText));
   queryComputer = useComputer;
   queryTask = quickTask;
-  queryPrompt = rawText;
+  queryPrompt = explain ? rawText || '¿Qué es esto?' : rawText;
   queryRoute = null;
   detachedRun = null;
   pendingRestoreResult = null;
@@ -1594,7 +1598,7 @@ async function submitQuery(quickTask = 'ask') {
   setAnswer('');
   if (responseWrapEl) responseWrapEl.hidden = true;
 
-  if (includeApp && currentActiveApp && currentActiveApp.appName) {
+  if (!explain && includeApp && currentActiveApp && currentActiveApp.appName) {
     text = `[Contexto: usuario usando ${currentActiveApp.appName}${currentActiveApp.title ? ` - "${currentActiveApp.title}"` : ''}]\n${text}`;
   }
 
@@ -1605,7 +1609,8 @@ async function submitQuery(quickTask = 'ask') {
   if (cancelBtnEl) cancelBtnEl.hidden = false;
   const retry = $('ai-quick-retry');
   if (retry) retry.hidden = true;
-  if (statusTextEl) setText(statusTextEl, quickProvider === 'auto' ? 'Eligiendo modelo…' : `Conectando con ${PROVIDER_LABELS[quickProvider]}…`);
+  if (statusTextEl) setText(statusTextEl, explain ? 'Mirando tu pantalla…'
+    : quickProvider === 'auto' ? 'Eligiendo modelo…' : `Conectando con ${PROVIDER_LABELS[quickProvider]}…`);
   updateModelBadge();
   setQuickPhase('working');
   animateQuick(statusEl);

@@ -37,7 +37,9 @@ const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseAgyError, parseCode
 const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
 const { classifyQuickTask, quickModel, quickBackendOrder } = require('./quick-ai-models');
 const { createChatMemory, MAX_MESSAGES } = require('./chat-memory');
-const { getLocalAi, stopLocalAi, model: localModel } = require('./local-ai');
+const { getLocalAi, stopLocalAi, model: localModel, visionModel } = require('./local-ai');
+const explainCore = require('./plus/explain-core');
+const { captureForExplain } = require('./plus/explain');
 const { conversationExcerpt, createChatDraft } = require('./chat-draft');
 
 const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
@@ -314,6 +316,7 @@ function buildPrompt(provider) {
  * Devuelve { ok } o { ok: false, error }.
  */
 function sendChat(text, options = {}) {
+  if (options.quickTask === 'explain') return sendExplain(text);
   const message = String(text || '').trim();
   if (!message) return { ok: false, error: 'empty' };
   if (message.length > MAX_MESSAGE_CHARS) return { ok: false, error: 'too-long' };
@@ -324,6 +327,36 @@ function sendChat(text, options = {}) {
   }
   if (quick && options.provider === 'auto') return sendAutoQuickChat(message, options);
   return startChat(message, options, { quick });
+}
+
+/** «¿Qué es esto?» (Premium): captura la pantalla y la explica Qwen3-VL en el equipo. */
+async function sendExplain(text) {
+  if (running.size || pendingQuickRoute || switchingConversation) return { ok: false, error: 'busy' };
+  if (!require('./edition').isPremiumEdition()) return { ok: false, error: '«¿Qué es esto?» es parte de Michi Premium.' };
+  if (!getLocalAi().visionReady()) return { ok: false, error: 'Descarga Qwen3-VL en la Casa › IA local para que Michi vea tu pantalla.' };
+  const request = {};
+  pendingQuickRoute = request;
+  let messages;
+  try {
+    const image = await captureForExplain();
+    messages = explainCore.buildMessages({ question: text, image, app: require('./ai-quick').getActiveApp() });
+  } catch (error) {
+    return { ok: false, error: error.message || 'No se pudo capturar la pantalla.' };
+  } finally {
+    if (pendingQuickRoute === request) pendingQuickRoute = null;
+  }
+  if (pendingQuickRoute || running.size) return { ok: false, error: 'busy' };
+  const userMessage = { id: `m${nextId++}`, role: 'user', text: explainCore.cleanQuestion(text), status: 'done', provider: 'local', quick: true };
+  history.push(userMessage);
+  emitMessage(userMessage, { now: true });
+  const reply = createReply('local', {});
+  reply.model = visionModel.name;
+  reply.group = userMessage.id;
+  reply.quick = true;
+  history.push(reply);
+  runReply(reply, '', { messages, vision: true });
+  trimHistory(true);
+  return { ok: true };
 }
 
 async function sendAutoQuickChat(message, options) {
@@ -389,13 +422,13 @@ function createReply(provider, { claudeModel, geminiCli, geminiModel, tier }) {
     computer: false, text: '', steps: [CHAT_STEPS.prepare], status: 'streaming' };
 }
 
-function runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier }) {
+function runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier, messages, vision }) {
   const target = reply.provider;
   const job = { child: null, cancelled: false, computer: null, dir: null, memory: reply.memory,
     controller: target === 'local' ? new AbortController() : null };
   running.set(reply.id, job);
   emitMessage(reply, { now: true });
-  const response = target === 'local' ? runLocal(reply, prompt, job.controller.signal)
+  const response = target === 'local' ? runLocal(reply, prompt, job.controller.signal, { messages, vision })
     : target === 'chatgpt' ? runCodex(reply, prompt)
       : target === 'claude' ? runClaude(reply, prompt, claudeModel)
         : runGemini(reply, prompt, { cli: geminiCli, model: geminiModel, quickTier: tier });
@@ -787,15 +820,15 @@ async function runCodex(reply, prompt) {
   applyResult(reply, result);
 }
 
-async function runLocal(reply, prompt, signal) {
-  await getLocalAi().generate([
+async function runLocal(reply, prompt, signal, { messages, vision = false } = {}) {
+  await getLocalAi().generate(messages || [
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: prompt },
   ], (text) => {
     if (!reply.text) addStep(reply, CHAT_STEPS.write);
     reply.text += text;
     emitMessage(reply);
-  }, signal);
+  }, signal, vision ? { vision: true, maxTokens: 600 } : {});
   applyResult(reply, { ok: true });
 }
 

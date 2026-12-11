@@ -130,6 +130,8 @@ const DEFAULT_SETTINGS = {
   heyMichiSpeak: false, // leer la respuesta en voz alta con las voces de Windows
   heyMichiSensitivity: 'normal', // 'low' | 'normal' | 'high'
   heyMichiModelDir: '', // carpeta del modelo de palabras clave; vacío = carpeta de modelos de Michi
+  // IA local: 'auto' usa la tarjeta gráfica si puede (Vulkan), 'off' solo el procesador
+  localAiGpu: 'auto',
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
   islandStyle: 'attached', // 'attached' (integrada al borde, por defecto), 'notch' (clásica) o 'floating'
@@ -476,6 +478,7 @@ function validateSettings(data) {
   result.heyMichiSpeak = result.heyMichiSpeak === true;
   if (!['low', 'normal', 'high'].includes(result.heyMichiSensitivity)) result.heyMichiSensitivity = 'normal';
   result.heyMichiModelDir = typeof result.heyMichiModelDir === 'string' ? result.heyMichiModelDir.trim().slice(0, 500) : '';
+  result.localAiGpu = result.localAiGpu === 'off' ? 'off' : 'auto';
 
   if (typeof result.voiceMicDevice !== 'string' || !result.voiceMicDevice.trim()) {
     result.voiceMicDevice = DEFAULT_SETTINGS.voiceMicDevice;

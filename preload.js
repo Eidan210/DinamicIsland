@@ -357,6 +357,16 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     saveNote: (title, text) => ipcRenderer.invoke('premium:save-note', title, text),
   },
 
+  // Funciones Premium nuevas (main/plus/ipc.js): solo estos canales.
+  plus: {
+    aiState: () => ipcRenderer.invoke('plus:ai-get'),
+    downloadAi: pack => ipcRenderer.invoke('plus:ai-download', pack === 'vision' ? 'vision' : 'text'),
+    cancelAi: pack => ipcRenderer.send('plus:ai-cancel', pack === 'vision' ? 'vision' : 'text'),
+    onAi: callback => subscribe('plus:ai', callback),
+    clipAi: (id, action) => ipcRenderer.invoke('plus:clip-ai', String(id), action === 'translate' ? 'translate' : 'summary'),
+    cancelClipAi: () => ipcRenderer.send('plus:clip-ai-cancel'),
+  },
+
   localAi: {
     getState: () => ipcRenderer.invoke('local-ai:get'),
     download: () => ipcRenderer.invoke('local-ai:download'),

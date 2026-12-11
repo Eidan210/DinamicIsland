@@ -201,6 +201,9 @@
         <button class="nav-item" data-section="sec-voz-acerca" role="tab" aria-selected="false">
           <span class="nav-label">Voz y acerca de</span>
         </button>
+        <button class="nav-item" data-section="sec-plus" role="tab" aria-selected="false">
+          <span class="nav-label">Funciones Premium</span>
+        </button>
         <button class="nav-item" data-section="sec-premium" role="tab" aria-selected="false">
           <span class="nav-label">Licencia y actualizaciones</span>
         </button>
@@ -981,7 +984,40 @@
         </div>
       </section>
 
-      <!-- 15. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->
+      <!-- 15. Funciones Premium nuevas (renderer/casa-plus.js) -->
+      <section class="casa-section" id="sec-plus" role="tabpanel">
+        <header class="section-head">
+          <h3>Funciones Premium</h3>
+          <p>Lo que Michi hace con la IA de tu equipo, sin enviar nada a internet.</p>
+        </header>
+        <h4 class="settings-heading">IA en tu equipo</h4>
+        <div class="about-card premium-card plus-ai-card" id="plus-ai-text" data-state="missing">
+          <h4>Qwen3 · texto</h4>
+          <p id="plus-ai-text-detail">Comprobando…</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-ai-text" hidden>Descargar</button>
+          </div>
+        </div>
+        <div class="about-card premium-card plus-ai-card" id="plus-ai-vision" data-state="missing">
+          <h4>Qwen3-VL · ve tu pantalla</h4>
+          <p id="plus-ai-vision-detail">Comprobando…</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-ai-vision" hidden>Descargar</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="setting-localAiGpu">Dónde corre la IA</label>
+          <select id="setting-localAiGpu" data-key="localAiGpu" class="select-field">
+            <option value="auto">Tarjeta gráfica si la hay · más rápido</option>
+            <option value="off">Solo el procesador</option>
+          </select>
+          <span class="field-hint">Si la tarjeta gráfica no tiene memoria suficiente, Michi usa el procesador sin que hagas nada.</span>
+        </div>
+        <h4 class="settings-heading">¿Qué es esto?</h4>
+        <p class="field-hint">Abre la IA rápida y toca «¿Qué es esto?»: Michi mira la pantalla donde está el ratón y te explica lo que ves, un error, un gráfico o un documento. La captura no se guarda.</p>
+      </section>
+
+      <!-- 16. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->
       <section class="casa-section" id="sec-premium" role="tabpanel">
         <header class="section-head">
           <h3>Licencia y actualizaciones</h3>
@@ -1016,7 +1052,7 @@
         </div>
       </section>
 
-      <!-- 16. Tienda de temas y accesorios del gatito (renderer/casa-premium.js) -->
+      <!-- 17. Tienda de temas y accesorios del gatito (renderer/casa-premium.js) -->
       <section class="casa-section" id="sec-tienda" role="tabpanel">
         <header class="section-head">
           <h3>Tienda</h3>
@@ -1070,5 +1106,6 @@
 
   <script type="module" src="casa-clawd.js"></script>
   <script type="module" src="casa-premium.js"></script>
+  <script type="module" src="casa-plus.js"></script>
 </body>
 </html>

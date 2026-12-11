@@ -5,6 +5,7 @@ import { getVisibleTabs, showTab } from './tabs.js';
 import { openMemoryWorkspace } from './note.js';
 import { togglePomodoro } from './pomodoro.js';
 import { bindLocalSetup, localAiReady } from './local-ai.js';
+import { enableClipboardAi } from './clipboard.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PAGE_ACTIONS = {
@@ -317,4 +318,7 @@ function initChatNoteDraft() {
 export function initPremiumTools() {
   initActionPalette();
   initChatNoteDraft();
+  const explain = $('quick-explain');
+  if (explain) explain.hidden = false;
+  enableClipboardAi();
 }

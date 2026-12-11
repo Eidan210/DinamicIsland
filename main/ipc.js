@@ -48,6 +48,7 @@ function stringList(value, max) {
 }
 
 function registerIpcHandlers() {
+  require('./plus/ipc').registerPlusIpc();
   let pendingMemoryRequest;
   const draftId = id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id);
   // Ventana

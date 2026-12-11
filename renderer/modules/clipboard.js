@@ -52,6 +52,13 @@ let filter = 'all';
 let detailId = '';
 let detailGeneration = 0;
 let detailCopiedTimer = null;
+// Portapapeles inteligente (Premium): resumen o traducción de Qwen3 en el equipo.
+let clipAiEnabled = false;
+let detailAi = null; // { action, label, text } mientras se ve el resultado
+let clipAiWorking = false;
+let detailOriginal = '';
+const AI_COPY = { summary: 'Copiar resumen', translate: 'Copiar traducción' };
+const AI_WORKING = { summary: 'Michi está resumiendo…', translate: 'Michi está traduciendo…' };
 
 let clips = { status: 'starting', message: '', paused: false, items: [] };
 let query = '';
@@ -419,8 +426,10 @@ async function copyCard(card) {
 
 function updateDetailMeta(item) {
   detail.dataset.kind = item.kind;
-  setText($('clip-detail-title'), KIND_NAMES[item.kind] || 'Texto');
-  setText($('clip-detail-meta'), item.source || 'Portapapeles');
+  if (!detailAi) {
+    setText($('clip-detail-title'), KIND_NAMES[item.kind] || 'Texto');
+    setText($('clip-detail-meta'), item.source || 'Portapapeles');
+  }
   setText($('clip-detail-length'), `${Number(item.length || 0).toLocaleString('es-ES')} caracteres`);
   setText($('clip-detail-pin'), item.pinned ? 'Soltar' : 'Fijar');
   $('clip-detail-pin').setAttribute('aria-pressed', String(item.pinned));
@@ -435,16 +444,77 @@ async function openDetail(id) {
   $('clip-pane-clips').inert = true;
   $('clip-detail-text').textContent = 'Cargando texto…'; $('clip-detail-copy').disabled = true;
   setText($('clip-detail-copy'), 'Copiar texto');
+  detailAi = null; detailOriginal = ''; renderClipAi(false);
   try {
     const result = await window.notch.clipboard.read(id);
     if (generation !== detailGeneration || detail.hidden) return;
     $('clip-detail-text').textContent = result?.text ?? 'Este elemento ya no está disponible.';
     $('clip-detail-copy').disabled = !result;
+    detailOriginal = result?.text || '';
+    renderClipAi(Boolean(result));
     if (isSegmentVisible('clips')) $('clip-detail-text').focus();
   } catch {if (generation === detailGeneration) $('clip-detail-text').textContent='No se pudo abrir. Cierra la vista previa e inténtalo otra vez.';}
 }
 
+/** Botones de resumir/traducir/ver original según lo que se ve en la vista previa. */
+function renderClipAi(available, working = false) {
+  const show = clipAiEnabled && available;
+  for (const id of ['clip-detail-summary', 'clip-detail-translate']) {
+    const button = $(id);
+    if (!button) continue;
+    button.hidden = !show || Boolean(detailAi);
+    button.disabled = working;
+  }
+  const original = $('clip-detail-original');
+  if (original) original.hidden = !detailAi;
+}
+
+function showOriginal() {
+  detailAi = null;
+  const item = clips.items.find(item => item.id === detailId);
+  if (item) updateDetailMeta(item);
+  $('clip-detail-text').textContent = detailOriginal;
+  setText($('clip-detail-copy'), 'Copiar texto');
+  renderClipAi(Boolean(detailOriginal));
+}
+
+async function runClipAi(action) {
+  const id = detailId;
+  const generation = detailGeneration;
+  if (!id || !detailOriginal || detailAi || clipAiWorking) return;
+  renderClipAi(true, true);
+  $('clip-detail-copy').disabled = true;
+  $('clip-detail-text').textContent = AI_WORKING[action];
+  clipAiWorking = true;
+  let result;
+  try { result = await window.notch.plus.clipAi(id, action); } catch (error) { result = { ok: false, error: error.message }; }
+  if (generation === detailGeneration) clipAiWorking = false;
+  if (generation !== detailGeneration || detail.hidden || id !== detailId) return;
+  $('clip-detail-copy').disabled = false;
+  if (!result?.ok) {
+    $('clip-detail-text').textContent = detailOriginal;
+    renderClipAi(true);
+    if (result?.error !== 'cancelled') showHint(result?.error || 'No se pudo usar la IA local');
+    return;
+  }
+  detailAi = { action, label: result.label, text: result.text };
+  setText($('clip-detail-title'), result.label);
+  setText($('clip-detail-meta'), result.truncated ? 'Qwen3 · solo el principio del texto' : 'Qwen3 · en tu equipo');
+  $('clip-detail-text').textContent = result.text;
+  setText($('clip-detail-copy'), AI_COPY[action]);
+  renderClipAi(true);
+}
+
+/** Lo llama premium-tools.js cuando Michi Premium está activo. */
+export function enableClipboardAi() {
+  clipAiEnabled = true;
+  if (detailId && !detail.hidden) renderClipAi(Boolean(detailOriginal));
+}
+
 function closeDetail() {
+  if (clipAiWorking) window.notch.plus?.cancelClipAi();
+  clipAiWorking = false;
+  detailAi = null;
   detailGeneration++;
   const previousId = detailId; detailId = ''; detail.hidden = true; if (typeof releasePanelPopover === 'function') releasePanelPopover(closeDetail);
   $('clip-pane-clips').inert = false;
@@ -552,12 +622,18 @@ export function initClipboard() {
   $('clip-detail-copy')?.addEventListener('click', async (event) => {
     const id = detailId;
     const button = event.currentTarget;
-    if (!id || !await copyClip(id) || id !== detailId) return;
+    const ai = detailAi;
+    if (ai) {
+      try { await navigator.clipboard.writeText(ai.text); } catch { showHint(COPY_ERROR); return; }
+    } else if (!id || !await copyClip(id)) return;
+    if (id !== detailId) return;
     setText(button, 'Copiado');
     playClipboardMotion(button);
     clearTimeout(detailCopiedTimer);
-    detailCopiedTimer = setTimeout(() => setText(button, 'Copiar texto'), COPIED_MS);
+    detailCopiedTimer = setTimeout(() => setText(button, detailAi ? AI_COPY[detailAi.action] : 'Copiar texto'), COPIED_MS);
   });
+  document.querySelectorAll('[data-clip-ai]').forEach(button => button.addEventListener('click', () => void runClipAi(button.dataset.clipAi)));
+  $('clip-detail-original')?.addEventListener('click', showOriginal);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&isSegmentVisible('clips')&&!detail.hidden){event.preventDefault();event.stopPropagation();closeDetail()}
   },true);

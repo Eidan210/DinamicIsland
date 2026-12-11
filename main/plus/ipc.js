@@ -1,0 +1,34 @@
+// =============================================================================
+//  main/plus/ipc.js — Canales de las funciones Premium nuevas (prefijo plus:)
+// -----------------------------------------------------------------------------
+//  Van aparte de main/ipc.js para que se vea de un vistazo qué puede pedir la
+//  página de estas funciones. Cada canal corresponde a window.notch.plus en
+//  preload.js, que solo deja pasar los nombres de PLUS_CHANNELS.
+// =============================================================================
+
+'use strict';
+
+const { onRendererMessage, onRendererRequest } = require('../bridge');
+const { getLocalAi, aiSnapshot } = require('../local-ai');
+const { isPremiumEdition } = require('../edition');
+
+const PACKS = new Set(['text', 'vision']);
+
+function registerPlusIpc() {
+  onRendererRequest('plus:ai-get', () => ({ ...aiSnapshot(), premium: isPremiumEdition() }), { casa: true });
+  onRendererRequest('plus:ai-download', pack => {
+    if (!PACKS.has(pack)) return { ok: false };
+    if (pack === 'vision' && !isPremiumEdition()) return { ok: false, error: 'Qwen3-VL es parte de Michi Premium.' };
+    return pack === 'vision' ? getLocalAi().downloadVision() : getLocalAi().download();
+  }, { casa: true });
+  onRendererMessage('plus:ai-cancel', pack => {
+    if (pack === 'vision') getLocalAi().cancelVisionDownload();
+    else if (pack === 'text') getLocalAi().cancelDownload();
+  }, { casa: true });
+
+  // Portapapeles inteligente: solo la isla.
+  onRendererRequest('plus:clip-ai', (id, action) => require('./clip-ai').runClipAi(String(id), String(action)));
+  onRendererMessage('plus:clip-ai-cancel', () => require('./clip-ai').cancelClipAi());
+}
+
+module.exports = { registerPlusIpc };

@@ -249,4 +249,4 @@ async function execute(session, args, onActivity) {
   return text('Acción completada. Comprueba el resultado con screenshot.');
 }
 
-module.exports = { createComputerSession, stopComputer, getComputerState: () => ({ ...lastState }) };
+module.exports = { createComputerSession, stopComputer, excludeIslandFromCapture, getComputerState: () => ({ ...lastState }) };
