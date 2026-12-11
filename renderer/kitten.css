@@ -223,3 +223,7 @@
 /* Cargando: ojos de rayo y una oreja que se mueve con el parpadeo del rayo. */
 .clawd.is-charging .kitten-art { --kitten-eye: #ffd60a; }
 .clawd[data-mascot="kitten"][data-motion-active="true"].is-charging[data-f4="1"] .kitten-art .kitten-ear-r { rotate: 7deg; }
+
+/* Paseo por la barra: al ir hacia la izquierda la mascota mira hacia allí. Se
+   voltea con la propiedad scale (no transform) para no pisar los demás gestos. */
+.clawd.is-facing-left .clawd-svg { scale: -1 1; }

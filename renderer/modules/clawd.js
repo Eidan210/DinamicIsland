@@ -161,6 +161,8 @@ let lastCelebration = 0;
 let wasSleeping = false;
 let taps = [];
 let walkTimer = null;
+let strollTimer = null;
+let strollIndex = 0;
 let byeTimer = null;
 let motion = ''; // lo que se mueve ahora: 'working' | 'dancing' | 'sleeping' | ''
 let motionSince = 0;
@@ -254,7 +256,7 @@ function cancelGestures() {
   startupGreeting = false;
   clearTimeout(blushTimer);
   blushTimer = null;
-  clawdEl.classList.remove('is-loving', 'is-blushing');
+  clawdEl.classList.remove('is-loving', 'is-blushing', 'is-facing-left');
 }
 
 // -----------------------------------------------------------------------------
@@ -570,6 +572,8 @@ export function updateClawd() {
     cancelGestures();
     clearTimeout(walkTimer);
     walkTimer = null;
+    clearTimeout(strollTimer);
+    strollTimer = null;
     return;
   }
   detectEvents();
@@ -604,6 +608,7 @@ export function updateClawd() {
   updateMotion(mode);
   if (!isVisible() || isMotionReduced()) cancelGestures();
   scheduleWalk();
+  scheduleStroll();
 }
 
 // -----------------------------------------------------------------------------
@@ -841,6 +846,123 @@ function scheduleWalk() {
     },
     WALK_MIN_MS + Math.random() * (WALK_MAX_MS - WALK_MIN_MS)
   );
+}
+
+// -----------------------------------------------------------------------------
+// Paseos por la barra: con el panel abierto, a la izquierda de la mascota queda
+// un hueco libre entre las pestañas y ella. Ahí sale a pasear, se sienta a mirar
+// y vuelve, o da un brinco. Solo con la mascota en la barra y sin nada que hacer.
+// -----------------------------------------------------------------------------
+
+const STROLL_MIN_MS = 9 * 1000;
+const STROLL_MAX_MS = 17 * 1000;
+const STROLL_FIRST_MS = 2600;
+const STROLL_SPEED = 30; // píxeles por segundo, al paso de las patitas
+const STROLL_MIN_ROOM = 70;
+
+/** Píxeles libres entre lo último de las pestañas y el botón de la mascota. */
+function headerRoom() {
+  if (clawdEl.parentElement !== panelStage || !panelButton) return 0;
+  const start = panelButton.closest('.topbar')?.querySelector('.topbar-start');
+  if (!start) return 0;
+  let edge = start.getBoundingClientRect().left;
+  for (const child of start.children) {
+    const box = child.getBoundingClientRect();
+    if (box.width && box.right > edge) edge = box.right;
+  }
+  return Math.max(0, Math.round(panelButton.getBoundingClientRect().left - edge));
+}
+
+function canStroll() {
+  return isVisible() && !isMotionReduced() && clawdEl.parentElement === panelStage && clawdEl.dataset.mode === 'browsing';
+}
+
+function setFacing(left) {
+  clawdEl.classList.toggle('is-facing-left', left);
+}
+
+function setStrolling(walking) {
+  if (walking && clawdEl.dataset.mascot === 'kitten') ensureKittenPoses('caminando_1', 'caminando_2', 'caminando_3', 'caminando_4');
+  clawdEl.classList.toggle('is-walking', walking);
+  if (walking) extras.set('walking', Infinity);
+  else extras.delete('walking');
+  updateMotion(clawdEl.dataset.mode);
+}
+
+/** Ejecuta `fn` dentro del paseo; se cancela junto con los demás gestos. */
+function strollAt(ms, fn) {
+  greetTimers.push(setTimeout(fn, ms * getMotionScale()));
+}
+
+/** Sale caminando hacia el hueco, se sienta, mira a los lados y vuelve. */
+function stroll(room) {
+  const distance = Math.round(room * (.55 + Math.random() * .4));
+  const walkMs = Math.round(distance / STROLL_SPEED * 1000);
+  const restMs = 2400;
+  const total = walkMs * 2 + restMs;
+  setFacing(true);
+  setStrolling(true);
+  const trip = animateClawd(clawdEl, [
+    { transform: 'translateX(0)' },
+    { transform: `translateX(${-distance}px)`, offset: walkMs / total },
+    { transform: `translateX(${-distance}px)`, offset: (walkMs + restMs) / total },
+    { transform: 'translateX(0)' },
+  ], { duration: total, easing: 'linear' });
+  const done = () => { setFacing(false); setStrolling(false); };
+  if (!trip) return done();
+  strollAt(walkMs, () => { setStrolling(false); setFacing(false); });
+  strollAt(walkMs + 500, () => glanceClawd(-1));
+  strollAt(walkMs + restMs - 120, () => { setFacing(false); setStrolling(true); });
+  trip.finished.then(done, done);
+}
+
+/** Un brinco hacia el hueco y otro de vuelta, aplastándose al caer. */
+function pounce(room) {
+  const distance = Math.round(Math.min(room * .6, 96));
+  setFacing(true);
+  const hop = animateClawd(clawdEl, [
+    { transform: 'translate(0, 0)' },
+    { transform: 'translate(2px, 1px)', offset: .1 },
+    { transform: `translate(${-distance * .5}px, -11px)`, offset: .24, easing: 'cubic-bezier(.4, 0, .9, .55)' },
+    { transform: `translate(${-distance}px, 0)`, offset: .36 },
+    { transform: `translate(${-distance}px, 0)`, offset: .58 },
+    { transform: `translate(${-distance * .5}px, -9px)`, offset: .72, easing: 'cubic-bezier(.4, 0, .9, .55)' },
+    { transform: 'translate(0, 0)', offset: .86 },
+    { transform: 'translate(0, 0)' },
+  ], { duration: 2200, easing: 'cubic-bezier(.2, .7, .3, 1)' });
+  const done = () => setFacing(false);
+  if (!hop) return done();
+  strollAt(2200 * .37, () => { squash(); glanceClawd(-1); });
+  strollAt(2200 * .6, () => setFacing(false));
+  strollAt(2200 * .87, () => squash());
+  hop.finished.then(done, done);
+}
+
+/** Programa el siguiente paseo por la barra (solo si hay hueco y está libre). */
+function scheduleStroll() {
+  if (!canStroll()) {
+    clearTimeout(strollTimer);
+    strollTimer = null;
+    return;
+  }
+  if (strollTimer) return;
+  const wait = strollIndex === 0 ? STROLL_FIRST_MS : STROLL_MIN_MS + Math.random() * (STROLL_MAX_MS - STROLL_MIN_MS);
+  strollTimer = setTimeout(function next() {
+    // Si sigue con otro gesto (un paseo largo, un saludo), espera a que acabe.
+    if (gestures.size && canStroll()) {
+      strollTimer = setTimeout(next, 2500);
+      return;
+    }
+    strollTimer = null;
+    const room = headerRoom();
+    if (canStroll() && room >= STROLL_MIN_ROOM) {
+      const action = strollIndex++ % 4;
+      if (action === 0 || action === 2) stroll(room);
+      else if (action === 1) pounce(room);
+      else wave(2);
+    }
+    scheduleStroll();
+  }, wait);
 }
 
 // -----------------------------------------------------------------------------
