@@ -96,6 +96,21 @@ function mailContent(config, db, job) {
     if (!order || order.status !== 'APPROVED') return null;
     const { offer, seller, url } = orderDetails(config, order);
     const payment = paymentSummary(db.approvedPayment(order.reference));
+    if (offer.kind === 'item') return {
+      to: order.email, subject: 'Compra confirmada · ' + offer.name + ' · ' + order.reference,
+      text: [
+        'Pedido ' + order.reference, 'Vendedor: ' + seller.name + ' · ' + seller.taxId,
+        'Fecha del pedido: ' + new Date(order.created).toISOString(),
+        'Confirmación del pago: ' + new Date(order.paid_at).toISOString(),
+        'Artículo de la tienda de Michi: ' + offer.name, offer.description,
+        'Cantidad: 1. Pago único. Total: ' + money(offer.amount) + ' COP. IVA incluido: ' + money(offer.vat) + ' COP.',
+        payment ? 'Pago: ' + payment.method + ' vía Wompi · Transacción ' + payment.id : 'Pasarela: Wompi',
+        'Uso: ' + offer.license, 'Entrega: ' + offer.delivery,
+        'Comprobante privado: ' + url,
+        'Atención: ' + seller.email + ' · ' + seller.phone,
+        'Condiciones aceptadas: ' + order.policy_version + ' · ' + config.origin + '/legal.html#terminos',
+      ].filter(Boolean).join('\n'),
+    };
     return {
       to: order.email, subject: 'Pedido confirmado · ' + order.reference,
       text: [

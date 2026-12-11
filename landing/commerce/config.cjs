@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { privateKeyFrom } = require('../../main/license-core');
+const { privateKeyFrom, signCatalog } = require('../../main/license-core');
+const { validateCatalog } = require('../../main/store-items-core');
 
 const siteRoot = path.resolve(__dirname, '..');
 const defaultData = path.resolve(siteRoot, '..', '.michi-commerce');
@@ -96,6 +97,30 @@ function loadConfig(env = process.env, now = Date.now) {
   const gatewayReady = mode !== 'disabled' && hasKeys && accessReady;
   const liveReady = mode !== 'production' || (secure && !local && Boolean(env.MICHI_DATA_DIR) && mailReady);
   const sellerInfo = hasSeller ? seller : null;
+
+  // Tienda de temas y accesorios del gatito (se compran desde la app con una licencia).
+  const storeFile = env.MICHI_STORE_FILE || path.join(realData, 'store.json');
+  const storeSource = fs.existsSync(storeFile) ? JSON.parse(fs.readFileSync(storeFile, 'utf8').replace(/^\uFEFF/, '')) : {};
+  const { items: storeItems, errors: storeErrors } = validateCatalog(storeSource.items);
+  const storeUntil = clean(storeSource.availableUntil, 40);
+  const storeTerms = clean(storeSource.license, 700) || 'Uso personal en los equipos activados con tu licencia de Michi Premium.';
+  const catalogText = JSON.stringify({ v: 1, items: storeItems, availableUntil: storeUntil });
+  const catalog = { text: catalogText, signature: licenseKey ? signCatalog(catalogText, licenseKey) : '' };
+  const itemById = new Map(storeItems.map(item => [item.id, item]));
+  function storeAvailable() {
+    return gatewayReady && liveReady && hasSeller && Boolean(licenseKey) && storeItems.length > 0
+      && Number.isFinite(Date.parse(storeUntil)) && Date.parse(storeUntil) > now();
+  }
+  /** Lo que se guarda en el pedido de un artículo: precio y datos tomados del catálogo del servidor. */
+  function storeOffer(id) {
+    const item = itemById.get(id);
+    if (!item) return null;
+    return {
+      kind: 'item', item: item.id, name: item.name, description: item.description, amount: item.amount, vat: item.vat,
+      currency: 'COP', availableUntil: storeUntil, license: storeTerms,
+      delivery: 'Se activa solo en Michi, en los equipos con tu licencia, al confirmarse el pago.',
+    };
+  }
   const revision = createHash('sha256').update(JSON.stringify({ offer, seller, policyVersion })).digest('hex');
 
   function available() {
@@ -114,6 +139,7 @@ function loadConfig(env = process.env, now = Date.now) {
   return {
     siteRoot, dbFile: path.join(realData, mode + '.sqlite'), premiumDir, updatesDir, licenseKey, mode, port, host, origin, secure, now,
     wompi, secret, mail, mailReady, gatewayReady, seller: sellerInfo, offer, revision, policyVersion, publicState, available,
+    store: { catalog, available: storeAvailable, offer: storeOffer, errors: storeErrors },
   };
 }
 

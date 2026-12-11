@@ -102,6 +102,31 @@ paths:
         '204': { description: Equipo liberado }
         '400': { description: Licencia o equipo inválidos }
         '503': { description: Licencias aún sin configurar }
+  /api/store/catalog:
+    get:
+      summary: Catálogo de temas y accesorios del gatito, firmado con la clave de licencias
+      responses:
+        '200': { description: Texto del catálogo, su firma Ed25519 y si la venta está abierta }
+        '429': { description: Demasiados intentos }
+        '503': { description: Tienda aún sin configurar }
+  /api/store/orders:
+    post:
+      summary: Crear el pedido de un artículo con la licencia y el equipo activado; devuelve el comprobante privado desde el que se paga en Wompi
+      responses:
+        '201': { description: Referencia y enlace privado del comprobante }
+        '400': { description: Licencia, equipo, correo o aceptaciones inválidos (el correo debe ser el de la compra de Premium) }
+        '403': { description: Licencia no activa o equipo sin activar }
+        '404': { description: Artículo fuera del catálogo }
+        '409': { description: Artículo ya comprado o intento terminado }
+        '503': { description: Venta de artículos aún no disponible }
+  /api/store/entitlements:
+    post:
+      summary: Lista firmada de los artículos pagados con la licencia, para un equipo activado (dura 30 días)
+      responses:
+        '200': { description: Permiso firmado con los ids de los artículos }
+        '400': { description: Licencia o equipo inválidos }
+        '403': { description: Licencia no activa o equipo sin activar }
+        '503': { description: Licencias aún sin configurar }
   /updates/{file}:
     parameters:
       - { name: file, in: path, required: true, schema: { type: string } }

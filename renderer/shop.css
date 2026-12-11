@@ -1,0 +1,26 @@
+/* =============================================================================
+   renderer/shop.css — Temas de la tienda (renderer/modules/shop.js)
+   -----------------------------------------------------------------------------
+   Un tema solo cambia el color de acento y, si lo trae, el de los ojos. El
+   claro usa su propio acento para que se lea sobre blanco. La isla cerrada
+   sigue siendo negra.
+   ========================================================================== */
+
+:root[data-store-theme="on"],
+:root[data-store-theme="on"] .panel,
+:root[data-store-theme="on"] .bubbles {
+  --accent: var(--store-accent);
+  --accent-soft: var(--store-accent-soft);
+}
+
+:root[data-store-theme="on"][data-theme="light"],
+:root[data-store-theme="on"][data-theme="light"] .panel,
+:root[data-store-theme="on"][data-theme="light"] .bubbles {
+  --accent: var(--store-accent-light);
+  --accent-soft: var(--store-accent-light-soft);
+}
+
+:root[data-store-eye="on"] {
+  --eye-color: var(--store-eye);
+  --eye-glow: var(--store-eye-glow);
+}

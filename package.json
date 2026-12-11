@@ -29,6 +29,7 @@
     "dist": "npm run build:installer && node scripts/stage-beta.cjs",
     "dist:update": "npm run build:installer && node scripts/stage-update.cjs",
     "license:keys": "node --env-file-if-exists=.env.landing scripts/license-keys.cjs",
+    "store:svg": "node scripts/store-svg.cjs",
     "landing": "node --env-file-if-exists=.env.landing landing/server.cjs",
     "landing:admin": "node --env-file-if-exists=.env.landing landing/admin.cjs",
     "test": "node --test --test-concurrency=1 test/*.test.js"

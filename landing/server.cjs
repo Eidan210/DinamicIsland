@@ -139,6 +139,7 @@ function createLanding(config, options = {}) {
   const httpFetch = options.fetch || fetch;
   const log = options.log || console.warn;
   const deliver = createMailer(config, db, options.mailFetch || httpFetch, log);
+  for (const error of config.store?.errors || []) log('[landing] Artículo de la tienda sin publicar: ' + error);
   const rate = new Map();
   const transactionChecks = new Map();
   let delivery;
@@ -183,17 +184,23 @@ function createLanding(config, options = {}) {
     return order;
   }
 
+  const itemOrder = order => JSON.parse(order.snapshot).offer?.kind === 'item';
+
   function licenseFor(order) {
-    if (order.status !== 'APPROVED' || !config.licenseKey) return null;
+    if (order.status !== 'APPROVED' || !config.licenseKey || itemOrder(order)) return null;
     return licenses.issueLicense({ reference: order.reference, email: order.email, paidAt: order.paid_at }, config.licenseKey);
   }
 
   function receipt(order) {
     const { offer, seller } = JSON.parse(order.snapshot);
     const { artifact, ...product } = offer;
+    const item = offer.kind === 'item';
+    // Un pedido en espera puede retomarse: la URL de Wompi se calcula igual que al crearlo.
+    const resumable = order.status === 'PENDING' && order.expires > config.now() && config.gatewayReady;
     return { reference: order.reference, status: order.status, created: order.created, paidAt: order.paid_at,
       terms: order.policy_version, product, seller, mode: config.mode, payment: paymentSummary(db.approvedPayment(order.reference)),
-      download: order.status === 'APPROVED' ? '/api/orders/' + order.reference + '/download' : null,
+      download: order.status === 'APPROVED' && !item ? '/api/orders/' + order.reference + '/download' : null,
+      checkout: resumable ? checkoutUrl(config, order) : null,
       license: licenseFor(order) };
   }
 
@@ -213,6 +220,51 @@ function createLanding(config, options = {}) {
     if (result.refused === 'order') fail(403, 'Esta licencia ya no está activa. Escríbenos con la referencia de tu pedido.');
     if (result.refused === 'limit') fail(409, 'Esta licencia ya está activa en ' + licenses.MAX_DEVICES + ' equipos. Desactívala en uno de ellos desde Casa › Premium.');
     return send(res, 200, { lease: licenses.issueLease({ reference: license.reference, device, now: config.now() }, config.licenseKey) });
+  }
+
+  /** Licencia vigente y equipo activado: lo que pide la tienda antes de vender o entregar. */
+  function storeOwner(body) {
+    const license = licenses.verifyLicense(body.license, require('node:crypto').createPublicKey(config.licenseKey));
+    const device = typeof body.device === 'string' ? body.device : '';
+    if (!license || !licenses.devicePattern.test(device)) fail(400, 'La licencia o el equipo no son válidos.');
+    const order = db.readOrder(license.reference);
+    if (!order || order.status !== 'APPROVED' || db.isItemOrder(license.reference)) fail(403, 'Esta licencia ya no está activa.');
+    if (!db.deviceActive(license.reference, device)) fail(403, 'Activa Premium en este equipo antes de usar la tienda.');
+    return { license, device };
+  }
+
+  /** La app pide el catálogo, compra un artículo o pide la lista firmada de lo que ya compró. */
+  async function storeRoute(req, res, action) {
+    if (action === 'catalog') {
+      requestLimit(req, 'catalog', 60);
+      if (!config.store.catalog.signature) fail(503, 'La tienda aún no está configurada en el servidor.');
+      return send(res, 200, { catalog: config.store.catalog.text, signature: config.store.catalog.signature, available: config.store.available() });
+    }
+    if (!config.licenseKey) fail(503, 'Las licencias aún no están configuradas en el servidor.');
+    if (action === 'entitlements') {
+      requestLimit(req, 'entitlements', 30);
+      const { license, device } = storeOwner(await jsonBody(req, 4096));
+      const items = db.ownedItems(license.reference);
+      return send(res, 200, { token: licenses.issueItems({ reference: license.reference, device, items, now: config.now() }, config.licenseKey) });
+    }
+    if (!config.store.available()) fail(503, 'La tienda aún no está disponible.');
+    requestLimit(req, 'store-order', 20);
+    const body = await jsonBody(req, 4096);
+    const { license } = storeOwner(body);
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !emailPattern.test(email) || body.acceptedTerms !== true || body.authorizedData !== true
+      || typeof body.requestId !== 'string' || !uuidPattern.test(body.requestId)) fail(400, 'Revisa tu correo y las aceptaciones de la compra.');
+    if (licenses.emailSubject(email) !== license.subject) fail(400, 'Usa el mismo correo con el que compraste Michi Premium.');
+    const offer = config.store.offer(typeof body.item === 'string' ? body.item : '');
+    if (!offer) fail(404, 'Ese artículo ya no está en la tienda.');
+    if (db.ownedItems(license.reference).includes(offer.item)) fail(409, 'Ya tienes este artículo.');
+    const offerVersion = require('node:crypto').createHash('sha256').update(JSON.stringify({ offer, seller: config.seller, policyVersion: config.policyVersion })).digest('hex');
+    const result = db.registerOrder({ requestId: body.requestId, email, offerVersion,
+      snapshot: { offer, seller: config.seller, owner: license.reference }, policyVersion: config.policyVersion });
+    if (result.conflict) fail(409, 'Este intento de compra ya terminó. Revisa tu pedido.');
+    const receiptUrl = new URL('/pago/' + result.order.reference, config.origin);
+    receiptUrl.hash = 'access=' + accessToken(config.secret, result.order.reference);
+    return send(res, 201, { reference: result.order.reference, receiptUrl: receiptUrl.href });
   }
 
   async function wompiEvent(req, res) {
@@ -244,6 +296,9 @@ function createLanding(config, options = {}) {
       // La app de escritorio no manda Origin: estas rutas van antes de la comprobación de origen.
       const licenseAction = /^\/api\/licenses\/(activate|release)$/.exec(pathname)?.[1];
       if (method === 'POST' && licenseAction) return await licenseRoute(req, res, licenseAction);
+      if (method === 'GET' && pathname === '/api/store/catalog') return await storeRoute(req, res, 'catalog');
+      const storeAction = /^\/api\/store\/(orders|entitlements)$/.exec(pathname)?.[1];
+      if (method === 'POST' && storeAction) return await storeRoute(req, res, storeAction);
       if (['GET', 'HEAD'].includes(method) && pathname.startsWith('/updates/')) {
         const file = updateFile(config.updatesDir, pathname.slice('/updates/'.length));
         if (!file) fail(404, 'No hay actualizaciones publicadas.');
@@ -296,6 +351,7 @@ function createLanding(config, options = {}) {
         if (['GET', 'HEAD'].includes(method) && action === 'download') {
           if (order.status !== 'APPROVED') fail(403, 'El pedido aún no habilita una descarga.');
           const { offer } = JSON.parse(order.snapshot);
+          if (offer.kind === 'item') fail(404, 'Este pedido se entrega dentro de Michi, no como descarga.');
           const file = privateFile(config.premiumDir, offer.artifact);
           if (!file) fail(503, 'El instalador de este pedido está temporalmente indisponible. Contacta a soporte con tu referencia.');
           return streamFile(req, res, file, { attachment: true, onSent: () => {
@@ -355,6 +411,7 @@ if (require.main === module) {
   server.listen(config.port, config.host, () => {
     console.log('Landing de Michi: ' + config.origin);
     console.log('Tienda: ' + (config.available() ? config.mode : 'oferta en preparación'));
+    console.log('Temas y accesorios: ' + (config.store.available() ? 'a la venta' : 'sin venta (revisa store.json, Wompi y la clave de licencias)'));
   });
 }
 

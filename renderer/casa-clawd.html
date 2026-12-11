@@ -204,6 +204,9 @@
         <button class="nav-item" data-section="sec-premium" role="tab" aria-selected="false">
           <span class="nav-label">Licencia y actualizaciones</span>
         </button>
+        <button class="nav-item" data-section="sec-tienda" role="tab" aria-selected="false">
+          <span class="nav-label">Tienda</span>
+        </button>
       </nav>
       <p class="nav-empty" id="nav-empty" role="status" aria-live="polite" hidden>No se encontraron ajustes.</p>
 
@@ -976,6 +979,55 @@
             <button type="button" class="btn-secondary" id="btn-update-check">Buscar ahora</button>
             <button type="button" class="btn-primary" id="btn-update-install" hidden>Reiniciar y actualizar</button>
           </div>
+        </div>
+      </section>
+
+      <!-- 16. Tienda de temas y accesorios del gatito (renderer/casa-premium.js) -->
+      <section class="casa-section" id="sec-tienda" role="tabpanel">
+        <header class="section-head">
+          <h3>Tienda</h3>
+          <p>Temas de color para la isla y accesorios para el gatito. Se pagan una vez y quedan en tu licencia de Michi Premium.</p>
+        </header>
+        <div class="about-card shop-preview-card">
+          <div class="shop-preview" id="shop-preview">
+            <div class="shop-preview-island">
+              <span class="shop-preview-kitten" id="shop-preview-kitten"></span>
+              <span class="shop-preview-eye" aria-hidden="true"></span>
+              <span class="shop-preview-bar" aria-hidden="true"><span></span></span>
+            </div>
+          </div>
+          <p class="field-hint" id="shop-preview-caption" aria-live="polite">Vista previa con lo que tienes puesto.</p>
+        </div>
+        <p class="field-hint" id="shop-status" role="status" aria-live="polite"></p>
+        <h4 class="settings-heading">Temas</h4>
+        <ul class="shop-list" id="shop-themes" aria-label="Temas"></ul>
+        <h4 class="settings-heading">Accesorios del gatito</h4>
+        <ul class="shop-list" id="shop-accessories" aria-label="Accesorios del gatito"></ul>
+        <form class="about-card shop-buy" id="shop-buy" hidden>
+          <h4 id="shop-buy-title">Comprar</h4>
+          <p id="shop-buy-price"></p>
+          <div class="form-group">
+            <label for="shop-buy-email">Correo de tu compra de Premium</label>
+            <input type="email" id="shop-buy-email" class="input-text" autocomplete="email" spellcheck="false" required maxlength="254">
+            <span class="field-hint">Debe ser el mismo con el que compraste Premium. Ahí llega el comprobante.</span>
+          </div>
+          <div class="form-group-toggle">
+            <input type="checkbox" id="shop-buy-terms" class="toggle-cb">
+            <label for="shop-buy-terms">Leí y acepto las condiciones de compra</label>
+          </div>
+          <div class="form-group-toggle">
+            <input type="checkbox" id="shop-buy-data" class="toggle-cb">
+            <label for="shop-buy-data">Autorizo el uso de mi correo para este pedido y su comprobante</label>
+          </div>
+          <div class="setup-actions">
+            <button type="button" class="btn-secondary" id="btn-shop-terms">Leer condiciones</button>
+            <button type="submit" class="btn-primary" id="btn-shop-pay">Ir a pagar</button>
+            <button type="button" class="btn-secondary" id="btn-shop-cancel">Cancelar</button>
+          </div>
+          <p class="field-hint" id="shop-buy-feedback" role="status" aria-live="polite"></p>
+        </form>
+        <div class="setup-actions">
+          <button type="button" class="btn-secondary" id="btn-shop-refresh">Actualizar tienda</button>
         </div>
       </section>
 

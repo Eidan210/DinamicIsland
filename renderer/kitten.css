@@ -1,6 +1,6 @@
 /* Gatito del archivo del usuario, con proporciones y accesorios propios.
    Todos los pasos dependen de clawd.js/beat.js; no hay relojes ni bucles CSS nuevos. */
-.kitten-art { display: none; --kitten-eye: #4ade80; }
+.kitten-art { display: none; --kitten-eye: var(--store-kitten-eye, #4ade80); }
 .clawd[data-mascot="kitten"] {
   --clawd-body: #f6f2ec;
   --clawd-light: #fff;
@@ -79,6 +79,10 @@
 .clawd[data-mode="dancing"]:is([data-music-scene="dj"], [data-music-scene="synth"]) .kitten-headphones,
 .clawd[data-costume="christmas"] .kitten-hat-christmas,
 .clawd[data-costume="halloween"] .kitten-hat-halloween { display: inline; }
+/* Accesorio de la tienda: sustituye al gorro de temporada mientras está puesto. */
+.clawd[data-store-accessory="on"] .kitten-hat-store { display: inline; }
+.clawd[data-store-accessory="on"] .kitten-hat:not(.kitten-hat-store) { display: none; }
+.kitten-hat-store { shape-rendering: geometricPrecision; }
 .clawd[data-mascot="kitten"]:is([data-costume="halloween"], [data-costume="christmas"]) .clawd-svg { translate: 0 0; }
 .kitten-mask { transform: translate(5.5px, 5px) scale(1, .8); shape-rendering: geometricPrecision; }
 .clawd[data-mascot="kitten"][data-mode="focused"][data-focus-scene="dual"] .kitten-eyes { visibility: visible; }

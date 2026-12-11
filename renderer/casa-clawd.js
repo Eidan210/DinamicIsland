@@ -107,6 +107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     'sec-ia': ['Asistentes', 'i-w-ai'],
     'sec-voz-acerca': ['Asistentes', 'i-mic'],
     'sec-premium': ['Premium', 'i-key'],
+    'sec-tienda': ['Premium', 'i-palette'],
   };
 
   const navGroups = new Map();

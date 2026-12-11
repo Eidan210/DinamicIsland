@@ -221,6 +221,13 @@ if (!hasSingleInstanceLock) {
     calendarAccounts.onChange((status) => sendToRenderer('calendar-accounts:state', status));
     calendarAccounts.initCalendarAccounts();
     license.initLicense();
+    // Tienda: la Casa recibe el catálogo y la isla solo el aspecto revisado.
+    const store = require('./main/store');
+    store.onChange((status, look) => {
+      sendToRenderer('store:state', status);
+      sendToRenderer('store:look', look);
+    });
+    store.initStore();
     updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
     helper.onHelperMessage('fullscreen', (msg) => {
       notchWindow.setFullscreenHidden(Boolean(msg && msg.active));

@@ -117,6 +117,11 @@ function describe(now = Date.now()) {
   return { ...base, state: active ? 'active' : lease.state === 'expired' ? 'expired' : 'pending', reference: masked, expires: lease.expires || null };
 }
 
+/** La licencia guardada, ya verificada (solo para main: nunca se manda a una ventana). */
+function currentLicense() {
+  return core.verifyLicense(load().key, publicKey());
+}
+
 function isPremiumActive() {
   return describe().state === 'active';
 }
@@ -220,4 +225,4 @@ function initLicense() {
   timer.unref?.();
 }
 
-module.exports = { initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey };
+module.exports = { initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey, currentLicense };

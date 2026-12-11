@@ -43,6 +43,10 @@ function openStore(filename, now = Date.now) {
       first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, released INTEGER,
       PRIMARY KEY (reference, device)
     );
+    CREATE TABLE IF NOT EXISTS item_orders (
+      reference TEXT PRIMARY KEY REFERENCES orders(reference), owner TEXT NOT NULL, item TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS item_orders_owner ON item_orders(owner);
     CREATE TABLE IF NOT EXISTS outbox (
       key TEXT PRIMARY KEY, job TEXT NOT NULL, reference TEXT NOT NULL, details TEXT,
       due INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER
@@ -78,6 +82,13 @@ function openStore(filename, now = Date.now) {
       key, job, reference, details, now());
   }
 
+  const isItemOrder = reference => Boolean(one('SELECT 1 FROM item_orders WHERE reference = ?', reference));
+  /** Artículos de la tienda pagados con la licencia de un pedido Premium. */
+  const ownedItems = owner => all(`SELECT DISTINCT item FROM item_orders JOIN orders USING (reference)
+    WHERE owner = ? AND status = 'APPROVED' ORDER BY item`, owner).map(row => row.item);
+  const deviceActive = (reference, device) => Boolean(one(
+    'SELECT 1 FROM activations WHERE reference = ? AND device = ? AND released IS NULL', reference, device));
+
   function registerOrder({ requestId, email, offerVersion, snapshot, policyVersion }) {
     const created = now();
     return atomic(() => {
@@ -92,6 +103,9 @@ function openStore(filename, now = Date.now) {
       run(`INSERT INTO orders (reference, request_id, email, offer_version, snapshot, policy_version, created, expires)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, reference, requestId, email, offerVersion, JSON.stringify(snapshot),
         policyVersion, created, Math.min(created + 30 * 60 * 1000, Date.parse(snapshot.offer.availableUntil)));
+      if (snapshot.offer.kind === 'item') {
+        run('INSERT INTO item_orders (reference, owner, item) VALUES (?, ?, ?)', reference, snapshot.owner, snapshot.offer.item);
+      }
       return { order: readOrder(reference) };
     });
   }
@@ -166,7 +180,7 @@ function openStore(filename, now = Date.now) {
   function activateDevice(reference, device, maxDevices) {
     return atomic(() => {
       const order = readOrder(reference);
-      if (!order || order.status !== 'APPROVED') return { refused: 'order' };
+      if (!order || order.status !== 'APPROVED' || isItemOrder(reference)) return { refused: 'order' };
       const current = one('SELECT * FROM activations WHERE reference = ? AND device = ?', reference, device);
       if (current && current.released === null) {
         run('UPDATE activations SET last_seen = ? WHERE reference = ? AND device = ?', now(), reference, device);
@@ -186,7 +200,7 @@ function openStore(filename, now = Date.now) {
   }
 
   return {
-    activateDevice, releaseDevice,
+    activateDevice, releaseDevice, isItemOrder, ownedItems, deviceActive,
     activations: reference => all('SELECT device, first_seen, last_seen, released FROM activations WHERE reference = ? ORDER BY first_seen', reference),
     readOrder, readTicket, registerOrder, applyPayment, eventSeen, registerTicket, updateTicket, takeMail, approvedPayment,
     markDownload: reference => run('INSERT OR IGNORE INTO downloads (reference, first_sent) VALUES (?, ?)', reference, now()),

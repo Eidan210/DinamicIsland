@@ -323,6 +323,18 @@ function registerIpcHandlers() {
   onRendererRequest('calendar:event-update', (accountId, remoteId, draft) => calendarAccounts.updateEvent(cleanId(accountId), cleanId(remoteId), draft));
   onRendererRequest('calendar:event-delete', (accountId, remoteId) => calendarAccounts.deleteEvent(cleanId(accountId), cleanId(remoteId)));
 
+  // Premium: tienda de temas y accesorios del gatito (main/store.js)
+  const store = require('./store');
+  onRendererRequest('store:get', () => store.describe(), { casa: true });
+  onRendererRequest('store:refresh', () => store.refresh(), { casa: true });
+  onRendererRequest('store:buy', (options) => store.buy(options && typeof options === 'object' ? {
+    item: cleanId(options.item), email: cleanId(options.email),
+    acceptedTerms: options.acceptedTerms === true, authorizedData: options.authorizedData === true,
+  } : {}), { casa: true });
+  onRendererRequest('store:equip', (kind, id) => store.equip(cleanId(kind), cleanId(id)), { casa: true });
+  onRendererRequest('store:open-terms', () => store.openTerms(), { casa: true });
+  onRendererRequest('store:look', () => store.getLook());
+
   // Agua / Hidratación (Fase 12)
   onRendererRequest('water:get', () => water.getWaterState());
   onRendererRequest('water:drink', (ml) => water.drinkWater(ml));

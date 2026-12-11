@@ -4,7 +4,8 @@
 //  Solo pinta lo que devuelve main/license.js y main/updater.js. La clave nunca
 //  se muestra completa: el estado trae una referencia recortada del pedido.
 //  También pinta en Casa › Avisos qué apps de Windows pasan a la isla, en
-//  Casa › Horario los calendarios conectados y en Casa › Focus la semana.
+//  Casa › Horario los calendarios conectados, en Casa › Focus la semana y en
+//  Casa › Tienda los temas y accesorios del gatito.
 // =============================================================================
 
 const $ = id => document.getElementById(id);
@@ -302,6 +303,170 @@ function loadFocusInsights() {
   void notch.focusStats.insights().then(renderFocusInsights).catch(() => {});
 }
 
+// -----------------------------------------------------------------------------
+// Casa › Tienda (Premium): temas de color y accesorios del gatito
+// -----------------------------------------------------------------------------
+
+const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+const shopModules = Promise.all([import('./modules/shop-look.js'), import('./modules/kitten.js')]);
+let shopState = null;
+let shopTrying = { theme: null, accessory: null };
+let shopBuying = null;
+
+async function renderShopPreview() {
+  const [{ applyShopColors }, { createKittenPreview }] = await shopModules;
+  const items = shopState?.items || [];
+  const pick = kind => shopTrying[kind]
+    || items.find(item => item.kind === kind && item.equipped) || null;
+  const theme = pick('theme');
+  const accessory = pick('accessory');
+  applyShopColors($('shop-preview'), theme?.colors || null);
+  $('shop-preview-kitten').replaceChildren(createKittenPreview(document, 'sentado', { accessory: accessory?.accessory || null }));
+  const names = [theme?.name, accessory?.name].filter(Boolean);
+  const trying = shopTrying.theme || shopTrying.accessory;
+  $('shop-preview-caption').textContent = trying
+    ? 'Probando: ' + names.join(' y ') + '. Nada cambia en la isla hasta que lo compres y lo uses.'
+    : names.length ? 'Tienes puesto: ' + names.join(' y ') + '.' : 'Vista previa con el aspecto de siempre.';
+}
+
+function shopButton(label, onClick, primary = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = primary ? 'btn-primary' : 'btn-secondary';
+  button.textContent = label;
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function shopSwatches(item) {
+  const swatches = document.createElement('span');
+  swatches.className = 'shop-swatches';
+  swatches.setAttribute('aria-hidden', 'true');
+  for (const color of [item.colors?.accent, item.colors?.eye, item.colors?.kittenEye]) {
+    if (!/^#[0-9a-f]{6}$/i.test(color || '')) continue;
+    const dot = document.createElement('span');
+    dot.className = 'shop-swatch';
+    dot.style.backgroundColor = color;
+    swatches.appendChild(dot);
+  }
+  return swatches;
+}
+
+function renderShopItem(item) {
+  const kind = item.kind === 'theme' ? 'theme' : 'accessory';
+  const row = document.createElement('li');
+  row.className = 'shop-item';
+  row.dataset.owned = String(item.owned);
+  row.dataset.equipped = String(item.equipped);
+  const info = document.createElement('div');
+  info.className = 'shop-item-info';
+  const name = document.createElement('strong');
+  name.textContent = item.name;
+  if (item.equipped) {
+    const tag = document.createElement('span');
+    tag.className = 'premium-tag';
+    tag.textContent = 'Puesto';
+    name.appendChild(tag);
+  }
+  const meta = document.createElement('small');
+  meta.textContent = [item.description, item.owned ? 'Ya es tuyo' : money.format(item.amount / 100) + ' COP, IVA incluido'].filter(Boolean).join(' · ');
+  info.append(name, meta);
+  const actions = document.createElement('div');
+  actions.className = 'shop-item-actions';
+  const trying = shopTrying[kind]?.id === item.id;
+  actions.appendChild(shopButton(trying ? 'Dejar de probar' : 'Probar', () => {
+    shopTrying[kind] = trying ? null : item;
+    renderShop(shopState);
+  }));
+  if (item.owned) {
+    actions.appendChild(shopButton(item.equipped ? 'Quitar' : 'Usar', async () => {
+      const result = await notch.store.equip(kind, item.equipped ? '' : item.id);
+      if (result?.ok === false) $('shop-status').textContent = result.error;
+      else {
+        shopTrying[kind] = null;
+        renderShop(result.status);
+      }
+    }, !item.equipped));
+  } else {
+    const buy = shopButton('Comprar', () => openShopBuy(item), true);
+    buy.disabled = !shopState?.premium || !shopState?.available || Boolean(shopState?.pending);
+    actions.appendChild(buy);
+  }
+  if (kind === 'theme') row.appendChild(shopSwatches(item));
+  row.append(info, actions);
+  return row;
+}
+
+function renderShop(status) {
+  if (!status || !$('shop-themes')) return;
+  shopState = status;
+  const items = Array.isArray(status.items) ? status.items : [];
+  for (const kind of ['theme', 'accessory']) {
+    const current = shopTrying[kind];
+    if (current) shopTrying[kind] = items.find(item => item.id === current.id) || null;
+  }
+  const themes = items.filter(item => item.kind === 'theme');
+  const accessories = items.filter(item => item.kind === 'accessory');
+  const empty = text => {
+    const row = document.createElement('li');
+    row.className = 'shop-empty';
+    row.textContent = text;
+    return row;
+  };
+  $('shop-themes').replaceChildren(...(themes.length ? themes.map(renderShopItem) : [empty('Aún no hay temas en la tienda.')]));
+  $('shop-accessories').replaceChildren(...(accessories.length ? accessories.map(renderShopItem) : [empty('Aún no hay accesorios en la tienda.')]));
+  let message = status.error || '';
+  if (!message && status.loading) message = 'Buscando novedades en la tienda…';
+  else if (!message && status.pending) message = 'Cuando Wompi confirme el pago, el artículo aparece aquí solo. Puedes cerrar esta ventana.';
+  else if (!message && !status.configured) message = 'Esta versión aún no trae la clave pública de Michi.';
+  else if (!message && !status.server) message = 'Esta versión no tiene la dirección del servidor de Michi.';
+  else if (!message && !status.premium) message = 'Puedes probar todo aquí. Para comprar y usar artículos, activa Premium en Licencia y actualizaciones.';
+  else if (!message && !status.available && items.length) message = 'La venta de artículos aún no está abierta. Lo que ya compraste sigue funcionando.';
+  $('shop-status').textContent = message;
+  $('btn-shop-refresh').disabled = Boolean(status.loading);
+  void renderShopPreview();
+}
+
+function openShopBuy(item) {
+  shopBuying = item;
+  $('shop-buy').hidden = false;
+  $('shop-buy-title').textContent = 'Comprar ' + item.name;
+  $('shop-buy-price').textContent = money.format(item.amount / 100) + ' COP en un solo pago, IVA incluido (' + money.format(item.vat / 100) + ' COP). Pagas en Wompi desde tu navegador.';
+  $('shop-buy-terms').checked = false;
+  $('shop-buy-data').checked = false;
+  $('shop-buy-feedback').textContent = '';
+  $('shop-buy-email').focus();
+}
+
+function closeShopBuy() {
+  shopBuying = null;
+  $('shop-buy').hidden = true;
+}
+
+async function submitShopBuy(event) {
+  event.preventDefault();
+  if (!shopBuying) return;
+  const feedback = $('shop-buy-feedback');
+  const email = $('shop-buy-email').value.trim();
+  if (!$('shop-buy-email').checkValidity() || !email) { feedback.textContent = 'Escribe el correo con el que compraste Premium.'; return; }
+  if (!$('shop-buy-terms').checked || !$('shop-buy-data').checked) { feedback.textContent = 'Marca las dos casillas para seguir.'; return; }
+  const pay = $('btn-shop-pay');
+  pay.disabled = true;
+  feedback.textContent = 'Creando tu pedido…';
+  try {
+    const result = await notch.store.buy({ item: shopBuying.id, email, acceptedTerms: true, authorizedData: true });
+    if (result?.ok) {
+      closeShopBuy();
+      $('shop-status').textContent = 'Abrimos tu comprobante en el navegador. Paga desde ahí con Wompi y vuelve: el artículo aparece solo.';
+    } else feedback.textContent = result?.error || 'No se pudo crear el pedido.';
+  } finally { pay.disabled = false; }
+}
+
+function loadShop() {
+  if (!notch?.store?.get) return;
+  void notch.store.get().then(renderShop).catch(() => {});
+}
+
 function init() {
   if ($('notification-apps')) {
     loadNotificationApps();
@@ -324,6 +489,17 @@ function init() {
     loadFocusInsights();
     notch?.focusStats?.onChange?.(loadFocusInsights);
     document.querySelector('[data-section="sec-focus"]')?.addEventListener('click', loadFocusInsights);
+  }
+
+  if ($('shop-themes') && notch?.store) {
+    loadShop();
+    notch.store.onChange(renderShop);
+    $('btn-shop-refresh').addEventListener('click', () => void notch.store.refresh().then(renderShop).catch(() => {}));
+    $('shop-buy').addEventListener('submit', event => void submitShopBuy(event));
+    $('btn-shop-cancel').addEventListener('click', closeShopBuy);
+    $('btn-shop-terms').addEventListener('click', () => void notch.store.openTerms());
+    $('shop-buy-email').addEventListener('keydown', event => event.stopPropagation());
+    document.querySelector('[data-section="sec-tienda"]')?.addEventListener('click', loadShop);
   }
 
   if (!notch?.license || !$('sec-premium')) return;

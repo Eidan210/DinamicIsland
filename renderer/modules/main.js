@@ -71,6 +71,7 @@ import { initBattery } from './battery.js';
 import { handleKeyboardEvent, handleClipboardEvent } from './key-cue.js';
 import { initNote, loadNote } from './note.js';
 import { initTheme, setTheme } from './theme.js';
+import { initShop } from './shop.js';
 import { initMotion, applyMotionSetting } from './motion.js';
 import { initAi, setAiState } from './ai.js';
 import { initChat, loadChat, applyChatSettings, onChatBusyChange } from './chat.js';
@@ -129,6 +130,7 @@ function loadInitialContent() {
 async function init() {
   // 1. Cada módulo registra sus botones y los avisos de main.js que le tocan.
   initTheme();
+  initShop();
   initMotion();
   initLight();
   initIsland();

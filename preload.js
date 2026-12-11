@@ -642,6 +642,21 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     deactivate: () => ipcRenderer.invoke('license:deactivate'),
     onChange: (callback) => subscribe('license:state', callback),
   },
+  // ---------- Premium: tienda de temas y accesorios del gatito ----------
+  store: {
+    get: () => ipcRenderer.invoke('store:get'),
+    refresh: () => ipcRenderer.invoke('store:refresh'),
+    buy: (options) => ipcRenderer.invoke('store:buy', {
+      item: String(options?.item || '').slice(0, 40), email: String(options?.email || '').slice(0, 254),
+      acceptedTerms: options?.acceptedTerms === true, authorizedData: options?.authorizedData === true,
+    }),
+    equip: (kind, id) => ipcRenderer.invoke('store:equip', String(kind), String(id || '').slice(0, 40)),
+    openTerms: () => ipcRenderer.invoke('store:open-terms'),
+    onChange: (callback) => subscribe('store:state', callback),
+    /** La isla: colores y figuras revisados del tema y el accesorio puestos. */
+    look: () => ipcRenderer.invoke('store:look'),
+    onLook: (callback) => subscribe('store:look', callback),
+  },
   updates: {
     get: () => ipcRenderer.invoke('update:get'),
     check: () => ipcRenderer.invoke('update:check'),

@@ -1,5 +1,6 @@
 // La misma ilustración del archivo del usuario, con piezas articuladas y el reloj de la isla.
 import { KITTEN_PALETTE, KITTEN_POSES } from '../mascots/kitten-data.js';
+import { buildAccessory } from './shop-look.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const POSE_NAMES = { sentado: 'sit', saludando: 'wave', acostado: 'loaf', durmiendo: 'sleep', caminando_1: 'walk-1', caminando_2: 'walk-2', caminando_3: 'walk-3', caminando_4: 'walk-4' };
@@ -36,6 +37,31 @@ function makeHat(doc, pose, costume) {
     hat.appendChild(node(doc, 'rect', { class: 'kitten-witch-buckle', x: '-.8', y: '-.65', width: '1.5', height: '1.2', rx: '.15' }));
   }
   return hat;
+}
+
+/** Accesorio de la tienda sobre la frente, con el mismo apoyo que los gorros. */
+function makeStoreAccessory(doc, pose, accessory) {
+  const group = buildAccessory(doc, accessory);
+  if (!group) return null;
+  const [x, y] = HEAD_SEATS[pose] || HEAD_SEATS.sentado;
+  group.setAttribute('transform', `translate(${x} ${y})`);
+  return group;
+}
+
+let storeAccessory = null;
+
+/** Pone o quita (null) el accesorio comprado en todas las poses ya dibujadas. */
+export function setKittenAccessory(accessory) {
+  // Solo se guarda si todas sus figuras pasan la revisión de shop-look.js.
+  storeAccessory = accessory && buildAccessory(document, accessory) ? accessory : null;
+  const host = document.getElementById('clawd');
+  if (!host) return;
+  host.querySelectorAll('.kitten-hat-store').forEach(node => node.remove());
+  host.querySelectorAll('.kitten-art .kitten-pose').forEach(sprite => {
+    const piece = storeAccessory && makeStoreAccessory(document, sprite.dataset.pose, storeAccessory);
+    if (piece) sprite.querySelector('.kitten-head').appendChild(piece);
+  });
+  host.dataset.storeAccessory = storeAccessory ? 'on' : '';
 }
 
 function makeHeadphones(doc) {
@@ -193,14 +219,16 @@ function makePose(doc, pose, articulated = true) {
   return group;
 }
 
-export function createKittenPreview(doc = document, pose = 'sentado', { costume = 'none' } = {}) {
+export function createKittenPreview(doc = document, pose = 'sentado', { costume = 'none', accessory = null } = {}) {
   const svg = node(doc, 'svg', { viewBox: '6 -1 23 21', 'aria-hidden': 'true', class: 'kitten-preview', 'shape-rendering': 'crispEdges' });
   const art = makePose(doc, pose, false);
   if (costume === 'auto') {
     const now = new Date(), month = now.getMonth() + 1, day = now.getDate();
     costume = month === 10 && day >= 24 ? 'halloween' : month === 12 && day >= 20 && day <= 26 ? 'christmas' : 'none';
   }
-  if (costume === 'christmas' || costume === 'halloween') art.querySelector('.kitten-head').appendChild(makeHat(doc, pose, costume));
+  const piece = accessory && makeStoreAccessory(doc, pose, accessory);
+  if (piece) art.querySelector('.kitten-head').appendChild(piece);
+  else if (costume === 'christmas' || costume === 'halloween') art.querySelector('.kitten-head').appendChild(makeHat(doc, pose, costume));
   svg.appendChild(art);
   return svg;
 }
@@ -216,6 +244,8 @@ export function ensureKittenPoses(...poses) {
     const head = sprite.querySelector('.kitten-head');
     head.appendChild(makeHat(document, pose, 'christmas'));
     head.appendChild(makeHat(document, pose, 'halloween'));
+    const piece = storeAccessory && makeStoreAccessory(document, pose, storeAccessory);
+    if (piece) head.appendChild(piece);
     if (front) {
       head.appendChild(makeHeadphones(document));
       const mask = host.querySelector('.clawd-body > .clawd-anonymous')?.cloneNode(true);

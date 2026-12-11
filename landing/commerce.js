@@ -261,13 +261,16 @@
 
     function showOrder(order, note) {
       knownOrder = order;
-      const [title, detail] = statuses[order.status];
+      const item = order.product.kind === 'item';
+      let [title, detail] = statuses[order.status];
+      if (item && order.status === 'PENDING') detail = 'Tu artículo se activará solo en Michi cuando Wompi confirme el pago.';
+      if (item && order.status === 'APPROVED') detail = 'Tu artículo ya está en Michi › Casa › Tienda. Guarda el comprobante para futuras consultas.';
       setText('order-status', title);
       const sandbox = order.mode === 'sandbox' ? 'Entorno de pruebas de Wompi. ' : '';
       showResult(message, sandbox + (note || detail), Boolean(note));
       setText('order-reference', order.reference);
       setText('order-seller', order.seller.name + ' · ' + order.seller.taxId);
-      setText('order-product', order.product.name + ' · ' + order.product.version);
+      setText('order-product', order.product.name + (order.product.version ? ' · ' + order.product.version : ''));
       setText('order-date', dateTime(order.paidAt || order.created));
       setText('order-total', money(order.product.amount) + ' COP · Pago único');
       setText('order-tax', money(order.product.vat) + ' COP');
@@ -282,7 +285,13 @@
       download.hidden = order.status !== 'APPROVED' || order.download !== route + '/download';
       if (download.hidden) download.removeAttribute('href');
       else download.href = order.download;
-      print.hidden = download.hidden;
+      print.hidden = order.status !== 'APPROVED';
+      // Un pedido en espera se puede pagar desde aquí (Wompi solo acepta su propio checkout).
+      const pay = byId('order-pay');
+      const checkout = typeof order.checkout === 'string' && order.checkout.startsWith('https://checkout.wompi.co/p/') ? order.checkout : '';
+      pay.hidden = order.status !== 'PENDING' || !checkout;
+      if (pay.hidden) pay.removeAttribute('href');
+      else pay.href = checkout;
       refresh.hidden = order.status !== 'PENDING';
       if (order.status === 'PENDING' && polls < 15) {
         timer = setTimeout(() => { polls++; void update(false); }, 6000);
@@ -313,6 +322,7 @@
         download.hidden = true;
         download.removeAttribute('href');
         print.hidden = true;
+        byId('order-pay').hidden = true;
       } finally { refresh.disabled = false; }
     }
 
