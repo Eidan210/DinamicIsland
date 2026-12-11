@@ -1,0 +1,526 @@
+// =============================================================================
+//  main/hey-michi.js — «Hey Michi», asistente por voz (Premium)
+// -----------------------------------------------------------------------------
+//  1. WinHelper escucha la frase con sherpa-onnx, en el equipo. Antes de oírla
+//     no se graba nada ni sale nada del PC.
+//  2. Al oírla, voice.js graba la orden con el Whisper del dictado y para
+//     cuando la persona calla.
+//  3. hey-michi-core entiende la orden con reglas; si no encaja y está
+//     permitido, la IA rápida elige UNA acción de una lista cerrada.
+//  4. Michi responde en la isla (y en voz, si se pide) y vuelve a escuchar.
+//
+//  Se apaga con el interruptor de la Casa, en modo juego, mientras se dicta y
+//  sin Premium. La isla muestra un punto mientras escucha.
+// =============================================================================
+
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const https = require('node:https');
+const { execFile, spawn } = require('node:child_process');
+const core = require('./hey-michi-core');
+
+let electron = null;
+try { electron = require('electron'); } catch {}
+if (typeof electron !== 'object') electron = null;
+
+const MODEL_NAME = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';
+const MODEL_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/${MODEL_NAME}.tar.bz2`;
+const MODEL_HOSTS = new Set(['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
+const SENSITIVITY = { low: { threshold: 0.35, score: 1.0 }, normal: { threshold: 0.25, score: 1.5 }, high: { threshold: 0.15, score: 2.0 } };
+const AUMID_PATTERN = /^[A-Za-z0-9{][A-Za-z0-9 ._\-!{}\\]{0,199}$/;
+const REPLY_MS = 7000;
+const CAPTURE_MAX_MS = 10_000;
+
+let deps = null;
+let status = { state: 'off', reason: 'disabled', heard: '', reply: '' };
+let helperListening = false;
+let startRequested = false;
+let endpointer = null;
+let captureTimer = null;
+let replyTimer = null;
+let syncTimer = null;
+let download = null;
+let appsCache = { at: 0, apps: [] };
+let generation = 0;
+let errorAt = 0;
+const ERROR_PAUSE_MS = 60_000;
+
+// ---------------------------------------------------------------------------
+// Dependencias (en las pruebas se sustituyen por dobles)
+// ---------------------------------------------------------------------------
+
+function defaultDeps() {
+  const { state, ROOT_DIR } = require('./state');
+  const helper = require('./helper');
+  return {
+    settings: () => state.settings || {},
+    rootDir: ROOT_DIR,
+    userData: () => (electron?.app?.getPath ? electron.app.getPath('userData') : path.join(require('node:os').tmpdir(), 'notch-hey-michi')),
+    resourcesPath: () => (electron?.app?.isPackaged ? process.resourcesPath : ''),
+    sendToHelper: helper.sendToHelper,
+    onHelperMessage: helper.onHelperMessage,
+    onHelperStatus: helper.onHelperStatus,
+    helperReady: () => helper.getHelperStatus() === 'ok',
+    voice: require('./voice'),
+    premium: () => { try { return require('./edition').isPremiumEdition(); } catch { return false; } },
+    gamingBusy: () => {
+      try { return ['starting', 'active', 'restoring'].includes(require('./gaming').getState()?.phase); } catch { return false; }
+    },
+    sendToRenderer: require('./bridge').sendToRenderer,
+    addNotice: (notice) => require('./notices').addNotice(notice),
+    media: (command) => require('./music').sendMediaCommand(command),
+    addTask: (task) => require('./tasks').addTask(task),
+    focus: (command) => {
+      const pomodoro = require('./pomodoro');
+      if (command === 'start') pomodoro.startPomodoro();
+      else pomodoro.pausePomodoro();
+    },
+    askAi: (prompt) => require('./ai-translate').askQuickOnce(prompt),
+    readClipboard: () => (electron?.clipboard?.readText ? electron.clipboard.readText() : ''),
+    listApps,
+    openApp,
+    now: () => Date.now(),
+    platform: process.platform,
+  };
+}
+
+function d() {
+  if (!deps) deps = defaultDeps();
+  return deps;
+}
+
+// ---------------------------------------------------------------------------
+// Modelo de palabras clave
+// ---------------------------------------------------------------------------
+
+function modelDirs() {
+  const settings = d().settings();
+  const dirs = [];
+  if (settings.heyMichiModelDir) dirs.push(settings.heyMichiModelDir);
+  const base = path.join(d().userData(), 'models', 'kws');
+  dirs.push(path.join(base, MODEL_NAME), base);
+  if (d().resourcesPath()) dirs.push(path.join(d().resourcesPath(), 'models', 'kws', MODEL_NAME));
+  dirs.push(path.join(d().rootDir, 'models', 'kws', MODEL_NAME));
+  return dirs;
+}
+
+function pick(files, prefix) {
+  const matches = files.filter(name => name.startsWith(prefix) && name.endsWith('.onnx')).sort();
+  return matches.find(name => name.includes('int8')) || matches[0] || '';
+}
+
+/** Busca encoder, decoder, joiner y tokens.txt. Devuelve null si falta algo. */
+function findModel() {
+  for (const dir of modelDirs()) {
+    let files;
+    try { files = fs.readdirSync(dir); } catch { continue; }
+    const encoder = pick(files, 'encoder');
+    const decoder = pick(files, 'decoder');
+    const joiner = pick(files, 'joiner');
+    if (!encoder || !decoder || !joiner || !files.includes('tokens.txt')) continue;
+    return {
+      dir,
+      encoder: path.join(dir, encoder),
+      decoder: path.join(dir, decoder),
+      joiner: path.join(dir, joiner),
+      tokens: path.join(dir, 'tokens.txt'),
+      keywords: files.includes('hey-michi-keywords.txt') ? path.join(dir, 'hey-michi-keywords.txt') : '',
+    };
+  }
+  return null;
+}
+
+/** Escribe el archivo de palabras clave a partir de tokens.txt (salvo que el modelo traiga uno propio). */
+function keywordsFile(model) {
+  if (model.keywords) return model.keywords;
+  const tuning = SENSITIVITY[d().settings().heyMichiSensitivity] || SENSITIVITY.normal;
+  const lines = core.keywordLines(fs.readFileSync(model.tokens, 'utf8'), tuning);
+  if (!lines.length) throw new Error('El modelo no puede escribir «Hey Michi» con sus tokens.');
+  const file = path.join(d().userData(), 'hey-michi-keywords.txt');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  return file;
+}
+
+// ---------------------------------------------------------------------------
+// Estado visible (isla y Casa)
+// ---------------------------------------------------------------------------
+
+function describe() {
+  const settings = d().settings();
+  return {
+    ...status,
+    enabled: settings.heyMichi === true,
+    premium: d().premium(),
+    modelReady: Boolean(findModel()),
+    downloading: download ? download.percent : null,
+    speak: settings.heyMichiSpeak === true,
+    ai: settings.heyMichiAi !== false,
+  };
+}
+
+function setStatus(next) {
+  status = { heard: '', reply: '', reason: '', ...next };
+  if (status.state === 'error') errorAt = d().now();
+  d().sendToRenderer('hey:state', describe());
+}
+
+/** ¿Debe estar escuchando ahora? Si no, por qué. */
+function blocker() {
+  const settings = d().settings();
+  if (settings.heyMichi !== true) return 'disabled';
+  if (!d().premium()) return 'premium';
+  if (!findModel()) return 'model';
+  if (!d().helperReady()) return 'helper';
+  if (d().gamingBusy()) return 'gaming';
+  if (d().voice.isCapturingCommand() || d().voice.getVoiceState() !== 'idle') return 'dictation';
+  return '';
+}
+
+/** Enciende o apaga la escucha según los ajustes y lo que pasa en el equipo. */
+function sync() {
+  if (['hearing', 'thinking', 'reply'].includes(status.state)) return;
+  const reason = blocker();
+  if (reason) {
+    if (helperListening || startRequested) d().sendToHelper('wake stop');
+    helperListening = false;
+    startRequested = false;
+    const state = reason === 'disabled' ? 'off' : 'paused';
+    if (status.state !== state || status.reason !== reason) setStatus({ state, reason });
+    return;
+  }
+  if (helperListening || startRequested) return;
+  // Tras un error se espera un minuto antes de reintentar solo (no se insiste cada pocos segundos).
+  if (status.state === 'error' && d().now() - errorAt < ERROR_PAUSE_MS) return;
+  let model;
+  try {
+    model = findModel();
+    const options = { encoder: model.encoder, decoder: model.decoder, joiner: model.joiner, tokens: model.tokens, keywords: keywordsFile(model),
+      ...(SENSITIVITY[d().settings().heyMichiSensitivity] || SENSITIVITY.normal) };
+    startRequested = true;
+    d().sendToHelper(`wake start ${JSON.stringify(options)}`);
+    setStatus({ state: 'starting' });
+  } catch (error) {
+    setStatus({ state: 'error', reason: 'keywords', reply: error.message });
+  }
+}
+
+function backToListening(delay = 0) {
+  clearTimeout(replyTimer);
+  const ticket = generation;
+  replyTimer = setTimeout(() => {
+    if (ticket !== generation) return;
+    setStatus({ state: 'idle' });
+    sync();
+  }, delay);
+  replyTimer.unref?.();
+}
+
+// ---------------------------------------------------------------------------
+// Flujo de una orden
+// ---------------------------------------------------------------------------
+
+function onWake(message) {
+  if (!message || typeof message !== 'object') return;
+  if (message.event === 'status') {
+    helperListening = message.listening === true;
+    startRequested = false;
+    if (helperListening && !['hearing', 'thinking', 'reply'].includes(status.state)) {
+      if (blocker()) sync();
+      else setStatus({ state: 'listening' });
+    }
+    return;
+  }
+  if (message.event === 'error') {
+    helperListening = false;
+    startRequested = false;
+    setStatus({ state: 'error', reason: String(message.error || 'error').slice(0, 40), reply: String(message.message || '').slice(0, 200) });
+    return;
+  }
+  if (message.event === 'detected') {
+    helperListening = false;
+    startRequested = false;
+    if (blocker() && blocker() !== 'dictation') return sync();
+    startCommand();
+  }
+}
+
+function startCommand() {
+  generation += 1;
+  const ticket = generation;
+  endpointer = core.createEndpointer();
+  const result = d().voice.captureCommand({
+    onLevel: (level) => {
+      if (ticket !== generation || !endpointer) return;
+      const verdict = endpointer.push(level, d().now());
+      if (verdict === 'stop') finishCapture(ticket);
+      else if (verdict === 'timeout') cancelCapture(ticket);
+    },
+    onTranscript: (text) => { if (ticket === generation) void handleHeard(text, ticket); },
+    onError: (code) => {
+      if (ticket !== generation) return;
+      clearTimeout(captureTimer);
+      endpointer = null;
+      if (code === 'cancelled') {
+        // Esc en la isla o el atajo del dictado: se descarta la orden sin decir nada.
+        setStatus({ state: 'idle' });
+        return backToListening(0);
+      }
+      setStatus({ state: 'error', reason: String(code || 'voice').slice(0, 40) });
+      backToListening(3000);
+    },
+  });
+  if (!result.ok) {
+    setStatus({ state: 'error', reason: result.error });
+    backToListening(3000);
+    return;
+  }
+  setStatus({ state: 'hearing' });
+  clearTimeout(captureTimer);
+  captureTimer = setTimeout(() => finishCapture(ticket), CAPTURE_MAX_MS);
+  captureTimer.unref?.();
+}
+
+function finishCapture(ticket) {
+  if (ticket !== generation || status.state !== 'hearing') return;
+  clearTimeout(captureTimer);
+  endpointer = null;
+  if (d().voice.finishCommand()) setStatus({ state: 'thinking' });
+}
+
+function cancelCapture(ticket) {
+  if (ticket !== generation) return;
+  clearTimeout(captureTimer);
+  endpointer = null;
+  // voice.cancelCommand avisa con onError('cancelled'), que vuelve a escuchar.
+  if (!d().voice.cancelCommand()) {
+    setStatus({ state: 'idle' });
+    backToListening(0);
+  }
+}
+
+async function handleHeard(text, ticket) {
+  clearTimeout(captureTimer);
+  const heard = String(text || '').trim().slice(0, 300);
+  setStatus({ state: 'thinking', heard });
+  let action = core.parseCommand(heard, { now: d().now() });
+  if (!action && d().settings().heyMichiAi !== false) {
+    const answer = await d().askAi(core.buildAiPrompt(heard, { now: d().now() }));
+    if (ticket !== generation) return;
+    action = answer?.ok ? core.parseAiAction(answer.text) : null;
+  }
+  let reply;
+  try {
+    reply = action ? await run(action) : `No entendí «${heard || '…'}».`;
+  } catch (error) {
+    reply = 'No pude hacerlo: ' + String(error?.message || error).slice(0, 120);
+  }
+  if (ticket !== generation) return;
+  if (!reply) {
+    setStatus({ state: 'idle' });
+    return backToListening(0);
+  }
+  setStatus({ state: 'reply', heard, reply });
+  d().addNotice({ key: 'hey-michi', title: 'Michi', text: reply, kind: 'info', tone: 'info' });
+  backToListening(REPLY_MS);
+}
+
+const MEDIA_REPLY = { play: 'Música en marcha.', pause: 'Música en pausa.', next: 'Siguiente canción.', previous: 'Canción anterior.' };
+
+function timeReply(now) {
+  const date = new Date(now);
+  const time = date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  const day = date.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `Son las ${time}, ${day}.`;
+}
+
+/** Ejecuta una acción ya validada por hey-michi-core. Devuelve la respuesta para la isla. */
+async function run(raw) {
+  const action = core.validateAction(raw);
+  if (!action) return 'Eso no lo puedo hacer por voz.';
+  switch (action.action) {
+    case 'none': return '';
+    case 'time': return timeReply(d().now());
+    case 'answer': return action.text;
+    case 'media':
+      d().media(action.command);
+      return MEDIA_REPLY[action.command];
+    case 'focus':
+      d().focus(action.command);
+      return action.command === 'start' ? 'Focus en marcha.' : 'Focus en pausa.';
+    case 'task': {
+      const result = d().addTask({ text: action.text, date: action.date, dueTime: action.time });
+      if (!result?.ok) return 'No pude crear la tarea.';
+      const when = [action.date ? `para el ${action.date}` : '', action.time ? `a las ${action.time}` : ''].filter(Boolean).join(' ');
+      return `Tarea creada: ${action.text}${when ? ` (${when})` : ''}.`;
+    }
+    case 'open': {
+      const app = core.matchApp(action.app, await d().listApps());
+      if (!app) return `No encontré ${action.app} en el menú Inicio.`;
+      return d().openApp(app.appId) ? `Abriendo ${app.name}.` : `No pude abrir ${app.name}.`;
+    }
+    case 'summarize': {
+      const clip = String(d().readClipboard() || '').trim();
+      if (!clip) return 'No tienes texto copiado.';
+      const answer = await d().askAi(core.buildSummaryPrompt(clip));
+      if (!answer?.ok) return 'No pude resumirlo: no hay una IA rápida disponible.';
+      return core.validateAction({ action: 'answer', text: answer.text })?.text || 'No pude resumirlo.';
+    }
+    default: return 'Eso no lo puedo hacer por voz.';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Apps del menú Inicio (Windows)
+// ---------------------------------------------------------------------------
+
+function listApps() {
+  if (process.platform !== 'win32') return Promise.resolve([]);
+  if (Date.now() - appsCache.at < 10 * 60_000) return Promise.resolve(appsCache.apps);
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      'Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress'],
+    { windowsHide: true, timeout: 8000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
+      if (error) return resolve(appsCache.apps);
+      try {
+        const parsed = JSON.parse(stdout || '[]');
+        const apps = (Array.isArray(parsed) ? parsed : [parsed])
+          .map(item => ({ name: String(item?.Name || ''), appId: String(item?.AppID || '') }))
+          .filter(app => app.name && AUMID_PATTERN.test(app.appId) && !app.appId.includes('..'));
+        appsCache = { at: Date.now(), apps };
+        resolve(apps);
+      } catch { resolve(appsCache.apps); }
+    });
+  });
+}
+
+function openApp(appId) {
+  if (process.platform !== 'win32' || !AUMID_PATTERN.test(appId) || appId.includes('..')) return false;
+  try {
+    const child = spawn('explorer.exe', [`shell:AppsFolder\\${appId}`], { detached: true, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => {});
+    child.unref();
+    return true;
+  } catch { return false; }
+}
+
+// ---------------------------------------------------------------------------
+// Descarga del modelo (unos 20 MB, desde las versiones públicas de sherpa-onnx)
+// ---------------------------------------------------------------------------
+
+function fetchTo(url, file, onProgress, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || !MODEL_HOSTS.has(parsed.hostname)) return reject(new Error('Dirección de descarga no permitida.'));
+    const request = https.get(parsed, { timeout: 30_000 }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 5) {
+        res.resume();
+        return fetchTo(new URL(res.headers.location, parsed).href, file, onProgress, redirects + 1).then(resolve, reject);
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`La descarga respondió ${res.statusCode}.`)); }
+      const total = Number(res.headers['content-length'] || 0);
+      if (total > 200 * 1024 * 1024) { res.resume(); return reject(new Error('El archivo es demasiado grande.')); }
+      let done = 0;
+      const out = fs.createWriteStream(file);
+      res.on('data', (chunk) => { done += chunk.length; onProgress(total ? Math.round(done * 100 / total) : 0); });
+      res.pipe(out);
+      out.on('finish', () => out.close(resolve));
+      out.on('error', reject);
+      res.on('error', reject);
+    });
+    request.on('timeout', () => request.destroy(new Error('La descarga tardó demasiado.')));
+    request.on('error', reject);
+    if (download) download.request = request;
+  });
+}
+
+async function downloadModel() {
+  if (findModel()) return { ok: true, status: describe() };
+  if (download) return { ok: false, error: 'Ya se está descargando.' };
+  if (process.platform !== 'win32') return { ok: false, error: 'La descarga del modelo es para Windows.' };
+  const base = path.join(d().userData(), 'models', 'kws');
+  const archive = path.join(base, `${MODEL_NAME}.tar.bz2`);
+  download = { percent: 0, request: null };
+  d().sendToRenderer('hey:state', describe());
+  try {
+    fs.mkdirSync(base, { recursive: true });
+    await fetchTo(MODEL_URL, archive, (percent) => {
+      if (download && percent !== download.percent) { download.percent = percent; d().sendToRenderer('hey:state', describe()); }
+    });
+    // tar.exe viene con Windows 10 (1803) y Windows 11, y abre .tar.bz2.
+    await new Promise((resolve, reject) => execFile('tar.exe', ['-xjf', archive, '-C', base], { windowsHide: true, timeout: 120_000 },
+      error => (error ? reject(new Error('No se pudo descomprimir el modelo.')) : resolve())));
+    if (!findModel()) throw new Error('El archivo descargado no trae el modelo esperado.');
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  } finally {
+    try { fs.rmSync(archive, { force: true }); } catch {}
+    download = null;
+    d().sendToRenderer('hey:state', describe());
+    sync();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ciclo de vida
+// ---------------------------------------------------------------------------
+
+function initHeyMichi() {
+  d().onHelperMessage('wake', onWake);
+  d().onHelperStatus?.(() => { helperListening = false; startRequested = false; sync(); });
+  d().voice.onVoiceState?.(() => { if (!['hearing', 'thinking', 'reply'].includes(status.state)) sync(); });
+  try { require('./license').onChange(() => sync()); } catch {}
+  // El modo juego no avisa de sus cambios aquí: un vistazo cada pocos segundos basta y no gasta.
+  syncTimer = setInterval(() => { if (d().settings().heyMichi === true || helperListening) sync(); }, 4000);
+  syncTimer.unref?.();
+  sync();
+}
+
+function stopHeyMichi() {
+  clearInterval(syncTimer);
+  clearTimeout(captureTimer);
+  clearTimeout(replyTimer);
+  generation += 1;
+  if (helperListening || startRequested) d().sendToHelper('wake stop');
+  helperListening = false;
+  startRequested = false;
+  try { download?.request?.destroy(); } catch {}
+}
+
+function onSettingsChanged(previous = {}) {
+  const settings = d().settings();
+  if (previous.heyMichi !== settings.heyMichi) errorAt = 0;
+  if (previous.heyMichiSensitivity !== settings.heyMichiSensitivity || previous.heyMichiModelDir !== settings.heyMichiModelDir) {
+    // Nueva sensibilidad o modelo: se vuelve a empezar con el archivo de palabras nuevo.
+    if (helperListening || startRequested) d().sendToHelper('wake stop');
+    helperListening = false;
+    startRequested = false;
+  }
+  if (settings.heyMichi !== true && ['hearing', 'thinking'].includes(status.state)) {
+    generation += 1;
+    d().voice.cancelCommand();
+    status = { state: 'idle', reason: '', heard: '', reply: '' };
+  }
+  sync();
+  d().sendToRenderer('hey:state', describe());
+}
+
+/** Solo para pruebas: sustituye las dependencias y reinicia el estado. */
+function configureForTests(fake) {
+  stopHeyMichi();
+  deps = fake ? { ...fake } : null;
+  status = { state: 'off', reason: 'disabled', heard: '', reply: '' };
+  helperListening = false;
+  startRequested = false;
+  download = null;
+  generation = 0;
+  errorAt = 0;
+}
+
+module.exports = {
+  initHeyMichi, stopHeyMichi, onSettingsChanged, describe, downloadModel, sync, run, findModel,
+  configureForTests, MODEL_NAME, MODEL_URL, _internal: { onWake, handleHeard, startCommand },
+};

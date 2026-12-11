@@ -1,0 +1,62 @@
+/* Hey Michi: indicador del micrófono en la muesca y la píldora en reposo.
+   Mientras Michi espera la palabra se ve un punto verde tenue; al oír
+   «Hey Michi» se enciende y late, y mientras piensa respira más despacio.
+   Si el interruptor está apagado no se dibuja nada. */
+.status-hey {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  scale: 0;
+  transition: scale 380ms var(--spring-pop), opacity 200ms ease;
+}
+
+.island[data-shape="pill"] .status-hey {
+  left: 13px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+}
+
+.status-hey:is([data-state="starting"], [data-state="listening"], [data-state="idle"]) {
+  opacity: 0.45;
+  scale: 1;
+}
+
+.status-hey[data-state="hearing"] {
+  opacity: 1;
+  scale: 1;
+  box-shadow: 0 0 8px var(--accent);
+  animation: hey-michi-beat 900ms ease-in-out infinite;
+}
+
+.status-hey:is([data-state="thinking"], [data-state="reply"]) {
+  opacity: 1;
+  scale: 1;
+  background: var(--info);
+  box-shadow: 0 0 6px var(--info);
+  animation: hey-michi-breathe 1600ms ease-in-out infinite;
+}
+
+.status-hey[data-state="error"] {
+  opacity: 0.8;
+  scale: 1;
+  background: var(--warning);
+}
+
+@keyframes hey-michi-beat {
+  50% { scale: 1.45; }
+}
+
+@keyframes hey-michi-breathe {
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-hey { animation: none !important; }
+}

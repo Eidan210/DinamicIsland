@@ -520,7 +520,41 @@ async function translateText(payload = {}, hooks = {}) {
   };
 }
 
+/**
+ * Una pregunta corta a la IA rápida (mismo orden de proveedores que la
+ * traducción, sin herramientas). Lo usa Hey Michi. Devuelve { ok, text }.
+ */
+async function askQuickOnce(prompt, { system = 'Responde exactamente en el formato pedido.' } = {}, hooks = {}) {
+  const text = String(prompt || '').slice(0, 8000);
+  if (!text.trim()) return { ok: false, error: 'empty' };
+  const findExe = hooks.findCliExecutable || findCliExecutable;
+  const runOnce = hooks.runCliOnce || runCliOnce;
+  const local = hooks.generateLocally || (async (messages) => {
+    let raw = '';
+    await getLocalAi().generate(messages, chunk => { raw += chunk; }, new AbortController().signal);
+    return raw;
+  });
+  let lastError = null;
+  for (const kind of resolveProviderOrder('auto')) {
+    try {
+      if (kind === 'local') {
+        const raw = await local([{ role: 'system', content: system }, { role: 'user', content: text }]);
+        if (raw.trim()) return { ok: true, text: raw.trim(), provider: kind };
+        continue;
+      }
+      const exe = await findExe(kind);
+      if (!exe) continue;
+      const res = await runOnce(kind, exe, text, requestSeq);
+      if (res?.rawText?.trim()) return { ok: true, text: res.rawText.trim(), provider: kind };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  return { ok: false, error: lastError?.message || 'No hay una IA rápida disponible.' };
+}
+
 module.exports = {
+  askQuickOnce,
   MAX_TRANSLATE_CHARS,
   TRANSLATE_LANGUAGES,
   findLanguage,

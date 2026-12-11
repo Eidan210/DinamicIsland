@@ -32,3 +32,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## sherpa-onnx (palabra de activación de Hey Michi)
+
+`helpers/WinHelper` usa el paquete `org.k2fsa.sherpa.onnx`
+(https://github.com/k2-fsa/sherpa-onnx), publicado con licencia Apache 2.0,
+para detectar «Hey Michi» en el equipo. El modelo de palabras clave que Michi
+descarga a la carpeta de modelos viene del mismo proyecto. Revisa la licencia
+del modelo en su página de descarga antes de distribuirlo dentro del
+instalador.

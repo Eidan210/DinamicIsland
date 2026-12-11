@@ -392,8 +392,10 @@ function handleVoiceStatus(payload) {
       bannerEl.dataset.state = 'recording';
     }
     if (island) delete island.dataset.voiceState;
-    if (statusTextEl) statusTextEl.textContent = 'Escuchando…';
-    if (shortcutHintEl) shortcutHintEl.textContent = `${(payload.shortcut || state.settings?.voiceShortcut || 'Ctrl+Alt+D').replace(/Control/g, 'Ctrl')} · terminar`;
+    const command = payload.mode === 'command'; // Hey Michi graba una orden: termina sola al callar
+    if (statusTextEl) statusTextEl.textContent = command ? 'Michi te escucha…' : 'Escuchando…';
+    if (shortcutHintEl) shortcutHintEl.textContent = command ? 'Di tu orden y calla para terminar'
+      : `${(payload.shortcut || state.settings?.voiceShortcut || 'Ctrl+Alt+D').replace(/Control/g, 'Ctrl')} · terminar`;
     if (spinnerEl) spinnerEl.hidden = true;
     if (waveformEl) waveformEl.hidden = false;
     if (resultWrapEl) resultWrapEl.hidden = true;
@@ -409,7 +411,7 @@ function handleVoiceStatus(payload) {
       bannerEl.dataset.state = 'transcribing';
     }
     if (island) delete island.dataset.voiceState;
-    if (statusTextEl) statusTextEl.textContent = 'Transcribiendo…';
+    if (statusTextEl) statusTextEl.textContent = payload.mode === 'command' ? 'Entendiendo la orden…' : 'Transcribiendo…';
     if (shortcutHintEl) shortcutHintEl.textContent = 'Procesando en tu equipo · Esc para cancelar';
     if (spinnerEl) spinnerEl.hidden = false;
     if (waveformEl) waveformEl.hidden = false;

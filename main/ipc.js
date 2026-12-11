@@ -79,6 +79,9 @@ function registerIpcHandlers() {
         try { require('./calendar').onSettingsChanged(previous); } catch {}
       }
       if (cleanKey === 'pomodoroMinutes' || cleanKey === 'focusPreset') pomodoro.onSettingsChanged();
+      if (cleanKey.startsWith('heyMichi')) {
+        try { require('./hey-michi').onSettingsChanged(previous); } catch {}
+      }
       notchWindow.applyScreenPlacement(previous);
       sendToRenderer('settings:changed', state.settings);
     }
@@ -376,6 +379,9 @@ function registerIpcHandlers() {
   onRendererMessage('voice:paste', (text) => voice.pasteToApp(String(text || '')));
   onRendererMessage('voice:open-privacy', () => voice.openMicPrivacySettings());
   onRendererRequest('voice:download-model', () => voice.downloadModel());
+  // Hey Michi: la Casa lo enciende con su interruptor (ajuste heyMichi) y descarga el modelo.
+  onRendererRequest('hey:status', () => require('./hey-michi').describe(), { casa: true });
+  onRendererRequest('hey:download-model', () => require('./hey-michi').downloadModel(), { casa: true });
 
   // Smart OCR y Notificaciones de Windows (Hito 2)
   const ocr = require('./ocr');

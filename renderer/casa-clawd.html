@@ -939,6 +939,40 @@
           <input type="checkbox" id="setting-voicePasteOnFinish" data-key="voicePasteOnFinish" class="toggle-cb">
           <label for="setting-voicePasteOnFinish">Pegar automáticamente el texto al terminar de dictar</label>
         </div>
+        <h4 class="settings-heading">Hey Michi</h4>
+        <div class="about-card premium-card" id="hey-michi-card" data-state="off">
+          <h4 id="hey-michi-title">Hey Michi está apagado</h4>
+          <p id="hey-michi-detail">Di «Hey Michi» y luego tu orden: abrir una app, poner o pausar la música, crear una tarea, empezar Focus o resumir lo que copiaste.</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-secondary" id="btn-hey-michi-model" hidden>Descargar modelo de activación</button>
+          </div>
+          <p class="field-hint" id="hey-michi-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-heyMichi" data-key="heyMichi" class="toggle-cb">
+          <label for="setting-heyMichi">Escuchar «Hey Michi» (Premium)</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-heyMichiAi" data-key="heyMichiAi" class="toggle-cb">
+          <label for="setting-heyMichiAi">Usar la IA para entender órdenes que no reconozca</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-heyMichiSpeak" data-key="heyMichiSpeak" class="toggle-cb">
+          <label for="setting-heyMichiSpeak">Responder también en voz alta</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-heyMichiSensitivity">Sensibilidad de la palabra de activación</label>
+          <select id="setting-heyMichiSensitivity" data-key="heyMichiSensitivity" class="select-field">
+            <option value="low">Baja · menos falsos avisos</option>
+            <option value="normal">Normal</option>
+            <option value="high">Alta · te oye desde más lejos</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="setting-heyMichiModelDir">Carpeta del modelo de activación</label>
+          <input type="text" id="setting-heyMichiModelDir" data-key="heyMichiModelDir" class="input-text" placeholder="Automático" spellcheck="false">
+          <span class="field-hint">Mientras espera la palabra, el audio se queda en tu equipo y no se guarda. Solo después de «Hey Michi» se transcribe tu orden con Whisper, también en tu equipo. Se pausa en modo juego y mientras dictas.</span>
+        </div>
         <div class="about-card">
           <h4>Notch Dynamic Island para Windows</h4>
           <p>Versión instalada: <strong id="about-app-version">0.18.0</strong></p>

@@ -549,7 +549,7 @@ internal static class VoiceModule
         catch { }
     }
 
-    private static bool IsMicrophoneAllowed()
+    internal static bool IsMicrophoneAllowed()
     {
         try
         {

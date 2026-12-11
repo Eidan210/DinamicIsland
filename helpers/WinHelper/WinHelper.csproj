@@ -37,6 +37,8 @@
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="Whisper.net" Version="1.9.1" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+    <!-- Hey Michi: palabra de activación local (Apache 2.0). -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.12.*" />
   </ItemGroup>
 
   <Target Name="CopyWhisperRuntimesToPublish" AfterTargets="Publish">

@@ -57,8 +57,8 @@ describe('bridge: remitentes permitidos', () => {
 
   it('la Casa puede abrir la bandeja y las operaciones de archivos son exclusivas de la isla', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'main', 'ipc.js'), 'utf8');
-    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 30);
-    for (const canal of ['license:get', 'license:activate', 'license:deactivate', 'update:get', 'update:check', 'update:install', 'notifications:apps', 'calendar-accounts:get', 'calendar-accounts:connect', 'calendar-accounts:disconnect', 'calendar-accounts:sync', 'focus:get-insights', 'store:get', 'store:refresh', 'store:buy', 'store:equip', 'store:open-terms']) {
+    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 32);
+    for (const canal of ['license:get', 'license:activate', 'license:deactivate', 'update:get', 'update:check', 'update:install', 'notifications:apps', 'calendar-accounts:get', 'calendar-accounts:connect', 'calendar-accounts:disconnect', 'calendar-accounts:sync', 'focus:get-insights', 'store:get', 'store:refresh', 'store:buy', 'store:equip', 'store:open-terms', 'hey:status', 'hey:download-model']) {
       assert.match(src, new RegExp(`onRendererRequest\\('${canal}',[^]+?\\{ casa: true \\}\\);`));
     }
     assert.match(src, /onRendererRequest\('settings:displays:get',[^\n]+\{ casa: true \}/);

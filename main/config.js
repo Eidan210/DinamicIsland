@@ -124,6 +124,12 @@ const DEFAULT_SETTINGS = {
   voiceModelPath: '',
   voicePasteOnFinish: false,
   voiceMicDevice: 'default',
+  // Hey Michi (Premium): palabra de activación local, apagada hasta que se encienda en la Casa
+  heyMichi: false,
+  heyMichiAi: true, // si ninguna regla entiende la orden, preguntar a la IA rápida (lista cerrada de acciones)
+  heyMichiSpeak: false, // leer la respuesta en voz alta con las voces de Windows
+  heyMichiSensitivity: 'normal', // 'low' | 'normal' | 'high'
+  heyMichiModelDir: '', // carpeta del modelo de palabras clave; vacío = carpeta de modelos de Michi
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
   islandStyle: 'attached', // 'attached' (integrada al borde, por defecto), 'notch' (clásica) o 'floating'
@@ -465,6 +471,11 @@ function validateSettings(data) {
   result.voiceModelPath = result.voiceModelPath.trim();
 
   result.voicePasteOnFinish = result.voicePasteOnFinish === true;
+  result.heyMichi = result.heyMichi === true;
+  result.heyMichiAi = result.heyMichiAi !== false;
+  result.heyMichiSpeak = result.heyMichiSpeak === true;
+  if (!['low', 'normal', 'high'].includes(result.heyMichiSensitivity)) result.heyMichiSensitivity = 'normal';
+  result.heyMichiModelDir = typeof result.heyMichiModelDir === 'string' ? result.heyMichiModelDir.trim().slice(0, 500) : '';
 
   if (typeof result.voiceMicDevice !== 'string' || !result.voiceMicDevice.trim()) {
     result.voiceMicDevice = DEFAULT_SETTINGS.voiceMicDevice;

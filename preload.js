@@ -600,6 +600,16 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onDownloadProgress: (callback) => subscribe('voice:download-progress', callback),
   },
 
+  // ---------- Hey Michi (Premium) ----------
+  heyMichi: {
+    /** Devuelve (Promise) { state, reason, heard, reply, enabled, premium, modelReady, downloading, speak, ai }. */
+    status: () => ipcRenderer.invoke('hey:status'),
+    /** Descarga el modelo de la palabra de activación. Devuelve (Promise) { ok, error? }. */
+    downloadModel: () => ipcRenderer.invoke('hey:download-model'),
+    /** Avisa de cada cambio: escuchando, oyendo la orden, pensando o respondiendo. */
+    onState: (callback) => subscribe('hey:state', callback),
+  },
+
   // ---------- Centro de avisos ----------
   notices: {
     /** Devuelve (Promise) los avisos del proceso principal (Pomodoro, errores...). */

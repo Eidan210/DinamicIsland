@@ -130,6 +130,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   schedule.stopSchedule?.();
   idle.stopIdleWatch?.();
   pomodoro.stopPomodoro?.();
+  try { require('./main/hey-michi').stopHeyMichi(); } catch {}
   voice.stopVoiceModule?.();
   systemTray.destroySystemTray?.();
   airpods.stopAirPods?.();
@@ -228,6 +229,8 @@ if (!hasSingleInstanceLock) {
       sendToRenderer('store:look', look);
     });
     store.initStore();
+    // Hey Michi: escucha local de la palabra de activación (apagado hasta que se encienda en la Casa).
+    require('./main/hey-michi').initHeyMichi();
     updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
     helper.onHelperMessage('fullscreen', (msg) => {
       notchWindow.setFullscreenHidden(Boolean(msg && msg.active));

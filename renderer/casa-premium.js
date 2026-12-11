@@ -5,7 +5,8 @@
 //  se muestra completa: el estado trae una referencia recortada del pedido.
 //  También pinta en Casa › Avisos qué apps de Windows pasan a la isla, en
 //  Casa › Horario los calendarios conectados, en Casa › Focus la semana y en
-//  Casa › Tienda los temas y accesorios del gatito.
+//  Casa › Tienda los temas y accesorios del gatito y en Casa › Voz el estado
+//  de Hey Michi.
 // =============================================================================
 
 const $ = id => document.getElementById(id);
@@ -467,6 +468,51 @@ function loadShop() {
   void notch.store.get().then(renderShop).catch(() => {});
 }
 
+const HEY_ERRORS = {
+  mic_permission_denied: 'Windows no deja usar el micrófono. Actívalo en Configuración › Privacidad › Micrófono.',
+  no_microphone: 'No hay ningún micrófono conectado.',
+  model_missing: 'Falta el modelo de Whisper para entender la orden. Descárgalo en el dictado de arriba.',
+  helper_not_ready: 'El ayudante de Windows de Notch no está listo.',
+  busy: 'El micrófono estaba ocupado con otro dictado.',
+};
+
+function renderHeyMichi(status) {
+  if (!status) return;
+  const card = $('hey-michi-card');
+  const button = $('btn-hey-michi-model');
+  card.dataset.state = status.state || 'off';
+  const reasons = {
+    disabled: ['Hey Michi está apagado', 'Actívalo abajo y di «Hey Michi» seguido de tu orden.'],
+    premium: ['Hey Michi es de Premium', 'Activa tu licencia en Licencia y actualizaciones para usarlo.'],
+    model: ['Falta el modelo de activación', 'Es un archivo pequeño que reconoce «Hey Michi» sin internet. Descárgalo una vez.'],
+    helper: ['Esperando el ayudante de Windows', 'Hey Michi necesita el ayudante de Notch en marcha.'],
+    gaming: ['En pausa por el modo juego', 'Vuelve a escuchar al salir del juego.'],
+    dictation: ['En pausa mientras dictas', 'Vuelve a escuchar al terminar el dictado.'],
+  };
+  const states = {
+    starting: ['Preparando Hey Michi…', 'Abriendo el micrófono.'],
+    listening: ['Hey Michi te escucha', 'Di «Hey Michi» y luego tu orden.'],
+    hearing: ['Michi te escucha…', 'Di tu orden y calla para terminar.'],
+    thinking: ['Entendiendo la orden…', status.heard ? '«' + status.heard + '»' : ''],
+    reply: ['Michi respondió', status.reply || ''],
+    error: ['Hey Michi no pudo escuchar', status.reply || HEY_ERRORS[status.reason] || 'Revisa el micrófono. Michi lo vuelve a intentar en un minuto.'],
+  };
+  const [title, detail] = states[status.state] || reasons[status.reason] || reasons.disabled;
+  $('hey-michi-title').textContent = title;
+  $('hey-michi-detail').textContent = detail;
+  const downloading = Number.isFinite(status.downloading);
+  button.hidden = status.modelReady || (!downloading && status.reason !== 'model');
+  button.disabled = downloading;
+  button.textContent = downloading ? 'Descargando… ' + status.downloading + ' %' : 'Descargar modelo de activación';
+}
+
+async function downloadHeyMichiModel() {
+  $('hey-michi-status').textContent = '';
+  const result = await notch.heyMichi.downloadModel().catch(error => ({ ok: false, error: error.message }));
+  $('hey-michi-status').textContent = result?.ok ? 'Modelo listo.' : (result?.error || 'No se pudo descargar el modelo.');
+  void notch.heyMichi.status().then(renderHeyMichi).catch(() => {});
+}
+
 function init() {
   if ($('notification-apps')) {
     loadNotificationApps();
@@ -500,6 +546,12 @@ function init() {
     $('btn-shop-terms').addEventListener('click', () => void notch.store.openTerms());
     $('shop-buy-email').addEventListener('keydown', event => event.stopPropagation());
     document.querySelector('[data-section="sec-tienda"]')?.addEventListener('click', loadShop);
+  }
+
+  if ($('hey-michi-card') && notch?.heyMichi) {
+    notch.heyMichi.onState(renderHeyMichi);
+    $('btn-hey-michi-model').addEventListener('click', () => void downloadHeyMichiModel());
+    void notch.heyMichi.status().then(renderHeyMichi).catch(() => {});
   }
 
   if (!notch?.license || !$('sec-premium')) return;

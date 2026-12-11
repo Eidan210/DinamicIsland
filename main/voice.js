@@ -33,6 +33,9 @@ let lastTranscript = '';
 let recordingStartedAt = 0;
 let downloadRequest = null;
 let errorTimer = null; // Temporizador para auto-recuperación de estado 'error' -> 'idle'
+// Hey Michi: mientras graba una orden, el texto va a Hey Michi y no a la tarjeta de dictado.
+let commandCapture = null; // { onLevel, onTranscript, onError }
+const stateListeners = new Set();
 
 // Configuración y variables de caché para la comprobación de privacidad del micrófono
 const MIC_CHECK_TTL_MS = 10000; // TTL de 10 segundos para evitar consultas redundantes a reg.exe
@@ -245,7 +248,11 @@ function setVoiceState(newState, extra = {}) {
   voiceState = newState;
   voiceError = newState === 'error' ? extra.error || null : null;
   voiceErrorMessage = newState === 'error' ? extra.message || null : null;
-  sendToRenderer('voice:status', { state: voiceState, shortcut: state.settings?.voiceShortcut, recordingStartedAt, ...extra });
+  sendToRenderer('voice:status', { state: voiceState, shortcut: state.settings?.voiceShortcut, recordingStartedAt,
+    ...(commandCapture ? { mode: 'command' } : {}), ...extra });
+  for (const listener of stateListeners) {
+    try { listener(voiceState); } catch {}
+  }
 
   if (newState === 'error') {
     errorTimer = setTimeout(() => {
@@ -267,6 +274,9 @@ function initVoice() {
 
     switch (msg.event) {
       case 'level':
+        if (commandCapture) {
+          try { commandCapture.onLevel(Number(msg.level || 0)); } catch {}
+        }
         sendToRenderer('voice:onLevel', {
           level: Number(msg.level || 0),
           peak: Number(msg.peak || 0),
@@ -276,6 +286,13 @@ function initVoice() {
 
       case 'transcript':
         if (!['recording', 'transcribing'].includes(voiceState)) break;
+        if (commandCapture) {
+          const capture = commandCapture;
+          commandCapture = null;
+          setVoiceState('idle');
+          try { capture.onTranscript(String(msg.text || '').trim()); } catch (error) { console.warn('[voice] Hey Michi:', error.message); }
+          break;
+        }
         lastTranscript = String(msg.text || '').trim();
         // El texto va antes que el estado: cuando el renderer recibe 'done' ya lo tiene.
         sendToRenderer('voice:onTranscript', {
@@ -303,6 +320,13 @@ function initVoice() {
 
       case 'error':
         console.warn(`[voice] Error de WinHelper: ${msg.error} — ${msg.message}`);
+        if (commandCapture) {
+          const capture = commandCapture;
+          commandCapture = null;
+          setVoiceState('idle');
+          try { capture.onError(msg.error, msg.message); } catch {}
+          if (msg.error !== 'mic_permission_denied') break;
+        }
         if (msg.error === 'mic_permission_denied') {
           addNotice({
             key: 'voice-mic-denied',
@@ -394,6 +418,58 @@ function startVoice() {
   return true;
 }
 
+/**
+ * Hey Michi: graba una orden corta con el mismo Whisper del dictado. El texto
+ * no va a la tarjeta de dictado ni se pega: llega a handlers.onTranscript.
+ */
+function captureCommand(handlers) {
+  if (voiceState === 'error' || voiceState === 'done') setVoiceState('idle');
+  if (voiceState !== 'idle' || commandCapture) return { ok: false, error: 'busy' };
+  if (!checkMicPermission()) return { ok: false, error: 'mic_permission_denied' };
+  if (!isModelAvailable()) return { ok: false, error: 'model_missing' };
+  if (getHelperStatus() !== 'ok') return { ok: false, error: 'helper_not_ready' };
+  const noop = () => {};
+  commandCapture = { onLevel: handlers?.onLevel || noop, onTranscript: handlers?.onTranscript || noop, onError: handlers?.onError || noop };
+  lastTranscript = '';
+  recordingStartedAt = Date.now();
+  sendToHelper(`voice start ${JSON.stringify({ modelPath: resolveModelPath(), language: state.settings?.voiceLanguage || 'es' })}`);
+  setVoiceState('recording', { language: state.settings?.voiceLanguage || 'es' });
+  return { ok: true };
+}
+
+/** Hey Michi: el usuario calló; se transcribe la orden. */
+function finishCommand() {
+  if (!commandCapture || voiceState !== 'recording') return false;
+  setVoiceState('transcribing');
+  sendToHelper('voice stop');
+  return true;
+}
+
+/** Hey Michi: se descarta la orden sin transcribir. */
+function cancelCommand() {
+  if (!commandCapture) return false;
+  const capture = commandCapture;
+  commandCapture = null;
+  if (voiceState === 'recording' || voiceState === 'transcribing') sendToHelper('voice cancel');
+  setVoiceState('idle');
+  try { capture.onError('cancelled'); } catch {}
+  return true;
+}
+
+function isCapturingCommand() {
+  return commandCapture !== null;
+}
+
+function getVoiceState() {
+  return voiceState;
+}
+
+/** Avisa de cada cambio de estado del dictado (Hey Michi deja de escuchar mientras se dicta). */
+function onVoiceState(listener) {
+  stateListeners.add(listener);
+  return () => stateListeners.delete(listener);
+}
+
 /** Detiene la grabación y activa la transcripción en WinHelper. */
 function stopVoice() {
   if (voiceState !== 'recording') return false;
@@ -405,6 +481,7 @@ function stopVoice() {
 
 /** Cancela la grabación sin transcribir o limpia el estado de error. */
 function cancelVoice() {
+  if (commandCapture) return cancelCommand();
   if (voiceState === 'recording' || voiceState === 'transcribing') {
     sendToHelper('voice cancel');
     setVoiceState('idle');
@@ -648,6 +725,12 @@ module.exports = {
   cancelVoice,
   pasteToApp,
   getVoiceStatus,
+  captureCommand,
+  finishCommand,
+  cancelCommand,
+  isCapturingCommand,
+  getVoiceState,
+  onVoiceState,
   resolveModelPath,
   isModelAvailable,
   checkMicPermission,

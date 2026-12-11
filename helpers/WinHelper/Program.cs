@@ -110,6 +110,7 @@ internal static class Program
                     && !OcrModule.TryRunCommand(command, argument)
                     && !NotificationsModule.TryRunCommand(command, argument)
                     && !RestartRecoveryModule.TryRunCommand(command, argument)
+                    && !WakeModule.TryRunCommand(command, argument)
                     && !await VoiceModule.TryRunCommandAsync(command, argument))
                 {
                     LogError($"Orden desconocida: {command}");
