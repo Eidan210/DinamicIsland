@@ -1306,14 +1306,24 @@
   opacity: calc(min(0.75, (0.52 + var(--spill-level, 0.5) * 0.24) * var(--spill-intensity, 1)) * 0.5);
 }
 
-/* ---------- 9.5 Luces: anillo de un pelo y velo desde abajo ---------- */
+/* ---------- 9.5 Luces: una línea de luz bajo la isla ----------
+   Nada de aro alrededor de la silueta: el color vive en una línea fina en el
+   borde inferior que se desvanece hacia los lados, y en un velo suave desde
+   abajo. #stage sube la especificidad sobre las variantes de estilo de isla. */
 
-:root #island .island-light .light-edge {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--light-color, #3dff8f) 80%, transparent);
+:root #stage #island .island-light .light-edge {
+  inset: auto 14% 1px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--light-color, #3dff8f) 85%, #fff) 50%, transparent);
+  box-shadow: none;
+  clip-path: none;
+  mask-image: none;
 }
 
-:root #island .island-light:is([data-effect="border"], [data-effect="breathe"]) .light-wash {
-  opacity: 0.18;
+:root #stage #island .island-light:is([data-effect="border"], [data-effect="breathe"]) .light-wash {
+  opacity: 0.2;
+  background: linear-gradient(to top, color-mix(in srgb, var(--light-color, #3dff8f) 55%, transparent), transparent 55%);
 }
 
 :root #island .island-light .light-sweep {
@@ -1356,6 +1366,57 @@
   box-shadow: none;
 }
 
+/* Vitrina sobria: fondo neutro, sin aureola ni órbitas de color. Solo queda una
+   sombra de contacto gris bajo los auriculares y la onda neutra al buscar. */
+:root .panel.panel .airpods-pane .airpods-showcase {
+  border-radius: 16px;
+  background: linear-gradient(to bottom, var(--cc-tab-on), var(--cc-card-flat));
+}
+
+:root .panel.panel .airpods-pane .airpods-showcase::before {
+  inset: auto 28% 17px;
+  height: 8px;
+  background: linear-gradient(to right, transparent, color-mix(in srgb, #000 22%, transparent), transparent);
+  border-radius: 50%;
+}
+
+:root .panel.panel .airpods-pane .airpods-showcase .airpods-signal {
+  display: none;
+}
+
+:root .panel.panel .airpods-pane .airpods-showcase .airpods-wavefront {
+  border-color: var(--cc-pill-edge);
+  box-shadow: none;
+}
+
+/* Estado en gris con un punto pequeño; el verde queda solo en ese punto. */
+:root .panel.panel .airpods-pane #airpods-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cc-dim);
+}
+
+:root .panel.panel .airpods-pane[data-connected="true"] #airpods-connection::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #34d399);
+}
+
+:root .panel.panel .airpods-pane .airpods-batteries [data-charging="true"] :is(strong, .airpods-battery-state) {
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .airpods-pane .airpods-batteries .airpods-battery-state {
+  color: var(--cc-dim);
+}
+
+:root .panel.panel .airpods-pane .airpods-batteries [data-low="true"][data-charging="false"] :is(strong, .airpods-battery-state) {
+  color: var(--warning, #f59e0b);
+}
+
 :root .panel.panel .airpods-pane .airpods-device {
   border: 1px solid var(--cc-hairline);
   border-radius: 20px;
@@ -1391,7 +1452,7 @@
 
 :root .panel.panel .airpods-pane[data-connected="true"] .airpods-live {
   background: var(--cc-btn-2);
-  color: var(--accent);
+  color: var(--cc-ink);
 }
 
 :root .panel.panel .airpods-pane .airpods-modes button {

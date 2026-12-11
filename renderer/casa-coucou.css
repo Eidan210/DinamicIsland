@@ -233,6 +233,100 @@ body {
   border-color: var(--casa-line);
 }
 
+/* ---------- 5b. Cabecera de cada página: banda con su propio tono ----------
+   Como las bandas de la ventana original: negro profundo, un tinte en diagonal
+   y el título grande abajo. Cada página tiene su color; nada se anima. */
+
+.casa-app .casa-section { --casa-hue: #fb923c; }
+.casa-app :is(#sec-pantalla, #sec-apariencia) { --casa-hue: #60a5fa; }
+.casa-app :is(#sec-pildoras, #sec-widgets, #sec-ia) { --casa-hue: #a78bfa; }
+.casa-app #sec-musica { --casa-hue: #f472b6; }
+.casa-app :is(#sec-horario, #sec-tareas) { --casa-hue: #34d399; }
+.casa-app #sec-agua { --casa-hue: #22d3ee; }
+.casa-app :is(#sec-atajos, #sec-bandeja) { --casa-hue: #94a3b8; }
+.casa-app #sec-avisos { --casa-hue: #f87171; }
+
+.casa-app .casa-section > .section-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 116px;
+  margin: 0 0 20px;
+  padding: 20px 22px;
+  border: 1px solid var(--casa-hero-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(to bottom left, color-mix(in srgb, var(--casa-hue) 26%, transparent), transparent 62%),
+    var(--casa-hero);
+}
+
+:root[data-theme="light"] .casa-app .casa-section > .section-head {
+  background:
+    linear-gradient(to bottom left, color-mix(in srgb, var(--casa-hue) 20%, transparent), transparent 62%),
+    var(--casa-hero);
+}
+
+.casa-app .casa-section > .section-head h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.casa-app .casa-section > .section-head p {
+  max-width: 460px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---------- 5c. Filas seguidas en una sola tarjeta con separadores ---------- */
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle) {
+  margin: 0;
+  border-width: 0 1px;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--casa-line), var(--casa-line)) 16px 0 / calc(100% - 32px) 1px no-repeat,
+    var(--bg-card);
+}
+
+.casa-app .casa-section > .form-group-toggle:hover {
+  background:
+    linear-gradient(var(--casa-line), var(--casa-line)) 16px 0 / calc(100% - 32px) 1px no-repeat,
+    var(--bg-card-hover);
+}
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle):not(:is(.form-group, .form-group-toggle) + *) {
+  border-top-width: 1px;
+  border-radius: 14px 14px 0 0;
+  background: var(--bg-card);
+}
+
+.casa-app .casa-section > .form-group-toggle:not(:is(.form-group, .form-group-toggle) + *):hover {
+  background: var(--bg-card-hover);
+}
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle):not(:has(+ :is(.form-group, .form-group-toggle))) {
+  margin-bottom: 18px;
+  border-bottom-width: 1px;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+
+/* ---------- 5d. Barra lateral con la letra de la ventana original ---------- */
+
+.casa-app .nav-item {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.casa-app .nav-item.is-active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
 /* ---------- 6. Accesibilidad ---------- */
 
 @media (prefers-reduced-motion: reduce) {

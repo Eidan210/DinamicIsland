@@ -42,3 +42,9 @@ test('accesibilidad: textos de 10 px o más, foco visible, contraste forzado y m
 test('tiene tokens propios para el tema claro', () => {
   assert.match(code, /data-theme="light"[\s\S]*?--casa-panel:/);
 });
+
+test('cada página abre con una banda con su tono y agrupa sus filas en una tarjeta', () => {
+  assert.match(code, /\.casa-section > \.section-head \{[\s\S]*?min-height: 116px;[\s\S]*?var\(--casa-hue\)/);
+  assert.match(code, /#sec-avisos \{ --casa-hue:/);
+  assert.match(code, /:not\(:has\(\+ :is\(\.form-group, \.form-group-toggle\)\)\)/);
+});

@@ -89,3 +89,10 @@ test('las superficies rápidas (IA, dictado, luces, avisos y AirPods) siguen el 
   assert.match(quick, /@media \(forced-colors: active\)/);
   assert.match(quick, /@media \(prefers-reduced-motion: reduce\)/);
 });
+
+test('la luz es una línea bajo la isla y los AirPods no llevan aureola de color', () => {
+  const quick = css.slice(css.indexOf('9. Superficies rápidas'));
+  assert.match(quick, /#stage #island \.island-light \.light-edge \{[\s\S]*?height: 2px;[\s\S]*?box-shadow: none;/);
+  assert.match(quick, /\.airpods-showcase \.airpods-signal \{\s*display: none;/);
+  assert.doesNotMatch(quick.slice(quick.indexOf('9.7 AirPods')), /radial-gradient/);
+});
