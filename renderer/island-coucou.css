@@ -1310,8 +1310,8 @@
    Sin línea y sin halo hacia fuera (la aureola de .island-spill se apaga): el
    aviso es un brillo del color por dentro del borde, fuerte abajo, que sube
    por los lados y se desvanece hacia arriba; el centro y lo alto quedan
-   negros, igual que las esquinas que la unen a la pantalla. Va detrás del gato y del texto
-   (z-index -1 dentro de la isla).
+   negros, igual que las esquinas que la unen a la pantalla. Se pinta en el
+   fondo de la isla, detrás del gato y del texto.
    El latido es un número registrado (--cc-light, de 0 a 1) que vive en
    #stage y lo hereda el velo.
    Todas las animaciones son finitas. #stage sube la especificidad sobre las
@@ -1377,18 +1377,21 @@
   inset: 0;
   border-radius: inherit;
   opacity: 1;
-  /* Luz pegada al borde: un brillo interior que sigue la curva de la isla,
-     fuerte en el borde de abajo y subiendo por los lados; la máscara lo
-     desvanece hacia arriba, así que el centro y lo alto quedan negros. Un
-     degradado corto abajo rellena la base para que no se vea solo un aro. */
-  background: linear-gradient(to top, var(--cc-light-tint-2), var(--cc-light-tint-4) 10%, var(--cc-light-tint-5) 18%, transparent 24%);
-  box-shadow:
-    inset 0 -6px 12px -4px var(--cc-light-tint),
-    inset 0 0 18px 1px var(--cc-light-tint-2),
-    inset 0 0 4px 0 var(--cc-light-tint);
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, rgb(0 0 0 / 0.4) 58%, transparent 85%);
-  mask-image: linear-gradient(to top, #000 0%, #000 30%, rgb(0 0 0 / 0.4) 58%, transparent 85%);
+  background: none;
   transition: none;
+}
+
+/* Luz pegada al borde: se pinta como capas del propio fondo de la isla y no
+   como una capa encima. Así el borde redondeado se suaviza una sola vez y en
+   las esquinas no queda el filo de píxeles negros que deja mezclar el negro
+   del fondo con una capa de color aparte. Un degradado sube desde el borde
+   de abajo y dos elipses abrazan las esquinas y suben por los lados; todo
+   se apaga hacia arriba, así que el centro y lo alto quedan negros. */
+:root #stage #island:has(.island-light[data-active="true"]:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"], [data-effect="agent"], [data-effect="sweep"])) {
+  background-image:
+    radial-gradient(ellipse 22px 95% at 0% 100%, var(--cc-light-tint), var(--cc-light-tint-2) 28%, var(--cc-light-tint-4) 58%, transparent),
+    radial-gradient(ellipse 22px 95% at 100% 100%, var(--cc-light-tint), var(--cc-light-tint-2) 28%, var(--cc-light-tint-4) 58%, transparent),
+    linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-2) 10%, var(--cc-light-tint-3) 18%, var(--cc-light-tint-4) 25%, var(--cc-light-tint-5) 31%, transparent 37%);
 }
 
 @media (prefers-reduced-motion: reduce) {

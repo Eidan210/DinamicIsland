@@ -94,8 +94,11 @@ test('la luz tiñe la isla sin aro ni línea y los AirPods no llevan aureola de 
   const quick = css.slice(css.indexOf('9. Superficies rápidas'));
   assert.match(quick, /\.island-light :is\(\.light-edge, \.light-sweep, \.light-agent\),\s*:root #stage #island \.island-spill \{\s*display: none;/);
   assert.match(quick, /@property --cc-light \{/);
-  // Brillo interior pegado al borde que se desvanece hacia arriba con una máscara.
-  assert.match(quick, /\.light-wash \{[\s\S]*?box-shadow:\s*inset 0 -6px[\s\S]*?mask-image: linear-gradient\(to top, #000 0%[\s\S]*?transparent 85%\)/);
+  // Brillo pegado al borde pintado en el propio fondo de la isla (una sola capa
+  // suavizada, sin filo negro en las esquinas): elipses en las esquinas de abajo
+  // y un degradado que no pasa del tercio inferior.
+  assert.match(quick, /\.light-wash \{[\s\S]*?background: none;/);
+  assert.match(quick, /#island:has\(\.island-light\[data-active="true"\][^{]*\{\s*background-image:\s*radial-gradient\(ellipse 22px 95% at 0% 100%[\s\S]*?radial-gradient\(ellipse 22px 95% at 100% 100%[\s\S]*?linear-gradient\(to top, var\(--cc-light-tint\)[\s\S]*?transparent 37%\);/);
   assert.doesNotMatch(quick.slice(quick.indexOf('9.5 Luces'), quick.indexOf('9.6 Avisos')), /infinite/);
   assert.match(quick, /\.airpods-showcase \.airpods-signal \{\s*display: none;/);
   assert.doesNotMatch(quick.slice(quick.indexOf('9.7 AirPods')), /radial-gradient/);
