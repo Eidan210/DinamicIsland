@@ -112,6 +112,7 @@ internal static class Program
                     && !NotificationsModule.TryRunCommand(command, argument)
                     && !RestartRecoveryModule.TryRunCommand(command, argument)
                     && !WakeModule.TryRunCommand(command, argument)
+                    && !LiveAudioModule.TryRunCommand(command, argument)
                     && !await VoiceModule.TryRunCommandAsync(command, argument))
                 {
                     LogError($"Orden desconocida: {command}");

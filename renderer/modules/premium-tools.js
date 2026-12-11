@@ -8,6 +8,8 @@ import { bindLocalSetup, localAiReady } from './local-ai.js';
 import { enableClipboardAi } from './clipboard.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+// Subtítulos en vivo y notas de reunión (lo cuenta el proceso principal).
+let listen = { mode: null, phase: 'idle' };
 const PAGE_ACTIONS = {
   home: ['Inicio', 'Tus widgets y accesos', 'i-nav-home'],
   music: ['Música', 'Reproducción y salidas de audio', 'i-nav-music'],
@@ -54,6 +56,11 @@ function bindPanelDialog(dialog, trigger, onClose) {
   };
 }
 
+function runListen(mode) {
+  // El proceso principal avisa en la isla si no se puede (sin Whisper, sin Premium…).
+  window.notch.plus.toggleListen(mode).catch(() => {});
+}
+
 function paletteActions(pages) {
   const actions = [];
   if (pages.includes('focus')) {
@@ -70,6 +77,17 @@ function paletteActions(pages) {
   }]);
   if (pages.includes('note')) actions.push(['Abrir Memoria', 'Biblioteca de notas Markdown', 'i-w-note', () => openMemoryWorkspace()]);
   for (const page of pages) actions.push([...PAGE_ACTIONS[page], () => showTab(page)]);
+  if (window.notch.plus?.toggleListen) {
+    const busy = listen.phase !== 'idle';
+    const subtitles = busy && listen.mode === 'subtitles';
+    const meeting = busy && listen.mode === 'meeting';
+    actions.push([subtitles ? 'Quitar subtítulos' : 'Subtítulos en vivo',
+      subtitles ? 'Dejar de escuchar el audio del equipo' : 'Texto de lo que suena en videos y llamadas, traducido',
+      'i-lyrics', () => runListen('subtitles')]);
+    actions.push([meeting ? (listen.phase === 'saving' ? 'Guardando notas…' : 'Terminar reunión') : 'Notas de reunión',
+      meeting ? 'Guardar resumen, tareas y transcripción en Memoria' : 'Escucha la llamada y tu micrófono, y resume en Memoria',
+      'i-mic', () => runListen('meeting')]);
+  }
   actions.push(['Ajustes', 'Casa de Clawd y preferencias', 'i-gear', () => window.notch.openCasaDeClawd()]);
   return actions;
 }
@@ -327,4 +345,6 @@ export function initPremiumTools() {
   const explain = $('quick-explain');
   if (explain) explain.hidden = false;
   enableClipboardAi();
+  window.notch.plus?.onListen?.(value => { if (value) listen = value; });
+  window.notch.plus?.listenState?.().then(value => { if (value) listen = value; }).catch(() => {});
 }

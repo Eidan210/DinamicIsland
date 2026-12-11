@@ -1013,6 +1013,30 @@
           </select>
           <span class="field-hint">Si la tarjeta gráfica no tiene memoria suficiente, Michi usa el procesador sin que hagas nada.</span>
         </div>
+        <h4 class="settings-heading">Escuchar con Whisper</h4>
+        <p class="field-hint">Todo se transcribe en tu equipo y el audio no se guarda. También están en la paleta de la isla (Ctrl+K). Avisa a los demás antes de tomar notas de una llamada.</p>
+        <div class="about-card premium-card plus-ai-card" id="plus-listen-subtitles" data-state="idle">
+          <h4>Subtítulos en vivo</h4>
+          <p id="plus-listen-subtitles-detail">Texto de lo que suena en videos y llamadas, abajo en la pantalla.</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-listen-subtitles">Activar</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="setting-liveCaptionsTarget">Idioma de los subtítulos</label>
+          <select id="setting-liveCaptionsTarget" data-key="liveCaptionsTarget" class="select-field">
+            <option value="es">Español · traduce con Qwen3</option>
+            <option value="en">Inglés · traduce con Whisper</option>
+            <option value="off">Tal como se oye</option>
+          </select>
+        </div>
+        <div class="about-card premium-card plus-ai-card" id="plus-listen-meeting" data-state="idle">
+          <h4>Notas de reunión</h4>
+          <p id="plus-listen-meeting-detail">Escucha la llamada y tu micrófono, y al terminar guarda en Memoria el resumen, las tareas y la transcripción.</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-listen-meeting">Empezar</button>
+          </div>
+        </div>
         <h4 class="settings-heading">¿Qué es esto?</h4>
         <p class="field-hint">Abre la IA rápida y toca «¿Qué es esto?»: Michi mira la pantalla donde está el ratón y te explica lo que ves, un error, un gráfico o un documento. La captura no se guarda.</p>
       </section>

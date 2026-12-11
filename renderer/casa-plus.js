@@ -3,6 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Pinta el estado de los modelos de IA en el equipo (Qwen3 y Qwen3-VL) que
 //  devuelve main/plus/ipc.js y deja descargarlos o detener la descarga.
+//  También enciende y apaga los subtítulos en vivo y las notas de reunión.
 // =============================================================================
 
 const $ = id => document.getElementById(id);
@@ -55,7 +56,44 @@ function render(snapshot) {
   renderCard('vision', snapshot.vision, premium);
 }
 
+/** Texto y botón de las tarjetas de escucha. */
+export function describeListen(status, mode, now = Date.now()) {
+  const active = status?.mode === mode && status.phase !== 'idle';
+  const minutes = active && status.startedAt ? Math.max(0, Math.floor((now - status.startedAt) / 60_000)) : 0;
+  if (mode === 'subtitles') {
+    if (!active) return { detail: 'Texto de lo que suena en videos y llamadas, abajo en la pantalla.', button: 'Activar', state: 'idle', disabled: busyElsewhere(status, mode) };
+    return { detail: status.phase === 'starting' ? 'Abriendo el audio del equipo…' : 'Activos. Salen abajo cuando suena algo.', button: 'Quitar', state: 'running' };
+  }
+  if (!active) {
+    const last = status?.note ? ` Última: «${status.note}».` : '';
+    return { detail: `Escucha la llamada y tu micrófono, y al terminar guarda en Memoria el resumen, las tareas y la transcripción.${last}`, button: 'Empezar', state: 'idle', disabled: busyElsewhere(status, mode) };
+  }
+  if (status.phase === 'saving') return { detail: 'Resumiendo con Qwen3 y guardando en Memoria…', button: 'Guardando…', state: 'saving', disabled: true };
+  const count = Number(status.segments) || 0;
+  return { detail: `Tomando notas · ${minutes} min · ${count} ${count === 1 ? 'frase' : 'frases'}.`, button: 'Terminar y guardar', state: 'running' };
+}
+
+function busyElsewhere(status, mode) {
+  return Boolean(status && status.phase !== 'idle' && status.mode && status.mode !== mode);
+}
+
+let listenStatus = null;
+function renderListen(status) {
+  if (status) listenStatus = status;
+  if (!listenStatus) return;
+  for (const mode of ['subtitles', 'meeting']) {
+    const view = describeListen(listenStatus, mode);
+    $(`plus-listen-${mode}`).dataset.state = view.state;
+    $(`plus-listen-${mode}-detail`).textContent = view.detail;
+    const button = $(`btn-plus-listen-${mode}`);
+    button.textContent = view.button;
+    button.disabled = Boolean(view.disabled) || listenStatus.premium === false;
+    button.className = view.state === 'idle' ? 'btn-primary' : 'btn-secondary';
+  }
+}
+
 function load() {
+  void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
 }
 
@@ -68,6 +106,11 @@ function init() {
     });
   }
   notch.plus.onAi(render);
+  for (const mode of ['subtitles', 'meeting']) {
+    $(`btn-plus-listen-${mode}`).addEventListener('click', () => { void notch.plus.toggleListen(mode).then(load).catch(load); });
+  }
+  notch.plus.onListen?.(renderListen);
+  setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);
   load();

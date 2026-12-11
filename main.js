@@ -131,6 +131,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   idle.stopIdleWatch?.();
   pomodoro.stopPomodoro?.();
   try { require('./main/hey-michi').stopHeyMichi(); } catch {}
+  try { require('./main/plus/listen').stopListening(); } catch {}
   voice.stopVoiceModule?.();
   systemTray.destroySystemTray?.();
   airpods.stopAirPods?.();

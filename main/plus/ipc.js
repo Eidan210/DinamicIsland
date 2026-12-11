@@ -30,6 +30,10 @@ function registerPlusIpc() {
   onRendererRequest('plus:clip-ai', (id, action) => require('./clip-ai').runClipAi(String(id), String(action)));
   onRendererMessage('plus:clip-ai-cancel', () => require('./clip-ai').cancelClipAi());
 
+  // Subtítulos en vivo y notas de reunión: la isla (Ctrl+K) y la Casa.
+  onRendererRequest('plus:listen-get', () => require('./listen').describe(), { casa: true });
+  onRendererRequest('plus:listen-toggle', mode => require('./listen').toggle(String(mode)), { casa: true });
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

@@ -183,7 +183,7 @@ test('La Casa muestra los dos modelos y deja elegir entre tarjeta gráfica y pro
   assert.match(html, /<script type="module" src="casa-plus.js"><\/script>/);
   const preload = read('preload.js');
   assert.match(preload, /plus: \{\n\s+aiState: \(\) => ipcRenderer\.invoke\('plus:ai-get'\)/);
-  assert.match(read('main/bridge.js'), /'hey:state', 'plus:ai'\]/);
+  assert.match(read('main/bridge.js'), /'hey:state', 'plus:ai'[,\]]/);
   const ipc = read('main/plus/ipc.js');
   for (const channel of ['plus:ai-get', 'plus:ai-download', 'plus:ai-cancel']) assert.match(ipc, new RegExp(`'${channel}'[\\s\\S]*?\\{ casa: true \\}`));
 
