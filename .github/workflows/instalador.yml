@@ -37,6 +37,14 @@ jobs:
       - name: Compilar el instalador
         run: npm run build:installer
 
+      - name: Guardar el .exe como artefacto de la ejecución
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-windows
+          path: out/installer-release/Notch-Setup-*-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publicar el .exe en el Release
         shell: pwsh
         env:
