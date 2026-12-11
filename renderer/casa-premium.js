@@ -482,7 +482,7 @@ function renderHeyMichi(status) {
   const button = $('btn-hey-michi-model');
   card.dataset.state = status.state || 'off';
   const reasons = {
-    disabled: ['Hey Michi está apagado', 'Actívalo abajo y di «Hey Michi» seguido de tu orden.'],
+    disabled: ['Hey Michi está apagado', 'Actívalo abajo y di «Hey Michi» seguido de tu orden. Por escrito funciona siempre, en la paleta de la isla (Ctrl+K).'],
     premium: ['Hey Michi es de Premium', 'Activa tu licencia en Licencia y actualizaciones para usarlo.'],
     model: ['Falta el modelo de activación', 'Es un archivo pequeño que reconoce «Hey Michi» sin internet. Descárgalo una vez.'],
     helper: ['Esperando el ayudante de Windows', 'Hey Michi necesita el ayudante de Notch en marcha.'],

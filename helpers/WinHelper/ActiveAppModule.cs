@@ -161,6 +161,12 @@ internal static class ActiveAppModule
         SendKeyCombination(VkControl, VkKeyC);
     }
 
+    /// <summary>La última ventana de otra app que estuvo delante (no Notch ni el escritorio).</summary>
+    internal static IntPtr LastAppWindow()
+    {
+        lock (SyncLock) return _lastAppHwnd != IntPtr.Zero && IsWindow(_lastAppHwnd) ? _lastAppHwnd : IntPtr.Zero;
+    }
+
     internal static bool FocusWindow(IntPtr targetHwnd)
     {
         if (targetHwnd == IntPtr.Zero || !IsWindow(targetHwnd)) return false;
@@ -191,7 +197,7 @@ internal static class ActiveAppModule
         catch (InvalidOperationException) { return false; }
     }
 
-    private static bool IsNotchProcess(string name) =>
+    internal static bool IsNotchProcess(string name) =>
         name.Equals("electron", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("notch", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("WinHelper", StringComparison.OrdinalIgnoreCase);

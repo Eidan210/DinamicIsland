@@ -51,7 +51,7 @@ test('lista cerrada: solo pasan acciones conocidas y datos limpios', () => {
   assert.ok(answer.text.length <= 400);
   assert.doesNotMatch(answer.text, /[<>\u0007]/);
   assert.equal(core.validateAction({ action: 'open', app: 'x' }), null);
-  assert.deepEqual(Object.keys(core.ACTIONS).sort(), ['media', 'task', 'focus', 'open', 'summarize', 'time', 'answer', 'none'].sort());
+  assert.deepEqual(Object.keys(core.ACTIONS).sort(), ['media', 'task', 'focus', 'open', 'summarize', 'time', 'answer', 'none', 'window', 'find'].sort());
 });
 
 test('IA rápida: el pedido trae la lista de acciones y la respuesta se valida', () => {

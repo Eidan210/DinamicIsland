@@ -105,6 +105,7 @@ internal static class Program
                     && !ClipboardModule.TryRunCommand(command, argument)
                     && !KeyboardModule.TryRunCommand(command, argument)
                     && !ActiveAppModule.TryRunCommand(command, argument)
+                    && !WindowsModule.TryRunCommand(command, argument)
                     && !GamingModule.TryRunCommand(command, argument)
                     && !ComputerModule.TryRunCommand(command, argument)
                     && !OcrModule.TryRunCommand(command, argument)

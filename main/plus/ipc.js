@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Van aparte de main/ipc.js para que se vea de un vistazo qué puede pedir la
 //  página de estas funciones. Cada canal corresponde a window.notch.plus en
-//  preload.js, que solo deja pasar los nombres de PLUS_CHANNELS.
+//  preload.js.
 // =============================================================================
 
 'use strict';
@@ -29,6 +29,9 @@ function registerPlusIpc() {
   // Portapapeles inteligente: solo la isla.
   onRendererRequest('plus:clip-ai', (id, action) => require('./clip-ai').runClipAi(String(id), String(action)));
   onRendererMessage('plus:clip-ai-cancel', () => require('./clip-ai').cancelClipAi());
+
+  // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
+  onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }
 
 module.exports = { registerPlusIpc };

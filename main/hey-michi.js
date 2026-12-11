@@ -78,6 +78,13 @@ function defaultDeps() {
       else pomodoro.pausePomodoro();
     },
     askAi: (prompt) => require('./ai-translate').askQuickOnce(prompt),
+    localAi: () => { try { return require('./local-ai').getLocalAi(); } catch { return null; } },
+    windowCommand,
+    findFiles: (query) => {
+      const finder = require('./plus/find-files');
+      return finder.findFiles(query, { roots: electron?.app ? finder.userRoots(electron.app) : [] });
+    },
+    revealFile: (file) => { try { electron?.shell?.showItemInFolder(file); return true; } catch { return false; } },
     readClipboard: () => (electron?.clipboard?.readText ? electron.clipboard.readText() : ''),
     listApps,
     openApp,
@@ -301,16 +308,62 @@ function cancelCapture(ticket) {
   }
 }
 
+/**
+ * Reglas primero; si no encajan y está permitido, la IA del equipo (Qwen3,
+ * con un esquema que solo admite la lista de acciones) y, si no está
+ * descargada, la IA rápida de siempre.
+ */
+async function interpret(heard) {
+  const now = d().now();
+  const ruled = core.parseCommand(heard, { now });
+  if (ruled || d().settings().heyMichiAi === false) return ruled;
+  const local = d().localAi?.();
+  if (local?.textReady?.()) {
+    try {
+      const raw = await local.complete(core.buildAiMessages(heard, { now }), AbortSignal.timeout(45_000),
+        { schema: core.aiSchema(), maxTokens: 220, temperature: 0 });
+      const action = core.validateAction(raw);
+      if (action) return action;
+    } catch { /* si el motor local falla, prueba la IA rápida */ }
+  }
+  const answer = await d().askAi(core.buildAiPrompt(heard, { now }));
+  return answer?.ok ? core.parseAiAction(answer.text) : null;
+}
+
+/** Resume con Qwen3 en el equipo si está descargado; si no, con la IA rápida. */
+async function summarizeText(prompt) {
+  const local = d().localAi?.();
+  if (local?.textReady?.()) {
+    try {
+      const text = await local.complete([{ role: 'user', content: prompt }], AbortSignal.timeout(60_000), { maxTokens: 300, temperature: 0.2 });
+      if (String(text || '').trim()) return { ok: true, text: String(text).trim() };
+    } catch { /* sigue con la IA rápida */ }
+  }
+  return d().askAi(prompt);
+}
+
+/** Orden escrita (Ctrl+K › «Pedírselo a Michi»): el mismo camino que la voz. */
+async function askMichi(text) {
+  if (!d().premium()) return { ok: false, error: 'El agente de Michi es parte de Michi Premium.' };
+  const heard = String(text || '').trim().slice(0, 300);
+  if (!heard) return { ok: false, error: 'Escribe qué quieres que haga Michi.' };
+  const action = await interpret(heard);
+  let reply;
+  try {
+    reply = action ? await run(action) : `No entendí «${heard}».`;
+  } catch (error) {
+    reply = 'No pude hacerlo: ' + String(error?.message || error).slice(0, 120);
+  }
+  if (reply) d().addNotice({ key: 'hey-michi', title: 'Michi', text: reply, kind: 'info', tone: 'info' });
+  return { ok: true, reply: reply || '' };
+}
+
 async function handleHeard(text, ticket) {
   clearTimeout(captureTimer);
   const heard = String(text || '').trim().slice(0, 300);
   setStatus({ state: 'thinking', heard });
-  let action = core.parseCommand(heard, { now: d().now() });
-  if (!action && d().settings().heyMichiAi !== false) {
-    const answer = await d().askAi(core.buildAiPrompt(heard, { now: d().now() }));
-    if (ticket !== generation) return;
-    action = answer?.ok ? core.parseAiAction(answer.text) : null;
-  }
+  const action = await interpret(heard);
+  if (ticket !== generation) return;
   let reply;
   try {
     reply = action ? await run(action) : `No entendí «${heard || '…'}».`;
@@ -328,6 +381,22 @@ async function handleHeard(text, ticket) {
 }
 
 const MEDIA_REPLY = { play: 'Música en marcha.', pause: 'Música en pausa.', next: 'Siguiente canción.', previous: 'Canción anterior.' };
+const WINDOW_REPLY = { show_desktop: 'Listo, el escritorio.', maximize: 'Ventana maximizada.', minimize: 'Ventana minimizada.',
+  restore: 'Ventana restaurada.', snap_left: 'Ventana a la izquierda.', snap_right: 'Ventana a la derecha.' };
+
+/** Pide al WinHelper que ordene la ventana y espera su respuesta (máximo 3 s). */
+function windowCommand(command) {
+  if (process.platform !== 'win32' || !d().helperReady()) return Promise.resolve({ ok: false });
+  return new Promise((resolve) => {
+    const wanted = command.replace('_', '-');
+    let done = false;
+    const finish = (result) => { if (!done) { done = true; clearTimeout(timer); pendingWindow = null; resolve(result); } };
+    const timer = setTimeout(() => finish({ ok: false }), 3000);
+    pendingWindow = (message) => { if (message.command === wanted) finish({ ok: message.ok === true, app: String(message.app || '') }); };
+    d().sendToHelper(`window ${wanted}`);
+  });
+}
+let pendingWindow = null;
 
 function timeReply(now) {
   const date = new Date(now);
@@ -361,10 +430,20 @@ async function run(raw) {
       if (!app) return `No encontré ${action.app} en el menú Inicio.`;
       return d().openApp(app.appId) ? `Abriendo ${app.name}.` : `No pude abrir ${app.name}.`;
     }
+    case 'window': {
+      const result = await d().windowCommand(action.command);
+      return result?.ok ? WINDOW_REPLY[action.command] : 'No encontré una ventana para ordenar.';
+    }
+    case 'find': {
+      const found = await d().findFiles(action.query);
+      const reply = require('./plus/find-files').describeResults(action.query, found);
+      if (found.results[0]) d().revealFile(found.results[0].path);
+      return reply;
+    }
     case 'summarize': {
       const clip = String(d().readClipboard() || '').trim();
       if (!clip) return 'No tienes texto copiado.';
-      const answer = await d().askAi(core.buildSummaryPrompt(clip));
+      const answer = await summarizeText(core.buildSummaryPrompt(clip));
       if (!answer?.ok) return 'No pude resumirlo: no hay una IA rápida disponible.';
       return core.validateAction({ action: 'answer', text: answer.text })?.text || 'No pude resumirlo.';
     }
@@ -470,6 +549,7 @@ async function downloadModel() {
 
 function initHeyMichi() {
   d().onHelperMessage('wake', onWake);
+  d().onHelperMessage('window-result', (message) => pendingWindow?.(message));
   d().onHelperStatus?.(() => { helperListening = false; startRequested = false; sync(); });
   d().voice.onVoiceState?.(() => { if (!['hearing', 'thinking', 'reply'].includes(status.state)) sync(); });
   try { require('./license').onChange(() => sync()); } catch {}
@@ -521,6 +601,6 @@ function configureForTests(fake) {
 }
 
 module.exports = {
-  initHeyMichi, stopHeyMichi, onSettingsChanged, describe, downloadModel, sync, run, findModel,
+  initHeyMichi, stopHeyMichi, onSettingsChanged, describe, downloadModel, sync, run, findModel, askMichi,
   configureForTests, MODEL_NAME, MODEL_URL, _internal: { onWake, handleHeard, startCommand },
 };

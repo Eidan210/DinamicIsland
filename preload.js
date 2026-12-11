@@ -365,6 +365,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onAi: callback => subscribe('plus:ai', callback),
     clipAi: (id, action) => ipcRenderer.invoke('plus:clip-ai', String(id), action === 'translate' ? 'translate' : 'summary'),
     cancelClipAi: () => ipcRenderer.send('plus:clip-ai-cancel'),
+    askMichi: text => ipcRenderer.invoke('plus:agent', String(text || '').slice(0, 300)),
   },
 
   localAi: {

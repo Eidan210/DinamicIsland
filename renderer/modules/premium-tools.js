@@ -154,6 +154,12 @@ function initActionPalette() {
     const value = query.value.trim();
     const words = fold(value).split(/\s+/).filter(Boolean);
     const actions = base.filter(([name, detail]) => words.every(word => fold(`${name} ${detail}`).includes(word)));
+    // Lo que no es una acción de la lista se lo puedes pedir a Michi: abrir apps, ordenar ventanas, buscar archivos…
+    if (value.length >= 3 && window.notch.plus?.askMichi) {
+      const order = value.slice(0, 300);
+      actions.push(['Pedírselo a Michi', `«${order.length > 60 ? `${order.slice(0, 60)}…` : order}»`, 'i-w-ai',
+        () => window.notch.plus.askMichi(order)]);
+    }
     const findNotes = notesAllowed && Boolean(value);
     render(actions, [], { searching: findNotes });
     if (!findNotes) return;
