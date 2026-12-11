@@ -2037,6 +2037,8 @@ describe('Tier 1: Feature & Inventory Coverage', () => {
       'sec-general', 'sec-pantalla', 'sec-apariencia', 'sec-pildoras', 'sec-atajos', 'sec-musica', 'sec-widgets',
       'sec-horario', 'sec-tareas', 'sec-focus', 'sec-agua', 'sec-bandeja',
       'sec-avisos', 'sec-claude-code', 'sec-ia', 'sec-voz-acerca',
+      // Michi Premium: licencia y actualizaciones, y tienda de temas y accesorios.
+      'sec-premium', 'sec-tienda',
     ];
     for (const sec of expectedSections) {
       assert.ok(doc.getElementById(sec), `Missing Casa de Clawd section #${sec}`);
