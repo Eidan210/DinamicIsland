@@ -2077,3 +2077,267 @@
     outline-color: Highlight;
   }
 }
+
+/* ---------- 10.3 IA y Dictado: brillo que respira bajo la isla ----------
+   Cuando la IA escucha, piensa o responde, sale por debajo de la isla un halo
+   claro del color de la IA que crece y se apaga despacio, como si respirara,
+   con un filo más brillante pegado al borde. Va en ::before y ::after del
+   resplandor para no pelear con las capas antiguas (bloom y core), que se
+   apagan aquí. Solo se animan transform y opacity, con steps() para no pintar
+   de más, y se para con movimiento reducido, isla oculta o luz en pausa. */
+
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill {
+  width: calc(100% + 96px);
+  height: 120px;
+  overflow: visible;
+  clip-path: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Al dictar, la luz sigue la voz: light.js deja en --spill-level el volumen
+   del micrófono (0,42 en silencio, 1 con voz fuerte). --spill-t lo pasa a
+   0..1 y mueve opacidad y tamaño, nunca el pintado. */
+:root #stage.stage[data-shape="voice"][data-shape] .island-bottom-spill[data-active="true"] {
+  --spill-t: calc((var(--spill-level, 0.5) - 0.42) / 0.58);
+  opacity: calc(min(1, 0.72 + var(--spill-t) * 0.4));
+  transition: opacity 90ms linear;
+}
+
+:root[data-theme="light"] #stage.stage[data-shape="voice"][data-shape] .island-bottom-spill[data-active="true"] {
+  opacity: calc(min(0.85, 0.55 + var(--spill-t) * 0.4));
+}
+
+:root #stage.stage[data-shape="voice"] .island-bottom-spill[data-active="true"]::before {
+  scale: calc(0.97 + var(--spill-t, 0.2) * 0.04) calc(0.45 + var(--spill-t, 0.2) * 0.85);
+}
+
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"] {
+  opacity: calc(min(1, (0.9 + var(--spill-level, 0.5) * 0.2) * var(--spill-intensity, 1)));
+}
+
+:root[data-theme="light"] #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"] {
+  opacity: calc(min(0.85, (0.6 + var(--spill-level, 0.5) * 0.25) * var(--spill-intensity, 1)));
+}
+
+:root #stage.stage .island-bottom-spill :is(.bottom-spill-bloom, .bottom-spill-core) {
+  display: none;
+}
+
+/* Halo: una banda de luz corta bajo todo el borde de abajo, de punta a
+   punta y pareja, no un foco en el centro. Blanco junto a la isla, con un
+   toque del color de la IA (menta al escuchar), y se apaga enseguida: no
+   baña la pantalla. Se desvanece en las puntas para seguir las esquinas. */
+:root #stage.stage .island-bottom-spill::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 56px;
+  right: 56px;
+  height: 36px;
+  transform-origin: 50% 0%;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, white 88%, var(--spill-a)) 0%,
+    color-mix(in srgb, white 40%, var(--spill-a)) 18%,
+    color-mix(in srgb, var(--spill-a) 26%, transparent) 46%,
+    color-mix(in srgb, var(--spill-a) 8%, transparent) 72%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+}
+
+/* Contorno de luz: un marco que abraza el borde de abajo, dobla por las
+   esquinas y sube por los lados, y desde ahí la luz se escapa hacia fuera.
+   Es solo sombra alrededor de una caja del tamaño de la isla; la isla, que va
+   encima, tapa el interior y deja ver el brillo por fuera. */
+:root #stage.stage .island-bottom-spill::after {
+  content: "";
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  top: -582px;
+  height: 600px;
+  border-radius: 0 0 var(--spill-corner, 24px) var(--spill-corner, 24px);
+  transform-origin: 50% 100%;
+  box-shadow:
+    0 0 0 1.5px #ffffff,
+    0 0 3px 1.5px color-mix(in srgb, white 70%, var(--spill-a)),
+    0 0 7px 1px color-mix(in srgb, var(--spill-a) 55%, transparent),
+    0 2px 14px 2px color-mix(in srgb, var(--spill-a) 28%, transparent);
+}
+
+:root #stage.stage[data-shape="ai-input"] .island-bottom-spill::after {
+  --spill-corner: 22px;
+}
+
+/* Las uniones cóncavas con el borde de la pantalla (las curvas de arriba)
+   salen de la misma geometría que el marco de luz: la unión crece 1,5 px
+   hacia la pantalla, igual que el marco crece 1,5 px alrededor de la isla.
+   Así la curva de luz (radio 10,5 a 12 px, mismo centro que la unión) toca
+   el filo del lado justo en el mismo píxel, y en lo alto sigue recta por el
+   borde de arriba de la pantalla hacia fuera, del mismo grosor, hasta
+   apagarse. Cada unión mide 152,5 px: 140 de franja y 12,5 de curva. */
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]):has(> .island-bottom-spill[data-active="true"])::before,
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]):has(> .island-bottom-spill[data-active="true"])::after {
+  width: 152.5px;
+  background-color: transparent;
+  background-image:
+    linear-gradient(
+      to left,
+      #ffffff 0,
+      #ffffff 46px,
+      color-mix(in srgb, white 70%, var(--spill-glow, #8ff0d0)) 92px,
+      transparent 140px
+    ),
+    radial-gradient(circle at 0 12px, #ffffff 11.75px, var(--notch-shoulder-fill) 12.25px);
+  background-size: 140px 1.5px, 12.5px 12px;
+  background-position: 0 0, 100% 0;
+  background-repeat: no-repeat;
+  clip-path: path("M0 0H152.5V12H150.5C150.5 6.201 145.799 1.5 140 1.5H0Z");
+}
+
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]):has(> .island-bottom-spill[data-active="true"])::before {
+  left: -152px;
+}
+
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]):has(> .island-bottom-spill[data-active="true"])::after {
+  right: -152px;
+}
+
+:root #stage.stage:has(> .island-bottom-spill[data-active="true"]) {
+  --spill-glow: var(--voice-mint, #70f5cb);
+}
+
+:root #stage.stage[data-shape="ai-input"]:has(> .island-bottom-spill[data-active="true"]) {
+  --spill-glow: #8cb6ff;
+}
+
+:root #stage.stage[data-shape="ai-input"][data-quick-provider="claude"]:has(> .island-bottom-spill[data-active="true"]) { --spill-glow: #f5b07a; }
+:root #stage.stage[data-shape="ai-input"][data-quick-provider="chatgpt"]:has(> .island-bottom-spill[data-active="true"]) { --spill-glow: #a2edcf; }
+:root #stage.stage[data-shape="ai-input"][data-quick-provider="local"]:has(> .island-bottom-spill[data-active="true"]) { --spill-glow: #c2cbff; }
+
+:root #stage.stage[data-shape="voice"]:has(.voice-banner[data-state="transcribing"]) {
+  --spill-glow: #b9a6ff;
+}
+
+:root[data-theme="light"] #stage.stage .island-bottom-spill::before {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--spill-a) 70%, white 10%) 0%,
+    color-mix(in srgb, var(--spill-a) 30%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+/* Respira despacio mientras escucha o espera. */
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"]::before {
+  animation: michi-ia-respira calc(2600ms * var(--motion-scale, 1)) steps(32, end) infinite;
+}
+
+:root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"]::after {
+  animation: michi-ia-filo calc(2600ms * var(--motion-scale, 1)) steps(32, end) infinite;
+}
+
+/* Más rápido mientras piensa o escribe la respuesta. */
+:root #stage.stage[data-shape="ai-input"]:is([data-quick-phase="working"], [data-quick-phase="writing"]) .island-bottom-spill[data-active="true"]::before {
+  animation: michi-ia-respira calc(1500ms * var(--motion-scale, 1)) steps(24, end) infinite;
+}
+
+:root #stage.stage[data-shape="ai-input"]:is([data-quick-phase="working"], [data-quick-phase="writing"]) .island-bottom-spill[data-active="true"]::after {
+  animation: michi-ia-filo calc(1500ms * var(--motion-scale, 1)) steps(24, end) infinite;
+}
+
+:root #stage.stage[data-shape="ai-input"]:is([data-quick-phase="working"], [data-quick-phase="writing"]) .island-bottom-spill::before {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, white 30%, var(--spill-a)) 0%,
+    color-mix(in srgb, var(--spill-a) 40%, transparent) 20%,
+    color-mix(in srgb, var(--spill-a) 14%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+/* IA rápida pensando o escribiendo: un destello del color de la IA recorre
+   el borde de abajo de punta a punta, sobre el filo y la franja de luz, como
+   si la luz buscara la respuesta. Reusa .bottom-spill-core (motion.css le fija
+   steps(12) por tramo; con diez tramos son 120 pasos por vuelta) y se mueve
+   solo con transform y opacity. La isla, que va encima, tapa la mitad de
+   arriba y deja el brillo pegado al borde. */
+:root #stage.stage[data-shape="ai-input"]:is([data-quick-phase="working"], [data-quick-phase="writing"]) .island-bottom-spill[data-active="true"] .bottom-spill-core {
+  display: block;
+  left: 48px;
+  top: 8px;
+  width: calc((100% - 96px) * 0.26);
+  height: 34px;
+  transform: translateX(-10%);
+  opacity: 0;
+  background:
+    radial-gradient(50% 12% at 50% 30%, #ffffff 0%, #ffffff 40%, transparent 100%),
+    radial-gradient(
+      50% 50% at 50% 30%,
+      #ffffff 0%,
+      color-mix(in srgb, white 40%, var(--spill-a)) 26%,
+      color-mix(in srgb, var(--spill-a) 60%, transparent) 52%,
+      transparent 100%
+    );
+  -webkit-mask-image: none;
+  mask-image: none;
+  animation: michi-ia-destello calc(2400ms * var(--motion-scale, 1)) steps(12, end) infinite;
+}
+
+:root #stage.stage[data-shape="ai-input"][data-quick-phase="writing"] .island-bottom-spill[data-active="true"] .bottom-spill-core {
+  animation-duration: calc(3000ms * var(--motion-scale, 1));
+}
+
+@keyframes michi-ia-destello {
+  0% { opacity: 0; transform: translateX(-10%); }
+  10% { opacity: 0.95; transform: translateX(20.5%); }
+  20% { opacity: 1; transform: translateX(51%); }
+  30% { opacity: 1; transform: translateX(81.5%); }
+  40% { opacity: 1; transform: translateX(112%); }
+  50% { opacity: 1; transform: translateX(142.5%); }
+  60% { opacity: 1; transform: translateX(173%); }
+  70% { opacity: 1; transform: translateX(203.5%); }
+  80% { opacity: 1; transform: translateX(234%); }
+  90% { opacity: 0.95; transform: translateX(264.5%); }
+  100% { opacity: 0; transform: translateX(295%); }
+}
+
+@keyframes michi-ia-respira {
+  0%, 100% { opacity: 0.8; transform: scale(0.95, 0.86); }
+  50% { opacity: 1; transform: scale(1.03, 1.06); }
+}
+
+/* El marco solo cambia de brillo: si cambiara de tamaño dejaría de calzar
+   con la isla y con las uniones de arriba. */
+@keyframes michi-ia-filo {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+/* Pausas: las mismas que studio.css da a las capas antiguas. Van después y
+   con más especificidad que las animaciones de arriba. */
+:root:is([data-reduce-motion="true"], [data-animations="off"]) #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"]::before,
+:root:is([data-reduce-motion="true"], [data-animations="off"]) #stage.stage:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"]::after,
+:root #stage.stage[data-light-suspended="true"]:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"]::before,
+:root #stage.stage[data-light-suspended="true"]:is([data-shape="voice"], [data-shape="ai-input"]) .island-bottom-spill[data-active="true"]::after,
+:root #stage.stage[data-shape="ai-input"]:has(#ai-input-view[data-motion-active="false"]) .island-bottom-spill[data-active="true"]::before,
+:root #stage.stage[data-shape="ai-input"]:has(#ai-input-view[data-motion-active="false"]) .island-bottom-spill[data-active="true"]::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"])[data-shape] .island-bottom-spill[data-active="true"]::before,
+  :root #stage.stage:is([data-shape="voice"], [data-shape="ai-input"])[data-shape] .island-bottom-spill[data-active="true"]::after,
+  :root #stage.stage[data-shape="ai-input"]:is([data-quick-phase="working"], [data-quick-phase="writing"])[data-shape] .island-bottom-spill[data-active="true"] .bottom-spill-core {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :root #stage.stage .island-bottom-spill {
+    display: none;
+  }
+}
