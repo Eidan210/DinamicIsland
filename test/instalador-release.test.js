@@ -8,12 +8,19 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const { version } = require('../package.json');
 
-test('los botones de descarga apuntan al Release de la versión actual', () => {
+test('los botones de descarga apuntan al instalador que npm run dist deja en landing/assets', () => {
+  // stage-beta.cjs copia el .exe a landing/assets y server.cjs lo sirve desde ahí,
+  // así el botón funciona al abrir la landing local y en el servidor de la landing.
   const html = fs.readFileSync(path.join(root, 'landing', 'index.html'), 'utf8');
-  const links = [...html.matchAll(/href="([^"]*Notch-Setup-[^"]*\.exe)"/g)].map(match => match[1]);
+  const links = [...html.matchAll(/<a [^>]*href="([^"]*Notch-Setup-[^"]*\.exe)"([^>]*)>/g)];
   assert.ok(links.length >= 4);
-  const expected = `https://github.com/Eidan210/DinamicIsland/releases/download/v${version}/Notch-Setup-${version}-x64.exe`;
-  for (const link of links) assert.equal(link, expected);
+  const name = `Notch-Setup-${version}-x64.exe`;
+  for (const [, href, rest] of links) {
+    assert.equal(href, `./assets/${name}`);
+    assert.match(rest, /\bdownload\b/);
+  }
+  assert.match(name, /^Notch-Setup-\d+\.\d+\.\d+-beta\.\d+-x64\.exe$/, 'server.cjs solo sirve instaladores con este nombre');
+  assert.match(fs.readFileSync(path.join(root, 'scripts', 'stage-beta.cjs'), 'utf8'), /'landing', 'assets'/);
 });
 
 test('el flujo de GitHub Actions compila en Windows y sube el .exe al Release de su etiqueta', () => {
