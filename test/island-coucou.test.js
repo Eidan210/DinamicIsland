@@ -101,5 +101,6 @@ test('la luz tiñe la isla sin aro ni línea y los AirPods no llevan aureola de 
   assert.match(quick, /#island:has\(\.island-light\[data-active="true"\][^{]*\{\s*background-image:\s*radial-gradient\(ellipse 22px 95% at 0% 100%[\s\S]*?radial-gradient\(ellipse 22px 95% at 100% 100%[\s\S]*?linear-gradient\(to top, var\(--cc-light-tint\)[\s\S]*?transparent 37%\);/);
   assert.doesNotMatch(quick.slice(quick.indexOf('9.5 Luces'), quick.indexOf('9.6 Avisos')), /infinite/);
   assert.match(quick, /\.airpods-showcase \.airpods-signal \{\s*display: none;/);
-  assert.doesNotMatch(quick.slice(quick.indexOf('9.7 AirPods')), /radial-gradient/);
+  // Solo el bloque de AirPods: la sección 10 (chat de IA) sí lleva su halo.
+  assert.doesNotMatch(quick.slice(quick.indexOf('9.7 AirPods'), quick.indexOf('9.8 Movimiento')), /radial-gradient/);
 });

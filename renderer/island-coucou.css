@@ -1610,7 +1610,9 @@
   }
 }
 
-/* ---------- 9.2 IA rápida: selector de IA con tarjetas ----------
+/* ---------- 10. Más allá de Cou Cou: IA ---------- */
+
+/* ---------- 10.1 IA rápida: selector de IA con tarjetas ----------
    Sustituye la lista nativa del <select> (que se ve como un menú de Windows)
    por un botón con el logo de la IA elegida y un panel de tarjetas dentro de la
    isla. Idea tomada del selector de modelo de Cou Cou (MIT). Solo se animan
@@ -1859,4 +1861,219 @@
   :root #island #ai-input-view .quick-provider-copy small { color: GrayText; }
   :root #island #ai-input-view :is(.quick-provider-logo, .quick-provider-trigger-logo) { background: transparent; color: CanvasText; }
   :root #island #ai-input-view .quick-provider-trigger { border: 1px solid ButtonText; }
+}
+
+/* ---------- 10.2 Sección de IA: chat al estilo de tarjeta ---------- */
+/* Patrón de chat de Cou Cou (MIT, ver THIRD_PARTY_NOTICES.md): tarjeta con
+   un halo fijo abajo, selector en cápsulas con color propio, barra de escritura
+   plana y enviar en círculo. Sin desenfoque; solo cambian opacity y transform. */
+
+:root .panel.panel .ai {
+  --pv: #8ab4f8;
+}
+
+:root .panel.panel .ai[data-provider="claude"] { --pv: #e08a6c; }
+:root .panel.panel .ai[data-provider="chatgpt"] { --pv: #5ccfa8; }
+:root .panel.panel .ai[data-provider="local"] { --pv: #b8bec9; }
+:root .panel.panel .ai[data-provider="both"] { --pv: #b39dfa; }
+
+:root[data-theme="light"] .panel.panel .ai { --pv: #1a6fd6; }
+:root[data-theme="light"] .panel.panel .ai[data-provider="claude"] { --pv: #b4532f; }
+:root[data-theme="light"] .panel.panel .ai[data-provider="chatgpt"] { --pv: #0d7d5c; }
+:root[data-theme="light"] .panel.panel .ai[data-provider="local"] { --pv: #5b6069; }
+:root[data-theme="light"] .panel.panel .ai[data-provider="both"] { --pv: #6a4fd1; }
+
+/* El halo de la tarjeta toma el color de la IA con la que hablas. */
+:root .panel.panel .ai .ai-backdrop {
+  overflow: hidden;
+}
+
+:root .panel.panel .ai .ai-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(300px 150px at 50% 128%, color-mix(in srgb, var(--pv) 26%, transparent), transparent 72%);
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+  pointer-events: none;
+}
+
+:root .panel.panel .ai[data-mode="chat"] .ai-backdrop::after {
+  opacity: 1;
+}
+
+/* Selector de IA: cápsulas sueltas en lugar del control deslizante. */
+:root .panel.panel .ai #chat-provider {
+  gap: 3px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .panel.panel .ai #chat-provider-indicator {
+  opacity: 0;
+}
+
+:root .panel.panel .ai #chat-provider .segment {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-dim);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: transform 0.16s ease-out, opacity 0.2s ease-out;
+}
+
+:root .panel.panel .ai #chat-provider .segment:hover {
+  background: var(--cc-btn-2-hover);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .ai #chat-provider .segment:active {
+  transform: scale(0.96);
+}
+
+:root .panel.panel .ai #chat-provider .segment.is-active {
+  border-color: color-mix(in srgb, var(--pv) 50%, transparent);
+  background: color-mix(in srgb, var(--pv) 18%, transparent);
+  color: var(--cc-ink);
+  font-weight: 600;
+}
+
+/* Comparar no tiene logo: dos puntos, uno por cada IA. */
+:root .panel.panel .ai #chat-provider .segment[data-provider="both"]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8ab4f8;
+  box-shadow: 4px 0 0 #e08a6c;
+  margin-right: 3px;
+}
+
+:root[data-theme="light"] .panel.panel .ai #chat-provider .segment[data-provider="both"]::before {
+  background: #1a6fd6;
+  box-shadow: 4px 0 0 #b4532f;
+}
+
+/* Modelo: cápsula pequeña junto a las de la IA (su logo ya lleva el color). */
+:root .panel.panel .ai .chat-model-trigger {
+  gap: 6px;
+  height: 24px;
+  padding: 0 7px 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+
+/* Estado vacío: marca pequeña y redonda con anillo del color de la IA. */
+:root .panel.panel .ai .ai-intelligence-mark {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pv) 14%, var(--cc-tab-on));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pv) 40%, transparent);
+  color: var(--pv);
+}
+
+:root .panel.panel .ai .chat-empty-title {
+  letter-spacing: -0.01em;
+}
+
+/* Sugerencias de inicio: chips pequeños como los del chat de Cou Cou. */
+:root .panel.panel .ai .chat-chip {
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--cc-hairline);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: transform 0.16s ease-out, opacity 0.2s ease-out;
+}
+
+:root .panel.panel .ai .chat-chip svg {
+  color: var(--pv);
+}
+
+:root .panel.panel .ai .chat-chip:active {
+  transform: scale(0.96);
+}
+
+/* Barra de escritura plana: sin la línea de luz de abajo. */
+:root .panel.panel .ai .composer {
+  border: 1px solid var(--cc-hairline);
+  background: var(--cc-bar);
+}
+
+:root .panel.panel .ai .composer-radiance {
+  display: none;
+}
+
+:root .panel.panel .ai .composer:focus-within {
+  border-color: color-mix(in srgb, var(--pv) 45%, transparent);
+}
+
+:root .panel.panel .ai .composer-send {
+  transition: transform 0.08s ease-out, opacity 0.2s ease-out;
+}
+
+:root .panel.panel .ai .composer-send:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+/* Mensajes: tu burbuja gris clara a la derecha y la respuesta como texto. */
+:root .panel.panel .ai .msg-user .msg-bubble {
+  border: 0;
+  border-radius: 12px;
+  background: var(--cc-btn-2-hover);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .ai .msg-ai .msg-icon {
+  color: var(--pv);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .panel.panel .ai :is(#chat-provider .segment, .chat-chip, .composer-send),
+  :root .panel.panel .ai .ai-backdrop::after {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .panel.panel .ai :is(#chat-provider .segment, .chat-chip, .composer-send),
+:root[data-reduce-motion="true"] .panel.panel .ai .ai-backdrop::after {
+  transition: none;
+}
+
+:root .panel.panel .ai :is(#chat-provider .segment, .chat-chip, .chat-model-trigger, .composer-send):focus-visible {
+  outline: 2px solid var(--pv);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :root .panel.panel .ai #chat-provider .segment {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  :root .panel.panel .ai #chat-provider .segment.is-active {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  :root .panel.panel .ai #chat-provider .segment[data-provider="both"]::before,
+  :root .panel.panel .ai .ai-backdrop::after {
+    display: none;
+  }
+
+  :root .panel.panel .ai .composer {
+    border: 1px solid CanvasText;
+  }
+
+  :root .panel.panel .ai :is(#chat-provider .segment, .chat-chip, .chat-model-trigger, .composer-send):focus-visible {
+    outline-color: Highlight;
+  }
 }

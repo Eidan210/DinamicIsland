@@ -68,7 +68,7 @@ test('teclado: flechas, Inicio/Fin y Esc cierra el panel sin cerrar la IA rápid
 });
 
 test('el panel se anima solo con opacity y transform, sin desenfoque', () => {
-  const section = block('9.2 IA rápida: selector de IA con tarjetas');
+  const section = block('10.1 IA rápida: selector de IA con tarjetas');
   assert.doesNotMatch(section, /filter\s*:|backdrop-filter/);
   const menu = section.match(/\.quick-provider-menu \{[^}]*\}/)[0];
   const transition = menu.match(/transition:([^;]*);/)[1];
@@ -78,7 +78,7 @@ test('el panel se anima solo con opacity y transform, sin desenfoque', () => {
 });
 
 test('accesibilidad: foco visible, alto contraste, movimiento reducido y texto >= 10px', () => {
-  const section = block('9.2 IA rápida: selector de IA con tarjetas');
+  const section = block('10.1 IA rápida: selector de IA con tarjetas');
   assert.match(section, /:is\(\.quick-provider-trigger, \.quick-provider-option\):focus-visible/);
   assert.match(section, /@media \(forced-colors: active\)[\s\S]*\.quick-provider-menu/);
   assert.match(section, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.quick-provider-menu/);
