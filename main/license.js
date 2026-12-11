@@ -1,0 +1,223 @@
+// =============================================================================
+//  main/license.js — Activar Premium con la clave del correo de compra
+// -----------------------------------------------------------------------------
+//  1. La persona pega su licencia (MICHI1-…). La app comprueba la firma sin
+//     internet con la clave pública de package.json (michiLicenseKey).
+//  2. La app pide al servidor (michiServer) un permiso para este equipo. El
+//     servidor acepta hasta 3 equipos por licencia.
+//  3. El permiso dura 30 días; la app lo renueva cada 7. Sin internet, Premium
+//     sigue activo hasta que el permiso vence.
+//  Todo se guarda en license.json dentro de la carpeta de datos, cifrado con
+//  safeStorage de Windows cuando está disponible.
+// =============================================================================
+
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFile } = require('node:child_process');
+const core = require('./license-core');
+const pkg = require('../package.json');
+
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+const listeners = new Set();
+let electron = null;
+try { electron = require('electron'); } catch {}
+
+let cache = null; // { key, lease, lastError }
+let deviceId = null;
+let timer = null;
+let busy = null;
+
+const publicKey = () => core.publicKeyFrom(process.env.MICHI_LICENSE_PUBLIC_KEY || pkg.michiLicenseKey);
+
+function serverUrl() {
+  const value = (process.env.MICHI_SERVER_URL || pkg.michiServer || '').trim();
+  return value && require('./updater-core').validBaseUrl(value) ? value.replace(/\/+$/, '') : '';
+}
+
+function dataDir() {
+  return electron?.app?.getPath ? electron.app.getPath('userData') : path.join(require('node:os').tmpdir(), 'notch-license');
+}
+const licenseFile = () => path.join(dataDir(), 'license.json');
+
+function encrypt(text) {
+  const storage = electron?.safeStorage;
+  if (storage?.isEncryptionAvailable?.()) return { enc: storage.encryptString(text).toString('base64') };
+  return { plain: text };
+}
+function decrypt(entry) {
+  if (!entry) return null;
+  if (typeof entry.plain === 'string') return entry.plain;
+  if (typeof entry.enc === 'string' && electron?.safeStorage?.isEncryptionAvailable?.()) {
+    try { return electron.safeStorage.decryptString(Buffer.from(entry.enc, 'base64')); } catch { return null; }
+  }
+  return null;
+}
+
+function load() {
+  if (cache) return cache;
+  cache = { key: '', lease: '', lastError: '' };
+  try {
+    const raw = JSON.parse(fs.readFileSync(licenseFile(), 'utf8'));
+    const data = JSON.parse(decrypt(raw.data) || '{}');
+    cache.key = typeof data.key === 'string' ? data.key : '';
+    cache.lease = typeof data.lease === 'string' ? data.lease : '';
+  } catch {}
+  return cache;
+}
+
+function save() {
+  const file = licenseFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temporary, JSON.stringify({ v: 1, data: encrypt(JSON.stringify({ key: cache.key, lease: cache.lease })) }));
+  fs.renameSync(temporary, file);
+}
+
+/** Id del equipo: el MachineGuid de Windows mezclado con el id de la app (nunca sale en claro). */
+async function getDeviceId() {
+  if (deviceId) return deviceId;
+  let seed = '';
+  if (process.platform === 'win32') {
+    seed = await new Promise(resolve => {
+      execFile('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { windowsHide: true, timeout: 4000 },
+        (error, stdout) => resolve(error ? '' : (/MachineGuid\s+REG_SZ\s+([\w-]+)/i.exec(stdout)?.[1] || '')));
+    });
+  }
+  if (!seed) {
+    // Respaldo: un id aleatorio guardado junto a la licencia.
+    const file = path.join(dataDir(), 'device-id');
+    try { seed = fs.readFileSync(file, 'utf8').trim(); } catch {}
+    if (!/^[a-f0-9]{32}$/.test(seed)) {
+      seed = crypto.randomBytes(16).toString('hex');
+      try { fs.mkdirSync(dataDir(), { recursive: true }); fs.writeFileSync(file, seed); } catch {}
+    }
+  }
+  deviceId = crypto.createHash('sha256').update('michi-device\n' + (pkg.build?.appId || 'notch') + '\n' + seed.toLowerCase()).digest('hex');
+  return deviceId;
+}
+
+/** Estado para la Casa: sin datos privados, solo lo que hace falta mostrar. */
+function describe(now = Date.now()) {
+  const data = load();
+  const key = publicKey();
+  const base = {
+    configured: Boolean(key), server: Boolean(serverUrl()), buildPremium: pkg.michiEdition === 'premium',
+    maxDevices: core.MAX_DEVICES, error: data.lastError || '',
+  };
+  if (!data.key) return { ...base, state: 'none' };
+  const license = core.verifyLicense(data.key, key);
+  if (!license) return { ...base, state: 'invalid' };
+  const masked = license.reference.slice(0, 10) + '…' + license.reference.slice(-4);
+  if (!deviceId || !data.lease) return { ...base, state: 'pending', reference: masked };
+  const lease = core.leaseStatus(data.lease, { reference: license.reference, device: deviceId, now, publicKey: key });
+  const active = lease.state === 'valid' || lease.state === 'refresh';
+  return { ...base, state: active ? 'active' : lease.state === 'expired' ? 'expired' : 'pending', reference: masked, expires: lease.expires || null };
+}
+
+function isPremiumActive() {
+  return describe().state === 'active';
+}
+
+function emit() {
+  const status = describe();
+  for (const listener of listeners) {
+    try { listener(status); } catch {}
+  }
+}
+function onChange(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+async function post(route, body) {
+  const base = serverUrl();
+  if (!base) throw Object.assign(new Error('Falta la dirección del servidor de Michi.'), { code: 'no-server' });
+  const response = await fetch(base + route, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  });
+  let data = null;
+  try { data = await response.json(); } catch {}
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'El servidor no aceptó la licencia.'), { status: response.status });
+  return data;
+}
+
+/** Pide (o renueva) el permiso de este equipo. */
+async function refreshLease() {
+  const data = load();
+  const key = publicKey();
+  const license = core.verifyLicense(data.key, key);
+  if (!license) return describe();
+  const device = await getDeviceId();
+  try {
+    const result = await post('/api/licenses/activate', { license: license.key, device });
+    const lease = core.leaseStatus(result?.lease, { reference: license.reference, device, publicKey: key });
+    if (lease.state === 'invalid' || lease.state === 'expired') throw new Error('El servidor devolvió un permiso que no es válido.');
+    data.lease = result.lease;
+    data.lastError = '';
+    save();
+  } catch (error) {
+    // 403/404: la licencia ya no sirve (reembolso, límite de equipos). Lo demás: seguir con el permiso que haya.
+    if (error.status === 403 || error.status === 404) { data.lease = ''; save(); }
+    data.lastError = error.message || 'No se pudo contactar el servidor.';
+  }
+  emit();
+  return describe();
+}
+
+async function activate(text) {
+  const key = publicKey();
+  if (!key) return { ok: false, error: 'Esta versión de Michi aún no puede activar licencias.' };
+  const license = core.verifyLicense(text, key);
+  if (!license) return { ok: false, error: 'La licencia no es válida. Cópiala completa desde el correo de compra.' };
+  const data = load();
+  data.key = license.key;
+  data.lease = '';
+  data.lastError = '';
+  save();
+  const status = await refreshLease();
+  return { ok: status.state === 'active', status, error: status.state === 'active' ? '' : status.error };
+}
+
+async function deactivate() {
+  const data = load();
+  const license = core.verifyLicense(data.key, publicKey());
+  if (license && serverUrl()) {
+    try { await post('/api/licenses/release', { license: license.key, device: await getDeviceId() }); } catch {}
+  }
+  data.key = '';
+  data.lease = '';
+  data.lastError = '';
+  save();
+  emit();
+  return describe();
+}
+
+function initLicense() {
+  void getDeviceId().then(() => {
+    emit();
+    const status = describe();
+    // Renovar si toca (vence, o pasaron 7 días); sin bloquear el arranque.
+    const data = load();
+    const license = core.verifyLicense(data.key, publicKey());
+    if (license) {
+      const lease = core.leaseStatus(data.lease, { reference: license.reference, device: deviceId, publicKey: publicKey() });
+      if (lease.state !== 'valid' && status.server) busy ??= refreshLease().finally(() => { busy = null; });
+    }
+  });
+  clearInterval(timer);
+  timer = setInterval(() => {
+    const data = load();
+    const license = core.verifyLicense(data.key, publicKey());
+    if (!license || !serverUrl() || !deviceId) return;
+    const lease = core.leaseStatus(data.lease, { reference: license.reference, device: deviceId, publicKey: publicKey() });
+    if (lease.state !== 'valid') busy ??= refreshLease().finally(() => { busy = null; });
+  }, CHECK_EVERY_MS);
+  timer.unref?.();
+}
+
+module.exports = { initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey };

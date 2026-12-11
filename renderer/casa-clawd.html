@@ -30,6 +30,9 @@
     <symbol id="i-bell" viewBox="0 0 24 24">
       <path class="bell-body" d="M5.4 17.2h13.2c.9 0 1.4-1 .85-1.7l-1.25-1.62V10.4a6.2 6.2 0 0 0-12.4 0v3.48L4.55 15.5c-.55.7-.05 1.7.85 1.7z" /><path d="M12 4.2V2.9" /><path d="M10 19.7a2.2 2.2 0 0 0 4 0" />
     </symbol>
+    <symbol id="i-key" viewBox="0 0 24 24">
+      <circle cx="8" cy="15" r="4" /><path d="M10.9 12.1 19 4" /><path d="m16 7 2.5 2.5" /><path d="m14 9 1.8 1.8" />
+    </symbol>
     <symbol id="i-mic" viewBox="0 0 24 24">
       <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" /><path d="M12 18v3" />
     </symbol>
@@ -197,6 +200,9 @@
         </button>
         <button class="nav-item" data-section="sec-voz-acerca" role="tab" aria-selected="false">
           <span class="nav-label">Voz y acerca de</span>
+        </button>
+        <button class="nav-item" data-section="sec-premium" role="tab" aria-selected="false">
+          <span class="nav-label">Licencia y actualizaciones</span>
         </button>
       </nav>
       <p class="nav-empty" id="nav-empty" role="status" aria-live="polite" hidden>No se encontraron ajustes.</p>
@@ -899,9 +905,45 @@
         </div>
       </section>
 
+      <!-- 15. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->
+      <section class="casa-section" id="sec-premium" role="tabpanel">
+        <header class="section-head">
+          <h3>Licencia y actualizaciones</h3>
+          <p>Activa Premium con la clave de tu correo de compra y recibe las versiones nuevas sin descargar nada.</p>
+        </header>
+        <div class="about-card premium-card" id="license-card" data-state="none">
+          <h4 id="license-title">Michi Premium</h4>
+          <p id="license-detail">Pega la clave que llegó en el correo de compra.</p>
+          <div class="form-group">
+            <label for="license-input">Clave de licencia</label>
+            <input type="text" id="license-input" class="input-text" placeholder="MICHI1-…" spellcheck="false" autocomplete="off">
+            <span class="field-hint">Sirve en hasta 3 equipos. Para pasarla a otro, desactívala aquí primero.</span>
+          </div>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-license-activate">Activar</button>
+            <button type="button" class="btn-secondary" id="btn-license-deactivate" hidden>Desactivar en este equipo</button>
+          </div>
+          <p class="field-hint" id="license-status" role="status" aria-live="polite"></p>
+        </div>
+        <h4 class="settings-heading">Actualizaciones</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-autoUpdate" data-key="autoUpdate" class="toggle-cb">
+          <label for="setting-autoUpdate">Buscar y descargar versiones nuevas automáticamente</label>
+        </div>
+        <div class="about-card premium-card" id="update-card" data-state="idle">
+          <h4 id="update-title">Versión instalada</h4>
+          <p id="update-detail">Comprobando…</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-secondary" id="btn-update-check">Buscar ahora</button>
+            <button type="button" class="btn-primary" id="btn-update-install" hidden>Reiniciar y actualizar</button>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
   <script type="module" src="casa-clawd.js"></script>
+  <script type="module" src="casa-premium.js"></script>
 </body>
 </html>

@@ -121,6 +121,7 @@
 .commerce-result[data-error="true"] { color: var(--accent-text); }
 .checkout-result-actions { justify-content: flex-start; margin-top: 15px; }
 .receipt-lines { margin: 17px 0; }
+.order-license { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
 .local-popover[popover]:not(.\:popover-open) { display: none; }
 
 [hidden] { display: none !important; }

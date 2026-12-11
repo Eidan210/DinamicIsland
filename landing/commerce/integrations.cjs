@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHash, createHmac, timingSafeEqual } = require('node:crypto');
+const { issueLicense } = require('../../main/license-core');
 
 const transactionIdPattern = /^[A-Za-z0-9_-]{8,100}$/;
 const orderReferencePattern = /^MICHI-[a-f0-9]{36}$/;
@@ -106,7 +107,10 @@ function mailContent(config, db, job) {
         payment ? 'Pago: ' + payment.method + ' vía Wompi · Transacción ' + payment.id : 'Pasarela: Wompi',
         'Envío digital: $0 COP.',
         'Licencia: ' + offer.license, 'Entrega: ' + offer.delivery,
-        'Comprobante y descarga privada: ' + url, 'Atención: ' + seller.email + ' · ' + seller.phone,
+        'Comprobante y descarga privada: ' + url,
+        ...(config.licenseKey ? ['Clave de licencia (pégala en Michi › Casa › Premium; sirve en hasta 3 equipos):',
+          issueLicense({ reference: order.reference, email: order.email, paidAt: order.paid_at }, config.licenseKey)] : []),
+        'Atención: ' + seller.email + ' · ' + seller.phone,
         'Condiciones aceptadas: ' + order.policy_version + ' · ' + config.origin + '/legal.html#terminos',
       ].join('\n'),
     };

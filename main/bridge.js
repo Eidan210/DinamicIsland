@@ -15,7 +15,7 @@ const { state } = require('./state');
 const { islandPage, settingsPage, matchesPage } = require('./window-security');
 
 // Avisos que la Casa de Clawd también necesita (para reflejar ajustes editados a mano).
-const CASA_BROADCASTS = new Set(['settings:changed', 'settings:displays:changed', 'calendar:state']);
+const CASA_BROADCASTS = new Set(['settings:changed', 'settings:displays:changed', 'calendar:state', 'license:state', 'update:state', 'edition:changed']);
 
 /** Manda un mensaje a la página (si la ventana sigue viva). */
 function sendToRenderer(channel, data) {

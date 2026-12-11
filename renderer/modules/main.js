@@ -170,11 +170,18 @@ async function init() {
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo
   initCoucouHome();
 
-  void window.notch.getEdition?.().then(async edition => {
-    if (edition !== 'premium') return;
+  // Premium: por compilación o por licencia. Si la licencia se activa con la isla abierta, se cargan al momento.
+  let premiumLoaded = false;
+  const loadPremium = async edition => {
+    if (edition !== 'premium' || premiumLoaded) return;
+    premiumLoaded = true;
     const { initPremiumTools } = await import('./premium-tools.js');
     initPremiumTools();
-  }).catch(error => console.warn('No se pudieron cargar las herramientas Premium.', error));
+  };
+  void window.notch.getEdition?.().then(loadPremium).catch(error => console.warn('No se pudieron cargar las herramientas Premium.', error));
+  window.notch.onEditionChange?.(edition => {
+    void loadPremium(edition).catch(error => console.warn('No se pudieron cargar las herramientas Premium.', error));
+  });
 
   // Al guardar config/settings.json, se aplica al momento.
   window.notch.onSettingsChange((newSettings) => {

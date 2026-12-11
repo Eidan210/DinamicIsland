@@ -205,6 +205,19 @@ if (!hasSingleInstanceLock) {
     voice.initVoice();
     ocr.initOcr();
     windowsNotifications.initWindowsNotifications();
+    // Licencia Premium y actualizaciones: avisan a la isla y a la Casa cuando cambian.
+    const license = require('./main/license');
+    const updater = require('./main/updater');
+    const { isPremiumEdition } = require('./main/edition');
+    let lastEdition = isPremiumEdition();
+    license.onChange((status) => {
+      sendToRenderer('license:state', status);
+      const premium = isPremiumEdition();
+      if (premium !== lastEdition) { lastEdition = premium; sendToRenderer('edition:changed', premium ? 'premium' : 'beta'); }
+    });
+    updater.onChange((status) => sendToRenderer('update:state', status));
+    license.initLicense();
+    updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
     helper.onHelperMessage('fullscreen', (msg) => {
       notchWindow.setFullscreenHidden(Boolean(msg && msg.active));
     });

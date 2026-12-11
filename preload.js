@@ -607,6 +607,21 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onStatus: (callback) => subscribe('ocr:status', callback),
     onResult: (callback) => subscribe('ocr:result', callback),
   },
+
+  // ---------- Premium: licencia y actualizaciones ----------
+  onEditionChange: (callback) => subscribe('edition:changed', callback),
+  license: {
+    get: () => ipcRenderer.invoke('license:get'),
+    activate: (text) => ipcRenderer.invoke('license:activate', String(text || '').slice(0, 2048)),
+    deactivate: () => ipcRenderer.invoke('license:deactivate'),
+    onChange: (callback) => subscribe('license:state', callback),
+  },
+  updates: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onChange: (callback) => subscribe('update:state', callback),
+  },
 });
 
 // ---------- Memoria ----------

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const { privateKeyFrom } = require('../../main/license-core');
 
 const siteRoot = path.resolve(__dirname, '..');
 const defaultData = path.resolve(siteRoot, '..', '.michi-commerce');
@@ -48,6 +49,13 @@ function loadConfig(env = process.env, now = Date.now) {
   const premiumBase = path.resolve(env.MICHI_PREMIUM_DIR || path.join(realData, 'premium'));
   const premiumDir = fs.existsSync(premiumBase) ? fs.realpathSync(premiumBase) : premiumBase;
   if (inDirectory(siteRoot, premiumDir)) throw new Error('MICHI_PREMIUM_DIR debe estar fuera de la carpeta landing.');
+
+  const updatesBase = path.resolve(env.MICHI_UPDATES_DIR || path.join(realData, 'updates'));
+  const updatesDir = fs.existsSync(updatesBase) ? fs.realpathSync(updatesBase) : updatesBase;
+  if (inDirectory(siteRoot, updatesDir)) throw new Error('MICHI_UPDATES_DIR debe estar fuera de la carpeta landing.');
+  // Clave privada Ed25519 de licencias (npm run license:keys). Sin ella, la tienda no emite licencias.
+  const licenseKeyFile = path.resolve(env.MICHI_LICENSE_KEY_FILE || path.join(realData, 'license-private.pem'));
+  const licenseKey = fs.existsSync(licenseKeyFile) ? privateKeyFrom(fs.readFileSync(licenseKeyFile, 'utf8')) : null;
 
   const sourceFile = env.MICHI_COMMERCE_FILE || path.join(realData, 'commerce.json');
   const source = fs.existsSync(sourceFile) ? JSON.parse(fs.readFileSync(sourceFile, 'utf8').replace(/^\uFEFF/, '')) : {};
@@ -104,7 +112,7 @@ function loadConfig(env = process.env, now = Date.now) {
     };
   };
   return {
-    siteRoot, dbFile: path.join(realData, mode + '.sqlite'), premiumDir, mode, port, host, origin, secure, now,
+    siteRoot, dbFile: path.join(realData, mode + '.sqlite'), premiumDir, updatesDir, licenseKey, mode, port, host, origin, secure, now,
     wompi, secret, mail, mailReady, gatewayReady, seller: sellerInfo, offer, revision, policyVersion, publicState, available,
   };
 }

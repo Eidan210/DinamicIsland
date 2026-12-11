@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadConfig, privateFile, inDirectory, emailPattern } = require('./commerce/config.cjs');
 const { openStore } = require('./commerce/store.cjs');
+const licenses = require('../main/license-core');
 const {
   accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern,
 } = require('./commerce/integrations.cjs');
@@ -15,7 +16,18 @@ const mime = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
   '.svg': 'image/svg+xml', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.exe': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
+  '.yml': 'text/yaml; charset=utf-8',
 };
+const updateFilePattern = /^(?:latest\.yml|Notch-Setup-\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?-x64\.exe)$/;
+
+/** Archivo de actualización dentro de MICHI_UPDATES_DIR (solo latest.yml y los instaladores). */
+function updateFile(directory, name) {
+  if (!updateFilePattern.test(name)) return null;
+  try {
+    const file = fs.realpathSync(path.join(directory, name));
+    return inDirectory(directory, file) && fs.statSync(file).isFile() ? file : null;
+  } catch { return null; }
+}
 const ticketPattern = /^PQR-[a-f0-9]{36}$/;
 const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const ticketKinds = new Set(['pedido', 'retracto', 'reversion', 'garantia', 'datos', 'otro']);
@@ -171,12 +183,36 @@ function createLanding(config, options = {}) {
     return order;
   }
 
+  function licenseFor(order) {
+    if (order.status !== 'APPROVED' || !config.licenseKey) return null;
+    return licenses.issueLicense({ reference: order.reference, email: order.email, paidAt: order.paid_at }, config.licenseKey);
+  }
+
   function receipt(order) {
     const { offer, seller } = JSON.parse(order.snapshot);
     const { artifact, ...product } = offer;
     return { reference: order.reference, status: order.status, created: order.created, paidAt: order.paid_at,
       terms: order.policy_version, product, seller, mode: config.mode, payment: paymentSummary(db.approvedPayment(order.reference)),
-      download: order.status === 'APPROVED' ? '/api/orders/' + order.reference + '/download' : null };
+      download: order.status === 'APPROVED' ? '/api/orders/' + order.reference + '/download' : null,
+      license: licenseFor(order) };
+  }
+
+  /** La app pide un permiso para un equipo (POST /api/licenses/activate) o libera uno (…/release). */
+  async function licenseRoute(req, res, action) {
+    if (!config.licenseKey) fail(503, 'Las licencias aún no están configuradas en el servidor.');
+    requestLimit(req, 'license', 30);
+    const body = await jsonBody(req, 4096);
+    const license = licenses.verifyLicense(body.license, require('node:crypto').createPublicKey(config.licenseKey));
+    const device = typeof body.device === 'string' ? body.device : '';
+    if (!license || !licenses.devicePattern.test(device)) fail(400, 'La licencia o el equipo no son válidos.');
+    if (action === 'release') {
+      db.releaseDevice(license.reference, device);
+      return send(res, 204);
+    }
+    const result = db.activateDevice(license.reference, device, licenses.MAX_DEVICES);
+    if (result.refused === 'order') fail(403, 'Esta licencia ya no está activa. Escríbenos con la referencia de tu pedido.');
+    if (result.refused === 'limit') fail(409, 'Esta licencia ya está activa en ' + licenses.MAX_DEVICES + ' equipos. Desactívala en uno de ellos desde Casa › Premium.');
+    return send(res, 200, { lease: licenses.issueLease({ reference: license.reference, device, now: config.now() }, config.licenseKey) });
   }
 
   async function wompiEvent(req, res) {
@@ -205,6 +241,15 @@ function createLanding(config, options = {}) {
       if (pathname.startsWith('/api/')) res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       const method = req.method;
       if (method === 'POST' && pathname === '/api/wompi/events') return await wompiEvent(req, res);
+      // La app de escritorio no manda Origin: estas rutas van antes de la comprobación de origen.
+      const licenseAction = /^\/api\/licenses\/(activate|release)$/.exec(pathname)?.[1];
+      if (method === 'POST' && licenseAction) return await licenseRoute(req, res, licenseAction);
+      if (['GET', 'HEAD'].includes(method) && pathname.startsWith('/updates/')) {
+        const file = updateFile(config.updatesDir, pathname.slice('/updates/'.length));
+        if (!file) fail(404, 'No hay actualizaciones publicadas.');
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        return streamFile(req, res, file, { attachment: file.endsWith('.exe') });
+      }
       if (method === 'POST' && req.headers.origin !== config.origin) fail(403, 'Origen de la solicitud no válido.');
       if (method === 'GET' && pathname === '/api/store') return send(res, 200, config.publicState());
       if (method === 'POST' && pathname === '/api/orders') {

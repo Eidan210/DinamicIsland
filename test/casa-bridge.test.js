@@ -57,7 +57,10 @@ describe('bridge: remitentes permitidos', () => {
 
   it('la Casa puede abrir la bandeja y las operaciones de archivos son exclusivas de la isla', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'main', 'ipc.js'), 'utf8');
-    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 13);
+    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 19);
+    for (const canal of ['license:get', 'license:activate', 'license:deactivate', 'update:get', 'update:check', 'update:install']) {
+      assert.match(src, new RegExp(`onRendererRequest\\('${canal}',[^]+?\\{ casa: true \\}\\);`));
+    }
     assert.match(src, /onRendererRequest\('settings:displays:get',[^\n]+\{ casa: true \}/);
     assert.match(src, /onRendererMessage\('casa:open-tray',[^\n]+\{ casa: true \}/);
     const trayHandlers = src.slice(src.indexOf("onRendererRequest('tray:get'"), src.indexOf('// Centro de avisos'));

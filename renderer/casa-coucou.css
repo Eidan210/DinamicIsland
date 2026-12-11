@@ -245,6 +245,7 @@ body {
 .casa-app #sec-agua { --casa-hue: #22d3ee; }
 .casa-app :is(#sec-atajos, #sec-bandeja) { --casa-hue: #94a3b8; }
 .casa-app #sec-avisos { --casa-hue: #f87171; }
+.casa-app #sec-premium { --casa-hue: #fbbf24; }
 
 .casa-app .casa-section > .section-head {
   display: flex;

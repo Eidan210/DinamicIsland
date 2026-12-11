@@ -137,6 +137,7 @@ const DEFAULT_SETTINGS = {
   ocrShortcut: 'Control+Alt+O', // atajo global para capturar texto con Smart OCR
   ocrLanguage: 'auto', // 'auto' (idiomas de Windows) o etiqueta BCP-47 (ej. 'es', 'en')
   windowsNotifications: true, // mostrar notificaciones de Windows calmadamente en la isla
+  autoUpdate: true, // buscar y descargar versiones nuevas firmadas (main/updater.js)
   doNotDisturb: false, // silenciar avisos emergentes y notificaciones en la isla
   respectSystemDnd: true, // respetar No Molestar / Asistente de concentración de Windows
 };
@@ -471,6 +472,7 @@ function validateSettings(data) {
   result.ocrLanguage = result.ocrLanguage.trim();
 
   result.windowsNotifications = result.windowsNotifications !== false;
+  result.autoUpdate = result.autoUpdate !== false;
   result.doNotDisturb = result.doNotDisturb === true;
   result.respectSystemDnd = result.respectSystemDnd !== false;
 

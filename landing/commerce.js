@@ -275,6 +275,9 @@
       byId('order-payment').hidden = byId('order-payment-label').hidden = !order.payment?.method;
       setText('order-delivery', order.product.delivery);
       setText('order-terms', order.terms);
+      // La licencia se pega en Michi › Casa › Premium (sirve en hasta 3 equipos).
+      setText('order-license', order.license || '');
+      byId('order-license').hidden = byId('order-license-label').hidden = !(order.status === 'APPROVED' && order.license);
       lines.hidden = false;
       download.hidden = order.status !== 'APPROVED' || order.download !== route + '/download';
       if (download.hidden) download.removeAttribute('href');

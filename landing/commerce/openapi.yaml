@@ -85,6 +85,32 @@ paths:
         '401': { description: Firma no válida }
         '409': { description: Los datos de la transacción difieren del pedido }
         '502': { description: Verificación temporalmente indisponible, apta para reintento }
+  /api/licenses/activate:
+    post:
+      summary: Activar o renovar la licencia de un pedido aprobado en un equipo (máximo 3 equipos)
+      responses:
+        '200': { description: Permiso firmado de 30 días para ese equipo }
+        '400': { description: Licencia o equipo inválidos }
+        '403': { description: El pedido no está aprobado }
+        '409': { description: La licencia ya está activa en el máximo de equipos }
+        '429': { description: Demasiados intentos }
+        '503': { description: Licencias aún sin configurar }
+  /api/licenses/release:
+    post:
+      summary: Liberar el equipo para usar la licencia en otro
+      responses:
+        '204': { description: Equipo liberado }
+        '400': { description: Licencia o equipo inválidos }
+        '503': { description: Licencias aún sin configurar }
+  /updates/{file}:
+    parameters:
+      - { name: file, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Descargar latest.yml firmado o el instalador que nombra (admite Range)
+      responses:
+        '200': { description: Archivo }
+        '206': { description: Parte del archivo }
+        '404': { description: No hay actualización publicada }
   /api/requests:
     post:
       summary: Radicar una solicitud de atención con autorización del tratamiento

@@ -27,6 +27,14 @@ Para pausar compras nuevas, cierra la oferta con su fecha de fin y conserva el m
 
 La confirmación se compara con la transacción consultada desde el servidor. Wompi recibe el instrumento de pago en su checkout. La base local conserva los pedidos, las aceptaciones, los estados del cobro, los envíos de instalador y los radicados de atención.
 
+## Licencias y actualizaciones
+
+1. Corre `npm run license:keys` una sola vez. Crea la clave privada Ed25519 en `.michi-commerce/license-private.pem` (o en `MICHI_LICENSE_KEY_FILE`) y escribe la pública en `package.json › michiLicenseKey`. Sube ese cambio de `package.json`; la clave privada nunca va a git. Copia la privada al volumen del servidor y guarda una copia segura: sin ella no se pueden renovar las licencias vendidas.
+2. Escribe el origen público de la tienda en `package.json › michiServer` (por ejemplo `https://tu-dominio`). La app activa licencias en `/api/licenses/activate` y busca versiones nuevas en `/updates/latest.yml`.
+3. Cuando un pedido queda aprobado, el correo y el comprobante muestran la clave de licencia. La persona la pega en Casa › Licencia y actualizaciones. Cada licencia sirve en 3 equipos; cada equipo recibe un permiso de 30 días que la app renueva cada 7.
+4. Para publicar una versión: sube la versión en `package.json`, corre `npm run dist:update` en Windows y copia `out/updates/latest.yml` y el instalador a `MICHI_UPDATES_DIR` (o define esa variable antes del comando para que se copien). El manifiesto va firmado con la misma clave; la app rechaza instaladores sin esa firma o con otro sha512.
+5. Mientras el instalador no tenga firma de código de Windows, SmartScreen puede avisar en la primera instalación. Las actualizaciones automáticas no pasan por SmartScreen porque la app las descarga y verifica sola.
+
 ## Operación
 
 ```powershell

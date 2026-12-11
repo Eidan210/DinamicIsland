@@ -38,6 +38,11 @@ function openStore(filename, now = Date.now) {
       policy_version TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
       status TEXT NOT NULL DEFAULT 'received'
     );
+    CREATE TABLE IF NOT EXISTS activations (
+      reference TEXT NOT NULL REFERENCES orders(reference), device TEXT NOT NULL,
+      first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, released INTEGER,
+      PRIMARY KEY (reference, device)
+    );
     CREATE TABLE IF NOT EXISTS outbox (
       key TEXT PRIMARY KEY, job TEXT NOT NULL, reference TEXT NOT NULL, details TEXT,
       due INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER
@@ -157,7 +162,32 @@ function openStore(filename, now = Date.now) {
     });
   }
 
+  /** Activa (o renueva) un equipo para la licencia de un pedido pagado. */
+  function activateDevice(reference, device, maxDevices) {
+    return atomic(() => {
+      const order = readOrder(reference);
+      if (!order || order.status !== 'APPROVED') return { refused: 'order' };
+      const current = one('SELECT * FROM activations WHERE reference = ? AND device = ?', reference, device);
+      if (current && current.released === null) {
+        run('UPDATE activations SET last_seen = ? WHERE reference = ? AND device = ?', now(), reference, device);
+        return { ok: true, order };
+      }
+      const { count } = one('SELECT COUNT(*) AS count FROM activations WHERE reference = ? AND released IS NULL', reference);
+      if (count >= maxDevices) return { refused: 'limit' };
+      run(`INSERT INTO activations (reference, device, first_seen, last_seen) VALUES (?, ?, ?, ?)
+           ON CONFLICT(reference, device) DO UPDATE SET last_seen = excluded.last_seen, released = NULL`,
+        reference, device, now(), now());
+      return { ok: true, order };
+    });
+  }
+
+  function releaseDevice(reference, device) {
+    return run('UPDATE activations SET released = ? WHERE reference = ? AND device = ? AND released IS NULL', now(), reference, device).changes > 0;
+  }
+
   return {
+    activateDevice, releaseDevice,
+    activations: reference => all('SELECT device, first_seen, last_seen, released FROM activations WHERE reference = ? ORDER BY first_seen', reference),
     readOrder, readTicket, registerOrder, applyPayment, eventSeen, registerTicket, updateTicket, takeMail, approvedPayment,
     markDownload: reference => run('INSERT OR IGNORE INTO downloads (reference, first_sent) VALUES (?, ?)', reference, now()),
     mailSent: key => run('UPDATE outbox SET sent_at = ? WHERE key = ?', now(), key),

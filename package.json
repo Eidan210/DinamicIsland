@@ -3,6 +3,8 @@
   "productName": "Notch",
   "version": "0.23.0-beta.8",
   "michiEdition": "beta",
+  "michiServer": "",
+  "michiLicenseKey": "",
   "description": "Isla dinámica estilo iPhone para Windows 11, hecha con Electron.",
   "main": "main.js",
   "private": true,
@@ -20,6 +22,8 @@
     "build:installer": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine && node scripts/build-installer.cjs",
     "build:installer:premium": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine-premium --config.extraMetadata.michiEdition=premium --config.win.artifactName=Notch-Premium-Setup-${version}-${arch}.${ext} && node scripts/build-installer.cjs --premium",
     "dist": "npm run build:installer && node scripts/stage-beta.cjs",
+    "dist:update": "npm run build:installer && node scripts/stage-update.cjs",
+    "license:keys": "node --env-file-if-exists=.env.landing scripts/license-keys.cjs",
     "landing": "node --env-file-if-exists=.env.landing landing/server.cjs",
     "landing:admin": "node --env-file-if-exists=.env.landing landing/admin.cjs",
     "test": "node --test --test-concurrency=1 test/*.test.js"

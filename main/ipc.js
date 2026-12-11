@@ -52,6 +52,16 @@ function registerIpcHandlers() {
   const draftId = id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id);
   // Ventana
   onRendererRequest('edition:get', () => isPremiumEdition() ? 'premium' : 'beta');
+  // Licencia Premium y actualizaciones (Casa › Premium)
+  const license = require('./license');
+  const updater = require('./updater');
+  onRendererRequest('license:get', () => license.describe(), { casa: true });
+  onRendererRequest('license:activate', (text) => (typeof text === 'string' && text.length <= 2048
+    ? license.activate(text) : { ok: false, error: 'La licencia no es válida.' }), { casa: true });
+  onRendererRequest('license:deactivate', () => license.deactivate(), { casa: true });
+  onRendererRequest('update:get', () => updater.getStatus(), { casa: true });
+  onRendererRequest('update:check', () => updater.check({ manual: true }), { casa: true });
+  onRendererRequest('update:install', () => updater.installNow(), { casa: true });
   onRendererRequest('settings:get', () => state.settings, { casa: true });
   onRendererRequest('settings:displays:get', () => notchWindow.getDisplayOptions(), { casa: true });
   onRendererRequest('settings:save-key', (key, value) => {
