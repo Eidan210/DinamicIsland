@@ -13869,8 +13869,8 @@ code {
   height: 34px;
   top: 2px;
 }
-:root[data-music-rich="true"][data-island-clock="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(var(--rich-mid) - 33px); top: 4px; scale: 1.22; transform-origin: 50% 0; }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: calc(var(--rich-mid) + 27px); translate: -50% 0; top: 4px; height: 32px; font-size: 19px; font-weight: 700; }
+:root[data-music-rich="true"][data-island-clock="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(var(--rich-mid) - 40px); top: 4px; scale: 1.22; transform-origin: 50% 0; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: calc(var(--rich-mid) + 25px); translate: -50% 0; top: 3px; height: 34px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
 /* El tiempo de la canción: 1:02 ━━━━──── -2:33, centrado bajo Clawd y la hora. */
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress {
   left: calc(var(--rich-mid) - 72px);
