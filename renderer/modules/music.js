@@ -16,6 +16,7 @@
 
 import { $, animate, setText, formatTime, getMotionScale, cssEasing } from './utils.js';
 import { transientCue } from './transient-motion.js';
+import { springEasing } from './spring.js';
 import { state } from './state.js';
 import { getActivity, onShapeChange, showBanner, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
@@ -106,6 +107,7 @@ let artFling = null; // la carátula saliendo hacia un lado tras deslizar
 const mediaListeners = [];
 const trackEffects = new Set();
 const bannerEffects = new Set();
+const trackGhosts = { player: [], banner: [] };
 let outgoingCover = null;
 let bannerLayoutKey = '';
 let bannerMeasure = null;
@@ -140,6 +142,68 @@ function cueMusic(effects, element, role, variant) {
   const { frames, opacity, options } = transientCue(role, variant);
   animateMediaElement(effects, element, frames, options);
   animateMediaElement(effects, element, opacity, { ...options, duration: 220, easing: 'ease-out' });
+}
+
+/**
+ * Copia fantasma de lo que se ve ahora (título, artista, carátula) para que la
+ * canción anterior salga hacia arriba mientras la nueva sube desde abajo, en
+ * lugar de cambiar el texto de golpe. Se toma antes de pintar la canción nueva.
+ */
+function ghostOf(element) {
+  const parent = element?.parentElement;
+  if (!parent || !element.offsetWidth) return null;
+  if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+  const clone = element.cloneNode(true);
+  for (const node of [clone, ...clone.querySelectorAll('[id]')]) node.removeAttribute('id');
+  clone.removeAttribute('aria-live');
+  clone.removeAttribute('title');
+  clone.classList.remove('is-marquee');
+  clone.classList.add('music-ghost');
+  clone.setAttribute('aria-hidden', 'true');
+  Object.assign(clone.style, {
+    position: 'absolute', left: `${element.offsetLeft}px`, top: `${element.offsetTop}px`,
+    width: `${element.offsetWidth}px`, height: `${element.offsetHeight}px`, margin: '0', pointerEvents: 'none',
+  });
+  parent.append(clone);
+  return clone;
+}
+
+function captureTrackGhosts() {
+  releaseTrackGhosts();
+  if (!canAnimateMusic()) return;
+  if (isPlayerVisible()) trackGhosts.player = [ghostOf(playerTitle), ghostOf(playerArtist)].filter(Boolean);
+  if (state.shape === 'banner') trackGhosts.banner = [ghostOf(bannerTitle), ghostOf(bannerArtist), ghostOf(bannerArtWrap)].filter(Boolean);
+}
+
+function releaseTrackGhosts(group) {
+  for (const key of group ? [group] : Object.keys(trackGhosts)) {
+    trackGhosts[key].forEach(ghost => ghost.remove());
+    trackGhosts[key] = [];
+  }
+}
+
+/** La canción que se va: sube, se encoge un poco y se apaga. */
+function exitGhosts(effects, group, { x = 0 } = {}) {
+  const ghosts = trackGhosts[group];
+  trackGhosts[group] = [];
+  ghosts.forEach((ghost, index) => {
+    const exit = animateMediaElement(effects, ghost, [
+      { opacity: 1, translate: '0 0', scale: '1' },
+      { opacity: 0, translate: `${x}px -14px`, scale: '.96' },
+    ], { duration: 170, delay: index * 20, easing: 'cubic-bezier(.45, 0, .85, .5)', fill: 'forwards' });
+    if (exit?.addEventListener) exit.addEventListener('finish', () => ghost.remove(), { once: true });
+    else ghost.remove();
+  });
+}
+
+/** La que llega: sube desde abajo con un muelle suave, una línea tras otra. */
+function riseIn(effects, element, index, { x = 0 } = {}) {
+  const easing = springEasing({ response: .38, damping: .82, duration: 460 });
+  animateMediaElement(effects, element, [
+    { translate: `${x}px 13px`, scale: '.985' },
+    { translate: '0 0', scale: '1' },
+  ], { duration: 460, delay: 105 + index * 45, easing, fill: 'backwards' });
+  animateMediaElement(effects, element, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 135 + index * 45, easing: 'ease-out', fill: 'backwards' });
 }
 
 function releaseOutgoingCover() {
@@ -272,8 +336,11 @@ function animateBannerChange() {
   cancelEffects(bannerEffects);
   if (!canAnimateMusic() || state.shape !== 'banner') return;
   bannerEl.getAnimations({ subtree: true }).forEach(effect => effect.cancel());
-  cueMusic(bannerEffects, bannerArtWrap, 'signal', { x: -12, tilt: -7 });
-  cueMusic(bannerEffects, bannerText, 'mode', { x: 16 });
+  exitGhosts(bannerEffects, 'banner');
+  cueMusic(bannerEffects, bannerArtWrap, 'cover', { x: 0, tilt: 0 });
+  // "Ahora sonando · App" se queda quieto: solo cambian título y artista.
+  riseIn(bannerEffects, bannerTitle, 0);
+  riseIn(bannerEffects, bannerArtist, 1);
 }
 
 /** Avisa a `listener()` cada vez que cambia algo de la música (la usa la letra). */
@@ -312,6 +379,8 @@ export function getMediaPosition(now = Date.now()) {
 function onMediaState(newState) {
   const previousKey = trackKey(state.media);
   const previousArt = mediaArt;
+  const nextKey = trackKey({ ...state.media, ...newState });
+  if (previousKey && nextKey && nextKey !== previousKey) captureTrackGhosts();
   const wasPlaying = isPlaying();
   const { art, ...rest } = newState;
   state.media = { ...state.media, ...rest };
@@ -340,6 +409,7 @@ function onMediaState(newState) {
   }
   updateShape();
   if (replaceBanner) animateBannerChange();
+  releaseTrackGhosts(); // las copias que no se animaron no se quedan en la isla
   notifyMediaChange();
 }
 
@@ -558,9 +628,11 @@ function animateTrackChange(previousArt) {
     else releaseOutgoingCover();
   }
   cueMusic(trackEffects, mediaArt ? playerArt : playerArtWrap, 'cover', { x: side * 36, tilt: side * 8 });
-  cueMusic(trackEffects, playerTitle, 'mode', { x: side * 11 });
-  cueMusic(trackEffects, playerArtist, 'label', { x: side * 7 });
-  cueMusic(trackEffects, mediaToggle, 'transport');
+  // El texto viejo sale hacia arriba y el nuevo sube desde abajo. El botón de
+  // reproducir no se toca: no cambia de estado al pasar de canción.
+  exitGhosts(trackEffects, 'player', { x: direction * -6 });
+  riseIn(trackEffects, playerTitle, 0, { x: direction * 8 });
+  riseIn(trackEffects, playerArtist, 1, { x: direction * 5 });
 }
 
 /**
