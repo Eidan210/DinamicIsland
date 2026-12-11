@@ -93,7 +93,9 @@ test('las superficies rápidas (IA, dictado, luces, avisos y AirPods) siguen el 
 test('la luz tiñe la isla sin aro ni línea y los AirPods no llevan aureola de color', () => {
   const quick = css.slice(css.indexOf('9. Superficies rápidas'));
   assert.match(quick, /\.island-light :is\(\.light-edge, \.light-sweep, \.light-agent\),\s*:root #stage #island \.island-spill \{\s*display: none;/);
-  assert.match(quick, /\.light-wash \{[\s\S]*?color-mix\(in srgb, var\(--light-color, #3dff8f\) 28%, transparent\)/);
+  assert.match(quick, /@property --cc-light \{/);
+  assert.match(quick, /#stage:has\([^)]*\)\)::before,[\s\S]*?background-image: linear-gradient\(var\(--cc-light-tint\)/);
+  assert.doesNotMatch(quick.slice(quick.indexOf('9.5 Luces'), quick.indexOf('9.6 Avisos')), /infinite/);
   assert.match(quick, /\.airpods-showcase \.airpods-signal \{\s*display: none;/);
   assert.doesNotMatch(quick.slice(quick.indexOf('9.7 AirPods')), /radial-gradient/);
 });
