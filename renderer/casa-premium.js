@@ -203,6 +203,46 @@ function renderCalendarAccounts(status) {
     button.title = info?.configured ? '' : 'Esta versión aún no trae el id de cliente para este calendario.';
   }
   $('btn-calendar-accounts-sync').hidden = !accounts.length;
+  renderMailReply(status);
+}
+
+// Casa › Avisos › responder correos: pide a la cuenta conectada el permiso de correo.
+function renderMailReply(status) {
+  const list = $('mail-reply-accounts');
+  if (!list || !status) return;
+  $('mail-reply-card').dataset.premium = String(status.premium === true);
+  const accounts = Array.isArray(status.accounts) ? status.accounts : [];
+  if (!status.premium) $('mail-reply-detail').textContent = 'Con Premium respondes correos de Outlook y Gmail sin salir de la isla.';
+  else if (!accounts.length) $('mail-reply-detail').textContent = 'Primero conecta Outlook o Google en la sección Horario.';
+  else $('mail-reply-detail').textContent = 'Michi lee solo el correo del aviso que vas a responder y te enseña a quién va antes de enviar.';
+  list.replaceChildren(...accounts.map(account => {
+    const item = document.createElement('li');
+    item.className = 'calendar-account';
+    const info = document.createElement('div');
+    info.className = 'calendar-account-info';
+    const name = document.createElement('strong');
+    name.textContent = `${account.provider === 'google' ? 'Gmail' : 'Outlook'} · ${account.email || 'cuenta conectada'}`;
+    const meta = document.createElement('small');
+    meta.textContent = account.mail ? 'Puede responder desde los avisos' : 'Solo calendario';
+    info.append(name, meta);
+    item.append(info);
+    if (!account.mail) {
+      const allow = document.createElement('button');
+      allow.type = 'button';
+      allow.className = 'btn-secondary';
+      allow.textContent = 'Permitir correo';
+      allow.disabled = !status.premium || Boolean(status.connecting);
+      allow.addEventListener('click', async () => {
+        allow.disabled = true;
+        $('mail-reply-status').textContent = 'Se abrió el navegador: acepta leer y enviar correo con la misma cuenta.';
+        const result = await notch.calendarAccounts.connect(account.provider, { mail: true }).catch(() => null);
+        if (result?.status) renderCalendarAccounts(result.status);
+        $('mail-reply-status').textContent = result?.ok ? 'Listo: ya puedes responder desde los avisos.' : (result?.error || 'No se pudo dar el permiso.');
+      });
+      item.append(allow);
+    }
+    return item;
+  }));
 }
 
 async function connectCalendar(provider) {

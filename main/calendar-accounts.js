@@ -86,6 +86,7 @@ function load() {
         lastSyncAt: Number(item.lastSyncAt) || 0,
         lastError: '',
         persisted: true,
+        mail: item.mail === true,
       }));
   } catch {}
 }
@@ -109,6 +110,7 @@ function save() {
       windowStart: account.windowStart,
       events: [...account.events.values()],
       lastSyncAt: account.lastSyncAt,
+      mail: account.mail === true,
     })),
   };
   try {
@@ -146,6 +148,7 @@ function describe() {
       syncing: syncing.has(account.id),
       persisted: account.persisted,
       count: account.events.size,
+      mail: account.mail === true,
     })),
   };
 }
@@ -210,7 +213,7 @@ async function accessToken(account) {
   if (!config.clientId) throw new Error('Esta versión no trae el id de cliente para conectar el calendario.');
   const result = await request(core.PROVIDERS[account.provider].tokenUrl, {
     method: 'POST',
-    form: core.tokenRequestBody(account.provider, { ...config, refreshToken: account.tokens.refreshToken }),
+    form: core.tokenRequestBody(account.provider, { ...config, refreshToken: account.tokens.refreshToken, mail: account.mail === true }),
   });
   if (!result.ok) {
     const error = apiError(result, 'La sesión del calendario venció. Conéctalo otra vez.');
@@ -263,14 +266,18 @@ function waitForCode(server, expectedState) {
   });
 }
 
-async function connect(provider) {
+/**
+ * Conecta una cuenta. Con { mail: true } pide además leer y enviar correo, para
+ * responder desde los avisos de la isla; si la cuenta ya estaba, la sustituye.
+ */
+async function connect(provider, { mail = false } = {}) {
   load();
   if (!isPremium()) return { ok: false, error: 'La sincronización de calendarios es parte de Michi Premium.' };
   if (!core.PROVIDERS[provider]) return { ok: false, error: 'Proveedor desconocido.' };
   const config = oauthConfig(provider);
   if (!config.clientId) return { ok: false, error: 'Esta versión no trae el id de cliente para conectar este calendario.' };
   if (pendingLogin) return { ok: false, error: 'Ya hay un inicio de sesión abierto en el navegador.' };
-  if (accounts.length >= MAX_ACCOUNTS) return { ok: false, error: `Puedes conectar hasta ${MAX_ACCOUNTS} calendarios.` };
+  if (!mail && accounts.length >= MAX_ACCOUNTS) return { ok: false, error: `Puedes conectar hasta ${MAX_ACCOUNTS} calendarios.` };
 
   const server = http.createServer();
   pendingLogin = { provider, server };
@@ -283,12 +290,12 @@ async function connect(provider) {
     const redirectUri = `http://127.0.0.1:${server.address().port}/callback`;
     const pkce = core.createPkce();
     const codePromise = waitForCode(server, pkce.state);
-    await electron.shell.openExternal(core.buildAuthUrl(provider, { clientId: config.clientId, redirectUri, ...pkce }));
+    await electron.shell.openExternal(core.buildAuthUrl(provider, { clientId: config.clientId, redirectUri, mail, ...pkce }));
     const code = await codePromise;
 
     const result = await request(core.PROVIDERS[provider].tokenUrl, {
       method: 'POST',
-      form: core.tokenRequestBody(provider, { ...config, code, verifier: pkce.verifier, redirectUri }),
+      form: core.tokenRequestBody(provider, { ...config, code, verifier: pkce.verifier, redirectUri, mail }),
     });
     if (!result.ok) throw apiError(result, 'No se pudo terminar el inicio de sesión.');
     const account = {
@@ -302,11 +309,13 @@ async function connect(provider) {
       lastSyncAt: 0,
       lastError: '',
       persisted: false,
+      mail: mail === true,
     };
     if (!account.tokens.refreshToken) throw new Error('El calendario no dio permiso para seguir conectado.');
     account.email = await fetchEmail(account).catch(() => '');
     const duplicate = accounts.find((item) => item.provider === provider && item.email && item.email === account.email);
     if (duplicate) accounts = accounts.filter((item) => item !== duplicate);
+    else if (accounts.length >= MAX_ACCOUNTS) throw new Error(`Puedes conectar hasta ${MAX_ACCOUNTS} calendarios.`);
     accounts.push(account);
     save();
     pendingLogin = null;
@@ -577,7 +586,28 @@ function stopCalendarAccounts() {
   timer = null;
 }
 
+// -----------------------------------------------------------------------------
+// Para main/mail-reply.js: cuentas con permiso de correo y llamadas firmadas
+// -----------------------------------------------------------------------------
+
+function mailAccounts() {
+  load();
+  if (!isPremium()) return [];
+  return accounts.filter((account) => account.mail === true).map((account) => ({ id: account.id, provider: account.provider, email: account.email }));
+}
+
+async function mailRequest(accountId, url, options = {}) {
+  load();
+  const account = accounts.find((item) => item.id === accountId && item.mail === true);
+  if (!account || !isPremium()) throw new Error('Esa cuenta ya no tiene permiso para el correo.');
+  const result = await api(account, url, options);
+  if (!result.ok) throw apiError(result, 'El correo no respondió.');
+  return result.json;
+}
+
 module.exports = {
+  mailAccounts,
+  mailRequest,
   initCalendarAccounts,
   stopCalendarAccounts,
   describe,

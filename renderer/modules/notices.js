@@ -51,6 +51,8 @@ let alertSwapGeneration = 0;
 let alertTextEffect = null;
 let bellMotion = null;
 const noticeRows = new Map(); // clave del grupo → fila
+// Premium: respuesta a un correo abierta en un grupo (clave → estado). Solo en memoria.
+const replies = new Map();
 const expandedGroups = new Set(); // grupos de mensajes desplegados
 
 function iconFor(notice) {
@@ -76,6 +78,7 @@ function cleanNotice(notice) {
     timeLabel: typeof notice.timeLabel === 'string' ? notice.timeLabel : '',
     conversation: typeof notice.conversation === 'string' ? notice.conversation.slice(0, 120) : '',
     canOpen: notice.canOpen === true && typeof notice.appId === 'string' && notice.appId.length > 0,
+    canReply: notice.canReply === true,
     time: Number(notice.time) || Date.now(),
     unread: true,
   };
@@ -285,9 +288,14 @@ function renderList() {
     row.item.remove();
     noticeRows.delete(key);
     expandedGroups.delete(key);
+    const reply = replies.get(key);
+    if (reply?.token) window.notch?.notices?.replyCancel?.(reply.token);
+    replies.delete(key);
   }
   groups.forEach((group, position) => {
-    const signature = group.items.map((notice) => notice.id).join(',') + (expandedGroups.has(group.key) ? '+' : '');
+    const reply = replies.get(group.key);
+    const signature = group.items.map((notice) => notice.id).join(',') + (expandedGroups.has(group.key) ? '+' : '')
+      + (reply ? `|${reply.status}:${reply.error || ''}` : '');
     let row = noticeRows.get(group.key);
     if (row && row.signature !== signature) {
       const fresh = createNoticeItem(group);
@@ -428,7 +436,19 @@ function createNoticeItem(group) {
     });
     actions.append(open);
   }
+  if (notice.canReply && !replies.has(group.key)) {
+    const reply = document.createElement('button');
+    reply.type = 'button';
+    reply.className = 'notice-action notice-reply-btn';
+    reply.textContent = 'Responder';
+    reply.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void startReply(group.key, notice);
+    });
+    actions.append(reply);
+  }
   if (actions.childElementCount) body.append(actions);
+  if (replies.has(group.key)) body.append(createReplyForm(group.key));
 
   const dismiss = document.createElement('button');
   dismiss.type = 'button';
@@ -442,6 +462,135 @@ function createNoticeItem(group) {
 
   item.append(icon, body, dismiss);
   return { item, time, newest: notice, signature: '' };
+}
+
+// -----------------------------------------------------------------------------
+// Premium: responder un correo desde su aviso. Primero se busca el correo y se
+// enseña a quién va; nada sale hasta tocar Enviar.
+// -----------------------------------------------------------------------------
+
+function setReply(key, patch) {
+  const current = replies.get(key);
+  if (!current) return;
+  replies.set(key, { ...current, ...patch });
+  renderList();
+}
+
+function focusReply(key) {
+  noticeRows.get(key)?.item.querySelector('.notice-reply-input')?.focus({ preventScroll: true });
+}
+
+async function startReply(key, notice) {
+  const previous = replies.get(key);
+  replies.set(key, { noticeId: notice.id, status: 'loading', text: previous?.text || '', token: '', to: '', subject: '', error: '' });
+  renderList();
+  try {
+    const result = await window.notch.notices.replyPrepare(notice.id);
+    if (!replies.has(key)) {
+      if (result?.token) window.notch.notices.replyCancel?.(result.token);
+      return;
+    }
+    if (result?.ok) setReply(key, { status: 'ready', token: result.token, to: result.to, subject: result.subject });
+    else setReply(key, { status: 'error', error: result?.error || 'No se pudo buscar el correo.' });
+  } catch {
+    setReply(key, { status: 'error', error: 'No se pudo buscar el correo.' });
+  }
+  focusReply(key);
+}
+
+async function sendReply(key) {
+  const reply = replies.get(key);
+  if (!reply || reply.status !== 'ready' || !reply.text.trim()) return;
+  setReply(key, { status: 'sending', error: '' });
+  try {
+    const result = await window.notch.notices.replySend(reply.token, reply.text);
+    if (result?.ok) {
+      setReply(key, { status: 'sent', token: '', text: '' });
+      setTimeout(() => {
+        if (replies.get(key)?.status !== 'sent') return;
+        replies.delete(key);
+        renderList();
+      }, 2500);
+      return;
+    }
+    // El destino se usa una sola vez: para reintentar se vuelve a buscar el correo.
+    setReply(key, { status: 'error', token: '', error: result?.error || 'No se pudo enviar la respuesta.' });
+  } catch {
+    setReply(key, { status: 'error', token: '', error: 'No se pudo enviar la respuesta.' });
+  }
+}
+
+function cancelReply(key) {
+  const reply = replies.get(key);
+  if (reply?.token) window.notch.notices.replyCancel?.(reply.token);
+  replies.delete(key);
+  renderList();
+}
+
+function createReplyForm(key) {
+  const reply = replies.get(key);
+  const form = document.createElement('form');
+  form.className = 'notice-reply';
+  form.dataset.status = reply.status;
+  form.addEventListener('click', (event) => event.stopPropagation());
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void sendReply(key);
+  });
+
+  const to = document.createElement('p');
+  to.className = 'notice-reply-to';
+  to.textContent = {
+    loading: 'Buscando el correo…',
+    ready: `Para: ${reply.to} · ${reply.subject}`,
+    sending: `Enviando a ${reply.to}…`,
+    sent: `Respuesta enviada a ${reply.to}.`,
+    error: reply.error,
+  }[reply.status] || '';
+  to.setAttribute('role', 'status');
+  form.append(to);
+
+  if (reply.status !== 'sent') {
+    const input = document.createElement('textarea');
+    input.className = 'notice-reply-input';
+    input.rows = 3;
+    input.maxLength = 5000;
+    input.placeholder = 'Escribe tu respuesta…';
+    input.setAttribute('aria-label', 'Respuesta al correo');
+    input.value = reply.text;
+    input.disabled = reply.status === 'sending';
+    input.addEventListener('input', () => {
+      const current = replies.get(key);
+      if (current) current.text = input.value;
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelReply(key); return; }
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void sendReply(key); }
+      event.stopPropagation(); // los atajos de la isla no se disparan mientras escribes
+    });
+
+    const buttons = document.createElement('div');
+    buttons.className = 'notice-actions';
+    const send = document.createElement('button');
+    send.type = reply.status === 'error' ? 'button' : 'submit';
+    send.className = 'notice-action notice-reply-send';
+    send.textContent = reply.status === 'error' ? 'Buscar otra vez' : 'Enviar';
+    send.disabled = reply.status === 'loading' || reply.status === 'sending';
+    if (reply.status === 'error') {
+      const notice = notices.find((item) => item.id === reply.noticeId);
+      send.disabled = !notice;
+      send.addEventListener('click', () => { if (notice) void startReply(key, notice); });
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'notice-action';
+    cancel.textContent = 'Cancelar';
+    cancel.disabled = reply.status === 'sending';
+    cancel.addEventListener('click', () => cancelReply(key));
+    buttons.append(send, cancel);
+    form.append(input, buttons);
+  }
+  return form;
 }
 
 /** <svg><use href="#i-..."></use></svg> */

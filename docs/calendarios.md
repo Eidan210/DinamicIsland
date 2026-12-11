@@ -67,9 +67,30 @@ consentimiento, la política de privacidad y el dominio.
   Concentración» (Casa › Focus), cada bloque crea un evento en el primer
   calendario conectado.
 
+## Responder correos desde los avisos
+
+En la Casa, sección Avisos, cada cuenta conectada tiene «Permitir correo». Eso
+vuelve a abrir el inicio de sesión y pide además:
+
+- **Outlook:** `Mail.Read` y `Mail.Send` (añádelos también en Permisos de API
+  del registro de Entra).
+- **Gmail:** `gmail.readonly` y `gmail.send` (añádelos a la pantalla de
+  consentimiento).
+
+Cuando llega un aviso de Outlook, Correo o Gmail, la isla enseña «Responder».
+Michi busca ese correo en la bandeja (mismo remitente, de las últimas 3 horas y
+con las palabras del aviso), enseña a quién va y con qué asunto, y solo envía al
+tocar Enviar. Si no encuentra un correo que encaje, no responde a ninguno.
+
+**Costo con Gmail.** `gmail.readonly` es un permiso *restringido* de Google.
+En modo de prueba (hasta 100 usuarios que tú añades) funciona sin más. Para
+abrirlo a todos los compradores Google exige una evaluación de seguridad anual
+hecha por un laboratorio externo, que se paga aparte. Outlook no tiene ese
+requisito. Si no quieres ese gasto, deja Gmail solo para el calendario.
+
 ## Lo que no se pudo probar fuera de Windows
 
-Las llamadas reales a Microsoft Graph y a Google Calendar, el cifrado de los
+Las llamadas reales a Microsoft Graph, Google Calendar y Gmail, cómo se ven los avisos de cada app de correo en Windows, el cifrado de los
 tokens con `safeStorage` y la apertura del navegador se probaron con
 simulaciones. Antes de publicar conviene conectar una cuenta de cada tipo y
 crear, mover y borrar un evento, incluido uno de todo el día en Outlook.

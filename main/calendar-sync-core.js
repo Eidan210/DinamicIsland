@@ -16,6 +16,8 @@ const PROVIDERS = {
     authUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     scopes: ['offline_access', 'User.Read', 'Calendars.ReadWrite'],
+    // Solo si se permite responder correos desde los avisos.
+    mailScopes: ['Mail.Read', 'Mail.Send'],
     api: 'https://graph.microsoft.com/v1.0',
   },
   google: {
@@ -23,7 +25,9 @@ const PROVIDERS = {
     authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     tokenUrl: 'https://oauth2.googleapis.com/token',
     scopes: ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events'],
+    mailScopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'],
     api: 'https://www.googleapis.com/calendar/v3',
+    gmail: 'https://gmail.googleapis.com/gmail/v1/users/me',
     userInfo: 'https://openidconnect.googleapis.com/v1/userinfo',
   },
 };
@@ -41,14 +45,20 @@ function createPkce() {
   return { verifier, challenge, state: base64url(crypto.randomBytes(24)) };
 }
 
-function buildAuthUrl(provider, { clientId, redirectUri, challenge, state }) {
+/** Permisos que se piden: los del calendario y, si se pidió, los del correo. */
+function scopesFor(provider, { mail = false } = {}) {
+  const info = PROVIDERS[provider];
+  return mail ? [...info.scopes, ...info.mailScopes] : [...info.scopes];
+}
+
+function buildAuthUrl(provider, { clientId, redirectUri, challenge, state, mail = false }) {
   const info = PROVIDERS[provider];
   if (!info) throw new Error('Proveedor desconocido');
   const url = new URL(info.authUrl);
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('redirect_uri', redirectUri);
-  url.searchParams.set('scope', info.scopes.join(' '));
+  url.searchParams.set('scope', scopesFor(provider, { mail }).join(' '));
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 'S256');
   url.searchParams.set('state', state);
@@ -62,7 +72,7 @@ function buildAuthUrl(provider, { clientId, redirectUri, challenge, state }) {
 }
 
 /** Cuerpo x-www-form-urlencoded para cambiar el código o renovar el token. */
-function tokenRequestBody(provider, { clientId, clientSecret, code, verifier, redirectUri, refreshToken }) {
+function tokenRequestBody(provider, { clientId, clientSecret, code, verifier, redirectUri, refreshToken, mail = false }) {
   const body = new URLSearchParams({ client_id: clientId });
   if (refreshToken) {
     body.set('grant_type', 'refresh_token');
@@ -73,7 +83,7 @@ function tokenRequestBody(provider, { clientId, clientSecret, code, verifier, re
     body.set('code_verifier', verifier);
     body.set('redirect_uri', redirectUri);
   }
-  if (provider === 'microsoft') body.set('scope', PROVIDERS.microsoft.scopes.join(' '));
+  if (provider === 'microsoft') body.set('scope', scopesFor('microsoft', { mail }).join(' '));
   // Google pide el «secreto» también a las apps de escritorio; para ellas no es secreto.
   if (provider === 'google' && clientSecret) body.set('client_secret', clientSecret);
   return body;
@@ -306,6 +316,7 @@ module.exports = {
   WINDOW_PAST_DAYS,
   WINDOW_FUTURE_DAYS,
   createPkce,
+  scopesFor,
   buildAuthUrl,
   tokenRequestBody,
   tokensFrom,

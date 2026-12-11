@@ -258,6 +258,10 @@ function registerIpcHandlers() {
   });
   onRendererRequest('notifications:open-app', (appId) => require('./windows-notifications').openNotificationApp(appId));
   onRendererRequest('notifications:apps', () => require('./windows-notifications').getNotificationApps(), { casa: true });
+  // Premium: responder un correo desde su aviso (solo la isla; primero se ve a quién va)
+  onRendererRequest('notices:reply-prepare', (id) => (Number.isSafeInteger(id) ? require('./mail-reply').prepare(id) : { ok: false, error: 'Aviso no válido.' }));
+  onRendererRequest('notices:reply-send', (token, text) => require('./mail-reply').send(typeof token === 'string' ? token.slice(0, 64) : '', typeof text === 'string' ? text.slice(0, 6000) : ''));
+  onRendererMessage('notices:reply-cancel', (token) => { if (typeof token === 'string') require('./mail-reply').cancel(token); });
 
   // IA: sesiones de Claude Code / Antigravity y sus decisiones
   onRendererRequest('ai:get', () => aiSessions.getAiState(), { casa: true });
@@ -312,7 +316,7 @@ function registerIpcHandlers() {
   const calendarAccounts = require('./calendar-accounts');
   const cleanId = (value) => (typeof value === 'string' && value.length <= 1024 ? value : '');
   onRendererRequest('calendar-accounts:get', () => calendarAccounts.describe(), { casa: true });
-  onRendererRequest('calendar-accounts:connect', (provider) => calendarAccounts.connect(cleanId(provider)), { casa: true });
+  onRendererRequest('calendar-accounts:connect', (provider, options) => calendarAccounts.connect(cleanId(provider), { mail: options?.mail === true }), { casa: true });
   onRendererRequest('calendar-accounts:disconnect', (id) => calendarAccounts.disconnect(cleanId(id)), { casa: true });
   onRendererRequest('calendar-accounts:sync', () => calendarAccounts.syncAll(), { casa: true });
   onRendererRequest('calendar:event-create', (accountId, draft) => calendarAccounts.createEvent(cleanId(accountId), draft));

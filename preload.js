@@ -531,7 +531,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   // ---------- Premium: cuentas de calendario (Outlook y Google) ----------
   calendarAccounts: {
     get: () => ipcRenderer.invoke('calendar-accounts:get'),
-    connect: (provider) => ipcRenderer.invoke('calendar-accounts:connect', String(provider)),
+    connect: (provider, options) => ipcRenderer.invoke('calendar-accounts:connect', String(provider), { mail: options?.mail === true }),
     disconnect: (id) => ipcRenderer.invoke('calendar-accounts:disconnect', String(id)),
     sync: () => ipcRenderer.invoke('calendar-accounts:sync'),
     onChange: (callback) => subscribe('calendar-accounts:state', callback),
@@ -616,6 +616,11 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     openApp: (appId) => ipcRenderer.invoke('notifications:open-app', String(appId)),
     /** Casa: apps que mandaron avisos y cuáles están silenciadas. */
     apps: () => ipcRenderer.invoke('notifications:apps'),
+    /** Premium: busca el correo del aviso y dice a quién iría la respuesta. */
+    replyPrepare: (id) => ipcRenderer.invoke('notices:reply-prepare', Number(id)),
+    /** Premium: manda la respuesta al correo que se enseñó. */
+    replySend: (token, text) => ipcRenderer.invoke('notices:reply-send', String(token), String(text)),
+    replyCancel: (token) => ipcRenderer.send('notices:reply-cancel', String(token)),
   },
 
   // ---------- Smart OCR local (Hito 2 · Imagen 4) ----------

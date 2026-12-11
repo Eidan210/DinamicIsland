@@ -14,6 +14,11 @@ const { sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus } = requi
 const { addNotice } = require('./notices');
 
 // Premium se consulta al momento: la licencia puede activarse con Michi abierto.
+// Premium: «Responder» en avisos de correo si hay una cuenta con permiso de correo.
+function canReplyTo(notice) {
+  try { return require('./mail-reply').canReplyTo(notice) === true; } catch { return false; }
+}
+
 function isPremiumEdition() {
   try { return require('./edition').isPremiumEdition() === true; } catch { return false; }
 }
@@ -167,6 +172,7 @@ function handleWindowsNotification(msg) {
     alert: showPopupAlert,
     conversation: sender.slice(0, 120),
     canOpen: isPremiumEdition() && canOpenApp(appId),
+    canReply: canReplyTo({ appId, appName, title: sender, text: body }),
   });
 }
 

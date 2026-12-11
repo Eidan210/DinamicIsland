@@ -46,6 +46,7 @@ function addNotice({
   timeLabel = '',
   conversation = '',
   canOpen = false,
+  canReply = false,
 }) {
   if (key) removeFromList(key);
   const notice = {
@@ -65,6 +66,7 @@ function addNotice({
     ...(timeLabel ? { timeLabel: String(timeLabel) } : {}),
     ...(conversation ? { conversation: String(conversation) } : {}),
     ...(canOpen === true ? { canOpen: true } : {}),
+    ...(canReply === true ? { canReply: true } : {}),
     time: Date.now(),
   };
   notices.push(notice);
