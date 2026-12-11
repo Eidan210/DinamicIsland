@@ -360,11 +360,11 @@ namespace MichiSetup
                 Tone(iconSurface, enabled ? "#2A2B30" : "#1E1F23", animate);
                 Tone(trackSurface, enabled ? "#30D158" : "#3A3B40", animate);
                 Tone(knobSurface, enabled ? "#FFFFFF" : "#E8E9EC", animate);
-                var initial = knobPosition.X;
+                var knobFrom = knobPosition.X;
                 var target = enabled ? 22 : 0;
                 knobPosition.BeginAnimation(TranslateTransform.XProperty, null);
                 knobPosition.X = target;
-                if (animate) knobPosition.BeginAnimation(TranslateTransform.XProperty, Spring(initial, target, 285));
+                if (animate) knobPosition.BeginAnimation(TranslateTransform.XProperty, Spring(knobFrom, target, 285));
             };
             paint(option.IsChecked == true, false);
             RoutedEventHandler update = (s, e) =>

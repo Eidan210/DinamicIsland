@@ -25,3 +25,18 @@ test('el flujo de GitHub Actions compila en Windows y sube el .exe al Release de
   assert.match(flow, /gh release upload \$tag \$exe --clobber/);
   assert.match(flow, /permissions:\s*\n\s*contents: write/);
 });
+
+test('el instalador nativo compila con el csc de .NET Framework 4 (C# 5)', () => {
+  // build-installer.cjs usa el csc.exe de Windows, que solo entiende C# 5:
+  // nada de sintaxis de C# 6+ ni variables de lambdas que repitan el nombre
+  // de un parámetro o variable del método que las contiene (error CS0136).
+  const dir = path.join(root, 'installer');
+  for (const name of fs.readdirSync(dir).filter(file => file.endsWith('.cs'))) {
+    const code = fs.readFileSync(path.join(dir, name), 'utf8').replace(/\/\/.*$/gm, '');
+    assert.doesNotMatch(code, /\$@?"|\?\.[A-Za-z]|\?\[|\bnameof\(|out var |=>\s*throw\b|\{\s*get;\s*(?:set;\s*)?\}\s*=/, `${name} usa sintaxis de C# 6 o posterior`);
+  }
+  const window = fs.readFileSync(path.join(dir, 'InstallerWindow.cs'), 'utf8');
+  const toggle = window.slice(window.indexOf('private CheckBox CreateToggleCard('), window.indexOf('private static void Tone('));
+  assert.match(toggle, /bool initial,/);
+  assert.doesNotMatch(toggle, /\bvar initial\b/, 'una variable de la lambda no puede llamarse igual que el parámetro initial');
+});
