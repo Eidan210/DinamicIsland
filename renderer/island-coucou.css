@@ -555,3 +555,568 @@
     display: none;
   }
 }
+
+/* =============================================================================
+   8. Páginas: Música, Agenda, Juego, IA, Focus, Portapapeles y Nota
+   -----------------------------------------------------------------------------
+   El mismo lenguaje que Inicio: tarjetas de grafito lisas sin degradados de
+   fondo, botones en cápsula, filtros en píldora y un solo velo de color que sube
+   desde abajo (el color de la carátula en Música, el del modo en Juego).
+   Los selectores llevan :root y .panel.panel para ganar en especificidad a las
+   reglas de página de las capas anteriores sin recurrir a !important.
+   ============================================================================= */
+
+/* ---------- 8.1 Música ---------- */
+
+/* Las corrientes de color de fondo dejan paso a un velo bajo la tarjeta. */
+:root .panel.panel[data-tab="music"] .music-backdrop {
+  display: none;
+}
+
+:root .panel.panel .player-main {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+:root .panel.panel .player-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(280px 280px at 50% 130%,
+    color-mix(in srgb, var(--music-accent, #f472b6) 42%, transparent), transparent 70%);
+}
+
+:root[data-theme="light"] .panel.panel .player-main::after {
+  background: radial-gradient(280px 280px at 50% 130%,
+    color-mix(in srgb, var(--music-accent, #f472b6) 18%, transparent), transparent 70%);
+}
+
+:root .panel.panel .player-art-wrap {
+  box-shadow: none;
+}
+
+:root .panel.panel .player-playback,
+:root .panel.panel .player-options {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  box-shadow: none;
+}
+
+:root .panel.panel .player-options {
+  gap: 2px;
+  padding: 3px;
+}
+
+:root .panel.panel .player-options .ctrl-small {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cc-dim-2);
+  box-shadow: none;
+}
+
+:root .panel.panel .player-options .ctrl-small:hover {
+  background: var(--cc-hover);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .player-options .ctrl-small[aria-pressed="true"] {
+  background: var(--cc-seg-on);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .player-controls .ctrl:not(.ctrl-main, .ctrl-small) {
+  border-radius: 999px;
+}
+
+:root .panel.panel .ctrl-main {
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .lyrics .lyric {
+  border: 0;
+  border-radius: 12px;
+}
+
+:root .panel.panel .lyrics .lyric.is-current {
+  background: var(--cc-tab-on);
+  box-shadow: none;
+}
+
+/* ---------- 8.2 Agenda ---------- */
+
+:root .panel.panel .agenda-left,
+:root .panel.panel .agenda-center,
+:root .panel.panel .agenda-right {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 20px;
+  background: var(--cc-card);
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-action-btn {
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-action-btn.is-primary {
+  padding-inline: 13px;
+  border-color: transparent;
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+}
+
+:root .panel.panel .agenda-action-btn.is-secondary {
+  min-width: 32px;
+  border-color: transparent;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .agenda-action-btn.is-secondary:hover {
+  background: var(--cc-btn-2-hover);
+}
+
+/* Filtros del día como el selector de Cou Cou: sin caja, la opción elegida en píldora. */
+:root .panel.panel .agenda-filters,
+:root .panel.panel .agenda-cal-modes {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-filters button,
+:root .panel.panel .agenda-cal-modes .agenda-mode-btn {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cc-dim-3);
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-filters button:hover,
+:root .panel.panel .agenda-cal-modes .agenda-mode-btn:hover {
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .agenda-filters button[aria-pressed="true"],
+:root .panel.panel .agenda-cal-modes .agenda-mode-btn.is-active {
+  background: var(--cc-seg-on);
+  color: var(--cc-ink);
+}
+
+/* Cada tarea es una píldora lisa; el estado lo dicen el círculo y una marca de color. */
+:root .panel.panel .agenda-item {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 14px;
+  background: var(--cc-card-flat);
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-item:hover {
+  background: color-mix(in srgb, var(--cc-card-flat) 70%, var(--cc-tab-on));
+}
+
+:root .panel.panel .agenda-item.is-selected {
+  border-color: var(--cc-pill-edge);
+}
+
+:root .panel.panel .agenda-item.is-urgent {
+  border-color: color-mix(in srgb, #ff6b78 42%, transparent);
+}
+
+:root .panel.panel .agenda-item.is-completed {
+  background: var(--cc-card-flat);
+}
+
+:root .panel.panel .agenda-item-time {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-dim);
+}
+
+:root .panel.panel .agenda-time-strip {
+  border: 0;
+  border-radius: 14px;
+  background: var(--cc-card-flat);
+}
+
+:root .panel.panel .agenda-nav-btn {
+  border: 0;
+  background: var(--cc-btn-2);
+}
+
+:root .panel.panel .agenda-nav-btn:hover {
+  background: var(--cc-btn-2-hover);
+}
+
+/* El día de hoy, un círculo blanco como el botón principal de Cou Cou. */
+:root .panel.panel .agenda-day-cell {
+  border-radius: 999px;
+}
+
+:root .panel.panel .agenda-day-cell.is-today {
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-day-cell.is-selected:not(.is-today) {
+  background: var(--cc-seg-on);
+  box-shadow: none;
+}
+
+:root .panel.panel .agenda-sync-btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .agenda-sync-btn:hover {
+  background: var(--cc-btn-2-hover);
+}
+
+/* ---------- 8.3 Modo juego ---------- */
+
+/* Sin cuadrícula ni halos: la tarjeta lisa con el velo del modo abajo. */
+:root .panel.panel .gaming-hero,
+:root[data-theme="light"] .panel.panel .gaming-hero {
+  border: 0;
+  background:
+    radial-gradient(320px 300px at 50% 125%, color-mix(in srgb, var(--game-accent) 44%, transparent), transparent 70%),
+    var(--cc-card);
+  box-shadow: inset 0 0 0 1px var(--cc-hairline);
+}
+
+:root .panel.panel .gaming[data-phase="active"] .gaming-hero {
+  border: 0;
+  background:
+    radial-gradient(320px 300px at 50% 125%, rgba(244, 80, 94, 0.36), transparent 70%),
+    var(--cc-card);
+}
+
+:root[data-theme="light"] .panel.panel .gaming:not([data-phase="active"]) .gaming-hero {
+  background:
+    radial-gradient(320px 300px at 50% 125%, color-mix(in srgb, var(--game-accent) 24%, transparent), transparent 70%),
+    var(--cc-card);
+}
+
+:root .panel.panel .gaming-hero::before,
+:root .panel.panel .gaming-hero-grid {
+  display: none;
+}
+
+:root .panel.panel .gaming-pet {
+  background: none;
+}
+
+:root .panel.panel .gaming-pet-orbit,
+:root .panel.panel .gaming[data-phase="active"] .gaming-pet-orbit {
+  border-color: var(--cc-pill-edge);
+  background: none;
+  box-shadow: none;
+}
+
+:root .panel.panel .gaming .gaming-status,
+:root .panel.panel .gaming[data-phase] .gaming-status {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+/* Con el modo activo, el estado se lee en verde, como el punto de Cou Cou. */
+:root .panel.panel .gaming[data-phase="active"] .gaming-status {
+  color: color-mix(in srgb, #22c55e 78%, var(--cc-ink));
+}
+
+/* Métricas lisas también en claro: sin tinte ni borde de color. */
+:root .panel.panel :is(.gaming-metric, .gaming-metric-card, .gaming-insight, .gaming-message) {
+  border: 1px solid var(--cc-hairline);
+  background: var(--cc-card-flat);
+  box-shadow: none;
+}
+
+:root .panel.panel .gaming-launch {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .gaming-launch:hover {
+  background: color-mix(in srgb, var(--cc-primary) 88%, var(--cc-dim));
+  box-shadow: none;
+}
+
+:root .panel.panel .gaming-launch svg:first-child {
+  fill: currentColor;
+}
+
+:root .panel.panel .gaming[data-phase="active"] .gaming-launch {
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .gaming[data-phase="active"] .gaming-launch:hover {
+  background: var(--cc-btn-2-hover);
+}
+
+:root .panel.panel .gaming[data-phase="active"] .gaming-launch svg:first-child {
+  fill: currentColor;
+}
+
+:root .panel.panel .gaming .gaming-info,
+:root .panel.panel .gaming[data-phase] .gaming-info {
+  border: 0;
+  background: var(--cc-btn-2);
+}
+
+/* El :is con el id iguala la especificidad de la regla clara de las capas anteriores. */
+:root .panel.panel .gaming :is(.gaming-tools button, #gaming-choose-script) {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .gaming :is(.gaming-tools button, #gaming-choose-script):hover {
+  background: var(--cc-btn-2-hover);
+}
+
+/* ---------- 8.4 IA ---------- */
+
+/* Sin nebulosa ni órbitas: el panel liso y el velo índigo que ya sube desde abajo. */
+:root .panel.panel .ai-nebula,
+:root .panel.panel .ai-orbit,
+:root .panel.panel .ai-sigil-ring,
+:root .panel.panel .ai-intelligence-mark > i {
+  display: none;
+}
+
+:root .panel.panel .ai-backdrop {
+  border-radius: 20px;
+  background: var(--cc-card);
+  box-shadow: inset 0 0 0 1px var(--cc-hairline);
+}
+
+:root .panel.panel .ai-intelligence-mark {
+  background: var(--cc-tab-on);
+  box-shadow: none;
+}
+
+:root .panel.panel .chat-chip,
+:root .panel.panel .chat-attach-btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .chat-chip:hover,
+:root .panel.panel .chat-attach-btn:hover {
+  background: var(--cc-btn-2-hover);
+}
+
+:root .panel.panel .computer-choice {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .composer {
+  border: 0;
+  border-radius: 12px;
+  background: var(--cc-bar);
+  box-shadow: none;
+}
+
+/* Enviar, el círculo blanco de Cou Cou. */
+:root .panel.panel .composer-send {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+}
+
+:root .panel.panel .composer-send:disabled {
+  background: var(--cc-btn-2);
+  color: var(--cc-dim-3);
+}
+
+:root .panel.panel .chat-model-trigger,
+:root .panel.panel .ai-view .icon-btn {
+  border: 0;
+  background: var(--cc-btn-2);
+  box-shadow: none;
+}
+
+/* ---------- 8.5 Focus ---------- */
+
+:root .panel.panel .ring-wrap {
+  box-shadow: none;
+}
+
+:root .panel.panel .focus .btn {
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+/* Iniciar conserva el color del bloque (foco o descanso), ahora en cápsula. */
+:root .panel.panel .focus :is(.btn, .pomo-actions #pomo-toggle) {
+  border-radius: 999px;
+}
+
+:root .panel.panel .focus .btn-icon {
+  border: 0;
+  background: var(--cc-btn-2);
+}
+
+:root .panel.panel .focus-presets,
+:root .panel.panel .stepper,
+:root .panel.panel .workspace-search {
+  border: 0;
+  background: var(--cc-card-flat);
+  box-shadow: none;
+}
+
+:root .panel.panel .focus .focus-presets button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cc-dim-3);
+  box-shadow: none;
+}
+
+:root .panel.panel .focus .focus-presets button[aria-pressed="true"] {
+  background: var(--cc-seg-on);
+  color: var(--cc-ink);
+  box-shadow: none;
+}
+
+:root .panel.panel .focus-goal {
+  border: 0;
+  border-radius: 14px;
+  background: var(--cc-card-flat);
+}
+
+:root .panel.panel .focus .links {
+  background: var(--cc-card);
+}
+
+/* Accesos directos: mosaicos lisos; el color queda solo en el icono. */
+:root .panel.panel .focus .link-btn {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+  box-shadow: none;
+}
+
+:root .panel.panel .focus .link-btn:hover {
+  border-color: var(--cc-pill-edge);
+  background: var(--cc-card-flat);
+}
+
+:root .panel.panel .link-circle {
+  box-shadow: none;
+}
+
+/* ---------- 8.6 Portapapeles y Nota ---------- */
+
+:root .panel.panel .clip-search {
+  border: 0;
+  background: var(--cc-btn-2);
+  box-shadow: none;
+}
+
+:root .panel.panel .clip-filter-bar button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cc-dim-3);
+  box-shadow: none;
+}
+
+:root .panel.panel .clip-filter-bar button:hover {
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .clip-filter-bar button[aria-pressed="true"] {
+  background: var(--cc-seg-on);
+  color: var(--cc-ink);
+}
+
+:root .panel.panel .note {
+  border-radius: 20px;
+  background: var(--cc-card-flat);
+}
+
+:root .panel.panel .note-toolbar,
+:root .panel.panel .note-foot {
+  background: transparent;
+}
+
+/* ---------- 8.7 Movimiento y accesibilidad de las páginas ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) :is(.panel.panel .gaming-launch, .panel.panel .agenda-item, .panel.panel .link-btn) {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion="true"] :is(.panel.panel .gaming-launch, .panel.panel .agenda-item, .panel.panel .link-btn) {
+  transition: none;
+}
+
+:root .panel.panel :is(
+  .player-options .ctrl-small,
+  .agenda-filters button,
+  .agenda-mode-btn,
+  .agenda-action-btn,
+  .agenda-sync-btn,
+  .agenda-day-cell,
+  .gaming-launch,
+  .gaming-tools button,
+  .chat-chip,
+  .chat-attach-btn,
+  .composer-send,
+  .focus-presets button,
+  .clip-filter-bar button,
+  .link-btn
+):focus-visible {
+  outline: 2px solid var(--cc-ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :root .panel.panel .player-main::after {
+    display: none;
+  }
+
+  :root .panel.panel :is(.agenda-left, .agenda-center, .agenda-right, .agenda-item, .link-btn, .gaming-hero, .ai-backdrop) {
+    border: 1px solid CanvasText;
+  }
+
+  :root .panel.panel :is(.agenda-filters button[aria-pressed="true"], .agenda-mode-btn.is-active, .focus-presets button[aria-pressed="true"], .agenda-day-cell.is-today) {
+    outline: 1px solid Highlight;
+  }
+}

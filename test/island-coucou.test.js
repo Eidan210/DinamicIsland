@@ -57,3 +57,20 @@ test('mantiene foco visible, contraste forzado y movimiento reducido', () => {
 test('el tema claro tiene sus propios tokens', () => {
   assert.match(css, /:root\[data-theme="light"\] \{[\s\S]*?--cc-card: #ffffff;/);
 });
+
+test('las páginas siguen el mismo lenguaje: sin fondos de degradado, sin !important y con foco visible', () => {
+  const pages = css.slice(css.indexOf('8. Páginas'));
+  assert.ok(pages.length > 1000, 'falta la sección de páginas');
+  // Los fondos de color de Música, IA y Juego se retiran; queda un velo abajo.
+  assert.match(pages, /\.music-backdrop \{\s*display: none;/);
+  assert.match(pages, /\.ai-nebula,[\s\S]*?display: none;/);
+  assert.match(pages, /\.gaming-hero-grid \{\s*display: none;/);
+  assert.match(pages, /\.player-main::after \{[\s\S]*?radial-gradient\(280px 280px at 50% 130%/);
+  // La especificidad se gana con selectores, nunca con !important.
+  assert.doesNotMatch(pages, /:[^;{}]*!important\s*;/);
+  // Cada control nuevo en cápsula conserva su contorno de foco y el modo de contraste forzado.
+  for (const control of ['.agenda-filters button', '.gaming-launch', '.chat-chip', '.focus-presets button', '.clip-filter-bar button', '.link-btn']) {
+    assert.ok(pages.includes(`  ${control},`) || pages.includes(`  ${control}\n`), `foco de ${control}`);
+  }
+  assert.match(pages, /@media \(forced-colors: active\)[\s\S]*?\.agenda-item, \.link-btn, \.gaming-hero, \.ai-backdrop/);
+});
