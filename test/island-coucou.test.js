@@ -1,0 +1,59 @@
+// Estilo visual de Cou Cou en la isla: se carga el último, guarda la licencia
+// MIT y no rompe la accesibilidad.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
+const css = fs.readFileSync(path.join(ROOT, 'renderer', 'island-coucou.css'), 'utf8');
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+test('island-coucou.css se carga justo después de island-minimal.css', () => {
+  const minimal = html.indexOf('island-minimal.css');
+  const coucou = html.indexOf('island-coucou.css');
+  assert.ok(minimal > 0 && coucou > minimal);
+});
+
+test('el aviso MIT de Cou Cou está en el repositorio y viaja con la app', () => {
+  const notice = fs.readFileSync(path.join(ROOT, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+  assert.match(notice, /MIT License/);
+  assert.match(notice, /Copyright \(c\) 2026 Louis Raillé/);
+  assert.match(notice, /The above copyright notice and this permission notice shall be included/);
+  assert.match(css, /THIRD_PARTY_NOTICES\.md/);
+  assert.ok(pkg.build.files.includes('THIRD_PARTY_NOTICES.md'));
+});
+
+test('solo el estilo: sin imágenes, sonidos ni fuentes de Cou Cou', () => {
+  assert.doesNotMatch(css, /url\(/);
+  assert.doesNotMatch(css, /mochi/i);
+});
+
+test('pestañas de solo icono con nombre accesible y objetivo de al menos 24 px', () => {
+  // La palabra se oculta a la vista, no del árbol de accesibilidad.
+  assert.match(css, /\.tab > span:not\(\.tab-badge\)[\s\S]*?clip-path: inset\(50%\);/);
+  assert.doesNotMatch(css, /\.tab > span[^{]*\{[^}]*display:\s*none/);
+  const tab = css.match(/\.panel \.topbar \.tabbar \.tab,\s*\.panel \.coucou-more-btn \{([^}]*)\}/);
+  assert.ok(tab, 'regla de tamaño de pestaña');
+  assert.ok(Number(tab[1].match(/width: (\d+)px/)[1]) >= 24);
+  assert.ok(Number(tab[1].match(/height: (\d+)px/)[1]) >= 24);
+});
+
+test('ningún texto baja de 10 px', () => {
+  for (const match of css.matchAll(/font(?:-size)?:\s*(?:\d{3}\s+)?([\d.]+)px/g)) {
+    assert.ok(Number(match[1]) >= 10, `font ${match[1]}px`);
+  }
+});
+
+test('mantiene foco visible, contraste forzado y movimiento reducido', () => {
+  assert.match(css, /:focus-visible[\s\S]*?outline: 2px solid/);
+  assert.doesNotMatch(css, /outline:\s*(none|0)\b/);
+  assert.match(css, /@media \(forced-colors: active\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /:root\[data-reduce-motion="true"\]/);
+});
+
+test('el tema claro tiene sus propios tokens', () => {
+  assert.match(css, /:root\[data-theme="light"\] \{[\s\S]*?--cc-card: #ffffff;/);
+});

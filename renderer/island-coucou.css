@@ -1,0 +1,557 @@
+/* =============================================================================
+   renderer/island-coucou.css — Estilo visual de Cou Cou para la isla de Michi
+   -----------------------------------------------------------------------------
+   Se carga la última. Lleva la isla al mismo lenguaje visual que Cou Cou para
+   Windows: paleta, tamaños, tipografía, pestañas de solo icono, tarjetas de
+   grafito con borde de un pelo, botones en cápsula, accesos en píldora con un
+   distintivo de color y velos de color que suben desde abajo.
+
+   Los valores de color, radios y tamaños vienen de la hoja de estilos de
+   Cou Cou para Windows (windows/src/style.css), publicada con licencia MIT.
+   El aviso de copyright y la licencia están en THIRD_PARTY_NOTICES.md.
+   Solo se toma el estilo: el nombre, la mascota, los iconos, los sonidos y las
+   imágenes de Cou Cou no se usan. La marca es Notch/Michi y la mascota, Clawd.
+
+   El tema claro es propio de Michi (Cou Cou solo tiene oscuro): las mismas
+   formas con tinta oscura sobre papel. Foco visible y contraste forzado al final.
+   ============================================================================= */
+
+:root {
+  /* Paleta de Cou Cou para Windows (MIT). */
+  --cc-font: system-ui, "Segoe UI Variable Text", "Segoe UI", "Segoe UI Emoji", "Nirmala UI",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans", sans-serif;
+  --cc-ink: #f5f6f8;
+  --cc-ink-2: #f1f2f4;
+  --cc-dim: #9398a1;
+  --cc-dim-2: #8e939c;
+  --cc-dim-3: #6b7079;
+  --cc-dim-4: #5f646d;
+  --cc-card: #141518;
+  --cc-card-flat: #0e0f11;
+  --cc-tab-on: #1d1f23;
+  --cc-seg-on: #252830;
+  --cc-hairline: rgba(255, 255, 255, 0.035);
+  --cc-pill-edge: rgba(255, 255, 255, 0.14);
+  --cc-btn-2: rgba(255, 255, 255, 0.09);
+  --cc-btn-2-hover: rgba(255, 255, 255, 0.15);
+  --cc-hover: rgba(255, 255, 255, 0.07);
+  --cc-bar: rgba(255, 255, 255, 0.07);
+  --cc-primary: #f5f6f8;
+  --cc-primary-ink: #0b0c0e;
+  --cc-badge-ring: #0b0c0e;
+  --cc-wash: rgba(255, 255, 255, 0.05);
+  --cc-glow: rgba(255, 255, 255, 0.13);
+
+  --font-ui: var(--cc-font);
+  --font-display: var(--cc-font);
+
+  /* Las capas anteriores leen estos tokens: así todo el panel cambia a la vez. */
+  --fusion-card: var(--cc-card);
+  --fusion-well: var(--cc-card-flat);
+  --fusion-hairline: var(--cc-hairline);
+  --fusion-primary: var(--cc-primary);
+  --fusion-primary-ink: var(--cc-primary-ink);
+  --fusion-muted: var(--cc-dim-2);
+  --minimal-chip: var(--cc-btn-2);
+  --minimal-chip-hover: var(--cc-btn-2-hover);
+}
+
+:root[data-theme="light"] {
+  --cc-ink: #16171b;
+  --cc-ink-2: #1d1f24;
+  --cc-dim: #5f646d;
+  --cc-dim-2: #5b6069;
+  --cc-dim-3: #5f646d;
+  --cc-dim-4: #6b7079;
+  --cc-card: #ffffff;
+  --cc-card-flat: #f4f4f6;
+  --cc-tab-on: #e6e7ea;
+  --cc-seg-on: #e3e4e8;
+  --cc-hairline: rgba(17, 19, 24, 0.07);
+  --cc-pill-edge: rgba(17, 19, 24, 0.13);
+  --cc-btn-2: rgba(17, 19, 24, 0.06);
+  --cc-btn-2-hover: rgba(17, 19, 24, 0.1);
+  --cc-hover: rgba(17, 19, 24, 0.06);
+  --cc-bar: rgba(17, 19, 24, 0.05);
+  --cc-primary: #16171b;
+  --cc-primary-ink: #ffffff;
+  --cc-badge-ring: #ffffff;
+  --cc-wash: rgba(17, 19, 24, 0.04);
+  --cc-glow: rgba(17, 19, 24, 0.07);
+}
+
+.panel,
+.island {
+  font-family: var(--cc-font);
+}
+
+/* ---------- 1. Barra superior: pestañas de solo icono ---------- */
+
+/* La palabra sigue en el DOM (nombre accesible y lectores); solo se oculta a la vista. */
+.panel .topbar .tabbar .tab > span:not(.tab-badge),
+.panel .coucou-more-btn > span:not(.coucou-more-dot) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.panel .topbar .tabbar {
+  gap: 5px;
+}
+
+.panel .topbar .tabbar .tab svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+.panel .topbar .tabbar .tab,
+.panel .coucou-more-btn {
+  width: 32px;
+  min-width: 32px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--cc-dim-2);
+}
+
+.panel .topbar .tabbar .tab:hover:not(.is-active),
+.panel .coucou-more-btn:hover {
+  background: var(--cc-hover);
+  color: var(--cc-ink);
+}
+
+.panel .topbar .tabbar .tab.is-active {
+  color: var(--cc-ink);
+}
+
+.panel .topbar .tabbar .tab-indicator,
+:root[data-tabbar-transparent="true"] .panel .topbar .tabbar .tab-indicator,
+:root[data-theme="light"] .panel .topbar .tabbar .tab-indicator {
+  border: 0;
+  border-radius: 13px;
+  background: var(--cc-tab-on);
+  box-shadow: none;
+}
+
+.panel .coucou-more-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Herramientas de la derecha: solo el icono, como el engranaje y el altavoz de Cou Cou. */
+.panel .topbar .topbar-tools {
+  gap: 4px;
+}
+
+.panel .topbar .topbar-tools > :is(.bell, .panel-collapse),
+:root[data-theme="light"] .panel .topbar-tools > #action-palette-open {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cc-dim-2);
+}
+
+.panel .topbar .topbar-tools > :is(.bell, .panel-collapse) svg {
+  width: 15px;
+  height: 15px;
+}
+
+.panel .topbar .topbar-tools > :is(.bell, .panel-collapse):hover:not(:disabled),
+.panel .topbar .topbar-tools > .bell[aria-expanded="true"] {
+  background: transparent;
+  color: var(--cc-ink);
+}
+
+/* ---------- 2. Tarjetas ---------- */
+
+.coucou-hero-card,
+.coucou-pills-card,
+.panel .focus .pomodoro,
+.panel .focus .links,
+.panel .gaming-hero,
+.panel .player-main,
+.panel .lyrics,
+.panel .agenda-left,
+.panel .agenda-center,
+.panel .agenda-right {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+/* Tarjetas lisas de grafito (en Cou Cou no hay degradados en el fondo). */
+.panel .player-main,
+.panel .lyrics,
+.panel .agenda-left,
+.panel .agenda-center,
+.panel .agenda-right {
+  background: var(--cc-card);
+}
+
+.panel .gaming-metric,
+.panel .gaming-insight,
+.panel .gaming-message {
+  border: 1px solid var(--cc-hairline);
+  border-radius: 16px;
+  background: var(--cc-card-flat);
+  box-shadow: none;
+}
+
+/* La barra para escribir a la IA: la de Cou Cou, sin borde. */
+.panel .composer {
+  border: 0;
+  border-radius: 12px;
+  background: var(--cc-bar);
+  box-shadow: none;
+}
+
+/* ---------- 3. Inicio: mascota a la izquierda con su resplandor ---------- */
+
+.panel .home[data-editing="false"] .coucou-home {
+  grid-template-columns: minmax(280px, 322px) minmax(0, 1fr);
+}
+
+.coucou-hero-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-template-columns: 34% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mascot info"
+    "mascot actions";
+  column-gap: 6px;
+  row-gap: 10px;
+  padding: 12px 14px 14px 8px;
+  background: var(--cc-card);
+  --cc-tone: var(--cc-wash);
+}
+
+/* El velo de color sube desde abajo según lo que pasa (como .card.wash en Cou Cou). */
+.coucou-hero-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(280px 280px at 50% 130%, var(--cc-tone), transparent 70%);
+  pointer-events: none;
+}
+
+.coucou-hero-card:has(.coucou-status-dot[data-tone="attention"]) { --cc-tone: rgba(245, 165, 36, 0.26); }
+.coucou-hero-card:has(.coucou-status-dot[data-tone="working"]) { --cc-tone: rgba(99, 102, 241, 0.3); }
+.coucou-hero-card:has(.coucou-status-dot[data-tone="running"]) { --cc-tone: rgba(34, 197, 94, 0.22); }
+.coucou-hero-card:has(.coucou-status-dot[data-tone="music"]) { --cc-tone: rgba(244, 114, 182, 0.26); }
+.coucou-hero-card:has(.coucou-status-dot[data-tone="gaming"]) { --cc-tone: rgba(244, 80, 94, 0.28); }
+
+.coucou-hero-mascot,
+.coucou-hero-mascot:hover {
+  grid-area: mascot;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Resplandor blanco y borroso bajo la mascota, como el de Cou Cou. */
+.coucou-hero-mascot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 82%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  /* Sin filtro de desenfoque (protección de rendimiento): el degradado ya es suave. */
+  background: radial-gradient(circle, var(--cc-glow) 0%, color-mix(in srgb, var(--cc-glow) 45%, transparent) 38%, transparent 68%);
+  pointer-events: none;
+}
+
+.coucou-hero-mascot:hover {
+  transform: scale(1.03);
+}
+
+.coucou-hero-stage .clawd {
+  --clawd-px: 3.6px;
+}
+
+.coucou-hero-stage .clawd[data-mascot="kitten"] {
+  --clawd-px: 3px;
+}
+
+.coucou-hero-info {
+  grid-area: info;
+  padding-left: 4px;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.coucou-hero-time {
+  color: var(--cc-ink);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.coucou-hero-date {
+  color: var(--cc-dim);
+  font: 400 13px/17px var(--cc-font);
+}
+
+.coucou-hero-status {
+  margin-top: 2px;
+}
+
+.coucou-hero-state {
+  color: var(--cc-dim-2);
+  font: 500 11.5px/15px var(--cc-font);
+}
+
+.coucou-hero-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* Botones en cápsula de Cou Cou: blanco el principal, gris translúcido el resto. */
+.coucou-hero-btn {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-primary);
+  color: var(--cc-primary-ink);
+  font: 500 12.5px var(--cc-font);
+  gap: 7px;
+  transition: transform 0.08s ease-out, background 0.12s ease-out;
+}
+
+.coucou-hero-btn:hover {
+  background: var(--cc-primary);
+  transform: none;
+}
+
+.coucou-hero-btn:active {
+  transform: scale(0.94);
+}
+
+.coucou-hero-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.coucou-hero-btn.is-muted {
+  border: 0;
+  background: var(--cc-btn-2);
+  color: var(--cc-ink-2);
+}
+
+.coucou-hero-btn.is-muted:hover {
+  background: var(--cc-btn-2-hover);
+  color: var(--cc-ink);
+}
+
+/* ---------- 4. Accesos en píldora con distintivo de color ---------- */
+
+.coucou-pills-card {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: 36px;
+  align-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  background: var(--cc-card);
+}
+
+.coucou-pill,
+.coucou-pill:hover,
+.coucou-pill[data-active="true"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px 0 42px;
+  border: 1px solid var(--cc-pill-edge);
+  border-radius: 999px;
+  background: var(--cc-card-flat);
+  box-shadow: none;
+  text-align: center;
+}
+
+.coucou-pill {
+  transition: transform 0.2s cubic-bezier(0.3, 1.2, 0.4, 1), background 0.18s, border-color 0.18s, filter 0.18s;
+}
+
+.coucou-pill:hover {
+  transform: scale(1.04);
+  filter: brightness(1.06);
+}
+
+.coucou-pill[data-active="true"] {
+  border-color: color-mix(in srgb, var(--pill-tone) 55%, var(--cc-pill-edge));
+}
+
+/* El distintivo: una pastilla de color con el icono en negro, siempre a la vista. */
+.coucou-pill-icon,
+:root[data-theme="light"] .panel .coucou-pill-icon,
+.coucou-pill[data-active="true"] .coucou-pill-icon,
+:root[data-theme="light"] .panel .coucou-pill[data-active="true"] .coucou-pill-icon {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 28px;
+  height: 22px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--pill-tone);
+  color: #0b0c0e;
+}
+
+.coucou-pill-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.coucou-pill-copy {
+  align-self: center;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0;
+}
+
+.coucou-pill-title {
+  color: var(--cc-ink-2);
+  font: 600 11px/13px var(--cc-font);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coucou-pill-sub {
+  color: var(--cc-dim);
+  font: 400 10px/12px var(--cc-font);
+  max-width: 100%;
+}
+
+/* Activo: la insignia redonda arriba a la derecha, como la de Cou Cou. */
+.coucou-pill[data-active="true"]::after {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -3px 6px auto auto;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--cc-badge-ring);
+  border-radius: 50%;
+  background: var(--pill-tone);
+}
+
+/* ---------- 5. Controles segmentados y velos de las demás páginas ---------- */
+
+.panel .segmented {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.panel .segmented .segmented-indicator {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cc-seg-on);
+  box-shadow: none;
+}
+
+.panel .segmented .segment {
+  border-radius: 999px;
+  color: var(--cc-dim-3);
+}
+
+.panel .segmented .segment:is([aria-selected="true"], [aria-checked="true"], .is-active) {
+  color: var(--cc-ink);
+}
+
+.panel .focus .pomodoro {
+  background:
+    radial-gradient(280px 280px at 30% 130%, color-mix(in srgb, var(--focus-tone) 22%, transparent), transparent 70%),
+    var(--cc-card);
+}
+
+.panel .focus .links {
+  background: var(--cc-card);
+}
+
+/* ---------- 6. Movimiento reducido ---------- */
+
+:root[data-reduce-motion="true"] :is(.coucou-pill, .coucou-hero-btn, .coucou-hero-mascot) {
+  transition: none;
+}
+
+:root[data-reduce-motion="true"] :is(.coucou-pill:hover, .coucou-hero-mascot:hover, .coucou-hero-btn:active) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) :is(.coucou-pill, .coucou-hero-btn, .coucou-hero-mascot) {
+    transition: none;
+  }
+
+  :root:not([data-reduce-motion="false"]) :is(.coucou-pill:hover, .coucou-hero-mascot:hover, .coucou-hero-btn:active) {
+    transform: none;
+  }
+}
+
+/* ---------- 7. Accesibilidad ---------- */
+
+.panel .topbar .tabbar .tab:focus-visible,
+.panel .coucou-more-btn:focus-visible,
+.panel .topbar .topbar-tools > :is(.bell, .panel-collapse):focus-visible,
+.coucou-pill:focus-visible,
+.coucou-hero-btn:focus-visible,
+.coucou-hero-mascot:focus-visible {
+  outline: 2px solid var(--cc-ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .panel .topbar .tabbar .tab.is-active {
+    outline: 1px solid Highlight;
+  }
+
+  .coucou-pill,
+  .coucou-hero-card,
+  .coucou-pills-card {
+    border: 1px solid CanvasText;
+  }
+
+  .coucou-pill-icon,
+  .coucou-pill[data-active="true"] .coucou-pill-icon {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .coucou-hero-card::after,
+  .coucou-hero-mascot::before {
+    display: none;
+  }
+}

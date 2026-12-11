@@ -42,7 +42,8 @@
       "main/**/*",
       "preload.js",
       "renderer/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "THIRD_PARTY_NOTICES.md"
     ],
     "extraResources": [
       {
