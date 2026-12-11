@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="motion-curves.css" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="commerce.css" />
+  <link rel="stylesheet" href="launch.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido principal</a>
@@ -378,11 +379,10 @@
         </button>
 
         <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#revelar">Descubre</a></li>
+          <li><a href="#capitulos">Funciones</a></li>
           <li><a href="#premium">Premium</a></li>
-          <li><a href="#productos">Funciones</a></li>
-          <li><a href="#por-que">Novedades</a></li>
           <li><a href="#mascota">Gatito</a></li>
-          <li><a href="#acabados">Acabados</a></li>
           <li><a href="#pago-beta">Ediciones</a></li>
           <li><a href="#como-funciona">Instalación</a></li>
           <li><a href="#faq">Preguntas</a></li>
@@ -434,116 +434,199 @@
 
   <main id="main">
     <!-- =========================================================
-         HERO: Marco arquitectónico Apple + TwoCode + Navidad + Preview vivo
+         PORTADA: el producto solo, sobre negro, como una presentación
          ========================================================= -->
-    <section id="top" class="hero-section">
-      <div class="hero-frame">
-        <div class="hero-atmosphere" aria-hidden="true"></div>
+    <section id="top" class="hero-section launch-hero" aria-labelledby="launch-title">
+      <!-- Nieve sutil de ambiente navideño (respeta prefers-reduced-motion y botón Pausar) -->
+      <div class="snow-layer" aria-hidden="true">
+        <span class="flake f-1"></span>
+        <span class="flake f-2"></span>
+        <span class="flake f-3"></span>
+        <span class="flake f-4"></span>
+        <span class="flake f-5"></span>
+        <span class="flake f-6"></span>
+        <span class="flake f-7"></span>
+        <span class="flake f-8"></span>
+        <span class="flake f-9"></span>
+        <span class="flake f-10"></span>
+        <span class="flake f-11"></span>
+        <span class="flake f-12"></span>
+      </div>
 
-        <!-- Nieve sutil de ambiente navideño (respeta prefers-reduced-motion y botón Pausar) -->
-        <div class="snow-layer" aria-hidden="true">
-          <span class="flake f-1"></span>
-          <span class="flake f-2"></span>
-          <span class="flake f-3"></span>
-          <span class="flake f-4"></span>
-          <span class="flake f-5"></span>
-          <span class="flake f-6"></span>
-          <span class="flake f-7"></span>
-          <span class="flake f-8"></span>
-          <span class="flake f-9"></span>
-          <span class="flake f-10"></span>
-          <span class="flake f-11"></span>
-          <span class="flake f-12"></span>
-        </div>
+      <!-- Guirnalda navideña (pino, luces cálidas y estrella sobre la muesca) -->
+      <div class="hero-garland" aria-hidden="true">
+        <svg class="garland-sprig garland-sprig-l" viewBox="0 0 54 22"><use href="#i-pine-sprig"></use></svg>
+        <span class="hero-strand hero-strand-l">
+          <i class="bulb b-gold"></i><i class="bulb b-red"></i><i class="bulb b-gold"></i><i class="bulb b-green"></i>
+        </span>
+        <span class="hero-star" aria-hidden="true">★</span>
+        <span class="hero-strand hero-strand-r">
+          <i class="bulb b-green"></i><i class="bulb b-gold"></i><i class="bulb b-red"></i><i class="bulb b-gold"></i>
+        </span>
+        <svg class="garland-sprig garland-sprig-r" viewBox="0 0 54 22"><use href="#i-pine-sprig"></use></svg>
+      </div>
 
-        <!-- Guirnalda navideña (pino, luces cálidas y estrella sobre la muesca) -->
-        <div class="hero-garland" aria-hidden="true">
-          <svg class="garland-sprig garland-sprig-l" viewBox="0 0 54 22"><use href="#i-pine-sprig"></use></svg>
-          <span class="hero-strand hero-strand-l">
-            <i class="bulb b-gold"></i><i class="bulb b-red"></i><i class="bulb b-gold"></i><i class="bulb b-green"></i>
+      <!-- Píldora interactiva en el borde superior (despierta al pasar o clicar) -->
+      <div class="hero-top-lip">
+        <button
+          type="button"
+          class="hero-mini-island"
+          id="hero-mini-island"
+          aria-expanded="false"
+          aria-label="Vista previa interactiva de Michi"
+        >
+          <span class="mini-pill-idle" aria-hidden="true">
+            <i></i><i></i>
           </span>
-          <span class="hero-star" aria-hidden="true">★</span>
-          <span class="hero-strand hero-strand-r">
-            <i class="bulb b-green"></i><i class="bulb b-gold"></i><i class="bulb b-red"></i><i class="bulb b-gold"></i>
+          <span class="mini-pill-expanded">
+            <svg class="kitten-inline" viewBox="4 -1.5 26 21.5" aria-hidden="true">
+              <use href="#i-kitten-sentado"></use>
+              <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
+            </svg>
+            <span class="mini-pill-copy">Michi · Beta 0.23.0</span>
           </span>
-          <svg class="garland-sprig garland-sprig-r" viewBox="0 0 54 22"><use href="#i-pine-sprig"></use></svg>
-        </div>
+        </button>
+      </div>
 
-        <!-- Píldora interactiva nativa en el labio superior del marco (despierta al pasar o clicar) -->
-        <div class="hero-top-lip">
-          <button
-            type="button"
-            class="hero-mini-island"
-            id="hero-mini-island"
-            aria-expanded="false"
-            aria-label="Vista previa interactiva de Michi"
-          >
-            <span class="mini-pill-idle" aria-hidden="true">
-              <i></i><i></i>
-            </span>
-            <span class="mini-pill-expanded">
-              <svg class="kitten-inline" viewBox="4 -1.5 26 21.5" aria-hidden="true">
-                <use href="#i-kitten-sentado"></use>
-                <use class="kitten-santa-layer" href="#i-kitten-santa-hat" x="7.5" y="-1.6" width="16" height="10"></use>
-              </svg>
-              <span class="mini-pill-copy">Michi · Beta 0.23.0</span>
-            </span>
-          </button>
+      <div class="launch-hero-copy hero-content">
+        <p class="launch-eyebrow">Nuevo para Windows 11</p>
+        <h1 class="hero-title launch-title" id="launch-title">Michi</h1>
+        <p class="launch-tagline">Tu isla. Arriba de todo.</p>
+        <div class="hero-actions">
+          <a class="beta-download launch-cta" href="./assets/Notch-Setup-0.23.0-beta.8-x64.exe" download>Descargar para Windows</a>
+          <a class="launch-link" href="#revelar">Mira cómo se abre <svg class="icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
         </div>
+      </div>
 
-        <div class="hero-layout">
-          <div class="hero-content">
-            <p class="hero-platform">Windows 11 <span aria-hidden="true">·</span> Primera beta</p>
-            <h1 class="hero-title">Tu isla para Windows<span>.</span></h1>
-            <p class="hero-subtitle">Controla tu música, organiza tu día y abre tus herramientas de IA desde la parte superior de la pantalla.</p>
-            <div class="hero-actions">
-              <a class="beta-download" href="./assets/Notch-Setup-0.23.0-beta.8-x64.exe" download>Descargar para Windows</a>
-              <a class="btn-ghost" href="#premium">Explorar Premium <svg class="icon-14" aria-hidden="true"><use href="#i-chevron"></use></svg></a>
-            </div>
-            <p class="hero-meta">v0.23.0-beta.8 · Instalador x64 · Código abierto MIT</p>
+      <figure class="launch-hero-product">
+        <img src="assets/launch/music.webp" alt="La isla abierta en Música con portada, onda de progreso y letra sincronizada" width="782" height="300" class="hero-peek-img" fetchpriority="high" decoding="async">
+        <figcaption class="hero-meta">v0.23.0-beta.8 · Instalador x64 · Código abierto MIT</figcaption>
+      </figure>
+    </section>
+
+    <!-- =========================================================
+         REVELADO AL DESPLAZAR: de píldora a panel
+         ========================================================= -->
+    <section id="revelar" class="launch-reveal" aria-labelledby="reveal-title">
+      <div class="launch-reveal-track">
+        <div class="launch-reveal-sticky">
+          <div class="launch-reveal-copy">
+            <h2 class="lr-line lr-line-1" id="reveal-title">Pequeña cuando no la necesitas.</h2>
+            <p class="lr-line lr-line-2">Te avisa sin estorbar.</p>
+            <p class="lr-line lr-line-3">Y se abre cuando tú quieres.</p>
           </div>
-
-          <div class="hero-stage-peek" id="vista-previa">
-            <div class="hero-preview-tabs" role="tablist" aria-label="Vista previa de Michi">
-              <button type="button" id="preview-music-tab" role="tab" aria-selected="true" aria-controls="preview-music" tabindex="0"><svg class="icon-16" aria-hidden="true"><use href="#i-music"></use></svg>Música</button>
-              <button type="button" id="preview-focus-tab" role="tab" aria-selected="false" aria-controls="preview-focus" tabindex="-1"><svg class="icon-16" aria-hidden="true"><use href="#i-bolt"></use></svg>Focus</button>
-            </div>
-            <figure class="hero-preview-panel" id="preview-music" role="tabpanel" aria-labelledby="preview-music-tab" tabindex="0">
-              <img src="assets/beta-music.png" alt="La isla abierta en Música con portada, onda de progreso y letra sincronizada" width="780" height="300" class="hero-peek-img" fetchpriority="high" decoding="async">
-              <figcaption class="hero-peek-caption"><span>Reproductor de música</span><a id="try-focus" href="#preview-focus-tab">Probar Focus <svg class="icon-12" aria-hidden="true"><use href="#i-chevron"></use></svg></a></figcaption>
-            </figure>
-            <div class="hero-preview-panel" id="preview-focus" role="tabpanel" aria-labelledby="preview-focus-tab" hidden>
-              <div class="focus-demo" id="focus-demo" data-phase="focus" data-status="idle">
-                <div class="focus-demo-dial">
-                  <svg viewBox="0 0 120 120" aria-hidden="true">
-                    <circle class="focus-demo-ticks" cx="60" cy="60" r="57" pathLength="60" />
-                    <circle class="focus-demo-track" cx="60" cy="60" r="49" />
-                    <circle class="focus-demo-progress" id="focus-demo-ring" cx="60" cy="60" r="49" pathLength="100" />
-                  </svg>
-                  <div class="focus-demo-readout">
-                    <span id="focus-demo-time" role="timer">25:00</span>
-                    <span id="focus-demo-status" role="status">Listo para enfocar</span>
-                  </div>
-                </div>
-                <div class="focus-demo-controls">
-                  <p class="focus-demo-label" id="focus-demo-label">Temporizador de prueba</p>
-                  <div class="focus-demo-plans" role="group" aria-labelledby="focus-demo-label">
-                    <button type="button" data-demo-focus="15" data-demo-break="3" aria-pressed="false">Breve <small>15 + 3 min</small></button>
-                    <button type="button" data-demo-focus="25" data-demo-break="5" aria-pressed="true">Clásico <small>25 + 5 min</small></button>
-                    <button type="button" data-demo-focus="50" data-demo-break="10" aria-pressed="false">Profundo <small>50 + 10 min</small></button>
-                  </div>
-                  <div class="focus-demo-actions">
-                    <button type="button" id="focus-demo-toggle"><svg class="icon-16" aria-hidden="true"><use href="#i-play"></use></svg><span>Iniciar</span></button>
-                    <button type="button" id="focus-demo-reset" disabled>Reiniciar</button>
-                  </div>
-                </div>
-              </div>
-              <div class="hero-peek-caption"><span>Abre Focus en Windows</span><kbd>Ctrl + Alt + 4</kbd></div>
-            </div>
+          <div class="launch-screen">
+            <div class="launch-screen-wall" aria-hidden="true"></div>
+            <img class="lr-layer lr-pill" src="assets/launch/pill.webp" width="170" height="36" loading="lazy" decoding="async" alt="La isla cerrada: solo el gatito y la hora">
+            <img class="lr-layer lr-activity" src="assets/launch/activity.webp" width="378" height="48" loading="lazy" decoding="async" alt="Actividad en vivo: una tarea de IA editando un archivo, con su cronómetro">
+            <img class="lr-layer lr-panel" src="assets/launch/home.webp" width="726" height="280" loading="lazy" decoding="async" alt="La isla abierta en Inicio con la hora, el gatito y seis accesos">
           </div>
         </div>
       </div>
     </section>
+
+    <!-- =========================================================
+         CAPÍTULOS: una idea por pantalla, imagen grande
+         ========================================================= -->
+    <div id="capitulos" class="launch-chapters">
+      <section class="launch-chapter" id="cap-musica" aria-labelledby="cap-musica-title">
+        <p class="launch-kicker">Música</p>
+        <h2 class="launch-h2" id="cap-musica-title">Suena mejor <span>arriba.</span></h2>
+        <p class="launch-copy">Portada, onda de progreso y letra sincronizada, sin abrir otra ventana. Pausa, salta o vuelve atrás desde el borde de la pantalla.</p>
+        <figure class="launch-shot">
+          <img src="assets/launch/music.webp" width="782" height="300" loading="lazy" decoding="async" alt="Música con la portada, la onda de progreso y la letra que avanza con la canción">
+        </figure>
+      </section>
+
+      <section class="launch-chapter" id="cap-ia" aria-labelledby="cap-ia-title">
+        <p class="launch-kicker">IA con permiso</p>
+        <h2 class="launch-h2" id="cap-ia-title">Tú decides. <span>Siempre.</span></h2>
+        <p class="launch-copy">Cuando una herramienta de IA quiere ejecutar algo en tu equipo, la isla te lo pregunta primero. Permitir o Denegar, con una tecla.</p>
+        <figure class="launch-shot launch-shot-narrow">
+          <img src="assets/launch/decision.webp" width="590" height="168" loading="lazy" decoding="async" alt="Tarjeta de permiso en la isla: una herramienta pide ejecutar npm test, con los botones Denegar y Permitir">
+        </figure>
+      </section>
+
+      <section class="launch-chapter" id="cap-dia" aria-labelledby="cap-dia-title">
+        <p class="launch-kicker">Agenda</p>
+        <h2 class="launch-h2" id="cap-dia-title">Todo tu día, <span>de un vistazo.</span></h2>
+        <p class="launch-copy">Tareas, horas y calendario del mes en un solo panel. Marca una tarea como hecha sin salir de lo que estás haciendo.</p>
+        <figure class="launch-shot">
+          <img src="assets/launch/agenda.webp" width="782" height="464" loading="lazy" decoding="async" alt="Agenda con las tareas del día, la línea de horas y el calendario de diciembre">
+        </figure>
+      </section>
+
+      <section class="launch-chapter" id="cap-tema" aria-labelledby="cap-tema-title">
+        <p class="launch-kicker">Claro y oscuro</p>
+        <h2 class="launch-h2" id="cap-tema-title">Negro de noche. <span>Claro de día.</span></h2>
+        <p class="launch-copy">Sigue el tema de Windows y cambia con él, sin que tengas que tocar nada.</p>
+        <figure class="launch-shot launch-shot-pair">
+          <img src="assets/launch/home.webp" width="726" height="280" loading="lazy" decoding="async" alt="Inicio en tema oscuro">
+          <img src="assets/launch/lhome.webp" width="726" height="280" loading="lazy" decoding="async" alt="Inicio en tema claro">
+        </figure>
+      </section>
+
+      <section class="launch-chapter" id="cap-juego" aria-labelledby="cap-juego-title">
+        <p class="launch-kicker">Modo juego</p>
+        <h2 class="launch-h2" id="cap-juego-title">Para cuando juegas <span>en serio.</span></h2>
+        <p class="launch-copy">Perfiles de juego y lecturas de GPU y CPU en la misma isla, con el gatito en modo jugador.</p>
+        <figure class="launch-shot">
+          <img src="assets/launch/gaming.webp" width="770" height="428" loading="lazy" decoding="async" alt="Modo juego con un perfil, el gatito con mando y paneles de GPU, CPU, potencia y memoria de vídeo">
+        </figure>
+      </section>
+
+      <section class="launch-chapter" id="cap-ajustes" aria-labelledby="cap-ajustes-title">
+        <p class="launch-kicker">Ajustes</p>
+        <h2 class="launch-h2" id="cap-ajustes-title">Todo se ajusta <span>en un solo lugar.</span></h2>
+        <p class="launch-copy">Tema, tamaño, atajos y el gatito, en una ventana tranquila que se abre desde la isla.</p>
+        <figure class="launch-shot launch-shot-wide">
+          <img src="assets/launch/casa.webp" width="980" height="588" loading="lazy" decoding="async" alt="Ventana de ajustes con el gatito junto a una ventana ilustrada y seis accesos">
+        </figure>
+      </section>
+
+      <section class="launch-chapter launch-try" id="cap-focus" aria-labelledby="cap-focus-title">
+        <p class="launch-kicker">Focus</p>
+        <h2 class="launch-h2" id="cap-focus-title">Concéntrate. <span>Pruébalo aquí mismo.</span></h2>
+        <div class="hero-stage-peek" id="vista-previa">
+          <div class="hero-preview-tabs" role="tablist" aria-label="Vista previa de Michi">
+            <button type="button" id="preview-music-tab" role="tab" aria-selected="false" aria-controls="preview-music" tabindex="-1"><svg class="icon-16" aria-hidden="true"><use href="#i-music"></use></svg>Música</button>
+            <button type="button" id="preview-focus-tab" role="tab" aria-selected="true" aria-controls="preview-focus" tabindex="0"><svg class="icon-16" aria-hidden="true"><use href="#i-bolt"></use></svg>Focus</button>
+          </div>
+          <figure class="hero-preview-panel" id="preview-music" role="tabpanel" aria-labelledby="preview-music-tab" tabindex="0" hidden>
+            <img src="assets/launch/lmusic.webp" alt="Música en tema claro con la portada y la letra sincronizada" width="782" height="300" loading="lazy" decoding="async">
+            <figcaption class="hero-peek-caption"><span>Reproductor de música</span><a id="try-focus" href="#preview-focus-tab">Probar Focus <svg class="icon-12" aria-hidden="true"><use href="#i-chevron"></use></svg></a></figcaption>
+          </figure>
+          <div class="hero-preview-panel" id="preview-focus" role="tabpanel" aria-labelledby="preview-focus-tab">
+            <div class="focus-demo" id="focus-demo" data-phase="focus" data-status="idle">
+              <div class="focus-demo-dial">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="focus-demo-ticks" cx="60" cy="60" r="57" pathLength="60" />
+                  <circle class="focus-demo-track" cx="60" cy="60" r="49" />
+                  <circle class="focus-demo-progress" id="focus-demo-ring" cx="60" cy="60" r="49" pathLength="100" />
+                </svg>
+                <div class="focus-demo-readout">
+                  <span id="focus-demo-time" role="timer">25:00</span>
+                  <span id="focus-demo-status" role="status">Listo para enfocar</span>
+                </div>
+              </div>
+              <div class="focus-demo-controls">
+                <p class="focus-demo-label" id="focus-demo-label">Temporizador de prueba</p>
+                <div class="focus-demo-plans" role="group" aria-labelledby="focus-demo-label">
+                  <button type="button" data-demo-focus="15" data-demo-break="3" aria-pressed="false">Breve <small>15 + 3 min</small></button>
+                  <button type="button" data-demo-focus="25" data-demo-break="5" aria-pressed="true">Clásico <small>25 + 5 min</small></button>
+                  <button type="button" data-demo-focus="50" data-demo-break="10" aria-pressed="false">Profundo <small>50 + 10 min</small></button>
+                </div>
+                <div class="focus-demo-actions">
+                  <button type="button" id="focus-demo-toggle"><svg class="icon-16" aria-hidden="true"><use href="#i-play"></use></svg><span>Iniciar</span></button>
+                  <button type="button" id="focus-demo-reset" disabled>Reiniciar</button>
+                </div>
+              </div>
+            </div>
+            <div class="hero-peek-caption"><span>Abre Focus en Windows</span><kbd>Ctrl + Alt + 4</kbd></div>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <!-- =========================================================
          TIRA DE INTEGRACIONES CON PAUSA ACCESIBLE
@@ -757,7 +840,7 @@
                         <span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                       </div>
                       <figure class="rig-media rig-media-island">
-                        <img src="assets/beta-music.png" alt="Reproductor con portada amplia y panel independiente de letras" width="780" height="300" loading="lazy" />
+                        <img src="assets/beta-music.png" alt="Reproductor con portada amplia y panel independiente de letras" width="782" height="300" loading="lazy" />
                         <figcaption>Controla la canción, elige la salida de audio y sigue la letra.</figcaption>
                       </figure>
                     </div>
@@ -804,7 +887,7 @@
                         <span class="rig-badge-mini">Tray + Nota</span>
                       </div>
                       <figure class="rig-media rig-media-island">
-                        <img src="assets/home-music-2x1-dark.png" alt="Panel Inicio de Michi con la hora, el gatito con gorro de Navidad y accesos a Música, Focus, IA, Agenda, Portapapeles y Nota rápida" width="724" height="280" loading="lazy" decoding="async" />
+                        <img src="assets/home-music-2x1-dark.png" alt="Panel Inicio de Michi con la hora, el gatito con gorro de Navidad y accesos a Música, Focus, IA, Agenda, Portapapeles y Nota rápida" width="726" height="280" loading="lazy" decoding="async" />
                         <figcaption>La hora, un acceso a cada página y tu gatito con guirnalda festiva.</figcaption>
                       </figure>
                     </div>
@@ -949,7 +1032,7 @@
         </div>
         <div class="release-grid">
           <article class="release-card">
-            <img src="assets/beta-agenda.png" alt="Agenda con las tareas del día, la línea de horas y el calendario mensual" width="780" height="464" loading="lazy">
+            <img src="assets/beta-agenda.png" alt="Agenda con las tareas del día, la línea de horas y el calendario mensual" width="782" height="464" loading="lazy">
             <div>
               <h3>Agenda</h3>
               <p>Ve eventos y tareas juntos. Filtra el día, cambia entre semana y mes, y sincroniza tu calendario .ics.</p>
@@ -1147,11 +1230,11 @@
           <div class="finish-panel" id="finish-panel-dark" role="tabpanel" aria-labelledby="finish-tab-dark">
             <div class="finish-grid">
               <figure class="finish-shot reveal-card">
-                <img src="assets/home-music-2x1-dark.png" alt="Panel Inicio en modo oscuro con gatito navideño y luces de Navidad" width="724" height="280" loading="lazy" />
+                <img src="assets/home-music-2x1-dark.png" alt="Panel Inicio en modo oscuro con el gatito navideño" width="726" height="280" loading="lazy" />
                 <figcaption>Inicio Studio · Gatito con gorro de Navidad, luces festivas y accesos a cada página</figcaption>
               </figure>
               <figure class="finish-shot reveal-card">
-                <img src="assets/music-playing-apple-dark.png" alt="Música en modo oscuro con portada, letra sincronizada y gatito DJ" width="780" height="300" loading="lazy" />
+                <img src="assets/music-playing-apple-dark.png" alt="Música en modo oscuro con portada, letra sincronizada y gatito DJ" width="782" height="300" loading="lazy" />
                 <figcaption>Música · Letra sincronizada, tinte de portada y onda de progreso</figcaption>
               </figure>
             </div>
@@ -1160,11 +1243,11 @@
           <div class="finish-panel" id="finish-panel-light" role="tabpanel" aria-labelledby="finish-tab-light" hidden>
             <div class="finish-grid finish-grid-light">
               <figure class="finish-shot reveal-card">
-                <img src="assets/home-music-2x1-light.png" alt="Panel Inicio en modo claro de Windows con gatito navideño" width="724" height="280" loading="lazy" />
+                <img src="assets/home-music-2x1-light.png" alt="Panel Inicio en modo claro de Windows con gatito navideño" width="726" height="280" loading="lazy" />
                 <figcaption>Inicio Claro · Adornos festivos y accesos de alto contraste</figcaption>
               </figure>
               <figure class="finish-shot reveal-card">
-                <img src="assets/music-paused-spotify-light.png" alt="Música en pausa en tema claro con la letra sincronizada" width="780" height="300" loading="lazy" />
+                <img src="assets/music-paused-spotify-light.png" alt="Música en pausa en tema claro con la letra sincronizada" width="782" height="300" loading="lazy" />
                 <figcaption>Spotify Claro · Onda de progreso limpia y contraste AA</figcaption>
               </figure>
             </div>

@@ -9,7 +9,7 @@ const {
   accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern,
 } = require('./commerce/integrations.cjs');
 
-const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'styles.css', 'motion-curves.css', 'commerce.css', 'app.js', 'privacy.js', 'commerce.js']);
+const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'styles.css', 'motion-curves.css', 'commerce.css', 'launch.css', 'app.js', 'privacy.js', 'commerce.js']);
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',

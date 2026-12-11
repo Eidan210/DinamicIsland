@@ -633,6 +633,33 @@
     });
   }
 
+  /* Revelado de la isla: el desplazamiento la abre de píldora a panel */
+  function initLaunchReveal() {
+    const section = document.getElementById('revelar');
+    const track = section?.querySelector('.launch-reveal-track');
+    if (!section || !track) return;
+    const roomy = window.matchMedia('(min-width: 701px)');
+    let frame = 0;
+
+    function update() {
+      frame = 0;
+      const live = canAnimate() && roomy.matches;
+      section.toggleAttribute('data-live', live);
+      if (!live) return;
+      const rect = track.getBoundingClientRect();
+      const span = rect.height - window.innerHeight;
+      const progress = span > 0 ? Math.min(1, Math.max(0, -rect.top / span)) : 1;
+      section.style.setProperty('--p', progress.toFixed(4));
+    }
+
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    roomy.addEventListener('change', schedule);
+    new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ['data-motion-active'] });
+    update();
+  }
+
   function initSectionMotion() {
     const hero = document.getElementById('top');
     if (hero && !location.hash && window.scrollY <= 150 && canAnimate()) {
@@ -669,5 +696,6 @@
   initDescentStage();
   initMascotShowcase();
   initTabsAndCopy();
+  initLaunchReveal();
   initSectionMotion();
 })();
