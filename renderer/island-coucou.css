@@ -1609,3 +1609,254 @@
     outline: 1px solid Highlight;
   }
 }
+
+/* ---------- 9.2 IA rápida: selector de IA con tarjetas ----------
+   Sustituye la lista nativa del <select> (que se ve como un menú de Windows)
+   por un botón con el logo de la IA elegida y un panel de tarjetas dentro de la
+   isla. Idea tomada del selector de modelo de Cou Cou (MIT). Solo se animan
+   opacity y transform; el alto de la IA rápida no cambia. */
+
+:root #island #ai-input-view .quick-provider[hidden] { display: none; }
+
+:root #island #ai-input-view .ai-input-models {
+  padding: 2px;
+  gap: 4px;
+}
+
+:root #island #ai-input-view .quick-provider-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--r-pill, 999px);
+  background: transparent;
+  color: var(--cc-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--d-fast, 140ms) ease-out, opacity var(--d-fast, 140ms) ease-out;
+}
+
+:root #island #ai-input-view .quick-provider-trigger:hover:not(:disabled),
+:root #island #ai-input-view .quick-provider-trigger[aria-expanded="true"] {
+  background: var(--cc-hover);
+}
+
+:root #island #ai-input-view .quick-provider-trigger:disabled { opacity: .72; cursor: default; }
+
+:root #island #ai-input-view .quick-provider-trigger-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root #island #ai-input-view .quick-provider-trigger-chevron {
+  display: inline-grid;
+  width: 12px;
+  height: 12px;
+  color: var(--cc-dim);
+  transition: transform calc(200ms * var(--motion-scale, 1)) var(--spring-snappy, ease-out);
+}
+
+:root #island #ai-input-view .quick-provider-trigger[aria-expanded="true"] .quick-provider-trigger-chevron { transform: rotate(180deg); }
+
+:root #island #ai-input-view :is(.quick-provider-trigger-chevron, .quick-provider-check) svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Logo con el color de cada IA en un disco suave. */
+:root #island #ai-input-view :is(.quick-provider-logo, .quick-provider-trigger-logo) {
+  --pv-tone: var(--ai-color, #a98bff);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--pv-tone) 20%, transparent);
+  color: var(--pv-tone);
+}
+
+:root #island #ai-input-view .quick-provider-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+}
+
+:root #island #ai-input-view :is(.quick-provider-logo, .quick-provider-trigger-logo) svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root #island #ai-input-view [data-provider="gemini"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: var(--gemini-color, #669dff); }
+:root #island #ai-input-view [data-provider="claude"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: var(--claude-accent, #e99560); }
+:root #island #ai-input-view [data-provider="chatgpt"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: #58d4ba; }
+:root #island #ai-input-view [data-provider="local"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: var(--cc-ink); }
+:root[data-theme="light"] #island #ai-input-view [data-provider="gemini"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: #2463eb; }
+:root[data-theme="light"] #island #ai-input-view [data-provider="claude"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: #b4532a; }
+:root[data-theme="light"] #island #ai-input-view [data-provider="chatgpt"]:is(.quick-provider-logo, .quick-provider-trigger-logo) { --pv-tone: #006b56; }
+
+/* "Ambos": los dos logos montados uno sobre otro. */
+:root #island #ai-input-view [data-provider="both"]:is(.quick-provider-logo, .quick-provider-trigger-logo) {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--gemini-color, #669dff) 24%, transparent), color-mix(in oklab, var(--claude-accent, #e99560) 24%, transparent));
+}
+:root #island #ai-input-view [data-provider="both"]:is(.quick-provider-logo, .quick-provider-trigger-logo) svg {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+}
+:root #island #ai-input-view [data-provider="both"]:is(.quick-provider-logo, .quick-provider-trigger-logo) svg:first-child { color: var(--gemini-color, #669dff); transform: translate(-22%, -16%); }
+:root #island #ai-input-view [data-provider="both"]:is(.quick-provider-logo, .quick-provider-trigger-logo) svg:last-child { color: var(--claude-accent, #e99560); transform: translate(22%, 16%); }
+
+/* Panel: tapa el cuerpo de la IA rápida bajo la cabecera, sin cambiar su alto. */
+:root #island #ai-input-view .quick-provider-menu {
+  position: absolute;
+  z-index: 6;
+  top: 52px;
+  left: 14px;
+  right: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--cc-card);
+  box-shadow: inset 0 0 0 1px var(--cc-pill-edge), 0 14px 30px rgba(0, 0, 0, .32);
+  opacity: 0;
+  transform: translateY(-6px) scale(.96);
+  transform-origin: 82% 0;
+  transition:
+    opacity calc(150ms * var(--motion-scale, 1)) ease-out,
+    transform calc(260ms * var(--motion-scale, 1)) var(--spring-snappy, cubic-bezier(.2, .9, .25, 1.1));
+}
+
+:root #island #ai-input-view .quick-provider-menu[hidden] { display: none; }
+
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+:root #island #ai-input-view .quick-provider-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cc-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    background-color var(--d-fast, 140ms) ease-out,
+    opacity calc(180ms * var(--motion-scale, 1)) ease-out,
+    transform calc(300ms * var(--motion-scale, 1)) var(--spring-snappy, ease-out);
+}
+
+:root #island #ai-input-view .quick-provider-option[hidden] { display: none; }
+
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] .quick-provider-option { opacity: 1; transform: none; }
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] .quick-provider-option:nth-child(2) { transition-delay: 0s, calc(25ms * var(--motion-scale, 1)), calc(25ms * var(--motion-scale, 1)); }
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] .quick-provider-option:nth-child(3) { transition-delay: 0s, calc(50ms * var(--motion-scale, 1)), calc(50ms * var(--motion-scale, 1)); }
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] .quick-provider-option:nth-child(4) { transition-delay: 0s, calc(40ms * var(--motion-scale, 1)), calc(40ms * var(--motion-scale, 1)); }
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] .quick-provider-option:nth-child(5) { transition-delay: 0s, calc(65ms * var(--motion-scale, 1)), calc(65ms * var(--motion-scale, 1)); }
+:root #island #ai-input-view .quick-provider-menu[data-open="true"] .quick-provider-option:nth-child(6) { transition-delay: 0s, calc(90ms * var(--motion-scale, 1)), calc(90ms * var(--motion-scale, 1)); }
+
+:root #island #ai-input-view .quick-provider-option:hover { background: var(--cc-hover); }
+
+:root #island #ai-input-view .quick-provider-option[aria-selected="true"] {
+  background: color-mix(in oklab, var(--cc-ink) 9%, transparent);
+  box-shadow: inset 0 0 0 1px var(--cc-pill-edge);
+}
+
+:root #island #ai-input-view .quick-provider-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+:root #island #ai-input-view .quick-provider-copy strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root #island #ai-input-view .quick-provider-copy small {
+  overflow: hidden;
+  color: var(--cc-dim);
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root #island #ai-input-view .quick-provider-check {
+  display: inline-grid;
+  width: 14px;
+  height: 14px;
+  color: var(--cc-ink);
+  opacity: 0;
+  transform: scale(.6);
+  transition: opacity calc(140ms * var(--motion-scale, 1)) ease-out, transform calc(240ms * var(--motion-scale, 1)) var(--spring-snappy, ease-out);
+}
+
+:root #island #ai-input-view .quick-provider-option[aria-selected="true"] .quick-provider-check { opacity: 1; transform: none; }
+
+/* Mientras el panel está abierto, el cuerpo de la IA rápida se aparta un poco. */
+:root #island #ai-input-view[data-provider-menu="open"] > :not(.ai-input-head, .quick-provider-menu) {
+  opacity: .25;
+  transition: opacity calc(160ms * var(--motion-scale, 1)) ease-out;
+}
+
+:root #island #ai-input-view :is(.quick-provider-trigger, .quick-provider-option):focus-visible {
+  outline: 2px solid var(--cc-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) #island #ai-input-view :is(.quick-provider-menu, .quick-provider-option, .quick-provider-check, .quick-provider-trigger-chevron) {
+    transition-duration: 0s;
+    transition-delay: 0s;
+  }
+}
+
+:root[data-reduce-motion="true"] #island #ai-input-view :is(.quick-provider-menu, .quick-provider-option, .quick-provider-check, .quick-provider-trigger-chevron) {
+  transition-duration: 0s;
+  transition-delay: 0s;
+}
+
+@media (forced-colors: active) {
+  :root #island #ai-input-view .quick-provider-menu { border: 1px solid CanvasText; background: Canvas; box-shadow: none; }
+  :root #island #ai-input-view .quick-provider-option { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+  :root #island #ai-input-view .quick-provider-option[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; box-shadow: none; }
+  :root #island #ai-input-view .quick-provider-copy small { color: GrayText; }
+  :root #island #ai-input-view :is(.quick-provider-logo, .quick-provider-trigger-logo) { background: transparent; color: CanvasText; }
+  :root #island #ai-input-view .quick-provider-trigger { border: 1px solid ButtonText; }
+}

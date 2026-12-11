@@ -75,6 +75,7 @@ import { initMotion, applyMotionSetting } from './motion.js';
 import { initAi, setAiState } from './ai.js';
 import { initChat, loadChat, applyChatSettings, onChatBusyChange } from './chat.js';
 import { initAiQuick } from './ai-quick.js';
+import { initQuickProviderPicker } from './quick-provider-picker.js';
 import { initGlow } from './glow.js';
 import { initClawd, greetClawd, scheduleBye, setClawdSleeping } from './clawd.js';
 import { initClipPage } from './clip-page.js';
@@ -152,6 +153,7 @@ async function init() {
   initNote();
   initChat();
   initAiQuick();
+  initQuickProviderPicker();
   initVoice();
   initComputer();
   initGaming();
