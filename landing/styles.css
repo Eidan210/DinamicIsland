@@ -2573,6 +2573,7 @@ dialog::backdrop {
 }
 
 .beta-notice {
+  margin-top: 18px;
   padding: 12px 14px;
   border-radius: 14px;
   font-size: 0.85rem;

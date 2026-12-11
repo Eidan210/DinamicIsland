@@ -23,11 +23,11 @@ function makeHat(doc, pose, costume) {
   const [x, y] = HEAD_SEATS[pose] || HEAD_SEATS.sentado;
   const hat = node(doc, 'g', { class: `kitten-hat kitten-hat-${costume}`, transform: `translate(${x} ${y})` });
   if (costume === 'christmas') {
-    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-fabric', d: 'M-5 .3V-1.2H-3.8V-2.6H-1.7V-3.8H1.5V-2.8H4.1V-1.4H5.8V1.1H4V-.2H1.8V-.8H.2V.3Z' }));
-    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-fold', d: 'M.2-3.8H1.5V-2.8H4.1V-1.4H5.8V1.1H4V-.2H1.8V-.8H.2Z' }));
-    hat.appendChild(node(doc, 'path', { class: 'kitten-hat-brim kitten-cap-band', d: 'M-5.5 0H3.9V1.8H-5.5Z' }));
-    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-pom', d: 'M4.4.3H6.4V1H7V2.7H6.4V3.4H4.4V2.7H3.8V1H4.4Z' }));
-    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-stitch', d: 'M-4.1.6H-2.3M-.8.6H1M4.7 1.4H5.9' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-fabric', d: 'M6 0H-5V-2H-4V-3H-2V-4H0V-5H4V-4H6V-3H7V-2H6Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-fold', d: 'M4-4H6V-3H7V-2H6V0H5V-2H4ZM4-4H3V-5H4Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-hat-brim kitten-cap-band', d: 'M-5-.2H5.6V.3H6.1V1.4H5.6V1.9H-5V1.4H-5.5V.3H-5Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-pom', d: 'M6.6-2.4H7.9L8.6-1.7V-.5L7.9.2H6.6L5.9-.5V-1.7Z' }));
+    hat.appendChild(node(doc, 'path', { class: 'kitten-cap-stitch', d: 'M-3.6 1.1h.9M-.6 1.1h.9M2.4 1.1h.9M6.9-1.1h.7' }));
   } else {
     hat.appendChild(node(doc, 'path', { class: 'kitten-witch-crown', d: 'M-4 .3-1.8-2.8.4-4.1 2.4-3.1 1.4-2.8 3.8.3Z' }));
     hat.appendChild(node(doc, 'path', { class: 'kitten-witch-fold', d: 'M.4-4.1 2.4-3.1 1.4-2.8 3.8.3H.6L-.2-2.7Z' }));

@@ -1,0 +1,58 @@
+# Compila el instalador de Windows y lo publica en el Release de su versión,
+# que es a donde apuntan los botones de descarga de la landing.
+# Se lanza al subir una etiqueta v<versión> (por ejemplo v0.23.0-beta.8).
+name: Instalador de Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instalador-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar el instalador
+        run: npm run build:installer
+
+      - name: Publicar el .exe en el Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $tag) {
+            throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $version de package.json."
+          }
+          $exe = "out/installer-release/Notch-Setup-$version-x64.exe"
+          if (-not (Test-Path $exe)) { throw "No se generó $exe" }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Notch $version" --notes "Instalador beta para Windows 11 x64." --prerelease --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el Release.' }
+          }
+          gh release upload $tag $exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo subir el instalador.' }

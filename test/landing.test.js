@@ -23,7 +23,8 @@ describe('Landing de Michi', () => {
     assert.doesNotMatch(css, /liquid[\s-]*glass/i, 'landing/styles.css no debe usar Liquid Glass');
     assert.doesNotMatch(js, /liquid[\s-]*glass/i, 'landing/app.js no debe usar Liquid Glass');
 
-    const htmlWithoutAssetFilenames = html.replace(/assets\/[a-z0-9_.-]+/gi, '');
+    // Los nombres de archivo (assets locales y el .exe del Release) conservan el nombre del artefacto.
+    const htmlWithoutAssetFilenames = html.replace(/(?:assets|releases\/download\/v[a-z0-9_.-]+)\/[a-z0-9_.-]+/gi, '');
     assert.doesNotMatch(htmlWithoutAssetFilenames, /\bnotch\b/i, 'landing/index.html debe renombrar Notch a Michi');
     assert.doesNotMatch(js, /\bnotch\b/i, 'landing/app.js debe renombrar Notch a Michi');
     assert.ok(html.includes('Cristal Vivo'), 'debe usar el nombre Cristal Vivo');
