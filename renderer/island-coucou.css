@@ -1306,14 +1306,14 @@
   opacity: calc(min(0.75, (0.52 + var(--spill-level, 0.5) * 0.24) * var(--spill-intensity, 1)) * 0.5);
 }
 
-/* ---------- 9.5 Luces: un velo suave del color que late ----------
+/* ---------- 9.5 Luces: el color sube desde abajo y se difumina ----------
    Sin aro, sin línea y sin halo (la aureola de .island-spill se apaga): el
-   aviso es un velo plano y tenue del color sobre toda la isla, detrás del
-   gato y del texto (z-index -1 dentro de la isla). Las dos esquinas cóncavas
-   de arriba (.stage::before/::after) se tiñen con la misma mezcla, así el
-   color llega hasta la pantalla sin dejar los bordes en negro.
+   aviso es un degradado del color que nace fuerte en el borde inferior y se
+   desvanece hasta la mitad de la isla; la mitad de arriba queda negra, igual
+   que las esquinas que la unen a la pantalla. Va detrás del gato y del texto
+   (z-index -1 dentro de la isla).
    El latido es un número registrado (--cc-light, de 0 a 1) que vive en
-   #stage: lo heredan el velo y las esquinas, y los dos laten a la vez.
+   #stage y lo hereda el velo.
    Todas las animaciones son finitas. #stage sube la especificidad sobre las
    variantes de estilo de isla. */
 
@@ -1329,8 +1329,9 @@
 }
 
 :root #stage {
-  --cc-light-strength: 16%;
+  --cc-light-strength: 55%;
   --cc-light-tint: color-mix(in srgb, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength)), transparent);
+  --cc-light-tint-mid: color-mix(in srgb, var(--light-color, #3dff8f) calc(var(--cc-light) * var(--cc-light-strength) * 0.35), transparent);
 }
 
 :root #stage:has(> #island .island-light[data-active="true"]:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"], [data-effect="agent"])) {
@@ -1373,13 +1374,8 @@
   inset: 0;
   border-radius: inherit;
   opacity: 1;
-  background: var(--cc-light-tint);
+  background: linear-gradient(to top, var(--cc-light-tint), var(--cc-light-tint-mid) 22%, transparent 52%);
   transition: none;
-}
-
-:root #stage:has(> #island .island-light[data-active="true"]:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"], [data-effect="agent"], [data-effect="sweep"]))::before,
-:root #stage:has(> #island .island-light[data-active="true"]:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"], [data-effect="agent"], [data-effect="sweep"]))::after {
-  background-image: linear-gradient(var(--cc-light-tint), var(--cc-light-tint));
 }
 
 @media (prefers-reduced-motion: reduce) {

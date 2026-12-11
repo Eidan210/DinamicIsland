@@ -94,7 +94,7 @@ test('la luz tiñe la isla sin aro ni línea y los AirPods no llevan aureola de 
   const quick = css.slice(css.indexOf('9. Superficies rápidas'));
   assert.match(quick, /\.island-light :is\(\.light-edge, \.light-sweep, \.light-agent\),\s*:root #stage #island \.island-spill \{\s*display: none;/);
   assert.match(quick, /@property --cc-light \{/);
-  assert.match(quick, /#stage:has\([^)]*\)\)::before,[\s\S]*?background-image: linear-gradient\(var\(--cc-light-tint\)/);
+  assert.match(quick, /\.light-wash \{[\s\S]*?linear-gradient\(to top, var\(--cc-light-tint\)[\s\S]*?transparent 52%\)/);
   assert.doesNotMatch(quick.slice(quick.indexOf('9.5 Luces'), quick.indexOf('9.6 Avisos')), /infinite/);
   assert.match(quick, /\.airpods-showcase \.airpods-signal \{\s*display: none;/);
   assert.doesNotMatch(quick.slice(quick.indexOf('9.7 AirPods')), /radial-gradient/);
