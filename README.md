@@ -1,8 +1,38 @@
-# Notch
+<div align="center">
+
+<a href="https://eidan210.github.io/portafolio-junior/">
+  <img src="docs/assets/banner.svg" alt="Notch, isla dinámica para Windows 11" width="100%"/>
+</a>
+
+<br/>
+
+![Windows 11](https://img.shields.io/badge/Windows-11-111111?style=for-the-badge&logo=windows11&logoColor=4ADE80)
+![Electron](https://img.shields.io/badge/Electron-44-111111?style=for-the-badge&logo=electron&logoColor=4ADE80)
+![JavaScript](https://img.shields.io/badge/JavaScript-sin_frameworks-111111?style=for-the-badge&logo=javascript&logoColor=4ADE80)
+![C#](https://img.shields.io/badge/C%23-WinHelper-111111?style=for-the-badge&logo=dotnet&logoColor=4ADE80)
+![Node.js](https://img.shields.io/badge/Node.js-22.12+-111111?style=for-the-badge&logo=nodedotjs&logoColor=4ADE80)
+
+**La isla dinámica del iPhone, en el borde de tu pantalla de Windows.**<br/>
+Música con letra, Focus, IA, portapapeles y avisos en vivo, a un atajo de distancia.
+
+[Estado](#estado) ·
+[Instalar](#instalar) ·
+[Cómo se usa](#cómo-se-usa) ·
+[Conectar Claude Code](#conectar-claude-code) ·
+[Configuración](#configuración) ·
+[Solución de problemas](#solución-de-problemas)
+
+</div>
+
+---
+
+## Sobre el proyecto
 
 Isla dinámica estilo iPhone para **Windows 11**. En reposo es una mini-muesca negra con dos ojos verdes, pegada al borde superior de la pantalla. Cuando pasa algo (un Pomodoro, una canción, cambias el volumen, se acaba la batería), se convierte en una píldora con información en vivo, como la isla dinámica de Apple; si pasan dos cosas a la vez, la segunda sale en una burbuja a su lado. Con **Ctrl + Alt + T** se despliega en un panel con 7 páginas (Home, Música, IA, Focus, Portapapeles, Nota y Gaming), y con **Ctrl + Alt + 1…7** vas directo a cada una. En la página Música ves la **letra sincronizada**, los colores de la carátula y puedes cambiar la **salida de audio**; para pasar de canción basta con **deslizar** a los lados.
 
 Hecha con **Electron + HTML/CSS/JS sin frameworks**, más un pequeño helper en **C#** (WinHelper) que habla con Windows: la música, el volumen, las salidas de audio y el portapapeles. Código comentado en español.
+
+![Notch desplegado en la página Inicio](landing/assets/launch/home.webp)
 
 ## Estado
 
@@ -676,3 +706,7 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 - **No veo el borde de agente.** Comprueba que `"light": true` y que Notch recibe eventos de Claude Code (Casa de Clawd → Claude Code: servidor en verde).
 - **El halo no aparece al dictar.** Necesita `"light": true`; si el micrófono está bloqueado por Windows, el dictado no empieza (ver la sección de voz).
 
+<div align="center">
+<br/>
+<sub>Hecho por <a href="https://github.com/Eidan210">Eidan210</a> · <a href="https://eidan210.github.io/portafolio-junior/">Ver mi portafolio</a></sub>
+</div>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" width="1000" height="260" role="img" aria-labelledby="t d">
+  <title id="t">Notch</title>
+  <desc id="d">Portada del proyecto Notch: isla dinámica para Windows 11</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#000000"/>
+      <stop offset="0.55" stop-color="#141414"/>
+      <stop offset="1" stop-color="#2e2e2e"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1000" height="260" rx="20"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .float { animation: float 6s ease-in-out infinite; }
+    .rise { animation: rise 8s ease-in-out infinite; }
+    .rise.b { animation-delay: -3s; }
+    .rise.c { animation-delay: -5s; }
+    .blink { animation: blink 2.4s ease-in-out infinite; }
+    .sway { transform-box: fill-box; transform-origin: 50% 0%; animation: sway 5s ease-in-out infinite; }
+    .spin { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 14s linear infinite; }
+    .spin.r { animation-direction: reverse; animation-duration: 9s; }
+    .dash { animation: dash 3.2s ease-in-out infinite; }
+    .dash.b { animation-delay: -1s; }
+    .dash.c { animation-delay: -2s; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @keyframes rise { 0%, 100% { transform: translateY(0); opacity: .35; } 50% { transform: translateY(-14px); opacity: .85; } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+    @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes dash { 0%, 100% { transform: translateX(0); opacity: .4; } 50% { transform: translateX(26px); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .float, .rise, .blink, .sway, .spin, .dash { animation: none; } }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="1000" height="260" fill="url(#bg)"/>
+    <circle cx="880" cy="40" r="180" fill="#ffffff" opacity=".06"/>
+    <circle cx="960" cy="240" r="130" fill="#ffffff" opacity=".06"/>
+    <path d="M0 230 C200 190 380 260 600 222 S880 200 1000 232 V260 H0 Z" fill="#000000" opacity=".35"/>
+
+    <circle class="rise" cx="640" cy="60" r="5" fill="#4ade80"/>
+    <circle class="rise b" cx="716" cy="196" r="4" fill="#4ade80"/>
+    <circle class="rise c" cx="600" cy="170" r="3" fill="#4ade80"/>
+
+    <g transform="translate(850 130)">
+      <g class="float"><rect x="-120" y="-62" width="240" height="124" rx="40" fill="#000000" stroke="#3f3f46" stroke-width="2"/><rect x="-100" y="-40" width="92" height="80" rx="18" fill="#1c1c1e"/><g class="blink"><rect x="-74" y="-14" width="12" height="26" rx="6" fill="#4ade80"/><rect x="-46" y="-14" width="12" height="26" rx="6" fill="#4ade80"/></g><text x="52" y="12" text-anchor="middle" font-size="38" font-weight="700" fill="#ffffff">01:12</text><rect x="10" y="26" width="84" height="5" rx="2.5" fill="#4ade80" opacity=".7"/></g><rect x="-56" y="-118" width="112" height="22" rx="11" fill="#000000" stroke="#3f3f46" stroke-width="2"/><circle class="blink" cx="-14" cy="-107" r="3.5" fill="#4ade80"/><circle class="blink" cx="14" cy="-107" r="3.5" fill="#4ade80"/>
+    </g>
+
+    <text x="56" y="78" fill="#4ade80" font-size="17" font-weight="600" letter-spacing="4">ISLA DINÁMICA PARA WINDOWS 11</text>
+    <text x="54" y="146" fill="#ffffff" font-size="60" font-weight="800">Notch</text>
+    <text x="56" y="186" fill="#ffffff" fill-opacity=".9" font-size="22">Música, Focus, IA y avisos en vivo desde el borde</text>
+  </g>
+</svg>
