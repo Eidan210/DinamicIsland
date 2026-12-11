@@ -806,6 +806,7 @@
 
       <time class="island-clock" id="island-clock" aria-label="Hora actual"></time>
       <div class="song-progress" id="island-song-progress" role="progressbar" aria-label="Progreso de la canción" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-hidden="true"><div class="song-progress-fill"></div></div>
+      <div class="song-times" id="island-song-times" aria-hidden="true" hidden><span id="island-song-elapsed">0:00</span><span id="island-song-left">-0:00</span></div>
 
       <!-- Actividad en vivo: algo a la izquierda y algo a la derecha de los ojos -->
       <div class="activity" id="activity" data-kind="" aria-hidden="true">
@@ -817,6 +818,11 @@
           <span class="activity-cover">
             <img class="activity-art" id="activity-art" alt="" />
             <svg class="activity-art-fallback" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-music"></use></svg>
+          </span>
+          <!-- Michi Premium (music-pulse.js): la canción y el artista junto a la carátula -->
+          <span class="activity-song" id="activity-song" hidden>
+            <span class="activity-song-title" id="activity-song-title"></span>
+            <span class="activity-song-artist" id="activity-song-artist"></span>
           </span>
           <span class="activity-ai">
             <svg class="activity-ai-icon" viewBox="0 0 24 24"><use id="activity-ai-use" href="#i-claude"></use></svg>

@@ -65,3 +65,12 @@ export function pulseLook(level, beat) {
     cover: Number((1 + b * 0.07).toFixed(3)),
   };
 }
+
+/** Segundos que lleva la canción ahora mismo (como song-progress.js). */
+export function songPosition(media, now = Date.now()) {
+  const duration = Number(media.duration) || 0;
+  const rate = media.rate > 0 ? media.rate : 1;
+  const elapsed = media.status === 'playing' ? Math.max(0, (now - (media.timestamp || now)) / 1000) * rate : 0;
+  return Math.max(0, Math.min(duration, (Number(media.position) || 0) + elapsed));
+}
+

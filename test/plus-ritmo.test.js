@@ -141,3 +141,24 @@ test('el helper, el puente y la isla están conectados', () => {
   assert.match(renderer, /new CSSStyleSheet\(\)/);
   assert.doesNotMatch(renderer, /island\.style/);
 });
+
+test('la isla de música completa: canción, artista y tiempos, solo con Premium', async () => {
+  const m = await import('../renderer/modules/music-pulse-core.js');
+  const media = { status: 'playing', position: 42, duration: 215, rate: 1, timestamp: 10_000 };
+  assert.equal(m.songPosition(media, 19_000), 51);
+  assert.equal(m.songPosition({ ...media, status: 'paused' }, 19_000), 42);
+  assert.equal(m.songPosition(media, 10_000_000), 215, 'nunca pasa del final');
+
+  const html = read('renderer/index.html');
+  for (const id of ['activity-song', 'activity-song-title', 'activity-song-artist', 'island-song-times', 'island-song-elapsed', 'island-song-left']) {
+    assert.equal(html.split(`id="${id}"`).length, 2, id);
+  }
+  const renderer = read('renderer/modules/music-pulse.js');
+  assert.match(renderer, /dataset\.musicRich = 'true'/);
+  assert.match(renderer, /setText\(\$\('activity-song-title'\)/, 'el título va como texto, nunca como HTML');
+  assert.doesNotMatch(renderer, /innerHTML/);
+  const css = read('renderer/styles.css');
+  assert.match(css, /:root\[data-music-rich="true"\] \.stage\[data-bubble-anchor="music"\] \{ --notch-activity-width: 470px; \}/);
+  assert.match(css, /:root\[data-music-rich="true"\] #island\[data-shape="activity"\]\[data-activity="music"\] \{\n  height: 62px;/);
+  assert.match(css, /\.activity-song \{ display: none; \}/, 'sin Premium no se ve');
+});

@@ -13822,3 +13822,76 @@ code {
     color: HighlightText;
   }
 }
+
+/* =============================================================================
+   Michi Premium · isla de música completa (music-pulse.js pone data-music-rich)
+   Más ancha y algo más alta: carátula grande con la canción y el artista a la
+   izquierda, Clawd y la hora arriba al centro, el tiempo de la canción debajo
+   y un ecualizador más grande a la derecha. Sin Premium, la isla compacta.
+   ============================================================================= */
+:root[data-music-rich="true"] .stage[data-bubble-anchor="music"] { --notch-activity-width: 470px; }
+:root[data-music-rich="true"] #island[data-shape="activity"][data-activity="music"] {
+  height: 62px;
+  --island-radius: 22px;
+}
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity { inset: 0 18px 0 12px; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-cover,
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-art {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-art-fallback { width: 20px; height: 20px; }
+.activity-song { display: none; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-song:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 104px;
+  margin-left: 9px;
+  line-height: 1.15;
+}
+.activity-song-title,
+.activity-song-artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.activity-song-title { color: rgba(255, 255, 255, .95); font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+.activity-song-artist { color: color-mix(in srgb, var(--music-accent) 55%, rgba(255, 255, 255, .62)); font-size: 11.5px; font-weight: 500; }
+/* Clawd y la hora, arriba al centro (la isla crece hacia abajo). */
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] :is(.face, .island-clock) {
+  height: 34px;
+  top: 2px;
+}
+:root[data-music-rich="true"][data-island-clock="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(50% - 38px); top: 4px; scale: 1.22; transform-origin: 50% 0; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: calc(50% + 6px); top: 4px; height: 32px; font-size: 19px; font-weight: 700; }
+/* El tiempo de la canción: 1:02 ━━━━──── -2:33, debajo de la hora. */
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress {
+  left: calc(50% - 46px);
+  right: 112px;
+  bottom: 9px;
+  height: 4px;
+}
+.song-times { display: none; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress[data-visible="true"] ~ .song-times:not([hidden]) {
+  position: absolute;
+  z-index: 11;
+  left: calc(50% - 84px);
+  right: 72px;
+  bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 14px;
+  color: rgba(255, 255, 255, .6);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+/* Ecualizador más grande y ancho. */
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq { height: 28px; gap: 3.5px; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq i { width: 4.5px; border-radius: 3px; }

@@ -10,9 +10,13 @@
 //  de la isla, así island-motion.js no recalcula la forma en cada cuadro), con
 //  el reloj compartido de beat.js. Con las animaciones apagadas o el ajuste
 //  "musicPulse": false, no se escucha nada.
+//
+//  También llena la isla de música (data-music-rich en la raíz, solo Premium):
+//  la canción y el artista junto a la carátula, y el tiempo transcurrido y el
+//  que falta a los lados de la barra. Las medidas están en styles.css.
 // =============================================================================
 
-import { $, isMotionReduced } from './utils.js';
+import { $, formatTime, isMotionReduced, setText } from './utils.js';
 import { state } from './state.js';
 import { runOnFrames, stopOnBeat } from './beat.js';
 import { onShapeChange } from './island.js';
@@ -20,7 +24,7 @@ import { onPanelChange } from './panel.js';
 import { onTabChange } from './tabs.js';
 import { isPlaying, onMediaChange } from './music.js';
 import { EQ_LIVE } from './eq.js';
-import { clearPulse, decayBeat, liveLevel, pulseLook, setPulseFrame, smoothLevel } from './music-pulse-core.js';
+import { clearPulse, decayBeat, liveLevel, pulseLook, setPulseFrame, smoothLevel, songPosition } from './music-pulse-core.js';
 
 const island = $('island');
 let rule = null;
@@ -123,8 +127,51 @@ function scheduleUpdate() {
   });
 }
 
+// -----------------------------------------------------------------------------
+// La isla de música completa: canción, artista y tiempos.
+// -----------------------------------------------------------------------------
+
+let timesTimer = null;
+
+function musicShown() {
+  return island.dataset.shape === 'activity' && island.dataset.activity === 'music';
+}
+
+function renderSong() {
+  const media = state.media || {};
+  const song = $('activity-song');
+  if (song) {
+    song.hidden = !media.title;
+    setText($('activity-song-title'), media.title || '');
+    setText($('activity-song-artist'), media.artist || media.appName || '');
+    song.title = [media.title, media.artist].filter(Boolean).join(' · ');
+  }
+  renderTimes();
+}
+
+function renderTimes() {
+  clearTimeout(timesTimer);
+  timesTimer = null;
+  const times = $('island-song-times');
+  const media = state.media || {};
+  const duration = Number(media.duration) || 0;
+  if (!times) return;
+  times.hidden = !(duration > 0 && media.title);
+  if (times.hidden || !musicShown()) return;
+  const position = songPosition(media);
+  setText($('island-song-elapsed'), formatTime(position));
+  setText($('island-song-left'), `-${formatTime(duration - position)}`);
+  // Solo mientras suena y se ve: una vez por segundo, justo al cambiar el segundo.
+  if (media.status === 'playing') timesTimer = setTimeout(renderTimes, 1000 - (position * 1000) % 1000 + 20);
+}
+
 export function initMusicPulse() {
-  if (!island || !window.notch.plus?.wantPulse) return;
+  if (!island) return;
+  document.documentElement.dataset.musicRich = 'true';
+  onMediaChange(renderSong);
+  onShapeChange(renderTimes);
+  renderSong();
+  if (!window.notch.plus?.wantPulse) return;
   window.notch.plus.onPulse?.(onPulse);
   onShapeChange(scheduleUpdate);
   onPanelChange(scheduleUpdate);
