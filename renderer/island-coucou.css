@@ -1306,29 +1306,57 @@
   opacity: calc(min(0.75, (0.52 + var(--spill-level, 0.5) * 0.24) * var(--spill-intensity, 1)) * 0.5);
 }
 
-/* ---------- 9.5 Luces: una línea de luz bajo la isla ----------
-   Nada de aro alrededor de la silueta: el color vive en una línea fina en el
-   borde inferior que se desvanece hacia los lados, y en un velo suave desde
-   abajo. #stage sube la especificidad sobre las variantes de estilo de isla. */
+/* ---------- 9.5 Luces: la isla se tiñe del color y late suave ----------
+   Sin aro, sin línea y sin halo (la aureola de .island-spill se apaga): el
+   aviso es un velo plano del color sobre toda la isla, detrás del gato y del texto (z-index -1 dentro de la isla),
+   así nada se ensucia. "Respirar" ya late con la opacidad de .island-light
+   (respiraciones finitas); el agente reutiliza su respiración finita
+   (light-agent-breath) sobre el velo. #stage sube la especificidad sobre las
+   variantes de estilo de isla. */
 
-:root #stage #island .island-light .light-edge {
-  inset: auto 14% 1px;
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--light-color, #3dff8f) 85%, #fff) 50%, transparent);
-  box-shadow: none;
-  clip-path: none;
-  mask-image: none;
+:root #stage #island .island-light :is(.light-edge, .light-sweep, .light-agent),
+:root #stage #island .island-spill {
+  display: none;
 }
 
-:root #stage #island .island-light:is([data-effect="border"], [data-effect="breathe"]) .light-wash {
-  opacity: 0.2;
-  background: linear-gradient(to top, color-mix(in srgb, var(--light-color, #3dff8f) 55%, transparent), transparent 55%);
+:root #stage #island .island-light:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"], [data-effect="agent"], [data-effect="sweep"]) {
+  z-index: -1;
 }
 
-:root #island .island-light .light-sweep {
-  height: 2px;
-  filter: none;
+:root #stage #island .island-light .light-wash {
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--light-color, #3dff8f) 28%, transparent);
+}
+
+:root #stage #island .island-light:is([data-effect="border"], [data-effect="breathe"], [data-effect="finish"]) .light-wash {
+  opacity: 1;
+}
+
+:root #stage #island .island-light[data-effect="agent"] .light-wash {
+  background: color-mix(in srgb, var(--agent-color, var(--light-color, #e99560)) 28%, transparent);
+  opacity: 1;
+  animation: light-agent-breath 4800ms ease-in-out both;
+}
+
+/* Barrido (avisos cortos, "listo"): en vez de la estela, el velo se enciende
+   una vez y se apaga. Una sola pasada, sin bucle. */
+:root #stage #island .island-light[data-effect="sweep"] .light-wash {
+  opacity: 0;
+  animation: cc-light-flash 1400ms ease-out both;
+}
+
+@keyframes cc-light-flash {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root #stage #island .island-light:is([data-effect="agent"], [data-effect="sweep"]) .light-wash {
+    opacity: 1;
+    animation: none;
+  }
 }
 
 /* ---------- 9.6 Avisos: volumen, teclas, llamadas y accesorios ---------- */
