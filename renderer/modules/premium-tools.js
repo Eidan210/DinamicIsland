@@ -14,6 +14,7 @@ import { initRecorder } from './recorder.js';
 let quickControls = null;
 let githubPanel = null;
 let recorder = null;
+let pluginCommands = []; // órdenes de los plugins encendidos (las ejecuta main.js desde su plugin.json)
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Subtítulos en vivo y notas de reunión (lo cuenta el proceso principal).
@@ -102,6 +103,9 @@ function paletteActions(pages) {
     actions.push(recorder.isRecording()
       ? ['Detener grabación', 'Guardar el video en la carpeta Vídeos\\Michi', 'i-record', () => recorder.stop()]
       : ['Grabar pantalla', 'Pantalla principal, se guarda en Vídeos\\Michi', 'i-record', () => { void recorder.start(); }]);
+  }
+  for (const command of pluginCommands) {
+    actions.push([command.title, command.subtitle || command.plugin, 'i-bolt', () => { void window.notch.plus.runPlugin(command.pluginId, command.id); }]);
   }
   actions.push(['Ajustes', 'Casa de Clawd y preferencias', 'i-gear', () => window.notch.openCasaDeClawd()]);
   return actions;
@@ -357,6 +361,16 @@ function initChatNoteDraft() {
 export function initPremiumTools() {
   quickControls = initQuickControls(bindPanelDialog);
   githubPanel = initGithubPanel(bindPanelDialog);
+  if (window.notch.plus?.plugins) {
+    const keepPlugins = view => {
+      pluginCommands = (view?.premium ? view.plugins || [] : [])
+        .filter(plugin => plugin.status === 'on')
+        .flatMap(plugin => plugin.commands.map(command => ({ ...command, pluginId: plugin.id, plugin: plugin.name })))
+        .slice(0, 40);
+    };
+    window.notch.plus.plugins().then(keepPlugins).catch(() => {});
+    window.notch.plus.onPlugins(keepPlugins);
+  }
   recorder = initRecorder();
   initActionPalette();
   initChatNoteDraft();

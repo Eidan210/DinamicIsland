@@ -6,6 +6,8 @@
 //  servidor pequeño SOLO en tu PC (127.0.0.1:47823) para recibirlos:
 //    POST /claude        eventos de Claude Code (el JSON de cada hook)
 //    POST /agy/<evento>  eventos de Antigravity (estado en vivo y permisos)
+//    POST /activity      actividades en vivo («michi-actividad», Premium)
+//    POST /notice        avisos de tus scripts y plugins («michi-aviso», Premium)
 //    GET  /health        para comprobar que Notch está escuchando
 //
 //  Seguridad:
@@ -36,6 +38,8 @@ const TOKEN_FILE = 'ai-token.txt';
 const AGY_SCRIPT_FILE = 'agy-hook.cmd';
 const ACTIVITY_SCRIPT_FILE = 'michi-actividad.ps1';
 const ACTIVITY_CMD_FILE = 'michi-actividad.cmd';
+const NOTICE_SCRIPT_FILE = 'michi-aviso.ps1';
+const NOTICE_CMD_FILE = 'michi-aviso.cmd';
 const AGY_PERMISSION_MATCHER =
   'run_command|write_file|write_to_file|edit_file|multi_edit_file|replace_file_content|multi_replace_file_content|replace';
 
@@ -148,6 +152,41 @@ function ensureActivityScript(portOverride) {
   return path.join(dir, ACTIVITY_CMD_FILE);
 }
 
+/**
+ * Crea «michi-aviso» en %APPDATA%\notch: tus scripts y plugins muestran un aviso
+ * en la isla (Premium).
+ *   michi-aviso "Copia lista" "Fotos de diciembre" success
+ * Si Michi está cerrado, no pasa nada y el script sigue.
+ */
+function ensureNoticeScript(portOverride) {
+  const dir = app.getPath('userData');
+  const port = portOverride || activePort || state.settings.aiPort;
+  const secret = getToken();
+  const ps1 = [
+    'param([Parameter(Mandatory=$true)][string]$Titulo, [string]$Texto = "", [string]$Tono = "info")',
+    `$url = 'http://127.0.0.1:${port}/notice'`,
+    `$headers = @{ Authorization = 'Bearer ${secret}' }`,
+    '$body = @{ title = $Titulo; text = $Texto; tone = $Tono } | ConvertTo-Json -Compress',
+    'try { Invoke-RestMethod -Uri $url -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 2 | Out-Null } catch {}',
+    'exit 0',
+    '',
+  ];
+  const cmd = [
+    '@echo off',
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0${NOTICE_SCRIPT_FILE}" %*`,
+    'exit /b 0',
+    '',
+  ];
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, NOTICE_SCRIPT_FILE), ps1.join('\r\n'), { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(path.join(dir, NOTICE_CMD_FILE), cmd.join('\r\n'), { encoding: 'utf8', mode: 0o600 });
+  } catch (error) {
+    console.warn(`[ia] No se pudo guardar ${NOTICE_CMD_FILE}: ${error.message}`);
+  }
+  return path.join(dir, NOTICE_CMD_FILE);
+}
+
 /** ¿Trae el token bueno? (comparación en tiempo constante) */
 function isAuthorized(header) {
   const match = /^Bearer\s+([a-f0-9]{48})$/i.exec(String(header || '').trim());
@@ -201,7 +240,7 @@ async function handleRequest(req, res) {
   if (req.method !== 'POST') return reply(res, 405);
 
   const agyMatch = /^\/agy\/([A-Za-z]{1,40})$/.exec(pathname);
-  if (pathname !== '/claude' && pathname !== '/activity' && !agyMatch) return reply(res, 404);
+  if (pathname !== '/claude' && pathname !== '/activity' && pathname !== '/notice' && !agyMatch) return reply(res, 404);
 
   let payload;
   try {
@@ -221,6 +260,11 @@ async function handleRequest(req, res) {
   // Actividades en vivo (Premium): lo que manda «michi-actividad».
   if (pathname === '/activity') {
     try { return replyJson(res, 200, require('./plus/live').report(payload)); } catch { return replyJson(res, 200, { ok: false }); }
+  }
+
+  // Avisos de tus scripts y plugins (Premium): lo que manda «michi-aviso».
+  if (pathname === '/notice') {
+    try { return replyJson(res, 200, require('./plus/sdk').notice(payload)); } catch { return replyJson(res, 200, { ok: false }); }
   }
 
   if (agyMatch) {
@@ -292,6 +336,7 @@ function startAiServer(overridePort) {
     activePort = boundPort;
     ensureAgyHookScript(boundPort);
     ensureActivityScript(boundPort);
+    ensureNoticeScript(boundPort);
     clearNotice('ai:server');
     sessions.setServerStatus({ listening: true, port: boundPort, error: '' });
     console.log(`[ia] Escuchando a Claude Code y Antigravity en http://127.0.0.1:${boundPort}`);

@@ -228,12 +228,107 @@ function initTanda4() {
   syncForm();
 }
 
+// ---------- Tanda 5: plugins y sincronización entre PCs ----------
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const PLUGIN_STATE = { on: 'Activado', off: 'Apagado', changed: 'Cambió: revísalo y actívalo otra vez' };
+function renderPlugins(view) {
+  if (!view || !$('plus-plugin-list')) return;
+  const plugins = Array.isArray(view.plugins) ? view.plugins : [];
+  $('plus-plugin-list').replaceChildren(...plugins.map((plugin) => {
+    const li = el('li');
+    li.dataset.status = plugin.status;
+    const head = el('div', 'plus-plugin-head');
+    const name = el('span', 'plus-plugin-name', `${plugin.name}${plugin.version ? ` ${plugin.version}` : ''}`);
+    const stateLabel = el('span', 'plus-plugin-state', PLUGIN_STATE[plugin.status] || '');
+    const toggle = el('button', 'btn-secondary', plugin.status === 'on' ? 'Desactivar' : 'Activar');
+    toggle.type = 'button';
+    toggle.disabled = !view.premium;
+    toggle.addEventListener('click', async () => {
+      toggle.disabled = true;
+      renderPlugins(await notch.plus.togglePlugin(plugin.id, plugin.status !== 'on').catch(() => null) || view);
+    });
+    head.append(name, stateLabel, toggle);
+    li.append(head);
+    if (plugin.description) li.append(el('p', 'plus-plugin-desc', plugin.description));
+    const cmds = el('ul', 'plus-plugin-cmds');
+    for (const command of plugin.commands) {
+      const row = el('li', '', `${command.title} `);
+      row.append(el('code', '', command.kind === 'open' ? `abre ${command.target}` : `ejecuta ${command.target}`));
+      cmds.append(row);
+    }
+    li.append(cmds);
+    return li;
+  }));
+  $('plus-plugin-empty').hidden = plugins.length > 0;
+  $('plus-plugin-errors').replaceChildren(...(view.errors || []).map((error) => el('li', '', `${error.folder}: ${error.error}`)));
+}
+
+let syncView = null;
+function renderSync(view) {
+  if (!view || !$('plus-sync-card')) return;
+  syncView = view;
+  const hasFolder = Boolean(view.folder);
+  $('plus-sync-card').dataset.state = view.error ? 'error' : view.enabled && hasFolder ? 'on' : 'off';
+  $('plus-sync-title').textContent = !hasFolder ? 'Sin carpeta' : view.enabled ? `Activada en ${view.device}` : 'En pausa';
+  $('plus-sync-detail').textContent = hasFolder ? `${view.folder} · ${view.status}` : view.status;
+  $('btn-plus-sync-choose').textContent = hasFolder ? 'Cambiar carpeta' : 'Elegir carpeta';
+  $('btn-plus-sync-choose').disabled = !view.premium;
+  $('btn-plus-sync-now').hidden = !(hasFolder && view.enabled);
+  $('btn-plus-sync-toggle').hidden = !hasFolder;
+  $('btn-plus-sync-toggle').textContent = view.enabled ? 'Pausar' : 'Reanudar';
+  const box = $('plus-sync-sections');
+  box.replaceChildren(...(hasFolder ? view.all : []).map(({ key, label }) => {
+    const wrap = el('label');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = view.sections.includes(key);
+    input.addEventListener('change', async () => {
+      const sections = syncView.all.map((s) => s.key).filter((k) => (k === key ? input.checked : syncView.sections.includes(k)));
+      renderSync(await notch.plus.syncSet({ sections }).catch(() => null) || syncView);
+    });
+    wrap.append(input, document.createTextNode(label));
+    return wrap;
+  }));
+}
+
+function initTanda5() {
+  if (!$('plus-plugin-list') || !notch.plus.plugins) return;
+  notch.plus.onPlugins?.(renderPlugins);
+  notch.plus.onSync?.(renderSync);
+  $('btn-plus-plugins-folder').addEventListener('click', () => { void notch.plus.pluginsFolder(); });
+  $('btn-plus-plugins-example').addEventListener('click', async () => {
+    const result = await notch.plus.pluginsExample().catch(() => null);
+    if (result) renderPlugins(result);
+  });
+  $('btn-plus-sync-choose').addEventListener('click', async () => {
+    const result = await notch.plus.syncChoose().catch(() => null);
+    if (result?.ok || result?.cancelled) renderSync(result);
+    else if (result?.error) $('plus-sync-detail').textContent = result.error;
+  });
+  $('btn-plus-sync-now').addEventListener('click', async () => {
+    $('btn-plus-sync-now').disabled = true;
+    renderSync(await notch.plus.syncNow().catch(() => null));
+    $('btn-plus-sync-now').disabled = false;
+  });
+  $('btn-plus-sync-toggle').addEventListener('click', async () => {
+    renderSync(await notch.plus.syncSet({ enabled: !syncView?.enabled }).catch(() => null));
+  });
+}
+
 function load() {
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
   void notch.plus.xp?.().then(renderXp).catch(() => {});
   void notch.plus.github?.().then(renderGithub).catch(() => {});
   void notch.plus.automations?.().then((value) => renderRules(value?.rules)).catch(() => {});
+  void notch.plus.plugins?.().then(renderPlugins).catch(() => {});
+  void notch.plus.sync?.().then(renderSync).catch(() => {});
 }
 
 function init() {
@@ -250,6 +345,7 @@ function init() {
   }
   notch.plus.onListen?.(renderListen);
   initTanda4();
+  initTanda5();
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

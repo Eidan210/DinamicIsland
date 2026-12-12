@@ -1178,6 +1178,29 @@
           <label for="setting-recorderAudio">Grabar también el sonido del equipo</label>
         </div>
         <p class="field-hint">Empieza desde Control rápido (Grabar) o con Ctrl+K y «Grabar pantalla». Arriba sale una pastilla roja con el tiempo; tócala para parar. Los videos se guardan en la carpeta Vídeos\Michi y no salen de tu PC.</p>
+
+        <h4 class="settings-heading">Plugins</h4>
+        <ul class="plus-plugin-list" id="plus-plugin-list"></ul>
+        <p class="field-hint" id="plus-plugin-empty">Todavía no tienes plugins. Crea el de ejemplo para ver cómo es uno.</p>
+        <ul class="plus-plugin-errors" id="plus-plugin-errors"></ul>
+        <div class="setup-actions">
+          <button type="button" class="btn-secondary" id="btn-plus-plugins-folder">Abrir carpeta</button>
+          <button type="button" class="btn-secondary" id="btn-plus-plugins-example">Crear ejemplo</button>
+        </div>
+        <p class="field-hint">Un plugin es una carpeta con un archivo <code>plugin.json</code> que añade órdenes a Ctrl+K: abrir una página o ejecutar un programa tuyo. Llegan apagados; aquí ves qué hace cada orden antes de activarlo, y si cambias el archivo se apaga solo hasta que lo vuelvas a activar. Desde un script también puedes enseñar un aviso en la isla con <code>michi-aviso "Título" "Texto"</code> .</p>
+
+        <h4 class="settings-heading">Sincronización entre PCs</h4>
+        <div class="about-card premium-card" id="plus-sync-card" data-state="off">
+          <h4 id="plus-sync-title">Apagada</h4>
+          <p id="plus-sync-detail">Elige una carpeta de OneDrive, Google Drive o Dropbox.</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-sync-choose">Elegir carpeta</button>
+            <button type="button" class="btn-secondary" id="btn-plus-sync-now" hidden>Sincronizar ahora</button>
+            <button type="button" class="btn-secondary" id="btn-plus-sync-toggle" hidden>Pausar</button>
+          </div>
+        </div>
+        <div class="plus-sync-sections" id="plus-sync-sections"></div>
+        <p class="field-hint">Michi deja tus cosas en una carpeta «Michi Sync» dentro de la que elijas, y tu servicio de nube la lleva al otro PC. Elige la misma carpeta en los dos. Si cambias lo mismo en los dos a la vez, gana el cambio más nuevo, y antes de cambiar algo en este PC se guarda una copia en <code>%APPDATA%\notch\sync-copias</code> . La pantalla, los plugins y las cuentas no viajan.</p>
       </section>
 
       <!-- 16. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->

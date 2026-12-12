@@ -2843,3 +2843,23 @@ button:disabled {
 .plus-auto-list button { flex: none; }
 .plus-auto-form .form-group { display: grid; gap: 6px; }
 .plus-auto-form [hidden] { display: none; }
+
+/* Premium · tanda 5: plugins y sincronización entre PCs */
+.plus-plugin-list { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.plus-plugin-list > li { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.plus-plugin-head { display: flex; align-items: center; gap: 10px; }
+.plus-plugin-name { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; }
+.plus-plugin-state { font-size: 11px; opacity: .65; }
+.plus-plugin-desc { margin: 0; font-size: 12px; opacity: .75; }
+.plus-plugin-cmds { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.plus-plugin-cmds code { font-size: 11px; opacity: .7; word-break: break-all; }
+.plus-plugin-list > li[data-status="changed"] .plus-plugin-state { color: #ff9f0a; opacity: 1; }
+.plus-plugin-errors { display: grid; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: #ff453a; }
+.plus-plugin-errors:empty { display: none; }
+.plus-sync-sections { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0; }
+.plus-sync-sections label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.plus-sync-sections:empty { display: none; }
+#plus-sync-card[data-state="error"] #plus-sync-title { color: #ff453a; }
+/* Botones de las tarjetas Premium en una sola línea (el principal ya no baja 14px solo) */
+.premium-card .setup-actions { margin-top: 14px; }
+.premium-card .setup-actions .btn-primary { margin-top: 0; }

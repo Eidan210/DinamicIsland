@@ -227,6 +227,8 @@ async function init() {
   setLinks(loaded.links);
   loadInitialVolume(loaded.volume);
   loadNote(loaded.note); // si no se pudo leer, la nota queda en solo lectura
+  // La sincronización entre PCs trajo otra nota: se ve al momento si no la estás escribiendo.
+  window.notch.note.onExternal?.((next) => { if (document.activeElement?.id !== 'note-text') loadNote(next); });
   loadChat(loaded.chat);
   if (loaded.ai) setAiState(loaded.ai);
   if (loaded.clawd) setClawdSleeping(loaded.clawd.sleeping);

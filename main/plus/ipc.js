@@ -65,6 +65,23 @@ function registerPlusIpc() {
   onRendererRequest('plus:recorder-stop', (id, cancelled) => require('./recorder').finish(Number(id), { cancelled: cancelled === true }));
   onRendererRequest('plus:recorder-show', () => require('./recorder').showLast());
 
+  // Tanda 5: plugins (los comandos salen del plugin.json, nunca de la página) y sincronización.
+  onRendererRequest('plus:plugins-get', () => require('./plugins').list(), { casa: true });
+  onRendererRequest('plus:plugin-toggle', (id, on) => require('./plugins').setEnabled(String(id || '').slice(0, 40), on === true), { casa: true });
+  onRendererRequest('plus:plugin-run', (id, command) => require('./plugins').run(String(id || '').slice(0, 40), String(command || '').slice(0, 40)), { casa: true });
+  onRendererRequest('plus:plugins-folder', () => require('./plugins').openFolder(), { casa: true });
+  onRendererRequest('plus:plugins-example', () => require('./plugins').createExample(), { casa: true });
+  onRendererRequest('plus:sync-get', () => require('./sync').describe(), { casa: true });
+  onRendererRequest('plus:sync-choose', () => require('./sync').chooseFolder(), { casa: true });
+  onRendererRequest('plus:sync-now', () => require('./sync').syncNow(), { casa: true });
+  onRendererRequest('plus:sync-set', value => {
+    const next = {};
+    if (typeof value?.enabled === 'boolean') next.enabled = value.enabled;
+    if (Array.isArray(value?.sections)) next.sections = value.sections.slice(0, 10).map(String);
+    if (value?.forget === true) { next.folder = ''; next.enabled = false; }
+    return require('./sync').configure(next);
+  }, { casa: true });
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

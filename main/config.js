@@ -149,6 +149,11 @@ const DEFAULT_SETTINGS = {
   githubAlerts: true, // avisar de revisiones pedidas y pruebas que fallan
   recorderAudio: true, // el grabador también guarda el sonido del equipo
   automations: [], // reglas «cuando pase X, haz Y» (main/plus/automations-core.js)
+  // Premium · tanda 5
+  plugins: {}, // plugins activados: { id: huella del plugin.json } (main/plus/plugins-core.js)
+  syncEnabled: false, // sincronización entre PCs por una carpeta de la nube
+  syncFolder: '', // carpeta elegida (OneDrive, Google Drive, Dropbox…)
+  syncSections: ['settings', 'tasks', 'schedule', 'note', 'links', 'xp'],
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -503,6 +508,10 @@ function validateSettings(data) {
   for (const key of ['michiLevels', 'gamerMode', 'githubAlerts', 'recorderAudio']) result[key] = result[key] !== false;
   result.gamerLimitMinutes = [0, 60, 90, 120, 180, 240].includes(Number(result.gamerLimitMinutes)) ? Number(result.gamerLimitMinutes) : 0;
   result.automations = require('./plus/automations-core').normalizeRules(result.automations);
+  result.plugins = require('./plus/plugins-core').cleanEnabled(result.plugins);
+  result.syncEnabled = result.syncEnabled === true;
+  result.syncFolder = typeof result.syncFolder === 'string' ? result.syncFolder.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 400) : '';
+  result.syncSections = require('./plus/sync-core').cleanSections(result.syncSections);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

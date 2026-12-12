@@ -337,6 +337,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     get: () => ipcRenderer.invoke('note:get'),
     /** Guarda el texto. Devuelve (Promise) { ok, error? }. */
     save: (text) => ipcRenderer.invoke('note:save', String(text)),
+    /** La nota cambió desde fuera (sincronización entre PCs): callback({ text }). */
+    onExternal: (callback) => subscribe('note:external', callback),
   },
 
   memory: {
@@ -398,6 +400,21 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     recorderShow: () => ipcRenderer.invoke('plus:recorder-show'),
     onRecorder: callback => subscribe('plus:recorder', callback),
     onRecorderLimit: callback => subscribe('plus:recorder-limit', callback),
+    plugins: () => ipcRenderer.invoke('plus:plugins-get'),
+    togglePlugin: (id, on) => ipcRenderer.invoke('plus:plugin-toggle', String(id || '').slice(0, 40), on === true),
+    runPlugin: (id, command) => ipcRenderer.invoke('plus:plugin-run', String(id || '').slice(0, 40), String(command || '').slice(0, 40)),
+    pluginsFolder: () => ipcRenderer.invoke('plus:plugins-folder'),
+    pluginsExample: () => ipcRenderer.invoke('plus:plugins-example'),
+    onPlugins: callback => subscribe('plus:plugins', callback),
+    sync: () => ipcRenderer.invoke('plus:sync-get'),
+    syncChoose: () => ipcRenderer.invoke('plus:sync-choose'),
+    syncNow: () => ipcRenderer.invoke('plus:sync-now'),
+    syncSet: value => ipcRenderer.invoke('plus:sync-set', {
+      enabled: typeof value?.enabled === 'boolean' ? value.enabled : undefined,
+      sections: Array.isArray(value?.sections) ? value.sections.slice(0, 10).map(String) : undefined,
+      forget: value?.forget === true,
+    }),
+    onSync: callback => subscribe('plus:sync', callback),
   },
 
   localAi: {

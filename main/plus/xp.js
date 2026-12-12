@@ -72,9 +72,15 @@ function getXp() {
   return { enabled: enabled(), ...core.describe(load()) };
 }
 
+/** Vuelve a leer plus-xp.json (lo cambió la sincronización entre PCs). */
+function reload() {
+  cache = null;
+  try { d().send('plus:xp', getXp()); } catch { }
+}
+
 function configureForTests(next) {
   deps = next;
   cache = null;
 }
 
-module.exports = { award, getXp, configureForTests };
+module.exports = { award, getXp, reload, configureForTests };
