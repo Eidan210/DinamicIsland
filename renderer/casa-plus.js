@@ -557,8 +557,42 @@ function loadTandaF() {
   }).catch(() => {});
 }
 
+// --- Premium · tanda G: racha de estudio ---
+const dayWord = n => `${n} ${n === 1 ? 'día' : 'días'}`;
+
+function renderStreak(view) {
+  const card = $('plus-streak');
+  if (!card || !view) return;
+  card.dataset.done = String(view.todayDone === true);
+  card.dataset.enabled = String(view.enabled !== false);
+  $('streak-current').textContent = String(view.current || 0);
+  $('streak-unit').textContent = view.current === 1 ? 'día seguido' : 'días seguidos';
+  $('streak-best').textContent = dayWord(view.best || 0);
+  $('streak-today').textContent = view.todayDone ? `Cumplido · ${view.todayMinutes} min` : `${view.todayMinutes} de ${view.goal} min`;
+  const grid = $('streak-grid');
+  grid.replaceChildren(...(view.weeks || []).map((week) => {
+    const column = document.createElement('div');
+    column.className = 'streak-week';
+    for (const day of week) {
+      const cell = document.createElement('i');
+      cell.dataset.level = String(day.level);
+      if (day.future) cell.dataset.future = 'true';
+      if (day.today) cell.dataset.today = 'true';
+      cell.title = `${day.date} · ${day.minutes} min`;
+      column.append(cell);
+    }
+    return column;
+  }));
+  grid.setAttribute('aria-label', `Racha de ${dayWord(view.current || 0)}. Mejor racha: ${dayWord(view.best || 0)}. Días que cumpliste la meta: ${view.studiedDays || 0}.`);
+}
+
+function loadStreak() {
+  void notch.plus.streakGet?.().then(renderStreak).catch(() => {});
+}
+
 function load() {
   loadTandaF();
+  loadStreak();
   void notch.plus.profilesGet?.().then(renderProfiles).catch(() => {});
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
@@ -590,6 +624,8 @@ function init() {
   initTandaB();
   initTandaE();
   initTandaF();
+  notch.plus.onStreak?.(renderStreak);
+  notch.onSettingsChange?.(() => loadStreak());
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

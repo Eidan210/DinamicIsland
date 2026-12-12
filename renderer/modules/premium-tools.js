@@ -13,6 +13,7 @@ import { initRecorder } from './recorder.js';
 import { initPlusPanels } from './plus-panels.js';
 import { initPlusMeeting } from './plus-meeting.js';
 import { initPlusTerminal } from './plus-terminal.js';
+import { initPlusWeatherScene } from './plus-weather-scene.js';
 import { initPlusGestures } from './plus-gestures.js';
 
 let quickControls = null;
@@ -407,6 +408,7 @@ export function initPremiumTools() {
   plusPanels = initPlusPanels(bindPanelDialog);
   initPlusMeeting();
   initPlusTerminal();
+  initPlusWeatherScene();
   const palette = initActionPalette();
   initPlusGestures({ openPalette: palette.open });
   initChatNoteDraft();

@@ -1393,6 +1393,62 @@
         </div>
         <p class="field-hint" id="plus-screens-hint">«Una en cada pantalla» pone una mini isla con la hora, la canción y el Focus en las demás pantallas; púlsala para traer ahí la isla completa. «En la pantalla del ratón» la mueve cuando la isla está cerrada.</p>
 
+        <h4 class="settings-heading">Racha de estudio</h4>
+        <div class="streak-card" id="plus-streak" data-done="false">
+          <div class="streak-top">
+            <div class="streak-count">
+              <span class="streak-number" id="streak-current">0</span>
+              <span class="streak-unit" id="streak-unit">días seguidos</span>
+            </div>
+            <dl class="streak-facts">
+              <div><dt>Mejor racha</dt><dd id="streak-best">0 días</dd></div>
+              <div><dt>Hoy</dt><dd id="streak-today">0 de 25 min</dd></div>
+            </dl>
+          </div>
+          <div class="streak-grid" id="streak-grid" role="img" aria-label="Tus días de estudio de las últimas semanas"></div>
+          <div class="streak-legend" aria-hidden="true"><span>Menos</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>Más</span></div>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-studyStreak" data-key="studyStreak" class="toggle-cb">
+          <label for="setting-studyStreak">Contar la racha y celebrarla en la isla</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-streakGoalMinutes">Un día cuenta con</label>
+          <span class="select-wrap">
+            <select id="setting-streakGoalMinutes" data-key="streakGoalMinutes" class="select-field">
+              <option value="15">15 min de Focus</option>
+              <option value="25">25 min de Focus</option>
+              <option value="45">45 min de Focus</option>
+              <option value="60">1 hora de Focus</option>
+              <option value="90">1 h 30 min de Focus</option>
+              <option value="120">2 horas de Focus</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <div class="form-group">
+          <label for="setting-streakReminderHour">Recordármelo si no la cumplo</label>
+          <span class="select-wrap">
+            <select id="setting-streakReminderHour" data-key="streakReminderHour" class="select-field">
+              <option value="-1">Nunca</option>
+              <option value="17">A las 5 p. m.</option>
+              <option value="18">A las 6 p. m.</option>
+              <option value="19">A las 7 p. m.</option>
+              <option value="20">A las 8 p. m.</option>
+              <option value="21">A las 9 p. m.</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <p class="field-hint">Sale de tus minutos de Focus, que ya se guardan en tu PC. Hoy no rompe la racha hasta que acaba el día.</p>
+
+        <h4 class="settings-heading">Fondos según el clima</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-weatherScenes" data-key="weatherScenes" class="toggle-cb">
+          <label for="setting-weatherScenes">Animar el widget Clima con el cielo de ahora (sol, nubes, lluvia, nieve o noche)</label>
+        </div>
+        <p class="field-hint">Se mueve despacio y se queda quieto si Windows tiene las animaciones reducidas. Funciona en la isla y en los widgets del escritorio.</p>
+
         <h4 class="settings-heading">Tus comandos de voz</h4>
         <ul class="routine-list" id="plus-routines" aria-label="Tus comandos de voz"></ul>
         <p class="field-hint" id="plus-routines-empty" hidden>Aún no tienes comandos. Crea uno abajo.</p>

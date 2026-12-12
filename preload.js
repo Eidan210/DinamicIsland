@@ -423,6 +423,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     profileApply: (id) => ipcRenderer.invoke('plus:profile-apply', String(id || '').slice(0, 20)),
     profileRestore: () => ipcRenderer.invoke('plus:profile-restore'),
     screensGet: () => ipcRenderer.invoke('plus:screens-get'),
+    streakGet: () => ipcRenderer.invoke('plus:streak-get'),
+    onStreak: callback => subscribe('plus:streak', callback),
     backupExport: () => ipcRenderer.invoke('plus:backup-export'),
     backupOpen: () => ipcRenderer.invoke('plus:backup-open'),
     backupRestore: keys => ipcRenderer.invoke('plus:backup-restore', Array.isArray(keys) ? keys.slice(0, 10).map(String) : []),

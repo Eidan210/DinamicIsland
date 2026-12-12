@@ -18,7 +18,7 @@
   "autoCollapseSeconds": 60,
   "glow": false,
   "light": true,
-  "clawd": true,
+  "clawd": false,
   "mascot": "kitten",
   "christmasDecor": true,
   "musicActivity": true,

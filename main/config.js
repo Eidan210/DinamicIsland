@@ -185,6 +185,11 @@ const DEFAULT_SETTINGS = {
   desktopWidgets: false, // widgets en el escritorio (debajo de tus ventanas)
   desktopWidgetItems: ['clock', 'weather', 'tasks', 'music', 'focus'], // cuáles y en qué orden
   desktopWidgetCorner: 'top-right', // 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left'
+  // Premium · tanda G
+  studyStreak: true, // racha de estudio: días seguidos cumpliendo tu meta de Focus
+  streakGoalMinutes: 25, // minutos de Focus para que un día cuente (5-240)
+  streakReminderHour: 19, // hora del aviso si hay racha y hoy aún no cuenta (-1 = sin aviso)
+  weatherScenes: true, // fondos animados según el clima en el widget Clima
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -564,6 +569,10 @@ function validateSettings(data) {
   result.voiceRoutines = require('./plus/routines-core').cleanRoutines(result.voiceRoutines);
   result.terminalIsland = result.terminalIsland !== false;
   result.desktopWidgets = result.desktopWidgets === true;
+  result.studyStreak = result.studyStreak !== false;
+  result.streakGoalMinutes = require('./plus/streak-core').cleanGoal(result.streakGoalMinutes);
+  result.streakReminderHour = require('./plus/streak-core').cleanHour(result.streakReminderHour);
+  result.weatherScenes = result.weatherScenes !== false;
   result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
   result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {

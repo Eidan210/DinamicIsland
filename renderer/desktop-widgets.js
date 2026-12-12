@@ -9,6 +9,7 @@
     storm: 'M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 6.5 4.3 4.3 0 0 0 7 15Zm5 0-2 4h3l-2 3',
     snow: 'M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 6.5 4.3 4.3 0 0 0 7 15Zm1 4h.01M12 19h.01M16 19h.01',
     fog: 'M4 10h16M6 14h12M8 18h8',
+    moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z',
     note: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm10-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
     timer: 'M12 8v5l3 2M9 2h6M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z',
     check: 'M20 6 9 17l-5-5',
@@ -47,6 +48,15 @@
       const box = el('section', 'w-card w-weather');
       box.dataset.icon = String(card.icon || 'cloud');
       if (card.empty) { box.append(head('Clima', 'cloud'), el('p', 'w-empty', card.empty)); return box; }
+      if (card.scene && /^[a-z]+$/.test(String(card.scene.sky))) {
+        // Fondo según el clima (weather-scenes.css): dos capas decorativas.
+        box.dataset.sky = card.scene.sky;
+        box.dataset.night = String(card.scene.night === true);
+        const sky = el('span', 'sky');
+        sky.setAttribute('aria-hidden', 'true');
+        sky.append(el('i', 'sky-a'), el('i', 'sky-b'));
+        box.append(sky);
+      }
       const top = el('div', 'w-row');
       top.append(el('p', 'w-city', card.city), icon(card.icon, 'w-icon w-weather-icon'));
       const big = el('p', 'w-temp', card.temp);

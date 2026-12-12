@@ -61,7 +61,30 @@ function clockCard(now, hour12) {
   return { kind: 'clock', time: `${hour12 ? hours : pad(hours)}:${pad(now.getMinutes())}`, suffix, date: date.charAt(0).toUpperCase() + date.slice(1) };
 }
 
-function weatherCard(weather) {
+/** El cielo para los fondos según el clima (igual que renderer/modules/plus-weather-scene.js). */
+function skyFor(weather, hour) {
+  if (!weather || weather.enabled === false || weather.temp === '--') return null;
+  const icon = String(weather.icon || '');
+  const label = String(weather.label || '').toLowerCase();
+  let sky = 'cloudy';
+  if (icon === 'thunder') sky = 'storm';
+  else if (icon === 'rain') sky = 'rain';
+  else if (icon === 'snow') sky = 'snow';
+  else if (label.includes('niebla')) sky = 'fog';
+  else if (icon === 'sun') sky = 'clear';
+  else if (icon === 'cloud-sun') sky = 'partly';
+  return { sky, night: hour < 6 || hour >= 19 };
+}
+
+/** El icono del widget: el del clima, con luna de noche si está despejado. */
+function weatherIcon(weather, hour) {
+  const raw = plain(weather.icon, 20);
+  const icon = { thunder: 'storm', 'cloud-sun': 'cloud' }[raw] || raw || 'cloud';
+  if ((raw === 'sun' || raw === 'cloud-sun') && (hour < 6 || hour >= 19)) return 'moon';
+  return icon;
+}
+
+function weatherCard(weather, now = new Date(), scenes = true) {
   if (!weather || weather.enabled === false) return { kind: 'weather', empty: 'Activa el clima en Ajustes' };
   const temp = Number(weather.temp);
   return {
@@ -70,7 +93,8 @@ function weatherCard(weather) {
     label: plain(weather.label, 40),
     city: plain(weather.city, 40),
     range: Number.isFinite(Number(weather.min)) && Number.isFinite(Number(weather.max)) ? `Máx. ${Math.round(weather.max)}° · Mín. ${Math.round(weather.min)}°` : '',
-    icon: plain(weather.icon, 20) || 'cloud',
+    icon: weatherIcon(weather, now.getHours()),
+    ...(scenes ? { scene: skyFor(weather, now.getHours()) } : {}),
   };
 }
 
@@ -104,9 +128,9 @@ function focusCard(pomodoro) {
 }
 
 /** Lo que pinta la ventana de widgets, ya limpio. */
-function widgetsView({ items, now = new Date(), hour12 = false, weather = null, tasks = null, music = null, pomodoro = null } = {}) {
-  const make = { clock: () => clockCard(now, hour12), weather: () => weatherCard(weather), tasks: () => tasksCard(tasks), music: () => musicCard(music), focus: () => focusCard(pomodoro) };
+function widgetsView({ items, now = new Date(), hour12 = false, weather = null, tasks = null, music = null, pomodoro = null, scenes = true } = {}) {
+  const make = { clock: () => clockCard(now, hour12), weather: () => weatherCard(weather, now, scenes), tasks: () => tasksCard(tasks), music: () => musicCard(music), focus: () => focusCard(pomodoro) };
   return { cards: cleanItems(items).map(item => make[item]()) };
 }
 
-module.exports = { ITEMS, CORNERS, WIDTH, HEIGHTS, cleanItems, cleanCorner, columnHeight, widgetBounds, widgetsView };
+module.exports = { skyFor, ITEMS, CORNERS, WIDTH, HEIGHTS, cleanItems, cleanCorner, columnHeight, widgetBounds, widgetsView };

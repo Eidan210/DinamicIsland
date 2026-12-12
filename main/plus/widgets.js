@@ -50,7 +50,7 @@ function view() {
   const settings = d().settings();
   return core.widgetsView({
     items: settings.desktopWidgetItems, now: new Date(), hour12: settings.hour12 === true,
-    weather, tasks: d().tasks(), music: d().music(), pomodoro: d().pomodoro(),
+    weather, tasks: d().tasks(), music: d().music(), pomodoro: d().pomodoro(), scenes: settings.weatherScenes !== false,
   });
 }
 

@@ -1,0 +1,106 @@
+/* =============================================================================
+   Fondos según el clima (Michi Premium · tanda G)
+   -----------------------------------------------------------------------------
+   El widget Clima de la isla y la tarjeta del clima de los widgets del
+   escritorio llevan el cielo de ahora: sol, noche con estrellas, nubes,
+   lluvia, tormenta, nieve o niebla. Todo va por pasos (steps) y despacio, y
+   se queda quieto con las animaciones reducidas.
+   ============================================================================= */
+
+[data-sky] { position: relative; overflow: hidden; isolation: isolate; }
+[data-sky] > .sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--sky-bg);
+  pointer-events: none;
+}
+[data-sky] > .sky > i { position: absolute; inset: -30%; display: block; }
+
+/* Cielos */
+[data-sky="clear"] { --sky-bg: linear-gradient(180deg, #3d8ee6 0%, #1f6fd1 100%); }
+[data-sky="partly"] { --sky-bg: linear-gradient(180deg, #4a8fd6 0%, #2d66ad 100%); }
+[data-sky="clear"][data-night="true"],
+[data-sky="partly"][data-night="true"] { --sky-bg: linear-gradient(180deg, #0b1736 0%, #1c2d5a 100%); }
+[data-sky="cloudy"] { --sky-bg: linear-gradient(180deg, #71869f 0%, #4d5f76 100%); }
+[data-sky="rain"] { --sky-bg: linear-gradient(180deg, #56677b 0%, #334152 100%); }
+[data-sky="storm"] { --sky-bg: linear-gradient(180deg, #3a4452 0%, #1d242e 100%); }
+[data-sky="snow"] { --sky-bg: linear-gradient(180deg, #8aa0b8 0%, #5f748c 100%); }
+[data-sky="fog"] { --sky-bg: linear-gradient(180deg, #8c99a6 0%, #66727e 100%); }
+
+/* Sol que respira */
+[data-sky="clear"]:not([data-night="true"]) .sky-a,
+[data-sky="partly"]:not([data-night="true"]) .sky-a {
+  background: radial-gradient(circle at 74% 34%, rgba(255, 214, 102, .95) 0 5%, rgba(255, 214, 102, .35) 9%, transparent 22%);
+  animation: sky-glow 7s steps(28, end) infinite alternate;
+}
+
+/* Estrellas de noche */
+[data-sky="clear"][data-night="true"] .sky-a,
+[data-sky="partly"][data-night="true"] .sky-a {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, .9) 0 1px, transparent 1.5px) 0 0 / 46px 38px,
+    radial-gradient(circle, rgba(255, 255, 255, .55) 0 1px, transparent 1.5px) 21px 17px / 58px 44px;
+  animation: sky-twinkle 5s steps(10, end) infinite alternate;
+}
+
+/* Nubes que pasan */
+[data-sky="partly"] .sky-b,
+[data-sky="cloudy"] .sky-a,
+[data-sky="cloudy"] .sky-b,
+[data-sky="rain"] .sky-b,
+[data-sky="snow"] .sky-b {
+  background:
+    radial-gradient(ellipse 34% 22% at 30% 70%, rgba(255, 255, 255, .34), transparent 70%),
+    radial-gradient(ellipse 26% 18% at 62% 58%, rgba(255, 255, 255, .26), transparent 70%);
+  animation: sky-drift 24s steps(48, end) infinite alternate;
+}
+[data-sky="cloudy"] .sky-a { opacity: .7; animation-duration: 32s; animation-direction: alternate-reverse; }
+
+/* Lluvia */
+[data-sky="rain"] .sky-a,
+[data-sky="storm"] .sky-a {
+  background: repeating-linear-gradient(105deg, transparent 0 9px, rgba(255, 255, 255, .26) 9px 10px, transparent 10px 23px) 0 0 / 46px 46px;
+  animation: sky-rain .9s steps(9, end) infinite;
+}
+/* Relámpago de vez en cuando */
+[data-sky="storm"] .sky-b {
+  background: rgba(255, 255, 255, .5);
+  opacity: 0;
+  animation: sky-flash 9s steps(1, end) infinite;
+}
+
+/* Nieve */
+[data-sky="snow"] .sky-a {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, .95) 0 1.6px, transparent 2.2px) 0 0 / 34px 34px,
+    radial-gradient(circle, rgba(255, 255, 255, .7) 0 1.2px, transparent 1.8px) 15px 11px / 26px 26px;
+  animation: sky-snow 6s steps(30, end) infinite;
+}
+
+/* Niebla */
+[data-sky="fog"] .sky-a {
+  background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(255, 255, 255, .16) 14px 22px, transparent 22px 34px);
+  animation: sky-drift 20s steps(40, end) infinite alternate;
+}
+
+@keyframes sky-glow { from { transform: scale(1); opacity: .85; } to { transform: scale(1.12); opacity: 1; } }
+@keyframes sky-twinkle { from { opacity: .55; } to { opacity: 1; } }
+@keyframes sky-drift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+@keyframes sky-rain { from { background-position: 0 0; } to { background-position: -12px 46px; } }
+@keyframes sky-snow { from { background-position: 0 0, 15px 11px; } to { background-position: 8px 34px, 9px 37px; } }
+@keyframes sky-flash { 0%, 91%, 93%, 100% { opacity: 0; } 92% { opacity: 1; } 94% { opacity: .6; } }
+
+/* Texto blanco encima del cielo (widget Clima de la isla) */
+.widget-weather[data-sky] { --widget-accent: #fff; }
+.widget-weather[data-sky] :is(.widget-big, .widget-title) { color: #fff; }
+.widget-weather[data-sky] .widget-sub { color: rgba(255, 255, 255, .78); }
+.widget-weather[data-sky] .weather-icon { stroke: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sky] > .sky > i { animation: none !important; }
+}
+@media (forced-colors: active) {
+  [data-sky] > .sky { display: none; }
+}

@@ -16,6 +16,7 @@ const descEl = $('home-weather-desc');
 let cachedData = null;
 let lastUpdate = 0;
 const REFRESH_INTERVAL = 15 * 60 * 1000; // 15 min
+let homeContext = null; // el de init: Home llama a render() sin contexto
 
 async function fetchWeather(force = false) {
   if (!state.settings?.weather) {
@@ -83,12 +84,13 @@ export const weatherWidget = {
   sizes: ['1x1', '2x1'],
   goto: null,
   init(context) {
+    homeContext = context || null;
     // Solo consultar cuando Home es visible
     if (context?.isVisible?.()) {
       fetchWeather();
     }
   },
-  render(context) {
+  render(context = homeContext) {
     if (context?.isVisible?.() && Date.now() - lastUpdate > REFRESH_INTERVAL) {
       fetchWeather();
     } else {

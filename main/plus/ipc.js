@@ -91,6 +91,7 @@ function registerPlusIpc() {
   onRendererRequest('plus:profile-apply', id => require('./profiles').apply(String(id || '').slice(0, 20)), { casa: true });
   onRendererRequest('plus:profile-restore', () => require('./profiles').restore(), { casa: true });
   onRendererRequest('plus:screens-get', () => require('./screens').describe(), { casa: true });
+  onRendererRequest('plus:streak-get', () => require('./streak').describe(), { casa: true });
   onRendererRequest('plus:backup-export', () => require('./backup').exportBackup(), { casa: true });
   onRendererRequest('plus:backup-open', () => require('./backup').openBackup(), { casa: true });
   onRendererRequest('plus:backup-restore', keys => require('./backup').restoreBackup(Array.isArray(keys) ? keys.slice(0, 10).map(String) : []), { casa: true });
