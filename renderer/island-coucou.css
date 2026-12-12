@@ -297,29 +297,55 @@
 .coucou-hero-info {
   grid-area: info;
   padding-left: 4px;
-  justify-content: flex-end;
-  gap: 3px;
+  /* La hora queda centrada en vertical con el gato, como en la pantalla de bloqueo de Apple. */
+  justify-content: center;
+  gap: 0;
+}
+
+.coucou-hero-clock {
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* La fecha va encima de la hora, pequeña y en gris; la hora manda. */
+.coucou-hero-date {
+  order: -1;
+  margin: 0 0 2px 1px;
+  color: var(--cc-dim);
+  font: 500 12.5px/16px var(--cc-font);
+  letter-spacing: -0.01em;
 }
 
 .coucou-hero-time {
   color: var(--cc-ink);
-  font-size: 34px;
+  font-family: var(--cc-font);
+  font-size: 46px;
   font-weight: 600;
-  letter-spacing: -0.04em;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
 }
 
-.coucou-hero-date {
+.coucou-hero-period {
   color: var(--cc-dim);
-  font: 400 13px/17px var(--cc-font);
+  font: 600 12px/1 var(--cc-font);
 }
 
+/* El estado es una cápsula discreta debajo de la hora. */
 .coucou-hero-status {
-  margin-top: 2px;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 3px 9px 3px 8px;
+  border-radius: 999px;
+  background: var(--cc-btn-2);
 }
 
 .coucou-hero-state {
-  color: var(--cc-dim-2);
-  font: 500 11.5px/15px var(--cc-font);
+  color: var(--cc-dim);
+  font: 500 11px/14px var(--cc-font);
 }
 
 .coucou-hero-actions {
