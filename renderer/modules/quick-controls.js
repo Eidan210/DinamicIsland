@@ -1,45 +1,53 @@
 // =============================================================================
 //  renderer/modules/quick-controls.js — Control rápido (Premium)
 // -----------------------------------------------------------------------------
-//  Un diálogo con el estado del PC (CPU, RAM y disco, cada 2 s solo mientras
-//  está abierto), el brillo, el Bluetooth, la salida de audio, el volumen de
-//  cada app que suena y lo que está en marcha (descargas y «michi-actividad»).
-//  Lo de Windows lo hace el proceso principal (main/plus/controls.js).
+//  Un diálogo de módulos, como un centro de control: Bluetooth y salida de
+//  audio, el estado del PC en anillos (cada 2 s solo mientras está abierto),
+//  pantalla, sonido general, el volumen de cada app que suena y lo que está en
+//  marcha (descargas y «michi-actividad»). Lo de Windows lo hace el proceso
+//  principal (main/plus/controls.js).
 // =============================================================================
 
 import { $, setText } from './utils.js';
 
 const decimal = value => String(value).replace('.', ',');
-const percent = value => (Number.isFinite(value) ? `${Math.round(value)} %` : '—');
+const clamp = value => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 
-function setMeter(name, value, note) {
-  const meter = document.querySelector(`.qc-meter[data-meter="${name}"]`);
-  if (!meter) return;
-  setText($(`qc-${name}`), percent(value));
-  meter.style.setProperty('--qc-fill', String(Number.isFinite(value) ? Math.max(0, Math.min(100, value)) / 100 : 0));
-  meter.dataset.hot = String(Number.isFinite(value) && value >= 90);
+/** Pinta el relleno blanco de un deslizador grueso. */
+function paintFat(input) {
+  input.style.setProperty('--v', String(clamp(input.value)));
+}
+
+function setRing(name, value, note) {
+  const ring = document.querySelector(`.qc-ring[data-meter="${name}"]`);
+  if (!ring) return;
+  const known = Number.isFinite(value);
+  setText($(`qc-${name}`), known ? `${Math.round(value)}%` : '—');
+  ring.style.setProperty('--qc-value', String(known ? clamp(value) : 0));
+  ring.dataset.hot = String(known && value >= 90);
   const noteEl = $(`qc-${name}-note`);
-  if (noteEl) setText(noteEl, note || '');
+  if (noteEl && note) setText(noteEl, note);
 }
 
 /** Lo que manda main/plus/monitor.js: { cpu, ram:{usedGb,totalGb,percent}, disk:{freeGb,totalGb,percent} } */
 export function renderMonitor(sample) {
   if (!sample) return;
-  setMeter('cpu', sample.cpu);
+  setRing('cpu', sample.cpu);
   const ram = sample.ram;
-  setMeter('ram', ram?.percent, ram ? `${decimal(ram.usedGb)} de ${decimal(ram.totalGb)} GB` : '');
+  setRing('ram', ram?.percent, ram ? `RAM · ${decimal(ram.usedGb)} GB` : 'RAM');
   const disk = sample.disk;
-  setMeter('disk', disk?.percent, disk ? `${decimal(disk.freeGb)} GB libres` : '');
+  setRing('disk', disk?.percent, disk ? `Disco · ${decimal(disk.freeGb)} GB` : 'Disco');
+}
+
+function speakerIcon(muted) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${muted ? 'i-speaker-slash' : 'i-speaker'}"></use></svg>`;
 }
 
 function appRow(app, api, refresh) {
   const row = document.createElement('li');
   row.className = 'qc-app';
   row.dataset.active = String(app.active === true);
-  const name = document.createElement('span');
-  name.className = 'qc-app-name';
-  name.textContent = app.name;
-  name.title = app.name;
+  row.dataset.muted = String(app.muted === true);
   const range = document.createElement('input');
   range.type = 'range';
   range.min = '0';
@@ -47,22 +55,33 @@ function appRow(app, api, refresh) {
   range.step = '1';
   range.value = String(app.volume);
   range.setAttribute('aria-label', `Volumen de ${app.name}`);
+  range.title = `${app.name} · ${app.volume}%`;
+  paintFat(range);
+  const name = document.createElement('span');
+  name.className = 'qc-app-name';
+  name.textContent = app.name;
+  // Con poco volumen el nombre queda sobre la parte gris: que se lea igual.
+  const labelLight = () => { row.dataset.lightLabel = String(Number(range.value) < 45); };
+  labelLight();
   const mute = document.createElement('button');
   mute.type = 'button';
   mute.className = 'qc-mute';
   mute.setAttribute('aria-pressed', String(app.muted === true));
   mute.setAttribute('aria-label', app.muted ? `Activar el sonido de ${app.name}` : `Silenciar ${app.name}`);
   mute.title = app.muted ? 'Activar sonido' : 'Silenciar';
-  mute.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${app.muted ? 'i-speaker-slash' : 'i-speaker'}"></use></svg>`;
+  mute.innerHTML = speakerIcon(app.muted);
   let timer;
   range.addEventListener('input', () => {
+    paintFat(range);
+    labelLight();
+    range.title = `${app.name} · ${range.value}%`;
     clearTimeout(timer);
     timer = setTimeout(() => api.setAppVolume(app.pid, Number(range.value)).catch(() => {}), 120);
   });
   mute.addEventListener('click', () => {
     api.setAppMute(app.pid, app.muted !== true).then(refresh).catch(() => {});
   });
-  row.append(name, range, mute);
+  row.append(range, mute, name);
   return row;
 }
 
@@ -78,9 +97,8 @@ function liveRow(item) {
   detail.textContent = item.detail;
   row.append(title, detail);
   if (Number.isFinite(item.progress)) {
-    const bar = document.createElement('i');
-    bar.style.setProperty('--qc-fill', String(item.progress));
-    row.append(bar);
+    row.style.setProperty('--qc-progress', String(item.progress));
+    row.append(document.createElement('i'));
   }
   return row;
 }
@@ -100,11 +118,33 @@ export function initQuickControls(bindPanelDialog) {
   const dialog = $('quick-controls');
   if (!api?.controls || !trigger || !dialog) return null;
   const brightness = $('qc-brightness');
-  const brightnessValue = $('qc-brightness-value');
+  const master = $('qc-master');
+  const masterMute = $('qc-master-mute');
   const bluetooth = $('qc-bluetooth');
   const output = $('qc-output');
   const status = $('qc-status');
   let version = 0;
+  let masterMuted = false;
+
+  function showMaster(state) {
+    master.disabled = !state;
+    masterMute.disabled = !state;
+    if (!state) return;
+    master.value = String(state.volume);
+    paintFat(master);
+    masterMuted = state.muted === true;
+    masterMute.setAttribute('aria-pressed', String(masterMuted));
+    masterMute.setAttribute('aria-label', masterMuted ? 'Activar el sonido' : 'Silenciar todo');
+    masterMute.innerHTML = speakerIcon(masterMuted);
+    $('qc-master-row').title = state.name ? `Sonido · ${state.name} · ${state.volume}%` : `Sonido · ${state.volume}%`;
+  }
+
+  function showBluetooth(state) {
+    const available = state?.available === true;
+    bluetooth.disabled = !available;
+    bluetooth.setAttribute('aria-checked', String(available && state.on === true));
+    setText($('qc-bluetooth-state'), !available ? 'No disponible' : state.on ? 'Activado' : 'Desactivado');
+  }
 
   async function refresh() {
     const mine = ++version;
@@ -118,20 +158,19 @@ export function initQuickControls(bindPanelDialog) {
     const apps = state.apps || [];
     $('qc-apps').replaceChildren(...apps.map(app => appRow(app, api, refresh)));
     $('qc-apps-empty').hidden = apps.length > 0;
-    $('qc-bluetooth-row').hidden = !state.bluetooth?.available;
-    bluetooth.setAttribute('aria-checked', String(state.bluetooth?.on === true));
+    showMaster(state.master);
+    showBluetooth(state.bluetooth);
     const hasBrightness = Number.isFinite(state.brightness);
-    $('qc-brightness-row').hidden = !hasBrightness;
-    if (hasBrightness) {
-      brightness.value = String(state.brightness);
-      setText(brightnessValue, String(state.brightness));
-    }
+    brightness.disabled = !hasBrightness;
+    $('qc-brightness-row').title = hasBrightness ? `Pantalla · ${state.brightness}%` : 'Solo la pantalla del portátil deja cambiar el brillo';
+    if (hasBrightness) brightness.value = String(state.brightness);
+    paintFat(brightness);
   }
 
   async function refreshOutputs() {
     const audio = await window.notch.audio?.getState?.().catch(() => null);
-    const devices = audio?.devices || [];
-    $('qc-output-row').hidden = devices.length < 2;
+    const devices = audio?.devices?.length ? audio.devices : [{ id: '', name: 'Predeterminada', isDefault: true }];
+    output.disabled = devices.length < 2;
     output.replaceChildren(...devices.map(device => {
       const option = document.createElement('option');
       option.value = device.id;
@@ -162,16 +201,26 @@ export function initQuickControls(bindPanelDialog) {
 
   let brightnessTimer;
   brightness.addEventListener('input', () => {
-    setText(brightnessValue, brightness.value);
+    paintFat(brightness);
     clearTimeout(brightnessTimer);
     brightnessTimer = setTimeout(() => api.setBrightness(Number(brightness.value)).catch(() => {}), 200);
+  });
+  let masterTimer;
+  master.addEventListener('input', () => {
+    paintFat(master);
+    clearTimeout(masterTimer);
+    masterTimer = setTimeout(() => api.setMasterVolume?.(Number(master.value)).catch(() => {}), 120);
+  });
+  masterMute.addEventListener('click', async () => {
+    const reply = await api.setMasterMute?.(!masterMuted).catch(() => null);
+    if (reply?.ok) showMaster(reply.master);
   });
   bluetooth.addEventListener('click', async () => {
     const next = bluetooth.getAttribute('aria-checked') !== 'true';
     bluetooth.disabled = true;
     const reply = await api.setBluetooth(next).catch(() => null);
     bluetooth.disabled = false;
-    if (reply?.ok) bluetooth.setAttribute('aria-checked', String(reply.bluetooth?.on === true));
+    if (reply?.ok) showBluetooth(reply.bluetooth);
     else setText(status, 'Windows no dejó cambiar el Bluetooth. Puede que otra app lo esté usando.');
   });
   output.addEventListener('change', () => window.notch.audio?.setOutput?.(output.value));

@@ -5,6 +5,9 @@
 //    stdin  ← "app-volumes"                 → {"type":"app-volumes","apps":[{pid,name,volume,muted,active}]}
 //             "app-volume <pid> <0-100>"     → cambia el volumen de esa app (y responde con la lista)
 //             "app-mute <pid> on|off"        → la silencia o le quita el silencio
+//             "master-volume <0-100>"        → cambia el volumen general (y responde con la lista)
+//             "master-mute on|off"           → silencia la salida o le quita el silencio
+//             (la lista lleva también "master":{volume,muted}, el volumen general)
 //             "bluetooth get|on|off"         → {"type":"bluetooth","available":true,"on":false,"ok":true}
 //  Solo toca el volumen de las sesiones de audio de la salida predeterminada y
 //  la radio Bluetooth (como el botón del centro de actividades). No graba nada.
@@ -41,6 +44,15 @@ internal static class QuickControlsModule
                 SendApps();
                 return true;
             }
+            case "master-volume":
+                if (int.TryParse((argument ?? "").Trim(), out var level))
+                    WithEndpoint(endpoint => endpoint.MasterVolumeLevelScalar = Math.Clamp(level, 0, 100) / 100f);
+                SendApps();
+                return true;
+            case "master-mute":
+                WithEndpoint(endpoint => endpoint.Mute = (argument ?? "").Trim() == "on");
+                SendApps();
+                return true;
             case "bluetooth":
                 await Bluetooth(argument?.Trim().ToLowerInvariant() ?? "get");
                 return true;
@@ -68,6 +80,20 @@ internal static class QuickControlsModule
         }
     }
 
+    private static void WithEndpoint(Action<AudioEndpointVolume> change)
+    {
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            change(device.AudioEndpointVolume);
+        }
+        catch (Exception ex)
+        {
+            Program.LogError("No se pudo cambiar el volumen general: " + ex.Message);
+        }
+    }
+
     private static string AppName(AudioSessionControl session, uint pid)
     {
         if (session.IsSystemSoundsSession) return "Sonidos del sistema";
@@ -87,10 +113,17 @@ internal static class QuickControlsModule
     private static void SendApps()
     {
         var apps = new List<object>();
+        object? master = null;
         try
         {
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            master = new
+            {
+                volume = (int)Math.Round(device.AudioEndpointVolume.MasterVolumeLevelScalar * 100),
+                muted = device.AudioEndpointVolume.Mute,
+                name = device.FriendlyName,
+            };
             device.AudioSessionManager.RefreshSessions();
             var sessions = device.AudioSessionManager.Sessions;
             var seen = new HashSet<uint>();
@@ -115,7 +148,7 @@ internal static class QuickControlsModule
         {
             Program.LogError("No se pudo leer el volumen de las apps: " + ex.Message);
         }
-        Program.Send(new { type = "app-volumes", apps });
+        Program.Send(new { type = "app-volumes", apps, master });
     }
 
     private static async Task Bluetooth(string action)

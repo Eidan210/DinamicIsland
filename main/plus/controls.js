@@ -76,7 +76,7 @@ async function describe() {
   const [apps, bluetooth, brightness] = await Promise.all([
     ask('app-volumes', 'app-volumes'), ask('bluetooth get', 'bluetooth'), getBrightness(),
   ]);
-  return { ok: true, apps: core.cleanApps(apps), bluetooth: core.cleanBluetooth(bluetooth), brightness };
+  return { ok: true, apps: core.cleanApps(apps), master: core.cleanMaster(apps), bluetooth: core.cleanBluetooth(bluetooth), brightness };
 }
 
 async function setAppVolume(pid, value) {
@@ -89,6 +89,18 @@ async function setAppMute(pid, muted) {
   if (!d().premium() || !Number.isInteger(pid) || pid < 0) return { ok: false };
   const reply = await ask(`app-mute ${pid} ${muted ? 'on' : 'off'}`, 'app-volumes');
   return { ok: Boolean(reply), apps: core.cleanApps(reply) };
+}
+
+async function setMasterVolume(value) {
+  if (!d().premium() || !Number.isFinite(Number(value))) return { ok: false };
+  const reply = await ask(`master-volume ${core.clampPercent(value)}`, 'app-volumes');
+  return { ok: Boolean(reply), master: core.cleanMaster(reply) };
+}
+
+async function setMasterMute(muted) {
+  if (!d().premium()) return { ok: false };
+  const reply = await ask(`master-mute ${muted ? 'on' : 'off'}`, 'app-volumes');
+  return { ok: Boolean(reply), master: core.cleanMaster(reply) };
 }
 
 async function setBluetooth(on) {
@@ -111,4 +123,4 @@ function configureForTests(next) {
   waiting.clear();
 }
 
-module.exports = { describe, setAppVolume, setAppMute, setBluetooth, setBrightness, configureForTests };
+module.exports = { describe, setAppVolume, setAppMute, setMasterVolume, setMasterMute, setBluetooth, setBrightness, configureForTests };

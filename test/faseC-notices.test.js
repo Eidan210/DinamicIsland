@@ -18,8 +18,8 @@ describe('Fase C: Avisos (La pastilla temporal y el aviso que baja)', () => {
   // ---------------------------------------------------------------------------
   describe('Suite 1: Tokens y Estilos CSS de Avisos', () => {
     it('declara las variables de degradado --notice-from y --notice-to', () => {
-      assert.ok(styles.includes('--notice-from: #1E2A5E'), 'debe declarar --notice-from con #1E2A5E');
-      assert.ok(styles.includes('--notice-to: #5B3FA6'), 'debe declarar --notice-to con #5B3FA6');
+      assert.ok(styles.includes('--notice-from: #000000'), 'debe declarar --notice-from negro (isla estilo Apple)');
+      assert.ok(styles.includes('--notice-to: #0d0d10'), 'debe declarar --notice-to casi negro');
     });
 
     it('C1: forma de alert crece en 320 ms (--ease-spring) y encoge en 260 ms (--ease-drawer)', () => {
@@ -46,7 +46,7 @@ describe('Fase C: Avisos (La pastilla temporal y el aviso que baja)', () => {
 
     it('C2: aviso que baja del notch usa animación notice-notch-drop (460 ms, --ease-spring) y degradado', () => {
       assert.ok(styles.includes('.island[data-shape="alert"][data-alert-variant="notch-drop"]'));
-      assert.ok(styles.includes('linear-gradient(135deg, var(--notice-from), var(--notice-to))'), 'debe usar degradado azul-violeta');
+      assert.ok(styles.includes('linear-gradient(135deg, var(--notice-from), var(--notice-to))'), 'debe usar el degradado de la isla');
       assert.ok(styles.includes('@keyframes notice-notch-drop'), 'debe definir animación de bajada notice-notch-drop');
       assert.ok(styles.includes('translate: 0 -100%'), 'bajada debe iniciar en -100%');
       assert.ok(styles.includes('calc(460ms * var(--motion-scale)) var(--ease-spring)'));

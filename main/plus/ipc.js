@@ -42,6 +42,8 @@ function registerPlusIpc() {
   onRendererRequest('plus:controls-get', () => require('./controls').describe());
   onRendererRequest('plus:app-volume', (pid, value) => require('./controls').setAppVolume(Number(pid), Number(value)));
   onRendererRequest('plus:app-mute', (pid, muted) => require('./controls').setAppMute(Number(pid), muted === true));
+  onRendererRequest('plus:master-volume', value => require('./controls').setMasterVolume(Number(value)));
+  onRendererRequest('plus:master-mute', muted => require('./controls').setMasterMute(muted === true));
   onRendererRequest('plus:bluetooth', on => require('./controls').setBluetooth(on === true));
   onRendererRequest('plus:brightness', value => require('./controls').setBrightness(Number(value)));
   onRendererRequest('plus:live-get', () => require('./live').list());

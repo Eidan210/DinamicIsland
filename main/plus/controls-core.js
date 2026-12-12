@@ -32,6 +32,17 @@ function cleanApps(message) {
   return apps.slice(0, 12);
 }
 
+/** El volumen general de la salida predeterminada (o null si el WinHelper no lo dio). */
+function cleanMaster(message) {
+  const master = message?.master;
+  if (!master || !Number.isFinite(Number(master.volume))) return null;
+  return {
+    volume: clampPercent(master.volume),
+    muted: master.muted === true,
+    name: String(master.name || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 60),
+  };
+}
+
 function cleanBluetooth(message) {
   return { available: message?.available === true, on: message?.on === true, ok: message?.ok !== false };
 }
@@ -50,4 +61,4 @@ function parseBrightness(output) {
   return Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null;
 }
 
-module.exports = { clampPercent, cleanApps, cleanBluetooth, BRIGHTNESS_GET, brightnessSetScript, parseBrightness };
+module.exports = { clampPercent, cleanApps, cleanMaster, cleanBluetooth, BRIGHTNESS_GET, brightnessSetScript, parseBrightness };

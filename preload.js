@@ -376,6 +376,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     controls: () => ipcRenderer.invoke('plus:controls-get'),
     setAppVolume: (pid, value) => ipcRenderer.invoke('plus:app-volume', Number(pid), Number(value)),
     setAppMute: (pid, muted) => ipcRenderer.invoke('plus:app-mute', Number(pid), muted === true),
+    setMasterVolume: value => ipcRenderer.invoke('plus:master-volume', Number(value)),
+    setMasterMute: muted => ipcRenderer.invoke('plus:master-mute', muted === true),
     setBluetooth: on => ipcRenderer.invoke('plus:bluetooth', on === true),
     setBrightness: value => ipcRenderer.invoke('plus:brightness', Number(value)),
     liveList: () => ipcRenderer.invoke('plus:live-get'),

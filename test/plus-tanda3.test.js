@@ -242,6 +242,8 @@ test('control rápido: limpia la lista de apps y el brillo', () => {
   ] });
   assert.deepEqual(apps.map(app => app.pid), [20, 10], 'las que suenan primero');
   assert.equal(apps[0].volume, 100);
+  assert.deepEqual(ctlCore.cleanMaster({ master: { volume: 58.4, muted: true, name: 'Altavoces' } }), { volume: 58, muted: true, name: 'Altavoces' });
+  assert.equal(ctlCore.cleanMaster({ apps: [] }), null);
   assert.equal(ctlCore.parseBrightness('\r\n70\r\n'), 70);
   assert.equal(ctlCore.parseBrightness('Get-CimInstance : Not supported'), null);
   assert.match(ctlCore.brightnessSetScript(42.4), /Brightness=42/);
@@ -255,7 +257,7 @@ test('control rápido: pregunta al WinHelper y espera su respuesta', async () =>
     platform: 'win32', premium: () => true, helperReady: () => true,
     sendToHelper: command => {
       sent.push(command);
-      if (command === 'app-volumes') handlers['app-volumes']({ type: 'app-volumes', apps: [{ pid: 4, name: 'Discord', volume: 30, active: true }] });
+      if (command === 'app-volumes' || command.startsWith('master-')) handlers['app-volumes']({ type: 'app-volumes', apps: [{ pid: 4, name: 'Discord', volume: 30, active: true }], master: { volume: command === 'master-volume 40' ? 40 : 70, muted: false } });
       if (command === 'bluetooth get') handlers.bluetooth({ type: 'bluetooth', available: true, on: true });
     },
     onHelperMessage: (type, handler) => { handlers[type] = handler; },
@@ -268,6 +270,8 @@ test('control rápido: pregunta al WinHelper y espera su respuesta', async () =>
   assert.equal(state.bluetooth.on, true);
   assert.equal(state.brightness, 55);
   assert.deepEqual(sent, ['app-volumes', 'bluetooth get']);
+  assert.equal(state.master.volume, 70);
+  assert.equal((await controls.setMasterVolume(40)).master.volume, 40);
   assert.deepEqual(await controls.setAppVolume(-3, 10), { ok: false });
 });
 
@@ -275,7 +279,7 @@ test('control rápido: el WinHelper entiende las órdenes nuevas', () => {
   const program = read('helpers/WinHelper/Program.cs');
   const module = read('helpers/WinHelper/QuickControlsModule.cs');
   assert.match(program, /QuickControlsModule\.TryRunCommandAsync/);
-  for (const command of ['"app-volumes"', '"app-volume"', '"app-mute"', '"bluetooth"']) assert.ok(module.includes(command), command);
+  for (const command of ['"app-volumes"', '"app-volume"', '"app-mute"', '"master-volume"', '"master-mute"', '"bluetooth"']) assert.ok(module.includes(command), command);
 });
 
 // ---------------------------------------------------------------------------
@@ -352,5 +356,5 @@ test('la isla: Control rápido, ajustes en la Casa y arranque', () => {
   const main = read('main.js');
   for (const file of ['wellbeing', 'monitor', 'summary', 'focus-block', 'live']) assert.ok(main.includes(`'${file}'`), file);
   const preload = read('preload.js');
-  for (const method of ['wantMonitor', 'onMonitor', 'controls', 'setAppVolume', 'setBluetooth', 'setBrightness', 'liveList', 'onLive']) assert.ok(preload.includes(`${method}:`), method);
+  for (const method of ['wantMonitor', 'onMonitor', 'controls', 'setAppVolume', 'setMasterVolume', 'setMasterMute', 'setBluetooth', 'setBrightness', 'liveList', 'onLive']) assert.ok(preload.includes(`${method}:`), method);
 });
