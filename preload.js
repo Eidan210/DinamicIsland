@@ -437,6 +437,15 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     day: () => ipcRenderer.invoke('plus:day-get'),
     dayClear: () => ipcRenderer.invoke('plus:day-clear'),
     onDay: callback => subscribe('plus:day', callback),
+    translateSel: () => ipcRenderer.invoke('plus:translate-sel-get'),
+    translateSelTarget: to => ipcRenderer.invoke('plus:translate-sel-target', to),
+    translateSelCopy: () => ipcRenderer.invoke('plus:translate-sel-copy'),
+    translateSelReplace: () => ipcRenderer.invoke('plus:translate-sel-replace'),
+    translateSelClose: () => ipcRenderer.send('plus:translate-sel-close'),
+    onTranslateSel: callback => subscribe('plus:translate-sel', callback),
+    meeting: () => ipcRenderer.invoke('plus:meeting-get'),
+    meetingJoin: id => ipcRenderer.invoke('plus:meeting-join', id),
+    onMeeting: callback => subscribe('plus:meeting', callback),
   },
 
   localAi: {

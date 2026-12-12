@@ -73,8 +73,11 @@ function registerIpcHandlers() {
     if (ok && state.settings && typeof state.settings === 'object') {
       const previous = { ...state.settings };
       state.settings = config.validateSettings({ ...state.settings, [cleanKey]: value });
-      if (['shortcut', 'pageShortcuts', 'aiShortcut', 'voiceShortcut', 'ocrShortcut', 'pageOrder', 'hiddenPages'].includes(cleanKey)) {
+      if (['shortcut', 'pageShortcuts', 'aiShortcut', 'voiceShortcut', 'ocrShortcut', 'translateShortcut', 'pageOrder', 'hiddenPages'].includes(cleanKey)) {
         try { require('./shortcuts').registerShortcuts(); } catch {}
+      }
+      if (cleanKey.startsWith('meeting')) {
+        try { require('./plus/meeting').tick(); } catch {}
       }
       if (cleanKey.startsWith('calendar')) {
         try { require('./calendar').onSettingsChanged(previous); } catch {}

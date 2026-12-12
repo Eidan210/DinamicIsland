@@ -852,10 +852,17 @@
             <svg class="activity-ai-icon" viewBox="0 0 24 24"><use id="activity-ai-use" href="#i-claude"></use></svg>
             <span class="activity-ai-label" id="activity-ai-label">Pensando</span>
           </span>
+          <!-- Michi Premium (plus-meeting.js): el próximo evento de la Agenda -->
+          <span class="activity-meeting">
+            <svg class="activity-meeting-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-event"></use></svg>
+            <span class="activity-meeting-title" id="activity-meeting-title"></span>
+          </span>
         </div>
         <div class="activity-trailing">
           <span class="activity-ai-time" id="activity-ai-time">0:00</span>
           <span class="activity-text" id="activity-text">25:00</span>
+          <span class="activity-meeting-time" id="activity-meeting-time"></span>
+          <button type="button" class="activity-meeting-join" id="activity-meeting-join" hidden>Unirse</button>
           <span class="eq"><i></i><i></i><i></i><i></i></span>
         </div>
       </div>
@@ -1512,6 +1519,40 @@
         </dialog>
 
         <!-- Premium · Tu día: en qué apps se fue el tiempo hoy (solo su nombre, en este PC). -->
+        <!-- Michi Premium · traductor por selección (Ctrl+Alt+R en cualquier app) -->
+        <dialog class="michi-dialog plus-panel tsel-panel" id="tsel-panel" aria-labelledby="tsel-heading">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="tsel-heading">Traducción</h2>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar la traducción" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <div class="tsel-langs">
+            <span class="tsel-from" id="tsel-from">Detectando</span>
+            <svg class="tsel-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            <label class="tsel-to-wrap">
+              <select id="tsel-to" aria-label="Traducir al">
+                <option value="es">Español</option>
+                <option value="en">Inglés</option>
+                <option value="pt">Portugués</option>
+                <option value="fr">Francés</option>
+                <option value="de">Alemán</option>
+                <option value="it">Italiano</option>
+                <option value="ja">Japonés</option>
+                <option value="ko">Coreano</option>
+                <option value="zh">Chino</option>
+              </select>
+            </label>
+          </div>
+          <section class="qc-module tsel-texts" aria-live="polite">
+            <p class="tsel-original" id="tsel-original"></p>
+            <p class="tsel-translation" id="tsel-translation"></p>
+          </section>
+          <div class="tsel-actions">
+            <button class="study-grade" type="button" id="tsel-copy" disabled>Copiar</button>
+            <button class="michi-dialog-primary" type="button" id="tsel-replace" disabled title="Pega la traducción en lugar del texto que seleccionaste">Reemplazar</button>
+          </div>
+          <p class="michi-dialog-status qc-status" id="tsel-status" role="status"></p>
+        </dialog>
+
         <dialog class="michi-dialog plus-panel day-panel" id="day-panel" aria-labelledby="day-heading">
           <header class="michi-dialog-head qc-head">
             <h2 id="day-heading">Tu día</h2>

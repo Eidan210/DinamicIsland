@@ -104,6 +104,14 @@ function registerPlusIpc() {
   onRendererRequest('plus:study-start', id => require('./study').startStudy(String(id || '').slice(0, 40)));
   onRendererRequest('plus:day-get', () => require('./day').describe(), { casa: true });
   onRendererRequest('plus:day-clear', () => require('./day').clearHistory(), { casa: true });
+  // Tanda C: traductor por selección, calendario en la isla y dictado con puntuación
+  onRendererRequest('plus:translate-sel-get', () => require('./translate-sel').describe());
+  onRendererRequest('plus:translate-sel-target', to => require('./translate-sel').retarget(String(to || '')));
+  onRendererRequest('plus:translate-sel-copy', () => require('./translate-sel').copy());
+  onRendererRequest('plus:translate-sel-replace', () => require('./translate-sel').replace());
+  onRendererMessage('plus:translate-sel-close', () => require('./translate-sel').close());
+  onRendererRequest('plus:meeting-get', () => require('./meeting').describe(), { casa: true });
+  onRendererRequest('plus:meeting-join', id => require('./meeting').join(String(id || '')));
 
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));

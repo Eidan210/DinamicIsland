@@ -140,7 +140,7 @@ function graphUtc(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function occurrence({ provider, accountId, remoteId, title, location, start, end, allDay, etag, changedAt }) {
+function occurrence({ provider, accountId, remoteId, title, location, joinUrl, start, end, allDay, etag, changedAt }) {
   const startDate = allDay ? dateFromParts(start) : start;
   const endDate = allDay ? dateFromParts(end) : end;
   if (!startDate || !endDate) return null;
@@ -150,7 +150,8 @@ function occurrence({ provider, accountId, remoteId, title, location, start, end
     id: `${provider}:${accountId}:${remoteId}`,
     uid: `${provider}:${remoteId}`,
     title: String(title || '(Sin título)').slice(0, MAX_TITLE),
-    description: '',
+    // Premium · calendario en la isla: el enlace de la videollamada (Meet, Teams…)
+    description: /^https:\/\/\S+$/.test(String(joinUrl || '')) ? String(joinUrl).slice(0, 500) : '',
     location: String(location || '').slice(0, 255),
     date: localDate(startDate),
     time: allDay ? 'Todo el día' : localTime(startDate),
@@ -189,7 +190,8 @@ function fromGraph(item, accountId) {
   const lastDay = allDay && dateFromParts(end) ? localDate(new Date(dateFromParts(end).getTime() - 1)) : end;
   return occurrence({
     provider: 'microsoft', accountId, remoteId: item.id, title: item.subject,
-    location: item.location?.displayName, start, end: allDay ? (lastDay < start ? start : lastDay) : end, allDay,
+    location: item.location?.displayName, joinUrl: item.onlineMeeting?.joinUrl || item.onlineMeetingUrl,
+    start, end: allDay ? (lastDay < start ? start : lastDay) : end, allDay,
     etag: item['@odata.etag'], changedAt: Date.parse(item.lastModifiedDateTime || '') || 0,
   });
 }
@@ -259,6 +261,8 @@ function fromGoogle(item, accountId) {
   }
   return occurrence({
     provider: 'google', accountId, remoteId: item.id, title: item.summary, location: item.location,
+    joinUrl: item.hangoutLink || (Array.isArray(item.conferenceData?.entryPoints)
+      ? item.conferenceData.entryPoints.find(point => point?.entryPointType === 'video')?.uri : ''),
     start, end, allDay, etag: item.etag, changedAt: Date.parse(item.updated || '') || 0,
   });
 }

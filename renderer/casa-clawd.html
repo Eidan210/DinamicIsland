@@ -1250,6 +1250,65 @@
         <h4 class="settings-heading">Buscar en tu memoria y modo estudio</h4>
         <p class="field-hint">En la isla, con Ctrl+K: «Buscar en tu memoria» encuentra lo que dijiste o guardaste en tus notas, reuniones, lo que copiaste y la nota rápida; escribe una pregunta con «?» y Qwen3 te responde citando de dónde lo sacó. «Modo estudio» convierte unos apuntes de Memoria en tarjetas de repaso y te las enseña en cada descanso del Focus. Todo se hace en este PC con Qwen3; la búsqueda funciona aunque no lo hayas descargado.</p>
 
+        <h4 class="settings-heading">Traductor por selección</h4>
+        <div class="form-group" data-search-keywords="traducir traductor seleccionar selección idioma inglés">
+          <label for="setting-translateShortcut">Atajo para traducir lo que seleccionas</label>
+          <input type="text" id="setting-translateShortcut" data-key="translateShortcut" class="input-text" placeholder="Ctrl+Alt+R" spellcheck="false">
+        </div>
+        <div class="form-group">
+          <label for="setting-translateTarget">Traducir al</label>
+          <span class="select-wrap">
+            <select id="setting-translateTarget" data-key="translateTarget" class="select-field">
+              <option value="auto">Español o inglés, según el texto</option>
+              <option value="es">Español</option>
+              <option value="en">Inglés</option>
+              <option value="pt">Portugués</option>
+              <option value="fr">Francés</option>
+              <option value="de">Alemán</option>
+              <option value="it">Italiano</option>
+              <option value="ja">Japonés</option>
+              <option value="ko">Coreano</option>
+              <option value="zh">Chino</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <p class="field-hint">Selecciona un texto en cualquier app y pulsa el atajo: la isla se abre con la traducción. «Reemplazar» la pega en lugar de lo seleccionado. Usa el mismo proveedor que el traductor de la isla, y tu portapapeles queda como estaba. Deja el atajo vacío para desactivarlo.</p>
+
+        <h4 class="settings-heading">Dictado con puntuación</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-dictationSmart" data-key="dictationSmart" class="toggle-cb">
+          <label for="setting-dictationSmart">Arreglar mayúsculas, espacios y signos ¿ ¡</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-dictationCommands" data-key="dictationCommands" class="toggle-cb">
+          <label for="setting-dictationCommands">Entender «coma», «punto y aparte», «nueva línea»…</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-dictationPolish" data-key="dictationPolish" class="toggle-cb">
+          <label for="setting-dictationPolish">Repasar la puntuación con Qwen3 (tarda un poco más)</label>
+        </div>
+        <p class="field-hint">Funciona con el dictado de siempre (Ctrl+Alt+D) en cualquier app. Para que se pegue solo donde está el cursor, enciende «Pegar automáticamente el texto al terminar de dictar» en Voz. Qwen3 solo cambia signos y tildes: si cambia alguna palabra, se pega tu dictado tal cual.</p>
+
+        <h4 class="settings-heading">Calendario en la isla</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-meetingIsland" data-key="meetingIsland" class="toggle-cb">
+          <label for="setting-meetingIsland">Enseñar el próximo evento con cuenta atrás</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-meetingLeadMinutes">Aparece</label>
+          <span class="select-wrap">
+            <select id="setting-meetingLeadMinutes" data-key="meetingLeadMinutes" class="select-field">
+              <option value="5">5 minutos antes</option>
+              <option value="10">10 minutos antes</option>
+              <option value="15">15 minutos antes</option>
+              <option value="30">30 minutos antes</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <p class="field-hint">Usa los eventos de tu Agenda (enlace .ics o cuentas conectadas). Si el evento tiene un enlace de Meet, Teams, Zoom o Webex, la isla muestra «Unirse» y lo abre en tu navegador. Sigue en la isla hasta 10 minutos después de empezar.</p>
+
         <h4 class="settings-heading">Copia de seguridad de ajustes</h4>
         <div class="about-card premium-card" id="plus-backup-card" data-state="idle">
           <h4 id="plus-backup-title">Tus ajustes en un archivo</h4>

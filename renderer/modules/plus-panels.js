@@ -7,6 +7,7 @@
 //    • Modo estudio (main/plus/study.js): tarjetas de repaso de tus apuntes y
 //      repaso en cada descanso del Pomodoro.
 //    • Tu día (main/plus/day.js): en qué apps se fue el tiempo hoy.
+//  Y la hoja del traductor por selección (tanda C), que abre su atajo global.
 //  Aquí solo se pinta; todo el texto se pone con textContent.
 // =============================================================================
 
@@ -461,6 +462,89 @@ function initDay(bindPanelDialog, trigger) {
   };
 }
 
+// ---------------------------------------------------------------------------
+//  Tanda C · traductor por selección (main/plus/translate-sel.js)
+// ---------------------------------------------------------------------------
+const LANGUAGE_LABELS = { es: 'Español', en: 'Inglés', pt: 'Portugués', fr: 'Francés', de: 'Alemán', it: 'Italiano', ja: 'Japonés', ko: 'Coreano', zh: 'Chino' };
+
+function initTranslate(bindPanelDialog, trigger) {
+  const dialog = $('tsel-panel');
+  const plus = window.notch?.plus;
+  if (!dialog || !plus?.translateSel) return null;
+  const from = $('tsel-from');
+  const to = $('tsel-to');
+  const original = $('tsel-original');
+  const translation = $('tsel-translation');
+  const copy = $('tsel-copy');
+  const replace = $('tsel-replace');
+  const status = $('tsel-status');
+  let view = { phase: 'idle' };
+  let waiting = false;
+  const modal = bindPanelDialog(dialog, trigger, () => {
+    waiting = false;
+    plus.translateSelClose?.();
+  });
+
+  function render() {
+    const done = view.phase === 'done';
+    setText(from, view.fromLabel || (view.phase === 'translating' ? 'Detectando' : 'Texto'));
+    if (view.to && LANGUAGE_LABELS[view.to]) to.value = view.to;
+    setText(original, view.original || '');
+    translation.dataset.pending = String(!done);
+    setText(translation, done ? view.translation : view.phase === 'error' ? '' : 'Traduciendo…');
+    copy.disabled = !done;
+    replace.disabled = !done;
+    const notes = [];
+    if (view.phase === 'error') notes.push(view.error || 'No se pudo traducir el texto.');
+    if (done && view.providerLabel) notes.push(`Traducido con ${view.providerLabel}`);
+    if (view.cut) notes.push('Solo los primeros 800 caracteres');
+    setText(status, notes.join(' · '));
+  }
+
+  function show() {
+    if (dialog.open) return;
+    if (state.isExpanded && modal.open()) {
+      waiting = false;
+      return;
+    }
+    waiting = true;
+  }
+
+  plus.onTranslateSel?.(next => {
+    if (!next || next.phase === 'idle') return;
+    view = next;
+    render();
+    show();
+  });
+  window.notch.onExpandedChange?.(expanded => {
+    if (!expanded) {
+      if (dialog.open) modal.close();
+      return;
+    }
+    if (waiting) setTimeout(show, 380);
+  });
+
+  to.addEventListener('change', () => {
+    view = { ...view, phase: 'translating', to: to.value, fromLabel: view.fromLabel };
+    render();
+    plus.translateSelTarget(to.value).catch(() => {});
+  });
+  copy.addEventListener('click', async () => {
+    const result = await plus.translateSelCopy().catch(() => null);
+    setText(status, result?.ok ? 'Traducción copiada.' : 'No se pudo copiar.');
+  });
+  replace.addEventListener('click', async () => {
+    replace.disabled = true;
+    setText(status, 'Pegando la traducción…');
+    const result = await plus.translateSelReplace().catch(() => null);
+    if (!result?.ok) {
+      replace.disabled = false;
+      setText(status, result?.error || 'No se pudo reemplazar el texto.');
+    }
+  });
+  return { show, render: next => { view = next; render(); } };
+}
+
 export function initPlusPanels(bindPanelDialog) {
   // Las hojas se abren desde Ctrl+K: el «disparador» es el botón de la paleta.
   const trigger = $('action-palette-open');
@@ -470,6 +554,7 @@ export function initPlusPanels(bindPanelDialog) {
     recall: initRecall(bindPanelDialog, trigger),
     study: initStudy(bindPanelDialog, trigger),
     day: initDay(bindPanelDialog, trigger),
+    translate: initTranslate(bindPanelDialog, trigger),
   };
   trigger.hidden = keep; // bindPanelDialog lo enseña; aquí no le toca decidir
   // Las filas de Ctrl+K solo salen con Premium (el proceso principal lo comprueba igualmente).

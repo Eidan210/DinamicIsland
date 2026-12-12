@@ -77,6 +77,7 @@ function shortcutsKey(settings) {
     settings.aiShortcut,
     settings.voiceShortcut,
     settings.ocrShortcut,
+    settings.translateShortcut,
     settings.pageOrder,
     settings.hiddenPages,
   ]);
@@ -138,7 +139,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   try { require('./main/plus/listen').stopListening(); } catch {}
   try { require('./main/plus/pulse').stopPulse(); } catch {}
   try { require('./main/plus/recorder').shutdown(); } catch {}
-  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay']]) {
+  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay'], ['meeting', 'stopMeeting']]) {
     try { require(`./main/plus/${file}`)[stop](); } catch {}
   }
   voice.stopVoiceModule?.();
@@ -219,7 +220,7 @@ if (!hasSingleInstanceLock) {
     // Premium · tanda 3 (cada uno comprueba la edición y su ajuste antes de actuar).
     for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive'],
       ['gamer', 'startGamer'], ['automations', 'startAutomations'], ['github', 'startGithub'], ['plugins', 'startPlugins'], ['sync', 'startSync'], ['mood', 'startMood'],
-      ['day', 'startDay'], ['study', 'startStudyMode']]) {
+      ['day', 'startDay'], ['study', 'startStudyMode'], ['meeting', 'startMeeting']]) {
       try { require(`./main/plus/${file}`)[start](); } catch (error) { console.warn(`[plus] ${file}: ${error.message}`); }
     }
     schedule.initSchedule();

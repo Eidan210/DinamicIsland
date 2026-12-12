@@ -35,6 +35,8 @@ let downloadRequest = null;
 let errorTimer = null; // Temporizador para auto-recuperación de estado 'error' -> 'idle'
 // Hey Michi: mientras graba una orden, el texto va a Hey Michi y no a la tarjeta de dictado.
 let commandCapture = null; // { onLevel, onTranscript, onError }
+let polishRun = 0; // cuenta los repasos de Qwen3 (Premium)
+let polishing = false; // Qwen3 está repasando un dictado
 const stateListeners = new Set();
 
 // Configuración y variables de caché para la comprobación de privacidad del micrófono
@@ -264,6 +266,35 @@ function setVoiceState(newState, extra = {}) {
   }
 }
 
+/** Premium · dictado con puntuación (main/plus/dictation.js), o null. */
+function smartDictation() {
+  try {
+    const smart = require('./plus/dictation');
+    return smart.active() ? smart : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Enseña el dictado en la tarjeta o lo pega en la app donde estabas. */
+function deliverTranscript(text, durationMs) {
+  lastTranscript = String(text || '').trim();
+  // El texto va antes que el estado: cuando el renderer recibe 'done' ya lo tiene.
+  sendToRenderer('voice:onTranscript', {
+    text: lastTranscript,
+    durationMs,
+  });
+
+  if (lastTranscript && state.settings?.voicePasteOnFinish) {
+    setVoiceState('idle', { lastTranscript });
+    pasteToApp(lastTranscript);
+  } else {
+    // 'done' deja la tarjeta con el resultado hasta que se elija una acción o se pulse Esc.
+    // Antes se mandaba 'idle': el renderer lo toma por "descartar" y la tarjeta nunca se veía.
+    setVoiceState(lastTranscript ? 'done' : 'error', { lastTranscript, ...(lastTranscript ? {} : { error: 'no_speech' }) });
+  }
+}
+
 /** Inicializa la escucha de eventos de voz procedentes de WinHelper. */
 function initVoice() {
   // Calentamiento asíncrono preventivo de la caché de permisos (no bloquea el hilo principal)
@@ -293,26 +324,32 @@ function initVoice() {
           try { capture.onTranscript(String(msg.text || '').trim()); } catch (error) { console.warn('[voice] Hey Michi:', error.message); }
           break;
         }
-        lastTranscript = String(msg.text || '').trim();
-        // El texto va antes que el estado: cuando el renderer recibe 'done' ya lo tiene.
-        sendToRenderer('voice:onTranscript', {
-          text: lastTranscript,
-          durationMs: Number(msg.durationMs || 0),
-        });
-
-        if (lastTranscript && state.settings?.voicePasteOnFinish) {
-          setVoiceState('idle', { lastTranscript });
-          pasteToApp(lastTranscript);
-        } else {
-          // 'done' deja la tarjeta con el resultado hasta que se elija una acción o se pulse Esc.
-          // Antes se mandaba 'idle': el renderer lo toma por "descartar" y la tarjeta nunca se veía.
-          setVoiceState(lastTranscript ? 'done' : 'error', { lastTranscript, ...(lastTranscript ? {} : { error: 'no_speech' }) });
+        {
+          // Premium: órdenes habladas («coma», «punto y aparte»…), mayúsculas y ¿¡.
+          const smart = smartDictation();
+          const text = smart ? smart.format(msg.text) : String(msg.text || '').trim();
+          const durationMs = Number(msg.durationMs || 0);
+          if (text && smart?.wantsPolish()) {
+            // Qwen3 repasa la puntuación; la tarjeta sigue en «transcribiendo» mientras tanto.
+            const run = ++polishRun;
+            polishing = true;
+            setVoiceState('transcribing');
+            smart.polish(text).then(polished => {
+              if (run !== polishRun) return;
+              polishing = false;
+              if (voiceState === 'transcribing') deliverTranscript(polished || text, durationMs);
+            });
+            break;
+          }
+          deliverTranscript(text, durationMs);
         }
         break;
 
       case 'status':
         // Tras transcribir, el ayudante vuelve a 'idle' por su cuenta: la tarjeta no debe cerrarse por eso.
         if (msg.status === 'idle' && ['done', 'error'].includes(voiceState)) break;
+        // Ni mientras Qwen3 repasa el dictado (Premium).
+        if (msg.status === 'idle' && voiceState === 'transcribing' && polishing) break;
         if (msg.status === 'recording' || msg.status === 'transcribing' || msg.status === 'idle') {
           setVoiceState(msg.status);
         }
@@ -483,6 +520,8 @@ function stopVoice() {
 function cancelVoice() {
   if (commandCapture) return cancelCommand();
   if (voiceState === 'recording' || voiceState === 'transcribing') {
+    polishRun += 1; // un repaso de Qwen3 en curso ya no se pega
+    polishing = false;
     sendToHelper('voice cancel');
     setVoiceState('idle');
     return true;

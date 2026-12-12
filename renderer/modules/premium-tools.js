@@ -11,6 +11,7 @@ import { initQuickControls } from './quick-controls.js';
 import { initGithubPanel } from './github-panel.js';
 import { initRecorder } from './recorder.js';
 import { initPlusPanels } from './plus-panels.js';
+import { initPlusMeeting } from './plus-meeting.js';
 
 let quickControls = null;
 let githubPanel = null;
@@ -386,6 +387,7 @@ export function initPremiumTools() {
   }
   recorder = initRecorder();
   plusPanels = initPlusPanels(bindPanelDialog);
+  initPlusMeeting();
   initActionPalette();
   initChatNoteDraft();
   const explain = $('quick-explain');

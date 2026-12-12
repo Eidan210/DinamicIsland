@@ -22,6 +22,10 @@ function prettyAccelerator(accelerator) {
   return accelerator.replace(/\b(CommandOrControl|CmdOrCtrl|Control)\b/gi, 'Ctrl');
 }
 
+function isPremium() {
+  try { return require('./edition').isPremiumEdition(); } catch { return false; }
+}
+
 /** Intenta registrar un atajo. Devuelve true si lo consiguió. */
 function tryRegister(accelerator, action) {
   try {
@@ -68,6 +72,13 @@ function registerShortcuts() {
     const ocr = require('./ocr');
     if (!tryRegister(state.settings.ocrShortcut, () => ocr.startOcrCapture())) {
       failed.push(state.settings.ocrShortcut);
+    }
+  }
+
+  // Premium · traductor por selección (Control+Alt+R por defecto)
+  if (state.settings.translateShortcut && isPremium()) {
+    if (!tryRegister(state.settings.translateShortcut, () => { void require('./plus/translate-sel').run(); })) {
+      failed.push(state.settings.translateShortcut);
     }
   }
 

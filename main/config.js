@@ -161,6 +161,14 @@ const DEFAULT_SETTINGS = {
   // Premium · 12 funciones más, tanda B
   dayHistory: true, // historial de tu día: cuánto tiempo pasa cada app delante (solo el nombre, en este PC)
   daySummaryHour: 21, // resumen del día en la isla desde esa hora (0 = no enviarlo)
+  // Premium · 12 funciones más, tanda C
+  translateShortcut: 'Control+Alt+R', // traductor por selección ("" = sin atajo)
+  translateTarget: 'auto', // 'auto': lo que está en español va al inglés y lo demás al español
+  dictationSmart: true, // dictado con puntuación: órdenes habladas, mayúsculas y ¿¡
+  dictationCommands: true, // «coma», «punto y aparte», «nueva línea»… (solo en español)
+  dictationPolish: false, // además, Qwen3 repasa la puntuación y las tildes (más lento)
+  meetingIsland: true, // calendario en la isla: cuenta atrás y botón «Unirse»
+  meetingLeadMinutes: 10, // cuántos minutos antes aparece (5, 10, 15 o 30)
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -524,6 +532,13 @@ function validateSettings(data) {
   result.dayHistory = result.dayHistory !== false;
   const summaryHour = Math.round(Number(result.daySummaryHour));
   result.daySummaryHour = require('./plus/day-core').HOURS.includes(summaryHour) ? summaryHour : DEFAULT_SETTINGS.daySummaryHour;
+  result.translateShortcut = typeof result.translateShortcut === 'string' ? result.translateShortcut.trim().slice(0, 60) : DEFAULT_SETTINGS.translateShortcut;
+  result.translateTarget = require('./plus/translate-sel-core').cleanTarget(result.translateTarget);
+  result.dictationSmart = result.dictationSmart !== false;
+  result.dictationCommands = result.dictationCommands !== false;
+  result.dictationPolish = result.dictationPolish === true;
+  result.meetingIsland = result.meetingIsland !== false;
+  result.meetingLeadMinutes = require('./plus/meeting-core').cleanLead(result.meetingLeadMinutes);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

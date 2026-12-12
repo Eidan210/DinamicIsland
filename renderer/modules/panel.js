@@ -151,10 +151,13 @@ export function initPanel() {
     // La tarjeta del dictado y la caja de IA rápida tienen sus propios botones y texto: un clic ahí no abre el panel
     // (antes Copiar, IA y Pegar lo abrían por encima y la caja de IA quedaba tapada).
     if (event.target instanceof Element && event.target.closest('.voice-banner, .ai-input-view')) return;
+    // «Unirse» del calendario en la isla (Premium) abre la llamada, no el panel.
+    if (event.target instanceof Element && event.target.closest('.activity-meeting-join')) return;
     const activity = getActivity();
     if (state.shape === 'banner' || (state.shape === 'activity' && activity === 'music')) showTab('music');
     else if (state.shape === 'activity' && activity === 'pomodoro') showTab('focus');
     else if (state.shape === 'activity' && activity === 'ai') showTab('ai');
+    else if (state.shape === 'activity' && activity === 'meeting') showTab('agenda');
     window.notch.expand();
   });
 

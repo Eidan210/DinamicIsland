@@ -190,6 +190,9 @@ export function getActivities(now = Date.now()) {
   const { pomodoro, media, settings, ai } = state;
   const activities = [];
 
+  // Premium · calendario en la isla: una reunión que empieza ya va primero.
+  if (state.meeting && settings.meetingIsland !== false && now < state.meeting.untilMs) activities.push('meeting');
+
   // Claude Code (o Antigravity) trabajando o esperándote; al terminar, se ve
   // "Hecho" unos segundos.
   const aiLive = settings.aiActivity !== false && (
