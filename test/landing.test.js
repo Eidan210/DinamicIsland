@@ -186,3 +186,16 @@ describe('Landing de Michi', () => {
     assert.match(css, /\.mascot-cards\[data-costume="headphones"\]\s+\.mascot-pose-layer\s*\{\s*display:\s*none;/);
   });
 });
+
+it('la landing compara Michi gratis y Michi Premium en una tabla accesible', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'landing', 'index.html'), 'utf8');
+  const table = html.slice(html.indexOf('<section class="compare"'), html.indexOf('</section>', html.indexOf('<section class="compare"')));
+  assert.match(table, /<table class="compare-table">/);
+  assert.match(table, /<caption class="sr-only">/);
+  assert.match(table, /<th scope="col"><span class="compare-name">Michi gratis<\/span>/);
+  assert.match(table, /<span class="compare-name">Michi Premium<\/span><a class="compare-cta" href="\/canjear">/);
+  const rows = table.match(/<tr><th scope="row">/g) || [];
+  assert.ok(rows.length >= 20);
+  for (const row of table.match(/<tr><th scope="row">.*?<\/tr>/g)) assert.equal((row.match(/<td/g) || []).length, 2, row);
+  assert.doesNotMatch(table, /€|\bCOP\b|\$|prueba gratis/i, 'la tabla no habla de precios ni de prueba');
+});

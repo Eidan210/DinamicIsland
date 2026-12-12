@@ -1373,17 +1373,22 @@
     <section id="pago-beta" class="pricing-section">
       <div class="container">
         <div class="section-head centered">
-          <h2 class="section-title">Elige tu edición</h2>
-          <p class="section-sub">Descarga Michi gratis para Windows, o activa Premium con tu código.</p>
+          <p class="eyebrow">Ediciones</p>
+          <h2 class="section-title">¿Qué Michi es <em>para ti?</em></h2>
+          <p class="section-sub">Las dos traen la misma isla. Premium le suma IA que corre en tu PC y herramientas para trabajar.</p>
         </div>
         <div class="pricing-grid commerce-grid">
           <article class="pricing-card reveal-card">
             <header class="pricing-head">
+              <div class="edition-island" aria-hidden="true"><span class="edition-island-pill"><i></i><b></b></span></div>
               <h3>Michi gratis</h3>
               <p class="plan-summary">El instalador gratuito para Windows 11 x64, con código fuente bajo licencia MIT.</p>
             </header>
             <div class="plan-price"><strong class="price-amount">Gratis</strong></div>
             <ul class="plan-features">
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Música con letra, Focus y Agenda en la isla</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Aprueba acciones de IA con una tecla</span></li>
+              <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>El gatito, su casa y modo juego</span></li>
               <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Instalador gratuito, sin cuenta ni código</span></li>
               <li><svg class="icon-14" aria-hidden="true"><use href="#i-check"></use></svg><span>Código fuente disponible en GitHub</span></li>
             </ul>
@@ -1391,6 +1396,7 @@
           </article>
           <article class="pricing-card pricing-card-featured reveal-card" id="premium-card">
             <header class="pricing-head">
+              <div class="edition-island edition-island-premium" aria-hidden="true"><span class="edition-island-pill"><i></i><b></b></span></div>
               <h3 id="premium-name">Michi Premium</h3>
               <p id="premium-description" class="plan-summary">Edición de pago único con IA local, biblioteca de notas y atajos para pasar del chat al trabajo.</p>
             </header>
@@ -1398,13 +1404,16 @@
               <div class="price-row"><strong id="premium-price" class="price-amount">≈ 10 €</strong><span id="premium-billing" class="price-unit">Precio previsto · pago único</span></div>
               <p id="premium-detail" class="price-note">El importe final se publicará en pesos colombianos.</p>
             </div>
-            <ul id="premium-features" class="plan-features">
-              <li>IA local con Qwen3, sin cargo por consulta</li>
-              <li>Memoria Markdown con enlaces y consultas a tus notas</li>
-              <li>Borradores Markdown del chat con Qwen3 local</li>
-              <li>Paleta Ctrl+K para buscar notas y ejecutar acciones</li>
-              <li>Dictado local con idioma, modelo y atajo configurables</li>
-            </ul>
+            <div class="plan-includes">
+              <p class="plan-includes-lead">Todo lo de Michi gratis, y además:</p>
+              <ul id="premium-features" class="plan-features">
+                <li>IA local con Qwen3, sin cargo por consulta</li>
+                <li>Memoria Markdown con enlaces y consultas a tus notas</li>
+                <li>Borradores Markdown del chat con Qwen3 local</li>
+                <li>Paleta Ctrl+K para buscar notas y ejecutar acciones</li>
+                <li>Dictado local con idioma, modelo y atajo configurables</li>
+              </ul>
+            </div>
             <footer class="pricing-foot">
               <p id="premium-status" class="plan-summary" role="status">Venta en preparación</p>
               <p class="plan-summary premium-code-link">¿Tienes un código? <a href="/canjear">Canjéalo aquí</a></p>
@@ -1415,6 +1424,56 @@
             </footer>
           </article>
         </div>
+        <section class="compare" id="comparar" aria-labelledby="compare-title">
+          <h3 class="compare-title" id="compare-title">Compara las ediciones.</h3>
+          <table class="compare-table">
+            <caption class="sr-only">Qué trae Michi gratis y qué suma Michi Premium</caption>
+            <thead>
+              <tr>
+                <td class="compare-corner"></td>
+                <th scope="col"><span class="compare-name">Michi gratis</span><a class="compare-cta" href="./assets/Notch-Setup-0.23.0-beta.8-x64.exe" download>Descargar</a></th>
+                <th scope="col" class="compare-premium"><span class="compare-name">Michi Premium</span><a class="compare-cta" href="/canjear">Canjear código</a></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="compare-group"><th scope="rowgroup" colspan="3">La isla</th></tr>
+              <tr><th scope="row">Música con portada, onda y letra sincronizada</th><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Focus con temporizador</th><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Agenda con tareas y calendario del mes</th><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Aprobar acciones de Claude Code y Antigravity</th><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">El gatito, su casa y tema claro u oscuro</th><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Modo juego con lecturas de GPU y CPU</th><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+            </tbody>
+            <tbody>
+              <tr class="compare-group"><th scope="rowgroup" colspan="3">Inteligencia en tu PC</th></tr>
+              <tr><th scope="row">Escribe por ti</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Michi te conoce, con memoria automática</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Pregunta a tus notas y a tu memoria</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Del chat a una nota con un clic</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">«¿Qué es esto?» con Qwen3-VL</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Resume y traduce lo que copias</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Hey Michi y dictado inteligente</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Paleta Ctrl+K</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+            </tbody>
+            <tbody>
+              <tr class="compare-group"><th scope="rowgroup" colspan="3">Para trabajar</th></tr>
+              <tr><th scope="row">Calendarios de Outlook y Google</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Responde correos desde la isla</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Eliges qué apps avisan en la isla</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Únete a reuniones desde la isla</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Terminal y panel de GitHub en vivo</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Modo estudio y perfiles Clase, Gaming y Noche</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Plugins</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+              <tr><th scope="row">Copia de seguridad y sincronización</th><td><span class="compare-no" aria-hidden="true"></span><span class="sr-only">No incluido</span></td><td><svg class="compare-yes" aria-hidden="true"><use href="#i-check"></use></svg><span class="sr-only">Incluido</span></td></tr>
+            </tbody>
+            <tbody>
+              <tr class="compare-group"><th scope="rowgroup" colspan="3">Cómo la consigues</th></tr>
+              <tr><th scope="row">Instalación</th><td class="compare-text">Descarga directa, sin cuenta</td><td class="compare-text">Con tu código de acceso</td></tr>
+              <tr><th scope="row">Equipos</th><td class="compare-text">Los que quieras</td><td class="compare-text">Hasta 3 por código</td></tr>
+              <tr><th scope="row">Requisitos</th><td class="compare-text">Windows 11 x64</td><td class="compare-text">Windows 11 x64</td></tr>
+            </tbody>
+          </table>
+        </section>
         <div class="commerce-trust">
           <svg class="icon-16" aria-hidden="true"><use href="#i-card"></use></svg>
           <p>Pagos a través de Wompi, pasarela <a href="https://docs.wompi.co/docs/colombia/metodos-de-pago/" target="_blank" rel="noopener noreferrer">con certificación PCI DSS</a>.</p>
