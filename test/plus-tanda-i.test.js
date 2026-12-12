@@ -165,3 +165,104 @@ test('conexiones: chat, Focus, tareas, isla y Casa', () => {
   for (const file of ['renderer/modules/plus-memory.js', 'renderer/casa-plus.js']) assert.doesNotMatch(read(file), /\.inner[H]TML/);
   assert.doesNotMatch(read('renderer/plus-tools.css').split('Tanda I ·')[1] || '', /animation|infinite/);
 });
+
+// ---------------------------------------------------------------------------
+//  Memoria automática: aprende de lo que cuentas en el chat (solo tus palabras)
+// ---------------------------------------------------------------------------
+test('te conoce · automática: aprende de lo que cuentas de ti', () => {
+  const state = knowCore.newState();
+  const first = knowCore.learn(state, 'Hola, me llamo Ana Gómez y estoy aprendiendo Java en Campuslands', T0);
+  assert.deepEqual(first.learned.map(f => f.text), ['Se llama Ana Gómez', 'Está aprendiendo Java en Campuslands']);
+  assert.ok(first.learned.every(f => f.source === 'auto'));
+  assert.equal(knowCore.learn(state, 'Prefiero respuestas cortas y con ejemplos.', T0).learned[0].text, 'Prefiere respuestas cortas y con ejemplos');
+  assert.equal(knowCore.learn(state, 'Respóndeme siempre en español', T0).learned[0].text, 'Quiere que le respondas en español');
+  // Repetir no duplica; lo nuevo con la misma clave reemplaza a lo viejo.
+  assert.equal(knowCore.learn(state, 'me llamo Ana Gómez', T0).learned.length, 0);
+  knowCore.learn(state, 'Vivo en Medellín', T0);
+  knowCore.learn(state, 'vivo en Bogotá', T0 + 1);
+  assert.deepEqual(state.facts.filter(f => f.key === 'city').map(f => f.text), ['Vive en Bogotá']);
+});
+
+test('te conoce · automática: no aprende lo que no es sobre ti ni temas delicados', () => {
+  const state = knowCore.newState();
+  for (const message of [
+    '¿me gusta el café?',
+    'Escribe un correo diciendo que me llamo Pedro',
+    'Traduce: I live in Paris',
+    'tengo 17 años',
+    'tengo ansiedad y me gusta correr',
+    'me gusta esta respuesta',
+    'estudio para el examen de mañana',
+    'mi contraseña es gato123',
+    'si vivo en Cali, ¿qué me recomiendas?',
+    'mira este código ```vivo en Lima```',
+    `prefiero ${'algo largo '.repeat(80)}`,
+  ]) assert.deepEqual(knowCore.learn(state, message, T0).learned, [], message);
+  assert.equal(state.facts.length, 0);
+});
+
+test('te conoce · automática: «olvida que…» y lo que escribiste tú no se borra solo', () => {
+  const state = knowCore.newState();
+  knowCore.learn(state, 'vivo en Bogotá', T0);
+  const result = knowCore.learn(state, 'Olvida que vivo en Bogotá', T0);
+  assert.deepEqual(result.forgotten.map(f => f.text), ['Vive en Bogotá']);
+  assert.equal(state.facts.length, 0);
+  assert.equal(knowCore.learn(state, 'olvida eso', T0).forgotten.length, 0);
+  // Lleno: lo aprendido más viejo deja sitio; lo tuyo nunca.
+  for (let i = 0; i < knowCore.MAX_FACTS; i++) knowCore.addFact(state, `Cosa mía ${i}`, T0);
+  assert.equal(knowCore.learn(state, 'me gusta el café', T0).learned.length, 0);
+  state.facts.pop();
+  knowCore.learn(state, 'me gusta el café', T0);
+  knowCore.learn(state, 'me gusta el té', T0 + 5);
+  assert.equal(state.facts.length, knowCore.MAX_FACTS);
+  assert.ok(state.facts.some(f => f.text === 'Le gusta el té'));
+  assert.ok(!state.facts.some(f => f.text === 'Le gusta el café'));
+  // Se guarda con su origen y se limpia al leer.
+  const stored = knowCore.cleanStored({ facts: [{ id: 'ka1', text: 'Le gusta el té', source: 'auto', key: 'BAD KEY' }, { id: 'ka2', text: 'Tiene ansiedad', source: 'auto' }] });
+  assert.deepEqual(stored.facts, [{ id: 'ka1', text: 'Le gusta el té', at: 0, source: 'auto' }]);
+});
+
+test('te conoce · automática: respeta los ajustes y avisa al chat', () => {
+  let settings = { knowMe: true, knowMeAuto: true };
+  let written = null;
+  const sent = [];
+  knowMe.configureForTests({ premium: () => true, settings: () => settings, read: () => null, write: d => { written = d; }, remove: () => { written = null; }, send: (c, v) => sent.push(c), now: () => T0 });
+  try {
+    const learned = knowMe.learnFrom('Estoy aprendiendo Python');
+    assert.deepEqual(learned.learned.map(f => f.text), ['Está aprendiendo Python']);
+    assert.equal(written.facts[0].source, 'auto');
+    assert.ok(sent.includes('plus:know-me'));
+    assert.equal(knowMe.describe().facts[0].source, 'auto');
+    assert.equal(knowMe.describe().auto, true);
+    assert.equal(knowMe.learnFrom('hola, ¿qué tal?'), null);
+    settings = { knowMe: true, knowMeAuto: false };
+    assert.equal(knowMe.learnFrom('Vivo en Cali'), null);
+    settings = { knowMe: false, knowMeAuto: true };
+    assert.equal(knowMe.learnFrom('Vivo en Cali'), null);
+    assert.equal(knowMe.count(), 1);
+  } finally { knowMe.configureForTests(null); }
+  knowMe.configureForTests({ premium: () => false, settings: () => ({}), read: () => null, write: () => {}, remove: () => {}, send: () => {}, now: () => T0 });
+  try { assert.equal(knowMe.learnFrom('Vivo en Cali'), null); } finally { knowMe.configureForTests(null); }
+  assert.equal(config.DEFAULT_SETTINGS.knowMeAuto, true);
+  assert.equal(config.validateSettings({ knowMeAuto: 'no' }).knowMeAuto, true);
+  assert.equal(config.validateSettings({ knowMeAuto: false }).knowMeAuto, false);
+});
+
+test('te conoce · automática: el chat la llama y enseña «Memoria actualizada»', () => {
+  assert.match(read('main/ai-chat.js'), /learnFrom\(message\)/);
+  assert.match(read('renderer/modules/chat.js'), /learnedNode\(message\.learned\)/);
+  const learned = read('renderer/modules/plus-learned.js');
+  assert.match(learned, /Memoria actualizada/);
+  assert.match(learned, /Deshacer/);
+  assert.doesNotMatch(learned, /innerHTML/);
+  const html = read('renderer/index.html');
+  for (const id of ['know-auto', 'know-clear', 'know-list', 'know-form', 'i-sparkles']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(read('renderer/casa-clawd.html'), /id="setting-knowMeAuto"/);
+});
+
+test('te conoce · automática: la línea del chat dice qué recordó y qué olvidó', async () => {
+  const { learnedSummary } = await import('../renderer/modules/plus-learned.js');
+  assert.deepEqual(learnedSummary({ learned: [{ id: 'k1', text: 'Se llama Ana' }], forgotten: [] }), { title: 'Memoria actualizada', detail: 'Se llama Ana' });
+  assert.deepEqual(learnedSummary({ learned: [], forgotten: [{ text: 'Vive en Cali' }] }), { title: 'Michi lo olvidó', detail: 'Olvidó: Vive en Cali' });
+  assert.equal(learnedSummary(null).detail, '');
+});

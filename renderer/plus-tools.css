@@ -395,7 +395,7 @@
   height: 26px;
   rotate: -90deg;
 }
-.activity-term-meter circle { fill: none; stroke-width: 3; }
+.activity-term-meter circle { fill: none; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
 .activity-term-meter .term-track { stroke: rgba(100, 210, 255, .2); }
 .activity-term-meter .term-fill {
   stroke: #64d2ff;
@@ -737,10 +737,9 @@
   line-height: 1.45;
   resize: none;
 }
+/* El foco lo marca el borde de color del campo (.write-field:focus-within), no un anillo azul dentro. */
 .write-panel .write-field .write-input,
-.write-panel .write-card .write-output,
-.write-panel .write-field .write-input:is(:focus, :focus-visible, :hover),
-.write-panel .write-card .write-output:is(:focus, :focus-visible, :hover) {
+.write-panel .write-card .write-output {
   border: 0 !important;
   outline: none !important;
   box-shadow: none !important;
@@ -857,6 +856,7 @@
 .write-missing[hidden] { display: none; }
 .write-result-actions { flex-wrap: nowrap; justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) {
+  .know-switch, .know-switch::after { transition: none; }
   .write-mode, .write-chip, .write-field, .write-card, .write-glow { transition: none; }
 }
 @media (forced-colors: active) {
@@ -904,13 +904,126 @@
 .privacy-row .write-again[data-armed] { border-color: transparent; background: color-mix(in srgb, #ff453a 16%, transparent); color: #ff453a; }
 
 /* ---------- Tanda I · Michi te conoce ---------- */
-.know-lead { margin: 0 0 8px; color: var(--text-dim); font-size: 12px; line-height: 1.4; }
-.know-form { display: flex; gap: 6px; margin-bottom: 8px; }
+/* Como la memoria de los asistentes conocidos: un interruptor arriba, la lista
+   con lo aprendido y lo escrito por ti, y «Olvidar» en cada cosa. */
+.know-panel { --know-tint: linear-gradient(135deg, #ff9f0a, #ff375f 45%, #0a84ff); }
+.know-hero {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: var(--qc-module);
+}
+.know-hero-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--know-tint);
+  color: #fff;
+}
+.know-hero-icon svg { width: 19px; height: 19px; fill: currentColor; stroke: none; }
+.know-hero-copy { display: grid; gap: 2px; min-width: 0; }
+.know-hero-copy strong { color: var(--text-strong); font-size: 13px; font-weight: 650; }
+.know-lead { margin: 0; color: var(--text-dim); font-size: 11.5px; line-height: 1.35; }
+/* El interruptor, al estilo de Ajustes */
+.know-switch,
+.michi-dialog .know-switch {
+  appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: 42px;
+  min-width: 42px;
+  height: 25px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-dim, #8e8e93) 34%, transparent);
+  cursor: pointer;
+  transition: background-color 220ms var(--spring-snappy, ease);
+}
+.know-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(0 0 0 / .22);
+  transition: translate 260ms var(--spring-bouncy, ease);
+}
+.know-switch:checked,
+.michi-dialog .know-switch:checked { background: #30d158; }
+.know-switch:checked::after { translate: 17px 0; }
+.know-switch:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
+.know-module { padding-bottom: 4px; }
+.know-module-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.know-clear {
+  min-height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #ff453a;
+  font: 600 11px/1 var(--font-ui, inherit);
+  cursor: pointer;
+}
+.know-clear[hidden] { display: none; }
+.know-clear[data-armed] { background: color-mix(in srgb, #ff453a 16%, transparent); }
+.know-clear:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
+.know-form { display: flex; gap: 6px; margin: 8px 0 0; }
 .know-input { flex: 1; min-width: 0; }
 .know-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.know-item { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.know-item { display: flex; align-items: center; gap: 9px; min-height: 40px; }
 .know-item + .know-item { border-top: 1px solid color-mix(in srgb, var(--text-dim, #8e8e93) 16%, transparent); }
-.know-text { flex: 1; min-width: 0; color: var(--text-strong); font-size: 12px; line-height: 1.35; }
+.know-body { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.know-text { min-width: 0; color: var(--text-strong); font-size: 12.5px; line-height: 1.35; }
+.know-source { display: inline-flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10.5px; }
+.know-source svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
+.know-item[data-source="auto"] .know-source { color: #ff9f0a; }
+
+/* «Memoria actualizada» bajo tu mensaje en el chat */
+.msg-user[data-learned] { flex-wrap: wrap; justify-content: flex-end; }
+.msg-learned {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 5px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--text-dim, #8e8e93) 11%, transparent);
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.msg-learned-icon { flex: none; width: 15px; height: 15px; fill: #ff9f0a; stroke: none; }
+.msg-learned-copy { display: flex; flex: 1; gap: 6px; min-width: 0; align-items: baseline; }
+.msg-learned-title { flex: none; color: var(--text-strong); font-weight: 650; }
+.msg-learned-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.msg-learned-actions { display: flex; flex: none; gap: 4px; }
+.msg-learned-btn {
+  min-height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-dim, #8e8e93) 16%, transparent);
+  color: var(--text-strong);
+  font: 600 11px/1 var(--font-ui, inherit);
+  cursor: pointer;
+}
+.msg-learned-btn:hover { background: color-mix(in srgb, var(--text-dim, #8e8e93) 26%, transparent); }
+.msg-learned-btn:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
+.msg-learned[data-undone] .msg-learned-icon { fill: currentColor; }
+.msg-learned[data-undone] .msg-learned-text { text-decoration: line-through; }
 .know-forget {
   flex: none;
   min-height: 24px;
@@ -928,6 +1041,12 @@
 
 @media (forced-colors: active) {
   .timeline-dot { forced-color-adjust: none; background: CanvasText; }
-  .know-forget { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; }
+  .know-forget, .know-clear, .msg-learned-btn { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; }
+  .know-switch { forced-color-adjust: none; border: 1px solid ButtonText; background: ButtonFace; }
+  .know-switch::after { background: ButtonText; }
+  .know-switch:checked { background: Highlight; }
+  .know-hero-icon { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .msg-learned { border: 1px solid CanvasText; }
+  .msg-learned-icon { fill: CanvasText; }
   .timeline-actions .write-again[data-armed] { border: 1px solid Highlight; color: Highlight; }
 }

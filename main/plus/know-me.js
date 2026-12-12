@@ -3,8 +3,9 @@
 // =============================================================================
 //  main/plus/know-me.js — Michi te conoce (Premium)
 // -----------------------------------------------------------------------------
-//  Guarda en conoce.json lo que le pides a Michi que recuerde de ti y se lo
-//  recuerda al chat. Con la IA de tu equipo (Qwen3) siempre; con las IAs en la
+//  Guarda en conoce.json lo que le pides a Michi que recuerde de ti y lo que
+//  aprende sola de lo que le cuentas en el chat («knowMeAuto», encendido de
+//  serie), y se lo recuerda al chat. Con la IA de tu equipo (Qwen3) siempre; con las IAs en la
 //  nube solo si lo permites («knowMeCloud», apagado de serie), porque ahí el
 //  texto sale de tu PC con tu mensaje.
 // =============================================================================
@@ -50,8 +51,9 @@ function describe() {
     premium: d().premium(),
     enabled: settings.knowMe !== false,
     cloud: settings.knowMeCloud === true,
+    auto: settings.knowMeAuto !== false,
     max: core.MAX_FACTS,
-    facts: load().facts.map(fact => ({ id: fact.id, text: fact.text, at: fact.at })),
+    facts: load().facts.map(fact => ({ id: fact.id, text: fact.text, at: fact.at, source: fact.source === 'auto' ? 'auto' : 'manual' })),
   };
 }
 
@@ -72,6 +74,24 @@ function add(text) {
   if (!result.ok) return result;
   try { persist(); } catch { return { ok: false, error: 'No se pudo guardar en este PC.' }; }
   return { ok: true, view: changed() };
+}
+
+/**
+ * Memoria automática: mira tu mensaje del chat (solo tus palabras) y guarda lo
+ * que cuentas de ti, u olvida lo que le pides olvidar. Devuelve
+ * { learned: [{ id, text }], forgotten: [{ text }] } o null si no cambió nada.
+ */
+function learnFrom(text) {
+  if (!enabled() || d().settings().knowMeAuto === false) return null;
+  const before = load().facts.slice();
+  const result = core.learn(state, String(text || ''), d().now());
+  if (!result.learned.length && !result.forgotten.length) return null;
+  try { persist(); } catch { state.facts = before; return null; }
+  changed();
+  return {
+    learned: result.learned.map(fact => ({ id: fact.id, text: fact.text })),
+    forgotten: result.forgotten.map(fact => ({ text: fact.text })),
+  };
 }
 
 function forget(id) {
@@ -102,4 +122,4 @@ function configureForTests(overrides) {
   state = null;
 }
 
-module.exports = { describe, add, forget, forgetAll, promptFor, count, configureForTests };
+module.exports = { describe, add, learnFrom, forget, forgetAll, promptFor, count, configureForTests };

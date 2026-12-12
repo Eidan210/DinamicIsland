@@ -46,7 +46,7 @@ async function describe() {
   return {
     premium: d().premium(),
     items: [
-      { id: 'knowMe', title: 'Lo que Michi sabe de ti', detail: plural(knowMe, 'cosa que le pediste recordar', 'cosas que le pediste recordar'), on: settings.knowMe !== false, count: knowMe, clear: 'Olvidar todo' },
+      { id: 'knowMe', title: 'Lo que Michi sabe de ti', detail: plural(knowMe, 'cosa que recuerda de ti', 'cosas que recuerda de ti'), on: settings.knowMe !== false, count: knowMe, clear: 'Olvidar todo' },
       { id: 'timeline', title: 'Línea de tiempo', detail: `${plural(timeline, 'momento', 'momentos')} de los últimos 7 días`, on: settings.timeline !== false, count: timeline, clear: 'Olvidar todo' },
       { id: 'day', title: 'Tiempo por app', detail: `Solo el nombre de la app · ${plural(dayDays, 'día', 'días')} esta semana`, on: settings.dayHistory !== false, count: dayDays, clear: 'Borrar' },
       { id: 'clips', title: 'Lo que copiaste', detail: `${plural(clips, 'cosa', 'cosas')} · se borra al cerrar Michi`, on: settings.clipboard !== false, count: clips, clear: 'Borrar, menos lo fijado' },

@@ -680,7 +680,7 @@ function renderKnowMe(view) {
   const list = $('know-me-list');
   if (!list || !view) return;
   list.replaceChildren(...(view.facts || []).map((fact) => {
-    const li = rowEl(fact.text, '', 'Olvidar', `Olvidar: ${fact.text}`);
+    const li = rowEl(fact.text, fact.source === 'auto' ? 'Lo aprendió del chat' : 'Lo escribiste tú', 'Olvidar', `Olvidar: ${fact.text}`);
     li.querySelector('button').addEventListener('click', async () => {
       const result = await notch.plus.knowMeForget(fact.id).catch(() => null);
       if (result?.ok) { renderKnowMe(result.view); setText('know-me-status', 'Olvidado.'); loadPrivacy(); }

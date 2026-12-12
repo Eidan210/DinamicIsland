@@ -169,3 +169,13 @@ test('ajustes, isla, Casa e IPC de la tanda H', () => {
   assert.doesNotMatch(read('renderer/modules/plus-write.js'), /innerHTML|\.submit\(|chat\.send/, 'la petición del formulario no se manda sola');
   assert.doesNotMatch(read('renderer/modules/plus-agent-steps.js'), /innerHTML/);
 });
+
+test('escribe por ti al estilo Apple: versiones, comparar y borde de color', async () => {
+  const html = read('renderer/index.html');
+  for (const id of ['write-result', 'write-compare', 'write-pager', 'write-glow', 'write-again', 'write-back']) assert.match(html, new RegExp(`id="${id}"`));
+  const code = read('renderer/modules/plus-write.js');
+  for (const name of ['resultTitle', 'pageOf']) assert.match(code, new RegExp(`export function ${name}`));
+  const mod = await import('../renderer/modules/plus-write.js').catch(() => ({}));
+  if (!mod.resultTitle) return; // el módulo usa utilidades del navegador
+  assert.deepEqual(mod.pageOf(1, 3), { text: '2 de 3', prev: true, next: true });
+});

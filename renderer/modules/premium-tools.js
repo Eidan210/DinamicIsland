@@ -131,7 +131,7 @@ function paletteActions(pages) {
     actions.push(['Línea de tiempo', 'Qué hiciste y cuándo; cada cosa se olvida con un toque', 'i-bar-chart', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline'); }]);
     actions.push(['Olvidar la última hora', 'Quita lo de la última hora de tu día y de lo copiado', 'i-reset', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline', { armHour: true }); }]);
   }
-  if (plusOn && plusMemory?.knowMe) actions.push(['Michi te conoce', 'Lo que le pides recordar de ti, para el chat', 'i-nav-ai', () => plusMemory.knowMe.open()]);
+  if (plusOn && plusMemory?.knowMe) actions.push(['Michi te conoce', 'Lo que Michi sabe de ti, para el chat', 'i-nav-ai', () => plusMemory.knowMe.open()]);
   if (plusOn && window.notch.plus?.profileApply) {
     const active = state.settings?.activeProfile || 'none';
     if (active !== 'none') actions.push(['Volver a lo normal', `Quitar el perfil ${PROFILE_NAMES[active] || ''}`.trim(), 'i-reset', () => { void window.notch.plus.profileRestore(); }]);

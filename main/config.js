@@ -198,6 +198,7 @@ const DEFAULT_SETTINGS = {
   // 12 funciones más · tanda I: memoria y privacidad (todo en este PC)
   knowMe: true, // «Michi te conoce»: el chat recuerda lo que le pides recordar de ti
   knowMeCloud: false, // también con IAs en la nube (Claude, Gemini, ChatGPT); apagado de serie
+  knowMeAuto: true, // aprende sola de lo que cuentas en el chat (solo en este PC); se puede apagar
   timeline: true, // línea de tiempo de tu día (7 días, en este PC)
   // 12 funciones más · tanda J: diseño y asistente de inicio
   springBounce: 'normal', // rebote de las animaciones: 'suave' | 'normal' | 'vivo'
@@ -591,6 +592,7 @@ function validateSettings(data) {
   result.formProfile = require('./plus/forms-core').cleanProfile(result.formProfile);
   result.knowMe = result.knowMe !== false;
   result.knowMeCloud = result.knowMeCloud === true;
+  result.knowMeAuto = result.knowMeAuto !== false;
   result.timeline = result.timeline !== false;
   result.springBounce = ['suave', 'normal', 'vivo'].includes(result.springBounce) ? result.springBounce : 'normal';
   result.setupDone = result.setupDone === true;

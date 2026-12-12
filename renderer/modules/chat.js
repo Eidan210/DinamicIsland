@@ -20,6 +20,7 @@ import { syncBackdrop } from './backdrop.js';
 import { initChatModels, renderChatModels, closeChatModels } from './chat-models.js';
 import { playClipboardMotion } from './clipboard-motion.js';
 import { renderMarkdown } from './chat-markdown.js';
+import { learnedNode } from './plus-learned.js';
 import { bindLocalSetup, localAiReady } from './local-ai.js';
 import { showComputerOutcome } from './computer.js';
 
@@ -316,6 +317,11 @@ function renderMessage(message, withMotion = true) {
   const node = messageNode(message, withMotion);
   if (message.role === 'user') {
     setText(node.firstChild, message.text);
+    // Premium · Michi te conoce: «Memoria actualizada» bajo tu mensaje.
+    if (message.learned && !node.querySelector('.msg-learned')) {
+      const learned = learnedNode(message.learned);
+      if (learned) { node.dataset.learned = ''; node.append(learned); }
+    }
     return;
   }
   const previousStatus = node.dataset.status;

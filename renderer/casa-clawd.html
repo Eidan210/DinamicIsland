@@ -1489,16 +1489,20 @@
           <label for="setting-knowMe">Que el chat use lo que le pido recordar de mí</label>
         </div>
         <div class="form-group-toggle">
+          <input type="checkbox" id="setting-knowMeAuto" data-key="knowMeAuto" class="toggle-cb">
+          <label for="setting-knowMeAuto">Que aprenda solo de lo que le cuento en el chat</label>
+        </div>
+        <div class="form-group-toggle">
           <input type="checkbox" id="setting-knowMeCloud" data-key="knowMeCloud" class="toggle-cb">
           <label for="setting-knowMeCloud">Usarlo también con Claude, Gemini y ChatGPT</label>
         </div>
         <ul class="routine-list" id="know-me-list" aria-label="Lo que Michi recuerda de ti"></ul>
-        <p class="field-hint" id="know-me-empty" hidden>Aún no le has pedido que recuerde nada.</p>
+        <p class="field-hint" id="know-me-empty" hidden>Aún no recuerda nada de ti.</p>
         <form class="know-me-form" id="know-me-form">
           <input type="text" class="input-text" id="know-me-input" maxlength="160" autocomplete="off" placeholder="Prefiero respuestas cortas y con ejemplos" aria-label="Algo que Michi debe recordar">
           <button type="submit" class="btn-secondary" id="btn-know-me-add">Recordar</button>
         </form>
-        <p class="field-hint" id="know-me-status" role="status">Michi solo recuerda lo que escribes aquí o con Ctrl+K, en «Michi te conoce». Se guarda en este PC; la IA de tu equipo (Qwen3) siempre lo ve, y las IAs en la nube solo si enciendes la segunda opción.</p>
+        <p class="field-hint" id="know-me-status" role="status">Michi aprende de lo que cuentas de ti en el chat («me llamo…», «prefiero…», «estoy aprendiendo…») y de lo que escribes aquí. Nunca aprende de lo que lees, de lo que pegas ni de temas de salud, dinero o creencias. Para que olvide algo, toca «Olvidar» o dile en el chat «olvida que…». Se guarda en este PC; la IA de tu equipo (Qwen3) siempre lo ve, y las IAs en la nube solo si enciendes la última opción.</p>
 
         <h4 class="settings-heading">Línea de tiempo</h4>
         <div class="form-group-toggle">
@@ -1809,7 +1813,7 @@
       <h2 tabindex="-1">Lo que quieres que haga Michi</h2>
       <p>Todo se queda en este PC. Puedes apagarlo cuando quieras.</p>
       <div class="setup-features">
-        <label class="setup-feature"><input type="checkbox" data-setup-key="knowMe"><span><strong>Michi te conoce</strong><small>El chat usa lo que le pides recordar de ti.</small></span></label>
+        <label class="setup-feature"><input type="checkbox" data-setup-key="knowMe"><span><strong>Michi te conoce</strong><small>Aprende de lo que le cuentas en el chat, solo en este PC.</small></span></label>
         <label class="setup-feature"><input type="checkbox" data-setup-key="timeline"><span><strong>Línea de tiempo</strong><small>Qué hiciste y cuándo, durante 7 días.</small></span></label>
         <label class="setup-feature"><input type="checkbox" data-setup-key="studyStreak"><span><strong>Racha de estudio</strong><small>Días seguidos cumpliendo tu meta de Focus.</small></span></label>
         <label class="setup-feature"><input type="checkbox" data-setup-key="writeForYou"><span><strong>Escribe por ti</strong><small>Borradores que lees y copias tú.</small></span></label>

@@ -2,8 +2,9 @@
 //  renderer/modules/plus-memory.js — Michi te conoce y la línea de tiempo
 //  (Premium)
 // -----------------------------------------------------------------------------
-//  «Michi te conoce»: escribes lo que quieres que recuerde y cada cosa se
-//  olvida con un toque. «Tu día › Línea de tiempo»: qué hiciste y cuándo, con
+//  «Michi te conoce»: aprende sola de lo que le cuentas en el chat (se puede
+//  apagar) y también recuerda lo que escribes tú; cada cosa se olvida con un
+//  toque, o todo a la vez. «Tu día › Línea de tiempo»: qué hiciste y cuándo, con
 //  «Olvidar» en cada fila, «Olvidar la última hora» y «Olvidar este día».
 //  Todo vive en este PC (main/plus/know-me.js y main/plus/timeline.js).
 // =============================================================================
@@ -37,26 +38,52 @@ function confirmButton(button, label, confirmLabel, action) {
 // ---------------------------------------------------------------------------
 //  Michi te conoce
 // ---------------------------------------------------------------------------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function sourceTag(fact) {
+  const auto = fact.source === 'auto';
+  const tag = el('span', 'know-source');
+  if (auto) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', '#i-sparkles');
+    svg.append(use);
+    tag.append(svg);
+  }
+  tag.append(document.createTextNode(auto ? 'Lo aprendió del chat' : 'Lo escribiste tú'));
+  return tag;
+}
+
 export function fillKnowMe(view, list, empty) {
   list.replaceChildren(...(view?.facts || []).map((fact) => {
     const li = el('li', 'know-item');
     li.dataset.id = fact.id;
+    li.dataset.source = fact.source === 'auto' ? 'auto' : 'manual';
+    const body = el('div', 'know-body');
+    body.append(el('span', 'know-text', fact.text), sourceTag(fact));
     const forget = el('button', 'know-forget', 'Olvidar');
     forget.type = 'button';
     forget.dataset.forget = fact.id;
     forget.setAttribute('aria-label', `Olvidar: ${fact.text}`);
-    li.append(el('span', 'know-text', fact.text), forget);
+    li.append(body, forget);
     return li;
   }));
   if (empty) empty.hidden = (view?.facts || []).length > 0;
 }
 
-function knowStatus(view) {
+export function knowStatus(view) {
   if (!view?.premium) return 'Michi te conoce es parte de Michi Premium.';
   if (!view.enabled) return 'Está apagado: el chat no lo usa. Enciéndelo en la Casa, en Funciones Premium.';
   return view.cloud
-    ? 'Se guarda en este PC. Como lo permitiste, también va con tus mensajes a Claude, Gemini y ChatGPT.'
-    : 'Se guarda en este PC y lo usa Qwen3. Con Claude, Gemini o ChatGPT, solo si lo permites en la Casa.';
+    ? 'Como lo permitiste, también va con tus mensajes a Claude, Gemini y ChatGPT.'
+    : 'Lo usa Qwen3 en tu equipo. Con Claude, Gemini o ChatGPT, solo si lo permites en la Casa.';
+}
+
+export function knowLead(view) {
+  if (view && view.auto === false) return 'Apagado: solo recuerda lo que añades a mano. Se queda en este PC.';
+  return 'Michi recuerda lo que le cuentas de ti para responderte mejor. Se queda en este PC.';
 }
 
 function initKnowMe(bindPanelDialog, trigger) {
@@ -70,14 +97,35 @@ function initKnowMe(bindPanelDialog, trigger) {
 
   const modal = bindPanelDialog(dialog, trigger, () => { input.value = ''; });
 
+  const auto = $('know-auto');
+  const clear = $('know-clear');
+
   function render(view) {
     if (!view) return;
     last = view;
     fillKnowMe(view, list, $('know-empty'));
     const count = view.facts?.length || 0;
-    setText($('know-count'), count ? `Lo que recuerda · ${count} de ${view.max}` : 'Lo que recuerda');
+    setText($('know-count'), count ? `Lo que recuerda · ${count}` : 'Lo que recuerda');
     setText(status, knowStatus(view));
+    setText($('know-lead'), knowLead(view));
     $('know-add').disabled = !view.premium;
+    if (auto) { auto.checked = view.auto !== false; auto.disabled = !view.premium || !view.enabled; }
+    if (clear) clear.hidden = count === 0;
+  }
+
+  auto?.addEventListener('change', async () => {
+    const on = auto.checked;
+    const saved = await window.notch?.saveSetting?.('knowMeAuto', on).catch(() => null);
+    if (saved?.ok === false) { auto.checked = !on; return; }
+    await refresh();
+    setText(status, on ? 'Michi aprenderá de lo que le cuentes en el chat.' : 'Michi ya no aprenderá sola. Lo que recuerda sigue aquí.');
+  });
+  if (clear) {
+    confirmButton(clear, 'Olvidar todo', '¿Seguro? Toca otra vez', async () => {
+      const result = await plus.privacyClear?.('knowMe').catch(() => null);
+      await refresh();
+      if (result) setText(status, 'Michi olvidó todo lo que sabía de ti.');
+    });
   }
 
   async function refresh() {
@@ -102,15 +150,17 @@ function initKnowMe(bindPanelDialog, trigger) {
   });
   plus.onKnowMe?.((view) => { if (dialog.open) render(view); });
 
-  return {
+  const api = {
     open() {
       if (!modal.open()) return false;
       void refresh();
-      input.focus({ preventScroll: true });
       return true;
     },
     view: () => last,
   };
+  // «Gestionar» en la línea «Memoria actualizada» del chat.
+  window.addEventListener('michi:know-me-open', () => { api.open(); });
+  return api;
 }
 
 // ---------------------------------------------------------------------------

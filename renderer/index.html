@@ -352,6 +352,10 @@
     <symbol id="i-wt-proof" viewBox="0 0 24 24">
       <circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 4.5 4.5M8 10.6l1.8 1.8 3.2-3.4" />
     </symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24">
+      <path d="M10 3.5c.5 3.6 2 5.6 6 6.5-4 .9-5.5 2.9-6 6.5-.5-3.6-2-5.6-6-6.5 4-.9 5.5-2.9 6-6.5Z" />
+      <path d="M18 13.5c.25 1.8 1 2.75 3 3.25-2 .5-2.75 1.45-3 3.25-.25-1.8-1-2.75-3-3.25 2-.5 2.75-1.45 3-3.25Z" />
+    </symbol>
     <symbol id="i-chevron-left" viewBox="0 0 24 24">
       <path d="m14.5 6.5-5.5 5.5 5.5 5.5" />
     </symbol>
@@ -908,7 +912,7 @@
           <span class="activity-text" id="activity-text">25:00</span>
           <span class="activity-meeting-time" id="activity-meeting-time"></span>
           <span class="activity-term-time" id="activity-term-time"></span>
-          <svg class="activity-term-meter" id="activity-term-meter" viewBox="0 0 20 20" aria-hidden="true"><circle class="term-track" cx="10" cy="10" r="7.5" /><circle class="term-fill" cx="10" cy="10" r="7.5" pathLength="100" /></svg>
+          <svg class="activity-term-meter" id="activity-term-meter" viewBox="0 0 24 24" aria-hidden="true"><circle class="term-track" cx="12" cy="12" r="9" /><circle class="term-fill" cx="12" cy="12" r="9" pathLength="100" /></svg>
           <button type="button" class="activity-meeting-join" id="activity-meeting-join" hidden>Unirse</button>
           <span class="eq"><i></i><i></i><i></i><i></i></span>
         </div>
@@ -1697,22 +1701,32 @@
           <p class="michi-dialog-status qc-status" id="day-status" role="status"></p>
         </dialog>
 
-        <!-- Premium · Michi te conoce: lo que TÚ le pides recordar de ti (solo en este PC). -->
+        <!-- Premium · Michi te conoce: lo que aprende de ti en el chat y lo que le pides recordar (solo en este PC). -->
         <dialog class="michi-dialog plus-panel know-panel" id="know-panel" aria-labelledby="know-heading">
           <header class="michi-dialog-head qc-head">
             <h2 id="know-heading">Michi te conoce</h2>
             <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar Michi te conoce" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
           </header>
-          <p class="know-lead">Michi solo recuerda lo que escribes aquí, y lo usa en el chat para responderte mejor.</p>
+          <section class="know-hero" aria-labelledby="know-auto-label">
+            <span class="know-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-sparkles"></use></svg></span>
+            <div class="know-hero-copy">
+              <strong id="know-auto-label">Aprender del chat</strong>
+              <span class="know-lead" id="know-lead">Michi recuerda lo que le cuentas de ti para responderte mejor. Se queda en este PC.</span>
+            </div>
+            <input class="know-switch" id="know-auto" type="checkbox" role="switch" aria-labelledby="know-auto-label" aria-describedby="know-lead">
+          </section>
+          <section class="qc-module know-module" aria-labelledby="know-count">
+            <div class="know-module-head">
+              <span class="qc-module-title" id="know-count">Lo que recuerda</span>
+              <button class="know-clear" id="know-clear" type="button" hidden>Olvidar todo</button>
+            </div>
+            <ul class="know-list" id="know-list"></ul>
+            <p class="qc-empty" id="know-empty">Aún no recuerda nada. Cuéntale de ti en el chat, como «me llamo…» o «estoy aprendiendo…».</p>
+          </section>
           <form class="know-form" id="know-form">
-            <input class="write-input know-input" id="know-input" type="text" maxlength="160" autocomplete="off" spellcheck="true" placeholder="Prefiero respuestas cortas y con ejemplos" aria-label="Algo que Michi debe recordar">
+            <input class="write-input know-input" id="know-input" type="text" maxlength="160" autocomplete="off" spellcheck="true" placeholder="Añadir algo a mano" aria-label="Algo que Michi debe recordar">
             <button class="michi-dialog-primary" id="know-add" type="submit">Recordar</button>
           </form>
-          <section class="qc-module" aria-labelledby="know-count">
-            <span class="qc-module-title" id="know-count">Lo que recuerda</span>
-            <ul class="know-list" id="know-list"></ul>
-            <p class="qc-empty" id="know-empty">Aún no le has pedido que recuerde nada.</p>
-          </section>
           <p class="michi-dialog-status qc-status" id="know-status" role="status"></p>
         </dialog>
 

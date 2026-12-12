@@ -253,3 +253,15 @@ test('Casa, isla y ventanas de la tanda F', () => {
   }
   assert.match(read('main.js'), /\['widgets', 'startWidgets'\]/);
 });
+
+test('terminal en la isla: listo, porcentaje y tiempo como una actividad en vivo', async () => {
+  const mod = await import('../renderer/modules/plus-terminal.js').catch(() => ({}));
+  const code = read('renderer/modules/plus-terminal.js');
+  for (const name of ['meterOf', 'lineOf']) assert.match(code, new RegExp(`export function ${name}`));
+  assert.match(read('renderer/index.html'), /id="activity-term-meter"/);
+  if (!mod.meterOf) return; // el módulo usa utilidades del navegador
+  assert.deepEqual(mod.meterOf({ state: 'done' }, 0), { text: 'Listo', fill: 1, mode: 'done' });
+  assert.equal(mod.meterOf({ state: 'error' }, 0).text, 'Falló');
+  assert.equal(mod.meterOf({ state: 'running', progress: 0.42 }, 0).text, '42%');
+  assert.equal(mod.meterOf({ state: 'running', startedAt: 0 }, 65_000).mode, 'clock');
+});

@@ -408,6 +408,13 @@ function startChat(message, options, { quick, tier }) {
     // Premium: la conversación nueva aparece en la línea de tiempo (solo el título, en este PC).
     try { require('./plus/timeline').note('chat', `Le preguntaste a Michi: «${activeConversation.title.slice(0, 80)}»`); } catch {}
   }
+  // Premium · Michi te conoce: aprende de lo que cuentas de ti (solo en este PC).
+  if (!quick) {
+    try {
+      const learned = require('./plus/know-me').learnFrom(message);
+      if (learned) userMessage.learned = learned;
+    } catch { }
+  }
   history.push(userMessage);
   emitMessage(userMessage, { now: true });
 
