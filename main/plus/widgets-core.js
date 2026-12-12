@@ -14,7 +14,7 @@ const CORNERS = ['top-right', 'bottom-right', 'top-left', 'bottom-left'];
 const WIDTH = 272;
 const MARGIN = 24;
 const GAP = 12;
-const HEIGHTS = { clock: 112, weather: 92, tasks: 152, music: 92, focus: 92 };
+const HEIGHTS = { clock: 112, weather: 132, tasks: 152, music: 92, focus: 92 };
 
 function cleanItems(raw) {
   if (!Array.isArray(raw)) return [...ITEMS];

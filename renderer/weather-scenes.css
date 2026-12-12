@@ -18,85 +18,133 @@
 }
 [data-sky] > .sky > i { position: absolute; inset: -30%; display: block; }
 
-/* Cielos */
-[data-sky="clear"] { --sky-bg: linear-gradient(180deg, #3d8ee6 0%, #1f6fd1 100%); }
-[data-sky="partly"] { --sky-bg: linear-gradient(180deg, #4a8fd6 0%, #2d66ad 100%); }
+/* Cielos: como la app Tiempo, más oscuro arriba y más claro abajo */
+[data-sky="clear"] { --sky-bg: linear-gradient(180deg, #1c6fd1 0%, #3a8fe3 55%, #62acef 100%); }
+[data-sky="partly"] { --sky-bg: linear-gradient(180deg, #2c6bb5 0%, #4d8dcf 60%, #79a9da 100%); }
 [data-sky="clear"][data-night="true"],
-[data-sky="partly"][data-night="true"] { --sky-bg: linear-gradient(180deg, #0b1736 0%, #1c2d5a 100%); }
-[data-sky="cloudy"] { --sky-bg: linear-gradient(180deg, #71869f 0%, #4d5f76 100%); }
-[data-sky="rain"] { --sky-bg: linear-gradient(180deg, #56677b 0%, #334152 100%); }
-[data-sky="storm"] { --sky-bg: linear-gradient(180deg, #3a4452 0%, #1d242e 100%); }
-[data-sky="snow"] { --sky-bg: linear-gradient(180deg, #8aa0b8 0%, #5f748c 100%); }
-[data-sky="fog"] { --sky-bg: linear-gradient(180deg, #8c99a6 0%, #66727e 100%); }
+[data-sky="partly"][data-night="true"] { --sky-bg: linear-gradient(180deg, #070d22 0%, #13204a 60%, #273a6e 100%); }
+[data-sky="cloudy"] { --sky-bg: linear-gradient(180deg, #5b6e86 0%, #7a8ca2 60%, #97a7b9 100%); }
+[data-sky="rain"] { --sky-bg: linear-gradient(180deg, #2f3d4f 0%, #455669 60%, #5e7084 100%); }
+[data-sky="storm"] { --sky-bg: linear-gradient(180deg, #161c26 0%, #262f3d 60%, #394453 100%); }
+[data-sky="snow"] { --sky-bg: linear-gradient(180deg, #6f8399 0%, #91a3b6 60%, #b3c1cf 100%); }
+[data-sky="fog"] { --sky-bg: linear-gradient(180deg, #7d8994 0%, #98a3ad 60%, #b2bac2 100%); }
+[data-night="true"]:is([data-sky="cloudy"], [data-sky="rain"], [data-sky="fog"]) { --sky-bg: linear-gradient(180deg, #121a28 0%, #222d3d 60%, #344155 100%); }
 
-/* Sol que respira */
+/* Sol: un brillo suave en la esquina, no una bola */
 [data-sky="clear"]:not([data-night="true"]) .sky-a,
 [data-sky="partly"]:not([data-night="true"]) .sky-a {
-  background: radial-gradient(circle at 74% 34%, rgba(255, 214, 102, .95) 0 5%, rgba(255, 214, 102, .35) 9%, transparent 22%);
-  animation: sky-glow 7s steps(28, end) infinite alternate;
+  background:
+    radial-gradient(circle at 80% 22%, rgba(255, 244, 214, .75) 0 1.5%, rgba(255, 226, 150, .38) 5%, rgba(255, 214, 102, .12) 14%, transparent 30%);
+  animation: sky-glow 8s steps(32, end) infinite alternate;
 }
 
-/* Estrellas de noche */
+/* Estrellas y la luz de la luna */
 [data-sky="clear"][data-night="true"] .sky-a,
 [data-sky="partly"][data-night="true"] .sky-a {
   background:
-    radial-gradient(circle, rgba(255, 255, 255, .9) 0 1px, transparent 1.5px) 0 0 / 46px 38px,
-    radial-gradient(circle, rgba(255, 255, 255, .55) 0 1px, transparent 1.5px) 21px 17px / 58px 44px;
-  animation: sky-twinkle 5s steps(10, end) infinite alternate;
+    radial-gradient(circle, rgba(255, 255, 255, .9) 0 .8px, transparent 1.3px) 0 0 / 46px 38px,
+    radial-gradient(circle, rgba(255, 255, 255, .5) 0 .7px, transparent 1.2px) 21px 17px / 58px 44px,
+    radial-gradient(circle, rgba(255, 255, 255, .35) 0 .6px, transparent 1px) 9px 29px / 31px 27px;
+  animation: sky-twinkle 6s steps(12, end) infinite alternate;
+}
+[data-sky="clear"][data-night="true"] .sky-c,
+[data-sky="partly"][data-night="true"] .sky-c {
+  background: radial-gradient(circle at 80% 24%, rgba(226, 236, 255, .28) 0 3%, rgba(160, 186, 255, .1) 12%, transparent 26%);
 }
 
-/* Nubes que pasan */
+/* Nubes: capas suaves que pasan despacio */
 [data-sky="partly"] .sky-b,
 [data-sky="cloudy"] .sky-a,
 [data-sky="cloudy"] .sky-b,
 [data-sky="rain"] .sky-b,
-[data-sky="snow"] .sky-b {
+[data-sky="snow"] .sky-b,
+[data-sky="storm"] .sky-c {
   background:
-    radial-gradient(ellipse 34% 22% at 30% 70%, rgba(255, 255, 255, .34), transparent 70%),
-    radial-gradient(ellipse 26% 18% at 62% 58%, rgba(255, 255, 255, .26), transparent 70%);
-  animation: sky-drift 24s steps(48, end) infinite alternate;
+    radial-gradient(ellipse 30% 16% at 26% 40%, rgba(255, 255, 255, .3), transparent 72%),
+    radial-gradient(ellipse 22% 12% at 46% 36%, rgba(255, 255, 255, .22), transparent 72%),
+    radial-gradient(ellipse 34% 14% at 70% 46%, rgba(255, 255, 255, .18), transparent 72%);
+  animation: sky-drift 28s steps(56, end) infinite alternate;
 }
-[data-sky="cloudy"] .sky-a { opacity: .7; animation-duration: 32s; animation-direction: alternate-reverse; }
+[data-sky="cloudy"] .sky-a { opacity: .75; translate: 0 18%; animation-duration: 36s; animation-direction: alternate-reverse; }
+:is([data-sky="rain"], [data-sky="storm"]) .sky-b,
+[data-sky="storm"] .sky-c { opacity: .55; }
 
-/* Lluvia */
-[data-sky="rain"] .sky-a,
-[data-sky="storm"] .sky-a {
-  background: repeating-linear-gradient(105deg, transparent 0 9px, rgba(255, 255, 255, .26) 9px 10px, transparent 10px 23px) 0 0 / 46px 46px;
-  animation: sky-rain .9s steps(9, end) infinite;
+/* Lluvia: gotas finas en dos capas (delante más rápidas), algo inclinadas */
+:is([data-sky="rain"], [data-sky="storm"]) .sky-a,
+[data-sky="rain"] .sky-c {
+  rotate: 9deg;
+}
+:is([data-sky="rain"], [data-sky="storm"]) .sky-a {
+  background:
+    radial-gradient(ellipse 1.1px 8px at 50% 50%, rgba(255, 255, 255, .62) 0 40%, transparent 100%) 0 0 / 27px 56px,
+    radial-gradient(ellipse 1.1px 6px at 50% 50%, rgba(255, 255, 255, .5) 0 40%, transparent 100%) 13px 31px / 27px 56px;
+  animation: sky-rain .62s steps(14, end) infinite;
+}
+[data-sky="rain"] .sky-c {
+  opacity: .7;
+  background:
+    radial-gradient(ellipse .8px 5px at 50% 50%, rgba(255, 255, 255, .5) 0 40%, transparent 100%) 6px 0 / 17px 38px,
+    radial-gradient(ellipse .8px 4px at 50% 50%, rgba(255, 255, 255, .4) 0 40%, transparent 100%) 15px 21px / 17px 38px;
+  animation: sky-rain-far 1s steps(19, end) infinite;
 }
 /* Relámpago de vez en cuando */
 [data-sky="storm"] .sky-b {
-  background: rgba(255, 255, 255, .5);
+  background: radial-gradient(ellipse 70% 60% at 60% 10%, rgba(220, 230, 255, .75), rgba(220, 230, 255, .2) 60%, transparent);
   opacity: 0;
   animation: sky-flash 9s steps(1, end) infinite;
 }
 
-/* Nieve */
+/* Nieve: copos de dos tamaños */
 [data-sky="snow"] .sky-a {
   background:
     radial-gradient(circle, rgba(255, 255, 255, .95) 0 1.6px, transparent 2.2px) 0 0 / 34px 34px,
-    radial-gradient(circle, rgba(255, 255, 255, .7) 0 1.2px, transparent 1.8px) 15px 11px / 26px 26px;
-  animation: sky-snow 6s steps(30, end) infinite;
+    radial-gradient(circle, rgba(255, 255, 255, .7) 0 1.1px, transparent 1.7px) 15px 11px / 26px 26px;
+  animation: sky-snow 7s steps(35, end) infinite;
+}
+[data-sky="snow"] .sky-c {
+  background: radial-gradient(circle, rgba(255, 255, 255, .45) 0 .8px, transparent 1.3px) 7px 5px / 19px 19px;
+  animation: sky-snow-far 10s steps(40, end) infinite;
 }
 
-/* Niebla */
+/* Niebla: bandas suaves */
 [data-sky="fog"] .sky-a {
-  background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(255, 255, 255, .16) 14px 22px, transparent 22px 34px);
-  animation: sky-drift 20s steps(40, end) infinite alternate;
+  background:
+    radial-gradient(ellipse 60% 9% at 40% 42%, rgba(255, 255, 255, .28), transparent 75%),
+    radial-gradient(ellipse 55% 8% at 62% 58%, rgba(255, 255, 255, .22), transparent 75%),
+    radial-gradient(ellipse 65% 9% at 35% 72%, rgba(255, 255, 255, .2), transparent 75%);
+  animation: sky-drift 22s steps(44, end) infinite alternate;
 }
 
-@keyframes sky-glow { from { transform: scale(1); opacity: .85; } to { transform: scale(1.12); opacity: 1; } }
-@keyframes sky-twinkle { from { opacity: .55; } to { opacity: 1; } }
-@keyframes sky-drift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
-@keyframes sky-rain { from { background-position: 0 0; } to { background-position: -12px 46px; } }
+@keyframes sky-glow { from { transform: scale(1); opacity: .85; } to { transform: scale(1.06); opacity: 1; } }
+@keyframes sky-twinkle { from { opacity: .6; } to { opacity: 1; } }
+@keyframes sky-drift { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+@keyframes sky-rain { from { background-position: 0 0, 13px 31px; } to { background-position: 0 56px, 13px 87px; } }
+@keyframes sky-rain-far { from { background-position: 6px 0, 15px 21px; } to { background-position: 6px 38px, 15px 59px; } }
 @keyframes sky-snow { from { background-position: 0 0, 15px 11px; } to { background-position: 8px 34px, 9px 37px; } }
-@keyframes sky-flash { 0%, 91%, 93%, 100% { opacity: 0; } 92% { opacity: 1; } 94% { opacity: .6; } }
+@keyframes sky-snow-far { from { background-position: 7px 5px; } to { background-position: 11px 24px; } }
+@keyframes sky-flash { 0%, 91%, 93%, 100% { opacity: 0; } 92% { opacity: 1; } 94% { opacity: .5; } }
 
 /* Texto blanco encima del cielo (widget Clima de la isla) */
 .widget-weather[data-sky] { --widget-accent: #fff; }
 .widget-weather[data-sky] :is(.widget-big, .widget-title) { color: #fff; }
 .widget-weather[data-sky] .widget-sub { color: rgba(255, 255, 255, .78); }
 .widget-weather[data-sky] .weather-icon { stroke: #fff; }
+/* Iconos a color sobre el cielo, como los de la app Tiempo. Las clases están en los
+   símbolos de index.html; las variables llegan heredadas hasta cada <use>.
+   Sin la variable, la propiedad se hereda como antes (fill y stroke heredan). */
+.wx-sun { fill: var(--wx-sun-fill); stroke: var(--wx-sun); }
+.wx-ray { stroke: var(--wx-sun); }
+.wx-cloud, .wx-moon { fill: var(--wx-fill); }
+.wx-drop { stroke: var(--wx-drop); }
+.wx-bolt { stroke: var(--wx-bolt); }
+.widget-weather[data-sky] {
+  --wx-sun: #ffd60a;
+  --wx-sun-fill: #ffd60a;
+  --wx-fill: #fff;
+  --wx-drop: #64d2ff;
+  --wx-bolt: #ffd60a;
+}
+.widget-weather[data-sky] .widget-big { font-weight: 300; letter-spacing: -.02em; }
 
 @media (prefers-reduced-motion: reduce) {
   [data-sky] > .sky > i { animation: none !important; }

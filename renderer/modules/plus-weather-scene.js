@@ -2,7 +2,7 @@
 //  renderer/modules/plus-weather-scene.js — Fondos según el clima (Michi Premium)
 // -----------------------------------------------------------------------------
 //  El widget Clima de Inicio lleva el cielo de ahora (weather-scenes.css):
-//  pone data-sky y data-night y dos capas decorativas. Usa el mismo clima que
+//  pone data-sky y data-night y tres capas decorativas. Usa el mismo clima que
 //  el widget (Open-Meteo, guardado 15 min en el proceso principal).
 // =============================================================================
 
@@ -39,7 +39,7 @@ export function paintSky(element, scene) {
     layer = document.createElement('span');
     layer.className = 'sky';
     layer.setAttribute('aria-hidden', 'true');
-    for (const name of ['sky-a', 'sky-b']) {
+    for (const name of ['sky-a', 'sky-b', 'sky-c']) {
       const part = document.createElement('i');
       part.className = name;
       layer.append(part);
