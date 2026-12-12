@@ -35,6 +35,37 @@ La confirmación se compara con la transacción consultada desde el servidor. Wo
 4. Para publicar una versión: sube la versión en `package.json`, corre `npm run dist:update` en Windows y copia `out/updates/latest.yml` y el instalador a `MICHI_UPDATES_DIR` (o define esa variable antes del comando para que se copien). El manifiesto va firmado con la misma clave; la app rechaza instaladores sin esa firma o con otro sha512.
 5. Mientras el instalador no tenga firma de código de Windows, SmartScreen puede avisar en la primera instalación. Las actualizaciones automáticas no pasan por SmartScreen porque la app las descarga y verifica sola.
 
+## Gratis y Premium con código único
+
+Michi se distribuye en dos instaladores:
+
+- **Michi gratis**: `npm run build:installer`. Es el que se descarga desde la landing, sin cuenta ni código.
+- **Michi Premium**: `npm run build:installer:premium`. No es público: se copia a `MICHI_PREMIUM_DIR` (con su nombre en `commerce.json › premium.file`) y solo se descarga desde el enlace privado de un pedido.
+
+Para dar Premium sin pasar por Wompi, crea un código único para un correo:
+
+```powershell
+npm run landing:admin -- codigo ana@ejemplo.com "nota opcional"
+npm run landing:admin -- codigos
+npm run landing:admin -- revocar MICHI-REFERENCIA
+```
+
+El código tiene la forma `MICHI-XXXX-XXXX-XXXX` (sin I, L, O ni U para no confundir letras). El comando lo muestra una vez y deja en cola un correo con el código, el enlace a `/canjear`, el enlace privado de descarga y la clave de licencia. La base guarda solo la huella del código; el texto se borra de la cola cuando el correo sale.
+
+Con el código, la persona puede:
+
+1. Abrir `https://tu-dominio/canjear`, escribirlo y llegar a su página privada con el botón **Descargar instalador Premium** y su clave.
+2. O, si ya tiene Michi gratis, pegarlo en Casa › Premium: la app lo cambia por su licencia en `/api/codes/license` y activa Premium en ese equipo.
+
+Cada código sirve en 3 equipos, como una licencia comprada. `revocar` lo apaga: deja de abrir la descarga y de activar equipos, y los equipos ya activados pierden Premium cuando vence su permiso (máximo 30 días). El canje admite 10 intentos por minuto por dirección.
+
+Lo que necesita para funcionar de verdad:
+
+- La clave de licencias (`npm run license:keys`) y `package.json › michiServer` con el dominio del servidor.
+- `MICHI_ACCESS_SECRET` de 32 caracteres o más, para la página `/canjear`.
+- `RESEND_API_KEY` y `MICHI_RECEIPT_FROM` con un remitente verificado, para que el correo salga solo. Sin ellos el código queda en cola y puedes entregarlo tú.
+- El instalador Premium en `MICHI_PREMIUM_DIR`.
+
 ## Operación
 
 ```powershell

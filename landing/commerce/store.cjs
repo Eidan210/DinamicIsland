@@ -1,11 +1,30 @@
 'use strict';
 
 const { DatabaseSync } = require('node:sqlite');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, createHash } = require('node:crypto');
 
 const newReference = prefix => prefix + randomBytes(18).toString('hex');
 const statuses = new Set(['PENDING', 'APPROVED', 'DECLINED', 'ERROR', 'VOIDED']);
 const ticketStates = ['received', 'in_review', 'resolved'];
+
+// Códigos de acceso a Premium: 12 letras de un alfabeto sin I, L, O ni U, en grupos de 4.
+const codeAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const codePattern = /^MICHI-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
+function newCode() {
+  const bytes = randomBytes(12);
+  const letters = Array.from(bytes, byte => codeAlphabet[byte & 31]).join('');
+  return 'MICHI-' + letters.slice(0, 4) + '-' + letters.slice(4, 8) + '-' + letters.slice(8);
+}
+/** Acepta el código como lo escriba la persona: minúsculas, espacios, O por 0, I o L por 1. */
+function normalizeCode(value) {
+  if (typeof value !== 'string' || value.length > 64) return '';
+  const letters = value.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/^MICHI/, '')
+    .replace(/O/g, '0').replace(/[IL]/g, '1');
+  if (letters.length !== 12) return '';
+  const code = 'MICHI-' + letters.slice(0, 4) + '-' + letters.slice(4, 8) + '-' + letters.slice(8);
+  return codePattern.test(code) ? code : '';
+}
+const codeHash = code => createHash('sha256').update('michi-code:' + code).digest('hex');
 
 function openStore(filename, now = Date.now) {
   const db = new DatabaseSync(filename);
@@ -47,6 +66,10 @@ function openStore(filename, now = Date.now) {
       reference TEXT PRIMARY KEY REFERENCES orders(reference), owner TEXT NOT NULL, item TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS item_orders_owner ON item_orders(owner);
+    CREATE TABLE IF NOT EXISTS codes (
+      hash TEXT PRIMARY KEY, reference TEXT NOT NULL UNIQUE REFERENCES orders(reference),
+      created INTEGER NOT NULL, redeemed INTEGER, revoked INTEGER
+    );
     CREATE TABLE IF NOT EXISTS outbox (
       key TEXT PRIMARY KEY, job TEXT NOT NULL, reference TEXT NOT NULL, details TEXT,
       due INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER
@@ -143,6 +166,55 @@ function openStore(filename, now = Date.now) {
     });
   }
 
+  /**
+   * Premium sin pago: un pedido aprobado a nombre de un correo, con un código único.
+   * Del código solo se guarda su huella; el texto viaja una vez en el correo y se borra al enviarlo.
+   */
+  function grantPremium({ email, offer, seller, policyVersion, note = '' }) {
+    const created = now();
+    return atomic(() => {
+      const reference = newReference('MICHI-');
+      const code = newCode();
+      const snapshot = {
+        offer: { ...offer, kind: 'code', amount: 0, vat: 0, delivery: 'Descarga y clave de Premium habilitadas con tu código de acceso.' },
+        seller, note: String(note).slice(0, 200),
+      };
+      run(`INSERT INTO orders (reference, request_id, email, offer_version, snapshot, policy_version, created, expires, status, paid_at)
+           VALUES (?, ?, ?, 'code', ?, ?, ?, ?, 'APPROVED', ?)`, reference, newReference('code-'), email,
+        JSON.stringify(snapshot), policyVersion, created, created, created);
+      run('INSERT INTO codes (hash, reference, created) VALUES (?, ?, ?)', codeHash(code), reference, created);
+      queue('code-' + reference, 'code', reference, JSON.stringify({ code }));
+      return { order: readOrder(reference), code };
+    });
+  }
+
+  /** El pedido de un código vigente, o null. El primer canje queda registrado. */
+  function redeemCode(text) {
+    const code = normalizeCode(text);
+    if (!code) return null;
+    return atomic(() => {
+      const entry = one('SELECT * FROM codes WHERE hash = ?', codeHash(code));
+      if (!entry || entry.revoked !== null) return null;
+      const order = readOrder(entry.reference);
+      if (!order || order.status !== 'APPROVED') return null;
+      if (entry.redeemed === null) run('UPDATE codes SET redeemed = ? WHERE hash = ?', now(), entry.hash);
+      return order;
+    });
+  }
+
+  /** Revoca el código de un pedido: deja de servir para descargar, activar o usar la tienda. */
+  function revokeCode(reference) {
+    return atomic(() => {
+      const changed = run('UPDATE codes SET revoked = ? WHERE reference = ? AND revoked IS NULL', now(), reference).changes > 0;
+      if (changed) {
+        run("UPDATE orders SET status = 'VOIDED' WHERE reference = ?", reference);
+        run('UPDATE activations SET released = ? WHERE reference = ? AND released IS NULL', now(), reference);
+        run("UPDATE outbox SET sent_at = ?, details = NULL WHERE reference = ? AND job = 'code' AND sent_at IS NULL", now(), reference);
+      }
+      return changed;
+    });
+  }
+
   function registerTicket({ email, kind, message, policyVersion }) {
     const ticket = newReference('PQR-');
     const created = now();
@@ -204,7 +276,12 @@ function openStore(filename, now = Date.now) {
     activations: reference => all('SELECT device, first_seen, last_seen, released FROM activations WHERE reference = ? ORDER BY first_seen', reference),
     readOrder, readTicket, registerOrder, applyPayment, eventSeen, registerTicket, updateTicket, takeMail, approvedPayment,
     markDownload: reference => run('INSERT OR IGNORE INTO downloads (reference, first_sent) VALUES (?, ?)', reference, now()),
-    mailSent: key => run('UPDATE outbox SET sent_at = ? WHERE key = ?', now(), key),
+    // El correo de un código lleva el código en claro: al enviarlo, se borra de la cola.
+    mailSent: key => run("UPDATE outbox SET sent_at = ?, details = CASE WHEN job = 'code' THEN NULL ELSE details END WHERE key = ?", now(), key),
+    grantPremium, redeemCode, revokeCode,
+    codes: () => all(`SELECT codes.reference, email, codes.created, redeemed, revoked, outbox.sent_at AS emailed
+      FROM codes JOIN orders USING (reference) LEFT JOIN outbox ON outbox.key = 'code-' || codes.reference
+      ORDER BY codes.created DESC LIMIT 100`),
     mailFailed: (key, attempts) => run('UPDATE outbox SET due = ? WHERE key = ?', now() + Math.min(60, 2 ** attempts) * 60_000, key),
     orders: () => all(`SELECT orders.reference, email, status, created, paid_at, first_sent
       FROM orders LEFT JOIN downloads USING (reference) ORDER BY created DESC LIMIT 100`),
@@ -214,4 +291,4 @@ function openStore(filename, now = Date.now) {
   };
 }
 
-module.exports = { openStore };
+module.exports = { openStore, normalizeCode, codePattern };

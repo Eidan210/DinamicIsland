@@ -102,7 +102,7 @@ describe('Landing de Michi', () => {
   it('ofrece la beta gratuita y muestra Premium de pago único mientras se prepara la venta', () => {
     assert.ok(html.includes('id="pago-beta"'), 'falta sección #pago-beta');
     assert.equal((html.match(/<article class="pricing-card/g) || []).length, 2);
-    assert.match(html, /<h3>Beta de escritorio<\/h3>[\s\S]*?Gratis/);
+    assert.match(html, /<h3>Michi gratis<\/h3>[\s\S]*?Gratis/);
     assert.match(html, /id="premium-name">Michi Premium<\/h3>[\s\S]*?≈ 10 €/);
     assert.match(html, /id="premium-buy"[^>]*hidden/);
     assert.doesNotMatch(html, /name="billingCycle"|Michi Equipos|Compra exitosa/);

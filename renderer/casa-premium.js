@@ -23,7 +23,7 @@ function renderLicense(status) {
   const activate = $('btn-license-activate');
   const deactivate = $('btn-license-deactivate');
   const texts = {
-    none: ['Michi Premium', 'Pega la clave que llegó en el correo de compra.'],
+    none: ['Michi Premium', 'Pega el código que te llegó al correo.'],
     pending: ['Licencia guardada', 'Falta confirmar este equipo con el servidor de Michi. Revisa tu conexión.'],
     active: ['Premium activo', 'Pedido ' + (status.reference || '') + '. Funciona sin internet hasta el ' + when(status.expires) + ' y se renueva solo.'],
     expired: ['Premium en pausa', 'El permiso de este equipo venció. Conéctate a internet para renovarlo.'],
@@ -115,9 +115,9 @@ async function activateLicense() {
   const button = $('btn-license-activate');
   const input = $('license-input');
   const text = input.value.trim();
-  if (!text) { $('license-status').textContent = 'Pega la clave completa, empieza por MICHI1-.'; input.focus(); return; }
+  if (!text) { $('license-status').textContent = 'Pega el código del correo (MICHI-XXXX-XXXX-XXXX) o la clave completa.'; input.focus(); return; }
   button.disabled = true;
-  $('license-status').textContent = 'Comprobando la licencia…';
+  $('license-status').textContent = 'Comprobando…';
   try {
     const result = await notch.license.activate(text);
     if (result?.status) renderLicense(result.status);

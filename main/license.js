@@ -1,8 +1,10 @@
 // =============================================================================
 //  main/license.js — Activar Premium con la clave del correo de compra
 // -----------------------------------------------------------------------------
-//  1. La persona pega su licencia (MICHI1-…). La app comprueba la firma sin
-//     internet con la clave pública de package.json (michiLicenseKey).
+//  1. La persona pega su licencia (MICHI1-…) o el código corto del correo
+//     (MICHI-XXXX-XXXX-XXXX), que el servidor cambia por su licencia. La app
+//     comprueba la firma sin internet con la clave pública de package.json
+//     (michiLicenseKey).
 //  2. La app pide al servidor (michiServer) un permiso para este equipo. El
 //     servidor acepta hasta 3 equipos por licencia.
 //  3. El permiso dura 30 días; la app lo renueva cada 7. Sin internet, Premium
@@ -223,11 +225,28 @@ async function refreshLease() {
   return describe();
 }
 
+/** Código corto del correo: MICHI-XXXX-XXXX-XXXX (acepta minúsculas, espacios, O por 0 e I o L por 1). */
+function accessCode(text) {
+  if (typeof text !== 'string' || text.length > 64 || /^\s*MICHI1-/i.test(text)) return '';
+  const letters = text.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/^MICHI/, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return /^[0-9A-HJKMNP-TV-Z]{12}$/.test(letters)
+    ? 'MICHI-' + letters.slice(0, 4) + '-' + letters.slice(4, 8) + '-' + letters.slice(8) : '';
+}
+
 async function activate(text) {
   const key = publicKey();
   if (!key) return { ok: false, error: 'Esta versión de Michi aún no puede activar licencias.' };
+  const code = accessCode(text);
+  if (code) {
+    try {
+      const result = await post('/api/codes/license', { code });
+      text = result?.license || '';
+    } catch (error) {
+      return { ok: false, error: error.code === 'no-server' ? 'Esta versión de Michi aún no puede canjear códigos.' : error.message };
+    }
+  }
   const license = core.verifyLicense(text, key);
-  if (!license) return { ok: false, error: 'La licencia no es válida. Cópiala completa desde el correo de compra.' };
+  if (!license) return { ok: false, error: 'Ese código o esa clave no son válidos. Cópialos completos desde el correo.' };
   const data = load();
   data.key = license.key;
   data.lease = '';

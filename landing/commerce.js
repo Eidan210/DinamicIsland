@@ -229,6 +229,28 @@
     });
   }
 
+  function renderRedeem() {
+    const form = byId('redeem-form');
+    const input = byId('redeem-code');
+    const button = byId('redeem-submit');
+    const result = byId('redeem-result');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const code = input.value.trim();
+      if (code.replace(/[^0-9a-z]/gi, '').length < 12) { showResult(result, 'Escribe el código completo, como aparece en el correo.', true); input.focus(); return; }
+      button.disabled = true;
+      showResult(result, 'Comprobando tu código…');
+      try {
+        const { receiptUrl } = await api('/api/codes/redeem', { code });
+        showResult(result, 'Código válido. Abriendo tu descarga…');
+        if (/^\/pago\/MICHI-[a-f0-9]{36}$/.test(receiptUrl)) location.assign(receiptUrl);
+      } catch (error) {
+        showResult(result, error.message, true);
+        button.disabled = false;
+      }
+    });
+  }
+
   function renderReceipt() {
     const url = new URL(location.href);
     const reference = url.pathname.startsWith('/pago/') ? url.pathname.slice('/pago/'.length) : '';
@@ -262,18 +284,25 @@
     function showOrder(order, note) {
       knownOrder = order;
       const item = order.product.kind === 'item';
+      const code = order.product.kind === 'code';
       let [title, detail] = statuses[order.status];
+      if (code && order.status === 'APPROVED') {
+        title = 'Premium listo para ti';
+        detail = 'Descarga el instalador Premium, o pega la clave en Casa › Premium si ya tienes Michi gratis.';
+      }
+      if (code && order.status === 'VOIDED') [title, detail] = ['Código revocado', 'Este código ya no está activo. Escríbenos con la referencia si crees que es un error.'];
       if (item && order.status === 'PENDING') detail = 'Tu artículo se activará solo en Michi cuando Wompi confirme el pago.';
       if (item && order.status === 'APPROVED') detail = 'Tu artículo ya está en Michi › Casa › Tienda. Guarda el comprobante para futuras consultas.';
       setText('order-status', title);
       const sandbox = order.mode === 'sandbox' ? 'Entorno de pruebas de Wompi. ' : '';
       showResult(message, sandbox + (note || detail), Boolean(note));
       setText('order-reference', order.reference);
-      setText('order-seller', order.seller.name + ' · ' + order.seller.taxId);
+      setText('order-seller', order.seller ? order.seller.name + ' · ' + order.seller.taxId : 'Michi');
       setText('order-product', order.product.name + (order.product.version ? ' · ' + order.product.version : ''));
       setText('order-date', dateTime(order.paidAt || order.created));
-      setText('order-total', money(order.product.amount) + ' COP · Pago único');
+      setText('order-total', code ? 'Sin costo · código de acceso' : money(order.product.amount) + ' COP · Pago único');
       setText('order-tax', money(order.product.vat) + ' COP');
+      byId('order-tax').hidden = byId('order-tax').previousElementSibling.hidden = code;
       setText('order-payment', order.payment?.method || '');
       byId('order-payment').hidden = byId('order-payment-label').hidden = !order.payment?.method;
       setText('order-delivery', order.product.delivery);
@@ -334,4 +363,5 @@
   if (byId('premium-card')) void renderOffer();
   if (byId('support-request')) void renderLegal();
   if (byId('order-page')) renderReceipt();
+  if (byId('redeem-page')) renderRedeem();
 })();

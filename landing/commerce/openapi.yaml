@@ -85,6 +85,23 @@ paths:
         '401': { description: Firma no válida }
         '409': { description: Los datos de la transacción difieren del pedido }
         '502': { description: Verificación temporalmente indisponible, apta para reintento }
+  /api/codes/redeem:
+    post:
+      summary: Canjear en la web un código de Premium (MICHI-XXXX-XXXX-XXXX) por el acceso privado a su pedido
+      responses:
+        '200': { description: Cookie de acceso y ruta del comprobante con la descarga Premium y la clave }
+        '403': { description: Origen de la solicitud no válido }
+        '404': { description: Código inexistente, revocado o inactivo }
+        '429': { description: Demasiados intentos }
+        '503': { description: Canje aún sin configurar }
+  /api/codes/license:
+    post:
+      summary: Canjear desde la app un código de Premium por su clave de licencia
+      responses:
+        '200': { description: Clave de licencia firmada del pedido del código }
+        '404': { description: Código inexistente, revocado o inactivo }
+        '429': { description: Demasiados intentos }
+        '503': { description: Licencias aún sin configurar }
   /api/licenses/activate:
     post:
       summary: Activar o renovar la licencia de un pedido aprobado en un equipo (máximo 3 equipos)

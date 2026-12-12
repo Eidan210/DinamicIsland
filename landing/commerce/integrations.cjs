@@ -90,7 +90,31 @@ function orderDetails(config, order) {
   return { ...snapshot, url: url.href };
 }
 
+function codeMail(config, db, job) {
+  const order = db.readOrder(job.reference);
+  const code = job.details ? JSON.parse(job.details).code : '';
+  if (!order || order.status !== 'APPROVED' || !code) return null;
+  const { offer, url } = orderDetails(config, order);
+  const redeem = new URL('/canjear', config.origin).href;
+  return {
+    to: order.email, subject: 'Tu código de ' + offer.name,
+    text: [
+      'Hola,', '',
+      'Este es tu código único de ' + offer.name + ':', '', '    ' + code, '',
+      'Dos formas de usarlo:',
+      '1. Descarga el instalador Premium: abre ' + redeem + ' y escribe el código.',
+      '2. Si ya tienes Michi gratis: abre Casa › Premium, pega el código y toca Activar.', '',
+      'Sirve en hasta 3 equipos. No lo compartas: quien lo tenga puede activar Premium.',
+      'Enlace privado directo a tu descarga: ' + url,
+      ...(config.licenseKey ? ['', 'Clave de licencia (también sirve en Casa › Premium):',
+        issueLicense({ reference: order.reference, email: order.email, paidAt: order.paid_at }, config.licenseKey)] : []),
+      '', 'Referencia: ' + order.reference,
+    ].join('\n'),
+  };
+}
+
 function mailContent(config, db, job) {
+  if (job.job === 'code') return codeMail(config, db, job);
   if (job.job === 'order') {
     const order = db.readOrder(job.reference);
     if (!order || order.status !== 'APPROVED') return null;
@@ -182,4 +206,4 @@ function createMailer(config, db, fetchRequest = fetch, reportError = console.wa
   };
 }
 
-module.exports = { accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern };
+module.exports = { mailContent, accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern };

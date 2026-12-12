@@ -10,7 +10,7 @@ const {
   accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern,
 } = require('./commerce/integrations.cjs');
 
-const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'styles.css', 'motion-curves.css', 'commerce.css', 'launch.css', 'app.js', 'privacy.js', 'commerce.js']);
+const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'canjear.html', 'styles.css', 'motion-curves.css', 'commerce.css', 'launch.css', 'app.js', 'privacy.js', 'commerce.js']);
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
@@ -204,6 +204,14 @@ function createLanding(config, options = {}) {
       license: licenseFor(order) };
   }
 
+  async function redeem(req) {
+    requestLimit(req, 'code', 10);
+    const { code } = await jsonBody(req, 1024);
+    const order = db.redeemCode(code);
+    if (!order) fail(404, 'Ese código no existe o ya no está activo. Revísalo en el correo.');
+    return order;
+  }
+
   /** La app pide un permiso para un equipo (POST /api/licenses/activate) o libera uno (…/release). */
   async function licenseRoute(req, res, action) {
     if (!config.licenseKey) fail(503, 'Las licencias aún no están configuradas en el servidor.');
@@ -297,6 +305,12 @@ function createLanding(config, options = {}) {
       const licenseAction = /^\/api\/licenses\/(activate|release)$/.exec(pathname)?.[1];
       if (method === 'POST' && licenseAction) return await licenseRoute(req, res, licenseAction);
       if (method === 'GET' && pathname === '/api/store/catalog') return await storeRoute(req, res, 'catalog');
+      // La app canjea un código por su clave de licencia (Casa › Premium).
+      if (method === 'POST' && pathname === '/api/codes/license') {
+        if (!config.licenseKey) fail(503, 'Las licencias aún no están configuradas en el servidor.');
+        const order = await redeem(req);
+        return send(res, 200, { license: licenses.issueLicense({ reference: order.reference, email: order.email, paidAt: order.paid_at }, config.licenseKey) });
+      }
       const storeAction = /^\/api\/store\/(orders|entitlements)$/.exec(pathname)?.[1];
       if (method === 'POST' && storeAction) return await storeRoute(req, res, storeAction);
       if (['GET', 'HEAD'].includes(method) && pathname.startsWith('/updates/')) {
@@ -307,6 +321,13 @@ function createLanding(config, options = {}) {
       }
       if (method === 'POST' && req.headers.origin !== config.origin) fail(403, 'Origen de la solicitud no válido.');
       if (method === 'GET' && pathname === '/api/store') return send(res, 200, config.publicState());
+      // La página /canjear cambia un código por el acceso privado a su pedido (descarga y clave).
+      if (method === 'POST' && pathname === '/api/codes/redeem') {
+        if (config.secret.length < 32) fail(503, 'El canje de códigos aún no está configurado en el servidor.');
+        const order = await redeem(req);
+        setAccess(res, order.reference);
+        return send(res, 200, { reference: order.reference, receiptUrl: '/pago/' + order.reference });
+      }
       if (method === 'POST' && pathname === '/api/orders') {
         if (!config.available()) fail(503, 'La venta aún no está disponible.');
         requestLimit(req, 'order', 20);
@@ -382,7 +403,7 @@ function createLanding(config, options = {}) {
 
       if (['GET', 'HEAD'].includes(method)) {
         const page = pathname.startsWith('/pago/') && orderReferencePattern.test(pathname.slice('/pago/'.length))
-          ? '/pago.html' : pathname;
+          ? '/pago.html' : pathname === '/canjear' ? '/canjear.html' : pathname;
         const file = publicFile(config.siteRoot, page);
         if (file) return streamFile(req, res, file, { cache: pathname.startsWith('/assets/') });
       }
