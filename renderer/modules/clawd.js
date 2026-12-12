@@ -19,7 +19,8 @@
 //    error · celebra el Pomodoro · enchufas el cargador (contento, con un rayo al lado) ·
 //    se despierta contento al volver · se
 //    saluda y baila al tocarlo (se marea con seis toques rápidos) ·
-//    da un paseíto de vez en cuando · se despide a la hora de "clawdByeTime".
+//    da un paseíto de vez en cuando · se despide a la hora de "clawdByeTime" ·
+//    con Premium, reacciona a la app que tienes delante y celebra tus commits.
 //  Y lleva disfraz en Halloween y en Navidad.
 //
 //  Parpadear, despertarse al abrir, mirar al ratón y mirar alrededor los
@@ -1231,6 +1232,31 @@ export function reactClawd(kind) {
   REACTIONS[kind]();
 }
 
+// Michi con personalidad (Premium, main/plus/mood.js): un gesto por lo que haces.
+// La app de delante solo cuando está tranquilo; un commit, siempre que esté despierto.
+const PERSONALITY = {
+  code: () => nod(2),
+  study: () => { nod(1); blushFor(ACK_MS); },
+  game: shimmy,
+  browse: peek,
+  design: () => { squash(); sparkle(); },
+  chat: () => wave(1),
+  commit: () => { setMood('happy', DONE_MS); updateClawd(); flip(); sparkle(); },
+  late: () => { blinkClawd(2); nod(1); },
+};
+
+export function personalityClawd(kind) {
+  const react = PERSONALITY[kind];
+  if (!react || !clawdEl || !isVisible() || state.clawdSleeping || gestures.size) return false;
+  const calm = ['idle', 'browsing'].includes(clawdEl.dataset.mode);
+  if (!calm && kind !== 'commit') return false;
+  const now = Date.now();
+  if (now - lastReaction < 700) return false;
+  lastReaction = now;
+  react();
+  return true;
+}
+
 export function cycleGamingScene() {
   if (clawdEl.dataset.mode !== 'gaming') return;
   gamingSceneOffset = (gamingSceneOffset + 1) % GAMING_SCENES.length;
@@ -1378,6 +1404,7 @@ export function initClawd(options = {}) {
   });
 
   window.notch.clawd.onSleepChange(setClawdSleeping);
+  window.notch.plus?.onMood?.((reaction) => { personalityClawd(reaction?.kind); });
   document.addEventListener('visibilitychange', updateClawd);
   window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; updateClawd(); });
   window.notch.onPausedChange?.(paused => { appPaused = paused; updateClawd(); });

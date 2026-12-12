@@ -9,7 +9,7 @@
 //     privado en el navegador; desde ahí se paga con Wompi. Al confirmarse el
 //     pago, el servidor firma la lista de artículos de tu licencia para este
 //     equipo y la app la guarda. Sin esa lista firmada nada se puede usar.
-//  4. Lo que tienes puesto (un tema y un accesorio) vive en shop.json, junto a
+//  4. Lo que tienes puesto (un tema, un accesorio y un pack de temporada) vive en shop.json, junto a
 //     la licencia. Con Premium en pausa, la isla vuelve a su aspecto normal.
 // =============================================================================
 
@@ -42,12 +42,12 @@ const shopFile = () => path.join(dataDir(), 'shop.json');
 
 function load() {
   if (cache) return cache;
-  cache = { catalog: null, token: '', equipped: { theme: '', accessory: '' }, available: false };
+  cache = { catalog: null, token: '', equipped: { theme: '', accessory: '', pack: '' }, available: false };
   try {
     const raw = JSON.parse(fs.readFileSync(shopFile(), 'utf8'));
     if (typeof raw.catalog?.text === 'string' && typeof raw.catalog?.signature === 'string') cache.catalog = raw.catalog;
     if (typeof raw.token === 'string') cache.token = raw.token;
-    for (const kind of ['theme', 'accessory']) {
+    for (const kind of ['theme', 'accessory', 'pack']) {
       const id = raw.equipped?.[kind];
       if (typeof id === 'string' && items.idPattern.test(id)) cache.equipped[kind] = id;
     }
@@ -94,7 +94,8 @@ async function describe() {
     equipped: { ...data.equipped },
     items: catalogItems().map(item => ({
       ...item, owned: owned.has(item.id),
-      equipped: data.equipped[item.kind === 'theme' ? 'theme' : 'accessory'] === item.id,
+      equipped: data.equipped[item.kind] === item.id,
+      inSeason: item.kind === 'pack' ? items.inSeason(item.season) : false,
     })),
   };
 }
@@ -106,7 +107,13 @@ async function getLook() {
   const list = catalogItems();
   const theme = list.find(item => item.kind === 'theme' && item.id === data.equipped.theme && owned.has(item.id));
   const accessory = list.find(item => item.kind === 'accessory' && item.id === data.equipped.accessory && owned.has(item.id));
-  return { colors: theme ? theme.colors : null, accessory: accessory ? accessory.accessory : null };
+  // Un pack puesto manda sobre el tema; su accesorio, si trae, manda sobre el suelto.
+  const pack = list.find(item => item.kind === 'pack' && item.id === data.equipped.pack && owned.has(item.id));
+  return {
+    colors: pack ? pack.colors : theme ? theme.colors : null,
+    accessory: pack?.accessory || (accessory ? accessory.accessory : null),
+    island: pack ? pack.island.style : '',
+  };
 }
 
 async function emit() {
@@ -231,10 +238,10 @@ async function buy(options = {}) {
 
 /** Pone o quita un tema o un accesorio. Solo lo comprado. */
 async function equip(kind, id = '') {
-  if (!['theme', 'accessory'].includes(kind)) return { ok: false, error: 'Tipo de artículo desconocido.' };
+  if (!['theme', 'accessory', 'pack'].includes(kind)) return { ok: false, error: 'Tipo de artículo desconocido.' };
   const data = load();
   if (id) {
-    const item = catalogItems().find(entry => entry.id === id && (entry.kind === 'theme') === (kind === 'theme'));
+    const item = catalogItems().find(entry => entry.id === id && entry.kind === kind);
     if (!item || !(await ownedIds()).includes(id)) return { ok: false, error: 'Primero compra este artículo.' };
   }
   data.equipped[kind] = id;

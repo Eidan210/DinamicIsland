@@ -1,7 +1,7 @@
 // =============================================================================
 //  renderer/modules/shop.js — Aspecto comprado en la tienda (isla)
 // -----------------------------------------------------------------------------
-//  main/store.js manda { colors, accessory } ya revisados cuando cambia lo que
+//  main/store.js manda { colors, accessory, island } ya revisados cuando cambia lo que
 //  tienes puesto, la licencia o el catálogo. Sin nada puesto, todo vuelve al
 //  aspecto normal. Los colores viven en variables --store-* (renderer/shop.css).
 // =============================================================================
@@ -13,6 +13,8 @@ const root = document.documentElement;
 
 export function applyShopLook(look) {
   applyShopColors(root, look?.colors || null);
+  // Estilo del borde de la isla de un pack de temporada: solo valores de la lista cerrada.
+  root.dataset.storeIsland = ['contorno', 'brillo'].includes(look?.island) ? look.island : '';
   setKittenAccessory(look?.accessory || null);
 }
 

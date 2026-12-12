@@ -311,7 +311,7 @@ function loadFocusInsights() {
 const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const shopModules = Promise.all([import('./modules/shop-look.js'), import('./modules/kitten.js')]);
 let shopState = null;
-let shopTrying = { theme: null, accessory: null };
+let shopTrying = { theme: null, accessory: null, pack: null };
 let shopBuying = null;
 
 async function renderShopPreview() {
@@ -319,12 +319,15 @@ async function renderShopPreview() {
   const items = shopState?.items || [];
   const pick = kind => shopTrying[kind]
     || items.find(item => item.kind === kind && item.equipped) || null;
+  const pack = pick('pack');
   const theme = pick('theme');
   const accessory = pick('accessory');
-  applyShopColors($('shop-preview'), theme?.colors || null);
-  $('shop-preview-kitten').replaceChildren(createKittenPreview(document, 'sentado', { accessory: accessory?.accessory || null }));
-  const names = [theme?.name, accessory?.name].filter(Boolean);
-  const trying = shopTrying.theme || shopTrying.accessory;
+  // Igual que en la isla: el pack manda sobre el tema y, si trae accesorio, sobre el suelto.
+  applyShopColors($('shop-preview'), pack?.colors || theme?.colors || null);
+  $('shop-preview').dataset.storeIsland = pack?.island?.style || '';
+  $('shop-preview-kitten').replaceChildren(createKittenPreview(document, 'sentado', { accessory: pack?.accessory || accessory?.accessory || null }));
+  const names = [pack?.name, pack ? null : theme?.name, pack?.accessory ? null : accessory?.name].filter(Boolean);
+  const trying = shopTrying.theme || shopTrying.accessory || shopTrying.pack;
   $('shop-preview-caption').textContent = trying
     ? 'Probando: ' + names.join(' y ') + '. Nada cambia en la isla hasta que lo compres y lo uses.'
     : names.length ? 'Tienes puesto: ' + names.join(' y ') + '.' : 'Vista previa con el aspecto de siempre.';
@@ -354,7 +357,7 @@ function shopSwatches(item) {
 }
 
 function renderShopItem(item) {
-  const kind = item.kind === 'theme' ? 'theme' : 'accessory';
+  const kind = ['theme', 'pack'].includes(item.kind) ? item.kind : 'accessory';
   const row = document.createElement('li');
   row.className = 'shop-item';
   row.dataset.owned = String(item.owned);
@@ -367,6 +370,11 @@ function renderShopItem(item) {
     const tag = document.createElement('span');
     tag.className = 'premium-tag';
     tag.textContent = 'Puesto';
+    name.appendChild(tag);
+  } else if (item.inSeason) {
+    const tag = document.createElement('span');
+    tag.className = 'premium-tag shop-season-tag';
+    tag.textContent = 'De temporada';
     name.appendChild(tag);
   }
   const meta = document.createElement('small');
@@ -393,7 +401,7 @@ function renderShopItem(item) {
     buy.disabled = !shopState?.premium || !shopState?.available || Boolean(shopState?.pending);
     actions.appendChild(buy);
   }
-  if (kind === 'theme') row.appendChild(shopSwatches(item));
+  if (kind !== 'accessory') row.appendChild(shopSwatches(item));
   row.append(info, actions);
   return row;
 }
@@ -402,12 +410,14 @@ function renderShop(status) {
   if (!status || !$('shop-themes')) return;
   shopState = status;
   const items = Array.isArray(status.items) ? status.items : [];
-  for (const kind of ['theme', 'accessory']) {
+  for (const kind of ['theme', 'accessory', 'pack']) {
     const current = shopTrying[kind];
     if (current) shopTrying[kind] = items.find(item => item.id === current.id) || null;
   }
   const themes = items.filter(item => item.kind === 'theme');
   const accessories = items.filter(item => item.kind === 'accessory');
+  // Los packs de temporada que tocan hoy van primero.
+  const packs = items.filter(item => item.kind === 'pack').sort((a, b) => Number(b.inSeason) - Number(a.inSeason));
   const empty = text => {
     const row = document.createElement('li');
     row.className = 'shop-empty';
@@ -415,6 +425,7 @@ function renderShop(status) {
     return row;
   };
   $('shop-themes').replaceChildren(...(themes.length ? themes.map(renderShopItem) : [empty('Aún no hay temas en la tienda.')]));
+  $('shop-packs')?.replaceChildren(...(packs.length ? packs.map(renderShopItem) : [empty('Aún no hay packs de temporada en la tienda.')]));
   $('shop-accessories').replaceChildren(...(accessories.length ? accessories.map(renderShopItem) : [empty('Aún no hay accesorios en la tienda.')]));
   let message = status.error || '';
   if (!message && status.loading) message = 'Buscando novedades en la tienda…';

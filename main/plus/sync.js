@@ -372,4 +372,13 @@ function configureForTests(next) {
   last = { at: 0, error: '', pulled: [] };
 }
 
-module.exports = { startSync, stopSync, syncNow, describe, configure, chooseFolder, onSettingsChanged, configureForTests, _internal: { loadMemory, backup } };
+/** Para la copia de seguridad de ajustes (backup.js): leer y escribir cada cosa de este PC. */
+function readLocal(section) {
+  return d().local[section].read();
+}
+async function writeLocal(section, data) {
+  backup(section, d().local[section].read());
+  await d().local[section].write(data);
+}
+
+module.exports = { startSync, stopSync, syncNow, describe, configure, chooseFolder, onSettingsChanged, readLocal, writeLocal, configureForTests, _internal: { loadMemory, backup } };

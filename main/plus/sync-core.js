@@ -38,7 +38,7 @@ const SECTION_KEYS = SECTIONS.map((s) => s.key);
 const SETTINGS_SKIP = new Set([
   'monitor', 'topGap', 'scale', 'startWithWindows', 'ai', 'aiPort', 'geminiCli',
   'voiceModelPath', 'voiceMicDevice', 'heyMichiModelDir', 'localAiGpu', 'liveCaptionsTarget',
-  'calendarIcsUrl', 'plugins', 'syncEnabled', 'syncFolder', 'syncSections',
+  'calendarIcsUrl', 'plugins', 'syncEnabled', 'syncFolder', 'syncSections', 'personalityRepos',
 ]);
 
 /** JSON con las claves siempre en el mismo orden: misma información, misma huella. */

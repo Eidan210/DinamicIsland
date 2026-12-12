@@ -400,3 +400,17 @@ body {
 .casa-app .shop-swatch { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
 .casa-app .shop-empty { padding: 8px 0; opacity: .7; }
 .casa-app .shop-buy { display: grid; gap: 10px; }
+
+/* Tienda › packs de temporada: borde de la isla en la vista previa, mismo trazo y color que renderer/shop.css; la vista previa es una cápsula sin uniones. */
+.casa-app .shop-preview[data-store-theme="on"][data-store-island="contorno"] .shop-preview-island {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--store-accent) 62%, #000);
+}
+
+.casa-app .shop-preview[data-store-theme="on"][data-store-island="brillo"] .shop-preview-island {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--store-accent) 48%, #000),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--store-accent) 55%, transparent);
+}
+
+.casa-app .shop-season-tag {
+  background: color-mix(in srgb, var(--accent, #8e8e93) 16%, transparent);
+}

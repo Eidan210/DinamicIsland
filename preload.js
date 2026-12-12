@@ -415,6 +415,14 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
       forget: value?.forget === true,
     }),
     onSync: callback => subscribe('plus:sync', callback),
+    mood: () => ipcRenderer.invoke('plus:mood-get'),
+    moodAddRepo: () => ipcRenderer.invoke('plus:mood-add-repo'),
+    moodRemoveRepo: folder => ipcRenderer.invoke('plus:mood-remove-repo', String(folder || '').slice(0, 400)),
+    onMood: callback => subscribe('plus:mood', callback),
+    backupExport: () => ipcRenderer.invoke('plus:backup-export'),
+    backupOpen: () => ipcRenderer.invoke('plus:backup-open'),
+    backupRestore: keys => ipcRenderer.invoke('plus:backup-restore', Array.isArray(keys) ? keys.slice(0, 10).map(String) : []),
+    backupCancel: () => ipcRenderer.invoke('plus:backup-cancel'),
   },
 
   localAi: {

@@ -2863,3 +2863,13 @@ button:disabled {
 /* Botones de las tarjetas Premium en una sola línea (el principal ya no baja 14px solo) */
 .premium-card .setup-actions { margin-top: 14px; }
 .premium-card .setup-actions .btn-primary { margin-top: 0; }
+
+/* 12 funciones más · tanda A: carpetas de proyecto y copia de seguridad */
+.plus-repo-list { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.plus-repo-list > li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.plus-repo-info { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.plus-repo-info strong { font-size: 13px; }
+.plus-repo-info small { font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plus-repo-list:empty { display: none; }
+#plus-backup-card[data-state="error"] #plus-backup-title { color: #ff453a; }
+#plus-backup-card [hidden] { display: none; }

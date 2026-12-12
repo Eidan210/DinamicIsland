@@ -2,15 +2,16 @@
 //  main/plus/xp-core.js — Niveles del Michi (Premium): la cuenta, sin Electron
 // -----------------------------------------------------------------------------
 //  El Michi gana experiencia con lo que ya haces en la isla: minutos de
-//  enfoque, tareas terminadas y vasos de agua. Hay un tope diario para que
-//  marcar y desmarcar una tarea no regale puntos, y una racha de días seguidos.
+//  enfoque, tareas terminadas, vasos de agua y commits (Michi con
+//  personalidad). Hay un tope diario para que marcar y desmarcar una tarea no
+//  regale puntos, y una racha de días seguidos.
 // =============================================================================
 
 'use strict';
 
 const DAILY_CAP = 300;
 const MAX_KEYS = 200;
-const REWARDS = Object.freeze({ focus: 1, task: 10, water: 3 });
+const REWARDS = Object.freeze({ focus: 1, task: 10, water: 3, commit: 5 });
 const TITLES = [
   [20, 'Michi leyenda'],
   [12, 'Michi maestro'],

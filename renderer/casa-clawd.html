@@ -1095,7 +1095,7 @@
           <input type="checkbox" id="setting-michiLevels" data-key="michiLevels" class="toggle-cb">
           <label for="setting-michiLevels">Ganar experiencia con lo que haces</label>
         </div>
-        <p class="field-hint">Cada minuto de Focus da 1 punto, cada tarea terminada 10 y cada vaso de agua hasta tu meta 3. Si usas Michi varios días seguidos, la racha suma más. Hay un tope de 300 puntos al día.</p>
+        <p class="field-hint">Cada minuto de Focus da 1 punto, cada tarea terminada 10, cada vaso de agua hasta tu meta 3 y cada commit en tus carpetas de proyecto 5. Si usas Michi varios días seguidos, la racha suma más. Hay un tope de 300 puntos al día.</p>
 
         <h4 class="settings-heading">Modo gamer</h4>
         <div class="form-group-toggle">
@@ -1201,6 +1201,37 @@
         </div>
         <div class="plus-sync-sections" id="plus-sync-sections"></div>
         <p class="field-hint">Michi deja tus cosas en una carpeta «Michi Sync» dentro de la que elijas, y tu servicio de nube la lleva al otro PC. Elige la misma carpeta en los dos. Si cambias lo mismo en los dos a la vez, gana el cambio más nuevo, y antes de cambiar algo en este PC se guarda una copia en <code>%APPDATA%\notch\sync-copias</code> . La pantalla, los plugins y las cuentas no viajan.</p>
+
+        <h4 class="settings-heading">Michi con personalidad</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-michiPersonality" data-key="michiPersonality" class="toggle-cb">
+          <label for="setting-michiPersonality">Reaccionar a lo que haces y celebrar mis commits</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-michiLateNight" data-key="michiLateNight" class="toggle-cb">
+          <label for="setting-michiLateNight">De noche, bostezar y recordarme descansar</label>
+        </div>
+        <ul class="plus-repo-list" id="plus-mood-repos"></ul>
+        <p class="field-hint" id="plus-mood-empty">Aún no hay carpetas de proyecto. Añade una para que Michi celebre tus commits.</p>
+        <div class="setup-actions">
+          <button type="button" class="btn-secondary" id="btn-plus-mood-add">Añadir carpeta de proyecto</button>
+        </div>
+        <p class="field-hint" id="plus-mood-status" role="status" aria-live="polite"></p>
+        <p class="field-hint">Michi mira solo el nombre de la app que tienes delante (programar, estudiar, jugar, diseñar o chatear) y hace un gesto, como mucho uno cada 20 minutos por tipo. De tus carpetas de proyecto solo lee el registro de commits de git; nunca abre tu código. Cada commit suma 5 puntos al nivel del Michi. Si no usas el PC un rato, se duerme.</p>
+
+        <h4 class="settings-heading">Copia de seguridad de ajustes</h4>
+        <div class="about-card premium-card" id="plus-backup-card" data-state="idle">
+          <h4 id="plus-backup-title">Tus ajustes en un archivo</h4>
+          <p id="plus-backup-detail">Guarda ajustes, tareas, horario, nota, enlaces y nivel del Michi para pasarlos a otro PC o recuperarlos.</p>
+          <div class="plus-sync-sections" id="plus-backup-sections" hidden></div>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-backup-export">Exportar</button>
+            <button type="button" class="btn-secondary" id="btn-plus-backup-open">Importar…</button>
+            <button type="button" class="btn-primary" id="btn-plus-backup-restore" hidden>Restaurar</button>
+            <button type="button" class="btn-secondary" id="btn-plus-backup-cancel" hidden>Cancelar</button>
+          </div>
+        </div>
+        <p class="field-hint">Al importar, primero ves qué trae la copia y de cuándo es; nada cambia hasta que pulses Restaurar. Antes de cambiar cada parte, Michi guarda lo de este PC en <code>%APPDATA%\notch\sync-copias</code> . La pantalla, las rutas, los plugins y las cuentas no se guardan.</p>
       </section>
 
       <!-- 16. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->
@@ -1242,7 +1273,7 @@
       <section class="casa-section" id="sec-tienda" role="tabpanel">
         <header class="section-head">
           <h3>Tienda</h3>
-          <p>Temas de color para la isla y accesorios para el gatito. Se pagan una vez y quedan en tu licencia de Michi Premium.</p>
+          <p>Temas de color, packs de temporada para la isla y accesorios para el gatito. Se pagan una vez y quedan en tu licencia de Michi Premium.</p>
         </header>
         <div class="about-card shop-preview-card">
           <div class="shop-preview" id="shop-preview">
@@ -1255,6 +1286,9 @@
           <p class="field-hint" id="shop-preview-caption" aria-live="polite">Vista previa con lo que tienes puesto.</p>
         </div>
         <p class="field-hint" id="shop-status" role="status" aria-live="polite"></p>
+        <h4 class="settings-heading">Packs de temporada</h4>
+        <ul class="shop-list" id="shop-packs" aria-label="Packs de temporada"></ul>
+        <p class="field-hint">Un pack trae el color, un accesorio para el gatito y un estilo para el borde de la isla. Los de la época del año salen primero.</p>
         <h4 class="settings-heading">Temas</h4>
         <ul class="shop-list" id="shop-themes" aria-label="Temas"></ul>
         <h4 class="settings-heading">Accesorios del gatito</h4>

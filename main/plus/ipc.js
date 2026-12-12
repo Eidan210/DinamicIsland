@@ -82,6 +82,15 @@ function registerPlusIpc() {
     return require('./sync').configure(next);
   }, { casa: true });
 
+  // 12 funciones más · tanda A: Michi con personalidad y copia de seguridad (Casa).
+  onRendererRequest('plus:mood-get', () => require('./mood').describe(), { casa: true });
+  onRendererRequest('plus:mood-add-repo', () => require('./mood').addRepo(), { casa: true });
+  onRendererRequest('plus:mood-remove-repo', folder => require('./mood').removeRepo(String(folder || '').slice(0, 400)), { casa: true });
+  onRendererRequest('plus:backup-export', () => require('./backup').exportBackup(), { casa: true });
+  onRendererRequest('plus:backup-open', () => require('./backup').openBackup(), { casa: true });
+  onRendererRequest('plus:backup-restore', keys => require('./backup').restoreBackup(Array.isArray(keys) ? keys.slice(0, 10).map(String) : []), { casa: true });
+  onRendererRequest('plus:backup-cancel', () => require('./backup').cancelRestore(), { casa: true });
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

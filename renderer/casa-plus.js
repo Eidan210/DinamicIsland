@@ -321,6 +321,88 @@ function initTanda5() {
   });
 }
 
+// ---------- 12 funciones más · tanda A: personalidad y copia de seguridad ----------
+function renderMood(view) {
+  if (!view || !$('plus-mood-repos')) return;
+  const repos = Array.isArray(view.repos) ? view.repos : [];
+  $('plus-mood-repos').replaceChildren(...repos.map((repo) => {
+    const li = el('li');
+    const info = el('div', 'plus-repo-info');
+    info.append(el('strong', '', repo.name), el('small', '', repo.ok ? repo.path : `${repo.path} · ya no tiene git`));
+    const remove = el('button', 'btn-secondary', 'Quitar');
+    remove.type = 'button';
+    remove.addEventListener('click', async () => { renderMood(await notch.plus.moodRemoveRepo(repo.path).catch(() => null)); });
+    li.append(info, remove);
+    return li;
+  }));
+  $('plus-mood-empty').hidden = repos.length > 0;
+  $('btn-plus-mood-add').disabled = !view.premium;
+  $('plus-mood-status').textContent = view.error || '';
+}
+
+const dateLabel = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : 'fecha desconocida');
+let backupOpen = null;
+function showBackup(stateName, title, detail) {
+  $('plus-backup-card').dataset.state = stateName;
+  $('plus-backup-title').textContent = title;
+  $('plus-backup-detail').textContent = detail;
+  const choosing = stateName === 'review';
+  $('plus-backup-sections').hidden = !choosing;
+  $('btn-plus-backup-restore').hidden = !choosing;
+  $('btn-plus-backup-cancel').hidden = !choosing;
+  $('btn-plus-backup-export').hidden = choosing;
+  $('btn-plus-backup-open').hidden = choosing;
+}
+
+function reviewBackup(result) {
+  backupOpen = result;
+  const box = $('plus-backup-sections');
+  box.replaceChildren(...result.sections.map(({ key, label }) => {
+    const wrap = el('label');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = true;
+    input.value = key;
+    wrap.append(input, document.createTextNode(label));
+    return wrap;
+  }));
+  const from = result.device ? ` de ${result.device}` : '';
+  const skipped = result.skipped?.length ? ` No se pudo leer: ${result.skipped.join(', ').toLowerCase()}.` : '';
+  showBackup('review', `Copia${from} del ${dateLabel(result.createdAt)}`, `Elige qué restaurar de ${result.file}.${skipped}`);
+}
+
+function initTandaA() {
+  if (!$('plus-mood-repos') || !notch.plus.mood) return;
+  $('btn-plus-mood-add').addEventListener('click', async () => {
+    $('btn-plus-mood-add').disabled = true;
+    renderMood(await notch.plus.moodAddRepo().catch(() => null));
+    $('btn-plus-mood-add').disabled = false;
+  });
+  $('btn-plus-backup-export').addEventListener('click', async () => {
+    const result = await notch.plus.backupExport().catch(() => null);
+    if (result?.ok) showBackup('done', 'Copia guardada', `${result.file} · ${result.sections.join(', ')}.`);
+    else if (result?.error) showBackup('error', 'No se pudo exportar', result.error);
+  });
+  $('btn-plus-backup-open').addEventListener('click', async () => {
+    const result = await notch.plus.backupOpen().catch(() => null);
+    if (result?.ok) reviewBackup(result);
+    else if (result?.error) showBackup('error', 'No se pudo abrir la copia', result.error);
+  });
+  $('btn-plus-backup-cancel').addEventListener('click', () => {
+    void notch.plus.backupCancel();
+    backupOpen = null;
+    showBackup('idle', 'Tus ajustes en un archivo', 'Nada cambió.');
+  });
+  $('btn-plus-backup-restore').addEventListener('click', async () => {
+    if (!backupOpen) return;
+    const keys = [...$('plus-backup-sections').querySelectorAll('input:checked')].map((input) => input.value);
+    const result = await notch.plus.backupRestore(keys).catch(() => null);
+    backupOpen = null;
+    if (result?.ok) showBackup('done', 'Copia restaurada', `${result.restored.join(', ')}.`);
+    else showBackup('error', 'La copia no se restauró entera', result?.error || `Falló: ${(result?.failed || []).join(', ')}.`);
+  });
+}
+
 function load() {
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
@@ -329,6 +411,7 @@ function load() {
   void notch.plus.automations?.().then((value) => renderRules(value?.rules)).catch(() => {});
   void notch.plus.plugins?.().then(renderPlugins).catch(() => {});
   void notch.plus.sync?.().then(renderSync).catch(() => {});
+  void notch.plus.mood?.().then(renderMood).catch(() => {});
 }
 
 function init() {
@@ -346,6 +429,7 @@ function init() {
   notch.plus.onListen?.(renderListen);
   initTanda4();
   initTanda5();
+  initTandaA();
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

@@ -18,6 +18,9 @@ const idPattern = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const hexPattern = /^#[0-9a-f]{6}$/i;
 const COLOR_KEYS = ['accent', 'accentLight', 'eye', 'kittenEye'];
 const SLOTS = ['head'];
+// Packs de temporada: un tema + (opcional) un accesorio + un estilo de isla de esta lista.
+const ISLAND_STYLES = ['clasico', 'contorno', 'brillo'];
+const seasonPattern = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const MAX_SHAPES = 48;
 const MAX_ITEMS = 60;
 const LIMIT = 20; // las coordenadas viven alrededor de la frente del gatito
@@ -110,6 +113,20 @@ function cleanColors(raw) {
   return colors.accent ? colors : null;
 }
 
+function cleanSeason(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (Object.keys(raw).some(key => !['from', 'to'].includes(key))) return null;
+  return seasonPattern.test(raw.from) && seasonPattern.test(raw.to) ? { from: raw.from, to: raw.to } : null;
+}
+
+/** ¿Hoy cae en la temporada del pack? Admite temporadas que cruzan el año (12-01 → 01-06). */
+function inSeason(season, date = new Date()) {
+  if (!season) return false;
+  const d = date instanceof Date ? date : new Date(date);
+  const today = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return season.from <= season.to ? today >= season.from && today <= season.to : today >= season.from || today <= season.to;
+}
+
 /**
  * Revisa un artículo del catálogo. Acepta el formato del archivo del servidor
  * (amountInCents, vatInCents) y el ya publicado (amount, vat).
@@ -137,8 +154,26 @@ function validateItem(raw) {
     const shapes = cleanShapes(accessory.shapes);
     if (!shapes) return { ok: false, error: `${id}: alguna figura del accesorio no está permitida (máximo ${MAX_SHAPES}).` };
     item.accessory = { slot: accessory.slot, shapes };
+  } else if (raw.kind === 'pack') {
+    const colors = cleanColors(raw.colors);
+    if (!colors) return { ok: false, error: `${id}: un pack lleva colores como un tema (accent es obligatorio).` };
+    item.colors = colors;
+    if (raw.accessory !== undefined) {
+      if (!raw.accessory || !SLOTS.includes(raw.accessory.slot)) return { ok: false, error: `${id}: el accesorio del pack necesita slot "head".` };
+      const shapes = cleanShapes(raw.accessory.shapes);
+      if (!shapes) return { ok: false, error: `${id}: alguna figura del accesorio del pack no está permitida.` };
+      item.accessory = { slot: raw.accessory.slot, shapes };
+    }
+    const style = raw.island?.style ?? 'clasico';
+    if (!ISLAND_STYLES.includes(style)) return { ok: false, error: `${id}: el estilo de la isla debe ser ${ISLAND_STYLES.join(', ')}.` };
+    item.island = { style };
+    if (raw.season !== undefined) {
+      const season = cleanSeason(raw.season);
+      if (!season) return { ok: false, error: `${id}: la temporada va como { "from": "MM-DD", "to": "MM-DD" }.` };
+      item.season = season;
+    }
   } else {
-    return { ok: false, error: `${id}: el tipo debe ser "theme" o "accessory".` };
+    return { ok: false, error: `${id}: el tipo debe ser "theme", "accessory" o "pack".` };
   }
   return { ok: true, item };
 }
@@ -196,4 +231,4 @@ function svgToShapes(text) {
   return shapes;
 }
 
-module.exports = { COLOR_KEYS, SLOTS, SHAPES, PAINT, MAX_SHAPES, idPattern, cleanShape, cleanColors, validateItem, validateCatalog, svgToShapes };
+module.exports = { COLOR_KEYS, SLOTS, ISLAND_STYLES, inSeason, cleanSeason, SHAPES, PAINT, MAX_SHAPES, idPattern, cleanShape, cleanColors, validateItem, validateCatalog, svgToShapes };

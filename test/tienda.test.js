@@ -227,7 +227,7 @@ test('de punta a punta: la app ve el catálogo, compra con su licencia y usa el 
   assert.equal(status.items.find(item => item.id === 'mono-rosa').owned, false);
   assert.equal((await store.equip('accessory', 'atardecer')).ok, false, 'un tema no se pone como accesorio');
   assert.equal((await store.equip('theme', 'atardecer')).ok, true);
-  assert.deepEqual(plain(await store.getLook()), { colors: { accent: '#ff9f5a', accentLight: '#b85a12', eye: '#ffb86b', kittenEye: '#ff9f5a' }, accessory: null });
+  assert.deepEqual(plain(await store.getLook()), { colors: { accent: '#ff9f5a', accentLight: '#b85a12', eye: '#ffb86b', kittenEye: '#ff9f5a' }, accessory: null, island: '' });
   assert.equal((await post('/api/store/orders', { license: text, device: deviceId, item: 'atardecer', email: 'c@example.test',
     acceptedTerms: true, authorizedData: true, requestId: crypto.randomUUID() })).status, 409, 'no se compra dos veces');
   assert.equal((await post('/api/licenses/activate', { license: core.issueLicense({ reference: itemOrder.reference, email: 'c@example.test', paidAt: 1 }, privateKey), device: deviceId })).status, 403, 'un pedido de artículo no activa Premium');
@@ -239,7 +239,7 @@ test('de punta a punta: la app ve el catálogo, compra con su licencia y usa el 
   saved.catalog.text = saved.catalog.text.replace('ff9f5a', '000000');
   fs.writeFileSync(shopFile, JSON.stringify(saved));
   store.resetForTests();
-  assert.deepEqual(plain(await store.getLook()), { colors: null, accessory: null });
+  assert.deepEqual(plain(await store.getLook()), { colors: null, accessory: null, island: '' });
   assert.equal((await store.describe()).items.length, 0);
 });
 
