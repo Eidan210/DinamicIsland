@@ -229,7 +229,16 @@
   .compare-table tbody tr:not(.compare-group) { display: grid; grid-template-columns: 1fr 1fr; padding: 12px 0 10px; }
   .compare-table tbody th[scope="row"] { grid-column: 1 / -1; padding: 0 4px 8px; text-align: center; font-size: .9rem; color: var(--ink-muted); }
   .compare-table tbody td { display: grid; place-items: center; padding: 0 6px; }
+  .compare-table tbody td.compare-text { display: block; align-self: center; text-align: center; }
   .compare-table tbody .compare-group { display: block; }
   .compare-group th { display: block; padding: 32px 4px 10px; font-size: 1.18rem; }
   .compare-table thead th { position: static; }
 }
+
+/* Precio de lanzamiento: el actual grande, el de después tachado al lado. */
+.price-launch { margin: 0 0 8px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: light-dark(#1f6b48, #a1edc0); }
+.price-launch[hidden], .price-was[hidden] { display: none; }
+.price-was { font-size: 1.15rem; font-weight: 600; color: var(--ink-subtle); text-decoration-thickness: 1.5px; }
+.compare-price { color: var(--ink); font-weight: 700; font-size: 1.05rem; }
+.compare-text .price-was { font-size: .95rem; margin-left: 4px; }
+.compare-price-note { display: block; margin-top: 3px; font-size: .8rem; color: var(--ink-subtle); }

@@ -68,6 +68,10 @@
     setText('premium-price', money(offer.amount));
     setText('premium-billing', 'COP · Pago único');
     setText('premium-detail', 'Precio total con impuestos incluidos.');
+    // Con la venta abierta manda el precio real del servidor: fuera el precio de lanzamiento en euros.
+    for (const id of ['premium-launch', 'premium-was']) byId(id)?.setAttribute('hidden', '');
+    const comparePrice = byId('compare-premium-price');
+    if (comparePrice) comparePrice.textContent = money(offer.amount) + ' COP · pago único';
     setText('premium-status', sandbox ? 'Entorno de pruebas de Wompi' : offer.delivery);
     const list = byId('premium-features');
     list.replaceChildren(...offer.features.map(feature => {

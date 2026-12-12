@@ -103,7 +103,7 @@ describe('Landing de Michi', () => {
     assert.ok(html.includes('id="pago-beta"'), 'falta sección #pago-beta');
     assert.equal((html.match(/<article class="pricing-card/g) || []).length, 2);
     assert.match(html, /<h3>Michi gratis<\/h3>[\s\S]*?Gratis/);
-    assert.match(html, /id="premium-name">Michi Premium<\/h3>[\s\S]*?≈ 10 €/);
+    assert.match(html, /id="premium-name">Michi Premium<\/h3>[\s\S]*?Precio de lanzamiento[\s\S]*?id="premium-price" class="price-amount">10 €<[\s\S]*?20 €<\/s>/);
     assert.match(html, /id="premium-buy"[^>]*hidden/);
     assert.doesNotMatch(html, /name="billingCycle"|Michi Equipos|Compra exitosa/);
     assert.match(commerce, /api\('\/api\/store'\)/);
@@ -197,5 +197,8 @@ it('la landing compara Michi gratis y Michi Premium en una tabla accesible', () 
   const rows = table.match(/<tr><th scope="row">/g) || [];
   assert.ok(rows.length >= 20);
   for (const row of table.match(/<tr><th scope="row">.*?<\/tr>/g)) assert.equal((row.match(/<td/g) || []).length, 2, row);
-  assert.doesNotMatch(table, /€|\bCOP\b|\$|prueba gratis/i, 'la tabla no habla de precios ni de prueba');
+  const priceRows = table.match(/<tr><th scope="row">[^<]*<\/th>.*?<\/tr>/g).filter(row => /€/.test(row));
+  assert.equal(priceRows.length, 1, 'el precio solo aparece en su fila');
+  assert.match(priceRows[0], /<th scope="row">Precio<\/th>.*Gratis.*10 €.*<s class="price-was">.*20 €<\/s>.*Precio de lanzamiento/);
+  assert.doesNotMatch(table, /prueba gratis|hasta el \d/i, 'sin prueba gratis ni fecha de fin');
 });
