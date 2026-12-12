@@ -291,6 +291,13 @@ function emitMessage(message, { now = false } = {}) {
   else updateTimers.set(message.id, setTimeout(send, UPDATE_DELAY));
 }
 
+/** Premium · Michi te conoce: lo que le pediste recordar va delante (con IAs en la nube, solo si lo permites). */
+function withKnowMe(prompt, provider) {
+  let note = '';
+  try { note = require('./plus/know-me').promptFor(provider); } catch { note = ''; }
+  return note ? `${note}\n\n${prompt}` : prompt;
+}
+
 /** La conversación como texto, para mandarla (lo más reciente cabe; lo viejo se recorta). */
 function buildPrompt(provider) {
   const conversation = history.filter(message => !message.quick && (provider === 'local' || message.provider !== 'local'));
@@ -398,6 +405,8 @@ function startChat(message, options, { quick, tier }) {
   if (quick) userMessage.quick = true;
   else if (!activeConversation) {
     activeConversation = { id: `${Date.now()}-${randomUUID()}`, title: message.replace(/\s+/g, ' ').slice(0, 90) };
+    // Premium: la conversación nueva aparece en la línea de tiempo (solo el título, en este PC).
+    try { require('./plus/timeline').note('chat', `Le preguntaste a Michi: «${activeConversation.title.slice(0, 80)}»`); } catch {}
   }
   history.push(userMessage);
   emitMessage(userMessage, { now: true });
@@ -409,7 +418,7 @@ function startChat(message, options, { quick, tier }) {
     reply.group = userMessage.id; // con "Ambos", las dos respuestas van juntas
     if (quick) reply.quick = true;
     history.push(reply);
-    const prompt = quick ? message : buildPrompt(target);
+    const prompt = quick ? message : withKnowMe(buildPrompt(target), target);
     runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier });
   }
   trimHistory(quick);

@@ -1483,6 +1483,38 @@
         </div>
         <p class="field-hint">Se guardan solo en este PC. Con Ctrl+K, «Rellenar este formulario» deja la petición escrita en el chat: la lees, la mandas tú y la IA rellena sin enviar. No guardes aquí contraseñas ni números de documento o tarjeta.</p>
 
+        <h4 class="settings-heading">Michi te conoce</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-knowMe" data-key="knowMe" class="toggle-cb">
+          <label for="setting-knowMe">Que el chat use lo que le pido recordar de mí</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-knowMeCloud" data-key="knowMeCloud" class="toggle-cb">
+          <label for="setting-knowMeCloud">Usarlo también con Claude, Gemini y ChatGPT</label>
+        </div>
+        <ul class="routine-list" id="know-me-list" aria-label="Lo que Michi recuerda de ti"></ul>
+        <p class="field-hint" id="know-me-empty" hidden>Aún no le has pedido que recuerde nada.</p>
+        <form class="know-me-form" id="know-me-form">
+          <input type="text" class="input-text" id="know-me-input" maxlength="160" autocomplete="off" placeholder="Prefiero respuestas cortas y con ejemplos" aria-label="Algo que Michi debe recordar">
+          <button type="submit" class="btn-secondary" id="btn-know-me-add">Recordar</button>
+        </form>
+        <p class="field-hint" id="know-me-status" role="status">Michi solo recuerda lo que escribes aquí o con Ctrl+K, en «Michi te conoce». Se guarda en este PC; la IA de tu equipo (Qwen3) siempre lo ve, y las IAs en la nube solo si enciendes la segunda opción.</p>
+
+        <h4 class="settings-heading">Línea de tiempo</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-timeline" data-key="timeline" class="toggle-cb">
+          <label for="setting-timeline">Guardar qué hice y cuándo (7 días)</label>
+        </div>
+        <div class="routine-actions">
+          <button type="button" class="btn-secondary" id="btn-timeline-forget-hour">Olvidar la última hora</button>
+          <span class="field-hint" id="timeline-status" role="status"></span>
+        </div>
+        <p class="field-hint">Ábrela en la isla con Ctrl+K, en «Línea de tiempo». Guarda el nombre de cada app (nunca lo que hay dentro), tus Focus, tus tareas terminadas y el título de lo que le preguntaste a Michi. Para las apps necesita «Contar cuánto tiempo uso cada app».</p>
+
+        <h4 class="settings-heading">Privacidad</h4>
+        <p class="field-hint privacy-lead">Esto es todo lo que Michi recuerda en este PC. No lo sube a ningún sitio: solo sale lo que tú mandes en un chat con una IA en la nube.</p>
+        <ul class="routine-list privacy-list" id="privacy-list" aria-label="Lo que Michi recuerda en este PC"></ul>
+
         <h4 class="settings-heading">Tus comandos de voz</h4>
         <ul class="routine-list" id="plus-routines" aria-label="Tus comandos de voz"></ul>
         <p class="field-hint" id="plus-routines-empty" hidden>Aún no tienes comandos. Crea uno abajo.</p>

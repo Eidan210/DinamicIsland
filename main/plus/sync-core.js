@@ -39,6 +39,7 @@ const SETTINGS_SKIP = new Set([
   'monitor', 'topGap', 'scale', 'startWithWindows', 'ai', 'aiPort', 'geminiCli',
   'voiceModelPath', 'voiceMicDevice', 'heyMichiModelDir', 'localAiGpu', 'liveCaptionsTarget',
   'calendarIcsUrl', 'plugins', 'syncEnabled', 'syncFolder', 'syncSections', 'personalityRepos',
+  'formProfile', // tus datos para formularios: solo en este PC, nunca en la carpeta compartida ni en la copia
 ]);
 
 /** JSON con las claves siempre en el mismo orden: misma información, misma huella. */

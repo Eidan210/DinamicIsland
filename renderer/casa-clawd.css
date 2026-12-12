@@ -3061,3 +3061,10 @@ button:disabled {
 /* Tanda H · tus datos para formularios: dos columnas de campos cortos. */
 .form-profile { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 .form-profile .form-group { margin: 0; }
+
+/* Tanda I · Michi te conoce y privacidad */
+.know-me-form { display: flex; gap: 8px; margin: 0 0 8px; }
+.know-me-form .input-text { flex: 1; min-width: 0; }
+.privacy-lead { margin-top: 0; }
+.privacy-list .routine-remove[data-armed] { color: #ff3b30; }
+#know-me-list .routine-text strong { font-weight: 500; }

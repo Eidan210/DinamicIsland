@@ -133,6 +133,8 @@ function recordFocusBlock(minutes, { notifyLongBreak = true } = {}) {
   try { void require('./calendar-accounts').onFocusBlock(added); } catch {}
   // Premium: los minutos de enfoque le dan experiencia al Michi.
   try { require('./plus/xp').award('focus', added); } catch {}
+  // Premium: el bloque aparece en la línea de tiempo de tu día.
+  try { require('./plus/timeline').note('focus', `Terminaste un Focus de ${added} min`); } catch {}
 
   // Cada 4 bloques: aviso de descanso largo de 15 minutos
   if (notifyLongBreak && focusData.completedBlocksToday % LONG_BREAK_BLOCKS === 0) {

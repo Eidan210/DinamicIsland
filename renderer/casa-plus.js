@@ -627,8 +627,123 @@ function initTandaH() {
   });
 }
 
+// ---------------------------------------------------------------------------
+//  Tanda I · Michi te conoce, línea de tiempo y privacidad (todo en este PC)
+// ---------------------------------------------------------------------------
+function rowEl(title, detail, buttonText, label) {
+  const li = document.createElement('li');
+  li.className = 'routine-row';
+  const text = document.createElement('div');
+  text.className = 'routine-text';
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  text.append(strong);
+  if (detail) {
+    const small = document.createElement('span');
+    small.className = 'routine-steps';
+    small.textContent = detail;
+    text.append(small);
+  }
+  li.append(text);
+  if (buttonText) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'routine-remove';
+    button.textContent = buttonText;
+    if (label) button.setAttribute('aria-label', label);
+    li.append(button);
+  }
+  return li;
+}
+
+/** Un toque arma el botón y el segundo borra (se desarma a los 4 s). */
+function twoStep(button, idle, action) {
+  let timer = null;
+  button.addEventListener('click', () => {
+    if (!timer) {
+      button.textContent = '¿Seguro? Toca otra vez';
+      button.dataset.armed = '';
+      timer = setTimeout(() => { timer = null; button.textContent = idle; delete button.dataset.armed; }, 4000);
+      return;
+    }
+    clearTimeout(timer);
+    timer = null;
+    button.textContent = idle;
+    delete button.dataset.armed;
+    void action();
+  });
+}
+
+function renderKnowMe(view) {
+  const list = $('know-me-list');
+  if (!list || !view) return;
+  list.replaceChildren(...(view.facts || []).map((fact) => {
+    const li = rowEl(fact.text, '', 'Olvidar', `Olvidar: ${fact.text}`);
+    li.querySelector('button').addEventListener('click', async () => {
+      const result = await notch.plus.knowMeForget(fact.id).catch(() => null);
+      if (result?.ok) { renderKnowMe(result.view); setText('know-me-status', 'Olvidado.'); loadPrivacy(); }
+    });
+    return li;
+  }));
+  $('know-me-empty').hidden = (view.facts || []).length > 0;
+  $('btn-know-me-add').disabled = view.premium === false;
+}
+
+function setText(id, text) {
+  const node = $(id);
+  if (node) node.textContent = text;
+}
+
+function renderPrivacy(view) {
+  const list = $('privacy-list');
+  if (!list || !view) return;
+  list.replaceChildren(...view.items.map((item) => {
+    const detail = item.on === false ? `${item.detail} · apagado` : item.detail;
+    const li = rowEl(item.title, detail, item.clear && item.count ? item.clear : '', item.clear ? `${item.clear}: ${item.title}` : '');
+    li.dataset.id = item.id;
+    const button = li.querySelector('button');
+    if (button) twoStep(button, item.clear, async () => {
+      const result = await notch.plus.privacyClear(item.id).catch(() => null);
+      if (result?.view) renderPrivacy(result.view);
+      if (item.id === 'knowMe') void notch.plus.knowMe?.().then(renderKnowMe).catch(() => {});
+      if (item.id === 'forms') loadFormProfile();
+    });
+    return li;
+  }));
+}
+
+function loadPrivacy() {
+  void notch.plus.privacy?.().then(renderPrivacy).catch(() => {});
+}
+
+function initTandaI() {
+  if (!$('know-me-form') || !notch.plus.knowMe) return;
+  $('know-me-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('know-me-input');
+    if (!input.value.trim()) return;
+    const result = await notch.plus.knowMeAdd(input.value).catch(() => null);
+    if (!result?.ok) { setText('know-me-status', result?.error || 'No se pudo guardar.'); return; }
+    input.value = '';
+    renderKnowMe(result.view);
+    setText('know-me-status', 'Listo. Michi lo tendrá en cuenta en el chat.');
+    loadPrivacy();
+  });
+  twoStep($('btn-timeline-forget-hour'), 'Olvidar la última hora', async () => {
+    const result = await notch.plus.timelineForgetHour().catch(() => null);
+    if (!result?.ok) return;
+    const clips = result.clips ? ` y ${result.clips} ${result.clips === 1 ? 'cosa copiada' : 'cosas copiadas'}` : '';
+    setText('timeline-status', `Olvidé la última hora: ${result.entries} ${result.entries === 1 ? 'momento' : 'momentos'}${clips}.`);
+    loadPrivacy();
+  });
+  notch.plus.onKnowMe?.(renderKnowMe);
+  notch.plus.onTimeline?.(() => loadPrivacy());
+}
+
 function load() {
   loadTandaF();
+  void notch.plus.knowMe?.().then(renderKnowMe).catch(() => {});
+  loadPrivacy();
   loadFormProfile();
   loadStreak();
   void notch.plus.profilesGet?.().then(renderProfiles).catch(() => {});
@@ -663,6 +778,7 @@ function init() {
   initTandaE();
   initTandaF();
   initTandaH();
+  initTandaI();
   notch.plus.onStreak?.(renderStreak);
   notch.onSettingsChange?.(() => loadStreak());
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);

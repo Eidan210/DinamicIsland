@@ -109,6 +109,16 @@ function registerPlusIpc() {
     if (!fields) return { ok: false, error: 'Primero escribe tus datos para formularios en la Casa (Funciones Premium).' };
     return { ok: true, prompt: core.buildFillPrompt(profile), fields };
   });
+  // Tanda I · Michi te conoce, línea de tiempo, olvidar con un toque y privacidad (isla y Casa).
+  onRendererRequest('plus:know-me-get', () => require('./know-me').describe(), { casa: true });
+  onRendererRequest('plus:know-me-add', text => require('./know-me').add(String(text || '').slice(0, 400)), { casa: true });
+  onRendererRequest('plus:know-me-forget', id => require('./know-me').forget(String(id || '').slice(0, 20)), { casa: true });
+  onRendererRequest('plus:timeline-get', date => require('./timeline').describe(String(date || '').slice(0, 10)), { casa: true });
+  onRendererRequest('plus:timeline-forget', id => require('./timeline').forget(String(id || '').slice(0, 24)), { casa: true });
+  onRendererRequest('plus:timeline-forget-day', date => require('./timeline').forgetDay(String(date || '').slice(0, 10)), { casa: true });
+  onRendererRequest('plus:timeline-forget-hour', () => require('./timeline').forgetLastHour(), { casa: true });
+  onRendererRequest('plus:privacy-get', () => require('./privacy').describe(), { casa: true });
+  onRendererRequest('plus:privacy-clear', id => require('./privacy').clear(String(id || '').slice(0, 20)), { casa: true });
   onRendererRequest('plus:backup-export', () => require('./backup').exportBackup(), { casa: true });
   onRendererRequest('plus:backup-open', () => require('./backup').openBackup(), { casa: true });
   onRendererRequest('plus:backup-restore', keys => require('./backup').restoreBackup(Array.isArray(keys) ? keys.slice(0, 10).map(String) : []), { casa: true });

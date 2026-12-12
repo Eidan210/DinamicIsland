@@ -142,7 +142,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   try { require('./main/plus/listen').stopListening(); } catch {}
   try { require('./main/plus/pulse').stopPulse(); } catch {}
   try { require('./main/plus/recorder').shutdown(); } catch {}
-  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay'], ['meeting', 'stopMeeting'], ['screens', 'stopScreens'], ['widgets', 'stopWidgets'], ['streak', 'stopStreak']]) {
+  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay'], ['timeline', 'stopTimeline'], ['meeting', 'stopMeeting'], ['screens', 'stopScreens'], ['widgets', 'stopWidgets'], ['streak', 'stopStreak']]) {
     try { require(`./main/plus/${file}`)[stop](); } catch {}
   }
   voice.stopVoiceModule?.();

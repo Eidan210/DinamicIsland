@@ -40,6 +40,7 @@ function defaultDeps() {
     remove: () => { try { fs.rmSync(file(), { force: true }); } catch { } },
     addNotice: require('../notices').addNotice,
     send: (channel, value) => { try { require('../bridge').sendToRenderer(channel, value); } catch { } },
+    timeline: () => require('./timeline'),
     setInterval, clearInterval,
   };
 }
@@ -82,6 +83,7 @@ function tick() {
   const now = d().now();
   const idle = d().locked() ? Infinity : d().idleSeconds();
   if (core.tick(load(), now, idle, { isGame: d().isGame }) > 0) dirty = true;
+  noteTimeline(now, idle);
   const hour = Number(d().settings().daySummaryHour);
   if (core.shouldSummarize(state, now, hour)) {
     state.lastSummary = core.localDate(now);
@@ -93,6 +95,27 @@ function tick() {
     core.prune(state, now);
     save();
   }
+}
+
+/** Premium · línea de tiempo: la misma app de delante, con su tipo, en tramos. */
+function noteTimeline(now, idle) {
+  const current = state.current;
+  const kind = current ? state.days[core.localDate(now)]?.apps?.[current.key]?.kind || '' : '';
+  try { d().timeline()?.noteApp(current ? { ...current, kind } : null, idle < core.IDLE_LIMIT_S); } catch { }
+}
+
+/** Olvidar con un toque: quita de los totales el tiempo de los tramos olvidados. */
+function subtract(items) {
+  if (!Array.isArray(items) || !items.length) return;
+  const days = load().days;
+  for (const item of items) {
+    const entry = days[item?.date]?.apps?.[item?.key];
+    if (!entry) continue;
+    entry.ms = Math.max(0, (Number(entry.ms) || 0) - Math.max(0, Number(item.ms) || 0));
+    dirty = true;
+  }
+  save();
+  d().send('plus:day', describe());
 }
 
 /** Lo que enseñan la isla y la Casa. */
@@ -148,4 +171,4 @@ function configureForTests(next) {
   dirty = false;
 }
 
-module.exports = { startDay, stopDay, describe, clearHistory, configureForTests, _internal: { tick, onForeground, save } };
+module.exports = { startDay, stopDay, describe, clearHistory, subtract, configureForTests, _internal: { tick, onForeground, save } };

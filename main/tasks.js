@@ -214,6 +214,7 @@ function toggleTask(id) {
   broadcast();
   // Premium: terminar una tarea le da experiencia al Michi (una vez al día por tarea).
   if (task.completed) { try { require('./plus/xp').award('task', 1, `task:${task.id}`); } catch {} }
+  if (task.completed) { try { require('./plus/timeline').note('task', `Terminaste «${task.text}»`); } catch {} }
   return { ok: true, completed: task.completed };
 }
 

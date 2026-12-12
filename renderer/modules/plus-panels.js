@@ -447,6 +447,7 @@ function initDay(bindPanelDialog, trigger) {
     const view = await plus.day().catch(() => null);
     if (!view || !dialog.open) return;
     fillDay(view, { total: $('day-total'), kinds: $('day-kinds'), week: $('day-week'), apps: $('day-apps'), empty: $('day-empty') });
+    if (dialog.dataset.view === 'timeline') return; // la línea de tiempo escribe su propia nota
     setText($('day-status'), !view.premium ? 'Tu día es parte de Michi Premium.'
       : !view.enabled ? 'El historial está apagado. Enciéndelo en la Casa, en Funciones Premium.'
         : 'Solo cuento el nombre de la app mientras usas el PC. Se queda en este equipo.');

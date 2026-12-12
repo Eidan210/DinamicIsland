@@ -174,6 +174,21 @@ function removeClip(id) {
   if (history.remove(String(id))) sendState();
 }
 
+/** Premium · olvidar la última hora: lo copiado desde `since`, menos lo fijado. Devuelve cuántos. */
+function forgetClipsSince(since) {
+  let removed = 0;
+  for (const entry of history.list()) {
+    if (!entry.pinned && Number(entry.time) >= since && history.remove(entry.id)) removed += 1;
+  }
+  if (removed) sendState();
+  return removed;
+}
+
+/** Cuántas cosas copiadas recuerda ahora (panel de privacidad). */
+function countClips() {
+  return history.list().length;
+}
+
 /** "Borrar": todo menos lo fijado. */
 function clearClips() {
   if (history.clear()) sendState();
@@ -197,6 +212,8 @@ module.exports = {
   copyClip,
   readClip,
   listClipTexts,
+  forgetClipsSince,
+  countClips,
   pinClip,
   removeClip,
   clearClips,

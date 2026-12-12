@@ -1623,7 +1623,11 @@
             <h2 id="day-heading">Tu día</h2>
             <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar tu día" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
           </header>
-          <div class="day-body">
+          <div class="write-modes day-modes" role="tablist" aria-label="Cómo ver tu día">
+            <button class="write-mode" id="day-mode-summary" type="button" role="tab" aria-selected="true" data-view="summary">Resumen</button>
+            <button class="write-mode" id="day-mode-timeline" type="button" role="tab" aria-selected="false" data-view="timeline">Línea de tiempo</button>
+          </div>
+          <div class="day-body" id="day-summary">
             <section class="qc-module day-total" aria-label="Total de hoy">
               <div class="day-total-text">
                 <strong id="day-total">—</strong>
@@ -1638,7 +1642,35 @@
               <p class="qc-empty" id="day-empty">Todavía no hay tiempo contado hoy.</p>
             </section>
           </div>
+          <div class="timeline-body" id="timeline-body" hidden>
+            <div class="write-chips timeline-days" id="timeline-days" role="radiogroup" aria-label="Día"></div>
+            <ol class="timeline-list" id="timeline-list" aria-label="Lo que hiciste"></ol>
+            <p class="qc-empty" id="timeline-empty">Todavía no hay nada en este día.</p>
+            <div class="write-row timeline-actions">
+              <button class="write-again" id="timeline-forget-hour" type="button">Olvidar la última hora</button>
+              <button class="write-again" id="timeline-forget-day" type="button">Olvidar este día</button>
+            </div>
+          </div>
           <p class="michi-dialog-status qc-status" id="day-status" role="status"></p>
+        </dialog>
+
+        <!-- Premium · Michi te conoce: lo que TÚ le pides recordar de ti (solo en este PC). -->
+        <dialog class="michi-dialog plus-panel know-panel" id="know-panel" aria-labelledby="know-heading">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="know-heading">Michi te conoce</h2>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar Michi te conoce" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <p class="know-lead">Michi solo recuerda lo que escribes aquí, y lo usa en el chat para responderte mejor.</p>
+          <form class="know-form" id="know-form">
+            <input class="write-input know-input" id="know-input" type="text" maxlength="160" autocomplete="off" spellcheck="true" placeholder="Prefiero respuestas cortas y con ejemplos" aria-label="Algo que Michi debe recordar">
+            <button class="michi-dialog-primary" id="know-add" type="submit">Recordar</button>
+          </form>
+          <section class="qc-module" aria-labelledby="know-count">
+            <span class="qc-module-title" id="know-count">Lo que recuerda</span>
+            <ul class="know-list" id="know-list"></ul>
+            <p class="qc-empty" id="know-empty">Aún no le has pedido que recuerde nada.</p>
+          </section>
+          <p class="michi-dialog-status qc-status" id="know-status" role="status"></p>
         </dialog>
 
         <!-- Centro de avisos: se despliega desde la campana -->

@@ -195,6 +195,10 @@ const DEFAULT_SETTINGS = {
   agentAskBeforeClick: true, // cada clic, texto o tecla de la IA espera tu «Permitir»
   writeForYou: true, // «Escribe por ti»: borradores con Qwen3 que copias tú
   formProfile: null, // tus datos para formularios (solo en este PC); se limpia en validateSettings
+  // 12 funciones más · tanda I: memoria y privacidad (todo en este PC)
+  knowMe: true, // «Michi te conoce»: el chat recuerda lo que le pides recordar de ti
+  knowMeCloud: false, // también con IAs en la nube (Claude, Gemini, ChatGPT); apagado de serie
+  timeline: true, // línea de tiempo de tu día (7 días, en este PC)
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -582,6 +586,9 @@ function validateSettings(data) {
   result.agentAskBeforeClick = result.agentAskBeforeClick !== false;
   result.writeForYou = result.writeForYou !== false;
   result.formProfile = require('./plus/forms-core').cleanProfile(result.formProfile);
+  result.knowMe = result.knowMe !== false;
+  result.knowMeCloud = result.knowMeCloud === true;
+  result.timeline = result.timeline !== false;
   result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
   result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {

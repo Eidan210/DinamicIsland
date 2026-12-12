@@ -13,6 +13,7 @@ import { initRecorder } from './recorder.js';
 import { initPlusPanels } from './plus-panels.js';
 import { initPlusWrite } from './plus-write.js';
 import { initPlusAgentSteps } from './plus-agent-steps.js';
+import { initPlusMemory } from './plus-memory.js';
 import { initPlusMeeting } from './plus-meeting.js';
 import { initPlusTerminal } from './plus-terminal.js';
 import { initPlusWeatherScene } from './plus-weather-scene.js';
@@ -23,6 +24,7 @@ let githubPanel = null;
 let recorder = null;
 let plusPanels = {}; // buscar en tu memoria, modo estudio y tu día (tanda B)
 let plusWrite = null; // escribe por ti y rellenar formularios (tanda H)
+let plusMemory = null; // Michi te conoce y línea de tiempo (tanda I)
 let pluginCommands = []; // órdenes de los plugins encendidos (las ejecuta main.js desde su plugin.json)
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -124,6 +126,11 @@ function paletteActions(pages) {
   }
   if (plusOn && plusWrite) actions.push(['Rellenar este formulario', 'Con tus datos; la IA no lo envía y cada clic te pide permiso', 'i-monitor', () => { void plusWrite.fillForm(); }]);
   if (plusOn && plusPanels.day) actions.push(['Tu día', 'En qué apps se fue el tiempo hoy', 'i-bar-chart', () => plusPanels.day.open()]);
+  if (plusOn && plusPanels.day && plusMemory?.timeline && state.settings?.timeline !== false) {
+    actions.push(['Línea de tiempo', 'Qué hiciste y cuándo; cada cosa se olvida con un toque', 'i-bar-chart', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline'); }]);
+    actions.push(['Olvidar la última hora', 'Quita lo de la última hora de tu día y de lo copiado', 'i-reset', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline', { armHour: true }); }]);
+  }
+  if (plusOn && plusMemory?.knowMe) actions.push(['Michi te conoce', 'Lo que le pides recordar de ti, para el chat', 'i-nav-ai', () => plusMemory.knowMe.open()]);
   if (plusOn && window.notch.plus?.profileApply) {
     const active = state.settings?.activeProfile || 'none';
     if (active !== 'none') actions.push(['Volver a lo normal', `Quitar el perfil ${PROFILE_NAMES[active] || ''}`.trim(), 'i-reset', () => { void window.notch.plus.profileRestore(); }]);
@@ -418,6 +425,7 @@ export function initPremiumTools() {
     const trigger = $('action-palette-open');
     const keep = trigger?.hidden;
     plusWrite = initPlusWrite(bindPanelDialog, trigger);
+    plusMemory = initPlusMemory(bindPanelDialog, trigger);
     if (trigger) trigger.hidden = keep;
   }
   initPlusAgentSteps();
