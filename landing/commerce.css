@@ -154,3 +154,28 @@
 .redeem-submit { justify-self: stretch; text-align: center; }
 .redeem-result { margin: 0; text-align: center; }
 .redeem-notes { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--border); list-style: none; display: grid; gap: 6px; color: var(--ink-muted); font-size: .92rem; }
+
+/* Panel local de códigos (/codigos) */
+.codes-shell { max-width: 680px; }
+.codes-shell h2 { margin: 0 0 14px; }
+.codes-input { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-soft); color: var(--ink); font: inherit; }
+.codes-input:focus { outline: none; border-color: var(--accent-text); }
+.codes-checks { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.codes-checks li { padding: 5px 12px; border-radius: 999px; font-size: .85rem; border: 1px solid var(--border); color: var(--ink-muted); }
+.codes-checks li[data-ok="true"]::before { content: "● "; color: #2fa65a; }
+.codes-checks li[data-ok="false"]::before { content: "● "; color: var(--accent-text); }
+.codes-new { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.codes-code { margin: 8px 0 4px; padding: 18px; border-radius: 14px; background: var(--bg-soft); text-align: center; user-select: all;
+  font: 600 clamp(1.1rem, 3.6vw, 1.55rem)/1.2 ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; letter-spacing: .08em; }
+.codes-verdict { margin-top: 14px; padding: 14px 16px; border-radius: 14px; display: grid; gap: 3px; background: var(--bg-soft); }
+.codes-verdict[data-state="valid"], .codes-verdict[data-state="redeemed"] { box-shadow: inset 4px 0 0 #2fa65a; }
+.codes-verdict[data-state="revoked"], .codes-verdict[data-state="unknown"] { box-shadow: inset 4px 0 0 var(--accent-text); }
+.codes-verdict span { color: var(--ink-muted); font-size: .92rem; }
+.codes-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.codes-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.codes-list li:first-child { border-top: 0; }
+.codes-list li > div { display: grid; gap: 2px; min-width: 0; }
+.codes-list li span { color: var(--ink-muted); font-size: .88rem; }
+.codes-list li[data-state="revoked"] strong { color: var(--ink-muted); text-decoration: line-through; }
+.codes-revoke { padding: 6px 14px; font-size: .85rem; }
+.codes-shell .redeem-form .btn-outline { display: flex; justify-content: center; align-items: center; }

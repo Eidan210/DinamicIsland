@@ -20,11 +20,12 @@ try {
     if (email.length > 254 || !emailPattern.test(email)) throw new Error('Escribe un correo válido.');
     const { order, code } = store.grantPremium({
       email, offer: config.offer, seller: config.seller, policyVersion: config.policyVersion, note: [status, ...reply].filter(Boolean).join(' '),
+      mail: config.mailReady,
     });
     console.log('Código creado para ' + email + ':\n\n    ' + code + '\n\nReferencia: ' + order.reference);
     console.log(config.mailReady
       ? 'El correo sale en la próxima vuelta del servidor (npm run landing).'
-      : 'El correo queda en cola: se envía cuando configures RESEND_API_KEY y MICHI_RECEIPT_FROM. Mientras tanto, puedes darle el código tú.');
+      : 'Sin proveedor de correo: no se envía nada. Copia el código ahora; no se guarda y no se puede volver a mostrar.');
     if (!config.licenseKey) console.log('Aviso: falta la clave privada de licencias (npm run license:keys). Sin ella el código no activa Premium.');
     if (!privateFile(config.premiumDir, config.offer.artifact)) console.log('Aviso: falta el instalador Premium en MICHI_PREMIUM_DIR (campo premium.file). Sin él, la descarga no estará disponible.');
   } else if (command === 'codigos') {

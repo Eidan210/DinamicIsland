@@ -233,3 +233,103 @@ test('el instalador público sigue gratis y el Premium sale por separado', () =>
   assert.match(read('landing/admin.cjs'), /command === 'codigo'/);
   assert.match(read('renderer/casa-clawd.html'), /placeholder="MICHI-XXXX-XXXX-XXXX"/);
 });
+
+test('panel local /codigos: crea el código sin correo, lo verifica y lo revoca solo con la llave', async t => {
+  const config = loadConfig({ MICHI_DATA_DIR: dataDir(t), MICHI_ACCESS_SECRET: secret });
+  assert.equal(config.mailReady, false, 'sin proveedor de correo');
+  const adminToken = 'llave-de-panel-de-pruebas-con-mas-de-32-caracteres';
+  const { base, post } = await serve(t, config, { adminToken });
+  const auth = { Authorization: 'Bearer ' + adminToken, Origin: config.origin };
+
+  const page = await fetch(base + '/codigos');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<script src="\/codigos.js"><\/script>/);
+  assert.doesNotMatch(html, /<script>(?!<)/, 'sin scripts en línea');
+  assert.equal((await fetch(base + '/codigos.js')).status, 200);
+  assert.doesNotMatch(read('landing/codigos.js'), /innerHTML|outerHTML|insertAdjacentHTML/);
+
+  assert.equal((await fetch(base + '/api/admin/codes')).status, 404, 'sin llave no existe');
+  assert.equal((await fetch(base + '/api/admin/codes', { headers: { Authorization: 'Bearer otra-llave-cualquiera-de-32-caracteres-x' } })).status, 404);
+  assert.equal((await post('/api/admin/codes', { email: 'ana@ejemplo.com' }, { Origin: config.origin })).status, 404);
+  assert.equal((await post('/api/admin/codes', { email: 'ana@ejemplo.com' }, { Authorization: auth.Authorization, Origin: 'https://otro.ejemplo' })).status, 403);
+
+  const listed = await (await fetch(base + '/api/admin/codes', { headers: auth })).json();
+  assert.deepEqual(listed.codes, []);
+  assert.equal(listed.mail, false);
+  assert.deepEqual(listed.ready, { license: true, installer: true, redeem: true });
+
+  assert.equal((await post('/api/admin/codes', { email: 'no-es-correo' }, auth)).status, 400);
+  const created = await post('/api/admin/codes', { email: ' Ana@Ejemplo.com ', note: 'Para probar' }, auth);
+  assert.equal(created.status, 201);
+  const { code, reference, emailed } = await created.json();
+  assert.match(code, codePattern);
+  assert.equal(emailed, false);
+
+  const db = openStore(config.dbFile, config.now);
+  try {
+    assert.deepEqual(db.pendingMail(), [], 'nada en la cola de correo');
+  } finally { db.close(); }
+
+  const check = async text => (await post('/api/admin/codes/check', { code: text }, auth)).json();
+  assert.equal((await post('/api/admin/codes/check', { code: 'hola' }, auth)).status, 400);
+  assert.equal((await check('MICHI-0000-0000-0000')).state, 'unknown');
+  const fresh = await check(code.toLowerCase());
+  assert.equal(fresh.state, 'valid');
+  assert.equal(fresh.email, 'ana@ejemplo.com');
+  assert.equal(fresh.redeemed, null);
+  assert.equal((await check(code)).state, 'valid', 'verificar no lo canjea');
+
+  assert.equal((await post('/api/codes/redeem', { code }, { Origin: config.origin })).status, 200);
+  const used = await check(code);
+  assert.equal(used.state, 'redeemed');
+  assert.ok(used.redeemed);
+
+  const after = await (await fetch(base + '/api/admin/codes', { headers: auth })).json();
+  assert.equal(after.codes.length, 1);
+  assert.equal(after.codes[0].reference, reference);
+  assert.equal(JSON.stringify(after).includes(code), false, 'la lista nunca muestra el código');
+
+  assert.equal((await post('/api/admin/codes/revoke', { reference: 'MCH-NOEXISTE' }, auth)).status, 404);
+  assert.equal((await post('/api/admin/codes/revoke', { reference }, auth)).status, 204);
+  assert.equal((await check(code)).state, 'revoked');
+  assert.equal((await post('/api/codes/redeem', { code }, { Origin: config.origin })).status, 404);
+});
+
+test('el panel queda cerrado para quien no está en este equipo', async t => {
+  const config = loadConfig({ MICHI_DATA_DIR: dataDir(t), MICHI_ACCESS_SECRET: secret });
+  const adminToken = 'llave-de-panel-de-pruebas-con-mas-de-32-caracteres';
+  const server = createLanding(config, { log: () => {}, adminToken });
+  const status = await new Promise(resolve => {
+    const req = { method: 'GET', url: '/api/admin/codes', headers: { host: new URL(config.origin).host, authorization: 'Bearer ' + adminToken },
+      socket: { remoteAddress: '192.168.1.40' } };
+    const { PassThrough } = require('node:stream');
+    const incoming = Object.assign(new PassThrough(), req);
+    incoming.end();
+    const res = new (require('node:http').ServerResponse)(incoming);
+    res.assignSocket(Object.assign(new PassThrough(), { writable: true }));
+    res.on('finish', () => resolve(res.statusCode));
+    server.emit('request', incoming, res);
+  });
+  server.close();
+  assert.equal(status, 404);
+});
+
+test('sin proveedor de correo, el comando "codigo" no deja nada en cola y avisa que lo copies', t => {
+  const dir = dataDir(t);
+  const out = require('node:child_process').execFileSync(process.execPath, [path.join(root, 'landing/admin.cjs'), 'codigo', 'ana@ejemplo.com', 'prueba'], {
+    env: { ...process.env, MICHI_DATA_DIR: dir, MICHI_ACCESS_SECRET: secret, RESEND_API_KEY: '' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.match(out, /MICHI-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}/);
+  assert.match(out, /no se envía nada/);
+  const config = loadConfig({ MICHI_DATA_DIR: dir, MICHI_ACCESS_SECRET: secret });
+  const db = openStore(config.dbFile, config.now);
+  try { assert.deepEqual(db.pendingMail(), []); assert.equal(db.codes().length, 1); }
+  finally { db.close(); }
+});
+
+test('en local el servidor crea y reutiliza su secreto de acceso', () => {
+  const src = read('landing/server.cjs');
+  assert.match(src, /function localSecret/);
+  assert.match(src, /mode: 0o600/);
+  assert.match(src, /\/codigos#llave=/);
+});

@@ -10,7 +10,7 @@ const {
   accessToken, sameToken, checkoutUrl, signedEvent, queryTransaction, createMailer, paymentSummary, orderReferencePattern, transactionIdPattern,
 } = require('./commerce/integrations.cjs');
 
-const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'canjear.html', 'styles.css', 'motion-curves.css', 'commerce.css', 'launch.css', 'app.js', 'privacy.js', 'commerce.js']);
+const publicFiles = new Set(['index.html', 'legal.html', 'pago.html', 'canjear.html', 'codigos.html', 'codigos.js', 'styles.css', 'motion-curves.css', 'commerce.css', 'launch.css', 'app.js', 'privacy.js', 'commerce.js']);
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
@@ -141,6 +141,9 @@ function createLanding(config, options = {}) {
   const deliver = createMailer(config, db, options.mailFetch || httpFetch, log);
   for (const error of config.store?.errors || []) log('[landing] Artículo de la tienda sin publicar: ' + error);
   const rate = new Map();
+  // Panel de códigos: solo desde este mismo equipo y con la llave que el servidor imprime al arrancar.
+  const adminToken = typeof options.adminToken === 'string' && options.adminToken.length >= 32
+    ? options.adminToken : require('node:crypto').randomBytes(32).toString('base64url');
   const transactionChecks = new Map();
   let delivery;
   const mail = () => {
@@ -202,6 +205,39 @@ function createLanding(config, options = {}) {
       download: order.status === 'APPROVED' && !item ? '/api/orders/' + order.reference + '/download' : null,
       checkout: resumable ? checkoutUrl(config, order) : null,
       license: licenseFor(order) };
+  }
+
+  function requireAdmin(req) {
+    const address = req.socket.remoteAddress || '';
+    const loopback = address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+    const header = req.headers.authorization || '';
+    if (!loopback || !sameToken(header, 'Bearer ' + adminToken)) fail(404, 'No se encontró esta página.');
+  }
+
+  async function adminRoute(req, res, action) {
+    requireAdmin(req);
+    requestLimit(req, 'admin', 60);
+    if (action === 'list') return send(res, 200, { codes: db.codes(), mail: config.mailReady,
+      ready: { license: Boolean(config.licenseKey), installer: Boolean(privateFile(config.premiumDir, config.offer.artifact)), redeem: config.secret.length >= 32 } });
+    const body = await jsonBody(req, 2048);
+    if (action === 'create') {
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (email.length > 254 || !emailPattern.test(email)) fail(400, 'Escribe un correo válido.');
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 200) : '';
+      const { order, code } = db.grantPremium({ email, offer: config.offer, seller: config.seller, policyVersion: config.policyVersion, note, mail: config.mailReady });
+      mail();
+      return send(res, 201, { code, reference: order.reference, emailed: config.mailReady });
+    }
+    if (action === 'check') {
+      const result = db.checkCode(body.code);
+      if (result.state === 'invalid') fail(400, 'Escribe el código completo: MICHI-XXXX-XXXX-XXXX.');
+      return send(res, 200, result);
+    }
+    if (action === 'revoke') {
+      if (typeof body.reference !== 'string' || !orderReferencePattern.test(body.reference) || !db.revokeCode(body.reference)) fail(404, 'No hay un código activo con esa referencia.');
+      return send(res, 204);
+    }
+    fail(404, 'No se encontró esta página.');
   }
 
   async function redeem(req) {
@@ -321,6 +357,9 @@ function createLanding(config, options = {}) {
       }
       if (method === 'POST' && req.headers.origin !== config.origin) fail(403, 'Origen de la solicitud no válido.');
       if (method === 'GET' && pathname === '/api/store') return send(res, 200, config.publicState());
+      if (method === 'GET' && pathname === '/api/admin/codes') return await adminRoute(req, res, 'list');
+      const adminAction = /^\/api\/admin\/codes(?:\/(check|revoke))?$/.exec(pathname);
+      if (method === 'POST' && adminAction) return await adminRoute(req, res, adminAction[1] || 'create');
       // La página /canjear cambia un código por el acceso privado a su pedido (descarga y clave).
       if (method === 'POST' && pathname === '/api/codes/redeem') {
         if (config.secret.length < 32) fail(503, 'El canje de códigos aún no está configurado en el servidor.');
@@ -403,7 +442,7 @@ function createLanding(config, options = {}) {
 
       if (['GET', 'HEAD'].includes(method)) {
         const page = pathname.startsWith('/pago/') && orderReferencePattern.test(pathname.slice('/pago/'.length))
-          ? '/pago.html' : pathname === '/canjear' ? '/canjear.html' : pathname;
+          ? '/pago.html' : pathname === '/canjear' ? '/canjear.html' : pathname === '/codigos' ? '/codigos.html' : pathname;
         const file = publicFile(config.siteRoot, page);
         if (file) return streamFile(req, res, file, { cache: pathname.startsWith('/assets/') });
       }
@@ -417,6 +456,7 @@ function createLanding(config, options = {}) {
       return send(res, 500, { error: 'No fue posible completar la solicitud.' });
     }
   });
+  server.adminToken = adminToken;
   server.on('listening', mail);
   server.on('close', () => {
     clearInterval(interval);
@@ -426,11 +466,21 @@ function createLanding(config, options = {}) {
   return server;
 }
 
+/** Uso local: si falta MICHI_ACCESS_SECRET, crea uno al azar en la carpeta de datos (fuera de git) y lo reutiliza. */
+function localSecret(config) {
+  if (config.secret.length >= 32 || config.mode === 'production') return config.secret;
+  const file = path.join(path.dirname(config.dbFile), 'access-secret');
+  if (!fs.existsSync(file)) fs.writeFileSync(file, require('node:crypto').randomBytes(32).toString('base64url'), { mode: 0o600 });
+  return fs.readFileSync(file, 'utf8').trim();
+}
+
 if (require.main === module) {
   const config = loadConfig();
+  config.secret = localSecret(config);
   const server = createLanding(config);
   server.listen(config.port, config.host, () => {
     console.log('Landing de Michi: ' + config.origin);
+    console.log('Panel de códigos Premium (solo en este equipo): ' + config.origin + '/codigos#llave=' + server.adminToken);
     console.log('Tienda: ' + (config.available() ? config.mode : 'oferta en preparación'));
     console.log('Temas y accesorios: ' + (config.store.available() ? 'a la venta' : 'sin venta (revisa store.json, Wompi y la clave de licencias)'));
   });

@@ -170,7 +170,7 @@ function openStore(filename, now = Date.now) {
    * Premium sin pago: un pedido aprobado a nombre de un correo, con un código único.
    * Del código solo se guarda su huella; el texto viaja una vez en el correo y se borra al enviarlo.
    */
-  function grantPremium({ email, offer, seller, policyVersion, note = '' }) {
+  function grantPremium({ email, offer, seller, policyVersion, note = '', mail = true }) {
     const created = now();
     return atomic(() => {
       const reference = newReference('MICHI-');
@@ -183,7 +183,8 @@ function openStore(filename, now = Date.now) {
            VALUES (?, ?, ?, 'code', ?, ?, ?, ?, 'APPROVED', ?)`, reference, newReference('code-'), email,
         JSON.stringify(snapshot), policyVersion, created, created, created);
       run('INSERT INTO codes (hash, reference, created) VALUES (?, ?, ?)', codeHash(code), reference, created);
-      queue('code-' + reference, 'code', reference, JSON.stringify({ code }));
+      // Sin proveedor de correo, el código no se guarda en ningún lado: solo se muestra una vez.
+      if (mail) queue('code-' + reference, 'code', reference, JSON.stringify({ code }));
       return { order: readOrder(reference), code };
     });
   }
@@ -200,6 +201,16 @@ function openStore(filename, now = Date.now) {
       if (entry.redeemed === null) run('UPDATE codes SET redeemed = ? WHERE hash = ?', now(), entry.hash);
       return order;
     });
+  }
+
+  /** Consulta un código sin canjearlo: valid, redeemed, revoked o unknown. */
+  function checkCode(text) {
+    const code = normalizeCode(text);
+    const entry = code ? one('SELECT * FROM codes WHERE hash = ?', codeHash(code)) : null;
+    if (!entry) return { state: code ? 'unknown' : 'invalid', code };
+    const order = readOrder(entry.reference);
+    const state = entry.revoked !== null || order?.status !== 'APPROVED' ? 'revoked' : entry.redeemed !== null ? 'redeemed' : 'valid';
+    return { state, code, reference: entry.reference, email: order?.email || '', created: entry.created, redeemed: entry.redeemed, revoked: entry.revoked };
   }
 
   /** Revoca el código de un pedido: deja de servir para descargar, activar o usar la tienda. */
@@ -278,7 +289,7 @@ function openStore(filename, now = Date.now) {
     markDownload: reference => run('INSERT OR IGNORE INTO downloads (reference, first_sent) VALUES (?, ?)', reference, now()),
     // El correo de un código lleva el código en claro: al enviarlo, se borra de la cola.
     mailSent: key => run("UPDATE outbox SET sent_at = ?, details = CASE WHEN job = 'code' THEN NULL ELSE details END WHERE key = ?", now(), key),
-    grantPremium, redeemCode, revokeCode,
+    grantPremium, redeemCode, revokeCode, checkCode,
     codes: () => all(`SELECT codes.reference, email, codes.created, redeemed, revoked, outbox.sent_at AS emailed
       FROM codes JOIN orders USING (reference) LEFT JOIN outbox ON outbox.key = 'code-' || codes.reference
       ORDER BY codes.created DESC LIMIT 100`),

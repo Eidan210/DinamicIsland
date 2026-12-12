@@ -102,6 +102,32 @@ paths:
         '404': { description: Código inexistente, revocado o inactivo }
         '429': { description: Demasiados intentos }
         '503': { description: Licencias aún sin configurar }
+  /api/admin/codes:
+    get:
+      summary: Panel local. Lista los códigos creados (sin el código) y si licencias, instalador y canje están listos
+      description: 'Solo desde 127.0.0.1 con `Authorization: Bearer <llave>` (la llave que imprime el servidor al arrancar). Si no, 404.'
+      responses:
+        '200': { description: Códigos, correo configurado o no, y estado de preparación }
+        '404': { description: Sin llave, llave equivocada o petición desde otro equipo }
+    post:
+      summary: Panel local. Crea un código de Premium para un correo y lo devuelve una sola vez
+      responses:
+        '201': { description: Código, referencia y si salió por correo (solo con proveedor configurado) }
+        '400': { description: Correo inválido }
+        '404': { description: Sin llave, llave equivocada o petición desde otro equipo }
+  /api/admin/codes/check:
+    post:
+      summary: Panel local. Verifica un código sin canjearlo
+      responses:
+        '200': { description: 'Estado: valid, redeemed, revoked o unknown, con correo y fechas' }
+        '400': { description: El texto no tiene forma de código }
+        '404': { description: Sin llave, llave equivocada o petición desde otro equipo }
+  /api/admin/codes/revoke:
+    post:
+      summary: Panel local. Revoca un código por su referencia
+      responses:
+        '204': { description: Código revocado }
+        '404': { description: No hay un código activo con esa referencia, o sin llave }
   /api/licenses/activate:
     post:
       summary: Activar o renovar la licencia de un pedido aprobado en un equipo (máximo 3 equipos)

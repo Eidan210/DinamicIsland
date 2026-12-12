@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es" class="legal-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Códigos Premium · Michi</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/commerce.css">
+</head>
+<body>
+  <main class="legal-shell redeem-shell codes-shell" id="codes-page">
+    <header class="legal-top">
+      <a class="brand" href="/"><img src="/assets/notch-icon.png" width="28" height="28" alt=""><span class="brand-name">Michi</span></a>
+      <a class="btn-outline" href="/canjear" target="_blank" rel="noopener">Abrir /canjear</a>
+    </header>
+    <section class="redeem-hero">
+      <p class="redeem-eyebrow">Solo en este equipo</p>
+      <h1>Códigos Premium.</h1>
+      <p class="legal-intro">Crea un código gratis, cópialo y verifícalo aquí mismo. No se envía ningún correo.</p>
+      <ul class="codes-checks" id="codes-checks" hidden>
+        <li id="check-license"></li><li id="check-installer"></li><li id="check-mail"></li>
+      </ul>
+    </section>
+    <p class="commerce-result" id="codes-locked" role="status" hidden>Abre esta página con el enlace que muestra <code>npm run landing</code> al arrancar.</p>
+
+    <section class="legal-card redeem-card" id="codes-create-card" hidden>
+      <h2>Crear un código</h2>
+      <form id="codes-create" class="redeem-form" novalidate>
+        <label class="redeem-label" for="codes-email">Correo de quien lo usará</label>
+        <input id="codes-email" class="codes-input" type="email" maxlength="254" autocomplete="email" required>
+        <label class="redeem-label" for="codes-note">Nota (opcional)</label>
+        <input id="codes-note" class="codes-input" maxlength="200" placeholder="Para mí, para probar">
+        <button type="submit" class="commerce-primary redeem-submit">Crear código</button>
+      </form>
+      <div class="codes-new" id="codes-new" hidden>
+        <p class="redeem-label">Tu código nuevo. Cópialo ahora: no se vuelve a mostrar.</p>
+        <p class="codes-code" id="codes-new-code"></p>
+        <div class="commerce-actions checkout-result-actions">
+          <button type="button" class="commerce-primary" id="codes-copy">Copiar</button>
+          <button type="button" class="btn-outline" id="codes-test">Verificar este código</button>
+        </div>
+      </div>
+      <p class="commerce-result redeem-result" id="codes-create-result" role="status" hidden></p>
+    </section>
+
+    <section class="legal-card redeem-card" id="codes-check-card" hidden>
+      <h2>Verificar un código</h2>
+      <form id="codes-check" class="redeem-form" novalidate>
+        <input id="codes-check-input" class="redeem-input" spellcheck="false" maxlength="40" placeholder="MICHI-XXXX-XXXX-XXXX" autocomplete="off">
+        <button type="submit" class="btn-outline redeem-submit">Verificar</button>
+      </form>
+      <div class="codes-verdict" id="codes-verdict" data-state="" hidden>
+        <strong id="codes-verdict-title"></strong>
+        <span id="codes-verdict-detail"></span>
+      </div>
+    </section>
+
+    <section class="legal-card" id="codes-list-card" hidden>
+      <h2>Códigos creados</h2>
+      <p class="legal-intro" id="codes-empty">Aún no hay códigos.</p>
+      <ul class="codes-list" id="codes-list"></ul>
+    </section>
+  </main>
+  <script src="/codigos.js"></script>
+</body>
+</html>

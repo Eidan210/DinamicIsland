@@ -42,7 +42,15 @@ Michi se distribuye en dos instaladores:
 - **Michi gratis**: `npm run build:installer`. Es el que se descarga desde la landing, sin cuenta ni código.
 - **Michi Premium**: `npm run build:installer:premium`. No es público: se copia a `MICHI_PREMIUM_DIR` (con su nombre en `commerce.json › premium.file`) y solo se descarga desde el enlace privado de un pedido.
 
-Para dar Premium sin pasar por Wompi, crea un código único para un correo:
+Para dar Premium sin pasar por Wompi y sin ningún servicio de pago, crea un código desde el panel local:
+
+1. `npm run landing`. Al arrancar imprime una línea **Panel de códigos Premium (solo en este equipo)** con un enlace `…/codigos#llave=…`.
+2. Abre ese enlace en el mismo computador. La llave cambia cada vez que arrancas el servidor y el panel solo responde a peticiones de este equipo (127.0.0.1); desde otra dirección no existe.
+3. Escribe el correo de quien lo usará y pulsa **Crear código**. El código aparece una sola vez, con **Copiar** y **Verificar este código**.
+4. En **Verificar un código** puedes comprobar cualquier código sin gastarlo: dice si es válido, si ya se canjeó (y cuándo), si está revocado o si no existe.
+5. La lista de abajo muestra cada código creado (sin el código), su estado y un botón **Revocar**.
+
+También desde la consola:
 
 ```powershell
 npm run landing:admin -- codigo ana@ejemplo.com "nota opcional"
@@ -50,7 +58,7 @@ npm run landing:admin -- codigos
 npm run landing:admin -- revocar MICHI-REFERENCIA
 ```
 
-El código tiene la forma `MICHI-XXXX-XXXX-XXXX` (sin I, L, O ni U para no confundir letras). El comando lo muestra una vez y deja en cola un correo con el código, el enlace a `/canjear`, el enlace privado de descarga y la clave de licencia. La base guarda solo la huella del código; el texto se borra de la cola cuando el correo sale.
+El código tiene la forma `MICHI-XXXX-XXXX-XXXX` (sin I, L, O ni U para no confundir letras). La base guarda solo su huella, así que se muestra una vez: cópialo en ese momento. **Sin proveedor de correo no se envía nada**: el código lo entregas tú. Si más adelante configuras `RESEND_API_KEY` y `MICHI_RECEIPT_FROM`, el panel y el comando además dejan en cola un correo con el código, el enlace a `/canjear`, el enlace privado de descarga y la clave; el texto se borra de la cola cuando el correo sale.
 
 Con el código, la persona puede:
 
@@ -61,10 +69,11 @@ Cada código sirve en 3 equipos, como una licencia comprada. `revocar` lo apaga:
 
 Lo que necesita para funcionar de verdad:
 
-- La clave de licencias (`npm run license:keys`) y `package.json › michiServer` con el dominio del servidor.
-- `MICHI_ACCESS_SECRET` de 32 caracteres o más, para la página `/canjear`.
-- `RESEND_API_KEY` y `MICHI_RECEIPT_FROM` con un remitente verificado, para que el correo salga solo. Sin ellos el código queda en cola y puedes entregarlo tú.
+- La clave de licencias: `npm run license:keys` una vez. La clave privada queda fuera de git.
 - El instalador Premium en `MICHI_PREMIUM_DIR`.
+- Nada más en local: si falta `MICHI_ACCESS_SECRET`, el servidor crea uno al azar en la carpeta de datos (`access-secret`, fuera de git) y lo reutiliza. En producción sí hay que darlo (32 caracteres o más).
+- Para canjear desde otros computadores, el servidor tiene que estar publicado y `package.json › michiServer` debe apuntar a su dominio.
+- Opcional: `RESEND_API_KEY` y `MICHI_RECEIPT_FROM` con un remitente verificado, si quieres que el correo salga solo.
 
 ## Operación
 
