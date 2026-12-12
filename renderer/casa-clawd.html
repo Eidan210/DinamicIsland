@@ -1393,6 +1393,122 @@
         </div>
         <p class="field-hint" id="plus-screens-hint">«Una en cada pantalla» pone una mini isla con la hora, la canción y el Focus en las demás pantallas; púlsala para traer ahí la isla completa. «En la pantalla del ratón» la mueve cuando la isla está cerrada.</p>
 
+        <h4 class="settings-heading">Tus comandos de voz</h4>
+        <ul class="routine-list" id="plus-routines" aria-label="Tus comandos de voz"></ul>
+        <p class="field-hint" id="plus-routines-empty" hidden>Aún no tienes comandos. Crea uno abajo.</p>
+        <details class="routine-new" id="routine-new">
+          <summary>Nuevo comando</summary>
+          <div class="routine-form">
+            <div class="form-group">
+              <label for="routine-phrase">Cuando digas «Hey Michi…»</label>
+              <input type="text" class="input-text" id="routine-phrase" placeholder="modo estudio" maxlength="40" spellcheck="false">
+            </div>
+            <div class="routine-step">
+              <span class="routine-step-num" aria-hidden="true">1</span>
+              <span class="select-wrap">
+                <select class="select-field routine-step-select" id="routine-step-1" aria-label="Paso 1">
+                <option value="">Nada</option>
+                <option value="profile:clase">Perfil Clase</option>
+                <option value="profile:gaming">Perfil Juego</option>
+                <option value="profile:noche">Perfil Noche</option>
+                <option value="profile:restore">Volver a lo normal</option>
+                <option value="focus:start">Empezar Focus</option>
+                <option value="focus:stop">Parar Focus</option>
+                <option value="media:play">Poner música</option>
+                <option value="media:pause">Pausar música</option>
+                <option value="media:next">Siguiente canción</option>
+                <option value="open:">Abrir una app…</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </span>
+              <input type="text" class="input-text routine-step-app" id="routine-step-1-app" placeholder="Nombre de la app" aria-label="App del paso 1" maxlength="60" hidden spellcheck="false">
+            </div>
+            <div class="routine-step">
+              <span class="routine-step-num" aria-hidden="true">2</span>
+              <span class="select-wrap">
+                <select class="select-field routine-step-select" id="routine-step-2" aria-label="Paso 2">
+                <option value="">Nada</option>
+                <option value="profile:clase">Perfil Clase</option>
+                <option value="profile:gaming">Perfil Juego</option>
+                <option value="profile:noche">Perfil Noche</option>
+                <option value="profile:restore">Volver a lo normal</option>
+                <option value="focus:start">Empezar Focus</option>
+                <option value="focus:stop">Parar Focus</option>
+                <option value="media:play">Poner música</option>
+                <option value="media:pause">Pausar música</option>
+                <option value="media:next">Siguiente canción</option>
+                <option value="open:">Abrir una app…</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </span>
+              <input type="text" class="input-text routine-step-app" id="routine-step-2-app" placeholder="Nombre de la app" aria-label="App del paso 2" maxlength="60" hidden spellcheck="false">
+            </div>
+            <div class="routine-step">
+              <span class="routine-step-num" aria-hidden="true">3</span>
+              <span class="select-wrap">
+                <select class="select-field routine-step-select" id="routine-step-3" aria-label="Paso 3">
+                <option value="">Nada</option>
+                <option value="profile:clase">Perfil Clase</option>
+                <option value="profile:gaming">Perfil Juego</option>
+                <option value="profile:noche">Perfil Noche</option>
+                <option value="profile:restore">Volver a lo normal</option>
+                <option value="focus:start">Empezar Focus</option>
+                <option value="focus:stop">Parar Focus</option>
+                <option value="media:play">Poner música</option>
+                <option value="media:pause">Pausar música</option>
+                <option value="media:next">Siguiente canción</option>
+                <option value="open:">Abrir una app…</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </span>
+              <input type="text" class="input-text routine-step-app" id="routine-step-3-app" placeholder="Nombre de la app" aria-label="App del paso 3" maxlength="60" hidden spellcheck="false">
+            </div>
+            <div class="form-group">
+              <label for="routine-say">Michi responde (opcional)</label>
+              <input type="text" class="input-text" id="routine-say" placeholder="A estudiar." maxlength="120">
+            </div>
+            <div class="routine-actions">
+              <button type="button" class="btn-primary" id="btn-routine-save">Guardar comando</button>
+              <p class="field-hint" id="routine-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </details>
+        <p class="field-hint">Funcionan con «Hey Michi» y escribiéndolos en «Pedírselo a Michi» (Ctrl+K). Solo hacen cosas de esta lista: cambiar de perfil, Focus, la música y abrir apps.</p>
+
+        <h4 class="settings-heading">Terminal en la isla</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-terminalIsland" data-key="terminalIsland" class="toggle-cb">
+          <label for="setting-terminalIsland">Enseñar en la isla los comandos que lances con michi-actividad</label>
+        </div>
+        <p class="field-hint">Escribe <code>michi-actividad "Compilar" npm run build</code> en tu terminal: la isla enseña el nombre, el porcentaje si la salida lo dice (o el tiempo) y «Listo» o «Falló» al terminar. Claude Code ya sale en la isla por su cuenta.</p>
+
+        <h4 class="settings-heading">Widgets en el escritorio</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-desktopWidgets" data-key="desktopWidgets" class="toggle-cb">
+          <label for="setting-desktopWidgets">Poner widgets en el escritorio</label>
+        </div>
+        <fieldset class="widget-items" id="plus-widget-items">
+          <legend>Qué widgets</legend>
+          <label><input type="checkbox" value="clock"> Hora y fecha</label>
+          <label><input type="checkbox" value="weather"> Clima</label>
+          <label><input type="checkbox" value="tasks"> Tareas</label>
+          <label><input type="checkbox" value="music"> Música</label>
+          <label><input type="checkbox" value="focus"> Focus</label>
+        </fieldset>
+        <div class="form-group">
+          <label for="setting-desktopWidgetCorner">Esquina</label>
+          <span class="select-wrap">
+            <select id="setting-desktopWidgetCorner" data-key="desktopWidgetCorner" class="select-field">
+              <option value="top-right">Arriba a la derecha</option>
+              <option value="bottom-right">Abajo a la derecha</option>
+              <option value="top-left">Arriba a la izquierda</option>
+              <option value="bottom-left">Abajo a la izquierda</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <p class="field-hint">Van en la pantalla de la isla, debajo de tus ventanas, como los widgets de macOS. Solo muestran: no se puede escribir en ellos.</p>
+
         <h4 class="settings-heading">Copia de seguridad de ajustes</h4>
         <div class="about-card premium-card" id="plus-backup-card" data-state="idle">
           <h4 id="plus-backup-title">Tus ajustes en un archivo</h4>

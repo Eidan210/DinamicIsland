@@ -1,0 +1,52 @@
+/* Widgets en el escritorio (Premium · tanda F). Tarjetas oscuras de vidrio, al estilo de los widgets de macOS. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body {
+  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: #f5f5f7;
+  user-select: none;
+  cursor: default;
+}
+.widgets { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 8px; }
+.w-card {
+  box-sizing: border-box;
+  border-radius: 22px;
+  padding: 14px 16px;
+  background: rgba(28, 28, 30, 0.78);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.w-clock { height: 112px; display: flex; flex-direction: column; justify-content: space-between; }
+.w-weather, .w-music, .w-focus { height: 92px; }
+.w-tasks { height: 152px; }
+.w-head { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: rgba(235, 235, 245, 0.6); }
+.w-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.w-date { margin: 0; font-size: 13px; font-weight: 600; color: #ff453a; }
+.w-time { margin: 0; font-size: 52px; line-height: 1; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.w-suffix { margin-left: 6px; font-size: 16px; font-weight: 500; letter-spacing: 0; color: rgba(235, 235, 245, 0.6); }
+.w-weather { background: linear-gradient(180deg, #3a7bd5 0%, #2459a8 100%); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); }
+.w-weather[data-icon="rain"], .w-weather[data-icon="storm"], .w-weather[data-icon="fog"] { background: linear-gradient(180deg, #5b6b7d 0%, #3b4654 100%); }
+.w-weather[data-icon="sun"] { background: linear-gradient(180deg, #3d8ee6 0%, #1f6fd1 100%); }
+.w-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.w-city { margin: 0; font-size: 13px; font-weight: 600; }
+.w-weather-icon { width: 18px; height: 18px; }
+.w-temp { margin: 2px 0 0; font-size: 34px; line-height: 1.05; font-weight: 400; letter-spacing: -0.02em; }
+.w-sub { margin: 2px 0 0; font-size: 11px; color: rgba(235, 235, 245, 0.72); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.w-empty { margin: 10px 0 0; font-size: 13px; color: rgba(235, 235, 245, 0.6); }
+.w-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.w-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.w-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(235, 235, 245, 0.45); }
+.w-list li.is-urgent .w-dot { box-shadow: inset 0 0 0 1.5px #ff9f0a; }
+.w-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.w-more { margin: 8px 0 0; font-size: 11px; color: rgba(235, 235, 245, 0.6); }
+.w-title { margin: 10px 0 0; font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.w-music[data-playing="true"] .w-head { color: #30d158; }
+.w-focus .w-row { margin-top: 8px; }
+.w-focus-time { margin: 0; font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: #ff9f0a; }
+.w-focus[data-paused="true"] .w-focus-time { color: rgba(235, 235, 245, 0.6); }
+.w-bar { margin-top: 8px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.w-bar > span { display: block; height: 100%; border-radius: 2px; background: #ff9f0a; }
+@media (forced-colors: active) {
+  .w-card { border: 1px solid CanvasText; background: Canvas; }
+  .w-bar > span { background: Highlight; }
+}

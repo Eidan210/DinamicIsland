@@ -459,7 +459,106 @@ function initTandaE() {
   notch.onSettingsChange?.(() => { void notch.plus.profilesGet().then(renderProfiles).catch(() => {}); });
 }
 
+
+// --- Premium · tanda F: tus comandos de voz y los widgets del escritorio ---
+const ROUTINE_SAY = {
+  'profile:clase': 'Perfil Clase', 'profile:gaming': 'Perfil Juego', 'profile:noche': 'Perfil Noche', 'profile:restore': 'Volver a lo normal',
+  'focus:start': 'Empezar Focus', 'focus:stop': 'Parar Focus', 'media:play': 'Poner música', 'media:pause': 'Pausar música', 'media:next': 'Siguiente canción',
+};
+let routines = [];
+
+function stepLabel(step) {
+  if (step.type === 'open') return `Abrir ${step.value}`;
+  if (step.type === 'say') return `Responde «${step.value}»`;
+  return ROUTINE_SAY[`${step.type}:${step.value}`] || '';
+}
+
+function renderRoutines(list) {
+  routines = Array.isArray(list) ? list : [];
+  const box = $('plus-routines');
+  if (!box) return;
+  box.replaceChildren(...routines.map((routine, index) => {
+    const li = document.createElement('li');
+    li.className = 'routine-row';
+    const text = document.createElement('div');
+    text.className = 'routine-text';
+    const phrase = document.createElement('strong');
+    phrase.textContent = `«${routine.phrase}»`;
+    const steps = document.createElement('span');
+    steps.className = 'routine-steps';
+    steps.textContent = routine.steps.map(stepLabel).filter(Boolean).join(' → ');
+    text.append(phrase, steps);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'routine-remove';
+    remove.textContent = 'Quitar';
+    remove.setAttribute('aria-label', `Quitar el comando ${routine.phrase}`);
+    remove.addEventListener('click', () => { void saveRoutines(routines.filter((_, i) => i !== index)); });
+    li.append(text, remove);
+    return li;
+  }));
+  $('plus-routines-empty').hidden = routines.length > 0;
+}
+
+async function saveRoutines(next) {
+  const result = await notch.saveSetting?.('voiceRoutines', next).catch(() => null);
+  const settings = await notch.getSettings?.().catch(() => null);
+  renderRoutines(settings?.voiceRoutines || next);
+  return result;
+}
+
+function renderWidgetItems(items) {
+  const set = new Set(Array.isArray(items) ? items : []);
+  for (const box of document.querySelectorAll('#plus-widget-items input[type="checkbox"]')) box.checked = set.has(box.value);
+}
+
+function initTandaF() {
+  if (!$('plus-routines')) return;
+  for (const n of [1, 2, 3]) {
+    $(`routine-step-${n}`).addEventListener('change', (event) => {
+      $(`routine-step-${n}-app`).hidden = event.target.value !== 'open:';
+    });
+  }
+  $('btn-routine-save').addEventListener('click', async () => {
+    const status = $('routine-status');
+    const phrase = $('routine-phrase').value.trim();
+    const steps = [];
+    for (const n of [1, 2, 3]) {
+      const [type, value] = $(`routine-step-${n}`).value.split(':');
+      if (!type) continue;
+      const app = $(`routine-step-${n}-app`).value.trim();
+      if (type === 'open') { if (app) steps.push({ type, value: app }); } else steps.push({ type, value });
+    }
+    const say = $('routine-say').value.trim();
+    if (say) steps.push({ type: 'say', value: say });
+    if (phrase.length < 3) { status.textContent = 'Escribe la frase que dirás (3 letras o más).'; return; }
+    if (!steps.some(step => step.type !== 'say')) { status.textContent = 'Elige al menos un paso.'; return; }
+    const without = routines.filter(routine => routine.phrase.toLowerCase() !== phrase.toLowerCase());
+    await saveRoutines([...without, { phrase, steps }]);
+    status.textContent = `Listo. Di «Hey Michi, ${phrase}».`;
+    $('routine-phrase').value = '';
+    $('routine-say').value = '';
+    for (const n of [1, 2, 3]) { $(`routine-step-${n}`).value = ''; $(`routine-step-${n}-app`).value = ''; $(`routine-step-${n}-app`).hidden = true; }
+  });
+  $('plus-widget-items').addEventListener('change', () => {
+    const items = [...document.querySelectorAll('#plus-widget-items input[type="checkbox"]')].filter(box => box.checked).map(box => box.value);
+    void notch.saveSetting?.('desktopWidgetItems', items);
+  });
+  notch.onSettingsChange?.((settings) => {
+    if (settings?.voiceRoutines) renderRoutines(settings.voiceRoutines);
+    if (settings?.desktopWidgetItems) renderWidgetItems(settings.desktopWidgetItems);
+  });
+}
+
+function loadTandaF() {
+  void notch.getSettings?.().then((settings) => {
+    renderRoutines(settings?.voiceRoutines || []);
+    renderWidgetItems(settings?.desktopWidgetItems || []);
+  }).catch(() => {});
+}
+
 function load() {
+  loadTandaF();
   void notch.plus.profilesGet?.().then(renderProfiles).catch(() => {});
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
@@ -490,6 +589,7 @@ function init() {
   initTandaA();
   initTandaB();
   initTandaE();
+  initTandaF();
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

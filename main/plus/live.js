@@ -106,6 +106,10 @@ function report(body) {
   const view = core.cleanReport(body);
   if (!view) return { ok: false, error: 'invalid' };
   const known = items.has(view.id);
+  // Cuándo empezó: para el cronómetro de la isla y el «Terminó · 2 min 05 s».
+  const startedAt = known && Number.isFinite(items.get(view.id).startedAt) ? items.get(view.id).startedAt : d().now();
+  view.startedAt = startedAt;
+  if (view.state !== 'running') view.elapsedMs = Math.max(0, d().now() - startedAt);
   if (view.state === 'running') {
     items.set(view.id, view);
     if (!known) d().addNotice({ key: `live:${view.id}`, kind: 'live', tone: 'info', alert: true, title: 'En marcha', text: view.title });

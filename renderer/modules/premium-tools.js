@@ -12,6 +12,7 @@ import { initGithubPanel } from './github-panel.js';
 import { initRecorder } from './recorder.js';
 import { initPlusPanels } from './plus-panels.js';
 import { initPlusMeeting } from './plus-meeting.js';
+import { initPlusTerminal } from './plus-terminal.js';
 import { initPlusGestures } from './plus-gestures.js';
 
 let quickControls = null;
@@ -405,6 +406,7 @@ export function initPremiumTools() {
   recorder = initRecorder();
   plusPanels = initPlusPanels(bindPanelDialog);
   initPlusMeeting();
+  initPlusTerminal();
   const palette = initActionPalette();
   initPlusGestures({ openPalette: palette.open });
   initChatNoteDraft();

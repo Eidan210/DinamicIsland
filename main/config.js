@@ -179,6 +179,12 @@ const DEFAULT_SETTINGS = {
   activeProfile: 'none', // perfil en uso: 'none', 'clase', 'gaming' o 'noche'
   profileRestore: {}, // cómo estaban los ajustes antes del perfil (para volver a lo normal)
   screenMode: 'fixed', // 'fixed' (la pantalla elegida), 'follow' (la del ratón) o 'all' (mini isla en las demás)
+  // Premium · tanda F
+  voiceRoutines: null, // tus comandos de voz (frase + pasos de una lista cerrada); null = los de serie (plus/routines-core.js)
+  terminalIsland: true, // terminal en la isla: lo que lanzas con michi-actividad, con su % o cronómetro
+  desktopWidgets: false, // widgets en el escritorio (debajo de tus ventanas)
+  desktopWidgetItems: ['clock', 'weather', 'tasks', 'music', 'focus'], // cuáles y en qué orden
+  desktopWidgetCorner: 'top-right', // 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left'
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -555,6 +561,11 @@ function validateSettings(data) {
   result.activeProfile = require('./plus/profiles-core').cleanProfile(result.activeProfile);
   result.profileRestore = require('./plus/profiles-core').cleanRestore(result.profileRestore);
   result.screenMode = require('./plus/screens-core').cleanScreenMode(result.screenMode);
+  result.voiceRoutines = require('./plus/routines-core').cleanRoutines(result.voiceRoutines);
+  result.terminalIsland = result.terminalIsland !== false;
+  result.desktopWidgets = result.desktopWidgets === true;
+  result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
+  result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

@@ -20,6 +20,7 @@ const path = require('node:path');
 const https = require('node:https');
 const { execFile, spawn } = require('node:child_process');
 const core = require('./hey-michi-core');
+const routines = require('./plus/routines-core');
 
 let electron = null;
 try { electron = require('electron'); } catch {}
@@ -88,6 +89,10 @@ function defaultDeps() {
     readClipboard: () => (electron?.clipboard?.readText ? electron.clipboard.readText() : ''),
     listApps,
     openApp,
+    profile: (value) => {
+      const profiles = require('./plus/profiles');
+      return value === 'restore' ? profiles.restore() : profiles.apply(value);
+    },
     now: () => Date.now(),
     platform: process.platform,
   };
@@ -330,6 +335,39 @@ async function interpret(heard) {
   return answer?.ok ? core.parseAiAction(answer.text) : null;
 }
 
+/**
+ * Comandos de voz propios (Premium · tanda F): si la frase es uno de tus
+ * comandos, Michi hace sus pasos en orden y no pregunta a la IA.
+ * Devuelve la respuesta de la isla, o null si no es un comando tuyo.
+ */
+async function runRoutine(heard) {
+  const routine = routines.matchRoutine(heard, d().settings().voiceRoutines);
+  if (!routine) return null;
+  const results = [];
+  for (const step of routine.steps) {
+    try {
+      switch (step.type) {
+        case 'profile': {
+          const result = await d().profile(step.value);
+          results.push(result?.ok === false ? { ok: false, reason: result.error || 'No pude cambiar de perfil.' } : { ok: true });
+          break;
+        }
+        case 'focus': d().focus(step.value); results.push({ ok: true }); break;
+        case 'media': d().media(step.value); results.push({ ok: true }); break;
+        case 'open': {
+          const reply = await run({ action: 'open', app: step.value });
+          results.push(/^Abriendo /.test(reply) ? { ok: true } : { ok: false, reason: reply });
+          break;
+        }
+        default: results.push({ ok: true });
+      }
+    } catch (error) {
+      results.push({ ok: false, reason: String(error?.message || error).slice(0, 80) });
+    }
+  }
+  return routines.replyFor(routine, results);
+}
+
 /** Resume con Qwen3 en el equipo si está descargado; si no, con la IA rápida. */
 async function summarizeText(prompt) {
   const local = d().localAi?.();
@@ -347,10 +385,11 @@ async function askMichi(text) {
   if (!d().premium()) return { ok: false, error: 'El agente de Michi es parte de Michi Premium.' };
   const heard = String(text || '').trim().slice(0, 300);
   if (!heard) return { ok: false, error: 'Escribe qué quieres que haga Michi.' };
-  const action = await interpret(heard);
-  let reply;
+  let reply = null;
+  try { reply = await runRoutine(heard); } catch { reply = null; }
+  const action = reply == null ? await interpret(heard) : null;
   try {
-    reply = action ? await run(action) : `No entendí «${heard}».`;
+    if (reply == null) reply = action ? await run(action) : `No entendí «${heard}».`;
   } catch (error) {
     reply = 'No pude hacerlo: ' + String(error?.message || error).slice(0, 120);
   }
@@ -362,11 +401,15 @@ async function handleHeard(text, ticket) {
   clearTimeout(captureTimer);
   const heard = String(text || '').trim().slice(0, 300);
   setStatus({ state: 'thinking', heard });
-  const action = await interpret(heard);
-  if (ticket !== generation) return;
   let reply;
   try {
-    reply = action ? await run(action) : `No entendí «${heard || '…'}».`;
+    reply = await runRoutine(heard);
+  } catch { reply = null; }
+  if (ticket !== generation) return;
+  const action = reply == null ? await interpret(heard) : null;
+  if (ticket !== generation) return;
+  try {
+    if (reply == null) reply = action ? await run(action) : `No entendí «${heard || '…'}».`;
   } catch (error) {
     reply = 'No pude hacerlo: ' + String(error?.message || error).slice(0, 120);
   }
@@ -602,5 +645,5 @@ function configureForTests(fake) {
 
 module.exports = {
   initHeyMichi, stopHeyMichi, onSettingsChanged, describe, downloadModel, sync, run, findModel, askMichi,
-  configureForTests, MODEL_NAME, MODEL_URL, _internal: { onWake, handleHeard, startCommand },
+  configureForTests, MODEL_NAME, MODEL_URL, _internal: { onWake, handleHeard, startCommand, runRoutine },
 };

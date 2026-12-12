@@ -90,6 +90,9 @@ function registerIpcHandlers() {
       if (cleanKey === 'screenMode') {
         try { require('./plus/screens').syncScreens(); } catch {}
       }
+      if (cleanKey.startsWith('desktopWidget')) {
+        try { require('./plus/widgets').syncWidgets(); } catch {}
+      }
       if (cleanKey === 'musicPulse') {
         try { require('./plus/pulse').sync(); } catch {}
       }

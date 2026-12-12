@@ -42,5 +42,6 @@
     "phoneNotices": true,
     "lyrics": true,
     "glow": true
-  }
+  },
+  "voiceRoutines": null
 }

@@ -101,6 +101,7 @@ function onConfigChanged(changedFiles) {
     try { require('./main/plus/sync').onSettingsChanged(); } catch {} // "syncEnabled" / "syncFolder"
     try { require('./main/plus/mood').syncRepos(); } catch {} // "michiPersonality" / "personalityRepos"
     if (previous?.screenMode !== state.settings.screenMode) { try { require('./main/plus/screens').syncScreens(); } catch {} } // "screenMode"
+    if (['desktopWidgets', 'desktopWidgetItems', 'desktopWidgetCorner'].some(key => JSON.stringify(previous?.[key]) !== JSON.stringify(state.settings[key]))) { try { require('./main/plus/widgets').syncWidgets(); } catch {} } // widgets del escritorio
     calendar.onSettingsChanged(previous); // "calendarIcsUrl" / "calendarSyncMinutes" / "calendarReminderMinutes"
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
@@ -140,7 +141,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   try { require('./main/plus/listen').stopListening(); } catch {}
   try { require('./main/plus/pulse').stopPulse(); } catch {}
   try { require('./main/plus/recorder').shutdown(); } catch {}
-  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay'], ['meeting', 'stopMeeting'], ['screens', 'stopScreens']]) {
+  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay'], ['meeting', 'stopMeeting'], ['screens', 'stopScreens'], ['widgets', 'stopWidgets']]) {
     try { require(`./main/plus/${file}`)[stop](); } catch {}
   }
   voice.stopVoiceModule?.();
@@ -221,7 +222,7 @@ if (!hasSingleInstanceLock) {
     // Premium · tanda 3 (cada uno comprueba la edición y su ajuste antes de actuar).
     for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive'],
       ['gamer', 'startGamer'], ['automations', 'startAutomations'], ['github', 'startGithub'], ['plugins', 'startPlugins'], ['sync', 'startSync'], ['mood', 'startMood'],
-      ['day', 'startDay'], ['study', 'startStudyMode'], ['meeting', 'startMeeting'], ['screens', 'startScreens']]) {
+      ['day', 'startDay'], ['study', 'startStudyMode'], ['meeting', 'startMeeting'], ['screens', 'startScreens'], ['widgets', 'startWidgets']]) {
       try { require(`./main/plus/${file}`)[start](); } catch (error) { console.warn(`[plus] ${file}: ${error.message}`); }
     }
     schedule.initSchedule();

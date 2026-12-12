@@ -292,6 +292,51 @@
 .activity-meeting-join:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .activity-meeting-join:disabled { opacity: .7; cursor: default; }
 
+/* ---------- Tanda F · la terminal en la isla ----------
+   Lo que lanzas con michi-actividad: el nombre a un lado, el % o el cronómetro al otro. */
+.activity-term,
+.activity-term-time { display: none; }
+.activity[data-kind="terminal"] :is(.activity-ring, .activity-text, .activity-art, .activity-cover, .eq, .activity-ai, .activity-ai-time, .activity-song, .activity-meeting, .activity-meeting-time, .activity-meeting-join) {
+  display: none !important;
+}
+#island[data-shape="activity"][data-activity="terminal"] { width: 340px; }
+:root #island[data-shape="activity"][data-activity="terminal"] .island-clock { opacity: 0; visibility: hidden; }
+:root #island[data-shape="activity"][data-activity="terminal"] .face { left: 50%; }
+.activity[data-kind="terminal"] .activity-leading { flex: 0 1 calc(50% - 30px); min-width: 0; }
+.activity[data-kind="terminal"] .activity-term {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-left: 3px;
+}
+.activity-term-icon { flex: none; width: 15px; height: 15px; color: rgba(255, 255, 255, .7); }
+.activity-term[data-state="running"] .activity-term-icon { color: #64d2ff; }
+.activity-term[data-state="done"] .activity-term-icon { color: #30d158; }
+.activity-term[data-state="error"] .activity-term-icon { color: #ff453a; }
+.activity-term-title {
+  overflow: hidden;
+  color: rgba(255, 255, 255, .95);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.activity[data-kind="terminal"] .activity-trailing { flex: 0 0 auto; max-width: calc(50% - 30px); justify-content: flex-end; }
+.activity[data-kind="terminal"] .activity-term-time {
+  display: inline;
+  color: rgba(255, 255, 255, .62);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.activity[data-kind="terminal"]:has(.activity-term[data-state="done"]) .activity-term-time { color: #30d158; }
+.activity[data-kind="terminal"]:has(.activity-term[data-state="error"]) .activity-term-time { color: #ff453a; }
+@media (forced-colors: active) {
+  .activity-term-icon { color: CanvasText; }
+}
+
 /* ---------- Tanda D · respuesta rápida y avisos del teléfono ----------
    El borrador se edita aquí; «Copiar y abrir» lo deja listo para que lo envíes tú.
    Acabado sobrio: una tarjeta, un solo botón lleno y lo demás como texto. */

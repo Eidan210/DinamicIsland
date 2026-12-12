@@ -200,6 +200,11 @@ export function getActivities(now = Date.now()) {
   );
   if (aiLive) activities.push('ai');
 
+  // Premium · terminal en la isla: un comando de «michi-actividad» en marcha
+  // (o «Listo» / «Falló» unos segundos al terminar).
+  const term = state.terminal;
+  if (term && settings.terminalIsland !== false && (term.state === 'running' || now < term.until)) activities.push('terminal');
+
   const celebrating = now < state.celebrateUntil;
   if (settings.focusActivity !== false && (celebrating || pomodoro.status === 'running' || pomodoro.status === 'paused')) {
     activities.push('pomodoro');

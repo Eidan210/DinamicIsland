@@ -50,6 +50,30 @@ function downloadView(entry) {
 
 const text = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
+const ANSI = /\u001b\[[0-9;?]*[ -\/]*[@-~]/g;
+
+/** La última línea de la terminal, sin colores ni caracteres raros. */
+function cleanLine(line) {
+  return text(String(line ?? '').replace(ANSI, ''), 120);
+}
+
+/** «Descargando… 42%» → 0.42 (el último porcentaje de la línea). */
+function percentOf(line) {
+  const values = [...String(line || '').matchAll(/(\d{1,3}(?:[.,]\d+)?)\s?%/g)]
+    .map(match => Number(match[1].replace(',', '.')))
+    .filter(value => value >= 0 && value <= 100);
+  return values.length ? values[values.length - 1] / 100 : null;
+}
+
+/** «2 min 05 s», «45 s», «1 h 03 min». */
+function formatDuration(ms) {
+  const secs = Math.max(0, Math.round(Number(ms) / 1000) || 0);
+  if (secs < 60) return `${secs} s`;
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins} min ${String(secs % 60).padStart(2, '0')} s`;
+  return `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`;
+}
+
 /** Lo que manda «michi-actividad» (o cualquier script) a POST /activity. */
 function cleanReport(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
@@ -58,20 +82,23 @@ function cleanReport(body) {
   const title = text(body.title, 80);
   if (!title) return null;
   const state = STATES.has(body.state) ? body.state : 'running';
-  const progress = body.progress == null || body.progress === '' ? null : Number(body.progress);
+  const line = cleanLine(body.line);
+  const given = body.progress == null || body.progress === '' ? null : Number(body.progress);
+  const progress = Number.isFinite(given) ? given : percentOf(line);
   const code = Number.isInteger(body.code) ? body.code : null;
   return {
-    id: `task:${id}`, kind: 'task', title, state,
-    detail: text(body.detail, 80) || (state === 'done' ? 'Terminó' : state === 'error' ? `Falló${code != null ? ` (código ${code})` : ''}` : 'En marcha'),
+    id: `task:${id}`, kind: 'task', title, state, line,
+    detail: text(body.detail, 80) || (state === 'done' ? 'Terminó' : state === 'error' ? `Falló${code != null ? ` (código ${code})` : ''}` : line || 'En marcha'),
     progress: Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : null,
   };
 }
 
 /** El aviso de la isla al terminar. */
 function finishNotice(view) {
-  if (view.state === 'done') return { tone: 'success', title: view.kind === 'download' ? 'Descarga lista' : 'Terminó', text: view.title };
-  if (view.state === 'error') return { tone: 'danger', title: view.kind === 'download' ? 'La descarga se canceló' : 'Falló', text: view.title };
+  const took = view.kind === 'task' && Number.isFinite(view.elapsedMs) ? ` · ${formatDuration(view.elapsedMs)}` : '';
+  if (view.state === 'done') return { tone: 'success', title: view.kind === 'download' ? 'Descarga lista' : 'Terminó', text: view.title + took };
+  if (view.state === 'error') return { tone: 'danger', title: view.kind === 'download' ? 'La descarga se canceló' : 'Falló', text: view.title + took + (view.line ? ` · ${view.line}` : '') };
   return null;
 }
 
-module.exports = { isPartial, finalName, formatBytes, nextSpeed, downloadView, cleanReport, finishNotice };
+module.exports = { isPartial, finalName, formatBytes, nextSpeed, downloadView, cleanLine, percentOf, formatDuration, cleanReport, finishNotice };
