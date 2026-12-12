@@ -96,8 +96,23 @@ function codeMail(config, db, job) {
   if (!order || order.status !== 'APPROVED' || !code) return null;
   const { offer, url } = orderDetails(config, order);
   const redeem = new URL('/canjear', config.origin).href;
+  const safe = value => String(value).replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
+  const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif";
+  const html = '<!doctype html><html lang="es"><body style="margin:0;padding:32px 16px;background:#f5f5f7;' + font + ';color:#1d1d1f">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">'
+    + '<table role="presentation" width="100%" style="max-width:520px;background:#fff;border-radius:22px;padding:36px 32px" cellpadding="0" cellspacing="0"><tr><td>'
+    + '<p style="margin:0;color:#b04a29;font-weight:600;font-size:15px">' + safe(offer.name) + '</p>'
+    + '<h1 style="margin:6px 0 10px;font-size:28px;line-height:1.15;letter-spacing:-.02em">Tu código está listo.</h1>'
+    + '<p style="margin:0 0 22px;color:#6e6e73;font-size:15px;line-height:1.5">Úsalo para descargar el instalador Premium o para activar Premium en Michi gratis.</p>'
+    + '<p style="margin:0 0 24px;padding:18px;border-radius:14px;background:#f5f5f7;text-align:center;font:600 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em">' + safe(code) + '</p>'
+    + '<p style="margin:0 0 26px;text-align:center"><a href="' + safe(redeem) + '" style="display:inline-block;padding:12px 26px;border-radius:999px;background:#1d1d1f;color:#fff;text-decoration:none;font-weight:600;font-size:15px">Canjear y descargar</a></p>'
+    + '<p style="margin:0 0 6px;font-size:14px;line-height:1.5"><strong>¿Ya tienes Michi gratis?</strong> Abre Casa › Premium, pega el código y toca Activar.</p>'
+    + '<p style="margin:0 0 22px;font-size:14px;line-height:1.5;color:#6e6e73">Sirve en hasta 3 equipos. No lo compartas: quien lo tenga puede activar Premium.</p>'
+    + '<p style="margin:0;padding-top:18px;border-top:1px solid #e5e5ea;font-size:12px;line-height:1.5;color:#86868b">'
+    + '<a href="' + safe(url) + '" style="color:#86868b">Enlace privado a tu descarga</a> · Referencia ' + safe(order.reference) + '</p>'
+    + '</td></tr></table></td></tr></table></body></html>';
   return {
-    to: order.email, subject: 'Tu código de ' + offer.name,
+    to: order.email, subject: 'Tu código de ' + offer.name, html,
     text: [
       'Hola,', '',
       'Este es tu código único de ' + offer.name + ':', '', '    ' + code, '',

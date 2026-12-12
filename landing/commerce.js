@@ -303,6 +303,8 @@
       setText('order-total', code ? 'Sin costo · código de acceso' : money(order.product.amount) + ' COP · Pago único');
       setText('order-tax', money(order.product.vat) + ' COP');
       byId('order-tax').hidden = byId('order-tax').previousElementSibling.hidden = code;
+      byId('order-terms').hidden = byId('order-terms').previousElementSibling.hidden = code;
+      if (code) document.querySelector('#order-page h1').textContent = 'Tu Michi Premium';
       setText('order-payment', order.payment?.method || '');
       byId('order-payment').hidden = byId('order-payment-label').hidden = !order.payment?.method;
       setText('order-delivery', order.product.delivery);

@@ -98,6 +98,8 @@ test('del código solo se guarda su huella; el correo lo lleva una vez y la cola
   assert.equal(mail.to, 'ana@ejemplo.com');
   assert.equal(mail.subject, 'Tu código de Michi Premium');
   assert.ok(mail.text.includes(code));
+  assert.ok(mail.html.includes(code), 'también va en la versión con formato');
+  assert.match(mail.html, /href="http:\/\/127\.0\.0\.1:4177\/canjear"[^>]*>Canjear y descargar/);
   assert.ok(mail.text.includes(config.origin + '/canjear'));
   assert.match(mail.text, /Casa › Premium/);
   assert.match(mail.text, new RegExp('/pago/' + order.reference + '#access='));
