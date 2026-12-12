@@ -657,73 +657,215 @@
   .agent-steps-buttons button { border: 1px solid ButtonText; }
 }
 
-/* ---------- Tanda H · Escribe por ti ---------- */
+/* ---------- Tanda H · Escribe por ti ----------
+   Como las herramientas de escritura de Apple: el pedido en una tarjeta con un
+   borde de colores al escribir, los tonos en baldosas con icono y el borrador en
+   su propia vista, con versiones (‹ 1 de 2 ›) y «Original / Mejorado». */
+.write-panel { --write-glow: linear-gradient(115deg, #ff9f0a, #ff375f 30%, #0a84ff 65%, #64d2ff); }
 .write-modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: 10px;
   background: var(--qc-module);
 }
 .write-mode {
   min-height: 28px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-dim);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 200ms var(--spring-smooth, ease), color 200ms ease;
 }
-.write-mode[aria-selected="true"] { background: var(--surface-strong, rgba(255, 255, 255, .14)); color: var(--text-strong); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.write-mode[aria-selected="true"] { background: var(--surface-strong, rgba(255, 255, 255, .14)); color: var(--text-strong); box-shadow: 0 1px 3px rgba(0, 0, 0, .18), inset 0 0 0 .5px rgba(255, 255, 255, .08); }
 .write-mode:focus-visible,
 .write-chip:focus-visible,
 .write-paste:focus-visible,
-.write-again:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
-.write-form { display: grid; gap: 8px; }
+.write-again:focus-visible,
+.write-back:focus-visible,
+.write-pager button:focus-visible,
+.write-compare button:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
+.write-form { display: grid; gap: 7px; }
+.write-form[hidden], .write-modes[hidden] { display: none; }
 .write-label { color: var(--text-dim); font-size: 11.5px; font-weight: 600; }
+.write-field,
+.write-card {
+  position: relative;
+  border-radius: 15px;
+  background: var(--qc-module);
+}
+/* El borde de colores: una capa recortada al contorno, encendida al escribir */
+.write-field::before,
+.write-glow {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--write-glow);
+  background-size: 300% 100%;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 240ms ease;
+}
+.write-field:focus-within::before,
+.write-card[data-busy="true"] .write-glow,
+.write-card:focus-within .write-glow { opacity: 1; }
+.write-field > *, .write-card > textarea { position: relative; z-index: 1; }
+.write-field-actions { display: flex; align-items: center; gap: 6px; padding: 0 8px 8px; }
+.write-field-actions .michi-dialog-primary { margin-left: auto; min-height: 28px; }
 .michi-dialog .write-input,
 .michi-dialog .write-output {
+  display: block;
   width: 100%;
   padding: 9px 11px;
   border: 0;
   border-radius: 14px;
-  background: var(--qc-module);
+  background: transparent;
   color: var(--text-strong);
   font: inherit;
   font-size: 13px;
   line-height: 1.45;
   resize: none;
 }
-.michi-dialog .write-input:focus-visible,
-.michi-dialog .write-output:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 0; }
+.write-panel .write-field .write-input,
+.write-panel .write-card .write-output,
+.write-panel .write-field .write-input:is(:focus, :focus-visible, :hover),
+.write-panel .write-card .write-output:is(:focus, :focus-visible, :hover) {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.write-panel .write-label.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.write-output[readonly] { color: var(--text-dim); }
 .write-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .write-row .michi-dialog-primary { margin-left: auto; }
-.write-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.write-chips { display: grid; flex: 1; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .write-chips[hidden] { display: none; }
-.write-chip,
+.write-chip {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 5px 4px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--qc-module);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease, scale 260ms var(--spring-bounce, ease);
+}
+.write-chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.write-chip:active { scale: .96; }
+.write-chip[aria-checked="true"] { background: color-mix(in srgb, var(--qc-on) 20%, var(--qc-module)); color: var(--qc-on); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qc-on) 45%, transparent); }
 .write-paste,
 .write-again {
-  min-height: 26px;
-  padding: 0 11px;
-  border: 1px solid color-mix(in srgb, var(--text-strong) 12%, transparent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--qc-module);
   color: var(--text);
   font: inherit;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
-.write-chip[aria-checked="true"] { border-color: transparent; background: color-mix(in srgb, var(--qc-on) 18%, transparent); color: var(--qc-on); }
+:is(.write-paste, .write-again, #write-copy) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#write-copy { display: inline-flex; align-items: center; gap: 5px; }
 .write-result { display: grid; gap: 8px; }
-.write-missing { margin: 0; color: #ff9f0a; font-size: 11.5px; }
-.write-result-actions { justify-content: flex-end; }
+.write-result[hidden] { display: none; }
+.write-result-head { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.write-back,
+.write-pager button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--qc-module);
+  color: var(--text);
+  cursor: pointer;
+}
+.write-back svg,
+.write-pager svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.write-pager button:disabled { opacity: .35; cursor: default; }
+.write-result-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.write-pager { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.write-pager[hidden], .write-compare[hidden] { display: none; }
+.write-compare { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--qc-module); }
+.write-compare button {
+  min-height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.write-compare button[aria-selected="true"] { background: var(--surface-strong, rgba(255, 255, 255, .14)); color: var(--text-strong); }
+.write-missing {
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #ff9f0a 16%, transparent);
+  color: #ff9f0a;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.write-missing[hidden] { display: none; }
+.write-result-actions { flex-wrap: nowrap; justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) {
+  .write-mode, .write-chip, .write-field, .write-card, .write-glow { transition: none; }
+}
 @media (forced-colors: active) {
   .write-mode[aria-selected="true"],
-  .write-chip[aria-checked="true"] { border: 1px solid Highlight; }
+  .write-chip[aria-checked="true"],
+  .write-compare button[aria-selected="true"] { border: 1px solid Highlight; }
+  .write-field, .write-card { border: 1px solid CanvasText; background: Canvas; }
+  .write-field::before { display: none; }
+  .write-glow { display: none; }
 }
 
 /* ---------- Tanda I · Tu día › línea de tiempo ----------
