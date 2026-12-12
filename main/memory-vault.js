@@ -195,7 +195,14 @@ function createMemoryVault(directory) {
     return ranked.sort((a, b) => b.score - a.score).slice(0, 4).map(({ score, ...source }) => source);
   }
 
-  return { directory, list, read: inspect, create, save, archive, context, flush: () => writes,
+  /** Todas las notas legibles con su texto (búsqueda en tu memoria, Premium). */
+  async function entries() {
+    await writes;
+    return (await scan()).filter(note => !note.error)
+      .map(({ id, title, text, modified }) => ({ id, title, text, modified }));
+  }
+
+  return { directory, list, read: inspect, create, save, archive, context, entries, flush: () => writes,
     ensure: () => fs.mkdir(directory, { recursive: true }) };
 }
 

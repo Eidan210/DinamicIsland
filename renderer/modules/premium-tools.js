@@ -10,10 +10,12 @@ import { initMusicPulse } from './music-pulse.js';
 import { initQuickControls } from './quick-controls.js';
 import { initGithubPanel } from './github-panel.js';
 import { initRecorder } from './recorder.js';
+import { initPlusPanels } from './plus-panels.js';
 
 let quickControls = null;
 let githubPanel = null;
 let recorder = null;
+let plusPanels = {}; // buscar en tu memoria, modo estudio y tu día (tanda B)
 let pluginCommands = []; // órdenes de los plugins encendidos (las ejecuta main.js desde su plugin.json)
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -97,6 +99,11 @@ function paletteActions(pages) {
       meeting ? 'Guardar resumen, tareas y transcripción en Memoria' : 'Escucha la llamada y tu micrófono, y resume en Memoria',
       'i-mic', () => runListen('meeting')]);
   }
+  const plusOn = plusPanels.available?.() === true;
+  if (plusOn && plusPanels.study?.pending()) actions.unshift(['Repasar tarjetas', 'Toca repaso en este descanso', 'i-library', () => plusPanels.study.reviewPending()]);
+  if (plusOn && plusPanels.recall) actions.push(['Buscar en tu memoria', 'Notas, reuniones y lo que copiaste', 'i-search', () => plusPanels.recall.open()]);
+  if (plusOn && plusPanels.study) actions.push(['Modo estudio', 'Focus con tarjetas de repaso de tus apuntes', 'i-library', () => plusPanels.study.open()]);
+  if (plusOn && plusPanels.day) actions.push(['Tu día', 'En qué apps se fue el tiempo hoy', 'i-bar-chart', () => plusPanels.day.open()]);
   if (quickControls) actions.push(['Control rápido', 'CPU, RAM, brillo, Bluetooth y volumen por app', 'i-monitor', () => quickControls.open()]);
   if (githubPanel?.available()) actions.push(['GitHub', 'Revisiones que te piden y tus PR', 'i-pull', () => githubPanel.open()]);
   if (recorder?.available()) {
@@ -192,6 +199,12 @@ function initActionPalette() {
     const words = fold(value).split(/\s+/).filter(Boolean);
     const actions = base.filter(([name, detail]) => words.every(word => fold(`${name} ${detail}`).includes(word)));
     // Lo que no es una acción de la lista se lo puedes pedir a Michi: abrir apps, ordenar ventanas, buscar archivos…
+    // Una pregunta («¿qué dijo el profe sobre JPA?») se puede buscar en tu memoria.
+    if (value.length >= 3 && plusPanels.available?.() && plusPanels.recall && /[?¿]/.test(value)) {
+      const question = value.slice(0, 200);
+      actions.unshift(['Preguntar a tu memoria', `«${question.length > 60 ? `${question.slice(0, 60)}…` : question}»`, 'i-search',
+        () => plusPanels.recall.open(question, { askNow: true })]);
+    }
     if (value.length >= 3 && window.notch.plus?.askMichi) {
       const order = value.slice(0, 300);
       actions.push(['Pedírselo a Michi', `«${order.length > 60 ? `${order.slice(0, 60)}…` : order}»`, 'i-w-ai',
@@ -372,6 +385,7 @@ export function initPremiumTools() {
     window.notch.plus.onPlugins(keepPlugins);
   }
   recorder = initRecorder();
+  plusPanels = initPlusPanels(bindPanelDialog);
   initActionPalette();
   initChatNoteDraft();
   const explain = $('quick-explain');

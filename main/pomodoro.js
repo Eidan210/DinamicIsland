@@ -37,6 +37,7 @@ const pomodoro = {
   completedDay: '', // día al que corresponde completedCount
 };
 
+const phaseListeners = new Set(); // modo estudio (Premium): repaso en cada descanso
 let lastNotification = null; // referencia viva para que el clic en la notificación funcione
 let onNotificationClick = () => {}; // main.js decide qué hacer (abrir la pestaña Focus)
 let phaseGeneration = 0;
@@ -185,6 +186,7 @@ function finishPhase() {
   } catch (e) {}
   beginPhase('break', pomodoro.breakMs);
   sendPomodoroState();
+  emitPhase('break');
   const text = `${blockMinutes} min de foco completados · descansa ${breakMinutes} min`;
   addNotice({
     kind: 'pomodoro',
@@ -193,6 +195,18 @@ function finishPhase() {
     text,
   });
   notifyPhase(`Descanso de ${breakMinutes} minutos`, text);
+}
+
+/** Avisa a quien escuche (modo estudio) de que empezó un descanso. */
+function emitPhase(phase) {
+  for (const listener of phaseListeners) {
+    try { listener(phase, getPomodoroState()); } catch {}
+  }
+}
+
+function onPomodoroPhase(listener) {
+  phaseListeners.add(listener);
+  return () => phaseListeners.delete(listener);
 }
 
 function isPlanLocked() {
@@ -255,6 +269,7 @@ function stopPomodoro() {
 
 module.exports = {
   getPomodoroState,
+  onPomodoroPhase,
   sendPomodoroState,
   startPomodoro,
   pausePomodoro,

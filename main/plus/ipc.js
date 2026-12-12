@@ -91,6 +91,20 @@ function registerPlusIpc() {
   onRendererRequest('plus:backup-restore', keys => require('./backup').restoreBackup(Array.isArray(keys) ? keys.slice(0, 10).map(String) : []), { casa: true });
   onRendererRequest('plus:backup-cancel', () => require('./backup').cancelRestore(), { casa: true });
 
+  // 12 funciones más · tanda B: búsqueda en tu memoria y modo estudio (isla), historial del día (isla y Casa).
+  onRendererRequest('plus:recall', query => require('./recall').search(typeof query === 'string' ? query.slice(0, 200) : ''));
+  onRendererRequest('plus:recall-ask', question => require('./recall').ask(typeof question === 'string' ? question.slice(0, 200) : ''));
+  onRendererMessage('plus:recall-cancel', () => require('./recall').cancelAsk());
+  onRendererRequest('plus:study-get', () => require('./study').describe());
+  onRendererRequest('plus:study-make', noteId => require('./study').makeDeck(typeof noteId === 'string' ? noteId.slice(0, 200) : ''));
+  onRendererMessage('plus:study-cancel', () => require('./study').cancelMake());
+  onRendererRequest('plus:study-review', id => require('./study').review(String(id || '').slice(0, 40)));
+  onRendererRequest('plus:study-grade', (id, index, knew) => require('./study').grade(String(id || '').slice(0, 40), Number(index), knew === true));
+  onRendererRequest('plus:study-remove', id => require('./study').removeDeck(String(id || '').slice(0, 40)));
+  onRendererRequest('plus:study-start', id => require('./study').startStudy(String(id || '').slice(0, 40)));
+  onRendererRequest('plus:day-get', () => require('./day').describe(), { casa: true });
+  onRendererRequest('plus:day-clear', () => require('./day').clearHistory(), { casa: true });
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

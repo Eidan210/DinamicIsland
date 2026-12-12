@@ -403,6 +403,29 @@ function initTandaA() {
   });
 }
 
+// ---------- 12 funciones más · tanda B: historial de tu día ----------
+function renderDay(view) {
+  if (!view || !$('plus-day-apps')) return;
+  $('plus-day-total').textContent = !view.premium ? 'El historial de tu día es parte de Michi Premium.'
+    : view.total ? `Hoy: ${view.totalText} con el PC` : 'Hoy aún no hay tiempo contado';
+  const top = Math.max(1, ...view.apps.map((app) => app.ms));
+  $('plus-day-apps').replaceChildren(...view.apps.slice(0, 5).map((app) => {
+    const li = el('li');
+    li.style.setProperty('--day-share', String(Math.round((app.ms / top) * 100) / 100));
+    li.append(el('strong', '', app.label), el('span', '', app.text), el('i'));
+    return li;
+  }));
+  $('btn-plus-day-clear').disabled = !view.premium;
+}
+
+function initTandaB() {
+  if (!$('plus-day-apps') || !notch.plus.day) return;
+  $('btn-plus-day-clear').addEventListener('click', async () => {
+    const result = await notch.plus.dayClear().catch(() => null);
+    if (result?.ok) renderDay(await notch.plus.day().catch(() => null));
+  });
+}
+
 function load() {
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
@@ -412,6 +435,7 @@ function load() {
   void notch.plus.plugins?.().then(renderPlugins).catch(() => {});
   void notch.plus.sync?.().then(renderSync).catch(() => {});
   void notch.plus.mood?.().then(renderMood).catch(() => {});
+  void notch.plus.day?.().then(renderDay).catch(() => {});
 }
 
 function init() {
@@ -430,6 +454,7 @@ function init() {
   initTanda4();
   initTanda5();
   initTandaA();
+  initTandaB();
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

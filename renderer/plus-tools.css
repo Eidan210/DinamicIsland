@@ -1,0 +1,206 @@
+/* =============================================================================
+   renderer/plus-tools.css — Premium · tanda B: buscar en tu memoria, modo
+   estudio y tu día. Mismas hojas que Control rápido y GitHub: módulos
+   redondeados, azul de sistema para lo que se pulsa y nada que se mueva solo.
+   ============================================================================= */
+
+.michi-dialog.plus-panel[open] {
+  --qc-module: color-mix(in srgb, var(--text-strong) 6%, transparent);
+  --qc-on: #0a84ff;
+  width: min(560px, calc(100vw - 26px), calc(var(--michi-dialog-width) - 24px));
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 22px;
+}
+
+.plus-panel .michi-dialog-primary {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--qc-on);
+  color: #fff;
+  font-weight: 650;
+}
+.plus-panel .michi-dialog-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--qc-on) 86%, #fff); }
+.plus-panel .michi-dialog-primary:disabled { opacity: .45; }
+.plus-panel .michi-dialog-primary:focus-visible,
+.plus-panel .study-grade:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
+
+/* ---------- Buscar en tu memoria ---------- */
+.recall-form { display: flex; gap: 8px; align-items: center; }
+.recall-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.recall-field svg { position: absolute; left: 10px; color: var(--text-dim); pointer-events: none; }
+.michi-dialog .recall-field input {
+  padding: 7px 10px 7px 31px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--qc-module);
+}
+.michi-dialog .recall-field input:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 0; }
+.recall-answer p { margin: 0; color: var(--text-strong); font-size: 12.5px; line-height: 1.45; }
+.recall-answer[hidden] { display: none; }
+.recall-sources { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 0; padding: 0; list-style: none; }
+.recall-sources:empty { display: none; }
+.recall-sources button {
+  max-width: 220px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--qc-on) 16%, transparent);
+  color: var(--text-strong);
+  font: 600 10.5px/1.6 var(--font-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recall-results { max-height: 300px; overflow: auto; }
+.recall-results:empty { display: none; }
+.recall-results .gh-text small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.recall-results mark { border-radius: 3px; background: color-mix(in srgb, var(--qc-on) 30%, transparent); color: var(--text-strong); }
+.plus-kind {
+  flex: none;
+  min-width: 62px;
+  margin-top: 1px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-strong) 9%, transparent);
+  color: var(--text-dim);
+  font: 600 10px/1.6 var(--font-ui);
+  text-align: center;
+}
+.plus-kind[data-kind="meeting"] { background: color-mix(in srgb, #30d158 22%, transparent); color: var(--text-strong); }
+.plus-kind[data-kind="clip"] { background: color-mix(in srgb, #ff9f0a 22%, transparent); color: var(--text-strong); }
+.plus-kind[data-kind="note"] { background: color-mix(in srgb, var(--qc-on) 20%, transparent); color: var(--text-strong); }
+
+/* ---------- Modo estudio ---------- */
+.study-decks:not([hidden]) { display: grid; gap: 8px; }
+.study-deck { display: flex; align-items: center; gap: 6px; }
+.study-deck .gh-item { flex: 1; min-width: 0; align-items: center; }
+.study-deck-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #30d158 24%, transparent);
+  color: var(--text-strong);
+  font: 600 10px/1.6 var(--font-ui);
+}
+.study-mini {
+  flex: none;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-strong) 9%, transparent);
+  color: var(--text-strong);
+  font: 600 11px/1.4 var(--font-ui);
+}
+.study-mini[data-primary] { background: var(--qc-on); color: #fff; }
+.study-mini:hover { background: color-mix(in srgb, var(--text-strong) 15%, transparent); }
+.study-mini[data-primary]:hover { background: color-mix(in srgb, var(--qc-on) 86%, #fff); }
+.study-mini.study-remove { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; color: var(--text-dim); }
+.study-mini.study-remove svg { width: 12px; height: 12px; }
+.study-new-row { display: flex; gap: 8px; align-items: center; }
+.study-select { flex: 1; min-width: 0; }
+.study-select select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-strong) 9%, transparent);
+  color: var(--text-strong);
+  font: 500 12px/1.4 var(--font-ui);
+}
+.study-select select:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 1px; }
+.study-select option { background: #1c1c1e; color: #f5f5f7; }
+
+.study-review:not([hidden]) { display: grid; gap: 10px; }
+.study-progress { margin: 0 2px; color: var(--text-dim); font-size: 11px; }
+.study-card {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-height: 116px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--qc-module);
+  text-align: center;
+}
+.study-q { margin: 0; color: var(--text-strong); font: 650 15px/1.35 var(--font-ui); letter-spacing: -0.01em; }
+.study-a {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text-strong) 12%, transparent);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.study-a[hidden] { display: none; }
+.study-actions { display: flex; justify-content: center; gap: 8px; }
+.study-actions .michi-dialog-primary { align-self: center; }
+.study-grade {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--text-strong);
+  font: 650 12px/1.5 var(--font-ui);
+}
+.study-grade[hidden],
+.study-actions [hidden] { display: none; }
+
+/* ---------- Tu día ----------
+   Arriba el total con la semana al lado; abajo las apps en dos columnas,
+   para que todo quepa en la hoja sin desplazarse. */
+.day-body { display: grid; gap: 8px; }
+.day-total { display: flex; align-items: stretch; gap: 14px; }
+.day-total-text { display: grid; flex: 1; align-content: center; gap: 1px; min-width: 0; }
+.day-total-text > strong { color: var(--text-strong); font: 700 24px/1.15 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.day-total-text > small { color: var(--text-dim); font-size: 11px; }
+.day-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.day-kinds li {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--qc-on) 16%, transparent);
+  color: var(--text-strong);
+  font: 600 10px/1.6 var(--font-ui);
+}
+.day-week {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(7, 16px);
+  align-items: end;
+  gap: 6px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-week li { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 3px; text-align: center; }
+.day-week i {
+  align-self: end;
+  height: calc(var(--day-share, 0) * 100%);
+  min-height: 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-strong) 18%, transparent);
+}
+.day-week li[data-today] i { background: var(--qc-on); }
+.day-week small { color: var(--text-dim); font-size: 10px; line-height: 1; }
+.day-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 0; padding: 0; list-style: none; }
+.day-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; font-size: 11.5px; }
+.day-app strong { overflow: hidden; color: var(--text-strong); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.day-app span { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.day-app i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--qc-on) calc(var(--day-share, 0) * 100%), color-mix(in srgb, var(--text-strong) 9%, transparent) 0);
+}
+
+@media (max-width: 460px) {
+  .day-apps { grid-template-columns: 1fr; }
+}

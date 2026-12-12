@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="island-coucou.css" />
   <link rel="stylesheet" href="shop.css" />
   <link rel="stylesheet" href="hey-michi.css" />
+  <link rel="stylesheet" href="plus-tools.css" />
 </head>
 <body>
   <!--
@@ -1450,6 +1451,88 @@
             </section>
           </div>
           <p class="michi-dialog-status qc-status" id="github-status" role="status"></p>
+        </dialog>
+
+        <!-- Premium · Buscar en tu memoria: notas, reuniones, lo copiado y la nota rápida. Todo en este PC. -->
+        <dialog class="michi-dialog plus-panel recall-panel" id="recall-panel" aria-labelledby="recall-heading">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="recall-heading">Buscar en tu memoria</h2>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar búsqueda" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <form class="recall-form" id="recall-form">
+            <label class="recall-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg>
+              <input id="recall-query" type="search" maxlength="200" autocomplete="off" spellcheck="false" placeholder="¿Qué dijo el profe sobre JPA?" aria-label="Qué quieres encontrar">
+            </label>
+            <button class="michi-dialog-primary" id="recall-ask" type="submit" title="Qwen3 responde con lo que encontró, en tu equipo">Preguntar</button>
+          </form>
+          <section class="qc-module recall-answer" id="recall-answer" aria-live="polite" hidden>
+            <span class="qc-module-title">Respuesta de Michi</span>
+            <p id="recall-answer-text"></p>
+            <ul class="recall-sources" id="recall-sources"></ul>
+          </section>
+          <ul class="gh-list recall-results" id="recall-results" aria-label="Lo que encontré"></ul>
+          <p class="michi-dialog-status qc-status" id="recall-status" role="status"></p>
+        </dialog>
+
+        <!-- Premium · Modo estudio: Pomodoro + tarjetas de repaso que Qwen3 saca de tus notas. -->
+        <dialog class="michi-dialog plus-panel study-panel" id="study-panel" aria-labelledby="study-heading" data-view="decks">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="study-heading">Modo estudio</h2>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar modo estudio" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <div class="study-decks" id="study-decks-view">
+            <section class="qc-module" aria-labelledby="study-decks-title">
+              <span class="qc-module-title" id="study-decks-title">Tus mazos</span>
+              <ul class="gh-list" id="study-decks"></ul>
+              <p class="qc-empty" id="study-decks-empty">Aún no tienes tarjetas. Elige unos apuntes de Memoria y Michi las prepara.</p>
+            </section>
+            <section class="qc-module study-new" aria-labelledby="study-new-title">
+              <span class="qc-module-title" id="study-new-title">Tarjetas nuevas</span>
+              <div class="study-new-row">
+                <span class="select-wrap study-select"><select id="study-note" aria-label="Apuntes de Memoria"></select></span>
+                <button class="michi-dialog-primary" id="study-make" type="button">Crear tarjetas</button>
+              </div>
+            </section>
+          </div>
+          <div class="study-review" id="study-review-view" hidden>
+            <p class="study-progress" id="study-progress"></p>
+            <div class="study-card" id="study-card">
+              <p class="study-q" id="study-q"></p>
+              <p class="study-a" id="study-a" hidden></p>
+            </div>
+            <div class="study-actions">
+              <button class="michi-dialog-primary" id="study-show" type="button">Mostrar respuesta</button>
+              <button class="study-grade" id="study-again" type="button" hidden>Otra vez</button>
+              <button class="michi-dialog-primary" id="study-knew" type="button" hidden>La sabía</button>
+              <button class="study-grade" id="study-back" type="button" hidden>Volver a los mazos</button>
+            </div>
+          </div>
+          <p class="michi-dialog-status qc-status" id="study-status" role="status"></p>
+        </dialog>
+
+        <!-- Premium · Tu día: en qué apps se fue el tiempo hoy (solo su nombre, en este PC). -->
+        <dialog class="michi-dialog plus-panel day-panel" id="day-panel" aria-labelledby="day-heading">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="day-heading">Tu día</h2>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar tu día" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <div class="day-body">
+            <section class="qc-module day-total" aria-label="Total de hoy">
+              <div class="day-total-text">
+                <strong id="day-total">—</strong>
+                <small>con el PC hoy</small>
+                <ul class="day-kinds" id="day-kinds"></ul>
+              </div>
+              <ol class="day-week" id="day-week" aria-label="Últimos 7 días"></ol>
+            </section>
+            <section class="qc-module" aria-labelledby="day-apps-title">
+              <span class="qc-module-title" id="day-apps-title">Lo que más usaste</span>
+              <ul class="day-apps" id="day-apps"></ul>
+              <p class="qc-empty" id="day-empty">Todavía no hay tiempo contado hoy.</p>
+            </section>
+          </div>
+          <p class="michi-dialog-status qc-status" id="day-status" role="status"></p>
         </dialog>
 
         <!-- Centro de avisos: se despliega desde la campana -->

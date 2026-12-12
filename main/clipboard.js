@@ -155,6 +155,14 @@ function readClip(id) {
   return item ? { id: item.id, text: item.text } : null;
 }
 
+/** Textos completos de lo copiado, del más nuevo al más viejo (búsqueda en tu memoria). */
+function listClipTexts() {
+  return history.list().map(entry => {
+    const item = history.get(entry.id);
+    return item ? { id: item.id, text: item.text, time: item.time, source: item.source } : null;
+  }).filter(Boolean);
+}
+
 /** Fijar (true) o soltar (false). Devuelve { ok, error? }. */
 function pinClip(id, pinned) {
   const result = history.setPinned(String(id), pinned === true);
@@ -188,6 +196,7 @@ module.exports = {
   getClipboardState,
   copyClip,
   readClip,
+  listClipTexts,
   pinClip,
   removeClip,
   clearClips,

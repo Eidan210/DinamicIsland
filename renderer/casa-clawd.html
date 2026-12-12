@@ -1219,6 +1219,37 @@
         <p class="field-hint" id="plus-mood-status" role="status" aria-live="polite"></p>
         <p class="field-hint">Michi mira solo el nombre de la app que tienes delante (programar, estudiar, jugar, diseñar o chatear) y hace un gesto, como mucho uno cada 20 minutos por tipo. De tus carpetas de proyecto solo lee el registro de commits de git; nunca abre tu código. Cada commit suma 5 puntos al nivel del Michi. Si no usas el PC un rato, se duerme.</p>
 
+        <h4 class="settings-heading">Historial de tu día</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-dayHistory" data-key="dayHistory" class="toggle-cb">
+          <label for="setting-dayHistory">Contar cuánto tiempo uso cada app</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-daySummaryHour">Resumen del día en la isla</label>
+          <span class="select-wrap">
+            <select id="setting-daySummaryHour" data-key="daySummaryHour" class="select-field">
+              <option value="0">No enviarlo</option>
+              <option value="19">Desde las 7 p. m.</option>
+              <option value="20">Desde las 8 p. m.</option>
+              <option value="21">Desde las 9 p. m.</option>
+              <option value="22">Desde las 10 p. m.</option>
+              <option value="23">Desde las 11 p. m.</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <div class="about-card premium-card plus-day-card" id="plus-day-card">
+          <h4 id="plus-day-total">Hoy</h4>
+          <ul class="plus-day-list" id="plus-day-apps"></ul>
+          <div class="setup-actions">
+            <button type="button" class="btn-secondary" id="btn-plus-day-clear">Borrar historial</button>
+          </div>
+        </div>
+        <p class="field-hint">Solo se cuenta el nombre de la app que tienes delante, y solo mientras usas el PC (tras 2 minutos sin tocar nada deja de contar). Nunca el título de la ventana ni lo que hay dentro. Se guardan los últimos 14 días en este PC. Míralo en la isla: Ctrl+K y «Tu día».</p>
+
+        <h4 class="settings-heading">Buscar en tu memoria y modo estudio</h4>
+        <p class="field-hint">En la isla, con Ctrl+K: «Buscar en tu memoria» encuentra lo que dijiste o guardaste en tus notas, reuniones, lo que copiaste y la nota rápida; escribe una pregunta con «?» y Qwen3 te responde citando de dónde lo sacó. «Modo estudio» convierte unos apuntes de Memoria en tarjetas de repaso y te las enseña en cada descanso del Focus. Todo se hace en este PC con Qwen3; la búsqueda funciona aunque no lo hayas descargado.</p>
+
         <h4 class="settings-heading">Copia de seguridad de ajustes</h4>
         <div class="about-card premium-card" id="plus-backup-card" data-state="idle">
           <h4 id="plus-backup-title">Tus ajustes en un archivo</h4>

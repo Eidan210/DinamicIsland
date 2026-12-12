@@ -158,6 +158,9 @@ const DEFAULT_SETTINGS = {
   michiPersonality: true, // Michi reacciona a la app de delante y celebra tus commits
   michiLateNight: true, // de noche bosteza una vez y te sugiere descansar
   personalityRepos: [], // carpetas de proyecto con git cuyos commits celebra
+  // Premium · 12 funciones más, tanda B
+  dayHistory: true, // historial de tu día: cuánto tiempo pasa cada app delante (solo el nombre, en este PC)
+  daySummaryHour: 21, // resumen del día en la isla desde esa hora (0 = no enviarlo)
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -518,6 +521,9 @@ function validateSettings(data) {
   result.syncSections = require('./plus/sync-core').cleanSections(result.syncSections);
   for (const key of ['michiPersonality', 'michiLateNight']) result[key] = result[key] !== false;
   result.personalityRepos = require('./plus/mood-core').cleanRepos(result.personalityRepos);
+  result.dayHistory = result.dayHistory !== false;
+  const summaryHour = Math.round(Number(result.daySummaryHour));
+  result.daySummaryHour = require('./plus/day-core').HOURS.includes(summaryHour) ? summaryHour : DEFAULT_SETTINGS.daySummaryHour;
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

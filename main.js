@@ -138,7 +138,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   try { require('./main/plus/listen').stopListening(); } catch {}
   try { require('./main/plus/pulse').stopPulse(); } catch {}
   try { require('./main/plus/recorder').shutdown(); } catch {}
-  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood']]) {
+  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub'], ['plugins', 'stopPlugins'], ['sync', 'stopSync'], ['mood', 'stopMood'], ['day', 'stopDay']]) {
     try { require(`./main/plus/${file}`)[stop](); } catch {}
   }
   voice.stopVoiceModule?.();
@@ -218,7 +218,8 @@ if (!hasSingleInstanceLock) {
     water.initWater();
     // Premium · tanda 3 (cada uno comprueba la edición y su ajuste antes de actuar).
     for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive'],
-      ['gamer', 'startGamer'], ['automations', 'startAutomations'], ['github', 'startGithub'], ['plugins', 'startPlugins'], ['sync', 'startSync'], ['mood', 'startMood']]) {
+      ['gamer', 'startGamer'], ['automations', 'startAutomations'], ['github', 'startGithub'], ['plugins', 'startPlugins'], ['sync', 'startSync'], ['mood', 'startMood'],
+      ['day', 'startDay'], ['study', 'startStudyMode']]) {
       try { require(`./main/plus/${file}`)[start](); } catch (error) { console.warn(`[plus] ${file}: ${error.message}`); }
     }
     schedule.initSchedule();

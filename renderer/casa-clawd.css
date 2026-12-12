@@ -2871,5 +2871,17 @@ button:disabled {
 .plus-repo-info strong { font-size: 13px; }
 .plus-repo-info small { font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plus-repo-list:empty { display: none; }
+/* Historial de tu día (Premium · tanda B): filas finas con una barra */
+.plus-day-list { display: grid; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
+.plus-day-list:empty { display: none; }
+.plus-day-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 13px; }
+.plus-day-list strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.plus-day-list span { opacity: .65; font-variant-numeric: tabular-nums; }
+.plus-day-list i {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0a84ff calc(var(--day-share, 0) * 100%), color-mix(in srgb, currentColor 10%, transparent) 0);
+}
 #plus-backup-card[data-state="error"] #plus-backup-title { color: #ff453a; }
 #plus-backup-card [hidden] { display: none; }
