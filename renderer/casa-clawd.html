@@ -1309,6 +1309,49 @@
         </div>
         <p class="field-hint">Usa los eventos de tu Agenda (enlace .ics o cuentas conectadas). Si el evento tiene un enlace de Meet, Teams, Zoom o Webex, la isla muestra «Unirse» y lo abre en tu navegador. Sigue en la isla hasta 10 minutos después de empezar.</p>
 
+        <h4 class="settings-heading">Respuesta rápida</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-quickReplyDrafts" data-key="quickReplyDrafts" class="toggle-cb">
+          <label for="setting-quickReplyDrafts">«Borrador» en avisos de WhatsApp, Discord, Telegram…</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-quickReplyAi" data-key="quickReplyAi" class="toggle-cb">
+          <label for="setting-quickReplyAi">Que Qwen3 escriba el borrador</label>
+        </div>
+        <p class="field-hint">Michi solo te propone el texto: lo editas, pulsas «Copiar y abrir» y lo pegas y envías tú en la app. Nada se envía solo. El borrador lo escribe Qwen3 en este PC; sin él tienes tres respuestas rápidas.</p>
+
+        <h4 class="settings-heading">Avisos del teléfono</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-phoneNotices" data-key="phoneNotices" class="toggle-cb">
+          <label for="setting-phoneNotices">Que bajen a la isla</label>
+        </div>
+        <p class="field-hint">Con Enlace Móvil de Windows (o Intel Unison o KDE Connect), los avisos de tu teléfono llegan a la isla con la app de la que vienen, como WhatsApp. Apagado, se quedan en la lista de avisos sin bajar. Para contestar, «Borrador» y «Copiar y abrir» abren Enlace Móvil.</p>
+
+        <h4 class="settings-heading">Gestos sobre la isla</h4>
+        <div class="form-group">
+          <label for="setting-gestureDown">Deslizar hacia abajo</label>
+          <span class="select-wrap">
+            <select id="setting-gestureDown" data-key="gestureDown" class="select-field">
+              <option value="palette">Abrir Ctrl+K</option>
+              <option value="expand">Abrir la isla</option>
+              <option value="off">Nada</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <div class="form-group">
+          <label for="setting-gestureHold">Mantener pulsada</label>
+          <span class="select-wrap">
+            <select id="setting-gestureHold" data-key="gestureHold" class="select-field">
+              <option value="off">Nada</option>
+              <option value="dictate">Dictar mientras la sujetas</option>
+              <option value="palette">Abrir Ctrl+K</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <p class="field-hint">Con la isla cerrada: dos dedos hacia abajo en el touchpad, la rueda del ratón o arrastrarla hacia abajo. A los lados sigue cambiando de canción. Al mantenerla pulsada para dictar, el texto se transcribe al soltar.</p>
+
         <h4 class="settings-heading">Copia de seguridad de ajustes</h4>
         <div class="about-card premium-card" id="plus-backup-card" data-state="idle">
           <h4 id="plus-backup-title">Tus ajustes en un archivo</h4>

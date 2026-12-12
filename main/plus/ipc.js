@@ -112,6 +112,14 @@ function registerPlusIpc() {
   onRendererMessage('plus:translate-sel-close', () => require('./translate-sel').close());
   onRendererRequest('plus:meeting-get', () => require('./meeting').describe(), { casa: true });
   onRendererRequest('plus:meeting-join', id => require('./meeting').join(String(id || '')));
+  // Tanda D: respuesta rápida. Solo propone y copia: nunca envía ni pega en el chat.
+  onRendererRequest('plus:reply-draft', (id, variant) => (Number.isSafeInteger(id)
+    ? require('./quick-reply').draft(id, { variant: typeof variant === 'string' ? variant.slice(0, 12) : 'auto' })
+    : { ok: false, error: 'Aviso no válido.' }));
+  onRendererRequest('plus:reply-copy', (id, text) => (Number.isSafeInteger(id)
+    ? require('./quick-reply').copyAndOpen(id, typeof text === 'string' ? text.slice(0, 2000) : '')
+    : { ok: false, error: 'Aviso no válido.' }));
+  onRendererMessage('plus:reply-cancel', () => require('./quick-reply').cancel());
 
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));

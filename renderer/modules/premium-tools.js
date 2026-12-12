@@ -12,6 +12,7 @@ import { initGithubPanel } from './github-panel.js';
 import { initRecorder } from './recorder.js';
 import { initPlusPanels } from './plus-panels.js';
 import { initPlusMeeting } from './plus-meeting.js';
+import { initPlusGestures } from './plus-gestures.js';
 
 let quickControls = null;
 let githubPanel = null;
@@ -262,6 +263,7 @@ function initActionPalette() {
     if (dialog.open) query.focus({ preventScroll: true });
     else open();
   });
+  return { open: () => { if (dialog.open) query.focus({ preventScroll: true }); else open(); } };
 }
 
 const DRAFT_ERRORS = {
@@ -388,7 +390,8 @@ export function initPremiumTools() {
   recorder = initRecorder();
   plusPanels = initPlusPanels(bindPanelDialog);
   initPlusMeeting();
-  initActionPalette();
+  const palette = initActionPalette();
+  initPlusGestures({ openPalette: palette.open });
   initChatNoteDraft();
   const explain = $('quick-explain');
   if (explain) explain.hidden = false;

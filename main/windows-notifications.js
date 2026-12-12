@@ -19,6 +19,17 @@ function canReplyTo(notice) {
   try { return require('./mail-reply').canReplyTo(notice) === true; } catch { return false; }
 }
 
+// Premium (tanda D): «Borrador» en avisos de chat y del teléfono; Michi nunca envía.
+function canDraftFor(notice) {
+  try { return require('./plus/quick-reply').canDraft(notice) === true; } catch { return false; }
+}
+
+/** Premium: ¿viene del teléfono? { bridge, app, title, body } o null. */
+function phoneNoticeFor(notice) {
+  if (!isPremiumEdition()) return null;
+  try { return require('./plus/quick-reply-core').fromPhone(notice); } catch { return null; }
+}
+
 function isPremiumEdition() {
   try { return require('./edition').isPremiumEdition() === true; } catch { return false; }
 }
@@ -141,13 +152,24 @@ function handleWindowsNotification(msg) {
   const appName = typeof msg.appName === 'string' && msg.appName.trim() ? msg.appName.trim() : 'Windows';
   if (!rawTitle && !rawBody) return null;
 
-  const sender = rawTitle || appName;
-  const body = rawBody;
+  let sender = rawTitle || appName;
+  let body = rawBody;
   const appId = typeof msg.appId === 'string' ? msg.appId.trim() : '';
   const appIcon = typeof msg.icon === 'string' && msg.icon.startsWith('data:image/') ? msg.icon : '';
-  const appColor = resolveAppBrandColor(appId, appName);
+  let appColor = resolveAppBrandColor(appId, appName);
   rememberApp(appId, appName, appIcon, appColor);
   if (isAppMuted(appId)) return null;
+
+  // Premium (tanda D): avisos del teléfono que llegan por Enlace Móvil, Intel Unison
+  // o KDE Connect. Se separa de qué app del teléfono vienen y quién escribe.
+  const phone = phoneNoticeFor({ appId, appName, title: rawTitle, body: rawBody });
+  let shownAppName = appName;
+  if (phone) {
+    sender = phone.title || sender;
+    body = phone.body;
+    shownAppName = phone.app || appName;
+    if (phone.app) appColor = resolveAppBrandColor(phone.app, phone.app);
+  }
 
   let fullscreenActive = Boolean(state.fullscreenHidden);
   if (!fullscreenActive) {
@@ -156,7 +178,7 @@ function handleWindowsNotification(msg) {
     } catch {}
   }
   const systemDnd = Boolean(msg.dndActive) && settings.respectSystemDnd !== false;
-  const showPopupAlert = !systemDnd && !fullscreenActive;
+  const showPopupAlert = !systemDnd && !fullscreenActive && !(phone && settings.phoneNotices === false);
 
   return addNotice({
     kind: 'windows-notification',
@@ -165,7 +187,7 @@ function handleWindowsNotification(msg) {
     title: sender,
     text: body,
     appId,
-    appName,
+    appName: shownAppName,
     appIcon,
     appColor,
     timeLabel: 'ahora',
@@ -173,6 +195,8 @@ function handleWindowsNotification(msg) {
     conversation: sender.slice(0, 120),
     canOpen: isPremiumEdition() && canOpenApp(appId),
     canReply: canReplyTo({ appId, appName, title: sender, text: body }),
+    canDraft: canDraftFor({ appId, appName: shownAppName, title: sender, text: body, fromPhone: Boolean(phone), phoneApp: phone?.app || '' }),
+    ...(phone ? { fromPhone: true, phoneApp: phone.app, phoneBridge: phone.bridge } : {}),
   });
 }
 

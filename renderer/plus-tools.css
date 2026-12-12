@@ -291,3 +291,163 @@
 .activity-meeting-join:hover:not(:disabled) { background: #4ade72; }
 .activity-meeting-join:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .activity-meeting-join:disabled { opacity: .7; cursor: default; }
+
+/* ---------- Tanda D · respuesta rápida y avisos del teléfono ----------
+   El borrador se edita aquí; «Copiar y abrir» lo deja listo para que lo envíes tú.
+   Acabado sobrio: una tarjeta, un solo botón lleno y lo demás como texto. */
+
+/* Fila del aviso */
+.panel .notice-phone { display: inline-flex; align-items: center; gap: 4px; }
+.panel .notice-phone svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.panel .notice-icon[data-from-phone="true"] svg { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.panel .notice-draft-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.panel .notice-draft-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.panel .notice-draft-btn svg,
+.panel .notice-draft-head svg,
+.panel .notice-draft-primary svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Tarjeta del borrador */
+.panel .notice-draft {
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.panel .notice-draft-head { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.panel .notice-draft-head svg { align-self: center; color: var(--accent); }
+.panel .notice-draft-title { color: var(--text-strong); font-size: 12px; font-weight: 650; letter-spacing: -0.01em; }
+.panel .notice-draft-for { min-width: 0; overflow: hidden; color: var(--text-dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.panel .notice-draft-input {
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  font-size: 12.5px;
+  line-height: 1.4;
+  resize: none;
+  transition: box-shadow 150ms ease;
+}
+.panel .notice-draft-input:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.panel .notice-draft-input::placeholder { color: var(--text-faint); }
+.panel .notice-draft-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent);
+}
+.panel .notice-draft-chips::-webkit-scrollbar { display: none; }
+.panel .notice-draft-chip {
+  flex: none;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.panel .notice-draft-chip:hover { background: var(--surface-1-hover); }
+.panel .notice-draft-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.panel .notice-draft-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Acciones: un botón lleno y dos enlaces de texto */
+.panel .notice-draft-actions { display: grid; gap: 4px; margin-top: 2px; }
+.panel .notice-draft-primary,
+.panel .notice-draft-primary:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.panel .notice-draft-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); color: #fff; }
+.panel .notice-draft-primary:disabled { background: var(--surface-1); color: var(--text-faint); opacity: 1; }
+.panel .notice-draft-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel .notice-draft[data-status="copied"] .notice-draft-primary { background: var(--accent-soft); color: var(--accent); }
+.panel .notice-draft-secondary { display: flex; justify-content: center; gap: 18px; }
+.panel .notice-draft-link {
+  padding: 3px 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.panel .notice-draft-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+.panel .notice-draft-link:disabled { color: var(--text-faint); cursor: default; }
+.panel .notice-draft-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.panel .notice-draft-foot { color: var(--text-faint); font-size: 10.5px; text-align: center; }
+.panel .notice-draft[data-status="copied"] .notice-draft-foot { color: var(--text-dim); }
+.panel .notice-draft[data-status="error"] .notice-draft-foot { color: var(--text-strong); }
+
+/* Isla: aviso del teléfono */
+.alert[data-kind="windows-notification"] .alert-icon:not([data-monogram=""])[data-monogram]::before {
+  content: attr(data-monogram);
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.alert[data-from-phone="true"] .alert-icon { position: relative; overflow: visible; }
+.alert[data-from-phone="true"] .alert-icon::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background-color: #1c1c1e;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='7' y='3' width='10' height='18' rx='2.5'/%3E%3Cpath d='M11 17.5h2'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 10px 10px;
+  box-shadow: 0 0 0 2px #000;
+}
+.alert[data-from-phone="true"] .alert-time { color: rgba(255, 255, 255, 0.45); }

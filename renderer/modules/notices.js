@@ -40,6 +40,7 @@ const statusDot = $('status-dot');
 const alertEl = $('alert');
 const alertIcon = $('alert-icon');
 const alertAppImg = $('alert-app-img');
+const alertIconWrap = $('alert-icon-wrap');
 const alertTitle = $('alert-title');
 const alertBody = $('alert-body');
 const alertTime = $('alert-time');
@@ -53,6 +54,9 @@ let bellMotion = null;
 const noticeRows = new Map(); // clave del grupo → fila
 // Premium: respuesta a un correo abierta en un grupo (clave → estado). Solo en memoria.
 const replies = new Map();
+// Premium (tanda D): borradores de respuesta rápida, por conversación.
+const drafts = new Map();
+const DRAFT_VARIANTS = ['auto', 'short', 'formal'];
 const expandedGroups = new Set(); // grupos de mensajes desplegados
 
 function iconFor(notice) {
@@ -79,6 +83,10 @@ function cleanNotice(notice) {
     conversation: typeof notice.conversation === 'string' ? notice.conversation.slice(0, 120) : '',
     canOpen: notice.canOpen === true && typeof notice.appId === 'string' && notice.appId.length > 0,
     canReply: notice.canReply === true,
+    canDraft: notice.canDraft === true,
+    fromPhone: notice.fromPhone === true,
+    phoneApp: notice.fromPhone === true && typeof notice.phoneApp === 'string' ? notice.phoneApp.slice(0, 40) : '',
+    phoneBridge: notice.fromPhone === true && typeof notice.phoneBridge === 'string' ? notice.phoneBridge.slice(0, 40) : '',
     time: Number(notice.time) || Date.now(),
     unread: true,
   };
@@ -183,10 +191,15 @@ function renderAlert(notice) {
       delete alertEl.dataset.hasAppIcon;
     }
   }
+  alertEl.dataset.fromPhone = String(notice.fromPhone === true);
+  // Premium (tanda D): sin icono de la app, el aviso del teléfono enseña la inicial de quien escribe.
+  const monogram = notice.fromPhone && !(isWinNotif && notice.appIcon) ? Array.from(notice.title.trim())[0]?.toUpperCase() || '' : '';
+  alertIconWrap?.setAttribute?.('data-monogram', monogram);
   if (alertTime) {
     if (isWinNotif) {
       alertTime.hidden = false;
-      setText(alertTime, notice.timeLabel || timeAgo(notice.time));
+      // Premium (tanda D): un aviso del teléfono dice de dónde viene.
+      setText(alertTime, notice.fromPhone ? 'teléfono' : notice.timeLabel || timeAgo(notice.time));
     } else {
       alertTime.hidden = true;
       setText(alertTime, '');
@@ -291,11 +304,15 @@ function renderList() {
     const reply = replies.get(key);
     if (reply?.token) window.notch?.notices?.replyCancel?.(reply.token);
     replies.delete(key);
+    if (drafts.get(key)?.status === 'loading') window.notch?.plus?.replyCancel?.();
+    drafts.delete(key);
   }
   groups.forEach((group, position) => {
     const reply = replies.get(group.key);
+    const draft = drafts.get(group.key);
     const signature = group.items.map((notice) => notice.id).join(',') + (expandedGroups.has(group.key) ? '+' : '')
-      + (reply ? `|${reply.status}:${reply.error || ''}` : '');
+      + (reply ? `|${reply.status}:${reply.error || ''}` : '')
+      + (draft ? `|d${draft.run}:${draft.status}:${draft.error || ''}:${draft.chips?.length || 0}` : '');
     let row = noticeRows.get(group.key);
     if (row && row.signature !== signature) {
       const fresh = createNoticeItem(group);
@@ -369,8 +386,9 @@ function createNoticeItem(group) {
     img.alt = notice.appName || '';
     icon.append(img);
   } else {
-    icon.append(createIcon(iconFor(notice)));
+    icon.append(createIcon(notice.fromPhone ? 'i-phone-device' : iconFor(notice)));
   }
+  if (notice.fromPhone) icon.dataset.fromPhone = 'true';
 
   // textContent (no innerHTML): el texto nunca se interpreta como HTML.
   const title = document.createElement('span');
@@ -393,7 +411,16 @@ function createNoticeItem(group) {
   const body = document.createElement('div');
   body.className = 'notice-body';
   body.append(top);
-  if (notice.appName && notice.kind === 'windows-notification' && notice.appName !== notice.title) {
+  if (notice.fromPhone) {
+    // Premium (tanda D): avisos del teléfono (Enlace Móvil y similares).
+    const app = document.createElement('span');
+    app.className = 'notice-app notice-phone';
+    app.append(createIcon('i-phone-device'));
+    const label = document.createElement('span');
+    label.textContent = notice.phoneApp ? `${notice.phoneApp} · en tu teléfono` : 'En tu teléfono';
+    app.append(label);
+    body.append(app);
+  } else if (notice.appName && notice.kind === 'windows-notification' && notice.appName !== notice.title) {
     const app = document.createElement('span');
     app.className = 'notice-app';
     app.textContent = notice.appName;
@@ -429,7 +456,7 @@ function createNoticeItem(group) {
     const open = document.createElement('button');
     open.type = 'button';
     open.className = 'notice-action notice-open';
-    open.textContent = `Abrir ${notice.appName || 'app'}`;
+    open.textContent = `Abrir ${notice.fromPhone ? notice.phoneBridge || 'Enlace Móvil' : notice.appName || 'app'}`;
     open.addEventListener('click', (event) => {
       event.stopPropagation();
       void openApp(notice, open);
@@ -447,8 +474,21 @@ function createNoticeItem(group) {
     });
     actions.append(reply);
   }
+  if (notice.canDraft && !notice.canReply && !drafts.has(group.key) && window.notch.plus?.replyDraft) {
+    const draftBtn = document.createElement('button');
+    draftBtn.type = 'button';
+    draftBtn.className = 'notice-action notice-draft-btn';
+    draftBtn.textContent = 'Borrador';
+    draftBtn.prepend(createIcon('i-compose'));
+    draftBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void startDraft(group.key, notice);
+    });
+    actions.append(draftBtn);
+  }
   if (actions.childElementCount) body.append(actions);
   if (replies.has(group.key)) body.append(createReplyForm(group.key));
+  if (drafts.has(group.key)) body.append(createDraftForm(group.key));
 
   const dismiss = document.createElement('button');
   dismiss.type = 'button';
@@ -590,6 +630,201 @@ function createReplyForm(key) {
     buttons.append(send, cancel);
     form.append(input, buttons);
   }
+  return form;
+}
+
+// -----------------------------------------------------------------------------
+// Premium (tanda D): respuesta rápida a un aviso de chat. Michi propone un
+// borrador y «Copiar y abrir» lo deja en el portapapeles y abre la app: el
+// mensaje lo pegas y lo envías tú. Aquí no hay ningún botón que envíe.
+// -----------------------------------------------------------------------------
+
+function setDraft(key, patch) {
+  const current = drafts.get(key);
+  if (!current) return;
+  drafts.set(key, { ...current, ...patch });
+  renderList();
+}
+
+async function startDraft(key, notice, variant = 'auto') {
+  const previous = drafts.get(key);
+  const run = (previous?.run || 0) + 1;
+  drafts.set(key, { noticeId: notice.id, status: 'loading', text: previous?.text || '', chips: previous?.chips || [], app: previous?.app || '', sender: notice.title, note: '', error: '', canOpen: notice.canOpen, run, variant: previous?.variant || 0 });
+  renderList();
+  try {
+    const result = await window.notch.plus.replyDraft(notice.id, variant);
+    const current = drafts.get(key);
+    if (!current || current.run !== run || result?.cancelled) return;
+    if (!result?.ok) { setDraft(key, { status: 'error', error: result?.error || 'No se pudo preparar el borrador.' }); return; }
+    setDraft(key, {
+      status: 'ready',
+      text: result.draft || current.text,
+      chips: Array.isArray(result.chips) ? result.chips.slice(0, 3).map(String) : [],
+      app: String(result.app || ''),
+      openLabel: String(result.openLabel || result.app || ''),
+      note: result.ai ? '' : String(result.note || ''),
+      ai: result.ai === true,
+      canOpen: result.canOpen === true,
+    });
+  } catch {
+    if (drafts.get(key)?.run === run) setDraft(key, { status: 'error', error: 'No se pudo preparar el borrador.' });
+  }
+  noticeRows.get(key)?.item.querySelector('.notice-draft-input')?.focus({ preventScroll: true });
+}
+
+async function copyDraft(key) {
+  const current = drafts.get(key);
+  if (!current || current.status === 'copying' || !current.text.trim()) return;
+  setDraft(key, { status: 'copying', error: '' });
+  try {
+    const result = await window.notch.plus.replyCopy(current.noticeId, current.text);
+    if (!result?.ok) { setDraft(key, { status: 'ready', error: result?.error || 'No se pudo copiar.' }); return; }
+    const app = result.app || current.app || 'la app';
+    const where = result.bridge ? `${result.bridge}, en el chat de ${app}` : app;
+    setDraft(key, { status: 'copied', copiedNote: result.opened ? `Copiado. Pégalo en ${where} y envíalo tú.` : `Copiado. Abre ${where}, pégalo y envíalo tú.` });
+    if (result.opened) {
+      setTimeout(() => {
+        drafts.delete(key);
+        closeList();
+        window.notch.collapse?.();
+      }, 900);
+    }
+  } catch {
+    setDraft(key, { status: 'ready', error: 'No se pudo copiar.' });
+  }
+}
+
+function cancelDraft(key) {
+  if (drafts.get(key)?.status === 'loading') window.notch.plus?.replyCancel?.();
+  drafts.delete(key);
+  renderList();
+}
+
+function createDraftForm(key) {
+  const draft = drafts.get(key);
+  const form = document.createElement('form');
+  form.className = 'notice-reply notice-draft';
+  form.dataset.status = draft.status;
+  form.addEventListener('click', (event) => event.stopPropagation());
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void copyDraft(key);
+  });
+
+  const app = draft.app || 'la app';
+
+  // Cabecera: qué es y para quién, en una línea.
+  const head = document.createElement('div');
+  head.className = 'notice-draft-head';
+  head.append(createIcon('i-compose'));
+  const title = document.createElement('span');
+  title.className = 'notice-draft-title';
+  title.textContent = 'Borrador';
+  const who = document.createElement('span');
+  who.className = 'notice-draft-for';
+  who.textContent = `para ${draft.sender}`;
+  head.append(title, who);
+  form.append(head);
+
+  const input = document.createElement('textarea');
+  input.className = 'notice-reply-input notice-draft-input';
+  input.rows = 2;
+  input.maxLength = 2000;
+  input.placeholder = draft.status === 'loading' ? 'Michi está escribiendo…' : 'Escribe tu respuesta…';
+  input.setAttribute('aria-label', `Borrador de respuesta para ${draft.sender}`);
+  input.value = draft.text;
+  input.disabled = draft.status === 'loading';
+  input.addEventListener('input', () => {
+    const current = drafts.get(key);
+    if (current) current.text = input.value;
+    copy.disabled = !input.value.trim();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelDraft(key); return; }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void copyDraft(key); }
+    event.stopPropagation();
+  });
+  form.append(input);
+
+  if (draft.chips?.length && draft.status !== 'loading') {
+    const chips = document.createElement('div');
+    chips.className = 'notice-draft-chips';
+    for (const chip of draft.chips) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'notice-draft-chip';
+      button.textContent = chip;
+      button.setAttribute('aria-pressed', String(draft.text === chip));
+      button.addEventListener('click', () => {
+        const current = drafts.get(key);
+        if (!current) return;
+        current.text = chip;
+        input.value = chip;
+        copy.disabled = false;
+        for (const other of chips.children) other.setAttribute('aria-pressed', String(other === button));
+        input.focus({ preventScroll: true });
+      });
+      chips.append(button);
+    }
+    form.append(chips);
+  }
+
+  // Botón principal a lo ancho; las acciones secundarias van como texto.
+  const copy = document.createElement('button');
+  copy.type = 'submit';
+  copy.className = 'notice-action notice-reply-send notice-draft-primary';
+  if (draft.status === 'copied') {
+    copy.append(createIcon('i-check-mark'));
+    const label = document.createElement('span');
+    label.textContent = 'Copiado';
+    copy.append(label);
+  } else {
+    copy.textContent = draft.canOpen ? `Copiar y abrir ${draft.openLabel || app}` : 'Copiar';
+  }
+  copy.disabled = draft.status === 'loading' || draft.status === 'copying' || !draft.text.trim();
+
+  const buttons = document.createElement('div');
+  buttons.className = 'notice-actions notice-draft-actions';
+  buttons.append(copy);
+  const secondary = document.createElement('div');
+  secondary.className = 'notice-draft-secondary';
+  if (draft.ai !== false || draft.status === 'loading') {
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'notice-draft-link';
+    again.textContent = 'Otra versión';
+    again.disabled = draft.status === 'loading';
+    again.addEventListener('click', () => {
+      const notice = notices.find((item) => item.id === draft.noticeId);
+      const variant = DRAFT_VARIANTS[((draft.variant || 0) + 1) % DRAFT_VARIANTS.length];
+      if (notice) {
+        drafts.set(key, { ...draft, variant: DRAFT_VARIANTS.indexOf(variant) });
+        void startDraft(key, notice, variant);
+      }
+    });
+    secondary.append(again);
+  }
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'notice-draft-link';
+  cancel.textContent = draft.status === 'copied' ? 'Cerrar' : 'Cancelar';
+  cancel.addEventListener('click', () => cancelDraft(key));
+  secondary.append(cancel);
+  buttons.append(secondary);
+  form.append(buttons);
+
+  // Nota al pie: recuerda que el envío es tuyo.
+  const foot = document.createElement('p');
+  foot.className = 'notice-reply-to notice-draft-foot';
+  foot.setAttribute('role', 'status');
+  foot.textContent = {
+    loading: 'Michi está escribiendo un borrador…',
+    ready: draft.error || draft.note || `Lo envías tú en ${app}.`,
+    copying: 'Copiando…',
+    copied: draft.copiedNote || 'Copiado.',
+    error: draft.error,
+  }[draft.status] || '';
+  form.append(foot);
   return form;
 }
 

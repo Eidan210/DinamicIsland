@@ -169,6 +169,12 @@ const DEFAULT_SETTINGS = {
   dictationPolish: false, // además, Qwen3 repasa la puntuación y las tildes (más lento)
   meetingIsland: true, // calendario en la isla: cuenta atrás y botón «Unirse»
   meetingLeadMinutes: 10, // cuántos minutos antes aparece (5, 10, 15 o 30)
+  // Premium · 12 funciones más, tanda D
+  quickReplyDrafts: true, // «Borrador» en avisos de WhatsApp, Discord… (Michi nunca envía: lo copias y lo envías tú)
+  quickReplyAi: true, // el borrador lo escribe Qwen3 en este PC; si no, solo respuestas rápidas
+  phoneNotices: true, // los avisos del teléfono (Enlace Móvil, Intel Unison, KDE Connect) bajan a la isla
+  gestureDown: 'palette', // deslizar hacia abajo sobre la isla: 'palette' (Ctrl+K), 'expand' (abrirla) u 'off'
+  gestureHold: 'off', // mantener pulsada la isla: 'dictate' (dictar mientras la sujetas), 'palette' u 'off'
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -539,6 +545,9 @@ function validateSettings(data) {
   result.dictationPolish = result.dictationPolish === true;
   result.meetingIsland = result.meetingIsland !== false;
   result.meetingLeadMinutes = require('./plus/meeting-core').cleanLead(result.meetingLeadMinutes);
+  for (const key of ['quickReplyDrafts', 'quickReplyAi', 'phoneNotices']) result[key] = result[key] !== false;
+  result.gestureDown = require('./plus/gestures-core').cleanGestureDown(result.gestureDown);
+  result.gestureHold = require('./plus/gestures-core').cleanGestureHold(result.gestureHold);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

@@ -53,6 +53,10 @@ function addNotice({
   conversation = '',
   canOpen = false,
   canReply = false,
+  canDraft = false,
+  fromPhone = false,
+  phoneApp = '',
+  phoneBridge = '',
 }) {
   if (key) removeFromList(key);
   const notice = {
@@ -73,6 +77,10 @@ function addNotice({
     ...(conversation ? { conversation: String(conversation) } : {}),
     ...(canOpen === true ? { canOpen: true } : {}),
     ...(canReply === true ? { canReply: true } : {}),
+    ...(canDraft === true ? { canDraft: true } : {}),
+    ...(fromPhone === true ? { fromPhone: true } : {}),
+    ...(fromPhone === true && phoneApp ? { phoneApp: String(phoneApp).slice(0, 40) } : {}),
+    ...(fromPhone === true && phoneBridge ? { phoneBridge: String(phoneBridge).slice(0, 40) } : {}),
     time: Date.now(),
   };
   // Modo gamer (Premium): mientras juegas, el aviso se guarda sin bajar a la isla.

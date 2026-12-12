@@ -446,6 +446,10 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     meeting: () => ipcRenderer.invoke('plus:meeting-get'),
     meetingJoin: id => ipcRenderer.invoke('plus:meeting-join', id),
     onMeeting: callback => subscribe('plus:meeting', callback),
+    // Tanda D: respuesta rápida (Michi propone; tú envías) y gestos
+    replyDraft: (id, variant) => ipcRenderer.invoke('plus:reply-draft', Number(id), String(variant || 'auto')),
+    replyCopy: (id, text) => ipcRenderer.invoke('plus:reply-copy', Number(id), String(text || '')),
+    replyCancel: () => ipcRenderer.send('plus:reply-cancel'),
   },
 
   localAi: {
