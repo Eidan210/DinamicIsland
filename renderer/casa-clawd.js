@@ -330,6 +330,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     'btn-open-file-tray': 'Convertir y enviar archivos',
     'btn-jump-pages': 'Orden y visibilidad de páginas',
     'btn-reset-offset': 'Restablecer desfase de letra a 0 s',
+    'design-material': 'Material de la isla (sólido o vidrio)',
+    'btn-setup-open': 'Asistente de inicio',
   };
 
   const DEFAULT_PAGE_ORDER = ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'];
@@ -469,6 +471,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     tasksCard,
   ].filter(Boolean);
 
+  // Apartado (h4) más cercano por encima de cada ajuste: así «privacidad» o
+  // «formularios» encuentran lo que hay debajo, aunque la etiqueta no lo diga.
+  // compareDocumentPosition: 4 = va después, 2 = va antes.
+  const comesAfter = (a, b) => typeof a?.compareDocumentPosition === 'function' && Boolean(a.compareDocumentPosition(b) & 4);
+  const comesBefore = (a, b) => typeof a?.compareDocumentPosition === 'function' && Boolean(a.compareDocumentPosition(b) & 2);
+  const headingsOf = (section) => [...(section?.querySelectorAll?.('h4.settings-heading') || [])];
+  const headingFor = (node, section) => {
+    let found = null;
+    for (const heading of headingsOf(section)) {
+      if (comesAfter(heading, node)) found = heading;
+      else break;
+    }
+    return found;
+  };
+
   const searchFields = [...inputFields, ...pageShortcutInputs.values(), ...searchActions].map((input) => {
     const section = input.closest('.casa-section');
     const row = input.closest('.form-group, .form-group-toggle, .appearance-card, .voice-diagnostics, .form-actions-box, .claude-setup-box, .casa-pages-card, .casa-file-card, .mascot-options, .info-card') || input.parentElement;
@@ -477,21 +494,61 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rowClone = row.cloneNode(true);
     rowClone.querySelectorAll('[id^="val-"]').forEach((span) => span.remove());
     const extraKeywords = row.dataset?.searchKeywords || '';
+    const heading = headingFor(input, section)?.textContent?.trim() || '';
     return {
       input,
       section,
       row,
       label,
       sectionName,
+      heading,
       name: normalize(label),
-      text: normalize(`${sectionName} ${label} ${collectSpacedText(rowClone)} ${extraKeywords}`),
+      text: normalize(`${sectionName} ${heading} ${label} ${collectSpacedText(rowClone)} ${extraKeywords}`),
     };
   });
+
+  // Apartados sin ningún ajuste propio (Privacidad, Tus datos para formularios…):
+  // salen como resultado y llevan a su título.
+  for (const section of sections.values()) {
+    const headings = headingsOf(section);
+    headings.forEach((heading, index) => {
+      if (typeof heading.compareDocumentPosition !== 'function') return;
+      const next = headings[index + 1];
+      const hasField = searchFields.some((field) => field.section === section
+        && comesAfter(heading, field.input)
+        && (!next || comesBefore(next, field.input)));
+      if (hasField) return;
+      const label = (heading.textContent || '').trim();
+      const sectionName = section.querySelector('h3')?.textContent || '';
+      let body = '';
+      for (let node = heading.nextElementSibling; node && node !== next; node = node.nextElementSibling) {
+        if (!node.matches('ul, ol')) body += ` ${node.textContent}`;
+      }
+      searchFields.push({
+        input: heading,
+        section,
+        row: heading,
+        label,
+        sectionName,
+        heading: '',
+        isHeading: true,
+        name: normalize(label),
+        text: normalize(`${sectionName} ${label} ${body}`),
+      });
+    });
+  }
 
   function resolveSearchTarget(field) {
     if (field.input === mascotGroup) {
       return field.row.querySelector('[data-mascot-choice][aria-pressed="true"]')
         || field.row.querySelector('[data-mascot-choice]');
+    }
+    if (field.input.id === 'design-material') {
+      return field.input.querySelector('[aria-checked="true"]') || field.input.querySelector('button');
+    }
+    if (field.isHeading) {
+      field.input.tabIndex = -1;
+      return field.input;
     }
     if (field.input === tasksCard) {
       const heading = field.section.querySelector('h3');
@@ -547,7 +604,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         button.type = 'button';
         button.className = 'setting-result';
         const breadcrumb = document.createElement('span');
-        breadcrumb.textContent = field.sectionName;
+        breadcrumb.textContent = field.heading && normalize(field.heading) !== field.name
+          ? `${field.sectionName} · ${field.heading}` : field.sectionName;
         const title = document.createElement('strong');
         title.textContent = field.label;
         const arrow = createSpriteIcon('i-arrow-up-right', 'setting-result-arrow');

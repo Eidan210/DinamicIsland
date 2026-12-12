@@ -6,6 +6,8 @@
 //  También enciende y apaga los subtítulos en vivo y las notas de reunión.
 // =============================================================================
 
+import { curvesFor } from './modules/spring-feel.js';
+
 const $ = id => document.getElementById(id);
 const notch = window.notch;
 
@@ -740,6 +742,136 @@ function initTandaI() {
   notch.plus.onTimeline?.(() => loadPrivacy());
 }
 
+// --- Tanda J: material, rebote y asistente de inicio -------------------------
+
+/** Material de la isla = cristal sí/no + tinte. Sin morados. */
+export const MATERIALS = {
+  solid: { glass: false },
+  dark: { glass: true, glassTint: '#101014' },
+  graphite: { glass: true, glassTint: '#2c2c2e' },
+  navy: { glass: true, glassTint: '#0b1a2e' },
+};
+
+export function materialOf(settings) {
+  if (!settings?.glass) return 'solid';
+  const tint = String(settings.glassTint || '').toLowerCase();
+  return Object.keys(MATERIALS).find((key) => MATERIALS[key].glassTint === tint) || '';
+}
+
+let designSettings = {};
+
+function renderDesign(settings) {
+  designSettings = settings || designSettings;
+  const material = materialOf(designSettings);
+  document.querySelectorAll('.material-preset').forEach((button) => {
+    button.setAttribute('aria-checked', String(button.dataset.material === material));
+  });
+  const bounce = designSettings.springBounce || 'normal';
+  document.querySelectorAll('.bounce-option').forEach((button) => {
+    button.setAttribute('aria-checked', String(button.dataset.bounce === bounce));
+  });
+  document.querySelectorAll('.setup-island-material').forEach((island) => { island.dataset.material = material || 'dark'; });
+  document.querySelectorAll('[data-setup-key]').forEach((box) => { box.checked = designSettings[box.dataset.setupKey] !== false; });
+}
+
+async function saveMany(values) {
+  for (const [key, value] of Object.entries(values)) {
+    await notch.saveSetting?.(key, value).catch(() => null);
+  }
+  designSettings = { ...designSettings, ...values };
+  renderDesign(designSettings);
+}
+
+const motionOff = () => document.documentElement.dataset.animations === 'off'
+  || (document.documentElement.dataset.animations !== 'always' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/** La pastilla de muestra cruza su carril con la curva del modo elegido. */
+function playBounce(mode) {
+  const easing = curvesFor(mode)?.['--spring-island-open']
+    || getComputedStyle(document.documentElement).getPropertyValue('--spring-island-open').trim() || 'linear';
+  document.querySelectorAll('.bounce-demo').forEach((demo) => {
+    if (!demo.checkVisibility?.()) return;
+    const pill = demo.querySelector('.bounce-demo-pill');
+    const travel = Math.max(0, demo.clientWidth - pill.offsetWidth - 16);
+    pill.getAnimations().forEach((animation) => animation.cancel());
+    if (motionOff()) return;
+    pill.animate([{ transform: 'translateX(0) scaleX(1)' }, { transform: `translateX(${travel}px) scaleX(1)` }],
+      { duration: 900, easing, fill: 'forwards' });
+  });
+}
+
+function openIslandEditor() {
+  $('setup-wizard')?.open && closeSetup(true);
+  document.querySelector('[data-section="sec-pildoras"]')?.click();
+  setTimeout(() => {
+    const manager = document.getElementById('casa-pages-manager');
+    manager?.scrollIntoView({ block: 'center' });
+    manager?.querySelector('.casa-page-handle')?.focus({ preventScroll: true });
+  }, 300);
+}
+
+let setupStep = 0;
+const SETUP_LAST = 4;
+
+function showSetupStep(step) {
+  setupStep = Math.max(0, Math.min(SETUP_LAST, step));
+  const wizard = $('setup-wizard');
+  wizard.querySelectorAll('.setup-step').forEach((section) => { section.hidden = Number(section.dataset.step) !== setupStep; });
+  wizard.querySelectorAll('.setup-dots span').forEach((dot, index) => { dot.dataset.on = String(index <= setupStep); });
+  $('setup-back').hidden = setupStep === 0;
+  $('setup-skip').hidden = setupStep === SETUP_LAST;
+  $('setup-next').textContent = setupStep === 0 ? 'Empezar' : setupStep === SETUP_LAST ? 'Terminar' : 'Siguiente';
+  wizard.querySelector(`.setup-step[data-step="${setupStep}"] h2`)?.focus?.();
+  if (setupStep === 2) requestAnimationFrame(() => playBounce(designSettings.springBounce || 'normal'));
+}
+
+function openSetup() {
+  const wizard = $('setup-wizard');
+  if (!wizard || wizard.open) return;
+  renderDesign(designSettings);
+  wizard.showModal();
+  showSetupStep(0);
+}
+
+function closeSetup(done) {
+  const wizard = $('setup-wizard');
+  if (wizard?.open) wizard.close();
+  if (done && designSettings.setupDone !== true) void saveMany({ setupDone: true });
+}
+
+function initTandaJ() {
+  document.querySelectorAll('.material-preset').forEach((button) => {
+    button.addEventListener('click', () => { void saveMany(MATERIALS[button.dataset.material] || {}); });
+  });
+  document.querySelectorAll('.bounce-option').forEach((button) => {
+    button.addEventListener('click', () => {
+      void saveMany({ springBounce: button.dataset.bounce });
+      playBounce(button.dataset.bounce);
+    });
+  });
+  document.querySelectorAll('[data-bounce-try]').forEach((button) => {
+    button.addEventListener('click', () => playBounce($('setting-springBounce')?.value || designSettings.springBounce || 'normal'));
+  });
+  $('setting-springBounce')?.addEventListener('change', (event) => playBounce(event.target.value));
+  document.querySelectorAll('[data-setup-key]').forEach((box) => {
+    box.addEventListener('change', () => { void saveMany({ [box.dataset.setupKey]: box.checked }); });
+  });
+  document.querySelectorAll('[data-open-island-editor]').forEach((button) => button.addEventListener('click', openIslandEditor));
+  $('btn-setup-open')?.addEventListener('click', openSetup);
+  $('setup-next')?.addEventListener('click', () => {
+    if (setupStep === SETUP_LAST) closeSetup(true);
+    else showSetupStep(setupStep + 1);
+  });
+  $('setup-back')?.addEventListener('click', () => showSetupStep(setupStep - 1));
+  $('setup-skip')?.addEventListener('click', () => closeSetup(true));
+  $('setup-wizard')?.addEventListener('cancel', () => closeSetup(true));
+  notch.onSettingsChange?.((settings) => renderDesign(settings));
+  void Promise.all([notch.getSettings?.(), notch.plus.knowMe?.()]).then(([settings, view]) => {
+    renderDesign(settings);
+    if (view?.premium && settings && settings.setupDone !== true) openSetup();
+  }).catch(() => {});
+}
+
 function load() {
   loadTandaF();
   void notch.plus.knowMe?.().then(renderKnowMe).catch(() => {});
@@ -779,6 +911,7 @@ function init() {
   initTandaF();
   initTandaH();
   initTandaI();
+  initTandaJ();
   notch.plus.onStreak?.(renderStreak);
   notch.onSettingsChange?.(() => loadStreak());
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);

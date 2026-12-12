@@ -199,6 +199,9 @@ const DEFAULT_SETTINGS = {
   knowMe: true, // «Michi te conoce»: el chat recuerda lo que le pides recordar de ti
   knowMeCloud: false, // también con IAs en la nube (Claude, Gemini, ChatGPT); apagado de serie
   timeline: true, // línea de tiempo de tu día (7 días, en este PC)
+  // 12 funciones más · tanda J: diseño y asistente de inicio
+  springBounce: 'normal', // rebote de las animaciones: 'suave' | 'normal' | 'vivo'
+  setupDone: false, // el asistente de inicio de la Casa ya se vio (o se saltó)
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -589,6 +592,8 @@ function validateSettings(data) {
   result.knowMe = result.knowMe !== false;
   result.knowMeCloud = result.knowMeCloud === true;
   result.timeline = result.timeline !== false;
+  result.springBounce = ['suave', 'normal', 'vivo'].includes(result.springBounce) ? result.springBounce : 'normal';
+  result.setupDone = result.setupDone === true;
   result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
   result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {

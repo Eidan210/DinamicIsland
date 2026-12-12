@@ -1,0 +1,92 @@
+'use strict';
+
+// Premium · tanda J: animaciones con rebote, material de vidrio, buscador de la
+// Casa y asistente de inicio.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const config = require('../main/config');
+
+const ROOT = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const springFeel = () => import(pathToFileURL(path.join(ROOT, 'renderer/modules/spring-feel.js')).href);
+
+test('rebote: suave no se pasa, vivo sí, y ambos acaban quietos en 1', async () => {
+  const { springAt, springCurve, overshoot, curvesFor } = await springFeel();
+  assert.equal(springAt(0, 1, 7.6), 0);
+  assert.equal(overshoot(1, 7.6), 0);
+  const vivo = overshoot(0.5, 9);
+  assert.ok(vivo > 0.1 && vivo < 0.25, `vivo se pasa ${vivo}`);
+  assert.ok(Math.abs(springAt(1, 0.5, 9) - 1) < 0.03, 'vivo ya casi quieto al final');
+  const curve = springCurve(0.5, 9);
+  assert.match(curve, /^linear\(0, .*, 1\)$/);
+  assert.equal(curve.split(',').length, 34);
+  assert.equal(curvesFor('normal'), null);
+  const curves = curvesFor('vivo');
+  for (const name of ['--spring-view', '--spring-snappy', '--spring-island-open', '--spring-bounce']) assert.equal(curves[name], curve);
+});
+
+test('rebote: escribe y quita las curvas en <html>', async () => {
+  const { applyBounce } = await springFeel();
+  const props = new Map();
+  const root = { dataset: {}, style: { setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k) } };
+  applyBounce('vivo', root);
+  assert.equal(root.dataset.bounce, 'vivo');
+  assert.ok(props.get('--spring-view').startsWith('linear('));
+  applyBounce('raro', root);
+  assert.equal(root.dataset.bounce, 'normal');
+  assert.equal(props.size, 0);
+});
+
+test('ajustes: springBounce y setupDone se validan', () => {
+  assert.equal(config.DEFAULT_SETTINGS.springBounce, 'normal');
+  assert.equal(config.DEFAULT_SETTINGS.setupDone, false);
+  const fixed = config.validateSettings({ ...config.DEFAULT_SETTINGS, springBounce: 'loco', setupDone: 'sí' });
+  assert.equal(fixed.springBounce, 'normal');
+  assert.equal(fixed.setupDone, false);
+  assert.equal(config.validateSettings({ ...config.DEFAULT_SETTINGS, springBounce: 'vivo', setupDone: true }).springBounce, 'vivo');
+});
+
+test('material: los presets usan el cristal que ya existe y ninguno es morado', () => {
+  const src = read('renderer/casa-plus.js');
+  const block = src.slice(src.indexOf('export const MATERIALS'), src.indexOf('export function materialOf'));
+  const tints = [...block.matchAll(/#([0-9a-f]{6})/gi)].map(m => m[1]);
+  assert.deepEqual(tints, ['101014', '2c2c2e', '0b1a2e']);
+  for (const hex of tints) {
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+    assert.ok(!(r > g + 8 && b > g + 8), `${hex} no debe ser morado`);
+  }
+  const html = read('renderer/casa-clawd.html');
+  for (const key of ['solid', 'dark', 'graphite', 'navy']) assert.match(html, new RegExp(`data-material="${key}"`));
+});
+
+test('rebote: solo en Premium y la Casa tiene su control', () => {
+  assert.match(read('renderer/modules/premium-tools.js'), /initSpringFeel\(\(\) => state\.settings/);
+  assert.doesNotMatch(read('renderer/modules/main.js'), /spring-feel/);
+  assert.match(read('renderer/casa-clawd.html'), /data-key="springBounce"/);
+});
+
+test('buscador: cada ajuste lleva el título de su apartado y los apartados sin ajustes salen', () => {
+  const src = read('renderer/casa-clawd.js');
+  assert.match(src, /const headingFor = /);
+  assert.match(src, /\$\{sectionName\} \$\{heading\} \$\{label\}/);
+  assert.match(src, /isHeading: true/);
+});
+
+test('asistente: se abre una vez en Premium, se puede saltar y guarda setupDone', () => {
+  const html = read('renderer/casa-clawd.html');
+  assert.match(html, /<dialog class="setup-wizard" id="setup-wizard"/);
+  assert.equal((html.match(/class="setup-step"/g) || []).length, 5);
+  for (const key of ['knowMe', 'timeline', 'studyStreak', 'writeForYou']) {
+    assert.match(html, new RegExp(`data-setup-key="${key}"`));
+    assert.ok(key in config.DEFAULT_SETTINGS);
+  }
+  const src = read('renderer/casa-plus.js');
+  assert.match(src, /view\?\.premium && settings && settings\.setupDone !== true\) openSetup\(\)/);
+  assert.match(src, /setupDone: true/);
+  assert.match(src, /'setup-skip'\)\?\.addEventListener\('click', \(\) => closeSetup\(true\)\)/);
+});

@@ -14,6 +14,7 @@ import { initPlusPanels } from './plus-panels.js';
 import { initPlusWrite } from './plus-write.js';
 import { initPlusAgentSteps } from './plus-agent-steps.js';
 import { initPlusMemory } from './plus-memory.js';
+import { initSpringFeel } from './spring-feel.js';
 import { initPlusMeeting } from './plus-meeting.js';
 import { initPlusTerminal } from './plus-terminal.js';
 import { initPlusWeatherScene } from './plus-weather-scene.js';
@@ -429,6 +430,7 @@ export function initPremiumTools() {
     if (trigger) trigger.hidden = keep;
   }
   initPlusAgentSteps();
+  initSpringFeel(() => state.settings, callback => window.notch.onSettingsChange?.(callback));
   initPlusMeeting();
   initPlusTerminal();
   initPlusWeatherScene();
