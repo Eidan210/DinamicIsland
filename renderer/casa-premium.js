@@ -41,6 +41,51 @@ function renderLicense(status) {
   activate.disabled = !status.configured;
   deactivate.hidden = !hasKey;
   $('license-status').textContent = status.error || '';
+  renderTrial(status);
+}
+
+// Prueba gratis de 7 días: solo se ofrece si no hay Premium por licencia ni por compilación.
+function renderTrial(status) {
+  const card = $('trial-card');
+  if (!card) return;
+  const trial = status.trial || { state: 'pending' };
+  const premiumByKey = status.state === 'active' || status.buildPremium;
+  card.hidden = premiumByKey || trial.state === 'pending';
+  card.dataset.state = trial.state;
+  const days = trial.days || 7;
+  const start = $('btn-trial-start');
+  const meter = $('trial-meter');
+  const badge = $('trial-days');
+  if (trial.state === 'active') {
+    $('trial-title').textContent = 'Prueba de Premium';
+    $('trial-detail').textContent = 'Termina el ' + when(trial.endsAt) + '. Luego vuelves a la versión básica y tus ajustes se quedan; puedes activar tu licencia cuando quieras.';
+    badge.textContent = trial.daysLeft === 1 ? 'Queda 1 día' : 'Quedan ' + trial.daysLeft + ' días';
+    $('trial-meter-fill').style.width = Math.round(((days - trial.daysLeft) / days) * 100) + '%';
+  } else if (trial.state === 'used') {
+    $('trial-title').textContent = 'La prueba gratis terminó';
+    $('trial-detail').textContent = 'Ya usaste los ' + days + ' días en este equipo. Con tu licencia, Premium vuelve con todo como lo dejaste.';
+  } else {
+    $('trial-title').textContent = 'Prueba Premium gratis';
+    $('trial-detail').textContent = days + ' días con todas las funciones. Después vuelves a la versión básica y tus ajustes se quedan como estaban.';
+  }
+  badge.hidden = trial.state !== 'active';
+  meter.hidden = trial.state !== 'active';
+  start.hidden = trial.state !== 'available';
+}
+
+async function startTrial() {
+  const button = $('btn-trial-start');
+  button.disabled = true;
+  $('trial-status').textContent = 'Empezando la prueba…';
+  try {
+    const result = await notch.license.startTrial();
+    $('trial-status').textContent = result?.ok ? 'Listo: tienes Premium durante 7 días. Si alguna función no aparece, reinicia Michi.' : (result?.error || 'No se pudo empezar la prueba.');
+    if (result?.status) renderLicense(result.status);
+  } catch {
+    $('trial-status').textContent = 'No se pudo empezar la prueba.';
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderUpdate(status) {
@@ -569,6 +614,7 @@ function init() {
   $('btn-license-activate').addEventListener('click', () => void activateLicense());
   $('license-input').addEventListener('keydown', event => { if (event.key === 'Enter') void activateLicense(); });
   $('btn-license-deactivate').addEventListener('click', () => void deactivateLicense());
+  $('btn-trial-start')?.addEventListener('click', () => void startTrial());
   $('btn-update-check').addEventListener('click', () => void notch.updates.check().then(renderUpdate));
   $('btn-update-install').addEventListener('click', async () => {
     const result = await notch.updates.install();

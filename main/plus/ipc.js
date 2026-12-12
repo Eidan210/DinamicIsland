@@ -86,6 +86,11 @@ function registerPlusIpc() {
   onRendererRequest('plus:mood-get', () => require('./mood').describe(), { casa: true });
   onRendererRequest('plus:mood-add-repo', () => require('./mood').addRepo(), { casa: true });
   onRendererRequest('plus:mood-remove-repo', folder => require('./mood').removeRepo(String(folder || '').slice(0, 400)), { casa: true });
+  // Tanda E · perfiles e isla por pantalla
+  onRendererRequest('plus:profiles-get', () => require('./profiles').describe(), { casa: true });
+  onRendererRequest('plus:profile-apply', id => require('./profiles').apply(String(id || '').slice(0, 20)), { casa: true });
+  onRendererRequest('plus:profile-restore', () => require('./profiles').restore(), { casa: true });
+  onRendererRequest('plus:screens-get', () => require('./screens').describe(), { casa: true });
   onRendererRequest('plus:backup-export', () => require('./backup').exportBackup(), { casa: true });
   onRendererRequest('plus:backup-open', () => require('./backup').openBackup(), { casa: true });
   onRendererRequest('plus:backup-restore', keys => require('./backup').restoreBackup(Array.isArray(keys) ? keys.slice(0, 10).map(String) : []), { casa: true });

@@ -419,6 +419,10 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     moodAddRepo: () => ipcRenderer.invoke('plus:mood-add-repo'),
     moodRemoveRepo: folder => ipcRenderer.invoke('plus:mood-remove-repo', String(folder || '').slice(0, 400)),
     onMood: callback => subscribe('plus:mood', callback),
+    profilesGet: () => ipcRenderer.invoke('plus:profiles-get'),
+    profileApply: (id) => ipcRenderer.invoke('plus:profile-apply', String(id || '').slice(0, 20)),
+    profileRestore: () => ipcRenderer.invoke('plus:profile-restore'),
+    screensGet: () => ipcRenderer.invoke('plus:screens-get'),
     backupExport: () => ipcRenderer.invoke('plus:backup-export'),
     backupOpen: () => ipcRenderer.invoke('plus:backup-open'),
     backupRestore: keys => ipcRenderer.invoke('plus:backup-restore', Array.isArray(keys) ? keys.slice(0, 10).map(String) : []),
@@ -745,6 +749,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     get: () => ipcRenderer.invoke('license:get'),
     activate: (text) => ipcRenderer.invoke('license:activate', String(text || '').slice(0, 2048)),
     deactivate: () => ipcRenderer.invoke('license:deactivate'),
+    startTrial: () => ipcRenderer.invoke('license:start-trial'),
     onChange: (callback) => subscribe('license:state', callback),
   },
   // ---------- Premium: tienda de temas y accesorios del gatito ----------

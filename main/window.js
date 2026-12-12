@@ -32,9 +32,23 @@ const WINDOW_HEIGHT = MAX_TOP_GAP + FLOAT_OFFSET + PANEL_HEIGHT + SHADOW_MARGIN;
 let launchGreetingFinished = false;
 let openPanelAfterGreeting = false;
 
+// Premium (isla por pantalla): «Sigue al ratón» puede mover la isla a otra pantalla sin tocar el ajuste guardado.
+let displayOverride = null;
+function setDisplayOverride(id) {
+  const next = id ? String(id) : null;
+  if (next === displayOverride) return false;
+  displayOverride = next;
+  repositionWindow();
+  return true;
+}
+
 /** Obtiene el monitor configurado o el principal. */
 function getTargetDisplay() {
   const displays = screen.getAllDisplays();
+  if (displayOverride) {
+    const chosen = displays.find((d) => String(d.id) === displayOverride);
+    if (chosen) return chosen;
+  }
   if (state.settings && state.settings.monitor && state.settings.monitor !== 'primary') {
     const match = displays.find((d) => String(d.id) === String(state.settings.monitor));
     if (match) return match;
@@ -481,6 +495,8 @@ function showSelectionMenu(params) {
 }
 
 module.exports = {
+  getTargetDisplay,
+  setDisplayOverride,
   startDevMetricsLogger,
   stopDevMetricsLogger,
   createWindow,

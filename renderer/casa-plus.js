@@ -426,7 +426,41 @@ function initTandaB() {
   });
 }
 
+// Tanda E · perfiles
+const PROFILE_LABELS = { clase: 'Clase', gaming: 'Gaming', noche: 'Noche' };
+function renderProfiles(info) {
+  const box = $('plus-profiles');
+  if (!box || !info) return;
+  const active = info.active || 'none';
+  for (const button of box.querySelectorAll('.plus-profile')) {
+    const on = button.dataset.profile === active;
+    button.setAttribute('aria-pressed', String(on));
+    button.disabled = info.premium === false;
+  }
+  $('plus-profile-bar').hidden = active === 'none';
+  $('plus-profile-status').textContent = active === 'none' ? '' : `Perfil ${PROFILE_LABELS[active] || ''} activo`;
+}
+
+function initTandaE() {
+  const box = $('plus-profiles');
+  if (!box || !notch.plus.profileApply) return;
+  box.addEventListener('click', async (event) => {
+    const button = event.target.closest('.plus-profile');
+    if (!button || button.disabled) return;
+    const pressed = button.getAttribute('aria-pressed') === 'true';
+    const result = await (pressed ? notch.plus.profileRestore() : notch.plus.profileApply(button.dataset.profile)).catch(() => null);
+    if (result) renderProfiles(result);
+    if (result && !result.ok) $('plus-profile-status').textContent = result.error || 'No se pudo cambiar el perfil.';
+  });
+  $('btn-profile-restore').addEventListener('click', async () => {
+    const result = await notch.plus.profileRestore().catch(() => null);
+    if (result) renderProfiles(result);
+  });
+  notch.onSettingsChange?.(() => { void notch.plus.profilesGet().then(renderProfiles).catch(() => {}); });
+}
+
 function load() {
+  void notch.plus.profilesGet?.().then(renderProfiles).catch(() => {});
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
   void notch.plus.xp?.().then(renderXp).catch(() => {});
@@ -455,6 +489,7 @@ function init() {
   initTanda5();
   initTandaA();
   initTandaB();
+  initTandaE();
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

@@ -175,6 +175,10 @@ const DEFAULT_SETTINGS = {
   phoneNotices: true, // los avisos del teléfono (Enlace Móvil, Intel Unison, KDE Connect) bajan a la isla
   gestureDown: 'palette', // deslizar hacia abajo sobre la isla: 'palette' (Ctrl+K), 'expand' (abrirla) u 'off'
   gestureHold: 'off', // mantener pulsada la isla: 'dictate' (dictar mientras la sujetas), 'palette' u 'off'
+  // Premium · tanda E
+  activeProfile: 'none', // perfil en uso: 'none', 'clase', 'gaming' o 'noche'
+  profileRestore: {}, // cómo estaban los ajustes antes del perfil (para volver a lo normal)
+  screenMode: 'fixed', // 'fixed' (la pantalla elegida), 'follow' (la del ratón) o 'all' (mini isla en las demás)
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -548,6 +552,9 @@ function validateSettings(data) {
   for (const key of ['quickReplyDrafts', 'quickReplyAi', 'phoneNotices']) result[key] = result[key] !== false;
   result.gestureDown = require('./plus/gestures-core').cleanGestureDown(result.gestureDown);
   result.gestureHold = require('./plus/gestures-core').cleanGestureHold(result.gestureHold);
+  result.activeProfile = require('./plus/profiles-core').cleanProfile(result.activeProfile);
+  result.profileRestore = require('./plus/profiles-core').cleanRestore(result.profileRestore);
+  result.screenMode = require('./plus/screens-core').cleanScreenMode(result.screenMode);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

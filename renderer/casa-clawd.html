@@ -115,6 +115,9 @@
       <path d="M12 3.2S6 10.2 6 14.5a6 6 0 0 0 12 0c0-4.3-6-11.3-6-11.3Z" />
       <path class="icon-secondary" d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" />
     </symbol>
+    <symbol id="i-w-moon" viewBox="0 0 24 24">
+      <path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5a7.8 7.8 0 1 0 9.7 9.7Z" />
+    </symbol>
   </svg>
   <div class="casa-app">
     <div class="festive-lights festive-house" aria-hidden="true">
@@ -1352,6 +1355,44 @@
         </div>
         <p class="field-hint">Con la isla cerrada: dos dedos hacia abajo en el touchpad, la rueda del ratón o arrastrarla hacia abajo. A los lados sigue cambiando de canción. Al mantenerla pulsada para dictar, el texto se transcribe al soltar.</p>
 
+        <h4 class="settings-heading">Perfiles</h4>
+        <div class="plus-profiles" id="plus-profiles" role="group" aria-label="Perfiles">
+          <button type="button" class="plus-profile" data-profile="clase" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-note"></use></svg>
+            <strong>Clase</strong>
+            <small>No molestar, sin avisos del teléfono ni letras, y empieza un Focus.</small>
+          </button>
+          <button type="button" class="plus-profile" data-profile="gaming" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gaming"></use></svg>
+            <strong>Gaming</strong>
+            <small>Modo juego y no molestar, sin recordatorios de vista ni postura.</small>
+          </button>
+          <button type="button" class="plus-profile" data-profile="noche" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-moon"></use></svg>
+            <strong>Noche</strong>
+            <small>Tema oscuro, no molestar y animaciones según Windows.</small>
+          </button>
+        </div>
+        <div class="plus-profile-bar" id="plus-profile-bar" hidden>
+          <span id="plus-profile-status" role="status" aria-live="polite"></span>
+          <button type="button" class="btn-secondary" id="btn-profile-restore">Volver a lo normal</button>
+        </div>
+        <p class="field-hint">Un perfil cambia solo esos ajustes y recuerda cómo estaban. «Volver a lo normal» los deja como antes. También están en Ctrl+K.</p>
+
+        <h4 class="settings-heading">Isla en varias pantallas</h4>
+        <div class="form-group">
+          <label for="setting-screenMode">Dónde va la isla</label>
+          <span class="select-wrap">
+            <select id="setting-screenMode" data-key="screenMode" class="select-field">
+              <option value="fixed">En la pantalla elegida</option>
+              <option value="follow">En la pantalla del ratón</option>
+              <option value="all">Una en cada pantalla</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <p class="field-hint" id="plus-screens-hint">«Una en cada pantalla» pone una mini isla con la hora, la canción y el Focus en las demás pantallas; púlsala para traer ahí la isla completa. «En la pantalla del ratón» la mueve cuando la isla está cerrada.</p>
+
         <h4 class="settings-heading">Copia de seguridad de ajustes</h4>
         <div class="about-card premium-card" id="plus-backup-card" data-state="idle">
           <h4 id="plus-backup-title">Tus ajustes en un archivo</h4>
@@ -1386,6 +1427,18 @@
             <button type="button" class="btn-secondary" id="btn-license-deactivate" hidden>Desactivar en este equipo</button>
           </div>
           <p class="field-hint" id="license-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="about-card premium-card trial-card" id="trial-card" data-state="available" hidden>
+          <div class="trial-head">
+            <h4 id="trial-title">Prueba Premium gratis</h4>
+            <span class="trial-days" id="trial-days" hidden></span>
+          </div>
+          <p id="trial-detail">7 días con todas las funciones. Después vuelves a la versión básica y tus ajustes se quedan como estaban.</p>
+          <div class="trial-meter" id="trial-meter" hidden><span id="trial-meter-fill"></span></div>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-trial-start">Empezar prueba de 7 días</button>
+          </div>
+          <p class="field-hint" id="trial-status" role="status" aria-live="polite"></p>
         </div>
         <h4 class="settings-heading">Actualizaciones</h4>
         <div class="form-group-toggle">

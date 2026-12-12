@@ -74,6 +74,14 @@ function runListen(mode) {
   window.notch.plus.toggleListen(mode).catch(() => {});
 }
 
+// Perfiles (Premium · tanda E): los mismos textos que main/plus/profiles-core.js.
+const PROFILE_ACTIONS = [
+  ['clase', 'Clase', 'No molestar, sin letras y empieza un Focus'],
+  ['gaming', 'Gaming', 'Modo juego y no molestar'],
+  ['noche', 'Noche', 'Tema oscuro y no molestar'],
+];
+const PROFILE_NAMES = Object.fromEntries(PROFILE_ACTIONS.map(([id, name]) => [id, name]));
+
 function paletteActions(pages) {
   const actions = [];
   if (pages.includes('focus')) {
@@ -106,6 +114,13 @@ function paletteActions(pages) {
   if (plusOn && plusPanels.recall) actions.push(['Buscar en tu memoria', 'Notas, reuniones y lo que copiaste', 'i-search', () => plusPanels.recall.open()]);
   if (plusOn && plusPanels.study) actions.push(['Modo estudio', 'Focus con tarjetas de repaso de tus apuntes', 'i-library', () => plusPanels.study.open()]);
   if (plusOn && plusPanels.day) actions.push(['Tu día', 'En qué apps se fue el tiempo hoy', 'i-bar-chart', () => plusPanels.day.open()]);
+  if (plusOn && window.notch.plus?.profileApply) {
+    const active = state.settings?.activeProfile || 'none';
+    if (active !== 'none') actions.push(['Volver a lo normal', `Quitar el perfil ${PROFILE_NAMES[active] || ''}`.trim(), 'i-reset', () => { void window.notch.plus.profileRestore(); }]);
+    for (const [id, name, detail] of PROFILE_ACTIONS) {
+      if (id !== active) actions.push([`Perfil ${name}`, detail, 'i-layouts', () => { void window.notch.plus.profileApply(id); }]);
+    }
+  }
   if (quickControls) actions.push(['Control rápido', 'CPU, RAM, brillo, Bluetooth y volumen por app', 'i-monitor', () => quickControls.open()]);
   if (githubPanel?.available()) actions.push(['GitHub', 'Revisiones que te piden y tus PR', 'i-pull', () => githubPanel.open()]);
   if (recorder?.available()) {

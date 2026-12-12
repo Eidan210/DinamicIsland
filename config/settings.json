@@ -16,7 +16,7 @@
   "autoHideIdle": false,
   "hoverToOpen": false,
   "autoCollapseSeconds": 60,
-  "glow": true,
+  "glow": false,
   "light": true,
   "clawd": true,
   "mascot": "kitten",
@@ -32,5 +32,15 @@
   "volumeIndicator": true,
   "islandClock": true,
   "keyboardShift": false,
-  "scale": 100
+  "scale": 100,
+  "doNotDisturb": true,
+  "phoneNotices": false,
+  "lyrics": false,
+  "activeProfile": "clase",
+  "profileRestore": {
+    "doNotDisturb": false,
+    "phoneNotices": true,
+    "lyrics": true,
+    "glow": true
+  }
 }

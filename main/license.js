@@ -37,10 +37,14 @@ function serverUrl() {
   return value && require('./updater-core').validBaseUrl(value) ? value.replace(/\/+$/, '') : '';
 }
 
+let testDir = null;
 function dataDir() {
+  if (testDir) return testDir;
   return electron?.app?.getPath ? electron.app.getPath('userData') : path.join(require('node:os').tmpdir(), 'notch-license');
 }
 const licenseFile = () => path.join(dataDir(), 'license.json');
+const trialFile = () => path.join(dataDir(), 'trial.json');
+const trialCore = require('./trial-core');
 
 function encrypt(text) {
   const storage = electron?.safeStorage;
@@ -76,6 +80,49 @@ function save() {
   fs.renameSync(temporary, file);
 }
 
+// --- Prueba gratis de 7 días (una vez por equipo; se guarda aparte de la licencia) ---
+let trialCache;
+function loadTrial() {
+  if (trialCache !== undefined) return trialCache;
+  trialCache = null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(trialFile(), 'utf8'));
+    trialCache = JSON.parse(decrypt(raw.data) || 'null');
+  } catch {}
+  return trialCache;
+}
+function saveTrial(record) {
+  trialCache = record;
+  const file = trialFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temporary, JSON.stringify({ v: 1, data: encrypt(JSON.stringify(record)) }));
+  fs.renameSync(temporary, file);
+}
+function trialStatus(now = Date.now()) {
+  if (!deviceId) return { state: 'pending' };
+  return trialCore.trialStatus(loadTrial(), deviceId, now);
+}
+function isTrialActive(now = Date.now()) {
+  return trialStatus(now).state === 'active';
+}
+/** Empieza la prueba. Solo si nunca se usó y no hay ya Premium. */
+async function startTrial(now = Date.now()) {
+  await getDeviceId();
+  const current = trialStatus(now);
+  if (current.state !== 'available') return { ok: false, error: current.state === 'active' ? 'La prueba ya está en marcha.' : 'La prueba gratis ya se usó en este equipo.', status: describe(now) };
+  if (describe(now).state === 'active' || pkg.michiEdition === 'premium') return { ok: false, error: 'Premium ya está activo.', status: describe(now) };
+  saveTrial(trialCore.createRecord(deviceId, now));
+  emit();
+  return { ok: true, status: describe(now) };
+}
+/** Guarda la última vez que se vio la app (para notar si alguien atrasa el reloj). */
+function touchTrial(now = Date.now()) {
+  const record = loadTrial();
+  if (!record || !deviceId || trialCore.trialStatus(record, deviceId, now).state !== 'active') return;
+  if (now > (Number(record.lastSeen) || 0)) saveTrial({ ...record, lastSeen: now });
+}
+
 /** Id del equipo: el MachineGuid de Windows mezclado con el id de la app (nunca sale en claro). */
 async function getDeviceId() {
   if (deviceId) return deviceId;
@@ -103,9 +150,11 @@ async function getDeviceId() {
 function describe(now = Date.now()) {
   const data = load();
   const key = publicKey();
+  const trial = trialStatus(now);
   const base = {
     configured: Boolean(key), server: Boolean(serverUrl()), buildPremium: pkg.michiEdition === 'premium',
     maxDevices: core.MAX_DEVICES, error: data.lastError || '',
+    trial: { state: trial.state, daysLeft: trial.daysLeft || 0, endsAt: trial.endsAt || null, label: trialCore.trialLabel(trial), days: trialCore.TRIAL_DAYS },
   };
   if (!data.key) return { ...base, state: 'none' };
   const license = core.verifyLicense(data.key, key);
@@ -123,7 +172,7 @@ function currentLicense() {
 }
 
 function isPremiumActive() {
-  return describe().state === 'active';
+  return describe().state === 'active' || isTrialActive();
 }
 
 function emit() {
@@ -215,14 +264,29 @@ function initLicense() {
     }
   });
   clearInterval(timer);
+  let trialWasActive = null;
+  let lastLicenseCheck = Date.now();
   timer = setInterval(() => {
+    // La prueba vence sola: avisar a la Casa y a las funciones para volver a la versión básica.
+    touchTrial();
+    const active = isTrialActive();
+    if (trialWasActive !== null && trialWasActive !== active) emit();
+    trialWasActive = active;
+    if (Date.now() - lastLicenseCheck < CHECK_EVERY_MS) return;
+    lastLicenseCheck = Date.now();
+
     const data = load();
     const license = core.verifyLicense(data.key, publicKey());
     if (!license || !serverUrl() || !deviceId) return;
     const lease = core.leaseStatus(data.lease, { reference: license.reference, device: deviceId, publicKey: publicKey() });
     if (lease.state !== 'valid') busy ??= refreshLease().finally(() => { busy = null; });
-  }, CHECK_EVERY_MS);
+  }, Math.min(CHECK_EVERY_MS, 30 * 60 * 1000));
   timer.unref?.();
 }
 
-module.exports = { initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey, currentLicense };
+function configureForTests({ device, dir } = {}) {
+  deviceId = device ?? deviceId;
+  if (dir !== undefined) { testDir = dir; cache = null; trialCache = undefined; }
+}
+
+module.exports = { initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey, currentLicense, startTrial, isTrialActive, trialStatus, configureForTests };

@@ -60,6 +60,7 @@ function registerIpcHandlers() {
   onRendererRequest('license:activate', (text) => (typeof text === 'string' && text.length <= 2048
     ? license.activate(text) : { ok: false, error: 'La licencia no es válida.' }), { casa: true });
   onRendererRequest('license:deactivate', () => license.deactivate(), { casa: true });
+  onRendererRequest('license:start-trial', () => license.startTrial(), { casa: true });
   onRendererRequest('update:get', () => updater.getStatus(), { casa: true });
   onRendererRequest('update:check', () => updater.check({ manual: true }), { casa: true });
   onRendererRequest('update:install', () => updater.installNow(), { casa: true });
@@ -85,6 +86,9 @@ function registerIpcHandlers() {
       if (cleanKey === 'pomodoroMinutes' || cleanKey === 'focusPreset') pomodoro.onSettingsChanged();
       if (cleanKey.startsWith('heyMichi')) {
         try { require('./hey-michi').onSettingsChanged(previous); } catch {}
+      }
+      if (cleanKey === 'screenMode') {
+        try { require('./plus/screens').syncScreens(); } catch {}
       }
       if (cleanKey === 'musicPulse') {
         try { require('./plus/pulse').sync(); } catch {}

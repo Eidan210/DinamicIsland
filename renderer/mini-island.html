@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'">
+  <title>Mini isla de Michi</title>
+  <link rel="stylesheet" href="mini-island.css">
+</head>
+<body>
+  <div class="mini" id="mini" data-has-track="false" data-has-focus="false" title="Pulsa para traer la isla a esta pantalla">
+    <span class="mini-time" id="mini-time">--:--</span>
+    <span class="mini-track" id="mini-track"><span class="mini-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="mini-track-text"></span></span>
+    <span class="mini-focus" id="mini-focus"></span>
+  </div>
+  <script src="mini-island.js"></script>
+</body>
+</html>

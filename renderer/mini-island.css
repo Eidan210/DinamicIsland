@@ -1,0 +1,32 @@
+/* Mini isla de las otras pantallas (Premium · isla por pantalla) */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { display: grid; place-items: start center; font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.mini {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 236px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #000;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.mini-time { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.mini-track { display: none; align-items: center; gap: 6px; min-width: 0; color: rgba(255, 255, 255, 0.7); }
+.mini[data-has-track="true"] .mini-track { display: inline-flex; }
+.mini-track > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; flex: none; }
+.mini-bars i { display: block; width: 2px; height: 4px; border-radius: 1px; background: #30d158; }
+.mini[data-playing="true"] .mini-bars i:nth-child(2) { height: 10px; }
+.mini[data-playing="true"] .mini-bars i:nth-child(3) { height: 7px; }
+.mini[data-playing="false"] .mini-bars i { background: rgba(255, 255, 255, 0.45); }
+.mini-focus { display: none; flex: none; padding: 2px 7px; border-radius: 999px; background: rgba(255, 159, 10, 0.18); color: #ff9f0a; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mini[data-has-focus="true"] .mini-focus { display: inline-block; }
+.mini[data-paused="true"] .mini-focus { opacity: .6; }
+@media (forced-colors: active) { .mini { border: 1px solid CanvasText; } }
