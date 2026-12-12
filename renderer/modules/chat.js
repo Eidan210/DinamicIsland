@@ -686,6 +686,23 @@ async function submit() {
   renderComposer();
 }
 
+/**
+ * Premium · rellenar formularios: deja la petición escrita en el chat para que
+ * la leas y la mandes tú. No la envía.
+ */
+export function prefillChat(text, { computer = false, notice = '' } = {}) {
+  input.value = String(text || '').slice(0, MAX_MESSAGE_CHARS);
+  const computerChoice = $('chat-computer');
+  if (computerChoice && computer && !computerChoice.disabled) computerChoice.checked = true;
+  composerNotice = notice;
+  autosize();
+  renderComposer();
+  requestAnimationFrame(() => {
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+}
+
 /** Pone el cursor en el cuadro del chat (al abrir la página en modo Chat). */
 export function focusChatInput() {
   requestAnimationFrame(() => {

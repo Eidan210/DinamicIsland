@@ -190,6 +190,11 @@ const DEFAULT_SETTINGS = {
   streakGoalMinutes: 25, // minutos de Focus para que un día cuente (5-240)
   streakReminderHour: 19, // hora del aviso si hay racha y hoy aún no cuenta (-1 = sin aviso)
   weatherScenes: true, // fondos animados según el clima en el widget Clima
+  // Premium · tanda H
+  agentSteps: true, // la isla enseña cada paso cuando una IA usa tu PC
+  agentAskBeforeClick: true, // cada clic, texto o tecla de la IA espera tu «Permitir»
+  writeForYou: true, // «Escribe por ti»: borradores con Qwen3 que copias tú
+  formProfile: null, // tus datos para formularios (solo en este PC); se limpia en validateSettings
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -573,6 +578,10 @@ function validateSettings(data) {
   result.streakGoalMinutes = require('./plus/streak-core').cleanGoal(result.streakGoalMinutes);
   result.streakReminderHour = require('./plus/streak-core').cleanHour(result.streakReminderHour);
   result.weatherScenes = result.weatherScenes !== false;
+  result.agentSteps = result.agentSteps !== false;
+  result.agentAskBeforeClick = result.agentAskBeforeClick !== false;
+  result.writeForYou = result.writeForYou !== false;
+  result.formProfile = require('./plus/forms-core').cleanProfile(result.formProfile);
   result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
   result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {

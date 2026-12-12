@@ -3057,3 +3057,7 @@ button:disabled {
   .streak-grid i { border: 1px solid CanvasText; }
   .streak-grid i:not([data-level="0"]) { background: Highlight; }
 }
+
+/* Tanda H · tus datos para formularios: dos columnas de campos cortos. */
+.form-profile { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.form-profile .form-group { margin: 0; }

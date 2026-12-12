@@ -590,8 +590,46 @@ function loadStreak() {
   void notch.plus.streakGet?.().then(renderStreak).catch(() => {});
 }
 
+// ---------------------------------------------------------------------------
+//  Tanda H · tus datos para formularios (solo en este PC)
+// ---------------------------------------------------------------------------
+function formInputs() {
+  return [...document.querySelectorAll('#form-profile [data-field]')];
+}
+
+function loadFormProfile() {
+  void notch.getSettings?.().then((settings) => {
+    const profile = settings?.formProfile || {};
+    for (const input of formInputs()) {
+      if (document.activeElement !== input) input.value = profile[input.dataset.field] || '';
+    }
+  }).catch(() => {});
+}
+
+function initTandaH() {
+  const save = $('btn-form-profile-save');
+  if (!save) return;
+  const status = $('form-profile-status');
+  const store = async (profile, done) => {
+    const result = await notch.saveSetting('formProfile', profile).catch(() => null);
+    status.textContent = result?.ok === false ? 'No se pudo guardar.' : done;
+    loadFormProfile();
+  };
+  save.addEventListener('click', () => {
+    const profile = Object.fromEntries(formInputs().map(input => [input.dataset.field, input.value.trim()]));
+    const email = $('form-email');
+    if (email.value.trim() && !email.checkValidity()) { status.textContent = 'Revisa el correo.'; return; }
+    void store(profile, 'Guardado en este PC.');
+  });
+  $('btn-form-profile-clear').addEventListener('click', () => {
+    for (const input of formInputs()) input.value = '';
+    void store({}, 'Tus datos se borraron.');
+  });
+}
+
 function load() {
   loadTandaF();
+  loadFormProfile();
   loadStreak();
   void notch.plus.profilesGet?.().then(renderProfiles).catch(() => {});
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
@@ -624,6 +662,7 @@ function init() {
   initTandaB();
   initTandaE();
   initTandaF();
+  initTandaH();
   notch.plus.onStreak?.(renderStreak);
   notch.onSettingsChange?.(() => loadStreak());
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);

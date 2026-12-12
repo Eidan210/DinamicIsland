@@ -417,6 +417,22 @@
   -->
     <div class="stage island-placement" id="stage" data-shape="mini">
     <div class="computer-status" id="computer-status" role="status" aria-live="polite" data-provider="gemini" data-state="active" hidden><span class="computer-badge" aria-hidden="true"><span class="computer-live-ring"></span><svg class="computer-provider-icon" viewBox="0 0 24 24"><use id="computer-provider-use" href="#i-gemini"></use></svg></span><div class="computer-copy"><span class="computer-eyebrow" id="computer-eyebrow">Control de pantalla · En vivo</span><span class="computer-detail" id="computer-detail">Gemini está viendo tu pantalla</span></div><kbd class="computer-shortcut" id="computer-shortcut" title="Atajo para detener al instante">Ctrl+Alt+Esc</kbd><button class="computer-action" id="computer-action" type="button" hidden>Ver</button><button class="computer-stop" id="computer-stop" type="button" title="Detener control (Ctrl+Alt+Esc)">Detener</button></div>
+    <!-- Premium · pasos visibles del agente: cada paso de la IA y tu «Permitir» antes de cada clic. -->
+    <section class="agent-steps" id="agent-steps" aria-labelledby="agent-steps-title" hidden>
+      <header class="agent-steps-head">
+        <span class="agent-steps-title" id="agent-steps-title">Pasos de la IA</span>
+        <span class="agent-steps-mode" id="agent-steps-mode">Te pide permiso en cada clic</span>
+      </header>
+      <ol class="agent-steps-list" id="agent-steps-list"></ol>
+      <div class="agent-steps-ask" id="agent-steps-ask" hidden>
+        <p class="agent-steps-warn" id="agent-steps-warn" hidden>Este paso podría enviar o confirmar algo. Míralo antes de permitirlo.</p>
+        <div class="agent-steps-buttons">
+          <button class="agent-allow" id="agent-allow" type="button">Permitir</button>
+          <button class="agent-skip" id="agent-skip" type="button" title="La IA no da este paso y busca otra forma">Saltar</button>
+          <button class="agent-stop" id="agent-stop" type="button">Detener</button>
+        </div>
+      </div>
+    </section>
 
     <!--
       La "isla" es lo que se ve. island.js cambia su forma con data-shape:
@@ -1487,6 +1503,48 @@
           </section>
           <ul class="gh-list recall-results" id="recall-results" aria-label="Lo que encontré"></ul>
           <p class="michi-dialog-status qc-status" id="recall-status" role="status"></p>
+        </dialog>
+
+        <!-- Premium · Escribe por ti: Qwen3 escribe o mejora un texto en tu PC; tú lo copias. Nunca se envía solo. -->
+        <dialog class="michi-dialog plus-panel write-panel" id="write-panel" aria-labelledby="write-heading" data-mode="write">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="write-heading">Escribe por ti</h2>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar Escribe por ti" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <div class="write-modes" role="tablist" aria-label="Qué quieres hacer">
+            <button class="write-mode" id="write-mode-write" type="button" role="tab" aria-selected="true" data-mode="write">Escribir algo nuevo</button>
+            <button class="write-mode" id="write-mode-rewrite" type="button" role="tab" aria-selected="false" data-mode="rewrite">Mejorar mi texto</button>
+          </div>
+          <form class="write-form" id="write-form">
+            <label class="write-label" for="write-ask" id="write-ask-label">¿Qué quieres escribir?</label>
+            <textarea class="write-input" id="write-ask" rows="2" maxlength="2000" spellcheck="true" placeholder="Un correo al profe de cálculo pidiendo una semana más para el taller"></textarea>
+            <div class="write-row">
+              <div class="write-chips" id="write-tones" role="radiogroup" aria-label="Tono">
+                <button class="write-chip" type="button" role="radio" aria-checked="true" data-value="normal">Normal</button>
+                <button class="write-chip" type="button" role="radio" aria-checked="false" data-value="formal">Formal</button>
+                <button class="write-chip" type="button" role="radio" aria-checked="false" data-value="amable">Amable</button>
+                <button class="write-chip" type="button" role="radio" aria-checked="false" data-value="breve">Breve</button>
+              </div>
+              <div class="write-chips" id="write-actions" role="radiogroup" aria-label="Cómo mejorarlo" hidden>
+                <button class="write-chip" type="button" role="radio" aria-checked="true" data-value="corregir">Corregir</button>
+                <button class="write-chip" type="button" role="radio" aria-checked="false" data-value="formal">Más formal</button>
+                <button class="write-chip" type="button" role="radio" aria-checked="false" data-value="breve">Más corto</button>
+                <button class="write-chip" type="button" role="radio" aria-checked="false" data-value="amable">Más amable</button>
+              </div>
+              <button class="write-paste" id="write-from-clip" type="button" hidden>Usar lo copiado</button>
+              <button class="michi-dialog-primary" id="write-go" type="submit">Escribir</button>
+            </div>
+          </form>
+          <section class="qc-module write-result" id="write-result" aria-live="polite" hidden>
+            <span class="qc-module-title">Borrador de Michi · edítalo a tu gusto</span>
+            <textarea class="write-output" id="write-output" rows="6" maxlength="2000" spellcheck="true" aria-label="Borrador"></textarea>
+            <p class="write-missing" id="write-missing" hidden></p>
+            <div class="write-row write-result-actions">
+              <button class="write-again" id="write-again" type="button">Otra versión</button>
+              <button class="michi-dialog-primary" id="write-copy" type="button">Copiar</button>
+            </div>
+          </section>
+          <p class="michi-dialog-status qc-status" id="write-status" role="status">Qwen3 escribe en tu PC. Tú decides dónde pegarlo: Michi no envía nada.</p>
         </dialog>
 
         <!-- Premium · Modo estudio: Pomodoro + tarjetas de repaso que Qwen3 saca de tus notas. -->

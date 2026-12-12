@@ -14,6 +14,11 @@ let active = null;
 const LABELS = { screenshot: 'Viendo tu pantalla', move: 'Moviendo el mouse', click: 'Haciendo clic', double_click: 'Abriendo con doble clic', right_click: 'Abriendo el menú', drag: 'Arrastrando', scroll: 'Desplazando la página', type: 'Escribiendo', key: 'Usando el teclado', wait: 'Esperando a la aplicación' };
 let lastState = { active: false };
 
+/** Premium · pasos visibles (main/plus/agent-steps.js). */
+function agentSteps() {
+  try { return require('./plus/agent-steps'); } catch { return null; }
+}
+
 function publish(value) {
   lastState = value;
   sendToRenderer('computer:status', value);
@@ -125,6 +130,7 @@ async function createComputerSession({ provider, onActivity, onStop }) {
     server.closeAllConnections();
     if (active === session) {
       active = null;
+      agentSteps()?.end(reason || 'Tarea finalizada');
       publish({ active: false, provider, endedReason: reason || '', detail: reason || 'Tarea finalizada' });
     }
   };
@@ -206,6 +212,14 @@ function giveDesktopInputRoom() {
 
 async function execute(session, args, onActivity) {
   const text = value => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }] });
+  if (args.action !== 'status') {
+    // Premium · pasos visibles: cada paso sale en la isla y los que tocan algo esperan tu permiso.
+    const steps = agentSteps();
+    const verdict = steps ? await steps.gate(args) : 'allow';
+    if (session.closed) throw new Error('Control detenido.');
+    if (verdict === 'skip') return text(steps.skippedReply());
+    if (verdict === 'stop') { stopSession(session, 'Lo detuviste'); throw new Error('Control detenido.'); }
+  }
   if (args.action === 'status') {
     const native = await nativeAction(session, { action: 'status' });
     return text({ ready: native.ok, visibleMouse: true, stopShortcut: 'Ctrl+Alt+Esc', displays: screen.getAllDisplays().map(d => ({ id: String(d.id), width: d.bounds.width, height: d.bounds.height })) });

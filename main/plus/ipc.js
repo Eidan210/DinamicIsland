@@ -92,6 +92,23 @@ function registerPlusIpc() {
   onRendererRequest('plus:profile-restore', () => require('./profiles').restore(), { casa: true });
   onRendererRequest('plus:screens-get', () => require('./screens').describe(), { casa: true });
   onRendererRequest('plus:streak-get', () => require('./streak').describe(), { casa: true });
+  // Tanda H · pasos visibles del agente, escribe por ti y formularios (isla).
+  onRendererRequest('plus:agent-steps-get', () => require('./agent-steps').view());
+  onRendererRequest('plus:agent-decide', value => require('./agent-steps').decide(String(value?.id || '').slice(0, 20), String(value?.decision || '')));
+  onRendererRequest('plus:write-get', () => require('./write').describe());
+  onRendererRequest('plus:write', value => require('./write').write({ ask: String(value?.ask || '').slice(0, 400), tone: String(value?.tone || ''), variant: Number(value?.variant) || 0 }));
+  onRendererRequest('plus:write-rewrite', value => require('./write').rewrite({ text: String(value?.text || '').slice(0, 2000), action: String(value?.action || '') }));
+  onRendererRequest('plus:write-cancel', () => require('./write').cancel());
+  onRendererRequest('plus:write-clipboard', () => require('./write').fromClipboard());
+  onRendererRequest('plus:write-copy', text => require('./write').copy(String(text || '').slice(0, 2000)));
+  onRendererRequest('plus:form-prompt', () => {
+    if (!require('../edition').isPremiumEdition()) return { ok: false, error: 'Rellenar formularios es parte de Michi Premium.' };
+    const profile = require('../state').state.settings?.formProfile;
+    const core = require('./forms-core');
+    const fields = core.filledFields(profile).length;
+    if (!fields) return { ok: false, error: 'Primero escribe tus datos para formularios en la Casa (Funciones Premium).' };
+    return { ok: true, prompt: core.buildFillPrompt(profile), fields };
+  });
   onRendererRequest('plus:backup-export', () => require('./backup').exportBackup(), { casa: true });
   onRendererRequest('plus:backup-open', () => require('./backup').openBackup(), { casa: true });
   onRendererRequest('plus:backup-restore', keys => require('./backup').restoreBackup(Array.isArray(keys) ? keys.slice(0, 10).map(String) : []), { casa: true });

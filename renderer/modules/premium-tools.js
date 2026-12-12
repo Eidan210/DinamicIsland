@@ -11,6 +11,8 @@ import { initQuickControls } from './quick-controls.js';
 import { initGithubPanel } from './github-panel.js';
 import { initRecorder } from './recorder.js';
 import { initPlusPanels } from './plus-panels.js';
+import { initPlusWrite } from './plus-write.js';
+import { initPlusAgentSteps } from './plus-agent-steps.js';
 import { initPlusMeeting } from './plus-meeting.js';
 import { initPlusTerminal } from './plus-terminal.js';
 import { initPlusWeatherScene } from './plus-weather-scene.js';
@@ -20,6 +22,7 @@ let quickControls = null;
 let githubPanel = null;
 let recorder = null;
 let plusPanels = {}; // buscar en tu memoria, modo estudio y tu día (tanda B)
+let plusWrite = null; // escribe por ti y rellenar formularios (tanda H)
 let pluginCommands = []; // órdenes de los plugins encendidos (las ejecuta main.js desde su plugin.json)
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -115,6 +118,11 @@ function paletteActions(pages) {
   if (plusOn && plusPanels.study?.pending()) actions.unshift(['Repasar tarjetas', 'Toca repaso en este descanso', 'i-library', () => plusPanels.study.reviewPending()]);
   if (plusOn && plusPanels.recall) actions.push(['Buscar en tu memoria', 'Notas, reuniones y lo que copiaste', 'i-search', () => plusPanels.recall.open()]);
   if (plusOn && plusPanels.study) actions.push(['Modo estudio', 'Focus con tarjetas de repaso de tus apuntes', 'i-library', () => plusPanels.study.open()]);
+  if (plusOn && plusWrite && state.settings?.writeForYou !== false) {
+    actions.push(['Escribe por ti', 'Un correo, un mensaje o un texto: Michi lo escribe y tú lo copias', 'i-w-note', () => plusWrite.open('write')]);
+    actions.push(['Mejorar mi texto', 'Corregir, más formal, más corto o más amable', 'i-w-note', () => plusWrite.open('rewrite')]);
+  }
+  if (plusOn && plusWrite) actions.push(['Rellenar este formulario', 'Con tus datos; la IA no lo envía y cada clic te pide permiso', 'i-monitor', () => { void plusWrite.fillForm(); }]);
   if (plusOn && plusPanels.day) actions.push(['Tu día', 'En qué apps se fue el tiempo hoy', 'i-bar-chart', () => plusPanels.day.open()]);
   if (plusOn && window.notch.plus?.profileApply) {
     const active = state.settings?.activeProfile || 'none';
@@ -406,6 +414,13 @@ export function initPremiumTools() {
   }
   recorder = initRecorder();
   plusPanels = initPlusPanels(bindPanelDialog);
+  {
+    const trigger = $('action-palette-open');
+    const keep = trigger?.hidden;
+    plusWrite = initPlusWrite(bindPanelDialog, trigger);
+    if (trigger) trigger.hidden = keep;
+  }
+  initPlusAgentSteps();
   initPlusMeeting();
   initPlusTerminal();
   initPlusWeatherScene();

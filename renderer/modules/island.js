@@ -164,6 +164,8 @@ export function setMouseInteractive(interactive) {
 function isPointerOnIsland() {
   const computer = $('computer-status');
   if (computer && !computer.hidden && computer.matches(':hover')) return true;
+  const steps = $('agent-steps');
+  if (steps && !steps.hidden && steps.matches(':hover')) return true;
   if (state.shape === 'mini') return false; // la mini-muesca nunca "atrapa" el ratón
   if (state.shape === 'ai-input' || state.shape === 'voice') return true;
   return island.matches(':hover') || bubbleEls.some((bubble) => isBubbleVisible(bubble) && bubble.matches(':hover'));

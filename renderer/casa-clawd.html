@@ -1449,6 +1449,40 @@
         </div>
         <p class="field-hint">Se mueve despacio y se queda quieto si Windows tiene las animaciones reducidas. Funciona en la isla y en los widgets del escritorio.</p>
 
+        <h4 class="settings-heading">Escribe por ti</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-writeForYou" data-key="writeForYou" class="toggle-cb">
+          <label for="setting-writeForYou">Escribir correos y mensajes, o mejorar tus textos, con Qwen3 en tu PC</label>
+        </div>
+        <p class="field-hint">Ábrelo con Ctrl+K: «Escribe por ti» o «Mejorar mi texto». Te deja un borrador para editar y copiar; Michi nunca lo pega ni lo envía.</p>
+
+        <h4 class="settings-heading">Pasos de la IA en tu PC</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-agentSteps" data-key="agentSteps" class="toggle-cb">
+          <label for="setting-agentSteps">Enseñar en la isla cada paso cuando una IA usa tu PC</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-agentAskBeforeClick" data-key="agentAskBeforeClick" class="toggle-cb">
+          <label for="setting-agentAskBeforeClick">Pedirme permiso antes de cada clic, texto o tecla</label>
+        </div>
+        <p class="field-hint">Mirar la pantalla y desplazar no preguntan. Si no contestas en 2 minutos, la tarea se detiene. Los pasos que parecen enviar o confirmar algo salen marcados.</p>
+
+        <h4 class="settings-heading">Tus datos para formularios</h4>
+        <div class="form-profile" id="form-profile">
+          <div class="form-group"><label for="form-name">Nombre completo</label><input type="text" class="input-text" id="form-name" data-field="name" maxlength="80" autocomplete="off"></div>
+          <div class="form-group"><label for="form-email">Correo</label><input type="email" class="input-text" id="form-email" data-field="email" maxlength="120" autocomplete="off"></div>
+          <div class="form-group"><label for="form-phone">Teléfono</label><input type="tel" class="input-text" id="form-phone" data-field="phone" maxlength="30" autocomplete="off"></div>
+          <div class="form-group"><label for="form-school">Universidad o colegio</label><input type="text" class="input-text" id="form-school" data-field="school" maxlength="80" autocomplete="off"></div>
+          <div class="form-group"><label for="form-program">Carrera o curso</label><input type="text" class="input-text" id="form-program" data-field="program" maxlength="80" autocomplete="off"></div>
+          <div class="form-group"><label for="form-city">Ciudad</label><input type="text" class="input-text" id="form-city" data-field="city" maxlength="60" autocomplete="off"></div>
+        </div>
+        <div class="routine-actions">
+          <button type="button" class="btn-secondary" id="btn-form-profile-save">Guardar mis datos</button>
+          <button type="button" class="btn-secondary" id="btn-form-profile-clear">Borrar mis datos</button>
+          <span class="field-hint" id="form-profile-status" role="status"></span>
+        </div>
+        <p class="field-hint">Se guardan solo en este PC. Con Ctrl+K, «Rellenar este formulario» deja la petición escrita en el chat: la lees, la mandas tú y la IA rellena sin enviar. No guardes aquí contraseñas ni números de documento o tarjeta.</p>
+
         <h4 class="settings-heading">Tus comandos de voz</h4>
         <ul class="routine-list" id="plus-routines" aria-label="Tus comandos de voz"></ul>
         <p class="field-hint" id="plus-routines-empty" hidden>Aún no tienes comandos. Crea uno abajo.</p>

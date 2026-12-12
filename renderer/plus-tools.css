@@ -496,3 +496,146 @@
   box-shadow: 0 0 0 2px #000;
 }
 .alert[data-from-phone="true"] .alert-time { color: rgba(255, 255, 255, 0.45); }
+
+/* ---------- Tanda H · pasos visibles del agente ----------
+   Bajo el aviso «la IA usa tu PC»: cada paso, y Permitir / Saltar / Detener
+   cuando uno espera. Vidrio oscuro como la isla; nada se mueve solo. */
+#agent-steps {
+  position: absolute;
+  top: calc(100% + 64px);
+  left: 50%;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  width: 360px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--stroke, rgba(255, 255, 255, .12));
+  border-radius: 20px;
+  background: var(--popover-bg, #232428);
+  box-shadow: 0 12px 28px var(--panel-shadow, rgba(0, 0, 0, .38)), inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: var(--text, #f5f5f7);
+  translate: -50% 0;
+  pointer-events: auto;
+}
+#agent-steps[hidden] { display: none !important; }
+.stage[data-shape="expanded"] #agent-steps { top: calc(100% + 62px); }
+.agent-steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.agent-steps-title { font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; }
+.agent-steps-mode { color: var(--text-dim, rgba(245, 245, 247, .55)); font-size: 11px; }
+.agent-steps-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.agent-step {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.agent-step-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text, #fff) 30%, transparent); }
+.agent-step[data-status="done"] .agent-step-dot { background: #30d158; }
+.agent-step[data-status="waiting"] { background: rgba(10, 132, 255, .16); }
+.agent-step[data-status="waiting"] .agent-step-dot { background: #0a84ff; box-shadow: 0 0 0 3px rgba(10, 132, 255, .28); }
+.agent-step[data-status="skipped"] .agent-step-dot { background: #ff9f0a; }
+.agent-step[data-status="stopped"] .agent-step-dot { background: #ff453a; }
+.agent-step[data-careful="true"][data-status="waiting"] { background: rgba(255, 159, 10, .16); }
+.agent-step[data-careful="true"][data-status="waiting"] .agent-step-dot { background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255, 159, 10, .28); }
+.agent-step-text { overflow: hidden; color: var(--text, #f5f5f7); white-space: nowrap; text-overflow: ellipsis; }
+.agent-step[data-status="done"] .agent-step-text { color: var(--text-dim, rgba(245, 245, 247, .62)); }
+.agent-step-state { color: var(--text-dim, rgba(245, 245, 247, .5)); font-size: 10.5px; font-weight: 600; }
+.agent-step[data-status="waiting"] .agent-step-state { color: #0a84ff; font-weight: 700; }
+.agent-step[data-careful="true"][data-status="waiting"] .agent-step-state { color: #c93400; }
+.agent-steps-ask { display: grid; gap: 8px; }
+.agent-steps-ask[hidden] { display: none; }
+.agent-steps-warn { margin: 0; padding: 7px 10px; border-radius: 12px; background: rgba(255, 159, 10, .14); color: var(--text, #f5f5f7); font-size: 11.5px; line-height: 1.35; }
+.agent-steps-buttons { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+.agent-steps-buttons button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text, #fff) 9%, transparent);
+  color: var(--text, #f5f5f7);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.agent-steps-buttons .agent-allow { background: #0a84ff; color: #fff; }
+.agent-steps-buttons .agent-stop { color: #ff3b30; }
+.agent-steps-buttons button:hover { filter: brightness(1.12); }
+.agent-steps-buttons button:focus-visible { outline: 2px solid #64d2ff; outline-offset: 2px; }
+@media (forced-colors: active) {
+  #agent-steps { border: 1px solid CanvasText; }
+  .agent-step-dot { forced-color-adjust: none; }
+  .agent-steps-buttons button { border: 1px solid ButtonText; }
+}
+
+/* ---------- Tanda H · Escribe por ti ---------- */
+.write-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--qc-module);
+}
+.write-mode {
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.write-mode[aria-selected="true"] { background: var(--surface-strong, rgba(255, 255, 255, .14)); color: var(--text-strong); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.write-mode:focus-visible,
+.write-chip:focus-visible,
+.write-paste:focus-visible,
+.write-again:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 2px; }
+.write-form { display: grid; gap: 8px; }
+.write-label { color: var(--text-dim); font-size: 11.5px; font-weight: 600; }
+.michi-dialog .write-input,
+.michi-dialog .write-output {
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--qc-module);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: none;
+}
+.michi-dialog .write-input:focus-visible,
+.michi-dialog .write-output:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 0; }
+.write-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.write-row .michi-dialog-primary { margin-left: auto; }
+.write-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.write-chips[hidden] { display: none; }
+.write-chip,
+.write-paste,
+.write-again {
+  min-height: 26px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--text-strong) 12%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.write-chip[aria-checked="true"] { border-color: transparent; background: color-mix(in srgb, var(--qc-on) 18%, transparent); color: var(--qc-on); }
+.write-result { display: grid; gap: 8px; }
+.write-missing { margin: 0; color: #ff9f0a; font-size: 11.5px; }
+.write-result-actions { justify-content: flex-end; }
+@media (forced-colors: active) {
+  .write-mode[aria-selected="true"],
+  .write-chip[aria-checked="true"] { border: 1px solid Highlight; }
+}
