@@ -16,9 +16,9 @@
   "autoHideIdle": false,
   "hoverToOpen": false,
   "autoCollapseSeconds": 60,
-  "glow": false,
+  "glow": true,
   "light": true,
-  "clawd": false,
+  "clawd": true,
   "mascot": "kitten",
   "christmasDecor": true,
   "musicActivity": true,
@@ -32,16 +32,5 @@
   "volumeIndicator": true,
   "islandClock": true,
   "keyboardShift": false,
-  "scale": 100,
-  "doNotDisturb": true,
-  "phoneNotices": false,
-  "lyrics": false,
-  "activeProfile": "clase",
-  "profileRestore": {
-    "doNotDisturb": false,
-    "phoneNotices": true,
-    "lyrics": true,
-    "glow": true
-  },
-  "voiceRoutines": null
+  "scale": 100
 }
