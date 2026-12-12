@@ -48,6 +48,23 @@ function registerPlusIpc() {
   onRendererRequest('plus:brightness', value => require('./controls').setBrightness(Number(value)));
   onRendererRequest('plus:live-get', () => require('./live').list());
 
+  // Tanda 4: niveles, GitHub, automatizaciones (también la Casa) y grabador (solo la isla).
+  onRendererRequest('plus:xp-get', () => require('./xp').getXp(), { casa: true });
+  onRendererRequest('plus:github-get', () => require('./github').describe(), { casa: true });
+  onRendererRequest('plus:github-refresh', () => require('./github').refresh(), { casa: true });
+  onRendererRequest('plus:github-token', value => require('./github').setToken(typeof value === 'string' ? value.slice(0, 300) : ''), { casa: true });
+  onRendererRequest('plus:github-open', url => require('./github').open(String(url || '')));
+  onRendererRequest('plus:auto-get', () => require('./automations').list(), { casa: true });
+  onRendererRequest('plus:auto-save', rules => require('./automations').save(Array.isArray(rules) ? rules.slice(0, 20) : []), { casa: true });
+  onRendererRequest('plus:recorder-get', () => require('./recorder').describe());
+  onRendererRequest('plus:recorder-start', () => {
+    const { state } = require('../state');
+    return require('./recorder').start({ audio: state.settings?.recorderAudio !== false });
+  });
+  onRendererMessage('plus:recorder-chunk', (id, data) => { require('./recorder').chunk(Number(id), data); });
+  onRendererRequest('plus:recorder-stop', (id, cancelled) => require('./recorder').finish(Number(id), { cancelled: cancelled === true }));
+  onRendererRequest('plus:recorder-show', () => require('./recorder').showLast());
+
   // Agente escrito (Ctrl+K › «Pedírselo a Michi»): el mismo intérprete que la voz.
   onRendererRequest('plus:agent', text => require('../hey-michi').askMichi(String(text || '')));
 }

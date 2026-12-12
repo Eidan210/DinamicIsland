@@ -92,9 +92,148 @@ function renderListen(status) {
   }
 }
 
+// ---------- Tanda 4: nivel, GitHub y automatizaciones ----------
+
+export function describeXp(view) {
+  if (!view) return null;
+  const percent = Math.round(Math.max(0, Math.min(1, Number(view.progress) || 0)) * 100);
+  const streak = view.streak > 1 ? ` · racha de ${view.streak} días` : '';
+  const off = view.enabled === false ? 'Los niveles están apagados o sin Premium. ' : '';
+  return {
+    title: `Nivel ${view.level} · ${view.title}`,
+    detail: `${off}${view.into} de ${view.needed} puntos para el nivel ${view.level + 1} · hoy ${view.today} de ${view.dailyCap}${streak}`,
+    percent,
+  };
+}
+
+function renderXp(view) {
+  const text = describeXp(view);
+  if (!text) return;
+  $('plus-xp-title').textContent = text.title;
+  $('plus-xp-detail').textContent = text.detail;
+  $('plus-xp-fill').style.width = `${text.percent}%`;
+}
+
+export function describeGithub(view) {
+  if (!view) return { state: 'off', title: 'Sin conectar', detail: '' };
+  if (!view.premium) return { state: 'off', title: 'Michi Premium', detail: 'El panel de GitHub es parte de Michi Premium.' };
+  if (!view.hasToken) return { state: 'off', title: 'Sin conectar', detail: 'Pega un token personal de GitHub de solo lectura. Michi verá las revisiones que te piden y tus PR abiertos.' };
+  if (view.phase === 'error') return { state: 'error', title: 'No se pudo leer GitHub', detail: view.error };
+  const who = view.user?.login ? `@${view.user.login}` : 'tu cuenta';
+  const reviews = (view.reviews || []).length;
+  const mine = (view.mine || []).length;
+  const kept = view.canEncrypt === false ? ' Windows no pudo cifrar el token: tendrás que pegarlo otra vez al reiniciar Michi.' : '';
+  return {
+    state: 'ready',
+    title: `Conectado como ${who}`,
+    detail: `${reviews} ${reviews === 1 ? 'revisión pendiente' : 'revisiones pendientes'} · ${mine} ${mine === 1 ? 'PR abierto' : 'PR abiertos'}. Ábrelo con el botón de PR arriba en la isla.${kept}`,
+  };
+}
+
+function renderGithub(view) {
+  const text = describeGithub(view);
+  $('plus-github-card').dataset.state = text.state;
+  $('plus-github-title').textContent = text.title;
+  if (text.detail) $('plus-github-detail').textContent = text.detail;
+  const connected = Boolean(view?.hasToken);
+  $('btn-plus-github-remove').hidden = !connected;
+  $('btn-plus-github-save').textContent = connected ? 'Cambiar token' : 'Conectar';
+}
+
+let rules = [];
+function renderRules(list) {
+  if (Array.isArray(list)) rules = list;
+  const ul = $('plus-auto-list');
+  ul.replaceChildren(...rules.map((rule) => {
+    const li = document.createElement('li');
+    li.dataset.on = String(rule.on !== false);
+    const text = document.createElement('span');
+    text.className = 'plus-auto-text';
+    text.textContent = rule.text;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'btn-secondary';
+    toggle.textContent = rule.on === false ? 'Activar' : 'Pausar';
+    toggle.addEventListener('click', () => saveRules(rules.map((r) => (r.id === rule.id ? { ...r, on: r.on === false } : r))));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn-secondary';
+    remove.textContent = 'Quitar';
+    remove.setAttribute('aria-label', `Quitar «${rule.text}»`);
+    remove.addEventListener('click', () => saveRules(rules.filter((r) => r.id !== rule.id)));
+    li.append(text, toggle, remove);
+    return li;
+  }));
+  $('plus-auto-empty').hidden = rules.length > 0;
+}
+
+async function saveRules(next) {
+  const result = await notch.plus.saveAutomations(next.map(({ id, on, when, do: action }) => ({ id, on, when, do: action })));
+  if (result?.ok) renderRules(result.rules);
+  $('plus-auto-status').textContent = result?.ok ? '' : (result?.error || 'No se pudo guardar.');
+  return result;
+}
+
+/** Lo que se eligió en el formulario → una regla. */
+export function ruleFromForm(values) {
+  const [whenType, whenValue = ''] = String(values.when).split(':');
+  const [doType, doValue = ''] = String(values.do).split(':');
+  const when = { type: whenType, value: whenType === 'app' ? values.app.trim() : whenType === 'time' ? values.time : whenValue };
+  const action = { type: doType, value: doType === 'volume' ? Number(values.volume) : doType === 'notice' ? values.text.trim() : doType === 'open' ? values.url.trim() : doValue };
+  if (when.type === 'app' && !when.value) return { error: 'Escribe el nombre de la app.' };
+  if (action.type === 'notice' && !action.value) return { error: 'Escribe el texto del recordatorio.' };
+  if (action.type === 'open' && !action.value) return { error: 'Escribe la dirección de la página.' };
+  return { rule: { on: true, when, do: action } };
+}
+
+function syncForm() {
+  const when = $('plus-auto-when').value;
+  const action = $('plus-auto-do').value;
+  $('plus-auto-when-app').hidden = when !== 'app';
+  $('plus-auto-when-time').hidden = when !== 'time';
+  $('plus-auto-do-volume').hidden = action !== 'volume';
+  $('plus-auto-do-text').hidden = action !== 'notice';
+  $('plus-auto-do-url').hidden = action !== 'open';
+}
+
+function initTanda4() {
+  if (!$('plus-xp-card') || !notch.plus.xp) return;
+  notch.plus.onXp?.(renderXp);
+  notch.plus.onGithub?.(renderGithub);
+  $('btn-plus-github-save').addEventListener('click', async () => {
+    const input = $('plus-github-token');
+    const button = $('btn-plus-github-save');
+    button.disabled = true;
+    $('plus-github-title').textContent = 'Comprobando el token…';
+    const result = await notch.plus.setGithubToken(input.value).catch(() => null);
+    button.disabled = false;
+    if (result?.ok) { input.value = ''; renderGithub(result); }
+    else { $('plus-github-card').dataset.state = 'error'; $('plus-github-title').textContent = 'No se pudo conectar'; $('plus-github-detail').textContent = result?.error || 'Inténtalo otra vez.'; }
+  });
+  $('btn-plus-github-remove').addEventListener('click', async () => { renderGithub(await notch.plus.setGithubToken('').catch(() => null)); });
+  $('plus-auto-when').addEventListener('change', syncForm);
+  $('plus-auto-do').addEventListener('change', syncForm);
+  $('btn-plus-auto-add').addEventListener('click', async () => {
+    const built = ruleFromForm({
+      when: $('plus-auto-when').value, app: $('plus-auto-when-app').value, time: $('plus-auto-when-time').value,
+      do: $('plus-auto-do').value, volume: $('plus-auto-do-volume').value, text: $('plus-auto-do-text').value, url: $('plus-auto-do-url').value,
+    });
+    if (built.error) { $('plus-auto-status').textContent = built.error; return; }
+    if (rules.length >= 20) { $('plus-auto-status').textContent = 'Puedes tener hasta 20 reglas.'; return; }
+    const before = rules.length;
+    const result = await saveRules([...rules, built.rule]);
+    if (result?.ok && result.rules.length === before) $('plus-auto-status').textContent = 'Esa regla no es válida. Revisa la hora o la dirección.';
+    else if (result?.ok) { $('plus-auto-do-text').value = ''; $('plus-auto-when-app').value = ''; }
+  });
+  syncForm();
+}
+
 function load() {
   void notch.plus.listenState?.().then(renderListen).catch(() => {});
   void notch.plus.aiState().then(render).catch(() => {});
+  void notch.plus.xp?.().then(renderXp).catch(() => {});
+  void notch.plus.github?.().then(renderGithub).catch(() => {});
+  void notch.plus.automations?.().then((value) => renderRules(value?.rules)).catch(() => {});
 }
 
 function init() {
@@ -110,6 +249,7 @@ function init() {
     $(`btn-plus-listen-${mode}`).addEventListener('click', () => { void notch.plus.toggleListen(mode).then(load).catch(load); });
   }
   notch.plus.onListen?.(renderListen);
+  initTanda4();
   setInterval(() => { if (listenStatus?.mode === 'meeting' && listenStatus.phase === 'listening') renderListen(); }, 30_000);
   notch.onEditionChange?.(load);
   document.querySelector('[data-section="sec-plus"]')?.addEventListener('click', load);

@@ -212,6 +212,8 @@ function toggleTask(id) {
   saveTasks();
   scheduleNextDueCheck();
   broadcast();
+  // Premium: terminar una tarea le da experiencia al Michi (una vez al día por tarea).
+  if (task.completed) { try { require('./plus/xp').award('task', 1, `task:${task.id}`); } catch {} }
   return { ok: true, completed: task.completed };
 }
 

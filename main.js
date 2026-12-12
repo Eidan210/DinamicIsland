@@ -135,7 +135,8 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   try { require('./main/hey-michi').stopHeyMichi(); } catch {}
   try { require('./main/plus/listen').stopListening(); } catch {}
   try { require('./main/plus/pulse').stopPulse(); } catch {}
-  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive']]) {
+  try { require('./main/plus/recorder').shutdown(); } catch {}
+  for (const [file, stop] of [['wellbeing', 'stopWellbeing'], ['monitor', 'stopMonitor'], ['live', 'stopLive'], ['gamer', 'stopGamer'], ['automations', 'stopAutomations'], ['github', 'stopGithub']]) {
     try { require(`./main/plus/${file}`)[stop](); } catch {}
   }
   voice.stopVoiceModule?.();
@@ -179,6 +180,12 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(() => {
     installRendererPermissions(session.defaultSession);
+    // Grabador (Premium): la isla puede capturar la pantalla solo tras pulsar «Grabar».
+    try {
+      const recorder = require('./main/plus/recorder');
+      require('./main/bridge').setCaptureGate(() => recorder.armed());
+      session.defaultSession.setDisplayMediaRequestHandler((request, callback) => { void recorder.chooseSource(request, callback); });
+    } catch (error) { console.warn(`[plus] grabador: ${error.message}`); }
     // Electron trae un corrector ortográfico que, al arrancar, descarga
     // diccionarios de servidores de Google (aunque esté desactivado). La nota
     // no lo usa: lo apagamos y mandamos esa descarga a tu propio PC
@@ -208,7 +215,8 @@ if (!hasSingleInstanceLock) {
     tasks.initTasks();
     water.initWater();
     // Premium · tanda 3 (cada uno comprueba la edición y su ajuste antes de actuar).
-    for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive']]) {
+    for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive'],
+      ['gamer', 'startGamer'], ['automations', 'startAutomations'], ['github', 'startGithub']]) {
       try { require(`./main/plus/${file}`)[start](); } catch (error) { console.warn(`[plus] ${file}: ${error.message}`); }
     }
     schedule.initSchedule();

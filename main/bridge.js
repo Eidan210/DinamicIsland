@@ -44,8 +44,18 @@ function isTrustedSender(event, includeSettings) {
   return Boolean(frame) && frame === event.sender.mainFrame && matchesPage(frame.url, page);
 }
 
+// Grabador (Premium): solo deja capturar la pantalla a la isla, y solo justo
+// después de que pulses «Grabar» (main/plus/recorder.js abre la puerta unos segundos).
+let captureGate = () => false;
+function setCaptureGate(fn) {
+  captureGate = typeof fn === 'function' ? fn : () => false;
+}
+
 function installRendererPermissions(session) {
   function allows(contents, permission, details) {
+    if (permission === 'display-capture' || permission === 'media') {
+      return isWindow(contents, state.win) && matchesPage(contents.mainFrame?.url, islandPage) && captureGate() === true;
+    }
     if (permission !== 'clipboard-sanitized-write' || details?.isMainFrame !== true) return false;
     const page = pageForWindow(contents, true);
     return !!page && matchesPage(contents.mainFrame?.url, page)
@@ -67,4 +77,4 @@ function onRendererRequest(channel, handler, { casa = false } = {}) {
   ipcMain.handle(channel, (event, ...args) => (isTrustedSender(event, casa) ? handler(...args) : null));
 }
 
-module.exports = { sendToRenderer, onRendererMessage, onRendererRequest, installRendererPermissions };
+module.exports = { sendToRenderer, onRendererMessage, onRendererRequest, installRendererPermissions, setCaptureGate, isIslandContents: (contents) => isWindow(contents, state.win) && matchesPage(contents.mainFrame?.url, islandPage) };

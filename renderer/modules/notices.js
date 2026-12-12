@@ -25,7 +25,7 @@ const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Icono de cada tipo de aviso (están en index.html, al principio)
-const KIND_ICONS = { pomodoro: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray' };
+const KIND_ICONS = { pomodoro: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
 const TONES = ['info', 'success', 'warning', 'danger'];
 

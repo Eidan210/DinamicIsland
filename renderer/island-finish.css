@@ -669,3 +669,91 @@
 }
 
 .qc-status:empty { display: none; }
+
+/* ---------- Premium · Grabador ----------
+   Interruptor rojo en Control rápido y pastilla roja arriba mientras graba. */
+.qc-record[aria-checked="true"] .qc-orb { background: var(--qc-hot); color: #fff; }
+.qc-record[hidden] { display: none; }
+
+.recorder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, #ff453a 18%, transparent);
+  color: #ff6961;
+  font: 600 11.5px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.recorder-pill[hidden] { display: none; }
+.recorder-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff453a; }
+@media (prefers-reduced-motion: no-preference) {
+  .recorder-dot { animation: recorder-blink 1.6s steps(2, jump-none) infinite; }
+}
+@keyframes recorder-blink { 50% { opacity: .35; } }
+
+/* Contador sobre el botón de GitHub */
+.topbar-tools .bell { position: relative; }
+.topbar-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #0a84ff;
+  color: #fff;
+  font: 700 10px/14px var(--font-ui);
+  text-align: center;
+}
+.topbar-count[hidden] { display: none; }
+
+/* ---------- Premium · GitHub ----------
+   Mismos módulos que Control rápido: dos listas y un punto de color por PR. */
+.michi-dialog.github-panel[open] {
+  --qc-module: color-mix(in srgb, var(--text-strong) 6%, transparent);
+  --qc-on: #0a84ff;
+  width: min(640px, calc(100vw - 26px), calc(var(--michi-dialog-width) - 24px));
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 22px;
+}
+.github-panel .qc-head { gap: 8px; }
+.github-panel .qc-head h2 { margin-right: auto; }
+.gh-user { color: var(--text-dim); font-size: 11.5px; }
+.gh-body { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gh-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gh-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--text-strong) 5%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gh-item:hover { background: color-mix(in srgb, var(--text-strong) 10%, transparent); }
+.gh-item:focus-visible { outline: 2px solid var(--qc-on); outline-offset: 1px; }
+.gh-text { display: grid; min-width: 0; gap: 2px; line-height: 1.25; }
+.gh-text strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gh-text small { overflow: hidden; color: var(--text-dim); font-size: 10.5px; white-space: nowrap; text-overflow: ellipsis; }
+.gh-dot { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--text-dim); }
+.gh-dot[data-state="success"] { background: #30d158; }
+.gh-dot[data-state="failure"] { background: #ff453a; }
+.gh-dot[data-state="pending"] { background: #ffd60a; }
+.github-panel[data-phase="loading"] .gh-refresh svg { opacity: .45; }

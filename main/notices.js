@@ -18,6 +18,12 @@ const MAX_NOTICES = 30; // guardamos solo los últimos
 
 const notices = [];
 let nextId = 1;
+let noticeFilter = null;
+
+/** Lo usa el modo gamer: devuelve 'hold' para que un aviso no baje a la isla. */
+function setNoticeFilter(fn) {
+  noticeFilter = typeof fn === 'function' ? fn : null;
+}
 
 /**
  * Añade un aviso y se lo manda a la página.
@@ -69,6 +75,10 @@ function addNotice({
     ...(canReply === true ? { canReply: true } : {}),
     time: Date.now(),
   };
+  // Modo gamer (Premium): mientras juegas, el aviso se guarda sin bajar a la isla.
+  if (notice.alert && noticeFilter) {
+    try { if (noticeFilter(notice) === 'hold') notice.alert = false; } catch { /* un filtro roto no debe perder avisos */ }
+  }
   notices.push(notice);
   if (notices.length > MAX_NOTICES) notices.shift();
 
@@ -107,4 +117,4 @@ function clearAllNotices() {
   notices.length = 0;
 }
 
-module.exports = { addNotice, clearNotice, dismissNotice, getNotices, clearAllNotices };
+module.exports = { addNotice, clearNotice, dismissNotice, getNotices, clearAllNotices, setNoticeFilter };

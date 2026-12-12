@@ -2832,3 +2832,14 @@ button:disabled {
     outline: none !important;
   }
 }
+
+/* Premium · tanda 4: nivel del Michi y automatizaciones */
+.plus-xp-bar { height: 8px; margin: 8px 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
+.plus-xp-bar span { display: block; width: 0; height: 100%; border-radius: inherit; background: #0a84ff; transition: width var(--motion-return) var(--spring-snappy); }
+.plus-auto-list { display: grid; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.plus-auto-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.plus-auto-list li[data-on="false"] .plus-auto-text { opacity: .5; }
+.plus-auto-text { flex: 1; min-width: 0; font-size: 13px; }
+.plus-auto-list button { flex: none; }
+.plus-auto-form .form-group { display: grid; gap: 6px; }
+.plus-auto-form [hidden] { display: none; }

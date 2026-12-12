@@ -142,6 +142,13 @@ const DEFAULT_SETTINGS = {
   focusBlockApps: '', // p. ej. "Discord, Steam"
   focusBlockSites: 'youtube.com, instagram.com, tiktok.com, facebook.com, reddit.com',
   liveActivities: true, // descargas y «michi-actividad» en el widget Actividades
+  // Premium · tanda 4
+  michiLevels: true, // el Michi gana experiencia con enfoque, tareas y agua
+  gamerMode: true, // mientras juegas, los avisos esperan en el centro de avisos
+  gamerLimitMinutes: 0, // avisar tras jugar tantos minutos al día (0 = nunca)
+  githubAlerts: true, // avisar de revisiones pedidas y pruebas que fallan
+  recorderAudio: true, // el grabador también guarda el sonido del equipo
+  automations: [], // reglas «cuando pase X, haz Y» (main/plus/automations-core.js)
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
@@ -493,6 +500,9 @@ function validateSettings(data) {
   result.musicPulse = result.musicPulse !== false;
   for (const key of ['wellbeingEyes', 'wellbeingPosture', 'pcMonitorAlerts', 'startupSummary', 'liveActivities']) result[key] = result[key] !== false;
   result.focusBlock = result.focusBlock === true;
+  for (const key of ['michiLevels', 'gamerMode', 'githubAlerts', 'recorderAudio']) result[key] = result[key] !== false;
+  result.gamerLimitMinutes = [0, 60, 90, 120, 180, 240].includes(Number(result.gamerLimitMinutes)) ? Number(result.gamerLimitMinutes) : 0;
+  result.automations = require('./plus/automations-core').normalizeRules(result.automations);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
     result[key] = typeof result[key] === 'string' ? result[key].replace(/[\u0000-\u001f]/g, ' ').slice(0, 600) : DEFAULT_SETTINGS[key];
   }

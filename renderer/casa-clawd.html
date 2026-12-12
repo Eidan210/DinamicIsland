@@ -1085,6 +1085,99 @@
           <label for="setting-liveActivities">Seguir descargas y tareas largas</label>
         </div>
         <p class="field-hint">Michi ve las descargas de tu carpeta Descargas y te avisa al terminar. Para una compilación o una copia larga, escribe en la terminal <code>michi-actividad "Compilar" npm run build</code> . Michi crea ese comando en <code>%APPDATA%\notch</code> cuando el servidor de IA está activado.</p>
+        <h4 class="settings-heading">Nivel del Michi</h4>
+        <div class="about-card premium-card plus-xp-card" id="plus-xp-card">
+          <h4 id="plus-xp-title">Nivel 1 · Gatito curioso</h4>
+          <div class="plus-xp-bar" aria-hidden="true"><span id="plus-xp-fill"></span></div>
+          <p id="plus-xp-detail">Comprobando…</p>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-michiLevels" data-key="michiLevels" class="toggle-cb">
+          <label for="setting-michiLevels">Ganar experiencia con lo que haces</label>
+        </div>
+        <p class="field-hint">Cada minuto de Focus da 1 punto, cada tarea terminada 10 y cada vaso de agua hasta tu meta 3. Si usas Michi varios días seguidos, la racha suma más. Hay un tope de 300 puntos al día.</p>
+
+        <h4 class="settings-heading">Modo gamer</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-gamerMode" data-key="gamerMode" class="toggle-cb">
+          <label for="setting-gamerMode">Mientras juegas, guardar los avisos para después</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-gamerLimitMinutes">Avisarme cuando juegue más de</label>
+          <select id="setting-gamerLimitMinutes" data-key="gamerLimitMinutes" class="select-field">
+            <option value="0">Nunca</option>
+            <option value="60">1 hora al día</option>
+            <option value="90">1 h 30 min al día</option>
+            <option value="120">2 horas al día</option>
+            <option value="180">3 horas al día</option>
+            <option value="240">4 horas al día</option>
+          </select>
+          <span class="field-hint">Cuenta con un juego conocido delante (Valorant, CS2, Fortnite, LoL, Minecraft y otros, más la lista de MODO BESTIA PRO). Con cualquier app a pantalla completa los avisos también esperan. Las llamadas y los avisos de peligro siempre pasan.</span>
+        </div>
+
+        <h4 class="settings-heading">GitHub</h4>
+        <div class="about-card premium-card" id="plus-github-card" data-state="off">
+          <h4 id="plus-github-title">Sin conectar</h4>
+          <p id="plus-github-detail">Pega un token personal de GitHub de solo lectura. Michi verá las revisiones que te piden y tus PR abiertos.</p>
+          <div class="form-group">
+            <label for="plus-github-token">Token de GitHub</label>
+            <input type="password" id="plus-github-token" class="input-text" placeholder="github_pat_…" spellcheck="false" autocomplete="off" maxlength="300">
+          </div>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-github-save">Conectar</button>
+            <button type="button" class="btn-secondary" id="btn-plus-github-remove" hidden>Quitar</button>
+          </div>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-githubAlerts" data-key="githubAlerts" class="toggle-cb">
+          <label for="setting-githubAlerts">Avisar si me piden una revisión o fallan las pruebas de mi PR</label>
+        </div>
+        <p class="field-hint">Crea el token en GitHub, en Settings, Developer settings, Personal access tokens, con acceso de solo lectura a Pull requests. Michi lo guarda cifrado en este PC y mira GitHub cada 5 minutos. Para ver también las notificaciones hace falta un token clásico con el permiso <code>notifications</code>.</p>
+
+        <h4 class="settings-heading">Automatizaciones</h4>
+        <ul class="plus-auto-list" id="plus-auto-list"></ul>
+        <p class="field-hint" id="plus-auto-empty">Todavía no tienes reglas.</p>
+        <div class="plus-auto-form" id="plus-auto-form">
+          <div class="form-group">
+            <label for="plus-auto-when">Cuando</label>
+            <select id="plus-auto-when" class="select-field">
+              <option value="app">Abro una app</option>
+              <option value="time">Es una hora</option>
+              <option value="charger:on">Conecto el cargador</option>
+              <option value="charger:off">Quito el cargador</option>
+              <option value="game">Empiezo a jugar</option>
+              <option value="startup">Se abre Michi</option>
+            </select>
+            <input type="text" id="plus-auto-when-app" class="input-text" placeholder="Nombre de la app, p. ej. Code" spellcheck="false" maxlength="60">
+            <input type="time" id="plus-auto-when-time" class="input-text" value="08:00" hidden>
+          </div>
+          <div class="form-group">
+            <label for="plus-auto-do">Haz</label>
+            <select id="plus-auto-do" class="select-field">
+              <option value="focus">Empezar Focus</option>
+              <option value="volume">Poner el volumen</option>
+              <option value="mute">Silenciar el sonido</option>
+              <option value="music:pause">Pausar la música</option>
+              <option value="music:play">Seguir la música</option>
+              <option value="notice">Enseñar un recordatorio</option>
+              <option value="open">Abrir una página</option>
+            </select>
+            <input type="number" id="plus-auto-do-volume" class="input-text" min="0" max="100" value="30" hidden>
+            <input type="text" id="plus-auto-do-text" class="input-text" placeholder="Texto del recordatorio" maxlength="120" hidden>
+            <input type="url" id="plus-auto-do-url" class="input-text" placeholder="https://…" spellcheck="false" maxlength="300" hidden>
+          </div>
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="btn-plus-auto-add">Añadir regla</button>
+          </div>
+          <p class="field-hint" id="plus-auto-status" role="status"></p>
+        </div>
+
+        <h4 class="settings-heading">Grabador de pantalla</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-recorderAudio" data-key="recorderAudio" class="toggle-cb">
+          <label for="setting-recorderAudio">Grabar también el sonido del equipo</label>
+        </div>
+        <p class="field-hint">Empieza desde Control rápido (Grabar) o con Ctrl+K y «Grabar pantalla». Arriba sale una pastilla roja con el tiempo; tócala para parar. Los videos se guardan en la carpeta Vídeos\Michi y no salen de tu PC.</p>
       </section>
 
       <!-- 16. Premium: licencia y actualizaciones (renderer/casa-premium.js) -->

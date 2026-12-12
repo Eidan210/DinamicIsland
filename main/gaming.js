@@ -332,6 +332,7 @@ function createGamingController(options) {
   }
   return {
     getState, start, stop, handleForeground,
+    gameNames: () => (source.available && Array.isArray(source.gameNames) ? [...source.gameNames] : []),
     acceptOffer: id => respondToPrompt(id, true),
     declineOffer: id => respondToPrompt(id, false),
     restore: () => start('restore'),
@@ -446,4 +447,5 @@ module.exports = {
   restore: () => getController().restore(), setVisible: value => getController().setVisible(value),
   acceptOffer: id => getController().acceptOffer(id), declineOffer: id => getController().declineOffer(id),
   chooseScript, openTool, shutdown: () => controller?.dispose(),
+  getGameNames: () => getController().gameNames(),
 };

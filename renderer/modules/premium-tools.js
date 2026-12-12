@@ -8,8 +8,12 @@ import { bindLocalSetup, localAiReady } from './local-ai.js';
 import { enableClipboardAi } from './clipboard.js';
 import { initMusicPulse } from './music-pulse.js';
 import { initQuickControls } from './quick-controls.js';
+import { initGithubPanel } from './github-panel.js';
+import { initRecorder } from './recorder.js';
 
 let quickControls = null;
+let githubPanel = null;
+let recorder = null;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Subtítulos en vivo y notas de reunión (lo cuenta el proceso principal).
@@ -93,6 +97,12 @@ function paletteActions(pages) {
       'i-mic', () => runListen('meeting')]);
   }
   if (quickControls) actions.push(['Control rápido', 'CPU, RAM, brillo, Bluetooth y volumen por app', 'i-monitor', () => quickControls.open()]);
+  if (githubPanel?.available()) actions.push(['GitHub', 'Revisiones que te piden y tus PR', 'i-pull', () => githubPanel.open()]);
+  if (recorder?.available()) {
+    actions.push(recorder.isRecording()
+      ? ['Detener grabación', 'Guardar el video en la carpeta Vídeos\\Michi', 'i-record', () => recorder.stop()]
+      : ['Grabar pantalla', 'Pantalla principal, se guarda en Vídeos\\Michi', 'i-record', () => { void recorder.start(); }]);
+  }
   actions.push(['Ajustes', 'Casa de Clawd y preferencias', 'i-gear', () => window.notch.openCasaDeClawd()]);
   return actions;
 }
@@ -346,6 +356,8 @@ function initChatNoteDraft() {
 
 export function initPremiumTools() {
   quickControls = initQuickControls(bindPanelDialog);
+  githubPanel = initGithubPanel(bindPanelDialog);
+  recorder = initRecorder();
   initActionPalette();
   initChatNoteDraft();
   const explain = $('quick-explain');

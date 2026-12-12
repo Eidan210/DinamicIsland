@@ -131,6 +131,8 @@ function recordFocusBlock(minutes, { notifyLongBreak = true } = {}) {
   broadcast();
   // Premium: si está activado, el bloque se anota como «Concentración» en el calendario conectado.
   try { void require('./calendar-accounts').onFocusBlock(added); } catch {}
+  // Premium: los minutos de enfoque le dan experiencia al Michi.
+  try { require('./plus/xp').award('focus', added); } catch {}
 
   // Cada 4 bloques: aviso de descanso largo de 15 minutos
   if (notifyLongBreak && focusData.completedBlocksToday % LONG_BREAK_BLOCKS === 0) {

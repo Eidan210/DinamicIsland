@@ -178,6 +178,15 @@
     <symbol id="i-sun" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
     </symbol>
+    <symbol id="i-pull" viewBox="0 0 24 24">
+      <circle cx="6" cy="5.5" r="2.3" /><circle cx="6" cy="18.5" r="2.3" /><circle cx="18" cy="18.5" r="2.3" /><path d="M6 7.8v8.4M18 16.2V10a3.5 3.5 0 0 0-3.5-3.5H11m2.4-2.4L11 6.5l2.4 2.4" />
+    </symbol>
+    <symbol id="i-record" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.6" /><circle cx="12" cy="12" r="3.6" />
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24">
+      <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z" />
+    </symbol>
     <symbol id="i-eye" viewBox="0 0 24 24">
       <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" />
     </symbol>
@@ -1279,6 +1288,13 @@
               <button class="bell" id="quick-controls-open" type="button" aria-label="Control rápido" aria-haspopup="dialog" aria-controls="quick-controls" title="Control rápido · PC, brillo, Bluetooth y volumen" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"></use></svg>
               </button>
+              <button class="bell" id="github-open" type="button" aria-label="GitHub" aria-haspopup="dialog" aria-controls="github-panel" title="GitHub · revisiones y tus PR" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pull"></use></svg>
+                <span class="topbar-count" id="github-count" hidden></span>
+              </button>
+              <button class="recorder-pill" id="recorder-pill" type="button" aria-label="Detener la grabación" title="Detener la grabación" hidden>
+                <span class="recorder-dot" aria-hidden="true"></span><span id="recorder-time">0:00</span>
+              </button>
               <button class="bell" id="topbar-voice" type="button" aria-label="Dictado por voz" title="Dictado por voz">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"></use></svg>
               </button>
@@ -1377,6 +1393,10 @@
                 <span class="qc-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bluetooth"></use></svg></span>
                 <span class="qc-toggle-text"><strong>Bluetooth</strong><small id="qc-bluetooth-state">No disponible</small></span>
               </button>
+              <button class="qc-toggle qc-record" id="qc-record" type="button" role="switch" aria-checked="false" hidden>
+                <span class="qc-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-record"></use></svg></span>
+                <span class="qc-toggle-text"><strong>Grabar</strong><small id="qc-record-state">Pantalla principal</small></span>
+              </button>
               <label class="qc-toggle qc-output-toggle" id="qc-output-row">
                 <span class="qc-orb" data-on="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-speaker"></use></svg></span>
                 <span class="qc-toggle-text"><strong>Salida</strong><select id="qc-output" aria-label="Salida de audio"></select></span>
@@ -1402,6 +1422,29 @@
             </section>
           </div>
           <p class="michi-dialog-status qc-status" id="qc-status" role="status"></p>
+        </dialog>
+
+        <!-- Premium · GitHub: revisiones que te piden, tus PR con sus pruebas y notificaciones. -->
+        <dialog class="michi-dialog github-panel" id="github-panel" aria-labelledby="github-heading">
+          <header class="michi-dialog-head qc-head">
+            <h2 id="github-heading">GitHub</h2>
+            <span class="gh-user" id="github-user"></span>
+            <button class="michi-dialog-close gh-refresh" id="github-refresh" type="button" aria-label="Actualizar" title="Actualizar"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"></use></svg></button>
+            <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar GitHub" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          </header>
+          <div class="gh-body">
+            <section class="qc-module gh-module" aria-labelledby="gh-reviews-title">
+              <span class="qc-module-title" id="gh-reviews-title">Para revisar</span>
+              <ul class="gh-list" id="gh-reviews"></ul>
+              <p class="qc-empty" id="gh-reviews-empty">Nadie te pidió una revisión.</p>
+            </section>
+            <section class="qc-module gh-module" aria-labelledby="gh-mine-title">
+              <span class="qc-module-title" id="gh-mine-title">Tus PR</span>
+              <ul class="gh-list" id="gh-mine"></ul>
+              <p class="qc-empty" id="gh-mine-empty">No tienes PR abiertos.</p>
+            </section>
+          </div>
+          <p class="michi-dialog-status qc-status" id="github-status" role="status"></p>
         </dialog>
 
         <!-- Centro de avisos: se despliega desde la campana -->

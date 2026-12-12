@@ -133,6 +133,10 @@ function drinkWater(ml = waterData.cupMl) {
   saveWater();
   clearNotice('water:reminder');
   broadcast();
+  // Premium: cada vaso hasta la meta le da experiencia al Michi.
+  if (previous < waterData.targetMl) {
+    try { require('./plus/xp').award('water', 1, `water:${Math.round(waterData.consumedMl / Math.max(1, waterData.cupMl))}`); } catch {}
+  }
 
   // Si con este vaso alcanzamos la meta diaria, felicitación
   if (previous < waterData.targetMl && waterData.consumedMl >= waterData.targetMl) {
