@@ -158,7 +158,7 @@ test('la isla de música completa: canción, artista y tiempos, solo con Premium
   assert.match(renderer, /setText\(\$\('activity-song-title'\)/, 'el título va como texto, nunca como HTML');
   assert.doesNotMatch(renderer, /innerHTML/);
   const css = read('renderer/styles.css');
-  assert.match(css, /:root\[data-music-rich="true"\] \.stage\[data-bubble-anchor="music"\] \{ --notch-activity-width: 470px; \}/);
-  assert.match(css, /:root\[data-music-rich="true"\] #island\[data-shape="activity"\]\[data-activity="music"\] \{\n  height: 62px;/);
+  assert.match(css, /:root\[data-music-rich="true"\] \.stage\[data-bubble-anchor="music"\] \{ --notch-activity-width: 372px; \}/);
+  assert.match(css, /:root\[data-music-rich="true"\] #island\[data-shape="activity"\]\[data-activity="music"\] \{\n  height: 44px;/);
   assert.match(css, /\.activity-song \{ display: none; \}/, 'sin Premium no se ve');
 });

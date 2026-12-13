@@ -13825,32 +13825,34 @@ code {
 
 /* =============================================================================
    Michi Premium · isla de música completa (music-pulse.js pone data-music-rich)
-   Más ancha y algo más alta: carátula grande con la canción y el artista a la
-   izquierda, Clawd y la hora arriba al centro, el tiempo de la canción debajo
-   y un ecualizador más grande a la derecha. Sin Premium, la isla compacta.
+   Una cápsula compacta al estilo de la Dynamic Island: apenas más ancha que la
+   isla de música normal y del mismo alto de píldora. Carátula pequeña con la
+   canción y el artista a la izquierda, Clawd y la hora al centro con el tiempo
+   de la canción debajo, y el ecualizador a la derecha. Sin Premium, la isla
+   compacta de siempre.
    ============================================================================= */
-:root[data-music-rich="true"] .stage[data-bubble-anchor="music"] { --notch-activity-width: 470px; }
+:root[data-music-rich="true"] .stage[data-bubble-anchor="music"] { --notch-activity-width: 372px; }
 :root[data-music-rich="true"] #island[data-shape="activity"][data-activity="music"] {
-  height: 62px;
+  height: 44px;
   --island-radius: 22px;
 }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity { inset: 0 18px 0 12px; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity { inset: 0 15px 0 8px; }
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-cover,
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-art {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
 }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-art-fallback { width: 20px; height: 20px; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-art-fallback { width: 16px; height: 16px; }
 .activity-song { display: none; }
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity-song:not([hidden]) {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
-  max-width: 104px;
-  margin-left: 9px;
+  max-width: 88px;
+  margin-left: 8px;
   line-height: 1.15;
 }
 .activity-song-title,
@@ -13859,47 +13861,44 @@ code {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.activity-song-title { color: rgba(255, 255, 255, .95); font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
-.activity-song-artist { color: color-mix(in srgb, var(--music-accent) 55%, rgba(255, 255, 255, .62)); font-size: 11.5px; font-weight: 500; }
-/* Columna central, en el hueco entre la canción y el ecualizador: Clawd y la
-   hora arriba, el tiempo de la canción debajo, todo sobre el mismo eje
-   (--rich-mid, medido desde el borde izquierdo de la isla). */
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] { --rich-mid: 294px; }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] :is(.face, .island-clock) {
-  height: 34px;
-  top: 2px;
-}
-:root[data-music-rich="true"][data-island-clock="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(var(--rich-mid) - 40px); top: 4px; scale: 1.22; transform-origin: 50% 0; }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: calc(var(--rich-mid) + 25px); translate: -50% 0; top: 8px; height: 34px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
-/* El tiempo de la canción: 1:02 ━━━━──── -2:33, centrado bajo Clawd y la hora. */
+.activity-song-title { color: rgba(255, 255, 255, .95); font-size: 12px; font-weight: 650; letter-spacing: -.01em; }
+.activity-song-artist { color: color-mix(in srgb, var(--music-accent) 55%, rgba(255, 255, 255, .62)); font-size: 10.5px; font-weight: 500; }
+/* Centro, en el hueco entre la canción y el ecualizador: Clawd a la izquierda,
+   del mismo tamaño que en la píldora, y a su derecha la hora con el tiempo de
+   la canción debajo, sobre el mismo eje (--rich-mid, medido desde el borde
+   izquierdo de la isla). */
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] { --rich-mid: 262px; }
+:root[data-music-rich="true"][data-face="clawd"] .island[data-shape="activity"][data-activity="music"] .face { left: calc(var(--rich-mid) - 98px); top: 1px; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .island-clock { left: var(--rich-mid); translate: -50% 0; top: 1px; height: 26px; font-size: 14px; font-weight: 650; letter-spacing: .01em; }
+/* El tiempo de la canción: 1:02 ━━━━──── -2:33, centrado bajo la hora. */
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress {
-  left: calc(var(--rich-mid) - 72px);
-  right: calc(100% - var(--rich-mid) - 72px);
-  bottom: 10px;
-  height: 4px;
+  left: calc(var(--rich-mid) - 34px);
+  right: calc(100% - var(--rich-mid) - 34px);
+  bottom: 9px;
+  height: 3px;
 }
 .song-times { display: none; }
 :root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .song-progress[data-visible="true"] ~ .song-times:not([hidden]) {
   position: absolute;
   z-index: 11;
-  left: calc(var(--rich-mid) - 110px);
-  right: calc(100% - var(--rich-mid) - 110px);
-  bottom: 5px;
+  left: calc(var(--rich-mid) - 68px);
+  right: calc(100% - var(--rich-mid) - 68px);
+  bottom: 4px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 14px;
-  color: rgba(255, 255, 255, .6);
-  font-size: 10.5px;
+  height: 13px;
+  color: rgba(255, 255, 255, .55);
+  font-size: 10px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.song-times > span { min-width: 34px; }
+.song-times > span { min-width: 30px; }
 .song-times > span:first-child { text-align: right; }
-/* Ecualizador más grande y ancho. */
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq { height: 28px; gap: 3.5px; }
-:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq i { width: 4.5px; border-radius: 3px; }
+/* Ecualizador del tamaño de la píldora. */
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq { height: 18px; gap: 2.5px; }
+:root[data-music-rich="true"] .island[data-shape="activity"][data-activity="music"] .activity .eq i { width: 3px; border-radius: 2px; }
 
 /* Avisos que bajan del notch, estilo Apple: icono en un círculo suave del color
    del aviso, título blanco y texto gris. Sin degradados de color. */
