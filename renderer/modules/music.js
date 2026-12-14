@@ -25,7 +25,7 @@ import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
 import { createGlide } from './glide.js';
 import { createWave } from './wave.js';
-import { createProgressWave } from './progress-wave.js';
+import { createProgressWave, WAVE_BACK } from './progress-wave.js';
 import {
   formatSongWavePath,
   resolveMediaAppBadge,
@@ -72,6 +72,7 @@ const barWave = createWave(playerBar, {
   getNow: () => progressClock ?? Date.now(),
 });
 const progressWave = createProgressWave($('player-ola'));
+const progressWaveBack = createProgressWave($('player-ola-fondo'), WAVE_BACK);
 const playerElapsed = $('player-elapsed');
 const playerRemaining = $('player-remaining');
 const mediaPrev = $('media-prev');
@@ -538,7 +539,9 @@ function refreshProgressGlides(now = Date.now()) {
   try {
     barWave.refresh();
     // La ola de lo ya escuchado solo se mueve si suena, se ve y nadie arrastra.
-    progressWave.sync({ moving: glideOptions().playing && glideOptions().visible && !isMotionReduced() });
+    const waveMoving = glideOptions().playing && glideOptions().visible && !isMotionReduced();
+    progressWave.sync({ moving: waveMoving });
+    progressWaveBack.sync({ moving: waveMoving });
     if (!isScrubbing) {
       const opts = glideOptions();
       if (!opts.visible) {

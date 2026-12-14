@@ -132,20 +132,25 @@
       if (effect.playState !== 'running') effect.play();
     }
   }
-  // La ola de lo ya escuchado: un periodo (20 px) en bucle, solo mientras suena
-  // y se ve. En pausa se queda donde estaba; el CSS la aplana.
-  let waveEffect = null;
+  // La ola de lo ya escuchado: dos capas que deslizan un periodo en bucle, la de
+  // detrás más lenta. Solo mientras suena y se ve; en pausa se quedan donde
+  // estaban y el CSS las hunde en la línea.
+  const WAVES = [{ id: 'fp-wave-line', period: 24, ms: 2600 }, { id: 'fp-wave-back', period: 36, ms: 4200 }];
+  const waveEffects = new Map();
   function syncWave() {
-    const line = $('fp-wave-line');
     const moving = Boolean(view?.hasTrack && view.playing) && !reduceMotion.matches && !document.hidden;
-    if (!line?.animate) return;
-    if (!moving) {
-      if (reduceMotion.matches) { waveEffect?.cancel(); waveEffect = null; }
-      else if (waveEffect?.playState === 'running') waveEffect.pause();
-      return;
+    for (const { id, period, ms } of WAVES) {
+      const line = $(id);
+      if (!line?.animate) continue;
+      let effect = waveEffects.get(id);
+      if (!moving) {
+        if (reduceMotion.matches) { effect?.cancel(); waveEffects.delete(id); }
+        else if (effect?.playState === 'running') effect.pause();
+        continue;
+      }
+      if (!effect) waveEffects.set(id, line.animate([{ translate: '0 0' }, { translate: `${period}px 0` }], { duration: ms, iterations: Infinity, easing: 'linear' }));
+      else if (effect.playState !== 'running') effect.play();
     }
-    if (!waveEffect) waveEffect = line.animate([{ translate: '0 0' }, { translate: '20px 0' }], { duration: 1400, iterations: Infinity, easing: 'linear' });
-    else if (waveEffect.playState !== 'running') waveEffect.play();
   }
   reduceMotion.addEventListener('change', () => { syncMesh(); syncWave(); });
   document.addEventListener('visibilitychange', () => { syncMesh(); syncWave(); });

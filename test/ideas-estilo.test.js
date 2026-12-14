@@ -161,7 +161,9 @@ test('Música: barra recta como la de Apple, con una ola unida a lo ya escuchado
   assert.match(css, /--track: color-mix\(in oklab, var\(--art-1\) 30%, rgb\(255 255 255 \/ 0\.26\)\);/);
   // La ola se repite cada 20 px y se ve solo mientras suena y nadie toca la barra.
   // Unida a la línea: del mismo color que lo escuchado y apoyada en ella (crece desde abajo).
-  assert.match(css, /\.bar-ola-trazo \{[^}]*top: 8px;[^}]*height: 8px;[^}]*background: var\(--played\);[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 20px 8px repeat-x;[^}]*transform-origin: 50% 100%;\s*scale: 1 0;/);
+  assert.match(css, /\.bar-ola-trazo \{[^}]*top: 8px;[^}]*height: 8px;[^}]*background: linear-gradient\(to top, var\(--played\) 30%, color-mix\(in oklab, var\(--played\) 62%, transparent\)\);[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 24px 8px repeat-x;[^}]*transform-origin: 50% 100%;\s*scale: 1 0;/);
+  // Detrás, una segunda ola más larga, clara y lenta para dar profundidad.
+  assert.match(css, /\.bar-ola-fondo \{[^}]*top: 6px;[^}]*height: 10px;[^}]*background: var\(--played\);[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 36px 10px repeat-x;[^}]*opacity: 0\.32;/);
   assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola \{\s*opacity: 1;/);
   assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola-trazo \{\s*scale: 1 1;/);
   // Al pasar el ratón la ola se aparta y la línea recta engorda; al arrastrar, un poco más.
@@ -171,14 +173,15 @@ test('Música: barra recta como la de Apple, con una ola unida a lo ya escuchado
   assert.match(css, /\.player-progress:has\(\.bar:is\(:hover, :focus-visible, \[data-scrubbing="true"\]\)\) \.player-times/);
   // Nunca una pseudo dentro de :is(): invalidaría la regla entera.
   assert.doesNotMatch(css, /:is\([^)]*::(before|after)/);
-  assert.match(read('renderer/index.html'), /<i class="bar-ola"><i class="bar-ola-trazo" id="player-ola"><\/i><\/i>/);
+  assert.match(read('renderer/index.html'), /<i class="bar-ola"><i class="bar-ola-trazo bar-ola-fondo" id="player-ola-fondo"><\/i><i class="bar-ola-trazo" id="player-ola"><\/i><\/i>/);
   const music = read('renderer/modules/music.js');
+  assert.match(music, /createProgressWave\(\$\('player-ola-fondo'\), WAVE_BACK\)/);
   assert.equal((music.match(/setText\(playerRemaining, duration > 0 \? `-\$\{formatTime\(/g) || []).length, 2, 'lo que queda, con signo menos');
-  assert.match(music, /progressWave\.sync\(\{ moving: glideOptions\(\)\.playing && glideOptions\(\)\.visible && !isMotionReduced\(\) \}\)/);
+  assert.match(music, /const waveMoving = glideOptions\(\)\.playing && glideOptions\(\)\.visible && !isMotionReduced\(\);\s*progressWave\.sync\(\{ moving: waveMoving \}\);\s*progressWaveBack\.sync\(\{ moving: waveMoving \}\);/);
 });
 
 test('progress-wave.js: la ola avanza solo mientras se mueve y se queda quieta donde estaba', async () => {
-  const { createProgressWave, WAVE_PERIOD_PX } = await import('../renderer/modules/progress-wave.js');
+  const { createProgressWave, WAVE_PERIOD_PX, WAVE_LOOP_MS, WAVE_BACK } = await import('../renderer/modules/progress-wave.js');
   const calls = [];
   const effect = { playState: 'running', pause() { this.playState = 'paused'; calls.push('pause'); }, play() { this.playState = 'running'; calls.push('play'); }, cancel() { calls.push('cancel'); } };
   const line = { animate(frames, options) { calls.push(['animate', frames, options]); return effect; } };
@@ -191,6 +194,11 @@ test('progress-wave.js: la ola avanza solo mientras se mueve y se queda quieta d
   wave.sync({ moving: false });
   wave.sync({ moving: true });
   assert.deepEqual(calls.slice(1), ['pause', 'play'], 'en pausa se para y luego sigue desde ahí');
+  const back = [];
+  createProgressWave({ animate: (frames, options) => { back.push([frames, options]); return effect; } }, WAVE_BACK).sync({ moving: true });
+  assert.deepEqual(back[0][0][1], { translate: '36px 0' });
+  assert.equal(back[0][1].duration, WAVE_BACK.ms, 'la ola de detrás va más lenta');
+  assert.ok(WAVE_BACK.ms > WAVE_LOOP_MS);
   createProgressWave(null).sync({ moving: true });
   createProgressWave({}).sync({ moving: true });
 });
@@ -209,7 +217,8 @@ test('reproductor flotante: fondo vivo con manchas que se paran con movimiento r
   assert.match(player, /\.fp, \.fp-mesh, \.fp-lines/);
   assert.match(player, /\.fp-progress \{\s*position: relative;\s*height: 20px;\s*overflow: hidden;/);
   assert.doesNotMatch(player, /\.fp-progress i::after \{ opacity: 0; \}/);
-  assert.match(player, /\.fp-wave-line \{[^}]*background: var\(--fp-played\);[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 20px 8px repeat-x;[^}]*transform-origin: 50% 100%;/);
+  assert.match(player, /\.fp-wave-line \{[^}]*background: linear-gradient\(to top, var\(--fp-played\) 30%[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 24px 8px repeat-x;[^}]*transform-origin: 50% 100%;/);
+  assert.match(player, /\.fp-wave-back \{[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 36px 10px repeat-x;[^}]*opacity: 0\.32;/);
   assert.match(player, /\.fp\[data-playing="true"\] \.fp-time:not\(:hover\) \.fp-wave \{ opacity: 1; \}/);
   assert.match(player, /\.fp-time:hover \.fp-progress i::after \{ height: 8px; \}/);
   const script = read('renderer/floating-player.js');
@@ -219,5 +228,6 @@ test('reproductor flotante: fondo vivo con manchas que se paran con movimiento r
   assert.match(script, /effect\.playbackRate = view\.playing \? 1 : 0\.3;/);
   assert.match(script, /style\.translate = `\$\{\(\(fraction - 1\) \* 100\)\.toFixed\(3\)\}% 0`/);
   assert.match(script, /function syncWave\(\)/);
-  assert.match(read('renderer/floating-player.html'), /<i id="fp-progress"><b class="fp-wave"><b class="fp-wave-line" id="fp-wave-line"><\/b><\/b><\/i>/);
+  assert.match(read('renderer/floating-player.html'), /<i id="fp-progress"><b class="fp-wave"><b class="fp-wave-line fp-wave-back" id="fp-wave-back"><\/b><b class="fp-wave-line" id="fp-wave-line"><\/b><\/b><\/i>/);
+  assert.match(script, /\{ id: 'fp-wave-line', period: 24, ms: 2600 \}, \{ id: 'fp-wave-back', period: 36, ms: 4200 \}/);
 });

@@ -230,34 +230,47 @@
   background: var(--played);
 }
 
-/* La ola (versión A): agua que sube desde la línea. Una forma rellena del
-   mismo color que lo ya escuchado, con la base pegada justo encima de la línea,
-   así ola y línea se leen como una sola pieza. Se repite cada 20 px y
-   progress-wave.js la desliza en bucle mientras suena; en pausa se hunde en la
-   línea y al tocar la barra se retira para que la línea engorde. Se funde al
-   llegar al punto donde va la canción. */
+/* La ola: agua que sube desde la línea de lo ya escuchado, del mismo color y
+   pegada a ella, así ola y línea se leen como una sola pieza. Son dos capas
+   con forma de seno de verdad: delante una ola baja y suave (cada 24 px) con
+   un degradado que se aclara hacia la cresta, y detrás otra más larga, clara y
+   lenta (cada 36 px) que da profundidad. progress-wave.js las desliza en bucle
+   a distinta velocidad mientras suena; en pausa se hunden en la línea y al
+   tocar la barra se retiran para que la línea engorde. */
 :root .panel.panel .bar-ola {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent);
+  /* Se funde al llegar al punto donde va la canción. */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 320ms ease;
+  transition: opacity 360ms ease;
 }
 :root .panel.panel .bar-ola-trazo {
   position: absolute;
   top: 8px;
-  left: -20px;
+  left: -24px;
   right: 0;
   height: 8px;
-  background: var(--played);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='8' viewBox='0 0 20 8'%3E%3Cpath d='M-10 8L-10 5Q-5 0 0 5T10 5T20 5T30 5L30 8Z' fill='%23000'/%3E%3C/svg%3E") 0 100% / 20px 8px repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='8' viewBox='0 0 20 8'%3E%3Cpath d='M-10 8L-10 5Q-5 0 0 5T10 5T20 5T30 5L30 8Z' fill='%23000'/%3E%3C/svg%3E") 0 100% / 20px 8px repeat-x;
+  /* Más opaca abajo, donde se une con la línea; más ligera en la cresta. */
+  background: linear-gradient(to top, var(--played) 30%, color-mix(in oklab, var(--played) 62%, transparent));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 8L0 4.70L1 4.05L2 3.45L3 2.93L4 2.53L5 2.29L6 2.20L7 2.29L8 2.53L9 2.93L10 3.45L11 4.05L12 4.70L13 5.35L14 5.95L15 6.47L16 6.87L17 7.11L18 7.20L19 7.11L20 6.87L21 6.47L22 5.95L23 5.35L24 4.70L24 8Z' fill='%23000'/%3E%3C/svg%3E") 0 100% / 24px 8px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 8L0 4.70L1 4.05L2 3.45L3 2.93L4 2.53L5 2.29L6 2.20L7 2.29L8 2.53L9 2.93L10 3.45L11 4.05L12 4.70L13 5.35L14 5.95L15 6.47L16 6.87L17 7.11L18 7.20L19 7.11L20 6.87L21 6.47L22 5.95L23 5.35L24 4.70L24 8Z' fill='%23000'/%3E%3C/svg%3E") 0 100% / 24px 8px repeat-x;
   transform-origin: 50% 100%;
   scale: 1 0;
-  transition: scale 420ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1));
+  transition: scale 520ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1));
+}
+:root .panel.panel .bar-ola-fondo {
+  top: 6px;
+  left: -36px;
+  height: 10px;
+  background: var(--played);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10' viewBox='0 0 36 10'%3E%3Cpath d='M0 10L0 1.50L1 1.55L2 1.69L3 1.92L4 2.23L5 2.61L6 3.05L7 3.54L8 4.06L9 4.60L10 5.14L11 5.66L12 6.15L13 6.59L14 6.97L15 7.28L16 7.51L17 7.65L18 7.70L19 7.65L20 7.51L21 7.28L22 6.97L23 6.59L24 6.15L25 5.66L26 5.14L27 4.60L28 4.06L29 3.54L30 3.05L31 2.61L32 2.23L33 1.92L34 1.69L35 1.55L36 1.50L36 10Z' fill='%23000'/%3E%3C/svg%3E") 0 100% / 36px 10px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10' viewBox='0 0 36 10'%3E%3Cpath d='M0 10L0 1.50L1 1.55L2 1.69L3 1.92L4 2.23L5 2.61L6 3.05L7 3.54L8 4.06L9 4.60L10 5.14L11 5.66L12 6.15L13 6.59L14 6.97L15 7.28L16 7.51L17 7.65L18 7.70L19 7.65L20 7.51L21 7.28L22 6.97L23 6.59L24 6.15L25 5.66L26 5.14L27 4.60L28 4.06L29 3.54L30 3.05L31 2.61L32 2.23L33 1.92L34 1.69L35 1.55L36 1.50L36 10Z' fill='%23000'/%3E%3C/svg%3E") 0 100% / 36px 10px repeat-x;
+  opacity: 0.32;
+  transition: scale 640ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1));
 }
 :root .panel.panel .player[data-state="ok"][data-playing="true"] .bar:not(:hover, :focus-visible, [data-scrubbing="true"]) .bar-ola {
   opacity: 1;
