@@ -1,0 +1,443 @@
+/* =============================================================================
+   renderer/michi-pro.css — La isla con el sistema visual «Michi Pro»
+   -----------------------------------------------------------------------------
+   Última capa de index.html. Aplica docs/sistema-visual-michi.md a la isla y
+   al panel: la misma letra, escala de espacios, radios, colores y movimiento
+   que la Casa (renderer/casa-pro.css) y la landing (landing/pro.css).
+
+   Qué cambia a la vista:
+   • Letra Inter con tracking óptico: títulos apretados, textos de lectura
+     holgados y números tabulares en las horas.
+   • Superficies en tres alturas (negro de la isla, tarjeta, relleno) sin
+     bordes: la profundidad sale del tono y de un filo de luz de medio píxel.
+   • Pestañas en un control segmentado, herramientas agrupadas en cápsula.
+   • Accesos de Inicio como mosaicos de centro de control: icono de color en
+     un círculo, texto a la izquierda.
+   • Un solo acento (el azul del sistema) para la acción principal y el foco;
+     el dorado de Premium solo en lo que es Premium.
+   • Movimiento con la misma curva de salida en todo el panel.
+
+   Rendimiento: sin desenfoques, sin bucles y sin !important. Respeta el
+   movimiento reducido y el contraste forzado.
+   ============================================================================= */
+
+@font-face {
+  font-family: "Michi Pro";
+  src: url("../assets/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --pro-font: "Michi Pro", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  /* Superficies */
+  --pro-island: #000000;
+  --pro-card: #1c1c1e;
+  --pro-tile: #2c2c2e;
+  --pro-tile-hover: #3a3a3c;
+  --pro-fill: rgba(118, 118, 128, 0.2);
+  --pro-fill-hover: rgba(118, 118, 128, 0.3);
+  --pro-sep: rgba(84, 84, 88, 0.55);
+  --pro-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.09);
+  --pro-label: #ffffff;
+  --pro-label-2: rgba(235, 235, 245, 0.62);
+  --pro-label-3: rgba(235, 235, 245, 0.34);
+
+  /* Color */
+  --pro-accent: #0a84ff;
+  --pro-accent-hover: #339aff;
+  --pro-green: #30d158;
+  --pro-red: #ff453a;
+  --pro-gold: linear-gradient(135deg, #f6d78f, #d6a243);
+
+  /* Radios y movimiento */
+  --pro-r-sm: 10px;
+  --pro-r-md: 14px;
+  --pro-r-lg: 22px;
+  --pro-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pro-fast: 160ms;
+  --pro-base: 240ms;
+
+  /* Los tokens que leen island-coucou.css y las capas anteriores. */
+  --cc-font: var(--pro-font);
+  --cc-ink: var(--pro-label);
+  --cc-ink-2: #f2f2f7;
+  --cc-dim: var(--pro-label-2);
+  --cc-dim-2: rgba(235, 235, 245, 0.6);
+  --cc-dim-3: var(--pro-label-3);
+  --cc-dim-4: rgba(235, 235, 245, 0.3);
+  --cc-card: var(--pro-card);
+  --cc-card-flat: var(--pro-tile);
+  --cc-tab-on: #48484a;
+  --cc-seg-on: #48484a;
+  --cc-hairline: transparent;
+  --cc-pill-edge: transparent;
+  --cc-btn-2: var(--pro-fill);
+  --cc-btn-2-hover: var(--pro-fill-hover);
+  --cc-hover: rgba(255, 255, 255, 0.07);
+  --cc-bar: rgba(118, 118, 128, 0.24);
+  --cc-primary: var(--pro-accent);
+  --cc-primary-ink: #ffffff;
+  --cc-wash: rgba(255, 255, 255, 0.04);
+  --cc-glow: rgba(255, 255, 255, 0.1);
+  --focus-ring: var(--pro-accent);
+}
+
+:root[data-theme="light"] {
+  --pro-card: #ffffff;
+  --pro-tile: #f2f2f7;
+  --pro-tile-hover: #e5e5ea;
+  --pro-fill: rgba(118, 118, 128, 0.12);
+  --pro-fill-hover: rgba(118, 118, 128, 0.2);
+  --pro-sep: rgba(60, 60, 67, 0.18);
+  --pro-edge: inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --pro-label: #000000;
+  --pro-label-2: rgba(60, 60, 67, 0.7);
+  --pro-label-3: rgba(60, 60, 67, 0.4);
+  --pro-accent: #007aff;
+  --pro-accent-hover: #1a87ff;
+  --pro-green: #34c759;
+
+  --cc-ink-2: #1c1c1e;
+  --cc-dim-2: rgba(60, 60, 67, 0.66);
+  --cc-dim-4: rgba(60, 60, 67, 0.36);
+  --cc-tab-on: #ffffff;
+  --cc-seg-on: #ffffff;
+  --cc-hover: rgba(0, 0, 0, 0.05);
+  --cc-bar: rgba(118, 118, 128, 0.16);
+  --cc-wash: rgba(0, 0, 0, 0.03);
+  --cc-glow: rgba(0, 0, 0, 0.05);
+}
+
+/* ---------- 1. Letra ---------- */
+
+.panel,
+.island {
+  font-family: var(--pro-font);
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+}
+
+.panel :is(h1, h2, h3, .card-title, .section-title) {
+  letter-spacing: -0.018em;
+}
+
+/* ---------- 2. Barra superior: control segmentado y herramientas en cápsula ---------- */
+
+:root .panel .topbar .tabbar,
+:root[data-tabbar-transparent="true"] .panel .topbar .tabbar {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--pro-fill);
+}
+
+:root .panel .topbar .tabbar .tab,
+:root .panel .coucou-more-btn {
+  width: 34px;
+  min-width: 34px;
+  height: 28px;
+  min-height: 28px;
+  border-radius: 999px;
+  color: var(--pro-label-2);
+  transition: color var(--pro-fast) var(--pro-ease-out), background-color var(--pro-fast) var(--pro-ease-out);
+}
+
+:root .panel .topbar .tabbar .tab svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root .panel .topbar .tabbar .tab.is-active {
+  color: var(--pro-label);
+}
+
+:root .panel .topbar .tabbar .tab-indicator,
+:root[data-tabbar-transparent="true"] .panel .topbar .tabbar .tab-indicator,
+:root[data-theme="light"] .panel .topbar .tabbar .tab-indicator {
+  border-radius: 999px;
+  background: var(--cc-tab-on);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="light"] .panel .topbar .tabbar .tab-indicator {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+:root .panel .topbar .topbar-tools {
+  gap: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--pro-fill);
+}
+
+:root .panel .topbar .topbar-tools > * {
+  border-radius: 999px;
+}
+
+:root .panel .topbar .topbar-tools > :is(button, .bell, .panel-collapse) {
+  color: var(--pro-label-2);
+}
+
+:root .panel .topbar .topbar-tools > :is(button, .bell, .panel-collapse):hover:not(:disabled) {
+  background: var(--cc-hover);
+  color: var(--pro-label);
+}
+
+/* ---------- 3. Tarjetas: tono, no borde ---------- */
+
+:root .panel :is(.coucou-hero-card, .coucou-pills-card, .player-main, .lyrics, .links, .views) {
+  border: 0;
+  border-radius: var(--pro-r-lg);
+  background-color: var(--pro-card);
+  box-shadow: var(--pro-edge);
+}
+
+:root .panel .views {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* El velo de color sube más suave: se nota el estado sin teñir la tarjeta. */
+.coucou-hero-card::after {
+  opacity: 0.7;
+}
+
+.coucou-hero-time {
+  font-size: 50px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+
+.coucou-hero-date {
+  color: var(--pro-label-2);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+:root .panel .coucou-hero-status {
+  background: var(--pro-fill);
+  color: var(--pro-label-2);
+}
+
+/* Botones de Inicio: principal en azul, secundario en relleno. */
+:root .panel .coucou-hero-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pro-accent);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25), 0 4px 12px -4px rgba(10, 132, 255, 0.55);
+  transition: background-color var(--pro-fast) var(--pro-ease-out), scale var(--pro-fast) var(--pro-ease-out);
+}
+
+:root .panel .coucou-hero-btn:hover {
+  background: var(--pro-accent-hover);
+}
+
+:root .panel .coucou-hero-btn.is-muted {
+  background: var(--pro-fill);
+  color: var(--pro-label);
+  box-shadow: none;
+}
+
+:root .panel .coucou-hero-btn.is-muted:hover {
+  background: var(--pro-fill-hover);
+}
+
+:root .panel :is(.coucou-hero-btn, .coucou-pill, .tab, .btn):active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* ---------- 4. Accesos de Inicio: mosaicos de centro de control ---------- */
+
+:root .panel .coucou-pills-card {
+  grid-auto-rows: 44px;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+:root .panel .coucou-pill,
+:root .panel .coucou-pill:hover,
+:root .panel .coucou-pill[data-active="true"] {
+  height: 44px;
+  padding: 0 10px 0 46px;
+  border: 0;
+  border-radius: var(--pro-r-md);
+  background: var(--pro-tile);
+  box-shadow: none;
+  text-align: left;
+  transform: none;
+  filter: none;
+}
+
+:root .panel .coucou-pill {
+  transition: background-color var(--pro-fast) var(--pro-ease-out), scale var(--pro-fast) var(--pro-ease-out);
+}
+
+:root .panel .coucou-pill:hover {
+  background: var(--pro-tile-hover);
+}
+
+:root .panel .coucou-pill[data-active="true"] {
+  background: color-mix(in srgb, var(--pill-tone) 18%, var(--pro-tile));
+}
+
+:root .panel .coucou-pill-icon,
+:root[data-theme="light"] .panel .coucou-pill-icon,
+:root .panel .coucou-pill[data-active="true"] .coucou-pill-icon,
+:root[data-theme="light"] .panel .coucou-pill[data-active="true"] .coucou-pill-icon {
+  left: 9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pill-tone);
+  color: #ffffff;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.3);
+}
+
+:root .panel .coucou-pill-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+:root .panel .coucou-pill-copy {
+  align-items: flex-start;
+  gap: 1px;
+}
+
+:root .panel .coucou-pill-title {
+  color: var(--pro-label);
+  font: 600 12.5px/15px var(--pro-font);
+  letter-spacing: -0.005em;
+}
+
+:root .panel .coucou-pill-sub {
+  color: var(--pro-label-2);
+  font: 500 11px/13px var(--pro-font);
+}
+
+/* El punto de "activo" se queda como un punto, sin anillo. */
+:root .panel .coucou-pill::after {
+  box-shadow: none;
+}
+
+/* ---------- 5. Controles comunes del panel ---------- */
+
+:root .panel .btn-primary {
+  border: 0;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+:root .panel :is(.stepper, .focus-presets, .focus-goal, .workspace-search, .segmented, .seg) {
+  border: 0;
+  background: var(--pro-fill);
+}
+
+:root .panel :is(input[type="text"], input[type="search"], textarea):not(.voice-transcript) {
+  font-family: var(--pro-font);
+}
+
+:root .panel :is(textarea, input):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--pro-accent) 70%, transparent);
+  outline-offset: 0;
+}
+
+/* ---------- 6. Avisos dentro de la isla ---------- */
+
+#alert-title,
+#charging-label,
+#banner-label {
+  font-family: var(--pro-font);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--pro-label);
+}
+
+#alert-body {
+  color: var(--pro-label-2);
+  font-weight: 500;
+}
+
+#charging-percent,
+#activity-text {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+/* Nota: un campo en calma; el foco se nota sin gritar. */
+
+:root .panel .note-page .note {
+  border: 0;
+  border-radius: var(--pro-r-lg);
+  background: var(--cc-card);
+  box-shadow: var(--pro-edge);
+}
+
+:root .panel .note-page .note:focus-within {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pro-accent) 45%, transparent);
+}
+
+:root .panel .note-toolbar {
+  background: transparent;
+  border-bottom: 0.5px solid var(--pro-sep);
+}
+
+:root .panel .note .note-foot {
+  border-top: 0.5px solid var(--pro-sep);
+  background-image: none;
+}
+
+:root .panel #note-text:focus-visible {
+  outline: none;
+}
+
+:root[data-theme="light"] .panel .note-page .note {
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+/* ---------- 7. Premium: el dorado solo donde toca ---------- */
+
+.panel :is(.premium-badge, .plus-badge, .premium-tag) {
+  border: 0;
+  background: var(--pro-gold);
+  color: #3b2a07;
+  font-weight: 700;
+}
+
+/* ---------- 8. Accesibilidad ---------- */
+
+:root .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn, .btn):focus-visible {
+  outline: 2px solid var(--pro-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn) {
+    transition: none;
+  }
+
+  :root .panel :is(.coucou-hero-btn, .coucou-pill, .tab, .btn):active:not(:disabled) {
+    scale: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn) {
+  transition: none;
+}
+
+@media (forced-colors: active) {
+  :root .panel :is(.coucou-hero-card, .coucou-pills-card, .player-main, .lyrics, .links, .coucou-pill) {
+    border: 1px solid CanvasText;
+  }
+
+  :root .panel .coucou-pill-icon {
+    background: Canvas;
+    color: CanvasText;
+    outline: 1px solid CanvasText;
+  }
+}
