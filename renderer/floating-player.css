@@ -1,6 +1,7 @@
 /* Reproductor flotante de Michi: arrástralo desde cualquier sitio que no sea un botón.
-   Sigue el tema (oscuro o claro) y toma un tinte suave de la carátula.
-   Sin desenfoques ni animaciones en bucle. */
+   Sigue el tema (oscuro o claro) y toma los colores de la carátula, que se mueven
+   despacio mientras suena. Sin desenfoques; el movimiento va a saltos (10 por
+   segundo) para no gastar CPU, y se para en pausa o con movimiento reducido. */
 :root {
   color-scheme: dark;
   --fp-card: #121214;
@@ -15,6 +16,10 @@
   --fp-art-bg: #2c2c2e;
   --fp-accent: #30d158;
   --fp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fp-c1: 72 72 80;
+  --fp-c2: 58 58 66;
+  --fp-c3: 86 86 94;
+  --fp-wash: 0.78;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -29,6 +34,7 @@
     --fp-track: rgba(60, 60, 67, 0.16);
     --fp-art-bg: #e5e5ea;
     --fp-accent: #34c759;
+    --fp-wash: 0.42;
   }
 }
 
@@ -44,6 +50,9 @@ body {
   display: grid;
   grid-template-rows: auto auto auto 1fr;
   gap: 10px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   height: 100%;
   padding: 14px 16px 12px;
   border-radius: 26px;
@@ -53,6 +62,27 @@ body {
   user-select: none;
   transition: background-color 400ms var(--fp-ease);
   animation: fp-enter 420ms var(--fp-ease) both;
+}
+/* Fondo de color de la carátula: dos degradados que se deslizan despacio. */
+.fp::before {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(32deg, transparent 28%, rgb(var(--fp-c3) / 0.7) 48%, transparent 68%),
+    linear-gradient(118deg, rgb(var(--fp-c1) / 0.85), rgb(var(--fp-c2) / 0.6) 46%, rgb(var(--fp-c3) / 0.85));
+  opacity: 0;
+  transition: opacity 700ms var(--fp-ease);
+  animation: fp-drift 16s steps(160) infinite alternate;
+  animation-play-state: paused;
+}
+.fp[data-has-art="true"]::before { opacity: var(--fp-wash); }
+.fp[data-playing="true"]::before { animation-play-state: running; }
+@keyframes fp-drift {
+  from { transform: translate(-9%, -7%) rotate(-8deg); }
+  to { transform: translate(9%, 7%) rotate(8deg); }
 }
 @keyframes fp-enter {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }
@@ -148,29 +178,31 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
 }
 .fp[data-lyrics="false"] .fp-lyrics { display: none; }
-.fp-lines { display: grid; gap: 8px; padding-top: 6px; transition: transform 520ms var(--fp-ease); }
+.fp-lines { display: grid; gap: 10px; padding: 4px 2px 0 0; transition: transform 560ms var(--fp-ease); }
 .fp-line {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  text-wrap: pretty;
   color: var(--fp-label-3);
   transform-origin: left center;
-  transform: scale(0.94);
-  transition: color 360ms var(--fp-ease), transform 420ms var(--fp-ease);
+  transform: scale(0.96);
+  transition: color 360ms var(--fp-ease), transform 480ms var(--fp-ease), opacity 360ms var(--fp-ease);
 }
 .fp-line[data-state="now"] { color: var(--fp-label); transform: none; }
-.fp-line[data-state="past"] { color: var(--fp-label-3); }
+.fp-line[data-state="past"] { color: var(--fp-label-3); opacity: 0.7; }
 .fp-plain { margin: 0; font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: var(--fp-label-2); }
 .fp[data-plain="true"] .fp-lyrics { overflow-y: auto; -webkit-app-region: no-drag; }
 .fp-note { margin: 0; font-size: 12px; color: var(--fp-label-2); }
 .fp-note:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fp, .fp-lines, .fp-line, .fp-art, .fp-progress i, .fp-main svg, button { transition: none; animation: none; }
+  .fp, .fp::before, .fp-lines, .fp-line, .fp-art, .fp-progress i, .fp-main svg, button { transition: none; animation: none; }
 }
 @media (forced-colors: active) {
   .fp { border: 1px solid CanvasText; }
+  .fp::before { display: none; }
   .fp-line[data-state="now"] { color: Highlight; }
 }

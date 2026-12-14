@@ -105,14 +105,31 @@ test('reproductor flotante: tiempo pasado y restante, y cabe con o sin letra', (
   assert.match(css, /prefers-reduced-motion/);
 });
 
-test('estilo nuevo: sin desenfoques, bucles infinitos ni !important, y con movimiento reducido', () => {
+test('estilo nuevo: sin desenfoques ni !important; lo que se mueve siempre va a saltos', () => {
   for (const file of ['renderer/michi-ideas.css', 'renderer/floating-player.css']) {
     const css = read(file);
-    for (const banned of ['blur(', 'radial-gradient', 'infinite', '!important']) {
+    for (const banned of ['blur(', 'radial-gradient', '!important']) {
       assert.ok(!css.includes(banned), `${file} contiene ${banned}`);
+    }
+    // Una animación que no termina solo se permite a saltos (pocos fotogramas por segundo).
+    for (const [, value] of css.matchAll(/animation:\s*([^;]+);/g)) {
+      if (/\binfinite\b/.test(value)) assert.match(value, /steps\(\d+\)/, `${file}: ${value}`);
     }
   }
   const ideas = read('renderer/michi-ideas.css');
   assert.match(ideas, /prefers-reduced-motion/);
   assert.match(ideas, /data-reduce-motion="true"/);
+});
+
+test('Música: el fondo de color solo se mueve mientras suena y con la página abierta', () => {
+  const ideas = read('renderer/michi-ideas.css');
+  assert.match(ideas, /michi-music-drift 18s steps\(180\) infinite alternate/);
+  assert.match(ideas, /animation-play-state: paused;/);
+  assert.match(ideas, /\[data-tab="music"\] \.player\[data-playing="true"\] \.player-main::after/);
+  const player = read('renderer/floating-player.css');
+  assert.match(player, /\.fp\[data-playing="true"\]::before \{ animation-play-state: running; \}/);
+  assert.match(player, /\.fp::before, \.fp-lines/);
+  const script = read('renderer/floating-player.js');
+  assert.match(script, /--fp-c\$\{index \+ 1\}/);
+  assert.match(script, /function clearArtColors/);
 });

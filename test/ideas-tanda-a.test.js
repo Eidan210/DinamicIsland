@@ -217,7 +217,11 @@ test('estilos nuevos: antes de michi-pro y con las mismas reglas', () => {
   const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(links.at(-2), 'michi-ideas.css');
   const css = read('renderer/michi-ideas.css');
-  for (const banned of ['blur(', 'radial-gradient', 'infinite', '!important', 'filter:']) assert.ok(!css.includes(banned), banned);
+  for (const banned of ['blur(', 'radial-gradient', '!important', 'filter:']) assert.ok(!css.includes(banned), banned);
+  // Lo que no termina (el fondo de Música) va a saltos, como pide motion.css.
+  for (const [, value] of css.matchAll(/animation:\s*([^;]+);/g)) {
+    if (/\binfinite\b/.test(value)) assert.match(value, /steps\(\d+\)/, value);
+  }
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /\.alert-action/);
   assert.match(css, /\.pomo-ruler-input/);

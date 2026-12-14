@@ -405,3 +405,72 @@
 :root[data-theme="light"] .action-palette-results li[aria-selected="true"] {
   background: color-mix(in srgb, var(--pro-accent, #007aff) 13%, transparent);
 }
+
+/* =============================================================================
+   Música: fondo con los colores de la carátula que se mueve despacio y letra
+   grande que llena su columna, como Música en iPhone.
+   El movimiento va a saltos (10 por segundo) para no gastar CPU, solo corre
+   mientras suena la canción con la página de Música abierta y se para con
+   movimiento reducido.
+   ============================================================================= */
+:root[data-has-art] .panel.panel .player-main::after,
+:root[data-has-art] .panel.panel .lyrics::before {
+  inset: -60%;
+  border-radius: 0;
+  background:
+    linear-gradient(32deg, transparent 26%, color-mix(in srgb, var(--art-3) 62%, transparent) 48%, transparent 70%),
+    linear-gradient(118deg,
+      color-mix(in srgb, var(--art-1) 70%, transparent),
+      color-mix(in srgb, var(--art-2) 52%, transparent) 46%,
+      color-mix(in srgb, var(--art-3) 70%, transparent));
+  opacity: 0;
+  transition: opacity 700ms var(--pro-ease, ease);
+  animation: michi-music-drift 18s steps(180) infinite alternate;
+  animation-play-state: paused;
+}
+:root .panel.panel .lyrics::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  animation-delay: -9s;
+}
+:root .panel.panel .lyrics { isolation: isolate; }
+:root[data-has-art="true"] .panel.panel .player-main::after { opacity: 0.62; }
+:root[data-has-art="true"] .panel.panel .lyrics::before { opacity: 0.5; }
+:root[data-theme="light"][data-has-art="true"] .panel.panel .player-main::after { opacity: 0.4; }
+:root[data-theme="light"][data-has-art="true"] .panel.panel .lyrics::before { opacity: 0.32; }
+:root .panel.panel[data-tab="music"] .player[data-playing="true"] .player-main::after,
+:root .panel.panel[data-tab="music"] .player[data-playing="true"] .lyrics::before { animation-play-state: running; }
+@keyframes michi-music-drift {
+  from { transform: translate(-9%, -7%) rotate(-8deg); }
+  to { transform: translate(9%, 7%) rotate(8deg); }
+}
+
+/* Letra: grande, en negrita y a todo el ancho; la línea que suena, clara y sin cajita. */
+:root .panel.panel .lyrics-viewport {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 16px, #000 calc(100% - 20px), transparent 100%);
+}
+:root .panel.panel .lyrics[data-status="synced"] .lyrics-viewport::before,
+:root .panel.panel .lyrics[data-status="synced"] .lyrics-viewport::after { display: none; }
+:root .panel.panel .lyrics-head { border-bottom-color: transparent; }
+:root .panel.panel .lyrics .lyric {
+  padding: 4px 2px;
+  font-size: 16.5px;
+  font-weight: 750;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+  text-wrap: pretty;
+}
+:root .panel.panel .lyrics .lyric.is-current {
+  background: transparent;
+  color: var(--pro-label, #fff);
+}
+:root[data-theme="light"] .panel.panel .lyrics .lyric.is-current { color: #000; }
+@media (prefers-reduced-motion: reduce) {
+  :root .panel.panel .player-main::after,
+  :root .panel.panel .lyrics::before { animation: none; }
+}
+:root[data-reduce-motion="true"] .panel.panel .player-main::after,
+:root[data-reduce-motion="true"] .panel.panel .lyrics::before { animation: none; }

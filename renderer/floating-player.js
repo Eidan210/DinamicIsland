@@ -63,7 +63,10 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
   };
 
-  /** Un tinte suave sacado del color medio de la carátula (como Música en iPhone). */
+  /**
+   * Los colores de la carátula, como Música en iPhone: el medio da el tinte y
+   * tres zonas (izquierda, centro, derecha) dan el fondo de color que se mueve.
+   */
   function tintFromArt(img) {
     try {
       const canvas = document.createElement('canvas');
@@ -72,13 +75,23 @@
       const context = canvas.getContext('2d', { willReadFrequently: true });
       context.drawImage(img, 0, 0, 6, 6);
       const data = context.getImageData(0, 0, 6, 6).data;
-      let r = 0; let g = 0; let b = 0;
-      for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
-      const n = data.length / 4;
-      root.style.setProperty('--fp-tint', `rgb(${Math.round(r / n)} ${Math.round(g / n)} ${Math.round(b / n)} / 0.32)`);
+      const zones = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+      const all = [0, 0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        const zone = zones[Math.min(2, Math.floor(((i / 4) % 6) / 2))];
+        for (const sum of [zone, all]) { sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; sum[3] += 1; }
+      }
+      const rgb = (sum) => `${Math.round(sum[0] / sum[3])} ${Math.round(sum[1] / sum[3])} ${Math.round(sum[2] / sum[3])}`;
+      root.style.setProperty('--fp-tint', `rgb(${rgb(all)} / 0.32)`);
+      zones.forEach((zone, index) => root.style.setProperty(`--fp-c${index + 1}`, rgb(zone)));
+      root.dataset.hasArt = 'true';
     } catch {
-      root.style.removeProperty('--fp-tint');
+      clearArtColors();
     }
+  }
+  function clearArtColors() {
+    for (const name of ['--fp-tint', '--fp-c1', '--fp-c2', '--fp-c3']) root.style.removeProperty(name);
+    root.dataset.hasArt = 'false';
   }
   $('fp-art').addEventListener('load', (event) => tintFromArt(event.currentTarget));
 
@@ -119,7 +132,7 @@
     } else {
       art.removeAttribute('src');
       art.hidden = true;
-      root.style.removeProperty('--fp-tint');
+      clearArtColors();
     }
     $('fp-toggle').disabled = !view.canToggle;
     $('fp-toggle').setAttribute('aria-label', view.playing ? 'Pausar' : 'Reproducir');
