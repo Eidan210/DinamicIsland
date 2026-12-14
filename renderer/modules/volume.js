@@ -7,6 +7,8 @@
 //    • Con el panel abierto, la barra sale 1,5 s en lugar de la fecha.
 //  Windows 11 sigue enseñando su indicador (no se puede ocultar). Si prefieres
 //  solo el de Windows: "volumeIndicator": false en settings.json.
+//  La misma barra enseña el brillo de la pantalla con un sol
+//  ("brightnessIndicator").
 // =============================================================================
 
 import { $, setText } from './utils.js';
@@ -29,7 +31,10 @@ const topbarDeviceIcon = $('topbar-volume-icon');
 
 let topbarTimer = null;
 
+let hud = 'volume'; // 'volume' | 'brightness': la misma barra sirve para los dos
+
 function renderOutputDevice() {
+  hud = 'volume';
   const output = describeOutput();
   volumeEl.dataset.device = output.kind;
   topbarVolume.dataset.device = output.kind;
@@ -76,6 +81,7 @@ export function loadInitialVolume(volume) {
 
 function onVolumeChange(volume) {
   if (!volume || !Number.isFinite(volume.level)) return;
+  if (hud !== 'volume') renderOutputDevice();
   state.volume = { level: Math.min(1, Math.max(0, volume.level)), muted: volume.muted === true };
   renderVolume();
   if (!state.settings.volumeIndicator) return;
@@ -92,7 +98,35 @@ function onVolumeChange(volume) {
   }
 }
 
+/**
+ * Brillo de la pantalla (main/brightness-watch.js): la misma barra de la isla
+ * con un sol, 1,5 s. Solo con la isla cerrada; con el panel abierto ya tienes
+ * el brillo en Control rápido.
+ */
+export function showBrightness(value) {
+  const level = Number(value?.level);
+  if (!Number.isFinite(level) || state.settings.brightnessIndicator === false || state.isExpanded) return false;
+  const clamped = Math.min(1, Math.max(0, level));
+  const percent = Math.round(clamped * 100);
+  hud = 'brightness';
+  volumeEl.dataset.device = 'brightness';
+  volumeEl.dataset.muted = 'false';
+  volumeEl.dataset.level = clamped < 0.5 ? 'low' : 'high';
+  volumeEl.style.setProperty('--volume', String(clamped));
+  volumeDeviceIcon.setAttribute('href', '#i-sun');
+  volumeDeviceIcon.ownerSVGElement?.setAttribute('viewBox', '0 0 24 24');
+  setText(volumeName, 'Brillo');
+  setText(volumeValue, `${percent}%`);
+  volumeProgress.setAttribute('aria-label', 'Brillo de la pantalla');
+  volumeProgress.setAttribute('aria-valuenow', String(percent));
+  volumeProgress.setAttribute('aria-valuetext', `${percent}%`);
+  showVolume(VOLUME_MS);
+  updateShape();
+  return true;
+}
+
 export function initVolume() {
+  window.notch.brightness?.onChange?.(showBrightness);
   onAudioChange(renderOutputDevice);
   renderOutputDevice();
   window.notch.volume.onChange(onVolumeChange);

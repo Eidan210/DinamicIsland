@@ -26,6 +26,7 @@ export const state = {
     lyricsOffset: 0,
     lyricsVisible: true,
     volumeIndicator: true,
+    brightnessIndicator: true,
     glow: true,
     clawd: true,
     mascot: 'clawd',

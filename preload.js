@@ -331,6 +331,12 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onChange: (callback) => subscribe('volume:changed', callback),
   },
 
+  // ---------- Brillo de la pantalla (main/brightness-watch.js) ----------
+  brightness: {
+    /** Avisa cuando cambia el brillo del portátil: callback({ level de 0 a 1 }). */
+    onChange: (callback) => subscribe('brightness:change', callback),
+  },
+
   // ---------- Nota rápida ----------
   note: {
     /** Devuelve (Promise) { text } o, si no se pudo leer, { text: '', error }. */
@@ -753,6 +759,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     /** Premium: manda la respuesta al correo que se enseñó. */
     replySend: (token, text) => ipcRenderer.invoke('notices:reply-send', String(token), String(text)),
     replyCancel: (token) => ipcRenderer.send('notices:reply-cancel', String(token)),
+    /** Pulsa un botón de un aviso ({ type, token }): main decide si se permite. */
+    action: (action) => ipcRenderer.invoke('notices:action', { type: String(action?.type || ''), token: String(action?.token || '') }),
   },
 
   // ---------- Smart OCR local (Hito 2 · Imagen 4) ----------

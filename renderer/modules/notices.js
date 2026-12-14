@@ -44,6 +44,7 @@ const alertIconWrap = $('alert-icon-wrap');
 const alertTitle = $('alert-title');
 const alertBody = $('alert-body');
 const alertTime = $('alert-time');
+const alertActions = $('alert-actions');
 
 let notices = []; // del más antiguo al más nuevo
 let localCount = 0;
@@ -64,6 +65,43 @@ function iconFor(notice) {
 }
 
 /** Revisa lo que llega (de main.js o de esta página) para no fiarnos de nada raro. */
+const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file'];
+
+/** Botones del aviso (main/notice-actions-core.js decide qué hacen): hasta 2. */
+export function cleanNoticeActions(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((action) => action && ACTION_TYPES.includes(action.type) && typeof action.label === 'string' && action.label.trim())
+    .slice(0, 2)
+    .map((action) => ({ type: action.type, label: action.label.trim().slice(0, 24), token: typeof action.token === 'string' ? action.token.slice(0, 64) : '' }));
+}
+
+/** Pulsa un botón de un aviso; si falla, el botón lo dice. */
+async function runNoticeAction(action, button) {
+  if (!window.notch?.notices?.action) return;
+  button.disabled = true;
+  let result = null;
+  try { result = await window.notch.notices.action(action); } catch { result = null; }
+  button.disabled = false;
+  if (!result?.ok) button.textContent = 'No se pudo';
+}
+
+function createActionButtons(notice, className) {
+  return notice.actions.map((action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.dataset.action = action.type;
+    button.textContent = action.label;
+    button.addEventListener('pointerdown', (event) => event.stopPropagation());
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void runNoticeAction(action, button);
+    });
+    return button;
+  });
+}
+
 function cleanNotice(notice) {
   return {
     id: String(notice.id),
@@ -87,6 +125,7 @@ function cleanNotice(notice) {
     fromPhone: notice.fromPhone === true,
     phoneApp: notice.fromPhone === true && typeof notice.phoneApp === 'string' ? notice.phoneApp.slice(0, 40) : '',
     phoneBridge: notice.fromPhone === true && typeof notice.phoneBridge === 'string' ? notice.phoneBridge.slice(0, 40) : '',
+    actions: cleanNoticeActions(notice.actions),
     time: Number(notice.time) || Date.now(),
     unread: true,
   };
@@ -208,6 +247,12 @@ function renderAlert(notice) {
   alertIcon.setAttribute('href', `#${iconFor(notice)}`);
   setText(alertTitle, accessory && !notice.mode ? notice.text : notice.title);
   setText(alertBody, accessory && !notice.mode ? notice.title : notice.text);
+  if (alertActions) {
+    const buttons = notice.actions?.length ? createActionButtons(notice, 'alert-action') : [];
+    alertActions.replaceChildren?.(...buttons);
+    alertActions.hidden = buttons.length === 0;
+    alertEl.dataset.hasActions = String(buttons.length > 0);
+  }
 }
 
 /**
@@ -486,6 +531,7 @@ function createNoticeItem(group) {
     });
     actions.append(draftBtn);
   }
+  actions.append(...createActionButtons(notice, 'notice-action notice-extra-action'));
   if (actions.childElementCount) body.append(actions);
   if (replies.has(group.key)) body.append(createReplyForm(group.key));
   if (drafts.has(group.key)) body.append(createDraftForm(group.key));

@@ -39,6 +39,7 @@ const pomoLabel = $('pomo-label');
 const pomoMinutes = $('pomo-minutes');
 const pomoMinus = $('pomo-minus');
 const pomoPlus = $('pomo-plus');
+const pomoRuler = $('pomo-ruler');
 const pomoToggle = $('pomo-toggle');
 const pomoToggleText = $('pomo-toggle-text');
 const pomoReset = $('pomo-reset');
@@ -125,6 +126,7 @@ export function renderPomodoro({ animateRings = false } = {}) {
   pomoReset.disabled = status === 'idle';
   pomoMinus.disabled = locked || pomodoro.minutes <= STEP_MINUTES;
   pomoPlus.disabled = locked || pomodoro.minutes >= MAX_MINUTES;
+  syncRuler(pomodoro.minutes, locked);
   const customMinutes = $('focus-custom-minutes');
   if (customMinutes) setText(customMinutes, `${pomodoro.customMinutes ?? pomodoro.minutes} min`);
   presetButtons.forEach(button => {
@@ -308,6 +310,48 @@ export function togglePomodoro() {
   }
 }
 
+/**
+ * La regla de minutos: un deslizador con marcas de 5 en 5 (de 5 a 180).
+ * Mientras la arrastras solo cambia el número; al soltarla se guarda.
+ */
+export function rulerMinutes(value) {
+  const number = Math.round(Number(value) / STEP_MINUTES) * STEP_MINUTES;
+  if (!Number.isFinite(number)) return STEP_MINUTES;
+  return Math.min(MAX_MINUTES, Math.max(STEP_MINUTES, number));
+}
+
+let rulerDragging = false;
+
+function syncRuler(minutes, locked) {
+  if (!pomoRuler) return;
+  pomoRuler.disabled = locked;
+  if (rulerDragging) return;
+  const value = rulerMinutes(minutes);
+  pomoRuler.value = String(value);
+  pomoRuler.setAttribute('aria-valuetext', `${minutes} minutos`);
+  pomoRuler.style.setProperty('--ruler-fill', `${((value - STEP_MINUTES) / (MAX_MINUTES - STEP_MINUTES)) * 100}%`);
+}
+
+function initRuler() {
+  if (!pomoRuler) return;
+  pomoRuler.addEventListener('input', () => {
+    rulerDragging = true;
+    const value = rulerMinutes(pomoRuler.value);
+    setText(pomoMinutes, `${value} min`);
+    pomoRuler.setAttribute('aria-valuetext', `${value} minutos`);
+    pomoRuler.style.setProperty('--ruler-fill', `${((value - STEP_MINUTES) / (MAX_MINUTES - STEP_MINUTES)) * 100}%`);
+  });
+  pomoRuler.addEventListener('change', () => {
+    rulerDragging = false;
+    if (pomoRuler.disabled) return;
+    const value = rulerMinutes(pomoRuler.value);
+    if (value !== state.pomodoro.minutes) {
+      window.notch.pomodoro.setMinutes(value);
+      tapDial(1.02);
+    }
+  });
+}
+
 /** Botones − / +: de 5 en 5 minutos (entre 5 y 180). */
 function changeMinutes(direction) {
   const current = state.pomodoro.minutes;
@@ -336,6 +380,7 @@ export function initPomodoro() {
   });
   pomoMinus.addEventListener('click', () => changeMinutes(-1));
   pomoPlus.addEventListener('click', () => changeMinutes(1));
+  initRuler();
   presetButtons.forEach(button => button.addEventListener('click', () => {
     if (button.disabled || button.getAttribute('aria-pressed') === 'true') return;
     window.notch.pomodoro.setPreset(button.dataset.focusPreset);

@@ -1,0 +1,88 @@
+/* =============================================================================
+   renderer/michi-ideas.css — Piezas nuevas de la isla (ideas de diciembre)
+   -----------------------------------------------------------------------------
+   Va justo antes de michi-pro.css y usa sus tokens (--pro-*), así que se ve
+   igual que el resto del panel. Sin desenfoques, sin bucles y sin forzar reglas.
+
+   • Botones dentro de un aviso (Ahorro de energía, Abrir, Mostrar).
+   • La regla de minutos del Focus.
+   ============================================================================= */
+
+/* ── Botones de un aviso ─────────────────────────────────────────────────── */
+.alert-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+.alert-actions[hidden] { display: none; }
+.alert[data-has-actions="true"] { padding-right: 14px; }
+
+.alert-action {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pro-fill, rgba(118, 118, 128, 0.2));
+  color: var(--pro-label, #fff);
+  font: 600 12px/1 var(--pro-font, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
+}
+.alert-action:first-child {
+  background: var(--pro-accent, #0a84ff);
+}
+.alert-action:hover { background: var(--pro-fill-hover, rgba(118, 118, 128, 0.3)); }
+.alert-action:first-child:hover { background: var(--pro-accent-hover, #339aff); }
+.alert-action:disabled { cursor: default; opacity: 0.6; }
+.alert-action:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 2px; }
+
+/* ── Regla de minutos del Focus ──────────────────────────────────────────── */
+.pomo-ruler {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.pomo-ruler-input {
+  --ruler-fill: 11.4%;
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  border-radius: var(--pro-r-sm, 10px);
+  background:
+    linear-gradient(90deg, rgba(10, 132, 255, 0.22) 0 var(--ruler-fill), transparent var(--ruler-fill)),
+    repeating-linear-gradient(90deg, rgba(235, 235, 245, 0.55) 0 1px, transparent 1px calc((100% - 1px) / 7)) 0 100% / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg, rgba(235, 235, 245, 0.22) 0 1px, transparent 1px calc((100% - 1px) / 35)) 0 100% / 100% 6px no-repeat,
+    var(--pro-tile, #2c2c2e);
+  cursor: ew-resize;
+}
+.pomo-ruler-input::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 26px;
+  border-radius: 2px;
+  background: var(--pro-accent, #0a84ff);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+}
+.pomo-ruler-input:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 2px; }
+.pomo-ruler-input:disabled { cursor: default; opacity: 0.45; }
+
+.pomo-ruler-scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--pro-label-3, rgba(235, 235, 245, 0.34));
+  font: 500 10px/1 var(--pro-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-action { transition: none; }
+}
+@media (forced-colors: active) {
+  .alert-action, .pomo-ruler-input { border: 1px solid ButtonText; }
+}
+:root[data-reduce-motion="true"] .alert-action { transition: none; }

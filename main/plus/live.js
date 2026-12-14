@@ -32,6 +32,7 @@ function defaultDeps() {
     join: path.join,
     sendToRenderer: require('../bridge').sendToRenderer,
     addNotice: require('../notices').addNotice,
+    registerAction: action => require('../notice-actions').registerAction(action),
     setInterval, clearInterval, setTimeout,
   };
 }
@@ -54,10 +55,14 @@ function broadcast() {
   d().sendToRenderer('plus:live', [...items.values()]);
 }
 
-function finish(view) {
+function finish(view, file = '') {
   items.set(view.id, view);
   const notice = core.finishNotice(view);
-  if (notice) d().addNotice({ key: `live:${view.id}`, kind: 'live', alert: true, ...notice });
+  // Descarga lista: «Abrir» (si no es un programa) y «Mostrar» en el Explorador.
+  const actions = notice && file && view.state === 'done' && d().registerAction
+    ? [d().registerAction({ type: 'open-file', label: 'Abrir', file }), d().registerAction({ type: 'show-file', label: 'Mostrar', file })].filter(Boolean)
+    : [];
+  if (notice) d().addNotice({ key: `live:${view.id}`, kind: 'live', alert: true, ...notice, ...(actions.length ? { actions } : {}) });
   const t = d().setTimeout(() => { if (items.get(view.id) === view) { items.delete(view.id); broadcast(); } }, 10000);
   t?.unref?.();
 }
@@ -88,7 +93,7 @@ function scanDownloads() {
     // Chrome renombra «Unconfirmed 123.crdownload» a «informe.pdf.crdownload»: no es un final.
     const finalPath = entry.title !== 'Descarga' ? d().join(dir, entry.title) : '';
     items.delete(entry.id);
-    if (finalPath && d().exists(finalPath)) finish(core.downloadView({ ...entry, size: d().size(finalPath) ?? entry.size, state: 'done' }));
+    if (finalPath && d().exists(finalPath)) finish(core.downloadView({ ...entry, size: d().size(finalPath) ?? entry.size, state: 'done' }), finalPath);
   }
   if (downloads.size && !ticker) {
     ticker = d().setInterval(scanDownloads, 1000);

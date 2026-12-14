@@ -7,7 +7,8 @@
 //    • Barra superior del panel: la pila del iPhone, con el porcentaje dentro
 //      (si no está llena y enchufada).
 //    • Mini-muesca y píldora: la pila, solo cuando queda poca y no está cargando.
-//    • Aviso en la isla al bajar del 20 % y del 10 % sin el cargador.
+//    • Aviso en la isla al bajar del 20 % y del 10 % sin el cargador, con un
+//      botón que abre el ahorro de energía de Windows.
 //    • El widget de Home (renderer/widgets/battery.js) se entera con onBatteryUpdate.
 // =============================================================================
 
@@ -19,6 +20,9 @@ import { testLight } from './light.js';
 
 const LOW_LEVEL = 0.2; // 20 %
 const CRITICAL_LEVEL = 0.1; // 10 %
+// Botón del aviso: abre Configuración › Energía de Windows para activar el
+// ahorro (main/notice-actions.js). Windows no deja encenderlo sin tocar su plan.
+const SAVER_ACTION = [{ type: 'battery-saver', label: 'Ahorro de energía' }];
 
 const batteryEl = $('battery');
 // El número va dos veces dentro de la pila: claro (sobre lo vacío) y oscuro,
@@ -96,6 +100,7 @@ function checkWarnings() {
       title: 'Batería muy baja',
       text: `Queda un ${percent} %. Conecta el cargador ya.`,
       alert: true,
+      actions: SAVER_ACTION,
     });
   } else if (level <= LOW_LEVEL && !warned.low) {
     warned.low = true;
@@ -106,6 +111,7 @@ function checkWarnings() {
       title: 'Batería baja',
       text: `Queda un ${percent} %. Conecta el cargador.`,
       alert: true,
+      actions: SAVER_ACTION,
     });
   }
 }

@@ -279,6 +279,10 @@ function registerIpcHandlers() {
   onRendererRequest('notifications:open-app', (appId) => require('./windows-notifications').openNotificationApp(appId));
   onRendererRequest('notifications:apps', () => require('./windows-notifications').getNotificationApps(), { casa: true });
   // Premium: responder un correo desde su aviso (solo la isla; primero se ve a quién va)
+  onRendererRequest('notices:action', (request) => require('./notice-actions').runAction({
+    type: typeof request?.type === 'string' ? request.type.slice(0, 20) : '',
+    token: typeof request?.token === 'string' ? request.token.slice(0, 64) : '',
+  }));
   onRendererRequest('notices:reply-prepare', (id) => (Number.isSafeInteger(id) ? require('./mail-reply').prepare(id) : { ok: false, error: 'Aviso no válido.' }));
   onRendererRequest('notices:reply-send', (token, text) => require('./mail-reply').send(typeof token === 'string' ? token.slice(0, 64) : '', typeof text === 'string' ? text.slice(0, 6000) : ''));
   onRendererMessage('notices:reply-cancel', (token) => { if (typeof token === 'string') require('./mail-reply').cancel(token); });

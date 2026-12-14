@@ -14,6 +14,13 @@
 
 const { sendToRenderer } = require('./bridge');
 
+// Botones del aviso: se cargan solo si el aviso trae alguno.
+function noticeActions(actions) {
+  if (!Array.isArray(actions) || !actions.length) return {};
+  const clean = require('./notice-actions-core').cleanActions(actions);
+  return clean.length ? { actions: clean } : {};
+}
+
 const MAX_NOTICES = 30; // guardamos solo los últimos
 
 const notices = [];
@@ -33,6 +40,7 @@ function setNoticeFilter(fn) {
  * @param {string} [notice.kind]  de qué va: 'pomodoro', 'battery', 'error'... (elige el icono)
  * @param {'info'|'success'|'warning'|'danger'} [notice.tone]  el color
  * @param {boolean} [notice.alert]  además, enseñarlo en la isla unos segundos
+ * @param {object[]} [notice.actions]  hasta 2 botones de notice-actions.js
  * @param {string} [notice.key]   si ya hay un aviso con esta clave, este lo sustituye
  *                                 (así un mismo error no se repite diez veces)
  */
@@ -57,6 +65,7 @@ function addNotice({
   fromPhone = false,
   phoneApp = '',
   phoneBridge = '',
+  actions = [],
 }) {
   if (key) removeFromList(key);
   const notice = {
@@ -81,6 +90,7 @@ function addNotice({
     ...(fromPhone === true ? { fromPhone: true } : {}),
     ...(fromPhone === true && phoneApp ? { phoneApp: String(phoneApp).slice(0, 40) } : {}),
     ...(fromPhone === true && phoneBridge ? { phoneBridge: String(phoneBridge).slice(0, 40) } : {}),
+    ...noticeActions(actions),
     time: Date.now(),
   };
   // Modo gamer (Premium): mientras juegas, el aviso se guarda sin bajar a la isla.

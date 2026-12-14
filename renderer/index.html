@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="hey-michi.css" />
   <link rel="stylesheet" href="plus-tools.css" />
   <link rel="stylesheet" href="weather-scenes.css" />
+  <link rel="stylesheet" href="michi-ideas.css" />
   <link rel="stylesheet" href="michi-pro.css" />
 </head>
 <body>
@@ -973,6 +974,7 @@
           <span class="alert-body" id="alert-body"></span>
         </div>
         <span class="alert-time" id="alert-time" hidden>ahora</span>
+        <span class="alert-actions" id="alert-actions" hidden></span>
         <span class="accessory-status" aria-hidden="true"><svg class="accessory-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.4 2.8 2.8 5.6-6"/></svg><svg class="accessory-noise" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path class="noise-wave" d="M7.5 10.2v3.6m3-6v8.4m3-8.4v8.4m3-6v3.6"/><path class="noise-slash" d="M7.2 16.8 16.8 7.2"/></svg></span>
       </div>
 
@@ -2476,6 +2478,11 @@
                     <button class="step-btn" id="pomo-minus" type="button" aria-label="Quitar 5 minutos"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"></use></svg></button>
                     <span class="stepper-value" id="pomo-minutes">25 min</span>
                     <button class="step-btn" id="pomo-plus" type="button" aria-label="Añadir 5 minutos"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+                  </div>
+
+                  <div class="pomo-ruler" id="pomo-ruler-wrap">
+                    <input class="pomo-ruler-input" id="pomo-ruler" type="range" min="5" max="180" step="5" value="25" aria-label="Minutos de foco" aria-valuetext="25 minutos" />
+                    <span class="pomo-ruler-scale" aria-hidden="true"><span>5</span><span>60</span><span>120</span><span>180</span></span>
                   </div>
 
                   <div class="pomo-actions">
