@@ -19,7 +19,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 /** Saca solo las funciones pedidas del archivo (sin sus imports ni el DOM). */
-function loadExports(file, names) {
+function loadExports(file, names, prelude = '', constants = []) {
   const source = read(file);
   const parts = names.map((name) => {
     const start = source.indexOf(`export function ${name}(`);
@@ -27,7 +27,7 @@ function loadExports(file, names) {
     return source.slice(start, source.indexOf('\n}\n', start) + 2).replace('export function', 'function');
   });
   const context = {};
-  vm.runInNewContext(`${parts.join('\n')}\nthis.api = { ${names.join(', ')} };`, context);
+  vm.runInNewContext(`${prelude}\n${parts.join('\n')}\nthis.api = { ${[...names, ...constants].join(', ')} };`, context);
   return context.api;
 }
 
@@ -106,10 +106,12 @@ test('reproductor flotante: tiempo pasado y restante, y cabe con o sin letra', (
 });
 
 test('estilo nuevo: sin desenfoques ni !important; lo que se mueve siempre va a saltos', () => {
-  for (const file of ['renderer/michi-ideas.css', 'renderer/floating-player.css']) {
+  for (const file of ['renderer/michi-ideas.css', 'renderer/floating-player.css', 'renderer/music-mesh.css']) {
     const css = read(file);
-    for (const banned of ['blur(', 'radial-gradient', '!important']) {
-      assert.ok(!css.includes(banned), `${file} contiene ${banned}`);
+    // Las manchas de color de Música se difuminan con un degradado radial, nunca con blur.
+    const banned = file === 'renderer/michi-ideas.css' ? ['blur(', 'radial-gradient', '!important'] : ['blur(', '!important'];
+    for (const word of banned) {
+      assert.ok(!css.includes(word), `${file} contiene ${word}`);
     }
     // Una animación que no termina solo se permite a saltos (pocos fotogramas por segundo).
     for (const [, value] of css.matchAll(/animation:\s*([^;]+);/g)) {
@@ -121,15 +123,58 @@ test('estilo nuevo: sin desenfoques ni !important; lo que se mueve siempre va a 
   assert.match(ideas, /data-reduce-motion="true"/);
 });
 
-test('Música: el fondo de color solo se mueve mientras suena y con la página abierta', () => {
-  const ideas = read('renderer/michi-ideas.css');
-  assert.match(ideas, /michi-music-drift 18s steps\(180\) infinite alternate/);
-  assert.match(ideas, /animation-play-state: paused;/);
-  assert.match(ideas, /\[data-tab="music"\] \.player\[data-playing="true"\] \.player-main::after/);
+test('Música: el fondo vivo flota con Web Animations, solo con la página abierta y una canción', () => {
+  const html = read('renderer/index.html');
+  const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(links.indexOf('music-mesh.css') > links.indexOf('island-coucou.css'));
+  assert.equal(links.at(-3), 'music-mesh.css');
+  const mesh = '<span class="music-mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+  assert.equal(html.split(mesh).length - 1, 2, 'una capa en la tarjeta y otra en la letra');
+  assert.match(read('renderer/modules/main.js'), /initMusicMesh\(\);/);
+  const source = read('renderer/modules/music-mesh.js');
+  assert.match(source, /\.animate\(/);
+  assert.doesNotMatch(source, /setTimeout|setInterval|requestAnimationFrame/);
+  assert.match(source, /getCurrentTab\(\) === 'music' && hasTrack\(\)/);
+  assert.match(source, /getMotionScale\(\)/);
+  const { MESH_DRIFT, meshPose, MESH_RATE } = loadExports('renderer/modules/music-mesh.js', ['meshPose'], 'const TAU = 2 * Math.PI;\n' + source.match(/export const MESH_DRIFT = \[[\s\S]*?\];\nexport const MESH_RATE = [^\n]+/)[0].replace(/export /g, ''), ['MESH_DRIFT', 'MESH_RATE']);
+  assert.equal(MESH_DRIFT.length, 4);
+  for (const drift of MESH_DRIFT) {
+    assert.ok(Number.isInteger(drift.wobble), 'la vuelta cierra sin salto');
+    assert.equal(meshPose(drift, 0), meshPose(drift, 1));
+    assert.notEqual(meshPose(drift, 0), meshPose(drift, 0.5));
+  }
+  assert.ok(MESH_RATE.paused < MESH_RATE.playing);
+  const css = read('renderer/music-mesh.css');
+  assert.match(css, /:root\[data-has-art="true"\] \.panel\.panel \.music-mesh \{ opacity: 1; \}/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /forced-colors/);
+});
+
+test('Música: barra fina sin onda que engorda y saca el cabezal al pasar el ratón', () => {
+  const css = read('renderer/music-mesh.css');
+  assert.match(css, /\.bar-progress-track \{[^}]*height: 5px;[^}]*clip-path: none;/);
+  assert.match(css, /\.bar-progress-track::before \{ content: none; \}/);
+  assert.match(css, /\[data-scrubbing="true"\]\) \.bar-progress-track \{\s*height: 9px;/);
+  assert.match(css, /transform: translate\(50%, -50%\) scale\(0\);[^}]*animation: none;/);
+  assert.match(css, /\[data-scrubbing="true"\]\) \.bar-playhead-line \{\s*transform: translate\(50%, -50%\) scale\(1\);/);
+});
+
+test('Música: letra grande, la línea que suena entera y las demás apagadas según la distancia', () => {
+  const css = read('renderer/music-mesh.css');
+  assert.match(css, /\[data-status="synced"\] \.lyric \{[^}]*font-size: 18px;[^}]*font-weight: 800;[^}]*opacity: clamp\(0\.14, calc\(0\.46 - var\(--d, 1\) \* 0\.09\), 0\.46\);/);
+  assert.match(css, /\.lyric\.is-current \{[^}]*opacity: 1;[^}]*scale: 1;/);
+  assert.match(css, /--lyric-lit: #000;/);
+});
+
+test('reproductor flotante: fondo vivo con manchas que se paran con movimiento reducido', () => {
+  assert.match(read('renderer/floating-player.html'), /<span class="fp-mesh" aria-hidden="true"><i><\/i><i><\/i><i><\/i><i><\/i><\/span>/);
   const player = read('renderer/floating-player.css');
-  assert.match(player, /\.fp\[data-playing="true"\]::before \{ animation-play-state: running; \}/);
-  assert.match(player, /\.fp::before, \.fp-lines/);
+  assert.match(player, /\.fp\[data-has-art="true"\] \.fp-mesh \{ opacity: var\(--fp-wash\); \}/);
+  assert.match(player, /\.fp, \.fp-mesh, \.fp-lines/);
+  assert.match(player, /\.fp-progress \{ height: 5px; border-radius: 999px;/);
   const script = read('renderer/floating-player.js');
   assert.match(script, /--fp-c\$\{index \+ 1\}/);
   assert.match(script, /function clearArtColors/);
+  assert.match(script, /prefers-reduced-motion: reduce/);
+  assert.match(script, /effect\.playbackRate = view\.playing \? 1 : 0\.3;/);
 });

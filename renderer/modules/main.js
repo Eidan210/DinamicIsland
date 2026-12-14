@@ -60,6 +60,7 @@ import { initPomodoro, renderPomodoro } from './pomodoro.js';
 import { initMusic, loadInitialMedia, renderMedia, renderIslandToggle, renderLyricsToggle } from './music.js';
 import { initEq } from './eq.js';
 import { initBackdrop } from './backdrop.js';
+import { initMusicMesh } from './music-mesh.js';
 import { initLyrics, setLyrics } from './lyrics.js';
 import { initOutputs, setAudioState } from './outputs.js';
 import { initAirPods } from './airpods.js';
@@ -147,6 +148,7 @@ async function init() {
   initMusic();
   initEq();
   initBackdrop();
+  initMusicMesh();
   initLyrics();
   initOutputs();
   initAirPods();

@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="hey-michi.css" />
   <link rel="stylesheet" href="plus-tools.css" />
   <link rel="stylesheet" href="weather-scenes.css" />
+  <link rel="stylesheet" href="music-mesh.css" />
   <link rel="stylesheet" href="michi-ideas.css" />
   <link rel="stylesheet" href="michi-pro.css" />
 </head>
@@ -2180,6 +2181,8 @@
             <div class="player" id="player" data-state="starting" data-playing="false" data-has-art="false" data-can-seek="false">
 
               <div class="player-main">
+                <!-- Fondo vivo con los colores de la carátula (music-mesh.js lo mueve) -->
+                <span class="music-mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                 <!-- La carátula: se puede arrastrar a los lados para cambiar de canción -->
                 <div class="player-art-wrap" id="player-art-wrap" title="Desliza para cambiar de canción">
                   <div class="player-art-frame">
@@ -2258,6 +2261,7 @@
 
               <!-- Letra sincronizada (LRCLIB): la línea que suena, resaltada y centrada -->
               <div class="lyrics" id="lyrics" data-status="idle" aria-label="Letra">
+                <span class="music-mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                 <header class="lyrics-head">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lyrics"></use></svg>
                   <strong>Letra</strong>

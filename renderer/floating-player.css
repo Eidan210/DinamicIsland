@@ -1,7 +1,8 @@
 /* Reproductor flotante de Michi: arrástralo desde cualquier sitio que no sea un botón.
-   Sigue el tema (oscuro o claro) y toma los colores de la carátula, que se mueven
-   despacio mientras suena. Sin desenfoques; el movimiento va a saltos (10 por
-   segundo) para no gastar CPU, y se para en pausa o con movimiento reducido. */
+   Sigue el tema (oscuro o claro) y toma los colores de la carátula: cuatro
+   manchas suaves que flotan y se mezclan (las mueve floating-player.js con Web
+   Animations, más lentas en pausa y quietas con movimiento reducido). Sin
+   desenfoques: cada mancha se difumina con su propio degradado. */
 :root {
   color-scheme: dark;
   --fp-card: #121214;
@@ -16,10 +17,11 @@
   --fp-art-bg: #2c2c2e;
   --fp-accent: #30d158;
   --fp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fp-spring: cubic-bezier(0.25, 1.15, 0.4, 1);
   --fp-c1: 72 72 80;
   --fp-c2: 58 58 66;
   --fp-c3: 86 86 94;
-  --fp-wash: 0.78;
+  --fp-wash: 1;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -34,7 +36,7 @@
     --fp-track: rgba(60, 60, 67, 0.16);
     --fp-art-bg: #e5e5ea;
     --fp-accent: #34c759;
-    --fp-wash: 0.42;
+    --fp-wash: 0.92;
   }
 }
 
@@ -63,30 +65,48 @@ body {
   transition: background-color 400ms var(--fp-ease);
   animation: fp-enter 420ms var(--fp-ease) both;
 }
-/* Fondo de color de la carátula: dos degradados que se deslizan despacio. */
-.fp::before {
+/* Fondo vivo con los colores de la carátula, con un velo para leer bien. */
+.fp-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 800ms var(--fp-ease);
+  background: linear-gradient(150deg, rgb(var(--fp-c1) / 0.9), rgb(var(--fp-c3) / 0.75)), #08080b;
+}
+.fp-mesh i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform;
+  background: radial-gradient(closest-side, rgb(var(--blob)) 0%, rgb(var(--blob) / 0.72) 38%, rgb(var(--blob) / 0.24) 70%, transparent 100%);
+}
+.fp-mesh i:nth-child(1) { --blob: var(--fp-c1); width: 90%; height: 80%; top: -30%; left: -25%; }
+.fp-mesh i:nth-child(2) { --blob: var(--fp-c2); width: 85%; height: 75%; top: 15%; right: -30%; }
+.fp-mesh i:nth-child(3) { --blob: var(--fp-c3); width: 95%; height: 70%; bottom: -30%; left: 0; }
+.fp-mesh i:nth-child(4) { --blob: var(--fp-c2); width: 60%; height: 55%; top: -15%; left: 35%; opacity: 0.8; }
+.fp-mesh::after {
   content: "";
   position: absolute;
-  inset: -55%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    linear-gradient(32deg, transparent 28%, rgb(var(--fp-c3) / 0.7) 48%, transparent 68%),
-    linear-gradient(118deg, rgb(var(--fp-c1) / 0.85), rgb(var(--fp-c2) / 0.6) 46%, rgb(var(--fp-c3) / 0.85));
-  opacity: 0;
-  transition: opacity 700ms var(--fp-ease);
-  animation: fp-drift 16s steps(160) infinite alternate;
-  animation-play-state: paused;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.42));
 }
-.fp[data-has-art="true"]::before { opacity: var(--fp-wash); }
-.fp[data-playing="true"]::before { animation-play-state: running; }
-@keyframes fp-drift {
-  from { transform: translate(-9%, -7%) rotate(-8deg); }
-  to { transform: translate(9%, 7%) rotate(8deg); }
-}
+.fp[data-has-art="true"] .fp-mesh { opacity: var(--fp-wash); }
 @keyframes fp-enter {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }
   to { opacity: 1; transform: none; }
+}
+@media (prefers-color-scheme: light) {
+  .fp-mesh { background: linear-gradient(150deg, rgb(var(--fp-c1) / 0.7), rgb(var(--fp-c3) / 0.6)), #fff; }
+  .fp-mesh::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.4)); }
+}
+/* Sobre el color, el texto secundario y la barra se aclaran (u oscurecen, en claro). */
+.fp[data-has-art="true"] { --fp-label-2: rgba(255, 255, 255, 0.72); --fp-label-3: rgba(255, 255, 255, 0.38); --fp-track: rgba(255, 255, 255, 0.22); --fp-edge: rgba(255, 255, 255, 0.14); }
+@media (prefers-color-scheme: light) {
+  .fp[data-has-art="true"] { --fp-label-2: rgba(0, 0, 0, 0.6); --fp-label-3: rgba(0, 0, 0, 0.3); --fp-track: rgba(0, 0, 0, 0.12); --fp-edge: rgba(0, 0, 0, 0.08); }
 }
 button { -webkit-app-region: no-drag; }
 
@@ -145,12 +165,11 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   font-variant-numeric: tabular-nums;
 }
 .fp-time span:last-child { text-align: right; }
-.fp-progress { height: 4px; border-radius: 2px; background: var(--fp-track); overflow: hidden; }
+.fp-progress { height: 5px; border-radius: 999px; background: var(--fp-track); overflow: hidden; }
 .fp-progress i {
   display: block;
   height: 100%;
   width: 100%;
-  border-radius: 2px;
   background: var(--fp-label);
   transform-origin: left;
   transform: scaleX(0);
@@ -178,31 +197,32 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
 }
 .fp[data-lyrics="false"] .fp-lyrics { display: none; }
-.fp-lines { display: grid; gap: 10px; padding: 4px 2px 0 0; transition: transform 560ms var(--fp-ease); }
+.fp-lines { display: grid; gap: 12px; padding: 4px 2px 0 0; transition: transform 820ms var(--fp-spring); }
 .fp-line {
   margin: 0;
   font-size: 22px;
-  font-weight: 750;
-  letter-spacing: -0.025em;
-  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.16;
   text-wrap: pretty;
-  color: var(--fp-label-3);
+  color: var(--fp-label);
+  opacity: 0.36;
   transform-origin: left center;
-  transform: scale(0.96);
-  transition: color 360ms var(--fp-ease), transform 480ms var(--fp-ease), opacity 360ms var(--fp-ease);
+  transform: scale(0.95);
+  transition: opacity 520ms var(--fp-ease), transform 700ms var(--fp-spring);
 }
-.fp-line[data-state="now"] { color: var(--fp-label); transform: none; }
-.fp-line[data-state="past"] { color: var(--fp-label-3); opacity: 0.7; }
+.fp-line[data-state="now"] { opacity: 1; transform: none; }
+.fp-line[data-state="past"] { opacity: 0.2; }
 .fp-plain { margin: 0; font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: var(--fp-label-2); }
 .fp[data-plain="true"] .fp-lyrics { overflow-y: auto; -webkit-app-region: no-drag; }
 .fp-note { margin: 0; font-size: 12px; color: var(--fp-label-2); }
 .fp-note:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fp, .fp::before, .fp-lines, .fp-line, .fp-art, .fp-progress i, .fp-main svg, button { transition: none; animation: none; }
+  .fp, .fp-mesh, .fp-lines, .fp-line, .fp-art, .fp-progress i, .fp-main svg, button { transition: none; animation: none; }
 }
 @media (forced-colors: active) {
   .fp { border: 1px solid CanvasText; }
-  .fp::before { display: none; }
+  .fp-mesh { display: none; }
   .fp-line[data-state="now"] { color: Highlight; }
 }
