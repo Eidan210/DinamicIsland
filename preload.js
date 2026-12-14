@@ -332,6 +332,13 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   },
 
   // ---------- Brillo de la pantalla (main/brightness-watch.js) ----------
+  search: {
+    query: (query) => ipcRenderer.invoke('search:query', String(query || '')),
+    openApp: (appId) => ipcRenderer.invoke('search:open-app', String(appId || '')),
+    openFolder: (id) => ipcRenderer.invoke('search:open-folder', String(id || '')),
+    pin: (appId, pinned) => ipcRenderer.invoke('search:pin', String(appId || ''), pinned === true),
+    fileAction: (action) => ipcRenderer.invoke('notices:action', { type: String(action?.type || ''), token: String(action?.token || '') }),
+  },
   brightness: {
     /** Avisa cuando cambia el brillo del portátil: callback({ level de 0 a 1 }). */
     onChange: (callback) => subscribe('brightness:change', callback),

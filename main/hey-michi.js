@@ -644,6 +644,6 @@ function configureForTests(fake) {
 }
 
 module.exports = {
-  initHeyMichi, stopHeyMichi, onSettingsChanged, describe, downloadModel, sync, run, findModel, askMichi,
+  initHeyMichi, listApps, openApp, stopHeyMichi, onSettingsChanged, describe, downloadModel, sync, run, findModel, askMichi,
   configureForTests, MODEL_NAME, MODEL_URL, _internal: { onWake, handleHeard, startCommand, runRoutine },
 };

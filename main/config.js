@@ -63,6 +63,7 @@ const DEFAULT_SETTINGS = {
   lyrics: true, // buscar las letras en LRCLIB (la única conexión a internet de Notch)
   volumeIndicator: true, // al cambiar el volumen, la isla enseña una barra 1,5 s
   brightnessIndicator: true, // al cambiar el brillo del portátil, la misma barra con un sol
+  pinnedApps: [], // apps fijadas en el widget «Accesos» (Premium): [{ name, appId }]
   glow: true, // brillo de color alrededor de la isla (colores en renderer/styles.css, sección 1b)
   clipboard: true, // historial del portapapeles: los últimos 30 textos que copias (solo en memoria)
   // Clawd (Fase 5)
@@ -418,6 +419,7 @@ function validateSettings(data) {
   result.lyrics = result.lyrics !== false;
   result.volumeIndicator = result.volumeIndicator !== false;
   result.brightnessIndicator = result.brightnessIndicator !== false;
+  result.pinnedApps = require('./island-search-core').cleanPinned(result.pinnedApps);
   result.glow = result.glow !== false;
   result.clipboard = result.clipboard !== false;
   result.clawd = result.clawd !== false;

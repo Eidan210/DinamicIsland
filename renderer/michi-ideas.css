@@ -6,6 +6,7 @@
 
    • Botones dentro de un aviso (Ahorro de energía, Abrir, Mostrar).
    • La regla de minutos del Focus.
+   • El widget «Carpetas y apps» de Inicio.
    ============================================================================= */
 
 /* ── Botones de un aviso ─────────────────────────────────────────────────── */
@@ -79,10 +80,60 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Widget «Carpetas y apps» ────────────────────────────────────────────── */
+.widget-shortcuts {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+}
+.widget-shortcuts[data-size="1x1"] .widget-eyebrow { display: none; }
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+.widget-shortcuts[data-size="1x1"] .shortcuts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shortcut-item {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pro-label-2, rgba(235, 235, 245, 0.62));
+  cursor: pointer;
+}
+.shortcut-badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--pro-tile, #2c2c2e);
+  color: var(--pro-label, #fff);
+  font: 700 11px/1 var(--pro-font, system-ui, sans-serif);
+  transition: background var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
+}
+.shortcut-item[data-kind="folder"] .shortcut-badge { color: #64d2ff; }
+.shortcut-badge svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.shortcut-item:hover .shortcut-badge { background: var(--pro-tile-hover, #3a3a3c); }
+.shortcut-item:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 2px; border-radius: 10px; }
+.shortcut-name {
+  max-width: 100%;
+  overflow: hidden;
+  font: 500 10px/1.2 var(--pro-font, system-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.widget-shortcuts[data-size="1x1"] .shortcut-name { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .alert-action { transition: none; }
+  .alert-action, .shortcut-badge { transition: none; }
 }
 @media (forced-colors: active) {
   .alert-action, .pomo-ruler-input { border: 1px solid ButtonText; }
 }
-:root[data-reduce-motion="true"] .alert-action { transition: none; }
+:root[data-reduce-motion="true"] :is(.alert-action, .shortcut-badge) { transition: none; }

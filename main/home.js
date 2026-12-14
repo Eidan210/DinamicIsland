@@ -40,6 +40,7 @@ const WIDGET_SIZES = {
   'world-clock': ['2x1', '1x1'],
   countdown: ['1x1', '2x1'],
   weather: ['1x1', '2x1'],
+  shortcuts: ['2x1', '1x1'],
 };
 
 // Home la primera vez (o si home.json está mal)

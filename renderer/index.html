@@ -1418,7 +1418,7 @@
             <button class="michi-dialog-close" type="button" data-dialog-close aria-label="Cerrar paleta" title="Cerrar · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
           </header>
           <div class="action-palette-search">
-            <input id="action-palette-query" role="combobox" type="text" aria-label="Buscar acciones y notas" aria-autocomplete="list" aria-expanded="true" aria-controls="action-palette-results" placeholder="Busca una acción, sección o nota…" maxlength="160" autocomplete="off" spellcheck="false" autofocus>
+            <input id="action-palette-query" role="combobox" type="text" aria-label="Buscar acciones, apps, archivos y notas" aria-autocomplete="list" aria-expanded="true" aria-controls="action-palette-results" placeholder="Busca una acción, app, archivo o nota…" maxlength="160" autocomplete="off" spellcheck="false" autofocus>
             <kbd>Ctrl K</kbd>
           </div>
           <ul class="action-palette-results" id="action-palette-results" role="listbox" aria-label="Resultados"></ul>
@@ -1986,6 +1986,12 @@
                   <span class="widget-eyebrow">Tus accesos</span>
                   <div class="widget-links-list" id="home-links"></div>
                   <span class="widget-sub links-hint" id="home-links-empty" hidden>Añade tus enlaces en Focus</span>
+                </article>
+
+                <!-- Carpetas y apps: Descargas, Documentos, Escritorio y las apps fijadas -->
+                <article class="widget widget-shortcuts" data-widget="shortcuts" id="home-shortcuts" hidden>
+                  <span class="widget-eyebrow">Carpetas y apps</span>
+                  <div class="shortcuts-grid" id="home-shortcuts-grid"></div>
                 </article>
 
                 <!-- Batería: el nivel, si carga y cuánto queda -->

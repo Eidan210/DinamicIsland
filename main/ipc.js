@@ -279,6 +279,11 @@ function registerIpcHandlers() {
   onRendererRequest('notifications:open-app', (appId) => require('./windows-notifications').openNotificationApp(appId));
   onRendererRequest('notifications:apps', () => require('./windows-notifications').getNotificationApps(), { casa: true });
   // Premium: responder un correo desde su aviso (solo la isla; primero se ve a quién va)
+  // Paleta: apps del menú Inicio, carpetas y archivos (Premium) y el widget Accesos.
+  onRendererRequest('search:query', (query) => require('./island-search').search(String(query || '').slice(0, 80)));
+  onRendererRequest('search:open-app', (appId) => require('./island-search').openApp(String(appId || '').slice(0, 200)));
+  onRendererRequest('search:open-folder', (id) => require('./island-search').openFolder(String(id || '').slice(0, 20)));
+  onRendererRequest('search:pin', (appId, pinned) => require('./island-search').setPinned(String(appId || '').slice(0, 200), pinned === true));
   onRendererRequest('notices:action', (request) => require('./notice-actions').runAction({
     type: typeof request?.type === 'string' ? request.type.slice(0, 20) : '',
     token: typeof request?.token === 'string' ? request.token.slice(0, 64) : '',

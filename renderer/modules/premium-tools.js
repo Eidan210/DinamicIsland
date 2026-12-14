@@ -153,6 +153,34 @@ function paletteActions(pages) {
   return actions;
 }
 
+/**
+ * Resultados de fuera de Michi para la paleta: apps del menú Inicio (abrir y
+ * fijar en Accesos), tus carpetas y archivos por nombre. Main decide qué se
+ * puede abrir; aquí solo llegan nombres y fichas.
+ */
+export function systemEntries(system) {
+  if (!system?.ok) return [];
+  const out = [];
+  for (const app of (system.apps || []).slice(0, 5)) {
+    out.push([app.name, 'App', 'i-app-window', () => { void window.notch.search.openApp(app.appId); }]);
+    out.push([app.pinned ? `Quitar ${app.name} de Inicio` : `Fijar ${app.name} en Inicio`,
+      app.pinned ? 'Deja de verse en el widget Carpetas y apps' : 'Aparece en el widget Carpetas y apps',
+      'i-pin', () => { void window.notch.search.pin(app.appId, !app.pinned); }]);
+  }
+  for (const folder of (system.folders || []).slice(0, 3)) {
+    out.push([folder.label, 'Carpeta', 'i-folder', () => { void window.notch.search.openFolder(folder.id); }]);
+  }
+  for (const file of (system.files || []).slice(0, 5)) {
+    const open = (file.actions || []).find(action => action.type === 'open-file');
+    const show = (file.actions || []).find(action => action.type === 'show-file');
+    const action = open || show;
+    if (!action) continue;
+    out.push([file.name, open ? `Archivo en ${file.folder}` : `Archivo en ${file.folder} · se muestra en el Explorador`, 'i-doc',
+      () => { void window.notch.search.fileAction(action); }]);
+  }
+  return out;
+}
+
 const fold = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 function paletteRow(entry, index) {
@@ -215,13 +243,13 @@ function initActionPalette() {
     if (scroll) row.scrollIntoView({ block: 'nearest', container: 'nearest' });
   }
 
-  function render(actions, notes, { searching = false, readFailed = false, keepActive = false } = {}) {
+  function render(actions, notes, { searching = false, readFailed = false, keepActive = false, systemSearch = false } = {}) {
     const selected = keepActive ? entries[active] : null;
     entries = [...actions, ...notes];
     list.replaceChildren(...entries.map(paletteRow));
     list.scrollTop = 0;
     select(entries.length ? Math.max(0, entries.indexOf(selected)) : -1, Boolean(selected));
-    const message = readFailed ? 'No se pudo leer la biblioteca.' : searching ? 'Buscando en Memoria…'
+    const message = readFailed ? 'No se pudo leer la biblioteca.' : searching ? (systemSearch ? 'Buscando apps y archivos…' : 'Buscando en Memoria…')
       : entries.length ? '' : 'Sin coincidencias.';
     status.hidden = !message;
     setText(status, message);
@@ -246,15 +274,19 @@ function initActionPalette() {
         () => window.notch.plus.askMichi(order)]);
     }
     const findNotes = notesAllowed && Boolean(value);
-    render(actions, [], { searching: findNotes });
-    if (!findNotes) return;
+    const findSystem = Boolean(window.notch.search?.query) && value.length >= 2;
+    render(actions, [], { searching: findNotes || findSystem, systemSearch: findSystem && !findNotes });
+    if (!findNotes && !findSystem) return;
     searchTimer = setTimeout(async () => {
-      const result = await window.notch.memory.list(value).catch(() => null);
+      const [result, system] = await Promise.all([
+        findNotes ? window.notch.memory.list(value).catch(() => null) : null,
+        findSystem ? window.notch.search.query(value).catch(() => null) : null,
+      ]);
       if (version !== searchVersion || !dialog.open) return;
       const notes = (result?.notes || []).filter(note => !note.error).slice(0, 8)
         .map(note => [note.title, 'Nota de Memoria', 'i-w-note', () => openMemoryWorkspace(note.id)]);
-      render(actions, notes, { keepActive: true, readFailed: !result?.ok });
-    }, 100);
+      render(actions, [...systemEntries(system), ...notes], { keepActive: true, readFailed: findNotes && !result?.ok });
+    }, 140);
   }
 
   function open() {

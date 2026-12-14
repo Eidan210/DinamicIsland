@@ -27,6 +27,7 @@ export const state = {
     lyricsVisible: true,
     volumeIndicator: true,
     brightnessIndicator: true,
+    pinnedApps: [],
     glow: true,
     clawd: true,
     mascot: 'clawd',
