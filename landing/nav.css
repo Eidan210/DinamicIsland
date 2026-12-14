@@ -65,6 +65,23 @@ html { scroll-padding-top: calc(var(--nav-h) + 12px); }
   backdrop-filter: saturate(180%) blur(20px);
 }
 
+/* Sobre la portada negra la franja de la barra se funde con ella, también en tema claro. */
+.site-header[data-over="dark"] .nav-shell {
+  background: #000000;
+  color: #f5f5f7;
+}
+
+.site-header[data-over="dark"][data-scrolled="true"] .nav-shell {
+  background: rgba(0, 0, 0, 0.72);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Con el menú abierto la franja toma el mismo tono que la hoja, sin dejar ver el fondo claro. */
+.site-header[data-over="dark"][data-menu-open="true"] .nav-shell {
+  background: #1b1b1d;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
 /* ---------- Marca ---------- */
 .site-header .brand-group { justify-self: start; gap: 8px; }
 
