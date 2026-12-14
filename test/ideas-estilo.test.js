@@ -150,17 +150,20 @@ test('Música: el fondo vivo flota con Web Animations, solo con la página abier
   assert.match(css, /forced-colors/);
 });
 
-test('Música: barra como la de Apple, con ola en lo ya escuchado y recta en lo que falta', () => {
+test('Música: barra recta como la de Apple, con una ola fina encima de lo ya escuchado', () => {
   const css = read('renderer/music-mesh.css');
-  // Pista: lo que falta es una línea fina y translúcida pegada detrás de lo escuchado.
-  assert.match(css, /\.bar-progress-track \{[^}]*height: 14px;[^}]*clip-path: none;[^}]*background: none;/);
-  assert.match(css, /\.bar-progress-fill::before \{\s*left: calc\(100% - 6px\);\s*width: 100%;\s*background: var\(--track\);/);
+  // La línea siempre recta y abajo; lo que falta va pegado justo detrás de lo escuchado.
+  assert.match(css, /\.bar-progress-track \{[^}]*height: 24px;[^}]*clip-path: none;[^}]*background: none;/);
+  assert.match(css, /\.bar-progress-fill::before \{\s*left: 100%;\s*width: 100%;\s*border-radius: 0 999px 999px 0;\s*background: var\(--track\);/);
+  assert.match(css, /\.bar-progress-fill::before,\n:root \.panel\.panel \.bar-progress-fill::after \{[^}]*top: 18px;/);
+  // La línea recta nunca se esconde: la ola va encima, no en su lugar.
+  assert.doesNotMatch(css, /\.bar-progress-fill::after \{\s*opacity: 0;/);
   assert.match(css, /--track: color-mix\(in oklab, var\(--art-1\) 30%, rgb\(255 255 255 \/ 0\.26\)\);/);
-  // La ola: trazo repetido cada 20 px, visible solo mientras suena y nadie toca la barra.
-  assert.match(css, /\.bar-ola-trazo \{[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;[^}]*scale: 1 0\.2;/);
+  // La ola: trazo fino arriba, repetido cada 20 px, visible solo mientras suena y nadie toca la barra.
+  assert.match(css, /\.bar-ola-trazo \{[^}]*top: 4px;[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;[^}]*scale: 1 0\.2;/);
   assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola \{\s*opacity: 1;/);
   assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola-trazo \{\s*scale: 1 1;/);
-  // Al pasar el ratón se aplana y la línea recta engorda; al arrastrar, un poco más.
+  // Al pasar el ratón la ola se aparta y la línea recta engorda; al arrastrar, un poco más.
   assert.match(css, /\[data-scrubbing="true"\]\) \.bar-progress-fill::after \{\s*height: 9px;/);
   assert.match(css, /\.bar\[data-scrubbing="true"\] \.bar-progress-fill::after \{\s*height: 11px;/);
   assert.match(css, /\.bar-playhead-line \{\s*display: none;\s*animation: none;/);
@@ -203,7 +206,8 @@ test('reproductor flotante: fondo vivo con manchas que se paran con movimiento r
   const player = read('renderer/floating-player.css');
   assert.match(player, /\.fp\[data-has-art="true"\] \.fp-mesh \{ opacity: var\(--fp-wash\); \}/);
   assert.match(player, /\.fp, \.fp-mesh, \.fp-lines/);
-  assert.match(player, /\.fp-progress \{\s*position: relative;\s*height: 12px;\s*overflow: hidden;/);
+  assert.match(player, /\.fp-progress \{\s*position: relative;\s*height: 20px;\s*overflow: hidden;/);
+  assert.doesNotMatch(player, /\.fp-progress i::after \{ opacity: 0; \}/);
   assert.match(player, /\.fp-wave-line \{[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;/);
   assert.match(player, /\.fp\[data-playing="true"\] \.fp-time:not\(:hover\) \.fp-wave \{ opacity: 1; \}/);
   assert.match(player, /\.fp-time:hover \.fp-progress i::after \{ height: 8px; \}/);

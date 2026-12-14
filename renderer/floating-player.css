@@ -24,7 +24,7 @@
   --fp-wash: 1;
   --fp-played: rgba(255, 255, 255, 0.8);
   --fp-played-hot: rgba(255, 255, 255, 0.96);
-  --fp-wave: rgba(255, 255, 255, 0.88);
+  --fp-wave: rgba(255, 255, 255, 0.55);
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -42,7 +42,7 @@
     --fp-wash: 0.92;
     --fp-played: rgba(0, 0, 0, 0.34);
     --fp-played-hot: rgba(0, 0, 0, 0.46);
-    --fp-wave: rgba(0, 0, 0, 0.42);
+    --fp-wave: rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -171,12 +171,14 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   font-variant-numeric: tabular-nums;
 }
 .fp-time span:last-child { text-align: right; }
-/* Barra como en Música de Apple, con ola: lo ya escuchado ondula con una ola
-   fina que avanza mientras suena; en pausa o al pasar el ratón se aplana en
-   una línea recta que engorda. Lo que falta, siempre recto y translúcido. */
+/* Los números a la altura de la línea, que va en la parte baja de la barra. */
+.fp-time span { translate: 0 5px; }
+/* Barra como en Música de Apple: una línea recta fija y, encima de lo ya
+   escuchado, una ola fina y translúcida que avanza mientras suena y se calma
+   en pausa. Al pasar el ratón la ola se aparta y la línea engorda. */
 .fp-progress {
   position: relative;
-  height: 12px;
+  height: 20px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3px), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 3px), transparent);
@@ -192,37 +194,37 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 .fp-progress i::after {
   content: "";
   position: absolute;
-  top: 50%;
+  top: 15px;
   height: 4px;
   translate: 0 -50%;
   border-radius: 999px;
   transition: height 300ms var(--fp-apple, cubic-bezier(0.32, 0.72, 0, 1)), opacity 300ms ease, background-color 300ms ease;
 }
-.fp-progress i::before { left: calc(100% - 6px); width: 100%; background: var(--fp-track); }
-.fp-progress i::after { left: 0; right: 0; background: var(--fp-played); }
+.fp-progress i::before { left: 100%; width: 100%; border-radius: 0 999px 999px 0; background: var(--fp-track); }
+.fp-progress i::after { left: 0; right: 0; border-radius: 999px 0 0 999px; background: var(--fp-played); }
 .fp-wave {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
   opacity: 0;
   transition: opacity 320ms ease;
 }
 .fp-wave-line {
   position: absolute;
-  top: 50%;
+  top: 2px;
   left: -20px;
   right: 0;
   height: 10px;
-  margin-top: -5px;
   background: var(--fp-wave);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 8 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 8 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 9.5 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 9.5 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
   scale: 1 0.2;
   transition: scale 420ms var(--fp-apple, cubic-bezier(0.32, 0.72, 0, 1));
 }
 .fp[data-playing="true"] .fp-time:not(:hover) .fp-wave { opacity: 1; }
 .fp[data-playing="true"] .fp-time:not(:hover) .fp-wave-line { scale: 1 1; }
-.fp[data-playing="true"] .fp-time:not(:hover) .fp-progress i::after { opacity: 0; }
 .fp-time { transition: color 300ms ease; -webkit-app-region: no-drag; }
 .fp-time:hover { color: var(--fp-label); }
 .fp-time:hover .fp-progress i::before,
