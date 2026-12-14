@@ -15,15 +15,21 @@
 //
 //  La página recibe solo el principio de cada texto, para dibujarlo. Al
 //  pulsar uno, aquí se vuelve a copiar el texto entero.
+//
+//  Imágenes, capturas y archivos: el helper solo avisa
+//    {"type":"clipboard-media","kind":"image"|"files","files":[...],"source":"..."}
+//  y la imagen se lee aquí con Electron. La página recibe una miniatura (o los
+//  nombres de los archivos); la imagen entera y las rutas se quedan aquí.
 // =============================================================================
 
 'use strict';
 
-const { clipboard } = require('electron');
+const { clipboard, shell } = require('electron');
+const crypto = require('node:crypto');
 const { state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { getHelperStatus, onHelperMessage, onHelperStatus, sendToHelper } = require('./helper');
-const { createHistory } = require('./clipboard-history');
+const { createHistory, isScreenshotSource, baseName } = require('./clipboard-history');
 const { findLogos } = require('./link-logos');
 
 // Un helper antiguo (sin recompilar) no conoce la orden "clipboard on" y no
@@ -126,6 +132,41 @@ onHelperMessage('clipboard', (message) => {
   sendState();
 });
 
+const MAX_IMAGE_PIXELS = 40_000_000; // unas 8K: más grande no se guarda
+const THUMB_HEIGHT = 140;
+
+/** Lo que llega del helper cuando copias una imagen o unos archivos. */
+function addMediaFromHelper(message, deps = { clipboard }) {
+  const source = typeof message?.source === 'string' ? message.source : '';
+  if (message?.kind === 'image') {
+    const image = deps.clipboard.readImage();
+    if (!image || image.isEmpty()) return null;
+    const { width, height } = image.getSize();
+    if (!width || !height || width * height > MAX_IMAGE_PIXELS) return null;
+    const key = `img:${crypto.createHash('sha1').update(image.toBitmap()).digest('hex')}`;
+    const small = height > THUMB_HEIGHT ? image.resize({ height: THUMB_HEIGHT, quality: 'good' }) : image;
+    const thumb = `data:image/jpeg;base64,${small.toJPEG(78).toString('base64')}`;
+    const kind = isScreenshotSource(source) ? 'screenshot' : 'image';
+    const label = `${kind === 'screenshot' ? 'Captura' : 'Imagen'} ${width}×${height}`;
+    return history.addMedia({ kind, key, source, label, thumb, width, height, image });
+  }
+  if (message?.kind === 'files' && Array.isArray(message.files)) {
+    const files = message.files.filter((file) => typeof file === 'string' && file.length < 32_000 && /^([a-z]:\\|\\\\)/i.test(file)).slice(0, 20);
+    if (!files.length) return null;
+    const first = baseName(files[0]);
+    const label = files.length > 1 ? `${first} y ${files.length - 1} más` : first;
+    return history.addMedia({ kind: 'files', key: `files:${files.join('\n')}`, source, label, files });
+  }
+  return null;
+}
+
+onHelperMessage('clipboard-media', (message) => {
+  if (!isWanted()) return;
+  let result = null;
+  try { result = addMediaFromHelper(message); } catch { result = null; }
+  if (result) sendState();
+});
+
 onHelperMessage('clipboard-status', (message) => {
   if (message.state === 'on') setStatus(isWanted() ? 'on' : 'paused');
   else if (message.state === 'off') setStatus(state.settings.clipboard === false ? 'off' : 'paused');
@@ -143,6 +184,13 @@ onHelperStatus(() => applyWatching());
 function copyClip(id) {
   const item = history.use(String(id));
   if (!item) return false;
+  if (item.media) {
+    // Una imagen vuelve al portapapeles; unos archivos se enseñan en el Explorador.
+    if (item.media.image) clipboard.writeImage(item.media.image);
+    else if (item.media.files[0]) shell.showItemInFolder(item.media.files[0]);
+    sendState();
+    return true;
+  }
   // El helper verá este cambio y nos lo mandará: como el texto ya está en la
   // lista, no se repite (solo sube arriba).
   clipboard.writeText(item.text);
@@ -152,14 +200,14 @@ function copyClip(id) {
 
 function readClip(id) {
   const item = history.get(String(id));
-  return item ? { id: item.id, text: item.text } : null;
+  return item && !item.media ? { id: item.id, text: item.text } : null;
 }
 
 /** Textos completos de lo copiado, del más nuevo al más viejo (búsqueda en tu memoria). */
 function listClipTexts() {
   return history.list().map(entry => {
     const item = history.get(entry.id);
-    return item ? { id: item.id, text: item.text, time: item.time, source: item.source } : null;
+    return item && !item.media ? { id: item.id, text: item.text, time: item.time, source: item.source } : null;
   }).filter(Boolean);
 }
 
@@ -209,6 +257,7 @@ function onSettingsChanged(previous) {
 
 module.exports = {
   getClipboardState,
+  addMediaFromHelper,
   copyClip,
   readClip,
   listClipTexts,

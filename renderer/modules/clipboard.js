@@ -27,8 +27,18 @@ const COPIED_MS = 1100; // lo que dura el "Copiado" sobre la tarjeta
 const COPY_ERROR = 'No se pudo copiar. Vuelve a intentarlo.';
 const CONFIRM_MS = 3000; // "¿Borrar?" espera la confirmación este tiempo
 const HINT_MS = 2600;
-const KIND_ICONS = { link: 'i-w-links', email: 'i-k-mail', path: 'i-folder', code: 'i-k-code', text: 'i-k-text' };
-const KIND_NAMES = { link: 'Enlace', email: 'Correo', color: 'Color', path: 'Ruta', code: 'Código', text: 'Texto' };
+const KIND_ICONS = { link: 'i-w-links', email: 'i-k-mail', path: 'i-folder', code: 'i-k-code', text: 'i-k-text', image: 'i-eye', screenshot: 'i-screen-capture', files: 'i-doc' };
+const KIND_NAMES = { link: 'Enlace', email: 'Correo', color: 'Color', path: 'Ruta', code: 'Código', text: 'Texto', image: 'Imagen', screenshot: 'Captura', files: 'Archivos' };
+const MEDIA_KINDS = ['image', 'screenshot', 'files'];
+// Los filtros de arriba: qué tipos entran en cada uno.
+const FILTER_KINDS = { image: ['image', 'screenshot'], other: ['email', 'path'] };
+
+/** ¿Entra este elemento con este filtro? */
+export function matchesClipFilter(item, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'pinned') return item.pinned === true;
+  return (FILTER_KINDS[filter] || [filter]).includes(item.kind);
+}
 
 // Lo que se ve cuando no hay tarjetas (o en la cabecera, si las hay), según el estado
 const STATUS_TEXT = {
@@ -111,7 +121,7 @@ export function setClips(next) {
 /** Lo que se ve con el filtro de "Buscar": los fijados primero. */
 function visibleItems() {
   const needle = normalize(query.trim());
-  const typed = clips.items.filter(item => filter === 'all' || (filter === 'pinned' ? item.pinned : filter === 'other' ? ['email', 'color', 'path'].includes(item.kind) : item.kind === filter));
+  const typed = clips.items.filter(item => matchesClipFilter(item, filter));
   const matches = needle ? typed.filter((item) => normalize(`${item.preview} ${item.source}`).includes(needle)) : typed;
   return [...matches.filter((item) => item.pinned), ...matches.filter((item) => !item.pinned)];
 }
@@ -226,6 +236,12 @@ function createCard(id) {
   const top = el('span', 'clip-top');
   top.append(el('span', 'clip-kind'), el('span', 'clip-source'), el('span', 'clip-time'));
   const color = el('span', 'clip-color');
+  const thumb = document.createElement('img');
+  thumb.className = 'clip-thumb';
+  thumb.alt = '';
+  thumb.hidden = true;
+  thumb.draggable = false;
+  color.append(thumb);
   const text = el('span', 'clip-text');
   const foot = el('span', 'clip-foot');
 
@@ -256,13 +272,23 @@ function updateCard(card, item, now) {
   setText(timeEl, timeAgo(item.time, now));
   timeEl.dataset.time = String(item.time);
 
-  // Un color: la muestra grande
+  // Un color: la muestra grande. Una imagen o una captura: su miniatura.
   const swatch = kind === 'color' && isColor(item.color) ? item.color : '';
-  color.hidden = !swatch;
+  const picture = MEDIA_KINDS.includes(kind) && typeof item.thumb === 'string' && item.thumb.startsWith('data:image/') ? item.thumb : '';
+  const thumb = color.querySelector('.clip-thumb');
+  color.hidden = !swatch && !picture;
+  color.dataset.thumb = String(Boolean(picture));
+  if (thumb) {
+    thumb.hidden = !picture;
+    if (picture && thumb.getAttribute('src') !== picture) thumb.src = picture;
+    if (!picture) thumb.removeAttribute('src');
+  }
   if (swatch) {
     color.style.setProperty('--swatch', swatch);
     card.style.setProperty('--swatch-accent', swatch);
   }
+  const copiedLabel = card.querySelector('.clip-copied')?.lastChild;
+  if (copiedLabel) copiedLabel.textContent = kind === 'files' ? 'En el Explorador' : 'Copiado';
 
   setText(text, previewText(item, kind));
   setText(foot, footText(item, kind));
@@ -309,6 +335,8 @@ function fillKindIcon(element, item, kind) {
 
 /** Lo que se lee en la tarjeta. */
 function previewText(item, kind) {
+  if (kind === 'files') return (Array.isArray(item.names) && item.names.length ? item.names.join(', ') : item.preview).slice(0, 300);
+  if (kind === 'image' || kind === 'screenshot') return '';
   let text = item.preview;
   if (kind === 'link') text = text.trim().replace(/^https?:\/\/(www\.)?/i, '');
   if (kind === 'text') text = text.replace(/\n{3,}/g, '\n\n');
@@ -322,6 +350,8 @@ function footText(item, kind) {
   if (kind === 'email') return 'Correo';
   if (kind === 'color') return 'Color';
   if (kind === 'path') return 'Ruta';
+  if (kind === 'image' || kind === 'screenshot') return item.width && item.height ? `${item.width}×${item.height}` : KIND_NAMES[kind];
+  if (kind === 'files') return `${plural(item.count || 1, 'archivo', 'archivos')} · Toca para verlos`;
   if (item.lines > 1) return plural(item.lines, 'línea', 'líneas');
   return plural(item.length, 'carácter', 'caracteres').replace(/^\d+/, (n) => Number(n).toLocaleString('es-ES'));
 }

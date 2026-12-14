@@ -1,5 +1,5 @@
 // =============================================================================
-//  ClipboardModule.cs — Lo que copias (solo texto)
+//  ClipboardModule.cs — Lo que copias (texto, imágenes y archivos)
 // -----------------------------------------------------------------------------
 //  Windows avisa a quien se lo pida cada vez que cambia el portapapeles
 //  (AddClipboardFormatListener → mensaje WM_CLIPBOARDUPDATE): no preguntamos
@@ -11,7 +11,8 @@
 //  en pausa no se mira el portapapeles (y, si nunca se encendió, ni se crea
 //  la ventana).
 //
-//  Solo lee TEXTO, y NUNCA lo que un programa marca como privado (lo mismo que
+//  Lee el TEXTO; de una imagen o de unos archivos solo avisa (y da las rutas
+//  de los archivos). NUNCA mira lo que un programa marca como privado (lo mismo que
 //  respeta el historial de Windows, Win+V):
 //    • ExcludeClipboardContentFromMonitorProcessing: "que nadie lo vigile"
 //      (lo ponen gestores de contraseñas como KeePass, 1Password o Bitwarden).
@@ -22,6 +23,10 @@
 //  Salida:
 //    {"type":"clipboard","text":"...","source":"Google Chrome"}
 //        source: el programa que lo copió ("" si no se sabe)
+//    {"type":"clipboard-media","kind":"image","source":"Recortes"}
+//        una imagen o una captura (Notch la lee con Electron)
+//    {"type":"clipboard-media","kind":"files","files":["C:\\..."],"source":"Explorador"}
+//        archivos copiados en el Explorador (como mucho 20 rutas)
 //    {"type":"clipboard-status","state":"on"}   escuchando ("off": en pausa;
 //        "error": no se pudo, con "message")
 //  Órdenes: clipboard on | clipboard off
@@ -52,6 +57,11 @@ internal static class ClipboardModule
     private const uint WmClipboardUpdate = 0x031D;
     private const uint WmTimer = 0x0113;
     private const uint CfUnicodeText = 13;
+    private const uint CfBitmap = 2;
+    private const uint CfDib = 8;
+    private const uint CfHdrop = 15;
+    private const uint CfDibV5 = 17;
+    private const int MaxFiles = 20;
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private static readonly IntPtr HwndMessage = new(-3); // padre de las ventanas "de solo mensajes"
     private static readonly UIntPtr ReadTimer = new(1);
@@ -203,11 +213,14 @@ internal static class ClipboardModule
         var sequence = GetClipboardSequenceNumber();
         if (sequence == _lastSequence) return; // ya lo vimos (o es lo de antes de encender)
 
-        // ¿Es privado o no es texto (una imagen, unos archivos...)? Esto se
-        // mira sin abrir el portapapeles.
+        // ¿Es privado, o no es texto ni imagen ni archivos? Esto se mira sin
+        // abrir el portapapeles.
+        var hasText = IsClipboardFormatAvailable(CfUnicodeText);
+        var hasImage = !hasText && (IsClipboardFormatAvailable(CfDib) || IsClipboardFormatAvailable(CfDibV5) || IsClipboardFormatAvailable(CfBitmap));
+        var hasFiles = !hasText && !hasImage && IsClipboardFormatAvailable(CfHdrop);
         if (IsClipboardFormatAvailable(_excludeFormat)
             || IsClipboardFormatAvailable(_viewerIgnoreFormat)
-            || !IsClipboardFormatAvailable(CfUnicodeText))
+            || !(hasText || hasImage || hasFiles))
         {
             _lastSequence = sequence;
             return;
@@ -221,15 +234,18 @@ internal static class ClipboardModule
         }
 
         string? text = null;
+        string[]? files = null;
+        var allowed = false;
         var source = "";
         try
         {
             // Con la marca de "historial", solo si dice claramente que sí (1).
             // Si vale 0 o no se puede leer, cuenta como privado.
-            var allowed = !IsClipboardFormatAvailable(_historyFormat) || ReadNumber(_historyFormat) > 0;
+            allowed = !IsClipboardFormatAvailable(_historyFormat) || ReadNumber(_historyFormat) > 0;
             if (allowed)
             {
-                text = ReadText();
+                if (hasText) text = ReadText();
+                else if (hasFiles) files = ReadFiles();
                 source = GetSourceApp();
             }
         }
@@ -239,8 +255,38 @@ internal static class ClipboardModule
         }
 
         _lastSequence = sequence;
+        if (!allowed) return;
+        if (hasImage)
+        {
+            // La imagen la lee Notch (Electron) al recibir esto: aquí no se copia.
+            Program.Send(new { type = "clipboard-media", kind = "image", source });
+            return;
+        }
+        if (files is { Length: > 0 })
+        {
+            Program.Send(new { type = "clipboard-media", kind = "files", files = files.Select(FixBrokenCharacters).ToArray(), source });
+            return;
+        }
         if (string.IsNullOrWhiteSpace(text)) return;
         Program.Send(new { type = "clipboard", text = FixBrokenCharacters(text), source });
+    }
+
+    /// <summary>Las rutas de los archivos copiados en el Explorador (como mucho 20).</summary>
+    private static string[]? ReadFiles()
+    {
+        var handle = GetClipboardData(CfHdrop);
+        if (handle == IntPtr.Zero) return null;
+        var count = DragQueryFileW(handle, 0xFFFFFFFF, null, 0);
+        if (count == 0) return null;
+        var list = new List<string>();
+        for (uint i = 0; i < count && list.Count < MaxFiles; i++)
+        {
+            var length = DragQueryFileW(handle, i, null, 0);
+            if (length == 0 || length > 32_000) continue;
+            var buffer = new StringBuilder((int)length + 1);
+            if (DragQueryFileW(handle, i, buffer, (uint)buffer.Capacity) > 0) list.Add(buffer.ToString());
+        }
+        return list.ToArray();
     }
 
     /// <summary>El texto copiado (null si no hay o si es demasiado largo).</summary>
@@ -460,4 +506,7 @@ internal static class ClipboardModule
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint DragQueryFileW(IntPtr drop, uint index, StringBuilder? file, uint size);
 }

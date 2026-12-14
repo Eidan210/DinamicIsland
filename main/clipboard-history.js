@@ -8,6 +8,9 @@
 //    • Copiar otra vez algo que ya está no lo repite: sube arriba.
 //    • Hasta 10 fijados (no se van al pasar de 30 ni con "Borrar").
 //    • Todo en memoria: nada se escribe en el disco.
+//    • También imágenes, capturas y archivos copiados (addMedia): la página
+//      recibe una miniatura o los nombres; la imagen y las rutas se quedan
+//      aquí. Como mucho 8 imágenes sin fijar, para no gastar memoria.
 // =============================================================================
 
 'use strict';
@@ -18,6 +21,20 @@ const MAX_PINNED = 10;
 const MAX_TEXT_CHARS = 100000;
 const PREVIEW_CHARS = 1500; // lo que ve la página de cada texto (el resto se queda aquí)
 const MAX_SOURCE_CHARS = 60;
+const MAX_IMAGES = 8;
+const MEDIA_KINDS = ['image', 'screenshot', 'files'];
+// Programas que hacen capturas: lo que copian cuenta como «Captura».
+const SCREENSHOT_SOURCES = /recortes|snipping|screen ?clip|screen ?sketch|captura|sharex|greenshot|lightshot|flameshot|snagit|xbox game bar|gamebar/i;
+
+/** ¿Lo copió una herramienta de capturas? */
+function isScreenshotSource(source) {
+  return SCREENSHOT_SOURCES.test(String(source || ''));
+}
+
+/** Solo el nombre del archivo (rutas de Windows o de cualquier sistema). */
+function baseName(file) {
+  return String(file || '').split(/[\\/]/).filter(Boolean).pop() || '';
+}
 
 /**
  * Qué parece el texto (la página lo dibuja distinto):
@@ -77,11 +94,15 @@ function createHistory({ now = Date.now } = {}) {
     items = [item, ...items.filter((other) => other !== item)];
   }
 
-  /** Al pasar de 30, se van los más viejos que no estén fijados. */
+  /** Al pasar de 30, se van los más viejos que no estén fijados (y las imágenes de más). */
   function trim() {
     while (items.length > MAX_ITEMS) {
       const index = items.findLastIndex((item) => !item.pinned);
       if (index === -1) break;
+      items.splice(index, 1);
+    }
+    while (items.filter((item) => item.media?.image && !item.pinned).length > MAX_IMAGES) {
+      const index = items.findLastIndex((item) => item.media?.image && !item.pinned);
       items.splice(index, 1);
     }
   }
@@ -105,6 +126,43 @@ function createHistory({ now = Date.now } = {}) {
         time: now(),
         pinned: false,
         kind: kindOf(text),
+      };
+      items.unshift(item);
+      trim();
+      return { item, isNew: true };
+    },
+
+    /**
+     * Copiaste una imagen, una captura o archivos. media: { kind, key, source,
+     * label, thumb?, width?, height?, image? (la de verdad), files? (rutas) }.
+     * key evita repetirlo (el mismo contenido sube arriba).
+     */
+    addMedia(media) {
+      if (!media || !MEDIA_KINDS.includes(media.kind) || typeof media.key !== 'string' || !media.key) return null;
+      const existing = items.find((item) => item.media?.key === media.key);
+      if (existing) {
+        moveToTop(existing);
+        return { item: existing, isNew: false };
+      }
+      const files = media.kind === 'files' && Array.isArray(media.files) ? media.files.filter((file) => typeof file === 'string' && file).slice(0, 20) : [];
+      if (media.kind === 'files' && !files.length) return null;
+      if (media.kind !== 'files' && !media.image) return null;
+      const item = {
+        id: String(nextId++),
+        text: '',
+        source: typeof media.source === 'string' ? media.source.trim().slice(0, MAX_SOURCE_CHARS) : '',
+        time: now(),
+        pinned: false,
+        kind: media.kind,
+        media: {
+          key: media.key,
+          label: String(media.label || '').slice(0, 200),
+          thumb: typeof media.thumb === 'string' && media.thumb.startsWith('data:image/') ? media.thumb : '',
+          width: Number(media.width) || 0,
+          height: Number(media.height) || 0,
+          image: media.kind === 'files' ? null : media.image,
+          files,
+        },
       };
       items.unshift(item);
       trim();
@@ -155,7 +213,24 @@ function createHistory({ now = Date.now } = {}) {
      * enteros se quedan aquí). `extra(item)` añade campos (p. ej. el logo).
      */
     list(extra = () => ({})) {
-      return items.map((item) => ({
+      return items.map((item) => item.media ? {
+        id: item.id,
+        preview: item.media.label,
+        length: 0,
+        lines: 1,
+        source: item.source,
+        time: item.time,
+        pinned: item.pinned,
+        kind: item.kind,
+        color: '',
+        host: '',
+        thumb: item.media.thumb,
+        width: item.media.width,
+        height: item.media.height,
+        names: item.media.files.slice(0, 5).map(baseName),
+        count: item.media.files.length,
+        ...extra(item),
+      } : ({
         id: item.id,
         preview: item.text.slice(0, PREVIEW_CHARS),
         length: item.text.length,
@@ -172,4 +247,4 @@ function createHistory({ now = Date.now } = {}) {
   };
 }
 
-module.exports = { createHistory, kindOf, colorOf, hostOf, MAX_ITEMS, MAX_PINNED, MAX_TEXT_CHARS, PREVIEW_CHARS };
+module.exports = { createHistory, kindOf, colorOf, hostOf, isScreenshotSource, baseName, MAX_IMAGES, MAX_ITEMS, MAX_PINNED, MAX_TEXT_CHARS, PREVIEW_CHARS };
