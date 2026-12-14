@@ -155,15 +155,14 @@
 /* ---------- Barra de progreso (como Música de Apple) ----------
    En reposo: una pista fina y translúcida que toma el tono del fondo, la parte
    ya escuchada más clara (u oscura en claro) y ningún cabezal a la vista.
-   Mientras suena, una ola fina y translúcida avanza encima de lo ya escuchado,
-   sin tocar la línea; en pausa se calma. Al pasar el ratón o al arrastrar, la pista engorda suave y se aviva, y los
+   Mientras suena, de la línea de lo ya escuchado sale una ola unida a ella,
+   del mismo color; en pausa se hunde en la línea. Al pasar el ratón o al arrastrar, la pista engorda suave y se aviva, y los
    tiempos de abajo se leen mejor. A la derecha, lo que queda con signo menos. */
 
 :root .panel.panel .player-progress {
   --track: rgb(255 255 255 / 0.2);
   --played: rgb(255 255 255 / 0.8);
   --played-hot: rgb(255 255 255 / 0.96);
-  --wave: rgb(255 255 255 / 0.55);
   --times: rgb(255 255 255 / 0.5);
   --times-hot: rgb(255 255 255 / 0.78);
   margin-top: 2px;
@@ -175,7 +174,6 @@
   --track: rgb(0 0 0 / 0.1);
   --played: rgb(0 0 0 / 0.34);
   --played-hot: rgb(0 0 0 / 0.46);
-  --wave: rgb(0 0 0 / 0.3);
   --times: rgb(0 0 0 / 0.42);
   --times-hot: rgb(0 0 0 / 0.66);
 }
@@ -232,11 +230,12 @@
   background: var(--played);
 }
 
-/* La ola: un trazo fino y translúcido que flota encima de lo ya escuchado,
-   separado de la línea, y se repite cada 20 px. progress-wave.js la desliza un
-   periodo en bucle mientras suena; en pausa se calma (se aplana y se apaga) y
-   al tocar la barra se aparta para que la línea engorde. Se funde al llegar
-   al punto donde va la canción. */
+/* La ola (versión B): un trazo fino del mismo color que lo ya escuchado que
+   nace de la línea, sube y vuelve a posarse en ella: los valles tocan la línea,
+   así ola y línea se leen como una sola pieza. Se repite cada 20 px y
+   progress-wave.js la desliza en bucle mientras suena; en pausa se hunde en la
+   línea y al tocar la barra se retira para que la línea engorde. Se funde al
+   llegar al punto donde va la canción. */
 :root .panel.panel .bar-ola {
   position: absolute;
   inset: 0;
@@ -249,14 +248,15 @@
 }
 :root .panel.panel .bar-ola-trazo {
   position: absolute;
-  top: 4px;
+  top: 8px;
   left: -20px;
   right: 0;
-  height: 10px;
-  background: var(--wave);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 9.5 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 9.5 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
-  scale: 1 0.2;
+  height: 9px;
+  background: var(--played);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M-10 4.45Q-5 10.35 0 4.45T10 4.45T20 4.45T30 4.45' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 100% / 20px 9px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M-10 4.45Q-5 10.35 0 4.45T10 4.45T20 4.45T30 4.45' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 100% / 20px 9px repeat-x;
+  transform-origin: 50% 100%;
+  scale: 1 0;
   transition: scale 420ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1));
 }
 :root .panel.panel .player[data-state="ok"][data-playing="true"] .bar:not(:hover, :focus-visible, [data-scrubbing="true"]) .bar-ola {

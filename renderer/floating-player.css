@@ -24,7 +24,6 @@
   --fp-wash: 1;
   --fp-played: rgba(255, 255, 255, 0.8);
   --fp-played-hot: rgba(255, 255, 255, 0.96);
-  --fp-wave: rgba(255, 255, 255, 0.55);
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -42,7 +41,6 @@
     --fp-wash: 0.92;
     --fp-played: rgba(0, 0, 0, 0.34);
     --fp-played-hot: rgba(0, 0, 0, 0.46);
-    --fp-wave: rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -173,9 +171,9 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 .fp-time span:last-child { text-align: right; }
 /* Los números a la altura de la línea, que va en la parte baja de la barra. */
 .fp-time span { translate: 0 5px; }
-/* Barra como en Música de Apple: una línea recta fija y, encima de lo ya
-   escuchado, una ola fina y translúcida que avanza mientras suena y se calma
-   en pausa. Al pasar el ratón la ola se aparta y la línea engorda. */
+/* Barra como en Música de Apple: una línea recta fija y, unida a lo ya
+   escuchado, una ola del mismo color que sale de ella y avanza mientras suena;
+   en pausa se hunde en la línea. Al pasar el ratón la ola se retira y la línea engorda. */
 .fp-progress {
   position: relative;
   height: 20px;
@@ -213,14 +211,15 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 }
 .fp-wave-line {
   position: absolute;
-  top: 2px;
+  top: 5px;
   left: -20px;
   right: 0;
-  height: 10px;
-  background: var(--fp-wave);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 9.5 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 9.5 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
-  scale: 1 0.2;
+  height: 9px;
+  background: var(--fp-played);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M-10 4.45Q-5 10.35 0 4.45T10 4.45T20 4.45T30 4.45' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 100% / 20px 9px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M-10 4.45Q-5 10.35 0 4.45T10 4.45T20 4.45T30 4.45' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 100% / 20px 9px repeat-x;
+  transform-origin: 50% 100%;
+  scale: 1 0;
   transition: scale 420ms var(--fp-apple, cubic-bezier(0.32, 0.72, 0, 1));
 }
 .fp[data-playing="true"] .fp-time:not(:hover) .fp-wave { opacity: 1; }

@@ -150,7 +150,7 @@ test('Música: el fondo vivo flota con Web Animations, solo con la página abier
   assert.match(css, /forced-colors/);
 });
 
-test('Música: barra recta como la de Apple, con una ola fina encima de lo ya escuchado', () => {
+test('Música: barra recta como la de Apple, con una ola unida a lo ya escuchado', () => {
   const css = read('renderer/music-mesh.css');
   // La línea siempre recta y abajo; lo que falta va pegado justo detrás de lo escuchado.
   assert.match(css, /\.bar-progress-track \{[^}]*height: 24px;[^}]*clip-path: none;[^}]*background: none;/);
@@ -159,8 +159,9 @@ test('Música: barra recta como la de Apple, con una ola fina encima de lo ya es
   // La línea recta nunca se esconde: la ola va encima, no en su lugar.
   assert.doesNotMatch(css, /\.bar-progress-fill::after \{\s*opacity: 0;/);
   assert.match(css, /--track: color-mix\(in oklab, var\(--art-1\) 30%, rgb\(255 255 255 \/ 0\.26\)\);/);
-  // La ola: trazo fino arriba, repetido cada 20 px, visible solo mientras suena y nadie toca la barra.
-  assert.match(css, /\.bar-ola-trazo \{[^}]*top: 4px;[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;[^}]*scale: 1 0\.2;/);
+  // La ola se repite cada 20 px y se ve solo mientras suena y nadie toca la barra.
+  // Unida a la línea: del mismo color que lo escuchado y apoyada en ella (crece desde abajo).
+  assert.match(css, /\.bar-ola-trazo \{[^}]*top: 8px;[^}]*height: 9px;[^}]*background: var\(--played\);[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 20px 9px repeat-x;[^}]*transform-origin: 50% 100%;\s*scale: 1 0;/);
   assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola \{\s*opacity: 1;/);
   assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola-trazo \{\s*scale: 1 1;/);
   // Al pasar el ratón la ola se aparta y la línea recta engorda; al arrastrar, un poco más.
@@ -208,7 +209,7 @@ test('reproductor flotante: fondo vivo con manchas que se paran con movimiento r
   assert.match(player, /\.fp, \.fp-mesh, \.fp-lines/);
   assert.match(player, /\.fp-progress \{\s*position: relative;\s*height: 20px;\s*overflow: hidden;/);
   assert.doesNotMatch(player, /\.fp-progress i::after \{ opacity: 0; \}/);
-  assert.match(player, /\.fp-wave-line \{[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;/);
+  assert.match(player, /\.fp-wave-line \{[^}]*background: var\(--fp-played\);[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 100% \/ 20px 9px repeat-x;[^}]*transform-origin: 50% 100%;/);
   assert.match(player, /\.fp\[data-playing="true"\] \.fp-time:not\(:hover\) \.fp-wave \{ opacity: 1; \}/);
   assert.match(player, /\.fp-time:hover \.fp-progress i::after \{ height: 8px; \}/);
   const script = read('renderer/floating-player.js');
