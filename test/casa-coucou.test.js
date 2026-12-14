@@ -9,9 +9,10 @@ const css = read('renderer/casa-coucou.css');
 const html = read('renderer/casa-clawd.html');
 const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-test('la hoja se carga la última y cita la licencia MIT', () => {
+test('la hoja se carga justo antes del sistema Michi Pro y cita la licencia MIT', () => {
   const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(links.at(-1), 'casa-coucou.css');
+  assert.equal(links.at(-1), 'casa-pro.css');
+  assert.equal(links.at(-2), 'casa-coucou.css');
   assert.match(css, /MIT/);
   assert.match(css, /THIRD_PARTY_NOTICES\.md/);
   assert.match(read('THIRD_PARTY_NOTICES.md'), /MIT/);

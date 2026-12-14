@@ -1,0 +1,631 @@
+/* =============================================================================
+   renderer/casa-pro.css — Casa de Clawd con el sistema visual «Michi Pro»
+   -----------------------------------------------------------------------------
+   Última capa de casa-clawd.html. Aplica el sistema descrito en
+   docs/sistema-visual-michi.md: la misma escala de letra, espacios, radios,
+   colores y movimiento que la isla (renderer/michi-pro.css) y la landing
+   (landing/pro.css).
+
+   Idea: una ventana de ajustes de escritorio moderna. Barra lateral con cada
+   sección en un icono de color con esquinas suaves, selección en el azul del
+   sistema, títulos grandes sin bandas de color, y ajustes agrupados en listas
+   con separadores que empiezan después del margen. El color de Premium es un
+   dorado cálido que solo aparece en lo que es de Premium.
+
+   Reglas: sin blur, sin halos radiales, sin bucles, sin !important, textos de
+   10 px o más, foco visible, contraste forzado y movimiento reducido.
+   ============================================================================= */
+
+:root {
+  /* Superficies (oscuro) */
+  --pro-window: #141416;
+  --pro-content: #1c1c1e;
+  --pro-group: #2c2c2e;
+  --pro-group-hover: #323234;
+  --pro-fill: rgba(118, 118, 128, 0.24);
+  --pro-fill-hover: rgba(118, 118, 128, 0.32);
+  --pro-sep: rgba(84, 84, 88, 0.5);
+  --pro-label: #ffffff;
+  --pro-label-2: rgba(235, 235, 245, 0.62);
+  --pro-label-3: rgba(235, 235, 245, 0.36);
+
+  /* Color del sistema */
+  --pro-accent: #0a84ff;
+  --pro-accent-hover: #3395ff;
+  --pro-on-accent: #ffffff;
+  --pro-green: #30d158;
+  --pro-red: #ff453a;
+  --pro-orange: #ff9f0a;
+  --pro-yellow: #ffd60a;
+  --pro-teal: #40c8e0;
+  --pro-cyan: #64d2ff;
+  --pro-pink: #ff375f;
+  --pro-brown: #ac8e68;
+  --pro-gray: #8e8e93;
+  --pro-gold-1: #f6d78f;
+  --pro-gold-2: #d6a243;
+  --pro-gold: linear-gradient(135deg, var(--pro-gold-1), var(--pro-gold-2));
+
+  /* Escala */
+  --pro-r-xs: 6px;
+  --pro-r-sm: 8px;
+  --pro-r-md: 12px;
+  --pro-r-lg: 16px;
+  --pro-r-xl: 22px;
+  --pro-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --pro-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pro-fast: 160ms;
+  --pro-base: 240ms;
+  --pro-font: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  /* Variables de la Casa que ya usan las otras hojas */
+  --casa-window: var(--pro-window);
+  --casa-panel: var(--pro-content);
+  --casa-field: var(--pro-fill);
+  --casa-field-edge: transparent;
+  --casa-line: var(--pro-sep);
+  --casa-hover: rgba(255, 255, 255, 0.06);
+  --casa-on: var(--pro-accent);
+  --casa-seg-on: #636366;
+  --casa-hero: var(--pro-group);
+  --casa-hero-line: transparent;
+  --bg-main: var(--pro-content);
+  --bg-sidebar: var(--pro-window);
+  --bg-card: var(--pro-group);
+  --bg-card-hover: var(--pro-group-hover);
+  --btn-fill: var(--pro-fill);
+  --btn-fill-hover: var(--pro-fill-hover);
+  --border: var(--pro-sep);
+  --accent: var(--pro-accent);
+  --primary: var(--pro-accent);
+  --on-primary: var(--pro-on-accent);
+  --switch-off: rgba(120, 120, 128, 0.32);
+  --text-primary: var(--pro-label);
+  --text-secondary: var(--pro-label-2);
+  --text-muted: var(--pro-label-3);
+  --focus-ring: var(--pro-accent);
+  --border-focus: var(--pro-accent);
+  --font-display: var(--pro-font);
+  --font-ui: var(--pro-font);
+  --r-card: var(--pro-r-md);
+  --r-nested: var(--pro-r-sm);
+  --r-control: 7px;
+}
+
+:root[data-theme="light"] {
+  --pro-window: #e8e8ed;
+  --pro-content: #f2f2f7;
+  --pro-group: #ffffff;
+  --pro-group-hover: #f7f7f9;
+  --pro-fill: rgba(118, 118, 128, 0.12);
+  --pro-fill-hover: rgba(118, 118, 128, 0.2);
+  --pro-sep: rgba(60, 60, 67, 0.16);
+  --pro-label: #000000;
+  --pro-label-2: rgba(60, 60, 67, 0.68);
+  --pro-label-3: rgba(60, 60, 67, 0.4);
+  --pro-accent: #007aff;
+  --pro-accent-hover: #1a87ff;
+  --pro-green: #34c759;
+  --pro-red: #ff3b30;
+  --casa-hover: rgba(0, 0, 0, 0.05);
+  --casa-seg-on: #ffffff;
+  --switch-off: rgba(120, 120, 128, 0.2);
+}
+
+/* ---------- 1. Ventana ---------- */
+
+body,
+.casa-app {
+  font-family: var(--pro-font);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--pro-window);
+  color: var(--pro-label);
+}
+
+.casa-app .casa-content {
+  border: 0;
+  border-radius: var(--pro-r-lg);
+  background: var(--pro-content);
+  box-shadow: 0 0 0 0.5px var(--pro-sep), 0 18px 40px -24px rgba(0, 0, 0, 0.6);
+}
+
+.casa-app .casa-toolbar {
+  background: var(--pro-content);
+  border-bottom: 0.5px solid var(--pro-sep);
+}
+
+.casa-app .toolbar-location {
+  color: var(--pro-label-2);
+  font-size: 13px;
+}
+
+.casa-app .toolbar-location strong {
+  color: var(--pro-label);
+  font-weight: 600;
+}
+
+.casa-app .save-status {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--pro-fill);
+  color: var(--pro-label-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ---------- 2. Barra lateral ---------- */
+
+.casa-app .casa-title h2 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.casa-app .casa-subtitle {
+  color: var(--pro-label-2);
+  font-size: 12px;
+}
+
+.casa-app .casa-search {
+  height: 32px;
+  border: 0;
+  border-radius: var(--pro-r-sm);
+  background: var(--pro-fill);
+}
+
+.casa-app .casa-search kbd {
+  border: 0;
+  border-radius: 5px;
+  background: rgba(118, 118, 128, 0.24);
+  color: var(--pro-label-2);
+  font-size: 10px;
+}
+
+.casa-app .nav-group {
+  padding: 16px 12px 6px;
+  color: var(--pro-label-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.casa-app .nav-item {
+  --nav-tint: var(--pro-gray);
+  gap: 10px;
+  min-height: 30px;
+  padding: 3px 10px 3px 6px;
+  border-radius: var(--pro-r-sm);
+  color: var(--pro-label);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color var(--pro-fast) var(--pro-ease-out), color var(--pro-fast) var(--pro-ease-out);
+}
+
+/* Cada sección en su icono de color, con esquinas suaves y el símbolo en blanco. */
+.casa-app .nav-item svg {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 3.5px;
+  border-radius: 6px;
+  background: var(--nav-tint);
+  color: #ffffff;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 1px 1.5px rgba(0, 0, 0, 0.25);
+  --nav-symbol-fill: transparent;
+}
+
+.casa-app .nav-item:is(:hover, :focus-visible) svg {
+  translate: none;
+}
+
+.casa-app .nav-item.is-active svg {
+  color: #ffffff;
+  animation: none;
+}
+
+.casa-app .nav-item[data-section="sec-general"] { --nav-tint: #8e8e93; }
+.casa-app .nav-item[data-section="sec-pantalla"] { --nav-tint: #0a84ff; }
+.casa-app .nav-item[data-section="sec-apariencia"] { --nav-tint: #32ade6; }
+.casa-app .nav-item[data-section="sec-pildoras"] { --nav-tint: #ff9f0a; }
+.casa-app .nav-item[data-section="sec-atajos"] { --nav-tint: #636366; }
+.casa-app .nav-item[data-section="sec-widgets"] { --nav-tint: #30b0c7; }
+.casa-app .nav-item[data-section="sec-horario"] { --nav-tint: #ff453a; }
+.casa-app .nav-item[data-section="sec-tareas"] { --nav-tint: #34c759; }
+.casa-app .nav-item[data-section="sec-focus"] { --nav-tint: #0a84ff; }
+.casa-app .nav-item[data-section="sec-agua"] { --nav-tint: #40c8e0; }
+.casa-app .nav-item[data-section="sec-musica"] { --nav-tint: #ff375f; }
+.casa-app .nav-item[data-section="sec-bandeja"] { --nav-tint: #ac8e68; }
+.casa-app .nav-item[data-section="sec-avisos"] { --nav-tint: #ff453a; }
+.casa-app .nav-item[data-section="sec-claude-code"] { --nav-tint: #ff9f0a; }
+.casa-app .nav-item[data-section="sec-ia"] { --nav-tint: linear-gradient(135deg, #40c8e0, #0a84ff); }
+.casa-app .nav-item[data-section="sec-voz-acerca"] { --nav-tint: #8e8e93; }
+.casa-app .nav-item[data-section="sec-tienda"] { --nav-tint: #34c759; }
+.casa-app .nav-item:is([data-section="sec-plus"], [data-section="sec-premium"]) { --nav-tint: var(--pro-gold); }
+.casa-app .nav-item:is([data-section="sec-plus"], [data-section="sec-premium"]) svg { color: #3b2a07; }
+
+.casa-app .nav-item:hover {
+  background: var(--casa-hover);
+}
+
+/* Selección en el azul del sistema, el icono conserva su color. */
+.casa-app .nav-item.is-active,
+.casa-app .nav-item.is-active:hover {
+  background: var(--pro-accent);
+  color: var(--pro-on-accent);
+  font-weight: 600;
+}
+
+.casa-app .nav-item.is-active svg {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.casa-app .casa-version-pill {
+  border: 0;
+  background: var(--pro-fill);
+  color: var(--pro-label-2);
+  font-size: 11px;
+}
+
+/* ---------- 3. Títulos de sección: grandes y limpios ---------- */
+
+.casa-app .casa-section > .section-head,
+:root[data-theme="light"] .casa-app .casa-section > .section-head {
+  min-height: 0;
+  margin: 6px 0 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  gap: 4px;
+}
+
+.casa-app .casa-section > .section-head h3 {
+  color: var(--pro-label);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.casa-app .casa-section > .section-head p {
+  max-width: 520px;
+  color: var(--pro-label-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Premium: el título lleva el dorado. */
+.casa-app :is(#sec-plus, #sec-premium) > .section-head h3 {
+  background: var(--pro-gold);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.casa-app :is(#sec-plus, #sec-premium) > .section-head::before {
+  content: "Michi Premium";
+  align-self: flex-start;
+  margin-bottom: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--pro-gold);
+  color: #3b2a07;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme="light"] .casa-app :is(#sec-plus, #sec-premium) > .section-head h3 {
+  background: linear-gradient(135deg, #b07d1e, #7a520a);
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+/* Portada de General: tarjeta lisa, título grande. */
+.casa-app .casa-welcome {
+  border: 0;
+  border-radius: var(--pro-r-xl);
+  background: var(--pro-group);
+  box-shadow: none;
+}
+
+.casa-app .casa-welcome h3 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.028em;
+}
+
+.casa-app .casa-welcome p {
+  color: var(--pro-label-2);
+}
+
+/* Subtítulos de grupo, al estilo de las listas agrupadas. */
+.casa-app .casa-section :is(h4, .group-title, .settings-subhead) {
+  margin: 22px 4px 8px;
+  color: var(--pro-label-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---------- 4. Listas agrupadas ---------- */
+
+.casa-app :is(.form-group, .form-group-toggle, .settings-card, .info-card, .about-card, .appearance-card, .streak-card, .server-status-card, .chat-memory-card, .casa-pages-card, .casa-file-card) {
+  border-color: transparent;
+  border-radius: var(--pro-r-md);
+  background-color: var(--pro-group);
+  box-shadow: none;
+}
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle) {
+  min-height: 44px;
+  border-width: 0;
+  background:
+    linear-gradient(var(--pro-sep), var(--pro-sep)) 16px 0 / calc(100% - 16px) 0.5px no-repeat,
+    var(--pro-group);
+}
+
+.casa-app .casa-section > .form-group-toggle:hover {
+  background:
+    linear-gradient(var(--pro-sep), var(--pro-sep)) 16px 0 / calc(100% - 16px) 0.5px no-repeat,
+    var(--pro-group-hover);
+}
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle):not(:is(.form-group, .form-group-toggle) + *) {
+  border-width: 0;
+  border-radius: var(--pro-r-md) var(--pro-r-md) 0 0;
+  background: var(--pro-group);
+}
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle):not(:has(+ :is(.form-group, .form-group-toggle))) {
+  margin-bottom: 22px;
+  border-width: 0;
+  border-bottom-left-radius: var(--pro-r-md);
+  border-bottom-right-radius: var(--pro-r-md);
+}
+
+.casa-app .casa-section > :is(.form-group, .form-group-toggle):only-of-type {
+  border-radius: var(--pro-r-md);
+}
+
+.casa-app :is(.form-group, .form-group-toggle) > label,
+.casa-app .form-group-toggle label {
+  color: var(--pro-label);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.casa-app :is(.field-hint, .form-hint, .setting-hint, small) {
+  color: var(--pro-label-2);
+}
+
+/* Filas dentro de una tarjeta: sin segunda caja. */
+.casa-app :is(.about-card, .info-card, .settings-card) :is(.form-group, .form-group-toggle) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.casa-app :is(.about-card, .info-card, .settings-card) :is(h4, strong):first-child {
+  color: var(--pro-label);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.casa-app .settings-heading {
+  margin: 24px 4px 8px;
+  color: var(--pro-label-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* La tarjeta de la licencia lleva un filo dorado. */
+.casa-app #sec-premium .premium-card:first-of-type {
+  background:
+    linear-gradient(var(--pro-group), var(--pro-group)) padding-box,
+    var(--pro-gold) border-box;
+  border: 1px solid transparent;
+}
+
+/* Accesos de la portada (Pantalla, Píldoras, Chat e IA…). */
+.casa-app .casa-shortcuts button {
+  border: 0;
+  border-radius: var(--pro-r-md);
+  background: var(--pro-group);
+  transition: background-color var(--pro-fast) var(--pro-ease-out), scale var(--pro-fast) var(--pro-ease-out);
+}
+
+.casa-app .casa-shortcuts button:hover {
+  background: var(--pro-group-hover);
+}
+
+/* ---------- 5. Controles ---------- */
+
+.casa-app :is(.input-text, .select-field, input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="url"], input[type="password"], textarea, select) {
+  min-height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background-color: var(--pro-fill);
+  color: var(--pro-label);
+  font-family: var(--pro-font);
+  font-size: 13px;
+  box-shadow: none;
+  transition: background-color var(--pro-fast) var(--pro-ease-out), box-shadow var(--pro-fast) var(--pro-ease-out);
+}
+
+.casa-app :is(.input-text, .select-field, input, textarea, select):hover:not(:disabled):not([type="checkbox"]):not([type="range"]) {
+  background-color: var(--pro-fill-hover);
+}
+
+.casa-app :is(.input-text, .select-field, input, textarea, select):focus-visible:not([type="checkbox"]):not([type="range"]) {
+  outline: 2px solid var(--pro-accent);
+  outline-offset: 1px;
+}
+
+.casa-app :is(.btn-primary, .btn-secondary, .btn-danger) {
+  min-height: 30px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--pro-r-sm);
+  font-family: var(--pro-font);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color var(--pro-fast) var(--pro-ease-out), scale var(--pro-fast) var(--pro-ease-out);
+}
+
+.casa-app .btn-primary {
+  background: var(--pro-accent);
+  color: var(--pro-on-accent);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.casa-app .btn-primary:hover:not(:disabled) {
+  background: var(--pro-accent-hover);
+}
+
+.casa-app .btn-secondary {
+  background: var(--pro-fill);
+  color: var(--pro-label);
+}
+
+.casa-app .btn-secondary:hover:not(:disabled) {
+  background: var(--pro-fill-hover);
+}
+
+.casa-app .btn-danger {
+  background: color-mix(in srgb, var(--pro-red) 16%, transparent);
+  color: var(--pro-red);
+}
+
+/* Interruptor: el verde del sistema. */
+.casa-app .toggle-cb {
+  width: 42px;
+  height: 25px;
+  background: var(--switch-off);
+}
+
+.casa-app .form-group-toggle .toggle-cb {
+  width: 42px;
+  height: 25px;
+}
+
+.casa-app .toggle-cb::after {
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+.casa-app .toggle-cb:checked {
+  background: var(--pro-green);
+}
+
+.casa-app .toggle-cb:checked::after {
+  transform: translateX(17px);
+}
+
+.casa-app input[type="range"] {
+  accent-color: var(--pro-accent);
+}
+
+/* Segmentados y elecciones de forma (Clásica / Integrada / Flotante, mascotas). */
+.casa-app :is(.island-choice, .mascot-option) {
+  border: 0;
+  border-radius: var(--pro-r-md);
+  background: var(--pro-group);
+  box-shadow: none;
+}
+
+.casa-app :is(.island-choice, .mascot-option)[aria-pressed="true"] {
+  background: var(--pro-group);
+  box-shadow: 0 0 0 2px var(--pro-accent);
+}
+
+.casa-app .premium-tag {
+  background: var(--pro-gold);
+  color: #3b2a07;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 6. Diálogos y asistente de inicio ---------- */
+
+.casa-app dialog,
+dialog {
+  border: 0;
+  border-radius: var(--pro-r-xl);
+  background: var(--pro-content);
+  color: var(--pro-label);
+  box-shadow: 0 0 0 0.5px var(--pro-sep), 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+dialog :is(h2, h3) {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- 7. Tema claro: sombras más suaves ---------- */
+
+:root[data-theme="light"] .casa-app .casa-content {
+  box-shadow: 0 0 0 0.5px var(--pro-sep), 0 12px 30px -20px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="light"] .casa-app .nav-item.is-active svg {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- 8. Accesibilidad ---------- */
+
+.casa-app :is(.nav-item, .island-choice, .mascot-option, .casa-shortcuts button, .btn-primary, .btn-secondary, .btn-danger):focus-visible {
+  outline: 2px solid var(--pro-accent);
+  outline-offset: 2px;
+}
+
+.casa-app .nav-item.is-active:focus-visible {
+  outline-color: var(--pro-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casa-app :is(.nav-item, .btn-primary, .btn-secondary, .btn-danger, .casa-shortcuts button, input, select, textarea) {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .casa-app :is(.nav-item, .btn-primary, .btn-secondary, .casa-shortcuts button) {
+  transition: none;
+}
+
+@media (forced-colors: active) {
+  .casa-app .nav-item svg {
+    background: none;
+    box-shadow: none;
+    color: CanvasText;
+  }
+
+  .casa-app .nav-item.is-active {
+    outline: 1px solid Highlight;
+  }
+
+  .casa-app :is(.casa-section > .section-head h3, .premium-tag) {
+    background: none;
+    color: CanvasText;
+  }
+
+  .casa-app :is(.island-choice, .mascot-option)[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
