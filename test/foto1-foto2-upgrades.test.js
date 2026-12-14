@@ -460,8 +460,8 @@ describe('music.js & light.js — Foto 1 / Foto 2 comportamiento integrado', () 
       const playheadGlideEl = env.byId.get('player-playhead-glide');
       const barEl = env.byId.get('player-bar');
 
-      assert.equal(remainingEl.textContent, '2:46', 'El extremo derecho debe mostrar duración total sin guion');
-      assert.doesNotMatch(remainingEl.textContent, /^-/);
+      // Como en Música de Apple: a la derecha, lo que queda con signo menos (166 - 70 = 96 s).
+      assert.equal(remainingEl.textContent, '-1:36', 'El extremo derecho muestra lo que queda con signo menos');
       assert.equal(elapsedEl.textContent, '1:10');
       assert.equal(badgeEl.hidden, false);
       assert.equal(badgeEl.dataset.app, 'apple-music');

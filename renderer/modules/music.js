@@ -528,7 +528,7 @@ function applyDirectProgress(fraction) {
   playerBar.setAttribute('aria-valuenow', String(Math.floor(seconds)));
   playerBar.setAttribute('aria-valuetext', `${formatTime(seconds)} de ${formatTime(duration || 0)}`);
   setText(playerElapsed, formatTime(seconds));
-  setText(playerRemaining, duration > 0 ? formatTime(duration) : '');
+  setText(playerRemaining, duration > 0 ? `-${formatTime(duration - Math.floor(seconds))}` : '');
 }
 
 function refreshProgressGlides(now = Date.now()) {
@@ -563,7 +563,7 @@ function renderMediaProgress() {
   playerBar.setAttribute('aria-valuenow', String(Math.floor(position)));
   playerBar.setAttribute('aria-valuetext', `${formatTime(position)} de ${formatTime(duration)}`);
   setText(playerElapsed, formatTime(position));
-  setText(playerRemaining, duration > 0 ? formatTime(duration) : '');
+  setText(playerRemaining, duration > 0 ? `-${formatTime(Math.max(0, duration - Math.floor(position)))}` : '');
   syncSongProgress();
 }
 

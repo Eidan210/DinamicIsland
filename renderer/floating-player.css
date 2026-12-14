@@ -22,6 +22,8 @@
   --fp-c2: 58 58 66;
   --fp-c3: 86 86 94;
   --fp-wash: 1;
+  --fp-played: rgba(255, 255, 255, 0.8);
+  --fp-played-hot: rgba(255, 255, 255, 0.96);
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -37,6 +39,8 @@
     --fp-art-bg: #e5e5ea;
     --fp-accent: #34c759;
     --fp-wash: 0.92;
+    --fp-played: rgba(0, 0, 0, 0.34);
+    --fp-played-hot: rgba(0, 0, 0, 0.46);
   }
 }
 
@@ -104,9 +108,9 @@ body {
   .fp-mesh::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.4)); }
 }
 /* Sobre el color, el texto secundario y la barra se aclaran (u oscurecen, en claro). */
-.fp[data-has-art="true"] { --fp-label-2: rgba(255, 255, 255, 0.72); --fp-label-3: rgba(255, 255, 255, 0.38); --fp-track: rgba(255, 255, 255, 0.22); --fp-edge: rgba(255, 255, 255, 0.14); }
+.fp[data-has-art="true"] { --fp-label-2: rgba(255, 255, 255, 0.6); --fp-label-3: rgba(255, 255, 255, 0.38); --fp-track: color-mix(in oklab, rgb(var(--fp-c1)) 30%, rgba(255, 255, 255, 0.26)); --fp-edge: rgba(255, 255, 255, 0.14); }
 @media (prefers-color-scheme: light) {
-  .fp[data-has-art="true"] { --fp-label-2: rgba(0, 0, 0, 0.6); --fp-label-3: rgba(0, 0, 0, 0.3); --fp-track: rgba(0, 0, 0, 0.12); --fp-edge: rgba(0, 0, 0, 0.08); }
+  .fp[data-has-art="true"] { --fp-label-2: rgba(0, 0, 0, 0.6); --fp-label-3: rgba(0, 0, 0, 0.3); --fp-track: color-mix(in oklab, rgb(var(--fp-c2)) 8%, rgba(0, 0, 0, 0.1)); --fp-edge: rgba(0, 0, 0, 0.08); }
 }
 button { -webkit-app-region: no-drag; }
 
@@ -165,16 +169,28 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   font-variant-numeric: tabular-nums;
 }
 .fp-time span:last-child { text-align: right; }
-.fp-progress { height: 5px; border-radius: 999px; background: var(--fp-track); overflow: hidden; }
+/* Barra como en Música de Apple: pista fina y translúcida, sin cabezal; al
+   pasar el ratón por la fila del tiempo engorda y los números se avivan. */
+.fp-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--fp-track);
+  overflow: hidden;
+  transition: height 300ms var(--fp-apple, cubic-bezier(0.32, 0.72, 0, 1));
+}
 .fp-progress i {
   display: block;
   height: 100%;
   width: 100%;
-  background: var(--fp-label);
+  background: var(--fp-played);
   transform-origin: left;
   transform: scaleX(0);
-  transition: transform 220ms linear;
+  transition: transform 220ms linear, background-color 300ms ease;
 }
+.fp-time { transition: color 300ms ease; -webkit-app-region: no-drag; }
+.fp-time:hover { color: var(--fp-label); }
+.fp-time:hover .fp-progress { height: 8px; }
+.fp-time:hover .fp-progress i { background: var(--fp-played-hot); }
 
 /* Controles centrados, el de reproducir más grande */
 .fp-controls { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: -2px; }
@@ -219,7 +235,7 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 .fp-note:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fp, .fp-mesh, .fp-lines, .fp-line, .fp-art, .fp-progress i, .fp-main svg, button { transition: none; animation: none; }
+  .fp, .fp-mesh, .fp-lines, .fp-line, .fp-art, .fp-time, .fp-progress, .fp-progress i, .fp-main svg, button { transition: none; animation: none; }
 }
 @media (forced-colors: active) {
   .fp { border: 1px solid CanvasText; }

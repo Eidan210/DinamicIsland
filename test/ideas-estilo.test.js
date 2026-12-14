@@ -150,13 +150,17 @@ test('Música: el fondo vivo flota con Web Animations, solo con la página abier
   assert.match(css, /forced-colors/);
 });
 
-test('Música: barra fina sin onda que engorda y saca el cabezal al pasar el ratón', () => {
+test('Música: barra como la de Apple, fina y sin cabezal, que engorda al pasar el ratón', () => {
   const css = read('renderer/music-mesh.css');
-  assert.match(css, /\.bar-progress-track \{[^}]*height: 5px;[^}]*clip-path: none;/);
+  assert.match(css, /\.bar-progress-track \{[^}]*height: 4px;[^}]*clip-path: none;[^}]*background: var\(--track\);/);
   assert.match(css, /\.bar-progress-track::before \{ content: none; \}/);
+  assert.match(css, /--track: color-mix\(in oklab, var\(--art-1\) 30%, rgb\(255 255 255 \/ 0\.26\)\);/);
   assert.match(css, /\[data-scrubbing="true"\]\) \.bar-progress-track \{\s*height: 9px;/);
-  assert.match(css, /transform: translate\(50%, -50%\) scale\(0\);[^}]*animation: none;/);
-  assert.match(css, /\[data-scrubbing="true"\]\) \.bar-playhead-line \{\s*transform: translate\(50%, -50%\) scale\(1\);/);
+  assert.match(css, /\.bar\[data-scrubbing="true"\] \.bar-progress-track \{\s*height: 11px;/);
+  assert.match(css, /\.bar-playhead-line \{\s*display: none;\s*animation: none;/);
+  assert.match(css, /\.player-progress:has\(\.bar:is\(:hover, :focus-visible, \[data-scrubbing="true"\]\)\) \.player-times/);
+  const music = read('renderer/modules/music.js');
+  assert.equal((music.match(/setText\(playerRemaining, duration > 0 \? `-\$\{formatTime\(/g) || []).length, 2, 'lo que queda, con signo menos');
 });
 
 test('Música: letra grande, la línea que suena entera y las demás apagadas según la distancia', () => {
@@ -171,7 +175,8 @@ test('reproductor flotante: fondo vivo con manchas que se paran con movimiento r
   const player = read('renderer/floating-player.css');
   assert.match(player, /\.fp\[data-has-art="true"\] \.fp-mesh \{ opacity: var\(--fp-wash\); \}/);
   assert.match(player, /\.fp, \.fp-mesh, \.fp-lines/);
-  assert.match(player, /\.fp-progress \{ height: 5px; border-radius: 999px;/);
+  assert.match(player, /\.fp-progress \{\s*height: 4px;\s*border-radius: 999px;/);
+  assert.match(player, /\.fp-time:hover \.fp-progress \{ height: 8px; \}/);
   const script = read('renderer/floating-player.js');
   assert.match(script, /--fp-c\$\{index \+ 1\}/);
   assert.match(script, /function clearArtColors/);
