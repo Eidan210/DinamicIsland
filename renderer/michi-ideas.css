@@ -166,3 +166,14 @@
   .alert-action, .pomo-ruler-input { border: 1px solid ButtonText; }
 }
 :root[data-reduce-motion="true"] :is(.alert-action, .shortcut-badge) { transition: none; }
+
+/* ---- Bandeja: calidad, tamaño y ZIP ------------------------------------ */
+.file-tools-conversion { flex-wrap: wrap; row-gap: 6px; }
+.file-tools-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.file-tools-option[hidden] { display: none; }
+.file-tools-option select { max-width: 120px; }
+.file-tools-actions { flex-wrap: wrap; justify-content: flex-end; }

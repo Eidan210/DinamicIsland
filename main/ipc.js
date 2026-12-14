@@ -268,6 +268,12 @@ function registerIpcHandlers() {
     return require('./file-share').startShare(files);
   });
   onRendererRequest('tray:stop-share', () => require('./file-share').stopShare());
+  onRendererRequest('tray:zip', async (ids) => {
+    const wanted = [...new Set(stringList(ids, tray.MAX_ITEMS))];
+    const files = await tray.getFiles(wanted);
+    if (!wanted.length || files.length !== wanted.length) return { ok: false, error: 'missing' };
+    return require('./file-zip').saveZip(files);
+  });
 
   // Centro de avisos
   onRendererRequest('notices:get', () => notices.getNotices());

@@ -1,5 +1,6 @@
 import { $, plural, setText } from './utils.js';
 import { playClipboardMotion } from './clipboard-motion.js';
+import { compressionOptions, LOSSY } from './compression-options.js';
 
 const LABELS = { png: 'PNG', jpg: 'JPG', webp: 'WebP', pdf: 'PDF' };
 const ERROR_TEXT = {
@@ -16,6 +17,7 @@ const ERROR_TEXT = {
   original: 'Elige otro nombre para conservar el original.',
   extension: 'Elige la extensión del formato seleccionado.',
   write: 'No se pudo guardar la copia en esa ubicación.',
+  'zip-size': 'Los archivos superan los 200 MB que admite un ZIP desde la bandeja.',
   network: 'No se pudo abrir el envío local. Comprueba la conexión a la red y el permiso de Notch en el firewall de Windows.',
 };
 
@@ -24,6 +26,9 @@ const title = $('file-tools-name');
 const meta = $('file-tools-meta');
 const convert = $('file-tools-convert');
 const send = $('file-tools-send');
+const zip = $('file-tools-zip');
+const qualityField = $('file-tools-quality');
+const sizeField = $('file-tools-size');
 const conversionRow = $('file-tools-conversion');
 const shareRow = $('file-tools-share');
 const formatField = $('file-tools-format');
@@ -63,6 +68,9 @@ function render() {
   const canSend = shareable(selection).length > 0;
   convert.disabled = !targets.length || busy;
   send.disabled = (!canSend && !share) || busy;
+  zip.disabled = !canSend || busy;
+  zip.title = canSend ? 'Comprimir en un archivo ZIP' : 'Selecciona archivos para comprimirlos';
+  $('file-tools-quality-label').hidden = !LOSSY.has(formatField.value);
   save.disabled = busy;
   stop.disabled = busy;
   conversionRow.hidden = mode !== 'convert' || !targets.length;
@@ -86,11 +94,11 @@ export function setFileToolsSelection(files) {
   title.title = files.map(({ name }) => name).join('\n');
   setText(title, files.length > 1 ? plural(files.length, 'archivo', 'archivos') : first?.name || 'Bandeja de archivos');
   let description = 'Selecciona un archivo';
-  if (files.length > 1) description = 'Selecciona una imagen para convertirla';
+  if (files.length > 1) description = 'Envíalos o comprímelos en un ZIP';
   else if (first?.missing) description = 'Archivo no disponible';
   else if (first?.isDir) description = 'Carpeta';
   else if (targets.length) description = `Imagen · ${first.ext.toUpperCase()}`;
-  else if (first) description = 'Disponible para enviar';
+  else if (first) description = 'Disponible para enviar o comprimir';
   setText(meta, description);
   if (!busy) {
     mode = share ? 'share' : '';
@@ -114,7 +122,8 @@ function runConversion(source, format) {
       worker.onerror = () => done({ ok: false, error: 'worker' });
       timeout = setTimeout(() => done({ ok: false, error: 'worker' }), 45000);
       const bytes = source.bytes.slice().buffer;
-      worker.postMessage({ bytes, mime: source.mime, format }, [bytes]);
+      const { quality, maxSide } = compressionOptions(qualityField.value, sizeField.value);
+      worker.postMessage({ bytes, mime: source.mime, format, quality, maxSide }, [bytes]);
     } catch {
       done({ ok: false, error: 'worker' });
     }
@@ -135,6 +144,25 @@ async function convertFile() {
     const saved = await window.notch.tray.saveConversion(id, format, new Uint8Array(result.bytes));
     if (!saved?.ok) return report(saved);
     feedback(`Guardado · ${saved.name}`);
+  } catch {
+    report();
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function zipFiles() {
+  if (busy) return;
+  const files = shareable(selection);
+  if (!files.length) return;
+  busy = true;
+  feedback(files.length > 1 ? `Comprimiendo ${plural(files.length, 'archivo', 'archivos')}…` : 'Comprimiendo archivo…');
+  render();
+  try {
+    const result = await window.notch.tray.zip(files.map(({ id }) => id));
+    if (!result?.ok) return report(result);
+    feedback(`Guardado · ${result.name}`);
   } catch {
     report();
   } finally {
@@ -202,6 +230,8 @@ export function initFileTools() {
     if (mode === 'convert') formatField.focus({ preventScroll: true });
   });
   save.addEventListener('click', convertFile);
+  zip.addEventListener('click', zipFiles);
+  formatField.addEventListener('change', render);
   send.addEventListener('click', sendFiles);
   networkField.addEventListener('change', showQr);
   $('file-tools-copy').addEventListener('click', async (event) => {

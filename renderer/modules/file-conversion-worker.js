@@ -1,5 +1,15 @@
 const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', pdf: 'image/jpeg' };
 const MAX_PIXELS = 32_000_000;
+const SIDES = [0, 2560, 1920, 1280];
+
+// Calidad entre 0,5 y 0,95 (0,92 si no llega una válida) y lado máximo permitido.
+function outputOptions(quality, maxSide) {
+  const q = Number(quality);
+  return {
+    quality: Number.isFinite(q) ? Math.min(0.95, Math.max(0.5, q)) : 0.92,
+    maxSide: SIDES.includes(Number(maxSide)) ? Number(maxSide) : 0,
+  };
+}
 
 function jpegPdf(jpeg, width, height) {
   const pageScale = Math.min(1, 842 / Math.max(width, height));
@@ -34,15 +44,19 @@ function jpegPdf(jpeg, width, height) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-self.onmessage = async ({ data: { bytes, mime, format } }) => {
+self.onmessage = async ({ data: { bytes, mime, format, quality, maxSide } }) => {
   let bitmap;
   try {
     bitmap = await createImageBitmap(new Blob([bytes], { type: mime }));
-    const { width, height } = bitmap;
-    if (width * height > MAX_PIXELS || Math.max(width, height) > 16384) {
+    if (bitmap.width * bitmap.height > MAX_PIXELS || Math.max(bitmap.width, bitmap.height) > 16384) {
       self.postMessage({ ok: false, error: 'pixels' });
       return;
     }
+    const options = outputOptions(quality, maxSide);
+    const longest = Math.max(bitmap.width, bitmap.height);
+    const scale = options.maxSide && longest > options.maxSide ? options.maxSide / longest : 1;
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = new OffscreenCanvas(width, height);
     const opaque = format === 'jpg' || format === 'pdf';
     const context = canvas.getContext('2d', { alpha: !opaque });
@@ -50,8 +64,9 @@ self.onmessage = async ({ data: { bytes, mime, format } }) => {
       context.fillStyle = '#fff';
       context.fillRect(0, 0, width, height);
     }
-    context.drawImage(bitmap, 0, 0);
-    const image = await canvas.convertToBlob({ type: MIME[format], quality: 0.92 });
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, width, height);
+    const image = await canvas.convertToBlob({ type: MIME[format], quality: options.quality });
     if (image.type !== MIME[format]) throw new Error('Unsupported image encoder');
     let result = await image.arrayBuffer();
     if (format === 'pdf') result = await jpegPdf(new Uint8Array(result), width, height).arrayBuffer();

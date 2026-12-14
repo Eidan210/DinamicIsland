@@ -558,6 +558,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     saveConversion: (id, format, bytes) => ipcRenderer.invoke('tray:save-conversion', String(id), String(format), bytes),
     startShare: (ids) => ipcRenderer.invoke('tray:start-share', Array.from(ids || [], String)),
     stopShare: () => ipcRenderer.invoke('tray:stop-share'),
+    zip: (ids) => ipcRenderer.invoke('tray:zip', Array.from(ids || [], String)),
   },
 
   // ---------- IA: Claude Code y Antigravity ----------
