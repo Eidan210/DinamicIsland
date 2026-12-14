@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="commerce.css" />
   <link rel="stylesheet" href="launch.css" />
+  <link rel="stylesheet" href="nav.css" />
   <link rel="stylesheet" href="pro.css" />
 </head>
 <body>
@@ -28,6 +29,15 @@
       <rect x="10.2" y="14.2" width="3.2" height="4.2" rx="1.6" fill="#2ee57b" />
       <rect x="18.6" y="14.2" width="3.2" height="4.2" rx="1.6" fill="#2ee57b" />
       <path d="M15.1 19.6h1.8l-.9 1.1-.9-1.1Z" fill="#ec9b7e" />
+    </symbol>
+    <symbol id="i-options" viewBox="0 0 24 24">
+      <path d="M4 8h8m4 0h4M4 16h4m4 0h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      <circle cx="14" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+      <circle cx="10" cy="16" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+    </symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
+      <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" />
     </symbol>
     <symbol id="i-menu" viewBox="0 0 24 24">
       <path d="M4.5 7.5h15M4.5 12h15M4.5 16.5h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -356,14 +366,14 @@
     </symbol>
   </svg>
 
-  <header class="site-header" id="site-header">
+  <header class="site-header" id="site-header" data-scrolled="false">
     <div class="nav-shell" id="nav-shell">
       <div class="brand-group">
-        <a class="brand" href="#top" aria-label="Michi inicio">
-          <svg class="brand-icon" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-michi-mark"></use></svg>
+        <a class="brand" href="#top" aria-label="Michi, volver al inicio">
+          <svg class="brand-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-michi-mark"></use></svg>
           <span class="brand-name">Michi</span>
         </a>
-        <span class="beta-tag" title="Primera beta de escritorio">BETA</span>
+        <span class="beta-tag" title="Primera beta de escritorio">Beta</span>
       </div>
 
       <nav class="site-nav" aria-label="Principal">
@@ -374,62 +384,81 @@
           popovertarget="site-menu"
           popovertargetaction="toggle"
           aria-controls="site-menu"
+          aria-label="Abrir menú"
         >
-          <svg class="icon-14" aria-hidden="true"><use href="#i-menu"></use></svg>
-          <span class="menu-label">Menú</span>
+          <span class="menu-lines" aria-hidden="true"><i></i><i></i></span>
+          <span class="menu-label sr-only">Menú</span>
         </button>
 
         <ul id="site-menu" class="site-menu" popover="auto">
-          <li><a href="#revelar">Descubre</a></li>
+          <li class="nav-extra"><a href="#revelar">Descubre</a></li>
           <li><a href="#capitulos">Funciones</a></li>
           <li><a href="#premium">Premium</a></li>
           <li><a href="#novedades">Novedades</a></li>
           <li><a href="#mascota">Gatito</a></li>
           <li><a href="#pago-beta">Ediciones</a></li>
-          <li><a href="#como-funciona">Instalación</a></li>
-          <li><a href="#faq">Preguntas</a></li>
+          <li class="nav-extra"><a href="#como-funciona">Instalación</a></li>
+          <li class="nav-extra"><a href="#faq">Preguntas</a></li>
         </ul>
       </nav>
 
       <div class="nav-actions">
         <button
-          id="festive-toggle"
-          class="icon-pill festive-pill"
+          id="page-options-button"
+          class="icon-pill options-button"
           type="button"
-          aria-pressed="true"
-          aria-label="Decoración navideña"
-          title="Alternar decoración navideña"
+          popovertarget="page-options"
+          popovertargetaction="toggle"
+          aria-controls="page-options"
+          aria-label="Opciones de la página"
+          title="Tema, animaciones y decoración"
         >
-          <svg class="icon-14" aria-hidden="true"><use href="#i-snowflake"></use></svg>
-          <span class="sr-only pill-label">Navidad</span>
+          <svg class="icon-14" aria-hidden="true"><use href="#i-options"></use></svg>
         </button>
 
-        <button
-          id="motion-toggle"
-          class="icon-pill"
-          type="button"
-          aria-label="Pausar animaciones"
-          title="Pausar o reanudar las animaciones de la página"
-        >
-          <svg class="icon-14" aria-hidden="true"><use href="#i-pause"></use></svg>
-          <span class="sr-only pill-label">Pausar animaciones</span>
-        </button>
+        <div id="page-options" class="page-options" popover="auto" role="group" aria-label="Opciones de la página">
+          <p class="options-title">Apariencia</p>
+          <div class="theme-group" role="group" aria-label="Tema visual">
+            <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false" title="Modo claro">
+              <svg class="icon-14" aria-hidden="true"><use href="#i-sun"></use></svg>
+              <span>Claro</span>
+            </button>
+            <button type="button" class="theme-btn" data-theme-choice="auto" aria-pressed="true" title="Seguir el tema de Windows">
+              <svg class="icon-14" aria-hidden="true"><use href="#i-auto"></use></svg>
+              <span>Auto</span>
+            </button>
+            <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false" title="Modo oscuro">
+              <svg class="icon-14" aria-hidden="true"><use href="#i-moon"></use></svg>
+              <span>Oscuro</span>
+            </button>
+          </div>
 
-        <div class="theme-group" role="group" aria-label="Tema visual">
-          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false" title="Modo claro">
-            <svg class="icon-14" aria-hidden="true"><use href="#i-sun"></use></svg>
-            <span class="sr-only">Claro</span>
+          <button
+            id="motion-toggle"
+            class="option-row"
+            type="button"
+            aria-label="Pausar animaciones"
+            title="Pausar o reanudar las animaciones de la página"
+          >
+            <svg class="icon-14" aria-hidden="true"><use href="#i-pause"></use></svg>
+            <span class="pill-label">Pausar animaciones</span>
           </button>
-          <button type="button" class="theme-btn" data-theme-choice="auto" aria-pressed="true" title="Seguir sistema">
-            Auto
-          </button>
-          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false" title="Modo oscuro">
-            <svg class="icon-14" aria-hidden="true"><use href="#i-moon"></use></svg>
-            <span class="sr-only">Oscuro</span>
+
+          <button
+            id="festive-toggle"
+            class="option-row option-switch"
+            type="button"
+            aria-pressed="true"
+            aria-label="Decoración navideña"
+            title="Alternar decoración navideña"
+          >
+            <svg class="icon-14" aria-hidden="true"><use href="#i-snowflake"></use></svg>
+            <span class="pill-label">Decoración navideña</span>
+            <span class="switch" aria-hidden="true"></span>
           </button>
         </div>
 
-        <a class="beta-download beta-download-small" href="#como-funciona">Descargar</a>
+        <a class="beta-download beta-download-small nav-cta" href="#como-funciona">Descargar</a>
       </div>
     </div>
   </header>

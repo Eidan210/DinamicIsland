@@ -1,0 +1,439 @@
+/*
+ * Michi · barra superior
+ * Fina, translúcida y tranquila: la marca a la izquierda, cinco secciones
+ * en el centro y una sola acción a la derecha. Tema, animaciones y
+ * decoración viven juntos en el panel de opciones.
+ * Se carga justo antes de pro.css (que va siempre la última) y solo toca la barra.
+ */
+
+:root {
+  --nav-h: 48px;
+  --nav-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nav-glass: light-dark(rgba(255, 255, 255, 0.72), rgba(22, 22, 23, 0.7));
+  --nav-line: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --nav-link: light-dark(rgba(29, 29, 31, 0.78), rgba(245, 245, 247, 0.74));
+  --nav-panel: light-dark(rgba(255, 255, 255, 0.9), rgba(30, 30, 32, 0.88));
+}
+
+html { scroll-padding-top: calc(var(--nav-h) + 12px); }
+
+/* ---------- La barra ---------- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  margin: 0;
+  padding: 0;
+  pointer-events: auto;
+  color: var(--ink);
+  transition: translate 420ms var(--nav-ease);
+}
+
+/* Sobre la portada y los capítulos (siempre negros) la barra va en oscuro. */
+.site-header[data-over="dark"] { color-scheme: dark; }
+
+.site-header[data-hidden="true"] { translate: 0 -100%; }
+
+.site-header .nav-shell {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: none;
+  height: var(--nav-h);
+  min-height: var(--nav-h);
+  margin: 0;
+  padding: 0 max(22px, calc((100% - 1024px) / 2));
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--ink);
+  transition:
+    background-color 320ms var(--nav-ease),
+    border-color 320ms var(--nav-ease),
+    backdrop-filter 320ms var(--nav-ease);
+}
+
+.site-header[data-scrolled="true"] .nav-shell,
+.site-header[data-menu-open="true"] .nav-shell {
+  background: var(--nav-glass);
+  border-bottom-color: var(--nav-line);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* ---------- Marca ---------- */
+.site-header .brand-group { justify-self: start; gap: 8px; }
+
+.site-header .brand {
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  transition: opacity 200ms ease;
+}
+
+.site-header .brand:hover { opacity: 0.72; }
+.site-header .brand-icon { width: 22px; height: 22px; border-radius: 6px; }
+.site-header .brand-name { font-size: 0.97rem; line-height: 1; }
+
+.site-header .beta-tag {
+  padding: 3px 7px;
+  border: 1px solid var(--nav-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* ---------- Secciones ---------- */
+.site-header .site-nav { justify-self: center; }
+
+.site-header.is-wide .site-menu { gap: 4px; }
+
+.site-header.is-wide .site-menu a {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--nav-link);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  transition: color 200ms ease;
+}
+
+.site-header.is-wide .site-menu a:hover,
+.site-header.is-wide .site-menu a[aria-current="true"] {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* Un punto pequeño marca la sección en la que estás. */
+.site-header.is-wide .site-menu a::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  scale: 0.4;
+  transition: opacity 240ms ease, scale 240ms var(--nav-ease);
+}
+
+.site-header.is-wide .site-menu a[aria-current="true"]::after { opacity: 0.9; scale: 1; }
+
+.site-header .site-menu a[href="#premium"] { color: var(--pro-gold-text); }
+.site-header .site-menu a[href="#premium"]:hover,
+.site-header .site-menu a[href="#premium"][aria-current="true"] { color: var(--pro-gold-text); }
+
+.site-header.is-wide .nav-extra { display: none; }
+
+/* ---------- Acciones ---------- */
+.site-header .nav-actions { justify-self: end; gap: 6px; }
+
+.site-header .icon-pill {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--nav-link);
+}
+
+.site-header .icon-pill:hover,
+.site-header .options-button[aria-expanded="true"] {
+  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+  color: var(--ink);
+}
+
+.site-header .options-button { anchor-name: --page-options; }
+
+.site-header .nav-cta {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 28px;
+}
+
+/* ---------- Panel de opciones ---------- */
+.page-options {
+  position: fixed;
+  inset: auto;
+  inset-block-start: calc(var(--nav-h) + 6px);
+  inset-block-start: calc(anchor(--page-options bottom) + 8px);
+  inset-inline-end: max(16px, calc((100% - 1024px) / 2));
+  inline-size: 272px;
+  max-inline-size: calc(100dvw - 24px);
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--nav-line);
+  border-radius: 20px;
+  background: var(--nav-panel);
+  color: var(--ink);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: saturate(180%) blur(24px);
+}
+
+.page-options:is(:popover-open, .is-open) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.options-title {
+  margin: 0 4px 4px;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.page-options .theme-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
+}
+
+.page-options .theme-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: auto;
+  padding: 9px 4px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.page-options .theme-btn[data-theme-choice="auto"] { display: flex; }
+.page-options .theme-btn:hover { color: var(--ink); }
+
+.page-options .theme-btn[aria-pressed="true"] {
+  border: 0;
+  background: light-dark(#ffffff, rgba(255, 255, 255, 0.16));
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.option-row:hover { background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07)); }
+.option-row .icon-14 { color: var(--ink-muted); }
+.option-row .pill-label { flex: 1; }
+
+.option-switch .switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 20px;
+  border-radius: 999px;
+  background: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.2));
+  transition: background-color 220ms var(--nav-ease);
+}
+
+.option-switch .switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: translate 220ms var(--nav-ease);
+}
+
+.option-switch[aria-pressed="true"] .switch { background: var(--pro-accent); }
+.option-switch[aria-pressed="true"] .switch::after { translate: 12px 0; }
+
+/* ---------- Menú en pantallas estrechas ---------- */
+.site-header .menu-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+
+.site-header .menu-button:hover { background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1)); }
+
+.menu-lines {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 10px;
+}
+
+.menu-lines i {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: top 260ms var(--nav-ease), rotate 260ms var(--nav-ease);
+}
+
+.menu-lines i:first-child { top: 1px; }
+.menu-lines i:last-child { top: 7.5px; }
+
+.site-header[data-menu-open="true"] .menu-lines i { top: 4.25px; }
+.site-header[data-menu-open="true"] .menu-lines i:first-child { rotate: 45deg; }
+.site-header[data-menu-open="true"] .menu-lines i:last-child { rotate: -45deg; }
+
+.site-header:not(.is-wide) .nav-shell {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px 0 18px;
+}
+
+.site-header:not(.is-wide) .site-nav { order: 3; }
+.site-header:not(.is-wide) .nav-actions { margin-left: auto; gap: 4px; }
+
+.site-header:not(.is-wide) .site-menu {
+  position: fixed;
+  inset: var(--nav-h) 0 auto 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: auto;
+  max-block-size: calc(100dvh - var(--nav-h));
+  margin: 0;
+  padding: 10px 30px 36px;
+  border: 0;
+  border-bottom: 1px solid var(--nav-line);
+  border-radius: 0;
+  background: var(--nav-panel);
+  box-shadow: 0 30px 50px -30px rgba(0, 0, 0, 0.5);
+  backdrop-filter: saturate(180%) blur(24px);
+}
+
+.site-header:not(.is-wide) .site-menu::backdrop { background: transparent; }
+
+.site-header:not(.is-wide) .site-menu[popover]:is(:popover-open, .\:popover-open) { gap: 0; }
+
+.site-header:not(.is-wide) .site-menu a {
+  padding: 9px 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.site-header:not(.is-wide) .site-menu a:hover { background: transparent; opacity: 0.66; }
+.site-header:not(.is-wide) .site-menu a[href="#premium"] { color: var(--pro-gold-text); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-header:not(.is-wide) .site-menu:is(:popover-open, .\:popover-open) li {
+    animation: nav-item-in 420ms var(--nav-ease) backwards;
+  }
+
+  .site-header:not(.is-wide) .site-menu li:nth-child(2) { animation-delay: 30ms; }
+  .site-header:not(.is-wide) .site-menu li:nth-child(3) { animation-delay: 60ms; }
+  .site-header:not(.is-wide) .site-menu li:nth-child(4) { animation-delay: 90ms; }
+  .site-header:not(.is-wide) .site-menu li:nth-child(5) { animation-delay: 120ms; }
+  .site-header:not(.is-wide) .site-menu li:nth-child(6) { animation-delay: 150ms; }
+  .site-header:not(.is-wide) .site-menu li:nth-child(7) { animation-delay: 180ms; }
+  .site-header:not(.is-wide) .site-menu li:nth-child(8) { animation-delay: 210ms; }
+
+  .page-options {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.98;
+    transform-origin: top right;
+    transition: opacity 180ms ease, translate 220ms var(--nav-ease), scale 220ms var(--nav-ease), display 220ms, overlay 220ms;
+    transition-behavior: allow-discrete;
+  }
+
+  .page-options:is(:popover-open, .is-open) { opacity: 1; translate: 0 0; scale: 1; }
+
+  @starting-style {
+    .page-options:is(:popover-open, .is-open) { opacity: 0; translate: 0 -6px; scale: 0.98; }
+  }
+}
+
+@keyframes nav-item-in {
+  from { opacity: 0; translate: 0 -8px; }
+}
+
+@media (max-width: 420px) {
+  .site-header .beta-tag { display: none; }
+  .site-header .nav-cta { padding: 0 12px; }
+}
+
+/* ---------- Accesibilidad ---------- */
+.site-header :is(a, button):focus-visible,
+.page-options :is(a, button):focus-visible {
+  outline: 2px solid var(--pro-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-header .nav-shell,
+  .menu-lines i,
+  .option-switch .switch,
+  .option-switch .switch::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .site-header .nav-shell,
+  .page-options,
+  .site-header:not(.is-wide) .site-menu {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    backdrop-filter: none;
+  }
+
+  .site-header.is-wide .site-menu a[aria-current="true"] { text-decoration: underline; }
+  .option-switch[aria-pressed="true"] .switch { background: Highlight; }
+}

@@ -114,6 +114,88 @@
     }
   }
 
+  /* 0b. Barra: vidrio al bajar, se esconde al leer, reaparece al subir y marca la sección */
+  function initNavScroll() {
+    const header = document.getElementById('site-header');
+    const menu = document.getElementById('site-menu');
+    const menuButton = document.getElementById('menu-button');
+    const options = document.getElementById('page-options');
+    const optionsButton = document.getElementById('page-options-button');
+    if (!header) return;
+
+    const darkSections = '.launch-hero, .launch-reveal, .launch-chapters';
+    let lastY = window.scrollY;
+    let ticking = false;
+
+    const panelOpen = el => {
+      if (!el) return false;
+      try { return el.matches(':popover-open') || el.classList.contains(':popover-open') || el.classList.contains('is-open'); }
+      catch (_) { return el.classList.contains(':popover-open') || el.classList.contains('is-open'); }
+    };
+
+    function update() {
+      ticking = false;
+      const y = Math.max(0, window.scrollY);
+      header.dataset.scrolled = String(y > 4);
+      const busy = panelOpen(menu) || panelOpen(options) || header.contains(document.activeElement);
+      if (busy || y < 360) header.dataset.hidden = 'false';
+      else if (y > lastY + 6) header.dataset.hidden = 'true';
+      else if (y < lastY - 6) header.dataset.hidden = 'false';
+      lastY = y;
+      const probe = document.elementFromPoint(Math.round(window.innerWidth / 2), header.offsetHeight + 1);
+      header.dataset.over = probe && probe.closest(darkSections) ? 'dark' : 'page';
+    }
+
+    const request = () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    };
+    window.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', request, { passive: true });
+    header.addEventListener('focusin', () => { header.dataset.hidden = 'false'; });
+    update();
+
+    function syncMenu(open) {
+      header.dataset.menuOpen = String(open);
+      menuButton?.setAttribute('aria-expanded', String(open));
+      menuButton?.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    }
+    menu?.addEventListener('toggle', event => syncMenu(event.newState === 'open'));
+    if (menu && menuButton && typeof menu.showPopover !== 'function') {
+      new MutationObserver(() => syncMenu(menu.classList.contains(':popover-open'))).observe(menu, { attributes: true, attributeFilter: ['class'] });
+    }
+    syncMenu(false);
+
+    if (options && optionsButton) {
+      const syncOptions = open => optionsButton.setAttribute('aria-expanded', String(open));
+      options.addEventListener('toggle', event => syncOptions(event.newState === 'open'));
+      if (typeof options.showPopover !== 'function') {
+        const setOpen = open => { options.classList.toggle('is-open', open); syncOptions(open); };
+        optionsButton.addEventListener('click', () => setOpen(!options.classList.contains('is-open')));
+        document.addEventListener('click', event => {
+          if (!options.contains(event.target) && !optionsButton.contains(event.target)) setOpen(false);
+        });
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && options.classList.contains('is-open')) { setOpen(false); optionsButton.focus(); }
+        });
+      }
+      syncOptions(false);
+    }
+
+    const links = menu ? [...menu.querySelectorAll('a[href^="#"]')] : [];
+    const targets = links.map(link => document.getElementById(link.hash.slice(1))).filter(Boolean);
+    if (!('IntersectionObserver' in window) || !targets.length) return;
+    const visible = new Set();
+    const spy = new IntersectionObserver(entries => {
+      entries.forEach(entry => (entry.isIntersecting ? visible.add(entry.target) : visible.delete(entry.target)));
+      const current = targets.find(target => visible.has(target));
+      links.forEach(link => {
+        if (current && link.hash === '#' + current.id) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    targets.forEach(target => spy.observe(target));
+  }
+
   /* 1. Tema claro / oscuro / auto */
   function initTheme() {
     const buttons = [...document.querySelectorAll('.theme-btn[data-theme-choice]')];
@@ -686,6 +768,7 @@
   }
 
   initNavbar();
+  initNavScroll();
   initTheme();
   initFestiveToggle();
   initMotionControls();
