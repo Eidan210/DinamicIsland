@@ -37,6 +37,8 @@ import { worldClockWidget } from './world-clock.js';
 import { countdownWidget } from './countdown.js';
 import { weatherWidget } from './weather.js';
 import { shortcutsWidget } from './shortcuts.js';
+import { monthWidget } from './month.js';
+import { weatherHoursWidget } from './weather-hours.js';
 
 /** Todos los widgets, en el orden del catálogo. */
 export const WIDGETS = [
@@ -57,6 +59,8 @@ export const WIDGETS = [
   countdownWidget,
   weatherWidget,
   shortcutsWidget,
+  monthWidget,
+  weatherHoursWidget,
 ];
 
 export const WIDGET_BY_TYPE = new Map(WIDGETS.map((widget) => [widget.type, widget]));

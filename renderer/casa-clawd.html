@@ -444,6 +444,31 @@
           <label for="setting-glassTint">Tinte del cristal</label>
           <input type="color" id="setting-glassTint" data-key="glassTint" class="input-color">
         </div>
+        <div class="form-group" data-search-keywords="fondo foto imagen color panel">
+          <label for="setting-islandBackground">Fondo del panel abierto</label>
+          <span class="select-wrap">
+            <select id="setting-islandBackground" data-key="islandBackground" class="select-field">
+              <option value="default">Acabado de Michi</option>
+              <option value="color">Un color</option>
+              <option value="image">Tu foto</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+          <p class="field-hint">La isla cerrada sigue negra para fundirse con el borde de la pantalla.</p>
+        </div>
+        <div class="form-group" id="island-bg-color" data-search-keywords="fondo color panel" hidden>
+          <label for="setting-islandColor">Color del panel</label>
+          <input type="color" id="setting-islandColor" data-key="islandColor" class="input-color">
+        </div>
+        <div class="form-group" id="island-bg-image" data-search-keywords="fondo foto imagen" hidden>
+          <label for="setting-islandImageDim">Oscurecer la foto <span id="val-islandImageDim">45%</span></label>
+          <input type="range" id="setting-islandImageDim" data-key="islandImageDim" min="0" max="80" step="5" class="range-slider">
+          <div>
+            <button type="button" class="btn-secondary" id="btn-island-bg-pick">Elegir imagen…</button>
+            <button type="button" class="btn-secondary" id="btn-island-bg-clear">Quitar imagen</button>
+          </div>
+          <p class="field-hint" id="island-bg-status" role="status">Michi guarda una copia reducida; tu archivo no se toca.</p>
+        </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-tabbarTransparent" data-key="tabbarTransparent" class="toggle-cb">
           <label for="setting-tabbarTransparent">Menú de pestañas transparente (sin fondo; solo se ve la pestaña activa)</label>

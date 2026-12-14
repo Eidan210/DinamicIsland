@@ -964,6 +964,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const topGap = data.topGap ?? 8;
     setText(document.getElementById('val-topGap'), `${topGap} px`);
 
+    // Fondo del panel abierto: solo se ven las opciones del modo elegido.
+    const islandBg = ['color', 'image'].includes(data.islandBackground) ? data.islandBackground : 'default';
+    const bgColorGroup = document.getElementById('island-bg-color');
+    const bgImageGroup = document.getElementById('island-bg-image');
+    if (bgColorGroup) bgColorGroup.hidden = islandBg !== 'color';
+    if (bgImageGroup) bgImageGroup.hidden = islandBg !== 'image';
+    setText(document.getElementById('val-islandImageDim'), `${data.islandImageDim ?? 45}%`);
+
     const lyricsOffset = Number(data.lyricsOffset ?? 0);
     setText(document.getElementById('val-lyricsOffset'), `${lyricsOffset > 0 ? '+' : ''}${lyricsOffset.toFixed(1)} s`);
 
@@ -1438,12 +1446,33 @@ document.addEventListener('DOMContentLoaded', async () => {
           const topGap = Number(input.value);
           setText(document.getElementById('val-topGap'), `${topGap} px`);
           applyIslandPlacement(root, { ...currentSettings(), topGap });
+        } else if (key === 'islandImageDim') {
+          setText(document.getElementById('val-islandImageDim'), `${input.value}%`);
         } else if (key === 'lyricsOffset') {
           const num = Number(input.value);
           setText(document.getElementById('val-lyricsOffset'), `${num > 0 ? '+' : ''}${num.toFixed(1)} s`);
         }
       });
     }
+  });
+
+  // Fondo del panel abierto: elegir o quitar tu foto.
+  const bgStatus = document.getElementById('island-bg-status');
+  const BG_ERRORS = {
+    format: 'Elige una imagen PNG, JPG o WebP.',
+    size: 'La imagen supera los 12 MB.',
+    decode: 'No se pudo abrir esa imagen.',
+    read: 'No se pudo guardar la imagen.',
+    busy: 'Espera a que termine la anterior.',
+  };
+  document.getElementById('btn-island-bg-pick')?.addEventListener('click', async () => {
+    const result = await window.notch.islandBackground?.pick().catch(() => null);
+    if (result?.canceled) return;
+    setText(bgStatus, result?.ok ? 'Listo: abre la isla para verla.' : BG_ERRORS[result?.error] || 'No se pudo usar esa imagen.');
+  });
+  document.getElementById('btn-island-bg-clear')?.addEventListener('click', async () => {
+    const result = await window.notch.islandBackground?.clear().catch(() => null);
+    setText(bgStatus, result?.ok ? 'Imagen quitada.' : 'No se pudo quitar la imagen.');
   });
 
   // Ciudades de reloj mundial

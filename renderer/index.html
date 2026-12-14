@@ -1994,6 +1994,24 @@
                   <div class="shortcuts-grid" id="home-shortcuts-grid"></div>
                 </article>
 
+                <!-- Mes: un punto por día (1x1) o el calendario con eventos (2x1) -->
+                <article class="widget widget-month" data-widget="month" id="home-month" hidden>
+                  <div class="month-head">
+                    <span class="widget-eyebrow" id="home-month-title">Mes</span>
+                    <span class="month-left" id="home-month-left"></span>
+                  </div>
+                  <div class="month-body">
+                    <div class="month-grid" id="home-month-grid" role="img"></div>
+                    <ul class="month-events" id="home-month-events"></ul>
+                  </div>
+                </article>
+
+                <!-- Tiempo por horas: las próximas horas con icono y temperatura -->
+                <article class="widget widget-weather-hours" data-widget="weather-hours" id="home-weather-hours" hidden>
+                  <span class="widget-eyebrow" id="home-weather-hours-city">Clima</span>
+                  <div class="hours-row" id="home-weather-hours-row"></div>
+                </article>
+
                 <!-- Batería: el nivel, si carga y cuánto queda -->
                 <article class="widget widget-battery" data-widget="battery" id="home-battery" data-state="unknown" hidden>
                   <div class="battery-gauge" id="home-battery-gauge" role="progressbar" aria-label="Carga de la batería" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Sin datos de Windows">

@@ -163,6 +163,9 @@ function registerIpcHandlers() {
   // Música, letras, salidas de audio y volumen
   onRendererRequest('media:get', () => music.getMusicState());
   onRendererMessage('media:command', (command, value) => music.sendMediaCommand(String(command), Number(value)));
+  onRendererRequest('island:background-get', () => require('./island-background').getBackground());
+  onRendererRequest('island:background-pick', () => require('./island-background').pickBackground(), { casa: true });
+  onRendererRequest('island:background-clear', () => require('./island-background').clearBackground(), { casa: true });
   onRendererRequest('player:set-open', (open) => require('./floating-player').setOpen(open === true));
   onRendererMessage('media:set-activity', (enabled) => music.setMusicActivity(enabled === true));
   onRendererRequest('lyrics:get', () => lyrics.getLyricsState());

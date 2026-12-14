@@ -162,6 +162,13 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   getDisplayOptions: () => ipcRenderer.invoke('settings:displays:get'),
   saveSetting: (key, value) => ipcRenderer.invoke('settings:save-key', String(key), value),
   openCasaDeClawd: () => ipcRenderer.send('casa:open'),
+  /** Fondo del panel abierto: tu foto (Casa › Apariencia). */
+  islandBackground: {
+    get: () => ipcRenderer.invoke('island:background-get'),
+    pick: () => ipcRenderer.invoke('island:background-pick'),
+    clear: () => ipcRenderer.invoke('island:background-clear'),
+    onChange: (callback) => subscribe('island:background', callback),
+  },
   openFileTray: () => ipcRenderer.send('casa:open-tray'),
   openDataFolder: () => ipcRenderer.send('app:open-data-folder'),
   getVersion: () => ipcRenderer.invoke('app:get-version'),

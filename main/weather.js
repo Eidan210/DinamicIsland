@@ -96,6 +96,30 @@ async function fetchWithRetry(url, retries = 1) {
 }
 
 /**
+ * Las próximas horas (como mucho `count`) a partir de la hora actual del sitio.
+ * Open-Meteo da las horas en la hora local del sitio ("2026-12-14T18:00"), igual
+ * que current.time, así que basta compararlas como texto.
+ */
+function parseHours(data, count = 6) {
+  const times = data?.hourly?.time;
+  const temps = data?.hourly?.temperature_2m;
+  const codes = data?.hourly?.weather_code;
+  if (!Array.isArray(times) || !Array.isArray(temps)) return [];
+  const nowText = String(data?.current?.time || '');
+  const nowHour = /^\d{4}-\d{2}-\d{2}T\d{2}/.test(nowText) ? nowText.slice(0, 13) : '';
+  const hours = [];
+  for (let i = 0; i < times.length && hours.length < count; i++) {
+    const time = String(times[i] || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time) || (nowHour && time.slice(0, 13) <= nowHour)) continue;
+    const temp = Number(temps[i]);
+    if (!Number.isFinite(temp)) continue;
+    const code = Number(codes?.[i]);
+    hours.push({ hour: time.slice(11, 13), temp: Math.round(temp), icon: describeWeatherCode(Number.isFinite(code) ? code : 0).icon });
+  }
+  return hours;
+}
+
+/**
  * Obtiene el clima actual y del día.
  * Devuelve { enabled: false } si está desactivado en ajustes.
  */
@@ -113,7 +137,7 @@ async function getWeather() {
   const lat = settings.weatherLat ?? 7.1193;
   const lon = settings.weatherLon ?? -73.1227;
   const city = settings.weatherCity || 'Bucaramanga';
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
 
   try {
     const data = await fetchWithRetry(url, 1);
@@ -131,6 +155,7 @@ async function getWeather() {
       code,
       label,
       icon,
+      hours: parseHours(data),
       updatedAt: now,
     };
     lastFetchTime = now;
@@ -160,6 +185,7 @@ async function getWeather() {
 
 module.exports = {
   getWeather,
+  parseHours,
   describeWeatherCode,
   WEATHER_CODES,
 };

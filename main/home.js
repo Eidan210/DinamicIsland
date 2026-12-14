@@ -41,6 +41,8 @@ const WIDGET_SIZES = {
   countdown: ['1x1', '2x1'],
   weather: ['1x1', '2x1'],
   shortcuts: ['2x1', '1x1'],
+  month: ['1x1', '2x1'],
+  'weather-hours': ['2x1'],
 };
 
 // Home la primera vez (o si home.json está mal)

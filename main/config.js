@@ -214,6 +214,9 @@ const DEFAULT_SETTINGS = {
   islandStyle: 'attached', // 'attached' (integrada al borde, por defecto), 'notch' (clásica) o 'floating'
   glass: false, // cristal simulado (translúcido, con brillo en el borde)
   glassTint: '#101014', // tinte del cristal, #rrggbb
+  islandBackground: 'default', // fondo del panel abierto: 'default', 'color' o 'image' (tu foto)
+  islandColor: '#1b2a4a', // color del panel abierto si islandBackground es 'color'
+  islandImageDim: 45, // cuánto se oscurece tu foto (0–80 %) para que el texto se lea
   tabbarTransparent: false, // menú de pestañas sin fondo (solo se ve la pestaña activa)
   agentSweep: false, // barrido de luz cada ~15 s mientras Claude Code/Antigravity trabajan
   lyricsOffset: 0, // desfase de la letra sincronizada en segundos (-2 a +2 s)
@@ -532,6 +535,12 @@ function validateSettings(data) {
   // Fase E: acabado visual
   result.islandStyle = ['notch', 'floating', 'attached'].includes(result.islandStyle) ? result.islandStyle : DEFAULT_SETTINGS.islandStyle;
   result.glass = result.glass === true;
+  {
+    const bg = require('./island-background-core');
+    result.islandBackground = bg.cleanMode(result.islandBackground);
+    result.islandColor = bg.cleanColor(result.islandColor);
+    result.islandImageDim = bg.cleanDim(result.islandImageDim);
+  }
   result.tabbarTransparent = result.tabbarTransparent === true;
   result.agentSweep = result.agentSweep === true;
   result.glassTint = typeof result.glassTint === 'string' && /^#[0-9a-fA-F]{6}$/.test(result.glassTint.trim())
