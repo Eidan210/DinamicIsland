@@ -1,0 +1,196 @@
+/*
+ * Michi Pro para la web.
+ * La misma voz visual que la app: un solo acento azul para actuar,
+ * el dorado solo para Premium, botones en cápsula y superficies limpias.
+ * Se carga la última en cada página. Guía completa: docs/sistema-visual-michi.md
+ * Sin desenfoques nuevos, sin bucles y sin recursos de terceros.
+ */
+
+:root {
+  --pro-accent: light-dark(#0071e3, #2997ff);
+  --pro-accent-hover: light-dark(#0077ed, #47a6ff);
+  --pro-accent-ink: #ffffff;
+  --pro-gold: linear-gradient(135deg, #f6d78f, #d6a243);
+  --pro-gold-text: light-dark(#8a5d0b, #f1cd7a);
+  --pro-gold-ink: #3b2a07;
+  --pro-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* El coral de antes pasa a ser el azul de Michi Pro. */
+  --coral: var(--pro-accent);
+  --coral-light: var(--pro-accent-hover);
+  --coral-ink: var(--pro-accent-ink);
+  --accent-text: var(--pro-accent);
+  --kicker: var(--pro-accent);
+  --bg-soft: light-dark(#f5f5f7, #161617);
+  --radius-xl: 28px;
+}
+
+/* ---------- Botones: cápsula azul para la acción principal ---------- */
+
+.beta-download,
+.commerce-primary,
+.pricing-cta-btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--pro-accent);
+  color: var(--pro-accent-ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 160ms var(--pro-ease), transform 160ms var(--pro-ease);
+}
+
+.beta-download:hover,
+.commerce-primary:hover:not(:disabled),
+.pricing-cta-btn:hover {
+  background: var(--pro-accent-hover);
+  opacity: 1;
+}
+
+.btn-outline,
+.btn-ghost,
+.compare-cta {
+  border-color: transparent;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.btn-outline:hover,
+.btn-ghost:hover,
+.compare-cta:hover {
+  border-color: transparent;
+  background: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.16));
+}
+
+.launch-link,
+.launch-link:visited {
+  color: var(--pro-accent);
+}
+
+/* ---------- Premium: el dorado es solo suyo ---------- */
+
+.wn-kicker,
+.redeem-eyebrow,
+.premium-name,
+.plan-kicker-accent,
+.compare-premium .compare-name {
+  color: var(--pro-gold-text);
+}
+
+.compare-premium .compare-cta,
+#premium-card .pricing-cta {
+  border: 0;
+  background: var(--pro-gold);
+  color: var(--pro-gold-ink);
+}
+
+.pricing-card {
+  border-color: transparent;
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-card);
+}
+
+.pricing-card-featured,
+.commerce-grid .pricing-card-featured {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--bg-elev), var(--bg-elev)) padding-box,
+    var(--pro-gold) border-box;
+  box-shadow: 0 24px 60px -28px rgba(214, 162, 67, 0.45), var(--shadow-card);
+}
+
+.pricing-card-featured::before {
+  content: none;
+}
+
+#premium-price {
+  color: var(--ink);
+}
+
+.price-launch {
+  color: var(--pro-gold-text);
+}
+
+.edition-island-premium {
+  background: light-dark(linear-gradient(180deg, #f7efdc, #fbf7ee), linear-gradient(180deg, #2a2418, #18171a));
+}
+
+.edition-island-premium .edition-island-pill {
+  box-shadow: 0 0 0 1px rgba(241, 205, 122, 0.28), 0 12px 28px -10px rgba(214, 162, 67, 0.5);
+}
+
+.edition-island-premium .edition-island-pill i,
+.edition-island-premium .edition-island-pill b {
+  background: var(--pro-gold);
+}
+
+#premium-features li::before {
+  border-color: var(--pro-gold-text);
+}
+
+/* ---------- Aviso de privacidad: compacto y fuera del camino ---------- */
+
+.privacy-banner {
+  inset: auto 16px 16px auto;
+  width: min(100% - 32px, 380px);
+  margin-inline: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 0 0 0.5px var(--border-strong), 0 18px 40px -16px rgba(0, 0, 0, 0.45);
+}
+
+.privacy-banner h2 {
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+.privacy-banner p {
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.privacy-banner .privacy-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.privacy-banner .privacy-actions > * {
+  flex: 1;
+  min-height: 34px;
+}
+
+/* ---------- Accesibilidad ---------- */
+
+:is(.beta-download, .commerce-primary, .pricing-cta-btn, .btn-outline, .btn-ghost, .compare-cta, .launch-link):focus-visible {
+  outline: 2px solid var(--pro-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beta-download,
+  .commerce-primary,
+  .pricing-cta-btn {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .beta-download,
+  .commerce-primary,
+  .pricing-cta-btn,
+  .compare-premium .compare-cta,
+  #premium-card .pricing-cta {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .pricing-card-featured {
+    border: 2px solid CanvasText;
+    background: Canvas;
+  }
+}
