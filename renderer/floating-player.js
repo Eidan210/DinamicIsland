@@ -132,15 +132,31 @@
       if (effect.playState !== 'running') effect.play();
     }
   }
-  reduceMotion.addEventListener('change', syncMesh);
-  document.addEventListener('visibilitychange', syncMesh);
+  // La ola de lo ya escuchado: un periodo (20 px) en bucle, solo mientras suena
+  // y se ve. En pausa se queda donde estaba; el CSS la aplana.
+  let waveEffect = null;
+  function syncWave() {
+    const line = $('fp-wave-line');
+    const moving = Boolean(view?.hasTrack && view.playing) && !reduceMotion.matches && !document.hidden;
+    if (!line?.animate) return;
+    if (!moving) {
+      if (reduceMotion.matches) { waveEffect?.cancel(); waveEffect = null; }
+      else if (waveEffect?.playState === 'running') waveEffect.pause();
+      return;
+    }
+    if (!waveEffect) waveEffect = line.animate([{ translate: '0 0' }, { translate: '20px 0' }], { duration: 1400, iterations: Infinity, easing: 'linear' });
+    else if (waveEffect.playState !== 'running') waveEffect.play();
+  }
+  reduceMotion.addEventListener('change', () => { syncMesh(); syncWave(); });
+  document.addEventListener('visibilitychange', () => { syncMesh(); syncWave(); });
   $('fp-art').addEventListener('load', (event) => tintFromArt(event.currentTarget));
 
   function tick() {
     frame = 0;
     if (!view?.hasTrack) return;
     const at = position();
-    $('fp-progress').style.transform = `scaleX(${view.duration > 0 ? (at / view.duration).toFixed(4) : 0})`;
+    const fraction = view.duration > 0 ? Math.min(1, Math.max(0, at / view.duration)) : 0;
+    $('fp-progress').style.translate = `${((fraction - 1) * 100).toFixed(3)}% 0`;
     $('fp-elapsed').textContent = clock(at);
     $('fp-remaining').textContent = view.duration > 0 ? `-${clock(view.duration - at)}` : '';
     const lines = view.lyrics.status === 'synced' ? view.lyrics.lines : [];
@@ -182,9 +198,10 @@
     $('fp-lyrics').setAttribute('aria-pressed', String(view.showLyrics));
     if (lyricsChanged) renderLyrics();
     syncMesh();
+    syncWave();
     clearTimeout(frame);
     if (!view.hasTrack) {
-      $('fp-progress').style.transform = 'scaleX(0)';
+      $('fp-progress').style.translate = '-100% 0';
       $('fp-elapsed').textContent = '0:00';
       $('fp-remaining').textContent = '';
     }

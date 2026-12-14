@@ -14,7 +14,7 @@
 //  El widget de Home está en renderer/widgets/music.js (usa lo que exportamos aquí).
 // =============================================================================
 
-import { $, animate, setText, formatTime, getMotionScale, cssEasing } from './utils.js';
+import { $, animate, setText, formatTime, getMotionScale, cssEasing, isMotionReduced } from './utils.js';
 import { transientCue } from './transient-motion.js';
 import { springEasing } from './spring.js';
 import { state } from './state.js';
@@ -25,6 +25,7 @@ import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
 import { createGlide } from './glide.js';
 import { createWave } from './wave.js';
+import { createProgressWave } from './progress-wave.js';
 import {
   formatSongWavePath,
   resolveMediaAppBadge,
@@ -70,6 +71,7 @@ const barWave = createWave(playerBar, {
   isVisible: () => state.isExpanded && getCurrentTab() === 'music' && !document.hidden && !fullscreenHidden && !appPaused && !isScrubbing,
   getNow: () => progressClock ?? Date.now(),
 });
+const progressWave = createProgressWave($('player-ola'));
 const playerElapsed = $('player-elapsed');
 const playerRemaining = $('player-remaining');
 const mediaPrev = $('media-prev');
@@ -535,6 +537,8 @@ function refreshProgressGlides(now = Date.now()) {
   progressClock = now;
   try {
     barWave.refresh();
+    // La ola de lo ya escuchado solo se mueve si suena, se ve y nadie arrastra.
+    progressWave.sync({ moving: glideOptions().playing && glideOptions().visible && !isMotionReduced() });
     if (!isScrubbing) {
       const opts = glideOptions();
       if (!opts.visible) {

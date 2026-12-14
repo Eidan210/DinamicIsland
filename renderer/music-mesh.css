@@ -155,13 +155,15 @@
 /* ---------- Barra de progreso (como Música de Apple) ----------
    En reposo: una pista fina y translúcida que toma el tono del fondo, la parte
    ya escuchada más clara (u oscura en claro) y ningún cabezal a la vista.
-   Al pasar el ratón o al arrastrar, la pista engorda suave y se aviva, y los
+   Mientras suena, lo ya escuchado ondula con una ola fina que avanza; en pausa
+   o al tocar la barra se aplana. Al pasar el ratón o al arrastrar, la pista engorda suave y se aviva, y los
    tiempos de abajo se leen mejor. A la derecha, lo que queda con signo menos. */
 
 :root .panel.panel .player-progress {
   --track: rgb(255 255 255 / 0.2);
   --played: rgb(255 255 255 / 0.8);
   --played-hot: rgb(255 255 255 / 0.96);
+  --wave: rgb(255 255 255 / 0.88);
   --times: rgb(255 255 255 / 0.5);
   --times-hot: rgb(255 255 255 / 0.78);
   margin-top: 4px;
@@ -173,6 +175,7 @@
   --track: rgb(0 0 0 / 0.1);
   --played: rgb(0 0 0 / 0.34);
   --played-hot: rgb(0 0 0 / 0.46);
+  --wave: rgb(0 0 0 / 0.42);
   --times: rgb(0 0 0 / 0.42);
   --times-hot: rgb(0 0 0 / 0.66);
 }
@@ -183,32 +186,93 @@
 :root .panel.panel .bar { height: 14px; }
 
 :root .panel.panel .bar-progress-track {
-  height: 4px;
-  border-radius: 999px;
+  height: 14px;
+  border-radius: 0;
   overflow: hidden;
   -webkit-clip-path: none;
   clip-path: none;
-  background: var(--track);
-  transition: height 300ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1)), background-color 300ms ease;
+  background: none;
+  /* El extremo derecho de la pista se funde en 3 px: queda redondeado a la vista. */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 3px), transparent);
 }
 :root .panel.panel .bar-progress-track::before { content: none; }
 :root .panel.panel .progress-ripple { display: none; }
 
+/* La pieza que avanza ocupa todo el ancho y se desplaza (lo hace glide.js).
+   ::before es la pista que falta, pegada justo detrás; ::after es la parte
+   ya escuchada en línea recta, la que se ve en pausa o al tocar la barra. */
 :root .panel.panel .bar-progress-fill {
   height: 100%;
   border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+:root .panel.panel .bar-progress-fill::before,
+:root .panel.panel .bar-progress-fill::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  transition: height 300ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1)), opacity 300ms ease, background-color 300ms ease;
+}
+:root .panel.panel .bar-progress-fill::before {
+  left: calc(100% - 6px);
+  width: 100%;
+  background: var(--track);
+}
+:root .panel.panel .bar-progress-fill::after {
+  left: 0;
+  right: 0;
   background: var(--played);
-  transition: background-color 300ms ease;
 }
 
-/* Al pasar el ratón la pista engorda; al arrastrar, un poco más. */
-:root .panel.panel .player[data-can-seek="true"] .bar:is(:hover, :focus-visible, [data-scrubbing="true"]) .bar-progress-track {
+/* La ola: un trazo fino que se repite cada 20 px. progress-wave.js la desliza
+   un periodo en bucle mientras suena; en pausa o al tocar la barra se aplana
+   y deja paso a la línea recta. */
+:root .panel.panel .bar-ola {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+:root .panel.panel .bar-ola-trazo {
+  position: absolute;
+  top: 50%;
+  left: -20px;
+  right: 0;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--wave);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 8 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M-10 5Q-5 8 0 5T10 5T20 5T30 5' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 20px 10px repeat-x;
+  scale: 1 0.2;
+  transition: scale 420ms var(--apple-ease, cubic-bezier(0.32, 0.72, 0, 1));
+}
+:root .panel.panel .player[data-state="ok"][data-playing="true"] .bar:not(:hover, :focus-visible, [data-scrubbing="true"]) .bar-ola {
+  opacity: 1;
+}
+:root .panel.panel .player[data-state="ok"][data-playing="true"] .bar:not(:hover, :focus-visible, [data-scrubbing="true"]) .bar-ola-trazo {
+  scale: 1 1;
+}
+:root .panel.panel .player[data-state="ok"][data-playing="true"] .bar:not(:hover, :focus-visible, [data-scrubbing="true"]) .bar-progress-fill::after {
+  opacity: 0;
+}
+
+/* Al pasar el ratón las dos líneas engordan; al arrastrar, un poco más. */
+:root .panel.panel .player[data-can-seek="true"] .bar:is(:hover, :focus-visible, [data-scrubbing="true"]) .bar-progress-fill::before,
+:root .panel.panel .player[data-can-seek="true"] .bar:is(:hover, :focus-visible, [data-scrubbing="true"]) .bar-progress-fill::after {
   height: 9px;
 }
-:root .panel.panel .player[data-can-seek="true"] .bar[data-scrubbing="true"] .bar-progress-track {
+:root .panel.panel .player[data-can-seek="true"] .bar[data-scrubbing="true"] .bar-progress-fill::before,
+:root .panel.panel .player[data-can-seek="true"] .bar[data-scrubbing="true"] .bar-progress-fill::after {
   height: 11px;
 }
-:root .panel.panel .player[data-can-seek="true"] .bar:is(:hover, :focus-visible, [data-scrubbing="true"]) .bar-progress-fill {
+:root .panel.panel .player[data-can-seek="true"] .bar:is(:hover, :focus-visible, [data-scrubbing="true"]) .bar-progress-fill::after {
   background: var(--played-hot);
 }
 
@@ -236,11 +300,16 @@
 /* ---------- Movimiento reducido y alto contraste ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  :root .panel.panel :is(.music-mesh, .bar-progress-track, .bar-progress-fill, .player-times, .lyrics .lyric) { transition: none; }
+  :root .panel.panel :is(.music-mesh, .bar-progress-track, .bar-progress-fill, .bar-ola, .bar-ola-trazo, .player-times, .lyrics .lyric),
+  :root .panel.panel .bar-progress-fill::before,
+  :root .panel.panel .bar-progress-fill::after { transition: none; }
 }
-:root[data-reduce-motion="true"] .panel.panel :is(.music-mesh, .bar-progress-track, .bar-progress-fill, .player-times, .lyrics .lyric) { transition: none; }
+:root[data-reduce-motion="true"] .panel.panel :is(.music-mesh, .bar-progress-track, .bar-progress-fill, .bar-ola, .bar-ola-trazo, .player-times, .lyrics .lyric),
+:root[data-reduce-motion="true"] .panel.panel .bar-progress-fill::before,
+:root[data-reduce-motion="true"] .panel.panel .bar-progress-fill::after { transition: none; }
 
 @media (forced-colors: active) {
   .music-mesh { display: none; }
-  :root .panel.panel .bar-progress-fill { background: Highlight; }
+  :root .panel.panel .bar-ola-trazo,
+  :root .panel.panel .bar-progress-fill::after { background: Highlight; }
 }

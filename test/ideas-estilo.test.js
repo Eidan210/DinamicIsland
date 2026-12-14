@@ -150,17 +150,45 @@ test('Música: el fondo vivo flota con Web Animations, solo con la página abier
   assert.match(css, /forced-colors/);
 });
 
-test('Música: barra como la de Apple, fina y sin cabezal, que engorda al pasar el ratón', () => {
+test('Música: barra como la de Apple, con ola en lo ya escuchado y recta en lo que falta', () => {
   const css = read('renderer/music-mesh.css');
-  assert.match(css, /\.bar-progress-track \{[^}]*height: 4px;[^}]*clip-path: none;[^}]*background: var\(--track\);/);
-  assert.match(css, /\.bar-progress-track::before \{ content: none; \}/);
+  // Pista: lo que falta es una línea fina y translúcida pegada detrás de lo escuchado.
+  assert.match(css, /\.bar-progress-track \{[^}]*height: 14px;[^}]*clip-path: none;[^}]*background: none;/);
+  assert.match(css, /\.bar-progress-fill::before \{\s*left: calc\(100% - 6px\);\s*width: 100%;\s*background: var\(--track\);/);
   assert.match(css, /--track: color-mix\(in oklab, var\(--art-1\) 30%, rgb\(255 255 255 \/ 0\.26\)\);/);
-  assert.match(css, /\[data-scrubbing="true"\]\) \.bar-progress-track \{\s*height: 9px;/);
-  assert.match(css, /\.bar\[data-scrubbing="true"\] \.bar-progress-track \{\s*height: 11px;/);
+  // La ola: trazo repetido cada 20 px, visible solo mientras suena y nadie toca la barra.
+  assert.match(css, /\.bar-ola-trazo \{[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;[^}]*scale: 1 0\.2;/);
+  assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola \{\s*opacity: 1;/);
+  assert.match(css, /\[data-playing="true"\] \.bar:not\(:hover, :focus-visible, \[data-scrubbing="true"\]\) \.bar-ola-trazo \{\s*scale: 1 1;/);
+  // Al pasar el ratón se aplana y la línea recta engorda; al arrastrar, un poco más.
+  assert.match(css, /\[data-scrubbing="true"\]\) \.bar-progress-fill::after \{\s*height: 9px;/);
+  assert.match(css, /\.bar\[data-scrubbing="true"\] \.bar-progress-fill::after \{\s*height: 11px;/);
   assert.match(css, /\.bar-playhead-line \{\s*display: none;\s*animation: none;/);
   assert.match(css, /\.player-progress:has\(\.bar:is\(:hover, :focus-visible, \[data-scrubbing="true"\]\)\) \.player-times/);
+  // Nunca una pseudo dentro de :is(): invalidaría la regla entera.
+  assert.doesNotMatch(css, /:is\([^)]*::(before|after)/);
+  assert.match(read('renderer/index.html'), /<i class="bar-ola"><i class="bar-ola-trazo" id="player-ola"><\/i><\/i>/);
   const music = read('renderer/modules/music.js');
   assert.equal((music.match(/setText\(playerRemaining, duration > 0 \? `-\$\{formatTime\(/g) || []).length, 2, 'lo que queda, con signo menos');
+  assert.match(music, /progressWave\.sync\(\{ moving: glideOptions\(\)\.playing && glideOptions\(\)\.visible && !isMotionReduced\(\) \}\)/);
+});
+
+test('progress-wave.js: la ola avanza solo mientras se mueve y se queda quieta donde estaba', async () => {
+  const { createProgressWave, WAVE_PERIOD_PX } = await import('../renderer/modules/progress-wave.js');
+  const calls = [];
+  const effect = { playState: 'running', pause() { this.playState = 'paused'; calls.push('pause'); }, play() { this.playState = 'running'; calls.push('play'); }, cancel() { calls.push('cancel'); } };
+  const line = { animate(frames, options) { calls.push(['animate', frames, options]); return effect; } };
+  const wave = createProgressWave(line);
+  wave.sync({ moving: false });
+  assert.equal(calls.length, 0, 'sin sonar no crea nada');
+  wave.sync({ moving: true });
+  assert.deepEqual(calls[0][1], [{ translate: '0 0' }, { translate: `${WAVE_PERIOD_PX}px 0` }]);
+  assert.equal(calls[0][2].iterations, Infinity);
+  wave.sync({ moving: false });
+  wave.sync({ moving: true });
+  assert.deepEqual(calls.slice(1), ['pause', 'play'], 'en pausa se para y luego sigue desde ahí');
+  createProgressWave(null).sync({ moving: true });
+  createProgressWave({}).sync({ moving: true });
 });
 
 test('Música: letra grande, la línea que suena entera y las demás apagadas según la distancia', () => {
@@ -175,11 +203,16 @@ test('reproductor flotante: fondo vivo con manchas que se paran con movimiento r
   const player = read('renderer/floating-player.css');
   assert.match(player, /\.fp\[data-has-art="true"\] \.fp-mesh \{ opacity: var\(--fp-wash\); \}/);
   assert.match(player, /\.fp, \.fp-mesh, \.fp-lines/);
-  assert.match(player, /\.fp-progress \{\s*height: 4px;\s*border-radius: 999px;/);
-  assert.match(player, /\.fp-time:hover \.fp-progress \{ height: 8px; \}/);
+  assert.match(player, /\.fp-progress \{\s*position: relative;\s*height: 12px;\s*overflow: hidden;/);
+  assert.match(player, /\.fp-wave-line \{[^}]*mask: url\("data:image\/svg\+xml,[^"]+"\) 0 50% \/ 20px 10px repeat-x;/);
+  assert.match(player, /\.fp\[data-playing="true"\] \.fp-time:not\(:hover\) \.fp-wave \{ opacity: 1; \}/);
+  assert.match(player, /\.fp-time:hover \.fp-progress i::after \{ height: 8px; \}/);
   const script = read('renderer/floating-player.js');
   assert.match(script, /--fp-c\$\{index \+ 1\}/);
   assert.match(script, /function clearArtColors/);
   assert.match(script, /prefers-reduced-motion: reduce/);
   assert.match(script, /effect\.playbackRate = view\.playing \? 1 : 0\.3;/);
+  assert.match(script, /style\.translate = `\$\{\(\(fraction - 1\) \* 100\)\.toFixed\(3\)\}% 0`/);
+  assert.match(script, /function syncWave\(\)/);
+  assert.match(read('renderer/floating-player.html'), /<i id="fp-progress"><b class="fp-wave"><b class="fp-wave-line" id="fp-wave-line"><\/b><\/b><\/i>/);
 });
