@@ -10,6 +10,22 @@
    • Imágenes, capturas y archivos en el portapapeles.
    ============================================================================= */
 
+/* ── La isla cerrada siempre es negra ───────────────────────────────────── */
+/* En tema claro el panel pasa a blanco, pero la isla cerrada sigue negra (se
+   funde con el borde de la pantalla): sus avisos usan los colores oscuros. */
+:root[data-theme="light"] .island:not([data-shape="expanded"], [data-shape="ai-input"], [data-shape="voice"], [data-shape="game-prompt"]) > :is(.alert, .volume, .charging-alert, .key-alert, .banner, .activity, .status) {
+  --pro-label: #ffffff;
+  --pro-label-2: rgba(235, 235, 245, 0.62);
+  --pro-label-3: rgba(235, 235, 245, 0.34);
+  --pro-fill: rgba(118, 118, 128, 0.24);
+  --pro-fill-hover: rgba(118, 118, 128, 0.34);
+  --pro-tile: #2c2c2e;
+  --pro-accent: #0a84ff;
+  --pro-accent-hover: #339aff;
+  --cc-tab-on: #2c2c2e;
+  --cc-ink: #ffffff;
+}
+
 /* ── Botones de un aviso ─────────────────────────────────────────────────── */
 .alert-actions {
   display: flex;
@@ -21,57 +37,85 @@
 .alert[data-has-actions="true"] { padding-right: 14px; }
 
 .alert-action {
-  height: 28px;
-  padding: 0 12px;
+  height: 30px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: var(--pro-fill, rgba(118, 118, 128, 0.2));
+  background: var(--pro-fill, rgba(118, 118, 128, 0.24));
   color: var(--pro-label, #fff);
-  font: 600 12px/1 var(--pro-font, system-ui, sans-serif);
+  font: 600 12.5px/1 var(--pro-font, system-ui, sans-serif);
+  letter-spacing: -0.005em;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
+  transition: background-color var(--pro-fast, 160ms) var(--pro-ease-out, ease-out), scale 120ms var(--pro-ease-out, ease-out);
 }
-.alert-action:first-child {
-  background: var(--pro-accent, #0a84ff);
-}
-.alert-action:hover { background: var(--pro-fill-hover, rgba(118, 118, 128, 0.3)); }
+.alert-action:first-child { background: var(--pro-accent, #0a84ff); color: #fff; }
+.alert-action:hover { background: var(--pro-fill-hover, rgba(118, 118, 128, 0.34)); }
 .alert-action:first-child:hover { background: var(--pro-accent-hover, #339aff); }
+.alert-action:active:not(:disabled) { scale: 0.95; }
 .alert-action:disabled { cursor: default; opacity: 0.6; }
 .alert-action:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 2px; }
 
+/* Los botones llegan justo después del texto, uno detrás de otro. */
+.island[data-shape="alert"] .alert-action { animation: michi-action-in 420ms var(--pro-ease-out, ease-out) 160ms both; }
+.island[data-shape="alert"] .alert-action + .alert-action { animation-delay: 230ms; }
+@keyframes michi-action-in {
+  from { opacity: 0; transform: translateY(5px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Brillo en la isla: un sol que crece y gira con el nivel ─────────────── */
+.volume[data-device="brightness"] .volume-device-art { color: #ffd60a; }
+.volume[data-device="brightness"] .volume-device-image {
+  width: 26px;
+  height: 26px;
+  transform: rotate(calc(var(--volume, 0.5) * 120deg)) scale(calc(0.78 + var(--volume, 0.5) * 0.32));
+  transition: transform 320ms var(--pro-ease-out, ease-out);
+}
+.volume[data-device="brightness"] .volume-fill { background: #ffffff; }
+
 /* ── Regla de minutos del Focus ──────────────────────────────────────────── */
+/* Como el selector de tiempo de iOS: marcas finas, las ya elegidas en azul y
+   una aguja que se desliza; sin cajas ni rellenos. */
 .pomo-ruler {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .pomo-ruler-input {
   --ruler-fill: 11.4%;
+  --ruler-tick: var(--pro-label-3, rgba(235, 235, 245, 0.34));
   appearance: none;
   width: 100%;
-  height: 26px;
+  height: 24px;
   margin: 0;
-  border-radius: var(--pro-r-sm, 10px);
+  border-radius: 0;
   background:
-    linear-gradient(90deg, rgba(10, 132, 255, 0.22) 0 var(--ruler-fill), transparent var(--ruler-fill)),
-    repeating-linear-gradient(90deg, rgba(235, 235, 245, 0.55) 0 1px, transparent 1px calc((100% - 1px) / 7)) 0 100% / 100% 12px no-repeat,
-    repeating-linear-gradient(90deg, rgba(235, 235, 245, 0.22) 0 1px, transparent 1px calc((100% - 1px) / 35)) 0 100% / 100% 6px no-repeat,
-    var(--pro-tile, #2c2c2e);
+    repeating-linear-gradient(90deg, var(--pro-accent, #0a84ff) 0 1.5px, transparent 1.5px calc((100% - 1.5px) / 7)) 0 50% / var(--ruler-fill) 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--pro-accent, #0a84ff) 0 1px, transparent 1px calc((100% - 1px) / 35)) 0 50% / var(--ruler-fill) 8px no-repeat,
+    repeating-linear-gradient(90deg, var(--ruler-tick) 0 1.5px, transparent 1.5px calc((100% - 1.5px) / 7)) 0 50% / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--ruler-tick) 0 1px, transparent 1px calc((100% - 1px) / 35)) 0 50% / 100% 8px no-repeat;
   cursor: ew-resize;
 }
+.pomo-ruler-input::-webkit-slider-runnable-track { height: 24px; background: transparent; }
 .pomo-ruler-input::-webkit-slider-thumb {
   appearance: none;
   width: 4px;
-  height: 26px;
-  border-radius: 2px;
+  height: 24px;
+  border-radius: 999px;
   background: var(--pro-accent, #0a84ff);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pro-accent, #0a84ff) 22%, transparent);
+  transition: box-shadow var(--pro-fast, 160ms) var(--pro-ease-out, ease-out), scale var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
 }
-.pomo-ruler-input:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 2px; }
-.pomo-ruler-input:disabled { cursor: default; opacity: 0.45; }
+.pomo-ruler-input:hover::-webkit-slider-thumb,
+.pomo-ruler-input:active::-webkit-slider-thumb {
+  scale: 1 1.12;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--pro-accent, #0a84ff) 26%, transparent);
+}
+.pomo-ruler-input:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 3px; border-radius: 6px; }
+.pomo-ruler-input:disabled { cursor: default; opacity: 0.4; }
 
 .pomo-ruler-scale {
   display: flex;
@@ -82,24 +126,26 @@
 }
 
 /* ── Widget «Carpetas y apps» ────────────────────────────────────────────── */
+/* Iconos de color en cuadrados redondeados, como la pantalla de inicio. */
 .widget-shortcuts {
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 12px 14px;
 }
 .widget-shortcuts[data-size="1x1"] .widget-eyebrow { display: none; }
 .shortcuts-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px 8px;
+  gap: 8px 10px;
 }
-.widget-shortcuts[data-size="1x1"] .shortcuts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.widget-shortcuts[data-size="1x1"] .shortcuts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; place-items: center; }
 .shortcut-item {
+  --shortcut-color: hsl(var(--shortcut-hue, 215) 62% 52%);
   display: grid;
   justify-items: center;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -107,25 +153,31 @@
   color: var(--pro-label-2, rgba(235, 235, 245, 0.62));
   cursor: pointer;
 }
+.shortcut-item[data-folder="downloads"] { --shortcut-color: #0a84ff; }
+.shortcut-item[data-folder="documents"] { --shortcut-color: #5e5ce6; }
+.shortcut-item[data-folder="desktop"] { --shortcut-color: #30b0c7; }
 .shortcut-badge {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: var(--pro-tile, #2c2c2e);
-  color: var(--pro-label, #fff);
-  font: 700 11px/1 var(--pro-font, system-ui, sans-serif);
-  transition: background var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--shortcut-color) 84%, #fff 16%), var(--shortcut-color));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font: 700 14px/1 var(--pro-font, system-ui, sans-serif);
+  letter-spacing: -0.02em;
+  transition: scale var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
 }
-.shortcut-item[data-kind="folder"] .shortcut-badge { color: #64d2ff; }
-.shortcut-badge svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.shortcut-item:hover .shortcut-badge { background: var(--pro-tile-hover, #3a3a3c); }
-.shortcut-item:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 2px; border-radius: 10px; }
+.shortcut-badge svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.shortcut-item:hover .shortcut-badge { scale: 1.06; }
+.shortcut-item:active .shortcut-badge { scale: 0.94; }
+.shortcut-item:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 3px; border-radius: 12px; }
 .shortcut-name {
   max-width: 100%;
   overflow: hidden;
-  font: 500 10px/1.2 var(--pro-font, system-ui, sans-serif);
+  color: var(--pro-label, #fff);
+  font: 500 10.5px/1.2 var(--pro-font, system-ui, sans-serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -148,11 +200,13 @@
   background: var(--pro-tile, #2c2c2e);
 }
 .clips .clip-color[data-thumb="true"] { max-height: none; }
+.clip-color[data-thumb="true"] { border-radius: 8px; }
 .clip-thumb {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: 8px;
 }
 .clip-thumb[hidden] { display: none; }
 .clip:is([data-kind="image"], [data-kind="screenshot"]) .clip-text { display: none; }
@@ -160,23 +214,92 @@
 .clip[data-kind="files"] .clip-text { -webkit-line-clamp: 2; }
 
 @media (prefers-reduced-motion: reduce) {
-  .alert-action, .shortcut-badge { transition: none; }
+  .alert-action, .shortcut-badge, .choice-pills-thumb, .pomo-ruler-input::-webkit-slider-thumb, .volume[data-device="brightness"] .volume-device-image { transition: none; }
+  .island[data-shape="alert"] .alert-action, .action-palette-results li[data-icon], .fp-enter { animation: none; }
 }
 @media (forced-colors: active) {
   .alert-action, .pomo-ruler-input { border: 1px solid ButtonText; }
 }
-:root[data-reduce-motion="true"] :is(.alert-action, .shortcut-badge) { transition: none; }
+:root[data-reduce-motion="true"] :is(.alert-action, .shortcut-badge, .choice-pills-thumb, .volume[data-device="brightness"] .volume-device-image) { transition: none; }
+:root[data-reduce-motion="true"] :is(.island[data-shape="alert"] .alert-action, .action-palette-results li[data-icon]) { animation: none; }
 
-/* ---- Bandeja: calidad, tamaño y ZIP ------------------------------------ */
-.file-tools-conversion { flex-wrap: wrap; row-gap: 6px; }
-.file-tools-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+/* ---- Bandeja: formato, calidad, tamaño y ZIP ---------------------------- */
+/* Pocas opciones: controles segmentados (como en Ajustes de iOS) en vez de
+   desplegables. El <select> sigue debajo, oculto, y es el que manda. */
+.file-tools-conversion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
 }
+.file-tools-option { display: grid; gap: 5px; }
 .file-tools-option[hidden] { display: none; }
-.file-tools-option select { max-width: 120px; }
+.file-tools-caption {
+  color: var(--pro-label-2, rgba(235, 235, 245, 0.62));
+  font: 600 10.5px/1 var(--pro-font, system-ui, sans-serif);
+  letter-spacing: 0.01em;
+}
+.file-tools-conversion #file-tools-save { margin-left: auto; }
 .file-tools-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+.choice-pills-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice-pills {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--pro-fill, rgba(118, 118, 128, 0.2));
+  isolation: isolate;
+}
+.choice-pills[hidden] { display: none; }
+.choice-pills-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--cc-seg-on, #48484a);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), var(--pro-edge, inset 0 0.5px 0 rgba(255, 255, 255, 0.09));
+}
+.choice-pills[data-animate="true"] .choice-pills-thumb {
+  transition: transform 300ms var(--pro-ease-out, ease-out), width 300ms var(--pro-ease-out, ease-out);
+}
+.choice-pill {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pro-label-2, rgba(235, 235, 245, 0.62));
+  font: 600 12px/1 var(--pro-font, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--pro-fast, 160ms) var(--pro-ease-out, ease-out);
+}
+.choice-pill:hover { color: var(--pro-label, #fff); }
+.choice-pill[aria-checked="true"] { color: var(--pro-label, #fff); }
+.choice-pill:focus-visible { outline: 2px solid var(--pro-accent, #0a84ff); outline-offset: 1px; }
+.choice-pill:disabled { cursor: default; opacity: 0.5; }
+
+/* ---- Paleta: iconos de color según lo que abres, y entrada suave -------- */
+.action-palette-results li:is([data-icon="i-app-window"], [data-icon="i-folder"], [data-icon="i-doc"], [data-icon="i-pin"]) { animation: michi-row-in 260ms var(--pro-ease-out, ease-out) both; }
+.action-palette-results li[data-icon="i-app-window"] .action-palette-icon { background: var(--pro-accent, #0a84ff); color: #fff; }
+.action-palette-results li[data-icon="i-folder"] .action-palette-icon { background: #30b0c7; color: #fff; }
+.action-palette-results li[data-icon="i-doc"] .action-palette-icon { background: #8e8e93; color: #fff; }
+.action-palette-results li[data-icon="i-pin"] .action-palette-icon { background: #ff9f0a; color: #fff; }
+@keyframes michi-row-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
 
 /* ---- Fondo del panel abierto: tu color o tu foto ------------------------ */
 /* La isla cerrada se queda negra (se funde con el borde de la pantalla). */
@@ -184,7 +307,7 @@
 :root[data-island-bg="color"] #island[data-shape="expanded"],
 :root[data-island-bg="color"][data-theme="light"] #island[data-shape="expanded"] {
   background-color: var(--island-color);
-  background-image: linear-gradient(160deg, color-mix(in oklab, var(--island-color) 82%, #fff 18%), var(--island-color) 62%);
+  background-image: none;
 }
 :root[data-island-bg="image"][data-island-bg-ready="true"] .stage[data-shape="expanded"] { --notch-shoulder-fill: #000; }
 :root[data-island-bg="image"][data-island-bg-ready="true"] #island[data-shape="expanded"],
@@ -204,55 +327,81 @@
 }
 
 /* ---- Widget Mes -------------------------------------------------------- */
+/* Como el widget Calendario: el mes en rojo, hoy en un círculo rojo y un
+   punto bajo los días con algo. */
 .widget-month {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 12px;
-}
-.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
-.month-left { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.month-body { display: flex; gap: 12px; min-width: 0; min-height: 0; }
-.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex: none; align-content: start; }
-.widget-month[data-view="dots"] .month-grid { flex: 1; gap: 5px; }
-.widget-month[data-view="dots"] .month-events { display: none; }
-.month-dot { width: 7px; height: 7px; border-radius: 50%; justify-self: center; background: color-mix(in srgb, currentColor 22%, transparent); color: var(--pro-label, #fff); }
-.month-dot.is-past { background: color-mix(in srgb, currentColor 62%, transparent); }
-.month-dot.is-today { background: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-.widget-month[data-view="calendar"] .month-grid { gap: 1px 3px; width: 150px; }
-.month-weekday, .month-day { display: grid; place-items: center; height: 13px; font-size: 8.5px; font-variant-numeric: tabular-nums; }
-.month-weekday { color: var(--pro-label-3, rgba(235, 235, 245, 0.4)); font-weight: 600; }
-.month-day { position: relative; border-radius: 5px; color: var(--pro-label, #fff); }
-.month-day.is-past { color: var(--pro-label-3, rgba(235, 235, 245, 0.4)); }
-.month-day.is-today { background: var(--accent); color: #fff; font-weight: 700; }
-.month-day.has-event::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.month-day.is-today.has-event::after { background: #fff; }
-.month-events { display: grid; gap: 5px; flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; align-content: start; }
-.month-events li { display: grid; gap: 1px; min-width: 0; }
-.month-event-when { color: var(--accent); font-size: 9.5px; font-weight: 600; }
-.month-event-title, .month-event-empty { overflow: hidden; color: var(--pro-label, #fff); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.month-event-empty { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); }
-
-/* ---- Widget Tiempo por horas -------------------------------------------- */
-.widget-weather-hours {
+  --month-red: #ff453a;
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 12px 14px;
+}
+:root[data-theme="light"] .widget-month { --month-red: #ff3b30; }
+.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+:root .panel .widget-month .widget-eyebrow, :root[data-theme="light"] .panel .widget-month .widget-eyebrow { color: var(--month-red); font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; font-size: 10.5px; }
+.month-left { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-size: 10.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.month-body { display: flex; gap: 14px; min-width: 0; min-height: 0; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex: none; align-content: start; }
+.widget-month[data-view="dots"] .month-grid { flex: 1; gap: 6px 5px; }
+.widget-month[data-view="dots"] .month-events { display: none; }
+.month-dot { width: 8px; height: 8px; border-radius: 50%; justify-self: center; background: color-mix(in srgb, currentColor 18%, transparent); color: var(--pro-label, #fff); }
+.month-dot.is-past { background: color-mix(in srgb, currentColor 70%, transparent); }
+.month-dot.is-today { background: var(--month-red); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--month-red) 28%, transparent); }
+.widget-month[data-view="calendar"] .month-grid { gap: 1px 2px; width: 158px; }
+.month-weekday, .month-day { display: grid; place-items: center; height: 17px; font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.month-weekday { height: 14px; color: var(--pro-label-3, rgba(235, 235, 245, 0.4)); font-weight: 600; font-size: 8.5px; }
+.month-day { position: relative; width: 17px; justify-self: center; border-radius: 50%; color: var(--pro-label, #fff); font-weight: 500; }
+.month-day.is-past { color: var(--pro-label-3, rgba(235, 235, 245, 0.4)); }
+.month-day.is-today { background: var(--month-red); color: #fff; font-weight: 700; }
+.month-day.has-event::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--pro-label-2, rgba(235, 235, 245, 0.62));
+}
+.month-day.is-today.has-event::after { background: var(--month-red); }
+.month-events { display: grid; gap: 7px; flex: 1; min-width: 0; margin: 0; padding: 0 0 0 10px; list-style: none; align-content: start; border-left: 1px solid var(--pro-sep, rgba(84, 84, 88, 0.55)); }
+.month-events li { display: grid; gap: 2px; min-width: 0; padding-left: 8px; border-left: 3px solid var(--month-red); border-radius: 1px; }
+.month-event-when { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.month-event-title, .month-event-empty { overflow: hidden; color: var(--pro-label, #fff); font-size: 12px; font-weight: 600; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.month-events li:has(.month-event-empty) { border-left: 0; padding-left: 0; }
+.month-event-empty { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-weight: 500; }
+
+/* ---- Widget Tiempo por horas -------------------------------------------- */
+/* Como la app Tiempo: hora arriba, icono de color y grados abajo. */
+.widget-weather-hours {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
 }
 .hours-row { display: flex; justify-content: space-between; gap: 4px; }
-.hours-item { display: grid; justify-items: center; gap: 3px; min-width: 0; }
-.hours-item svg { width: 18px; height: 18px; fill: none; stroke: var(--pro-label, #fff); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.hours-label { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-size: 10px; font-variant-numeric: tabular-nums; }
-.hours-temp { color: var(--pro-label, #fff); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hours-item { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.hours-item svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--pro-label, #fff); }
+.hours-item[data-icon="i-w-weather"] svg { color: #ffd60a; }
+.hours-item[data-icon="i-w-moon"] svg { color: #c7c7cc; }
+.hours-item[data-icon="i-w-rain"] svg { color: #64d2ff; }
+.hours-item[data-icon="i-w-storm"] svg { color: #bf5af2; }
+:root[data-theme="light"] .hours-item[data-icon="i-w-weather"] svg { color: #ff9f0a; }
+:root[data-theme="light"] .hours-item[data-icon="i-w-moon"] svg { color: #8e8e93; }
+:root[data-theme="light"] .hours-item[data-icon="i-w-rain"] svg { color: #0a84ff; }
+.hours-label { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hours-temp { color: var(--pro-label, #fff); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .hours-empty { color: var(--pro-label-2, rgba(235, 235, 245, 0.62)); font-size: 11px; }
+
+/* Fijado: el chincheta queda a la vista, así que la hora se aparta para no quedar debajo. */
+.clip[data-pinned="true"] .clip-time { padding-right: 26px; }
+
+/* Paleta: la fila elegida se tiñe del acento, como en la búsqueda del sistema. */
+:root .action-palette-results li[aria-selected="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--pro-accent, #0a84ff) 18%, transparent);
+}
+:root[data-theme="light"] .action-palette-results li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--pro-accent, #007aff) 13%, transparent);
+}

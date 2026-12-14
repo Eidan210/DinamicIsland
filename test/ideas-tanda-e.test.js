@@ -58,9 +58,9 @@ test('dónde se abre: donde la dejaste si cabe; si no, en la esquina de la panta
   const areas = [{ x: 0, y: 0, width: 1920, height: 1040 }, { x: 1920, y: 0, width: 1280, height: 984 }];
   const size = core.sizeFor(true);
   assert.deepEqual(core.placeWindow({ x: 2000, y: 100 }, areas, areas[0], size), { x: 2000, y: 100, ...size });
-  assert.deepEqual(core.placeWindow({ x: 5000, y: 100 }, areas, areas[0], size), { x: 1920 - 340 - 16, y: 1040 - 248 - 16, ...size });
-  assert.deepEqual(core.placeWindow({ x: 1900, y: 900 }, areas, areas[0], size), { x: 1920 - 340, y: 1040 - 248, ...size }, 'se mete dentro al crecer');
-  assert.deepEqual(core.placeWindow(null, areas, areas[1], core.sizeFor(false)), { x: 1920 + 1280 - 340 - 16, y: 984 - 104 - 16, ...core.sizeFor(false) });
+  assert.deepEqual(core.placeWindow({ x: 5000, y: 100 }, areas, areas[0], size), { x: 1920 - 360 - 16, y: 1040 - 312 - 16, ...size });
+  assert.deepEqual(core.placeWindow({ x: 1900, y: 900 }, areas, areas[0], size), { x: 1920 - 360, y: 1040 - 312, ...size }, 'se mete dentro al crecer');
+  assert.deepEqual(core.placeWindow(null, areas, areas[1], core.sizeFor(false)), { x: 1920 + 1280 - 360 - 16, y: 984 - 152 - 16, ...core.sizeFor(false) });
   assert.deepEqual(core.cleanSavedPosition({ x: 10.4, y: -3 }), { x: 10, y: -3 });
   assert.equal(core.cleanSavedPosition({ x: 'a', y: 1 }), null);
   assert.equal(core.cleanSavedPosition(null), null);
@@ -141,7 +141,7 @@ test('la ventana: preload propio, aislada, siempre encima, y solo obedece a su p
 
     electron.ipcMain.emit('player:command', good, 'lyrics');
     assert.equal(settings.floatingPlayerLyrics, false);
-    assert.equal(win.bounds.height, 104, 'sin letra se hace más baja');
+    assert.equal(win.bounds.height, 152, 'sin letra se hace más baja');
 
     player.onBroadcast('media:state');
     assert.equal(win.sent.at(-1)[1].showLyrics, false);

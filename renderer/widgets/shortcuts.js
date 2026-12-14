@@ -31,11 +31,20 @@ function initials(name) {
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] || '?').slice(0, 2)).toUpperCase();
 }
 
+/** Un tono fijo por app (sale de su nombre), para que cada una tenga su color. */
+export function appHue(name) {
+  let hash = 0;
+  for (const char of String(name)) hash = (hash * 31 + char.codePointAt(0)) % 360;
+  return hash;
+}
+
 function createItem(item) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'shortcut-item';
   button.dataset.kind = item.kind;
+  if (item.kind === 'folder') button.dataset.folder = item.id;
+  else button.style.setProperty('--shortcut-hue', String(appHue(item.label)));
   button.title = item.kind === 'folder' ? `Abrir ${item.label}` : `Abrir ${item.label}`;
   const badge = document.createElement('span');
   badge.className = 'shortcut-badge';

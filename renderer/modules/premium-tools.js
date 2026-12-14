@@ -166,8 +166,11 @@ function paletteActions(pages) {
 export function systemEntries(system) {
   if (!system?.ok) return [];
   const out = [];
-  for (const app of (system.apps || []).slice(0, 5)) {
+  const apps = (system.apps || []).slice(0, 5);
+  for (const app of apps) {
     out.push([app.name, 'App', 'i-app-window', () => { void window.notch.search.openApp(app.appId); }]);
+    // Como en Spotlight: solo el mejor resultado ofrece fijarse, para no llenar la lista.
+    if (app !== apps[0]) continue;
     out.push([app.pinned ? `Quitar ${app.name} de Inicio` : `Fijar ${app.name} en Inicio`,
       app.pinned ? 'Deja de verse en el widget Carpetas y apps' : 'Aparece en el widget Carpetas y apps',
       'i-pin', () => { void window.notch.search.pin(app.appId, !app.pinned); }]);
@@ -195,6 +198,7 @@ function paletteRow(entry, index) {
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
   row.dataset.index = String(index);
+  row.dataset.icon = icon;
   const badge = document.createElement('span');
   badge.className = 'action-palette-icon';
   const svg = document.createElementNS(SVG_NS, 'svg');

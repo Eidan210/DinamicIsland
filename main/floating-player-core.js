@@ -7,7 +7,7 @@
 
 'use strict';
 
-const SIZE = { compact: { width: 340, height: 104 }, lyrics: { width: 340, height: 248 } };
+const SIZE = { compact: { width: 360, height: 152 }, lyrics: { width: 360, height: 312 } };
 const COMMANDS = new Set(['toggle', 'next', 'previous', 'lyrics', 'close']);
 const MAX_LINES = 400;
 const MAX_TEXT = 200;

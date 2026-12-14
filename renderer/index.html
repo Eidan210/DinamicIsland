@@ -2820,23 +2820,27 @@
                       </div>
                     </div>
                     <div class="file-tools-conversion" id="file-tools-conversion" hidden>
-                      <label for="file-tools-format">Formato de salida</label>
-                      <select id="file-tools-format"></select>
-                      <label class="file-tools-option" id="file-tools-quality-label">Calidad
-                        <select id="file-tools-quality">
+                      <div class="file-tools-option">
+                        <span class="file-tools-caption" id="file-tools-format-caption">Formato</span>
+                        <select id="file-tools-format" aria-labelledby="file-tools-format-caption"></select>
+                      </div>
+                      <div class="file-tools-option" id="file-tools-quality-label">
+                        <span class="file-tools-caption" id="file-tools-quality-caption">Calidad</span>
+                        <select id="file-tools-quality" aria-labelledby="file-tools-quality-caption">
                           <option value="alta">Alta</option>
                           <option value="media">Media</option>
-                          <option value="pequena">Archivo pequeño</option>
+                          <option value="pequena">Ligera</option>
                         </select>
-                      </label>
-                      <label class="file-tools-option">Tamaño
-                        <select id="file-tools-size">
+                      </div>
+                      <div class="file-tools-option">
+                        <span class="file-tools-caption" id="file-tools-size-caption">Tamaño</span>
+                        <select id="file-tools-size" aria-labelledby="file-tools-size-caption">
                           <option value="0">Original</option>
                           <option value="2560">2560 px</option>
                           <option value="1920">1920 px</option>
                           <option value="1280">1280 px</option>
                         </select>
-                      </label>
+                      </div>
                       <button class="workspace-primary" id="file-tools-save" type="button">Guardar copia…</button>
                     </div>
                     <div class="file-tools-share" id="file-tools-share" hidden>

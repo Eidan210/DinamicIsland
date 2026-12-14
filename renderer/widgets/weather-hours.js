@@ -64,6 +64,7 @@ function render() {
   row.replaceChildren(...cells.map((cell) => {
     const item = document.createElement('span');
     item.className = 'hours-item';
+    item.dataset.icon = cell.icon;
     const label = document.createElement('span');
     label.className = 'hours-label';
     label.textContent = cell.label;

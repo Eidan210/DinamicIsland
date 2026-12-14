@@ -57,11 +57,38 @@
     }
   }
 
+  /** 3:07 */
+  const clock = (seconds) => {
+    const total = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  };
+
+  /** Un tinte suave sacado del color medio de la carátula (como Música en iPhone). */
+  function tintFromArt(img) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 6;
+      canvas.height = 6;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(img, 0, 0, 6, 6);
+      const data = context.getImageData(0, 0, 6, 6).data;
+      let r = 0; let g = 0; let b = 0;
+      for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+      const n = data.length / 4;
+      root.style.setProperty('--fp-tint', `rgb(${Math.round(r / n)} ${Math.round(g / n)} ${Math.round(b / n)} / 0.32)`);
+    } catch {
+      root.style.removeProperty('--fp-tint');
+    }
+  }
+  $('fp-art').addEventListener('load', (event) => tintFromArt(event.currentTarget));
+
   function tick() {
     frame = 0;
     if (!view?.hasTrack) return;
     const at = position();
     $('fp-progress').style.transform = `scaleX(${view.duration > 0 ? (at / view.duration).toFixed(4) : 0})`;
+    $('fp-elapsed').textContent = clock(at);
+    $('fp-remaining').textContent = view.duration > 0 ? `-${clock(view.duration - at)}` : '';
     const lines = view.lyrics.status === 'synced' ? view.lyrics.lines : [];
     if (view.showLyrics && lines.length) {
       const index = findLine(lines, at + 0.15);
@@ -70,7 +97,7 @@
         const items = $('fp-lines').children;
         for (let i = 0; i < items.length; i++) items[i].dataset.state = i < index ? 'past' : i === index ? 'now' : 'next';
         const current = items[Math.max(0, index)];
-        if (current) $('fp-lines').style.transform = `translateY(${-Math.max(0, current.offsetTop - 34)}px)`;
+        if (current) $('fp-lines').style.transform = `translateY(${-Math.max(0, current.offsetTop - 30)}px)`;
       }
     }
     if (view.playing) frame = setTimeout(tick, 200);
@@ -86,7 +113,14 @@
     $('fp-title').textContent = view.hasTrack ? view.title : 'Nada sonando';
     $('fp-artist').textContent = view.hasTrack ? [view.artist, view.app].filter(Boolean).join(' · ') : 'Pon música y aparecerá aquí';
     const art = $('fp-art');
-    if (view.art) { art.src = view.art; art.hidden = false; } else { art.removeAttribute('src'); art.hidden = true; }
+    if (view.art) {
+      if (art.getAttribute('src') !== view.art) art.src = view.art;
+      art.hidden = false;
+    } else {
+      art.removeAttribute('src');
+      art.hidden = true;
+      root.style.removeProperty('--fp-tint');
+    }
     $('fp-toggle').disabled = !view.canToggle;
     $('fp-toggle').setAttribute('aria-label', view.playing ? 'Pausar' : 'Reproducir');
     $('fp-next').disabled = !view.canNext;
@@ -94,7 +128,11 @@
     $('fp-lyrics').setAttribute('aria-pressed', String(view.showLyrics));
     if (lyricsChanged) renderLyrics();
     clearTimeout(frame);
-    if (!view.hasTrack) $('fp-progress').style.transform = 'scaleX(0)';
+    if (!view.hasTrack) {
+      $('fp-progress').style.transform = 'scaleX(0)';
+      $('fp-elapsed').textContent = '0:00';
+      $('fp-remaining').textContent = '';
+    }
     tick();
   }
 

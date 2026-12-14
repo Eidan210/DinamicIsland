@@ -26,14 +26,18 @@
         </button>
       </div>
     </header>
+    <div class="fp-time" aria-hidden="true">
+      <span id="fp-elapsed">0:00</span>
+      <div class="fp-progress"><i id="fp-progress"></i></div>
+      <span id="fp-remaining">-0:00</span>
+    </div>
     <div class="fp-controls" role="group" aria-label="Reproducción">
-      <div class="fp-progress" aria-hidden="true"><i id="fp-progress"></i></div>
-      <button class="fp-btn" id="fp-prev" type="button" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12M18 6l-8 6 8 6z" /></svg></button>
+      <button class="fp-btn" id="fp-prev" type="button" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6.5v11L3.5 12zM20.5 6.5v11L13 12z" /></svg></button>
       <button class="fp-btn fp-main" id="fp-toggle" type="button" aria-label="Reproducir">
-        <svg class="fp-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
-        <svg class="fp-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+        <svg class="fp-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2v13.6L19 12z" /></svg>
+        <svg class="fp-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" /></svg>
       </button>
-      <button class="fp-btn" id="fp-next" type="button" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12M6 6l8 6-8 6z" /></svg></button>
+      <button class="fp-btn" id="fp-next" type="button" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5v11L11 12zM13 6.5v11l7.5-5.5z" /></svg></button>
     </div>
     <section class="fp-lyrics" id="fp-lyrics-box" aria-label="Letra" aria-live="off">
       <div class="fp-lines" id="fp-lines"></div>

@@ -1,6 +1,7 @@
 import { $, plural, setText } from './utils.js';
 import { playClipboardMotion } from './clipboard-motion.js';
 import { compressionOptions, LOSSY } from './compression-options.js';
+import { attachChoicePills } from './choice-pills.js';
 
 const LABELS = { png: 'PNG', jpg: 'JPG', webp: 'WebP', pdf: 'PDF' };
 const ERROR_TEXT = {
@@ -36,6 +37,10 @@ const networkField = $('file-tools-network');
 const save = $('file-tools-save');
 const stop = $('file-tools-stop');
 const status = $('file-tools-status');
+// Pocas opciones: mejor una fila de píldoras que un desplegable.
+attachChoicePills(formatField, { label: 'Formato' });
+attachChoicePills(qualityField, { label: 'Calidad' });
+attachChoicePills(sizeField, { label: 'Tamaño' });
 let selection = [];
 let selectionKey = '';
 let targets = [];
