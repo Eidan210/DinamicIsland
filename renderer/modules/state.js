@@ -28,6 +28,8 @@ export const state = {
     volumeIndicator: true,
     brightnessIndicator: true,
     pinnedApps: [],
+    floatingPlayer: false,
+    floatingPlayerLyrics: true,
     glow: true,
     clawd: true,
     mascot: 'clawd',

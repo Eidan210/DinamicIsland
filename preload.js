@@ -284,6 +284,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onChange: (callback) => subscribe('media:state', callback),
     /** Mostrar (true) u ocultar (false) la música en la isla. Se guarda en settings.json. */
     setActivity: (enabled) => ipcRenderer.send('media:set-activity', enabled === true),
+    /** Abre (true) o cierra (false) el reproductor flotante con letra. */
+    setFloating: (open) => ipcRenderer.invoke('player:set-open', open === true),
   },
 
   // ---------- Letras (LRCLIB) ----------

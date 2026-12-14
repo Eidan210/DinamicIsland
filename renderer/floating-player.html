@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src data:">
+  <title>Reproductor de Michi</title>
+  <link rel="stylesheet" href="floating-player.css">
+</head>
+<body>
+  <main class="fp" id="fp" data-has-track="false" data-playing="false" data-lyrics="true" aria-label="Reproductor de Michi">
+    <header class="fp-head">
+      <div class="fp-art" aria-hidden="true">
+        <img id="fp-art" alt="" hidden>
+        <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
+      </div>
+      <div class="fp-meta">
+        <strong id="fp-title">Nada sonando</strong>
+        <span id="fp-artist">Pon música y aparecerá aquí</span>
+      </div>
+      <div class="fp-window">
+        <button class="fp-small" id="fp-lyrics" type="button" aria-pressed="true" title="Mostrar u ocultar la letra" aria-label="Letra">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h7" /></svg>
+        </button>
+        <button class="fp-small" id="fp-close" type="button" title="Cerrar reproductor" aria-label="Cerrar reproductor">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+    </header>
+    <div class="fp-controls" role="group" aria-label="Reproducción">
+      <div class="fp-progress" aria-hidden="true"><i id="fp-progress"></i></div>
+      <button class="fp-btn" id="fp-prev" type="button" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12M18 6l-8 6 8 6z" /></svg></button>
+      <button class="fp-btn fp-main" id="fp-toggle" type="button" aria-label="Reproducir">
+        <svg class="fp-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+        <svg class="fp-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <button class="fp-btn" id="fp-next" type="button" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12M6 6l8 6-8 6z" /></svg></button>
+    </div>
+    <section class="fp-lyrics" id="fp-lyrics-box" aria-label="Letra" aria-live="off">
+      <div class="fp-lines" id="fp-lines"></div>
+      <p class="fp-note" id="fp-note"></p>
+    </section>
+  </main>
+  <script src="floating-player.js"></script>
+</body>
+</html>

@@ -76,6 +76,7 @@ const mediaPrev = $('media-prev');
 const mediaToggle = $('media-toggle');
 const mediaNext = $('media-next');
 const mediaIsland = $('media-island');
+const mediaFloat = $('media-float');
 const mediaLyrics = $('media-lyrics');
 // ...isla, burbuja y aviso.
 const island = $('island');
@@ -754,6 +755,15 @@ export function renderIslandToggle() {
   mediaIsland.title = on ? 'Se muestra en la isla (pulsa para ocultarla)' : 'No se muestra en la isla (pulsa para mostrarla)';
   if (on && isPlaying()) testLight('music');
   else stopLightByName('music');
+  renderFloatToggle();
+}
+
+/** El botón del reproductor flotante refleja el ajuste floatingPlayer. */
+function renderFloatToggle() {
+  if (!mediaFloat) return;
+  const open = state.settings.floatingPlayer === true;
+  mediaFloat.setAttribute('aria-pressed', String(open));
+  mediaFloat.title = open ? 'Cerrar el reproductor flotante' : 'Abrir el reproductor flotante con letra';
 }
 
 /** El botón "Mostrar letra" refleja el ajuste lyricsVisible. */
@@ -862,6 +872,16 @@ export function initMusic() {
     renderIslandToggle();
     window.notch.media.setActivity(state.settings.musicActivity);
     updateShape();
+  });
+
+  // Reproductor flotante: una ventanita con la canción y la letra que puedes arrastrar.
+  mediaFloat?.addEventListener('click', async () => {
+    const open = state.settings.floatingPlayer !== true;
+    state.settings.floatingPlayer = open;
+    renderFloatToggle();
+    const result = await window.notch.media.setFloating?.(open).catch(() => null);
+    if (result && typeof result.open === 'boolean') state.settings.floatingPlayer = result.open;
+    renderFloatToggle();
   });
 
   // Deslizar para cambiar de canción: en la isla, en la burbuja y en la página.

@@ -106,6 +106,11 @@ function paletteActions(pages) {
   }]);
   if (pages.includes('note')) actions.push(['Abrir Memoria', 'Biblioteca de notas Markdown', 'i-w-note', () => openMemoryWorkspace()]);
   for (const page of pages) actions.push([...PAGE_ACTIONS[page], () => showTab(page)]);
+  if (window.notch.media?.setFloating) {
+    const open = state.settings?.floatingPlayer === true;
+    actions.push([open ? 'Cerrar reproductor flotante' : 'Reproductor flotante', open ? 'Quitar la ventanita de música' : 'Canción y letra en una ventanita que puedes mover',
+      'i-app-window', () => { void window.notch.media.setFloating(!open); }]);
+  }
   if (window.notch.plus?.toggleListen) {
     const busy = listen.phase !== 'idle';
     const subtitles = busy && listen.mode === 'subtitles';

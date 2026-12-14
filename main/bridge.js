@@ -21,6 +21,9 @@ const CASA_BROADCASTS = new Set(['settings:changed', 'settings:displays:changed'
 function sendToRenderer(channel, data) {
   const { win } = state;
   if (win && !win.isDestroyed()) win.webContents.send(channel, data);
+  if (channel === 'media:state' || channel === 'lyrics:state') {
+    try { require('./floating-player').onBroadcast(channel); } catch {} // el reproductor flotante, si está abierto
+  }
   if (CASA_BROADCASTS.has(channel)) {
     const casa = require('./casa-clawd').getCasaWindow(); // require tardío: evita dependencia circular
     if (casa) casa.webContents.send(channel, data);
