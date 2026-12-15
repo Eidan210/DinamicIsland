@@ -1,0 +1,360 @@
+/* Llamada en la isla: tarjeta negra de dos filas.
+   Arriba quién llama (avatar con la mascota, punto de presencia y el estado);
+   abajo una barra con la onda que suena o el tiempo de la llamada y el botón
+   verde para abrirla en su aplicación. Solo se animan transform y opacity;
+   los bucles van con steps() para no gastar CPU. */
+
+#call-card {
+  --call-ms: var(--motion-scale, 1);
+  --call-green: #30d158;
+  --call-green-soft: rgba(48, 209, 88, 0.16);
+  --call-ink: #f5f5f7;
+  --call-dim: rgba(235, 235, 245, 0.6);
+  --call-field: #1c1c1e;
+  --call-field-2: #2c2c2e;
+}
+
+/* ---------- Forma de la isla ---------- */
+
+:root #island[data-shape="call"] {
+  width: 404px;
+  height: 134px;
+  --island-radius: 32px;
+  --size-duration: calc(520ms * var(--call-ms, var(--motion-scale, 1)));
+}
+
+/* ---------- Tarjeta ---------- */
+
+#island #call-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 11px;
+  padding: 18px 14px 13px;
+  color: var(--call-ink);
+}
+
+#island[data-shape="expanded"] #call-card {
+  left: 50%;
+  width: 420px;
+  height: auto;
+  margin-left: -210px;
+  padding: 14px 14px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 28px;
+  background: #000;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+#island #call-card .call-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+/* ---------- Avatar ---------- */
+
+#island #call-card .call-avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--call-field-2);
+}
+
+#island #call-card #call-clawd-stage {
+  overflow: hidden;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+
+:root #island #call-card #call-clawd-stage .clawd {
+  --clawd-px: 1.45px;
+  translate: -1px 3px;
+}
+
+#island #call-card .call-avatar-fallback {
+  width: 22px;
+  height: 22px;
+  stroke: var(--call-green);
+}
+
+#island #call-card .call-presence {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid #000;
+  border-radius: 50%;
+  background: var(--call-green);
+}
+
+/* Aro que late mientras suena */
+#island #call-card .call-halo {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--call-green);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#island #call-card[data-status="ringing"] .call-halo {
+  animation: call-halo calc(1600ms * var(--call-ms)) steps(16) infinite;
+}
+
+@keyframes call-halo {
+  0% { opacity: 0.85; transform: scale(1); }
+  70% { opacity: 0; transform: scale(1.32); }
+  100% { opacity: 0; transform: scale(1.32); }
+}
+
+/* ---------- Nombre y estado ---------- */
+
+#island #call-card .call-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+#island #call-card .call-caller {
+  overflow: hidden;
+  color: var(--call-ink);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#island #call-card .call-label {
+  overflow: hidden;
+  color: var(--call-dim);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Botón para ocultar ---------- */
+
+:root #island #call-card .call-dismiss {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--call-field);
+  color: var(--call-dim);
+  transition:
+    background-color calc(160ms * var(--call-ms)) ease,
+    color calc(160ms * var(--call-ms)) ease,
+    transform calc(160ms * var(--call-ms)) ease;
+}
+
+:root #island #call-card .call-dismiss svg {
+  width: 14px;
+  height: 14px;
+}
+
+:root #island #call-card .call-dismiss:hover {
+  background: var(--call-field-2);
+  color: var(--call-ink);
+}
+
+:root #island #call-card .call-dismiss:active {
+  transform: scale(0.92);
+}
+
+/* ---------- Barra de abajo ---------- */
+
+#island #call-card .call-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#island #call-card .call-line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--call-field);
+}
+
+#island #call-card .call-source {
+  overflow: hidden;
+  color: var(--call-ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#island #call-card[data-failed="true"] .call-source {
+  color: var(--call-dim);
+}
+
+/* Onda: siete barras que suben y bajan */
+#island #call-card .call-wave {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+
+#island #call-card .call-wave i {
+  display: block;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--call-green);
+  transform: scaleY(0.28);
+  transform-origin: 50% 50%;
+}
+
+#island #call-card[data-status="ringing"] .call-wave i {
+  animation: call-wave calc(900ms * var(--call-ms)) steps(9) infinite;
+}
+
+#island #call-card[data-status="active"] .call-wave i {
+  animation: call-wave-soft calc(1800ms * var(--call-ms)) steps(12) infinite;
+}
+
+#island #call-card .call-wave i:nth-child(2) { animation-delay: calc(-120ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(3) { animation-delay: calc(-300ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(4) { animation-delay: calc(-450ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(5) { animation-delay: calc(-210ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(6) { animation-delay: calc(-600ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(7) { animation-delay: calc(-380ms * var(--call-ms)); }
+
+@keyframes call-wave {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes call-wave-soft {
+  0%, 100% { transform: scaleY(0.22); }
+  50% { transform: scaleY(0.55); }
+}
+
+#island #call-card[data-failed="true"] .call-wave i {
+  animation: none;
+  background: var(--call-dim);
+}
+
+/* Botón verde para abrir la llamada */
+:root #island #call-card .call-open {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-height: 0;
+  height: 40px;
+  padding: 0 16px 0 13px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--call-green);
+  color: #000;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color calc(160ms * var(--call-ms)) ease,
+    transform calc(160ms * var(--call-ms)) ease,
+    opacity calc(160ms * var(--call-ms)) ease;
+}
+
+:root #island #call-card .call-open svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+:root #island #call-card .call-open:hover:not(:disabled) {
+  background: #4ade72;
+}
+
+:root #island #call-card .call-open:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+:root #island #call-card .call-open:disabled {
+  opacity: 0.4;
+}
+
+/* Al sonar, el botón da un pequeño toque para llamar la atención */
+#island #call-card[data-status="ringing"] .call-open:not(:disabled) svg {
+  animation: call-nudge calc(1600ms * var(--call-ms)) steps(16) infinite;
+}
+
+@keyframes call-nudge {
+  0%, 40%, 100% { transform: rotate(0deg); }
+  8% { transform: rotate(-14deg); }
+  16% { transform: rotate(12deg); }
+  24% { transform: rotate(-8deg); }
+  32% { transform: rotate(5deg); }
+}
+
+:root #island #call-card :is(.call-open, .call-dismiss):focus-visible {
+  outline: 2px solid var(--call-ink);
+  outline-offset: 2px;
+}
+
+/* ---------- Entrada ---------- */
+
+#island[data-shape="call"] #call-card[data-visible="true"] .call-bar {
+  animation: call-row-in calc(420ms * var(--call-ms)) var(--spring-arrival) calc(90ms * var(--call-ms)) backwards;
+}
+
+@keyframes call-row-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Sin movimiento ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  #island #call-card :is(.call-halo, .call-wave i, .call-open svg, .call-bar) {
+    animation: none;
+  }
+}
+
+:root[data-reduce-motion="true"] #island #call-card :is(.call-halo, .call-wave i, .call-open svg, .call-bar) {
+  animation: none;
+}
+
+@media (forced-colors: active) {
+  #island #call-card .call-line,
+  :root #island #call-card :is(.call-open, .call-dismiss) {
+    border: 1px solid CanvasText;
+  }
+  #island #call-card .call-wave i,
+  #island #call-card .call-presence {
+    background: CanvasText;
+  }
+}

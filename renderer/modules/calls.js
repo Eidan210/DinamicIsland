@@ -16,7 +16,7 @@ export function setCallState(next) {
   render();updateShape();
   if (card.inert) callMotion.cancel();
   else if (previousStatus === 'ringing' && next.status === 'active') {
-    callMotion.play($('call-label'), [
+    callMotion.play($('call-source'), [
       { opacity: .35, translate: '0 4px' }, { opacity: 1, translate: '0 0' },
     ], { duration: 240 * getMotionScale(), easing: cssEasing('--spring-smooth') });
   }
@@ -26,18 +26,29 @@ function elapsed() {
   const seconds = Math.max(0, Math.floor((Date.now() - state.call.startedAt) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+function labelText(call) {
+  const kind = call.status === 'active' ? 'En llamada' : 'Llamada entrante';
+  return call.app ? `${call.app} · ${kind}` : kind;
+}
+function lineText(call) {
+  if (failed) return 'Ábrela desde su aplicación';
+  return call.status === 'active' ? elapsed() : 'Sonando…';
+}
 function render() {
   const call = state.call;
   const visible = ['ringing', 'active'].includes(call.status) && !call.dismissed;
-  card.dataset.visible = String(visible);card.dataset.status = call.status;
+  card.dataset.visible = String(visible);card.dataset.status = call.status;card.dataset.failed = String(failed);
   card.inert = !visible;card.setAttribute('aria-hidden', String(!visible));
-  setText($('call-label'), call.status === 'active' ? `En llamada · ${elapsed()}` : 'Llamada entrante');
-  setText($('call-caller'), call.caller || call.app || 'Llamada');
-  setText($('call-source'), failed ? 'Abre la llamada desde su aplicación' : call.app || '');
+  // Al colgar, la tarjeta se va con el último nombre en vez de quedarse en blanco.
+  if (visible) {
+    setText($('call-label'), labelText(call));
+    setText($('call-caller'), call.caller || call.app || 'Llamada');
+    setText($('call-source'), lineText(call));
+  }
   open.disabled = !call.canOpen || opening;
   open.setAttribute('aria-label', `Ver llamada${call.app ? ` en ${call.app}` : ''}`);
   clearInterval(timer);timer = null;
-  if (visible && call.status === 'active' && !document.hidden) timer = setInterval(() => setText($('call-label'), `En llamada · ${elapsed()}`), 1000);
+  if (visible && call.status === 'active' && !document.hidden) timer = setInterval(() => { if (!failed) setText($('call-source'), elapsed()); }, 1000);
 }
 
 export function initCalls() {
