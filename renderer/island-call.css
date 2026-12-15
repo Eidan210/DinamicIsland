@@ -1,26 +1,25 @@
-/* Llamada en la isla: tarjeta negra de dos filas.
-   Arriba quién llama (avatar con la mascota, punto de presencia y el estado);
-   abajo una barra con la onda que suena o el tiempo de la llamada y el botón
-   verde para abrirla en su aplicación. Solo se animan transform y opacity;
-   los bucles van con steps() para no gastar CPU. */
+/* Llamada en la isla: tarjeta negra de dos filas, al estilo de las
+   llamadas del iPhone. Arriba quién llama (avatar con sus iniciales y una
+   insignia verde con el teléfono); abajo una barra con la onda o el tiempo
+   y dos botones redondos: gris para ocultar y verde para abrir la llamada.
+   Solo se animan transform y opacity; los bucles van con steps(). */
 
 #call-card {
   --call-ms: var(--motion-scale, 1);
   --call-green: #30d158;
-  --call-green-soft: rgba(48, 209, 88, 0.16);
-  --call-ink: #f5f5f7;
+  --call-ink: #ffffff;
   --call-dim: rgba(235, 235, 245, 0.6);
   --call-field: #1c1c1e;
-  --call-field-2: #2c2c2e;
+  --call-button: #3a3a3c;
 }
 
 /* ---------- Forma de la isla ---------- */
 
 :root #island[data-shape="call"] {
-  width: 404px;
-  height: 134px;
-  --island-radius: 32px;
-  --size-duration: calc(520ms * var(--call-ms, var(--motion-scale, 1)));
+  width: 400px;
+  height: 140px;
+  --island-radius: 36px;
+  --size-duration: calc(520ms * var(--motion-scale, 1));
 }
 
 /* ---------- Tarjeta ---------- */
@@ -30,90 +29,122 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 11px;
-  padding: 18px 14px 13px;
+  gap: 12px;
+  padding: 18px 16px 14px;
   color: var(--call-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Al colgar, la tarjeta se apaga rápido para no quedar flotando fuera de la
+   isla mientras esta se encoge. */
+#island #call-card[data-visible="false"] {
+  transition:
+    opacity calc(90ms * var(--call-ms)) ease-out,
+    translate calc(90ms * var(--call-ms)) ease-out,
+    scale calc(90ms * var(--call-ms)) ease-out;
+  scale: 0.96;
 }
 
 #island[data-shape="expanded"] #call-card {
   left: 50%;
-  width: 420px;
+  width: 400px;
   height: auto;
-  margin-left: -210px;
-  padding: 14px 14px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 28px;
+  margin-left: -200px;
+  padding: 16px;
+  border: 0;
+  border-radius: 32px;
   background: #000;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 20px 48px rgba(0, 0, 0, 0.42);
 }
 
 #island #call-card .call-head {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   min-width: 0;
 }
 
-/* ---------- Avatar ---------- */
+/* ---------- Avatar con iniciales ---------- */
 
 #island #call-card .call-avatar {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: var(--call-field-2);
+  background: linear-gradient(180deg, #a6abb7 0%, #858a95 100%);
 }
 
-#island #call-card #call-clawd-stage {
-  overflow: hidden;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
+#island #call-card .call-monogram {
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.2px;
 }
 
-:root #island #call-card #call-clawd-stage .clawd {
-  --clawd-px: 1.45px;
-  translate: -1px 3px;
+/* La mascota se queda en el resto de la isla; aquí van las iniciales. */
+:root #island #call-card #call-clawd-stage {
+  display: none;
 }
 
-#island #call-card .call-avatar-fallback {
-  width: 22px;
-  height: 22px;
-  stroke: var(--call-green);
+:root #island #call-card .call-avatar-fallback {
+  display: none;
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
 }
 
-#island #call-card .call-presence {
+:root #island #call-card[data-monogram="false"] .call-avatar-fallback {
+  display: block;
+}
+
+/* Insignia verde con el teléfono, abajo a la derecha */
+#island #call-card .call-badge {
   position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 13px;
-  height: 13px;
-  border: 2.5px solid #000;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 2px solid #000;
   border-radius: 50%;
   background: var(--call-green);
 }
 
-/* Aro que late mientras suena */
+#island #call-card .call-badge svg {
+  width: 10px;
+  height: 10px;
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+/* Aro fino que late mientras suena */
 #island #call-card .call-halo {
   position: absolute;
-  inset: -3px;
-  border: 2px solid var(--call-green);
+  inset: -4px;
+  border: 1.5px solid var(--call-green);
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
 }
 
 #island #call-card[data-status="ringing"] .call-halo {
-  animation: call-halo calc(1600ms * var(--call-ms)) steps(16) infinite;
+  animation: call-halo calc(1800ms * var(--call-ms)) steps(18) infinite;
 }
 
 @keyframes call-halo {
-  0% { opacity: 0.85; transform: scale(1); }
-  70% { opacity: 0; transform: scale(1.32); }
-  100% { opacity: 0; transform: scale(1.32); }
+  0% { opacity: 0.7; transform: scale(0.96); }
+  65% { opacity: 0; transform: scale(1.26); }
+  100% { opacity: 0; transform: scale(1.26); }
 }
 
 /* ---------- Nombre y estado ---------- */
@@ -129,9 +160,10 @@
 #island #call-card .call-caller {
   overflow: hidden;
   color: var(--call-ink);
-  font-size: 15px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 21px;
   font-weight: 600;
+  letter-spacing: -0.2px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -139,44 +171,11 @@
 #island #call-card .call-label {
   overflow: hidden;
   color: var(--call-dim);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* ---------- Botón para ocultar ---------- */
-
-:root #island #call-card .call-dismiss {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--call-field);
-  color: var(--call-dim);
-  transition:
-    background-color calc(160ms * var(--call-ms)) ease,
-    color calc(160ms * var(--call-ms)) ease,
-    transform calc(160ms * var(--call-ms)) ease;
-}
-
-:root #island #call-card .call-dismiss svg {
-  width: 14px;
-  height: 14px;
-}
-
-:root #island #call-card .call-dismiss:hover {
-  background: var(--call-field-2);
-  color: var(--call-ink);
-}
-
-:root #island #call-card .call-dismiss:active {
-  transform: scale(0.92);
 }
 
 /* ---------- Barra de abajo ---------- */
@@ -184,7 +183,7 @@
 #island #call-card .call-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -194,33 +193,38 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 20px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
   background: var(--call-field);
 }
 
 #island #call-card .call-source {
   overflow: hidden;
-  color: var(--call-ink);
-  font-size: 13px;
-  line-height: 18px;
+  color: var(--call-dim);
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* En llamada, el tiempo va en verde como en el iPhone */
+#island #call-card[data-status="active"] .call-source {
+  color: var(--call-green);
+}
+
 #island #call-card[data-failed="true"] .call-source {
   color: var(--call-dim);
 }
 
-/* Onda: siete barras que suben y bajan */
+/* Onda: siete barras redondeadas */
 #island #call-card .call-wave {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 3px;
+  gap: 2.5px;
   height: 18px;
 }
 
@@ -228,35 +232,35 @@
   display: block;
   width: 3px;
   height: 18px;
-  border-radius: 2px;
+  border-radius: 1.5px;
   background: var(--call-green);
-  transform: scaleY(0.28);
+  transform: scaleY(0.22);
   transform-origin: 50% 50%;
 }
 
 #island #call-card[data-status="ringing"] .call-wave i {
-  animation: call-wave calc(900ms * var(--call-ms)) steps(9) infinite;
+  animation: call-wave calc(1000ms * var(--call-ms)) steps(10) infinite;
 }
 
 #island #call-card[data-status="active"] .call-wave i {
   animation: call-wave-soft calc(1800ms * var(--call-ms)) steps(12) infinite;
 }
 
-#island #call-card .call-wave i:nth-child(2) { animation-delay: calc(-120ms * var(--call-ms)); }
-#island #call-card .call-wave i:nth-child(3) { animation-delay: calc(-300ms * var(--call-ms)); }
-#island #call-card .call-wave i:nth-child(4) { animation-delay: calc(-450ms * var(--call-ms)); }
-#island #call-card .call-wave i:nth-child(5) { animation-delay: calc(-210ms * var(--call-ms)); }
-#island #call-card .call-wave i:nth-child(6) { animation-delay: calc(-600ms * var(--call-ms)); }
-#island #call-card .call-wave i:nth-child(7) { animation-delay: calc(-380ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(2) { animation-delay: calc(-140ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(3) { animation-delay: calc(-320ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(4) { animation-delay: calc(-480ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(5) { animation-delay: calc(-240ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(6) { animation-delay: calc(-620ms * var(--call-ms)); }
+#island #call-card .call-wave i:nth-child(7) { animation-delay: calc(-400ms * var(--call-ms)); }
 
 @keyframes call-wave {
-  0%, 100% { transform: scaleY(0.28); }
-  50% { transform: scaleY(1); }
+  0%, 100% { transform: scaleY(0.22); }
+  50% { transform: scaleY(0.9); }
 }
 
 @keyframes call-wave-soft {
-  0%, 100% { transform: scaleY(0.22); }
-  50% { transform: scaleY(0.55); }
+  0%, 100% { transform: scaleY(0.2); }
+  50% { transform: scaleY(0.5); }
 }
 
 #island #call-card[data-failed="true"] .call-wave i {
@@ -264,64 +268,85 @@
   background: var(--call-dim);
 }
 
-/* Botón verde para abrir la llamada */
-:root #island #call-card .call-open {
-  display: flex;
+/* ---------- Botones redondos ---------- */
+
+:root #island #call-card :is(.call-dismiss, .call-open) {
+  display: grid;
   flex: none;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  width: auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   min-height: 0;
-  height: 40px;
-  padding: 0 16px 0 13px;
+  padding: 0;
   border: 0;
-  border-radius: 20px;
-  background: var(--call-green);
-  color: #000;
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 50%;
+  box-shadow: none;
+  color: #fff;
   transition:
     background-color calc(160ms * var(--call-ms)) ease,
-    transform calc(160ms * var(--call-ms)) ease,
+    transform calc(220ms * var(--call-ms)) var(--spring-bouncy, ease),
     opacity calc(160ms * var(--call-ms)) ease;
 }
 
-:root #island #call-card .call-open svg {
+:root #island #call-card .call-dismiss {
+  background: var(--call-button);
+}
+
+:root #island #call-card .call-dismiss svg {
   width: 17px;
   height: 17px;
+  fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+:root #island #call-card .call-dismiss:hover {
+  background: #48484a;
+  color: #fff;
+}
+
+:root #island #call-card .call-open {
+  background: var(--call-green);
+}
+
+:root #island #call-card .call-open svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
 }
 
 :root #island #call-card .call-open:hover:not(:disabled) {
-  background: #4ade72;
+  background: #3ddc64;
 }
 
-:root #island #call-card .call-open:active:not(:disabled) {
-  transform: scale(0.96);
+:root #island #call-card :is(.call-open, .call-dismiss):active:not(:disabled) {
+  transform: scale(0.9);
 }
 
 :root #island #call-card .call-open:disabled {
   opacity: 0.4;
 }
 
-/* Al sonar, el botón da un pequeño toque para llamar la atención */
+/* Al sonar, el teléfono del botón verde se mece */
 #island #call-card[data-status="ringing"] .call-open:not(:disabled) svg {
-  animation: call-nudge calc(1600ms * var(--call-ms)) steps(16) infinite;
+  animation: call-nudge calc(1800ms * var(--call-ms)) steps(18) infinite;
 }
 
 @keyframes call-nudge {
-  0%, 40%, 100% { transform: rotate(0deg); }
-  8% { transform: rotate(-14deg); }
-  16% { transform: rotate(12deg); }
-  24% { transform: rotate(-8deg); }
-  32% { transform: rotate(5deg); }
+  0%, 36%, 100% { transform: rotate(0deg); }
+  6% { transform: rotate(-15deg); }
+  12% { transform: rotate(13deg); }
+  18% { transform: rotate(-10deg); }
+  24% { transform: rotate(7deg); }
+  30% { transform: rotate(-3deg); }
 }
 
 :root #island #call-card :is(.call-open, .call-dismiss):focus-visible {
-  outline: 2px solid var(--call-ink);
+  outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
@@ -354,7 +379,7 @@
     border: 1px solid CanvasText;
   }
   #island #call-card .call-wave i,
-  #island #call-card .call-presence {
+  #island #call-card .call-badge {
     background: CanvasText;
   }
 }

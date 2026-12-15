@@ -34,6 +34,11 @@ function lineText(call) {
   if (failed) return 'Ábrela desde su aplicación';
   return call.status === 'active' ? elapsed() : 'Sonando…';
 }
+// Iniciales como en los contactos: "María José" → "MJ"; un número no tiene.
+export function callInitials(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(word => /\p{L}/u.test(word));
+  return words.slice(0, 2).map(word => Array.from(word.replace(/^[^\p{L}]+/u, ''))[0] || '').join('').toLocaleUpperCase('es');
+}
 function render() {
   const call = state.call;
   const visible = ['ringing', 'active'].includes(call.status) && !call.dismissed;
@@ -44,6 +49,9 @@ function render() {
     setText($('call-label'), labelText(call));
     setText($('call-caller'), call.caller || call.app || 'Llamada');
     setText($('call-source'), lineText(call));
+    const initials = callInitials(call.caller || call.app);
+    setText($('call-monogram'), initials);
+    card.dataset.monogram = String(Boolean(initials));
   }
   open.disabled = !call.canOpen || opening;
   open.setAttribute('aria-label', `Ver llamada${call.app ? ` en ${call.app}` : ''}`);

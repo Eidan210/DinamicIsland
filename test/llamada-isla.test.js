@@ -15,13 +15,27 @@ test('la hoja de la llamada carga después de motion.css y antes de la de soltar
   assert.equal(sheets[at + 1], 'island-drop.css');
 });
 
-test('la tarjeta tiene dos filas: quién llama arriba y la barra con el botón abajo', () => {
+test('la tarjeta tiene dos filas: quién llama arriba y la barra con los botones redondos abajo', () => {
   const card = html.slice(html.indexOf('id="call-card"'), html.indexOf('</section>', html.indexOf('id="call-card"')));
-  for (const part of ['class="call-head"', 'class="call-halo"', 'id="call-clawd-stage"', 'class="call-presence"', 'id="call-caller"', 'id="call-label"', 'id="call-dismiss"', 'class="call-bar"', 'class="call-wave"', 'id="call-source"', 'id="call-open"']) {
+  for (const part of ['class="call-head"', 'class="call-halo"', 'id="call-monogram"', 'id="call-clawd-stage"', 'class="call-badge"', 'id="call-caller"', 'id="call-label"', 'class="call-bar"', 'class="call-wave"', 'id="call-source"', 'id="call-dismiss"', 'id="call-open"']) {
     assert.ok(card.includes(part), part);
   }
   assert.equal((card.match(/<i><\/i>/g) || []).length, 7, 'siete barras en la onda');
-  assert.ok(card.indexOf('class="call-head"') < card.indexOf('class="call-bar"'));
+  const bar = card.slice(card.indexOf('class="call-bar"'));
+  assert.ok(bar.indexOf('id="call-dismiss"') < bar.indexOf('id="call-open"'), 'gris a la izquierda, verde a la derecha');
+  assert.match(css, /\.call-open svg \{[\s\S]*?fill: currentColor;/, 'teléfono relleno');
+  assert.match(css, /:is\(\.call-dismiss, \.call-open\) \{[\s\S]*?width: 44px;[\s\S]*?border-radius: 50%;/, 'botones redondos');
+});
+
+test('el avatar usa las iniciales de quien llama, y un número muestra el teléfono', () => {
+  const src = calls.slice(calls.indexOf('export function callInitials'), calls.indexOf('function render()')).replace('export ', '');
+  const callInitials = new Function(`${src}; return callInitials;`)();
+  assert.equal(callInitials('María José Pérez'), 'MJ');
+  assert.equal(callInitials('mamá'), 'M');
+  assert.equal(callInitials('+57 322 000 0000'), '');
+  assert.equal(callInitials(''), '');
+  assert.equal(callInitials('  Ángela  '), 'Á');
+  assert.match(css, /\[data-monogram="false"\] \.call-avatar-fallback \{\s*display: block;/);
 });
 
 test('la llamada solo anima transform y opacity, sin desenfoque y con bucles por pasos', () => {

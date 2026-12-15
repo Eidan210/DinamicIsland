@@ -963,13 +963,13 @@
       </section>
       <section class="call-card" id="call-card" data-visible="false" data-status="idle" aria-label="Llamada" aria-hidden="true" inert>
         <div class="call-head">
-          <div class="call-avatar" aria-hidden="true"><span class="call-halo"></span><svg class="call-avatar-fallback" viewBox="0 0 24 24"><use href="#i-phone"></use></svg><div id="call-clawd-stage"></div><span class="call-presence"></span></div>
+          <div class="call-avatar" aria-hidden="true"><span class="call-halo"></span><span class="call-monogram" id="call-monogram"></span><svg class="call-avatar-fallback" viewBox="0 0 24 24"><use href="#i-phone"></use></svg><div id="call-clawd-stage"></div><span class="call-badge"><svg viewBox="0 0 24 24"><use href="#i-phone"></use></svg></span></div>
           <div class="call-info"><strong class="call-caller" id="call-caller"></strong><span class="call-label" id="call-label" aria-live="polite">Llamada entrante</span></div>
-          <button class="call-dismiss" id="call-dismiss" type="button" aria-label="Ocultar aviso de llamada" title="Ocultar el aviso sin rechazar la llamada"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
         </div>
         <div class="call-bar">
           <div class="call-line"><span class="call-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="call-source" id="call-source"></span></div>
-          <button class="call-open" id="call-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone"></use></svg><span>Ver llamada</span></button>
+          <button class="call-dismiss" id="call-dismiss" type="button" aria-label="Ocultar aviso de llamada" title="Ocultar el aviso sin rechazar la llamada"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button>
+          <button class="call-open" id="call-open" type="button" title="Ver llamada"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone"></use></svg></button>
         </div>
       </section>
       <div class="alert" id="alert" data-tone="info" aria-hidden="true">
