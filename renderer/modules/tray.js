@@ -311,7 +311,7 @@ function setFileDrag(over) {
     clearTimeout(landedTimer);
     dropEl.dataset.state = 'over';
     setText(dropTitle, 'Suelta el archivo aquí');
-    setText(dropSub, 'en la bandeja de Notch');
+    setText(dropSub, 'y queda guardado en tu bandeja');
   }
   updateShape();
 }
