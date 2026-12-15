@@ -16,7 +16,7 @@
 //  rutas: preload.js las saca de lo que sueltas y se las pasa a main.js.
 // =============================================================================
 
-import { $, animate, plural, setText, trackScrollEdges } from './utils.js';
+import { $, animate, getMotionScale, plural, setText, trackScrollEdges } from './utils.js';
 import { state } from './state.js';
 import { setMouseInteractive, showDropResult, updateShape } from './island.js';
 import { onPanelChange } from './panel.js';
@@ -31,6 +31,11 @@ const DROP_MARGIN = 14; // px alrededor de la isla que también reciben los arch
 const STUCK_MS = 3000; // si deja de llegar "dragover" tanto tiempo, el arrastre se fue
 const HINT_MS = 2600;
 const CONFIRM_MS = 3000;
+// Al soltar: el documento cae dentro de la bandeja (LANDING_MS) y, si se guardó,
+// la isla enseña la marca verde un momento (SAVED_MS) antes de abrir la bandeja.
+const LANDING_MS = 520;
+const SAVED_MS = 720;
+const OVERLAY_LANDING_MS = 520; // lo mismo con el panel abierto (la capa "suelta aquí")
 
 const island = $('island');
 const dropEl = $('drop');
@@ -52,6 +57,8 @@ let confirmTimer = null;
 let freshIds = new Set(); // los recién llegados (entran con una animación)
 let selectedIds = [];
 let dropRequest = 0;
+let openTimer = null;
+let landedTimer = null;
 let updateEdges = () => {};
 const tiles = new Map(); // id → elemento (se reutilizan al redibujar)
 const changeListeners = [];
@@ -300,6 +307,8 @@ function setFileDrag(over) {
   state.fileDrag = over;
   island.dataset.drop = over ? 'over' : '';
   if (over) {
+    clearTimeout(openTimer);
+    clearTimeout(landedTimer);
     dropEl.dataset.state = 'over';
     setText(dropTitle, 'Suelta el archivo aquí');
     setText(dropSub, 'en la bandeja de Notch');
@@ -352,23 +361,47 @@ async function onDrop(event) {
     endFileDrag(); // (lo que sacabas, soltado sobre la propia isla)
     return;
   }
-  // Mientras main.js registra los archivos, la isla sigue abierta
-  // diciendo "Guardando…": así no se encoge para volver a crecer enseguida.
-  if (!state.isExpanded) {
+  // Mientras main.js registra los archivos, la isla sigue abierta: el documento
+  // cae dentro de la bandeja ("landing") diciendo "Guardando…". Así no se
+  // encoge para volver a crecer enseguida.
+  const expanded = state.isExpanded;
+  if (!expanded) {
+    dropEl.dataset.state = 'landing';
     setText(dropTitle, 'Guardando…');
     setText(dropSub, files.length === 1 ? files[0].name : plural(files.length, 'archivo', 'archivos'));
     showDropResult(SAVING_MAX_MS);
   }
   endFileDrag();
+  if (expanded) showOverlayLanding();
 
   const request = ++dropRequest;
+  const landed = Date.now() + motionMs(LANDING_MS);
   let result;
   try {
     result = await window.notch.tray.addFiles(files);
   } catch {
     result = null;
   }
+  // Que se vea caer el documento entero antes de contar cómo fue.
+  const wait = expanded ? 0 : landed - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   if (request === dropRequest) showDropFeedback(result, files);
+}
+
+/** Lo que dura una animación de `ms` con la velocidad de movimiento actual. */
+function motionMs(ms) {
+  return Math.round(ms * getMotionScale());
+}
+
+/** Con el panel abierto: la capa "suelta aquí" se queda un momento para ver caer el documento. */
+function showOverlayLanding() {
+  const ms = motionMs(OVERLAY_LANDING_MS);
+  if (!ms) return;
+  island.dataset.drop = 'landed';
+  clearTimeout(landedTimer);
+  landedTimer = setTimeout(() => {
+    if (island.dataset.drop === 'landed') island.dataset.drop = '';
+  }, ms);
 }
 
 /** Cuenta cómo fue: en la isla (cerrada) o llevándote a la bandeja (abierta). */
@@ -394,16 +427,33 @@ function showDropFeedback(result, files) {
     sub = 'Suelta archivos de una carpeta o del escritorio';
   }
 
-  if (result?.ids?.length || state.isExpanded) {
+  // Con el panel abierto, la bandeja ya está a la vista: solo hay que enseñarla.
+  if (state.isExpanded) {
     if (result?.ids?.length) selectFiles(result.ids);
     showFileTray();
-    if (!state.isExpanded) window.notch.expand();
     if (result?.full || !result?.ids?.length) showHint(result?.full && added ? sub : title);
     return;
   }
   dropEl.dataset.state = tone;
   setText(dropTitle, title);
   setText(dropSub, sub);
+
+  // Se guardó algo nuevo: la isla enseña la marca un momento y luego se abre
+  // en la bandeja, donde el archivo aterriza en su sitio.
+  if (result?.ids?.length) {
+    const wait = motionMs(SAVED_MS);
+    showDropResult(wait + SAVING_MAX_MS);
+    updateShape();
+    clearTimeout(openTimer);
+    openTimer = setTimeout(() => {
+      if (state.fileDrag) return; // ya estás arrastrando otro: la isla se queda para recibirlo
+      selectFiles(result.ids);
+      showFileTray();
+      if (!state.isExpanded) window.notch.expand();
+      if (result.full) showHint(sub);
+    }, wait);
+    return;
+  }
   showDropResult(RESULT_MS);
   updateShape();
 }

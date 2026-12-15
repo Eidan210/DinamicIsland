@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="hey-michi.css" />
   <link rel="stylesheet" href="plus-tools.css" />
   <link rel="stylesheet" href="weather-scenes.css" />
+  <link rel="stylesheet" href="island-drop.css" />
   <link rel="stylesheet" href="music-mesh.css" />
   <link rel="stylesheet" href="michi-ideas.css" />
   <link rel="stylesheet" href="michi-pro.css" />
@@ -1013,11 +1014,13 @@
       <!-- Soltar archivos: al arrastrar archivos sobre la isla se abre para
            recibirlos y, al soltarlos, confirma que están en la bandeja. tray.js -->
       <div class="drop" id="drop" data-state="over" aria-hidden="true">
+        <span class="drop-ring" aria-hidden="true"></span>
         <span class="drop-icon">
           <span class="drop-doc-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-doc"></use></svg></span>
           <svg class="drop-tray" viewBox="0 0 24 24"><path class="drop-arrow" d="M12 3v8.4M8.7 8.2 12 11.5l3.3-3.3" /><path d="M4 12.5v5a2.5 2.5 0 0 0 2.5 2.5h11a2.5 2.5 0 0 0 2.5-2.5v-5" /><path d="M4 12.5h3.6l1.2 2.2h6.4l1.2-2.2H20" /></svg>
           <svg class="drop-done" viewBox="0 0 24 24"><use href="#i-check-mark"></use></svg>
           <svg class="drop-full" viewBox="0 0 24 24"><use href="#i-warning"></use></svg>
+          <span class="drop-pad" aria-hidden="true"><span class="drop-slot"><span class="drop-card"><i></i><i></i><i></i></span></span><svg class="drop-basket" viewBox="0 0 32 32"><path class="drop-basket-back" d="M6.5 17.5 9.2 10.6a2 2 0 0 1 1.86-1.27h9.88a2 2 0 0 1 1.86 1.27l2.7 6.9" /><path class="drop-basket-front" d="M5.5 17.5h6l1.5 2.6h6l1.5-2.6h6v5.5a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3Z" /></svg><svg class="drop-seal" viewBox="0 0 24 24"><path class="drop-seal-check" pathLength="1" d="m6.6 12.6 3.6 3.5 7.2-7.6" /><path class="drop-seal-alert" d="M12 7.2v6.1M12 16.9v.1" /></svg></span>
         </span>
         <span class="drop-text">
           <span class="drop-title" id="drop-title">Suelta para guardarlo</span>
@@ -1261,7 +1264,8 @@
 
         <!-- Arrastrando archivos con el panel abierto: "suelta aquí" encima de todo -->
         <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
-          <span class="drop-overlay-icon"><span class="drop-overlay-doc" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-doc"></use></svg></span><svg class="drop-overlay-tray" viewBox="0 0 24 24"><use href="#i-tray"></use></svg></span>
+          <span class="drop-ring" aria-hidden="true"></span>
+          <span class="drop-overlay-icon"><span class="drop-overlay-doc" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-doc"></use></svg></span><svg class="drop-overlay-tray" viewBox="0 0 24 24"><use href="#i-tray"></use></svg><span class="drop-pad" aria-hidden="true"><span class="drop-slot"><span class="drop-card"><i></i><i></i><i></i></span></span><svg class="drop-basket" viewBox="0 0 32 32"><path class="drop-basket-back" d="M6.5 17.5 9.2 10.6a2 2 0 0 1 1.86-1.27h9.88a2 2 0 0 1 1.86 1.27l2.7 6.9" /><path class="drop-basket-front" d="M5.5 17.5h6l1.5 2.6h6l1.5-2.6h6v5.5a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3Z" /></svg><svg class="drop-seal" viewBox="0 0 24 24"><path class="drop-seal-check" pathLength="1" d="m6.6 12.6 3.6 3.5 7.2-7.6" /><path class="drop-seal-alert" d="M12 7.2v6.1M12 16.9v.1" /></svg></span></span>
           <span class="drop-overlay-title">Suelta para añadirlo a la bandeja</span>
           <span class="drop-overlay-sub">Se guarda solo el enlace al archivo: el original no se mueve</span>
           <span class="drop-overlay-hint">PDF, imágenes, código o carpetas</span>

@@ -1,0 +1,504 @@
+/* =============================================================================
+   island-drop.css — Soltar archivos en la isla, con movimiento de muelle
+   -----------------------------------------------------------------------------
+   Mientras arrastras un archivo encima, la isla crece y abre una "bandeja":
+   una hoja flota sobre ella y un aro azul respira alrededor. Al soltar, la hoja
+   cae dentro (tray.js pone data-state="landing"), la bandeja se hunde y rebota,
+   y luego se vuelve un círculo verde con la marca dibujándose ("done"). Si no
+   cabía, el círculo se vuelve naranja y se sacude ("full").
+   Con el panel abierto, la capa "suelta aquí" usa la misma bandeja.
+
+   Reglas de la casa: solo transform/opacity/colores (nada de filter ni
+   backdrop-filter, ni !important); lo que no termina va a saltos (steps) para
+   no redibujar la ventana a 240 Hz; con movimiento reducido no se mueve nada.
+   Usa #drop / #drop-overlay para ganar a las capas viejas (styles.css,
+   companion.css, motion.css) sin !important.
+   ============================================================================= */
+
+#drop,
+#drop-overlay {
+  --drop-blue: #0a84ff;
+  --drop-green: #30d158;
+  --drop-orange: #ff9f0a;
+  --drop-tone: var(--drop-blue);
+  --drop-ms: var(--motion-scale, 1);
+}
+
+#drop[data-state="done"] { --drop-tone: var(--drop-green); }
+#drop[data-state="full"] { --drop-tone: var(--drop-orange); }
+
+/* ---------- Lo viejo, fuera (se queda en el HTML por compatibilidad) ---------- */
+#drop::before,
+#drop .drop-icon::after,
+#drop-overlay .drop-overlay-icon::before {
+  content: none;
+}
+
+#drop .drop-icon > :is(.drop-doc-badge, .drop-tray, .drop-done, .drop-full),
+#drop-overlay .drop-overlay-icon > :is(.drop-overlay-doc, .drop-overlay-tray) {
+  display: none;
+}
+
+/* ---------- La vista de la isla ---------- */
+#drop {
+  gap: 14px;
+  padding: 0 22px 0 10px;
+  border-radius: 24px;
+  scale: 0.94;
+  translate: 0 -4px;
+  transition:
+    opacity calc(140ms * var(--drop-ms)) ease,
+    scale calc(300ms * var(--drop-ms)) var(--spring-close),
+    translate calc(300ms * var(--drop-ms)) var(--spring-close);
+}
+
+.island[data-shape="drop"] #drop {
+  scale: 1;
+  translate: 0 0;
+  transition:
+    opacity calc(220ms * var(--drop-ms)) ease calc(70ms * var(--drop-ms)),
+    scale calc(620ms * var(--drop-ms)) var(--spring-arrival, var(--ease-spring)) calc(40ms * var(--drop-ms)),
+    translate calc(620ms * var(--drop-ms)) var(--spring-arrival, var(--ease-spring)) calc(40ms * var(--drop-ms));
+}
+
+/* Al guardarse, toda la vista da un pequeño salto, como un "toc". */
+.island[data-shape="drop"] #drop[data-state="done"] {
+  animation: drop-view-bump calc(520ms * var(--drop-ms)) var(--spring-arrival, ease-out) calc(40ms * var(--drop-ms)) both;
+}
+
+@keyframes drop-view-bump {
+  0% { scale: 1; }
+  35% { scale: 1.035; }
+  100% { scale: 1; }
+}
+
+/* El aro: un borde de luz suave en lugar de la línea discontinua. */
+.drop-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--drop-tone) 62%, transparent),
+    inset 0 0 22px color-mix(in srgb, var(--drop-tone) 22%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity calc(260ms * var(--drop-ms)) ease,
+    box-shadow calc(260ms * var(--drop-ms)) ease;
+}
+
+.island[data-shape="drop"] #drop[data-state="over"] .drop-ring {
+  opacity: 1;
+  animation: drop-ring-breathe calc(2400ms * var(--drop-ms)) steps(12) infinite;
+}
+
+/* Al soltar, el aro se cierra hacia dentro y se apaga. */
+.island[data-shape="drop"] #drop[data-state="landing"] .drop-ring {
+  animation: drop-ring-land calc(460ms * var(--drop-ms)) ease-out both;
+}
+
+@keyframes drop-ring-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes drop-ring-land {
+  0% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 0.97; }
+}
+
+/* ---------- La bandeja (izquierda) ---------- */
+#drop .drop-icon {
+  width: 50px;
+  height: 50px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+  animation: none;
+}
+
+.drop-pad {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--drop-tone) 16%, rgba(255, 255, 255, 0.04));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--drop-tone) 30%, transparent);
+  color: var(--drop-tone);
+  transition:
+    background-color calc(320ms * var(--drop-ms)) ease,
+    box-shadow calc(320ms * var(--drop-ms)) ease,
+    border-radius calc(420ms * var(--drop-ms)) var(--spring-arrival, ease-out),
+    scale calc(420ms * var(--drop-ms)) var(--spring-arrival, ease-out);
+}
+
+.island[data-shape="drop"] #drop .drop-pad {
+  animation: drop-pad-in calc(600ms * var(--drop-ms)) var(--spring-bouncy, var(--ease-spring)) calc(50ms * var(--drop-ms)) backwards;
+}
+
+@keyframes drop-pad-in {
+  from { opacity: 0; scale: 0.55; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* Encima del archivo, la bandeja se agranda un poco: "dámelo". */
+.island[data-shape="drop"] #drop[data-state="over"] .drop-pad {
+  scale: 1.04;
+}
+
+/* Guardado: el cuadrado se vuelve un círculo verde lleno. */
+#drop:is([data-state="done"], [data-state="full"]) .drop-pad {
+  border-radius: 25px;
+  background-color: var(--drop-tone);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 6px 18px color-mix(in srgb, var(--drop-tone) 34%, transparent);
+  color: #fff;
+}
+
+.island[data-shape="drop"] #drop[data-state="done"] .drop-pad {
+  animation: drop-pad-pop calc(560ms * var(--drop-ms)) var(--spring-bouncy, ease-out) both;
+}
+
+.island[data-shape="drop"] #drop[data-state="full"] .drop-pad {
+  animation: drop-pad-shake calc(480ms * var(--drop-ms)) ease-out both;
+}
+
+@keyframes drop-pad-pop {
+  0% { scale: 0.82; }
+  100% { scale: 1; }
+}
+
+@keyframes drop-pad-shake {
+  0%, 100% { translate: 0 0; }
+  18% { translate: -5px 0; }
+  36% { translate: 4px 0; }
+  54% { translate: -3px 0; }
+  72% { translate: 2px 0; }
+  86% { translate: -1px 0; }
+}
+
+/* La bandeja dibujada: atrás la boca, delante el frente. */
+#drop .drop-pad svg,
+#drop-overlay .drop-pad svg {
+  position: absolute;
+  inset: auto;
+  opacity: 1;
+  scale: 1;
+  animation: none;
+}
+
+.drop-basket {
+  left: 8px;
+  bottom: 4px;
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.7;
+  transform-origin: 50% 90%;
+  transition:
+    opacity calc(200ms * var(--drop-ms)) ease,
+    scale calc(380ms * var(--drop-ms)) var(--spring-arrival, ease-out);
+}
+
+#drop .drop-pad .drop-basket,
+#drop-overlay .drop-pad .drop-basket {
+  left: 8px;
+  bottom: 4px;
+  width: 34px;
+  height: 34px;
+}
+
+.drop-basket-front {
+  fill: color-mix(in srgb, var(--drop-tone) 20%, transparent);
+}
+
+.island[data-shape="drop"] #drop[data-state="landing"] .drop-basket,
+.island[data-drop="landed"] #drop-overlay .drop-basket {
+  animation: drop-basket-catch calc(560ms * var(--drop-ms)) linear calc(230ms * var(--drop-ms)) both;
+}
+
+/* Se hunde al recibir la hoja y vuelve con un rebote. */
+@keyframes drop-basket-catch {
+  0% { scale: 1 1; animation-timing-function: cubic-bezier(0.2, 0, 0.4, 1); }
+  26% { scale: 1.1 0.82; animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  58% { scale: 0.96 1.06; animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
+  80% { scale: 1.02 0.98; }
+  100% { scale: 1 1; }
+}
+
+#drop:is([data-state="done"], [data-state="full"]) .drop-basket {
+  opacity: 0;
+  scale: 0.5;
+}
+
+/* La hoja: un papel blanco con tres renglones y la esquina doblada. Se recorta
+   en el borde de la bandeja, así que al caer "entra" en ella. */
+.drop-slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  bottom: 19px;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drop-card {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 19px;
+  height: 24px;
+  margin-left: -9.5px;
+  padding: 7px 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  border-radius: 3.5px;
+  background: linear-gradient(180deg, #ffffff, #e9e9ee);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  transform-origin: 50% 100%;
+  translate: 0 -4px;
+  rotate: -4deg;
+}
+
+.drop-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 0 3.5px 0 2px;
+  background: linear-gradient(225deg, transparent 50%, #c9c9d0 50%);
+}
+
+.drop-card i {
+  display: block;
+  height: 1.6px;
+  border-radius: 1px;
+  background: #b7b7c0;
+}
+
+.drop-card i:nth-child(2) { width: 82%; }
+.drop-card i:nth-child(3) { width: 58%; background: color-mix(in srgb, var(--drop-blue) 70%, #b7b7c0); }
+
+/* Llega desde arriba y luego flota mientras sigas encima. */
+.island[data-shape="drop"] #drop[data-state="over"] .drop-card,
+.island[data-drop="over"][data-shape="expanded"] #drop-overlay .drop-card {
+  animation:
+    drop-card-in calc(560ms * var(--drop-ms)) var(--spring-arrival, ease-out) calc(90ms * var(--drop-ms)) backwards,
+    drop-card-float calc(2400ms * var(--drop-ms)) steps(12) calc(650ms * var(--drop-ms)) infinite;
+}
+
+@keyframes drop-card-in {
+  from { opacity: 0; translate: 0 -26px; rotate: -12deg; scale: 0.9; }
+  to { opacity: 1; translate: 0 -4px; rotate: -4deg; scale: 1; }
+}
+
+/* Cuatro tramos con forma de seno: a saltos, pero sin tirones. */
+@keyframes drop-card-float {
+  0%, 100% { translate: 0 -4px; rotate: -4deg; }
+  25% { translate: 0 -6.5px; rotate: -1deg; }
+  50% { translate: 0 -7.5px; rotate: 2deg; }
+  75% { translate: 0 -6px; rotate: -1.5deg; }
+}
+
+/* Al soltar: un pequeño impulso hacia arriba y cae dentro de la bandeja. */
+.island[data-shape="drop"] #drop[data-state="landing"] .drop-card,
+.island[data-drop="landed"] #drop-overlay .drop-card {
+  animation: drop-card-fall calc(460ms * var(--drop-ms)) linear both;
+}
+
+@keyframes drop-card-fall {
+  0% { translate: 0 -5px; rotate: -3deg; scale: 1; animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  24% { translate: 0 -10px; rotate: -1deg; scale: 1.04; animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.45); }
+  100% { translate: 0 30px; rotate: 5deg; scale: 0.9; }
+}
+
+#drop:is([data-state="done"], [data-state="full"]) .drop-card {
+  opacity: 0;
+}
+
+/* La marca (o el aviso): se dibuja de una pasada. */
+.drop-seal {
+  left: 10px;
+  top: 10px;
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.6;
+  opacity: 0;
+  scale: 0.4;
+}
+
+#drop .drop-pad .drop-seal,
+#drop-overlay .drop-pad .drop-seal {
+  left: 10px;
+  top: 10px;
+  width: 30px;
+  height: 30px;
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    opacity calc(160ms * var(--drop-ms)) ease,
+    scale calc(480ms * var(--drop-ms)) var(--spring-bouncy, ease-out);
+}
+
+#drop:is([data-state="done"], [data-state="full"]) .drop-pad .drop-seal {
+  opacity: 1;
+  scale: 1;
+  transition-delay: calc(90ms * var(--drop-ms));
+}
+
+.drop-seal-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+#drop[data-state="done"] .drop-seal-check {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset calc(380ms * var(--drop-ms)) cubic-bezier(0.3, 0, 0.2, 1) calc(170ms * var(--drop-ms));
+}
+
+.drop-seal-alert {
+  opacity: 0;
+}
+
+#drop[data-state="full"] .drop-seal-check { opacity: 0; }
+#drop[data-state="full"] .drop-seal-alert { opacity: 1; }
+
+/* ---------- El texto: cambia con un deslizamiento corto en cada paso ---------- */
+#drop .drop-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+#drop .drop-sub {
+  font-size: 12px;
+}
+
+/* Un nombre de animación distinto por paso: así se repite cada vez que cambia. */
+.island[data-shape="drop"] #drop[data-state="over"] .drop-text > * {
+  animation: drop-text-over calc(460ms * var(--drop-ms)) var(--spring-arrival, ease-out) calc(80ms * var(--drop-ms)) backwards;
+}
+.island[data-shape="drop"] #drop[data-state="landing"] .drop-text > * {
+  animation: drop-text-landing calc(360ms * var(--drop-ms)) var(--spring-arrival, ease-out) backwards;
+}
+.island[data-shape="drop"] #drop:is([data-state="done"], [data-state="full"]) .drop-text > * {
+  animation: drop-text-done calc(460ms * var(--drop-ms)) var(--spring-arrival, ease-out) calc(120ms * var(--drop-ms)) backwards;
+}
+.island[data-shape="drop"] #drop .drop-text > :nth-child(2) {
+  animation-delay: calc(150ms * var(--drop-ms));
+}
+
+@keyframes drop-text-over {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes drop-text-landing {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes drop-text-done {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* ---------- Con el panel abierto: la capa "suelta aquí" ---------- */
+#drop-overlay {
+  border: 0;
+  background: color-mix(in srgb, var(--glass) 94%, transparent);
+  scale: 0.98;
+}
+
+.island[data-drop="over"][data-shape="expanded"] #drop-overlay {
+  scale: 1;
+}
+
+.island[data-drop="landed"][data-shape="expanded"] #drop-overlay {
+  opacity: 1;
+  scale: 1;
+  visibility: visible;
+}
+
+#drop-overlay .drop-ring {
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--drop-tone) 55%, transparent),
+    inset 0 0 40px color-mix(in srgb, var(--drop-tone) 16%, transparent);
+}
+
+.island[data-drop="over"][data-shape="expanded"] #drop-overlay .drop-ring {
+  opacity: 1;
+  animation: drop-ring-breathe calc(2400ms * var(--drop-ms)) steps(12) infinite;
+}
+
+.island[data-drop="landed"][data-shape="expanded"] #drop-overlay .drop-ring {
+  animation: drop-ring-land calc(460ms * var(--drop-ms)) ease-out both;
+}
+
+/* Al soltar, la capa entera se desvanece cuando la hoja ya entró. */
+.island[data-drop="landed"][data-shape="expanded"] #drop-overlay > :not(.drop-ring, .drop-overlay-icon) {
+  animation: drop-overlay-text-out calc(300ms * var(--drop-ms)) ease-in both;
+}
+
+.island[data-drop="landed"][data-shape="expanded"] #drop-overlay {
+  animation: drop-overlay-out calc(520ms * var(--drop-ms)) ease-in both;
+}
+
+@keyframes drop-overlay-text-out {
+  to { opacity: 0; translate: 0 4px; }
+}
+
+@keyframes drop-overlay-out {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+#drop-overlay .drop-overlay-icon {
+  width: 50px;
+  height: 50px;
+  margin-bottom: 10px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+#drop-overlay .drop-pad {
+  scale: 1.2;
+  border-radius: 16px;
+}
+
+.island[data-drop="over"][data-shape="expanded"] #drop-overlay .drop-pad {
+  scale: 1.26;
+}
+
+#drop-overlay .drop-overlay-title {
+  margin-top: 8px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Movimiento reducido: los colores cambian, nada se mueve ---------- */
+:root:is([data-reduce-motion="true"], [data-animations="off"]) :is(#drop, #drop-overlay, #drop .drop-pad, .drop-card, .drop-basket, .drop-ring, #drop .drop-text > *, #drop-overlay > *) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) :is(#drop, #drop-overlay, #drop .drop-pad, .drop-card, .drop-basket, .drop-ring, #drop .drop-text > *, #drop-overlay > *) {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .drop-pad,
+  .drop-ring {
+    forced-color-adjust: auto;
+    background: Canvas;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+  .drop-card { background: CanvasText; }
+}
