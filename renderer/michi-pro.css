@@ -460,6 +460,39 @@
   content: none;
 }
 
+/* Reposo como el borrador: la hora a la izquierda y Michi a la derecha.
+   Los puntitos de estado solo salen cuando algo está encendido. */
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]):not(:has(.status-battery.is-on)) .island-clock {
+  left: 22px;
+  translate: 0 0;
+}
+
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]):not(:has(.status-battery.is-on)) .face:is(:has(#clawd), #face) {
+  left: calc(50% + 34px);
+}
+
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]):not(:has(.status-battery.is-on)):not(:has(.coucou-mini-dot[data-on="true"])) {
+  width: 176px;
+}
+
+#island .coucou-mini-dots:not(:has([data-on="true"])) {
+  opacity: 0;
+}
+
+/* Las islas cerradas van negras: sin la luz que se derramaba por dentro.
+   La IA y la voz llevan el anillo de colores de michi-luces.css. */
+:root #island:not([data-shape="expanded"]) .island-light {
+  opacity: 0;
+}
+
+:root #stage #island:not([data-shape="expanded"]):has(.island-light[data-active="true"]) {
+  background-image: none;
+}
+
+:root #island .voice-surface::after {
+  content: none;
+}
+
 /* -- 4. Saludo compacto ------------------------------------------------------- */
 :root #island[data-shape="pill"][data-greeting="true"],
 :root[data-island-clock="true"] #island[data-shape="pill"][data-greeting="true"] {

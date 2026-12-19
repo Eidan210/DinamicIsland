@@ -72,3 +72,53 @@
     animation: none;
   }
 }
+
+/* -- La isla con IA o voz: el mismo anillo de colores, sin luz derramada debajo -- */
+.island-bottom-spill {
+  display: none;
+}
+
+#island .island-halo > *,
+#island .island-halo::before,
+#island .island-halo::after {
+  display: none;
+}
+
+#island .island-halo {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  padding: 1.6px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--michi-glow-angle), var(--michi-glow-colors));
+  filter: none;
+  transform: none;
+  pointer-events: none;
+  opacity: 0;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity 900ms ease;
+}
+
+#island .island-halo[data-active="true"] {
+  opacity: 0.9;
+  animation: michi-glow-spin 5s linear infinite, michi-glow-breathe 2.6s ease-in-out infinite alternate;
+}
+
+#island .island-halo[data-active="true"][data-phase="processing"] {
+  animation-duration: 2.6s, 1.3s;
+}
+
+#island .island-halo[data-phase="error"] {
+  --michi-glow-colors: #ff6b81, #ff9fb1, #ff6b81;
+}
+
+:root[data-reduce-motion="true"] #island .island-halo,
+.stage[data-light-suspended="true"] #island .island-halo {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #island .island-halo {
+    animation: none;
+  }
+}
