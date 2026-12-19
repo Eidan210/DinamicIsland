@@ -310,8 +310,8 @@ function setFileDrag(over) {
     clearTimeout(openTimer);
     clearTimeout(landedTimer);
     dropEl.dataset.state = 'over';
-    setText(dropTitle, 'Suelta el archivo aquí');
-    setText(dropSub, 'y queda guardado en tu bandeja');
+    setText(dropTitle, 'Suelta aquí');
+    setText(dropSub, 'Se guarda en tu bandeja');
   }
   updateShape();
 }
@@ -411,8 +411,8 @@ function showDropFeedback(result, files) {
   let title;
   let sub;
   if (added > 0) {
-    title = 'Guardado en la bandeja';
-    sub = added === 1 ? files.find((file) => file.name)?.name || '1 archivo' : plural(added, 'archivo', 'archivos');
+    title = '¡Guardado!';
+    sub = `${added === 1 ? '1 archivo' : plural(added, 'archivo', 'archivos')} en la bandeja`;
     if (result.full) sub += ` · ${result.full} no cabían`;
   } else if (result?.full) {
     tone = 'full';

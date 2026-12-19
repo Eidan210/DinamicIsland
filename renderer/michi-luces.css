@@ -126,3 +126,143 @@
     animation: none;
   }
 }
+
+/* -- Soltar archivos como el borrador -----------------------------------------
+   La isla se abre en una tarjeta: a la izquierda la bandeja en un círculo con
+   anillos que se cierran hacia ella, «Suelta aquí» y Michi a la derecha que
+   mira el archivo. Al guardarse, la bandeja se pone verde, sale una onda y
+   Michi salta. La gota negra (drop-gota.js) sale de la isla hacia el puntero. */
+:root #stage #island[data-shape="drop"] {
+  width: 380px;
+  height: 118px;
+  --island-radius: 44px;
+  border-radius: 44px;
+}
+
+#island[data-shape="drop"] #drop {
+  gap: 18px;
+  padding: 0 24px 0 30px;
+  background: linear-gradient(90deg, rgba(91, 140, 255, 0.2), rgba(91, 140, 255, 0) 55%);
+  border-radius: inherit;
+}
+
+#island[data-shape="drop"] #drop[data-state="done"] {
+  background: linear-gradient(90deg, rgba(48, 209, 88, 0.16), rgba(48, 209, 88, 0) 55%);
+}
+
+#island[data-shape="drop"] #drop .drop-ring {
+  box-shadow: none;
+}
+
+#island[data-shape="drop"] #drop .drop-pad {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#island[data-shape="drop"] #drop[data-state="done"] .drop-pad {
+  background: rgba(48, 209, 88, 0.22);
+}
+
+#island[data-shape="drop"] #drop .drop-icon {
+  position: relative;
+}
+
+#island[data-shape="drop"] #drop[data-state="over"] .drop-icon::before,
+#island[data-shape="drop"] #drop[data-state="over"] .drop-icon::after {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  border: 1.4px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: michi-drop-well 1.4s ease-in infinite;
+}
+
+#island[data-shape="drop"] #drop[data-state="over"] .drop-icon::after {
+  animation-delay: -0.7s;
+}
+
+@keyframes michi-drop-well {
+  from { scale: 1.5; opacity: 0; }
+  40% { opacity: 0.55; }
+  to { scale: 0.78; opacity: 0; }
+}
+
+#island[data-shape="drop"] #drop[data-state="done"] .drop-icon::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid #30d158;
+  border-radius: 50%;
+  animation: michi-drop-wave 0.8s ease-out both;
+}
+
+@keyframes michi-drop-wave {
+  from { scale: 1; opacity: 1; }
+  to { scale: 2; opacity: 0; }
+}
+
+#island[data-shape="drop"] #drop .drop-title {
+  color: #f5f5f7;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#island[data-shape="drop"] #drop .drop-sub {
+  color: rgba(235, 235, 245, 0.6);
+  font-size: 12.5px;
+}
+
+/* Michi a la derecha: mira el archivo y salta al guardarse. */
+#island[data-shape="drop"] .face:is(:has(#clawd), #face) {
+  top: 50%;
+  left: calc(100% - 58px);
+  opacity: 1;
+  scale: 1.25;
+  translate: -50% -50%;
+}
+
+#island[data-shape="drop"]:has(#drop[data-state="done"]) .face:is(:has(#clawd), #face) {
+  animation: michi-hop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s both;
+}
+
+@keyframes michi-hop {
+  0% { translate: -50% -50%; }
+  40% { translate: -50% -78%; }
+  100% { translate: -50% -50%; }
+}
+
+.michi-gota {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.michi-gota[data-on="true"] {
+  opacity: 1;
+}
+
+.michi-gota :is(path, circle) {
+  fill: #000;
+  stroke: none;
+}
+
+:root[data-reduce-motion="true"] #island #drop .drop-icon::before,
+:root[data-reduce-motion="true"] #island #drop .drop-icon::after,
+:root[data-reduce-motion="true"] #island .face {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #island #drop .drop-icon::before,
+  #island #drop .drop-icon::after,
+  #island[data-shape="drop"] .face {
+    animation: none;
+  }
+}

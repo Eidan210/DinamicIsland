@@ -84,6 +84,7 @@ import { initClawd, greetClawd, scheduleBye, setClawdSleeping } from './clawd.js
 import { initClipPage } from './clip-page.js';
 import { initClipboard, loadClipboard } from './clipboard.js';
 import { initTray, loadTray } from './tray.js';
+import { initDropGota } from './drop-gota.js';
 import { initHome, loadHome, startHome } from './home.js';
 import { initCoucouHome } from './coucou-home.js';
 import { initLight, applyLightSettings, syncBottomLightState, playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName } from './light.js';
@@ -172,6 +173,7 @@ async function init() {
   initClipPage();
   initClipboard();
   initTray();
+  initDropGota();
   initFx(); // después de Clawd: le pide gestos
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo
   initCoucouHome();
