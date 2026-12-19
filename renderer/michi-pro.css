@@ -1626,6 +1626,58 @@
   color: #ff9f0a;
 }
 
+/* -- Audífonos: dibujo propio, tarjetas grafito y control de ruido en píldoras -- */
+#island .panel .airpods-device,
+#island .panel .airpods-batteries > div,
+#island .panel .airpods-modes button {
+  border: 0;
+  background: var(--michi-panel-card);
+  box-shadow: none;
+}
+
+#island .panel .airpods-device {
+  border-radius: 24px;
+}
+
+#island .panel .airpods-pane {
+  border: 0;
+  background: #0b0b0d;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+#island .panel .airpods-showcase {
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0));
+}
+
+#island .panel .airpods-batteries > div {
+  border-radius: 16px;
+}
+
+#island .panel .airpods-batteries > div > i {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#island .panel .airpods-modes button {
+  border-radius: 18px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+#island .panel .airpods-modes button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
+#island .panel .airpods-actions button {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+}
+
 /* ---------- 8. Accesibilidad ---------- */
 
 :root .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn, .btn):focus-visible {
