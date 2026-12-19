@@ -60,9 +60,16 @@ async function refreshWeather(force = false) {
   try { weather = await d().weather(); } catch { weather = null; }
 }
 
+// Lo último que se pintó: el temporizador pasa cada 5 s, pero casi siempre nada cambió
+// (la hora va por minutos). Así la ventana no vuelve a pintar lo mismo 12 veces por minuto.
+let lastSent = '';
+
 function push() {
   if (!win || win.isDestroyed()) return;
-  void win.webContents.executeJavaScript(`window.setWidgets(${JSON.stringify(view())})`).catch(() => {});
+  const json = JSON.stringify(view());
+  if (json === lastSent) return;
+  lastSent = json;
+  void win.webContents.executeJavaScript(`window.setWidgets(${json})`).catch(() => { lastSent = ''; });
 }
 
 function create() {
@@ -75,7 +82,8 @@ function create() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: true },
   });
   protectNavigation(win.webContents);
-  win.on('closed', () => { win = null; ready = null; });
+  lastSent = '';
+  win.on('closed', () => { win = null; ready = null; lastSent = ''; });
   ready = win.loadFile(PAGE).then(() => true, () => false);
   void ready.then(async (ok) => {
     if (!ok || !win || win.isDestroyed()) return;
