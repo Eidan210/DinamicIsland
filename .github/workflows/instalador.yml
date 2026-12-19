@@ -41,7 +41,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: instalador-windows
-          path: out/installer-release/Notch-Setup-*-x64.exe
+          path: out/installer-release/Michi-Setup-*-x64.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -55,11 +55,11 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $tag) {
             throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $version de package.json."
           }
-          $exe = "out/installer-release/Notch-Setup-$version-x64.exe"
+          $exe = "out/installer-release/Michi-Setup-$version-x64.exe"
           if (-not (Test-Path $exe)) { throw "No se generó $exe" }
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Notch $version" --notes "Instalador beta para Windows 11 x64." --prerelease --target $env:GITHUB_SHA
+            gh release create $tag --title "Michi $version" --notes "Instalador beta para Windows 11 x64." --prerelease --target $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el Release.' }
           }
           gh release upload $tag $exe --clobber

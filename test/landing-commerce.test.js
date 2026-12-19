@@ -157,7 +157,7 @@ test('la landing inicial publica la beta y mantiene cerrada la compra', async t 
   });
   assert.equal(otherHost, 421);
   const markup = await home.text();
-  assert.match(markup, /Notch-Setup-\d+\.\d+\.\d+-beta\.\d+-x64\.exe/);
+  assert.match(markup, /Michi-Setup-\d+\.\d+\.\d+-beta\.\d+-x64\.exe/);
   assert.match(markup, /Venta en preparación/);
   assert.doesNotMatch(markup, /Compra exitosa|unpkg\.com/);
   const store = await request('/api/store');

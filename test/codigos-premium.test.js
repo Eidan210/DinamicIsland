@@ -228,7 +228,7 @@ test('el instalador público sigue gratis y el Premium sale por separado', () =>
   assert.doesNotMatch(pkg.scripts['build:installer'], /premium/i);
   assert.match(pkg.scripts['build:installer:premium'], /michiEdition=premium/);
   const landing = read('landing/index.html');
-  assert.match(landing, /<h3>Michi gratis<\/h3>/);
+  assert.match(landing, /<h3 class="nm">Michi<\/h3><div class="pr">Gratis<\/div>/);
   assert.match(landing, /href="\/canjear"/);
   assert.match(read('landing/admin.cjs'), /command === 'codigo'/);
   assert.match(read('renderer/casa-clawd.html'), /placeholder="MICHI-XXXX-XXXX-XXXX"/);
