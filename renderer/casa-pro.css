@@ -268,6 +268,24 @@ body,
   font-size: 11px;
 }
 
+/* El logo es Michi sobre negro, como la isla. */
+.casa-app .casa-clawd-icon[data-michi="true"] {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.casa-app .casa-clawd-icon[data-michi="true"] > svg:not(.kitten-preview) {
+  display: none;
+}
+
+.casa-app .casa-clawd-icon[data-michi="true"] > .kitten-preview {
+  width: 82%;
+  height: 82%;
+}
+
 /* ---------- 3. Títulos de sección: grandes y limpios ---------- */
 
 .casa-app .casa-section > .section-head,

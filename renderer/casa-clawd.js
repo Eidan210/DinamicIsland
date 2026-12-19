@@ -802,6 +802,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const { createKittenPreview } = await kittenModule;
   if (cleanedUp) return;
   document.querySelector('[data-mascot-preview="kitten"]').appendChild(createKittenPreview(document));
+  // El logo de Ajustes es Michi (el dibujo de Clawd se queda oculto como molde de su vista previa).
+  const brandIcon = document.querySelector('.casa-clawd-icon');
+  if (brandIcon && !brandIcon.querySelector('.kitten-preview')) {
+    brandIcon.appendChild(createKittenPreview(document, 'sentado'));
+    brandIcon.dataset.michi = 'true';
+  }
 
   // La Casa sigue el tema de Notch: "auto" = el de Windows, "light" o "dark" lo fijan.
   function applyTheme(data) {
