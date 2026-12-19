@@ -120,6 +120,8 @@ function createWindow() {
 
   // showInactive = mostrar la ventana SIN robarle el foco a la app que uses.
   win.once('ready-to-show', syncFullscreenPresentation);
+  // npm run perf: mide arranque, CPU y memoria en reposo (no hace nada sin --perf-report).
+  if (process.argv.includes('--perf-report')) require('./perf-report').startPerfReport({ app, win });
 
   // Cada vez que la página (re)carga, le mandamos el estado actual. Así un
   // Ctrl+R en las DevTools no deja a main y a la página desincronizados.

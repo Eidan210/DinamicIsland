@@ -18,6 +18,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
+    "perf": "electron . --perf-report",
     "preview:studio": "electron scripts/preview-studio.cjs",
     "motion:curves": "node scripts/generate-motion-curves.cjs",
     "build:helper": "dotnet publish helpers/WinHelper -c Release -o helpers/WinHelper/publish",
