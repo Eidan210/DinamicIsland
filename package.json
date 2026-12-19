@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "animejs": "5.0.0",
-    "electron": "44.12.1",
+    "electron": "44.13.3",
     "electron-builder": "^26.17.0",
     "motion-dom": "14.14.0"
   },
@@ -85,6 +85,13 @@
       "target": "nsis",
       "artifactName": "Notch-Setup-${version}-${arch}.${ext}",
       "icon": "assets/icon.png"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
     },
     "nsis": {
       "oneClick": true,
