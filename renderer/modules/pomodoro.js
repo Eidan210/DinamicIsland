@@ -397,6 +397,35 @@ export function initPomodoro() {
     $('focus-goal-progress').setAttribute('aria-valuenow', String(percent));
     $('focus-goal-progress').setAttribute('aria-valuetext', `${minutes} de ${target} minutos`);
     $('focus-goal-progress').style.setProperty('--goal-progress', String(percent / 100));
+    renderWeek(stats, minutes);
+  };
+  // «Esta semana» como en el borrador: una barra por día de lunes a domingo, hoy en naranja.
+  const renderWeek = (stats, todayMinutes) => {
+    const week = $('michi-focus-week');
+    const bars = $('michi-focus-bars');
+    if (!week || !bars || typeof document.createElement !== 'function') return;
+    const history = stats.history && typeof stats.history === 'object' ? stats.history : {};
+    const now = new Date();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const pad = (n) => String(n).padStart(2, '0');
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(monday);
+      day.setDate(monday.getDate() + i);
+      const key = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+      days.push({ minutes: Math.max(0, Number(history[key]) || 0), today: day.toDateString() === now.toDateString(), future: day > now });
+    }
+    const max = Math.max(30, ...days.map((day) => day.minutes));
+    bars.replaceChildren(...days.map((day) => {
+      const bar = document.createElement('i');
+      bar.style.setProperty('--h', String(Math.max(0.08, day.minutes / max)));
+      if (day.today) bar.dataset.today = 'true';
+      if (day.future) bar.dataset.future = 'true';
+      return bar;
+    }));
+    setText($('michi-focus-today'), `${todayMinutes} min hoy`);
+    week.hidden = false;
   };
   window.notch.focusStats?.onChange?.(renderGoal);
   Promise.resolve(window.notch.focusStats?.get?.()).then(renderGoal).catch(() => {});
