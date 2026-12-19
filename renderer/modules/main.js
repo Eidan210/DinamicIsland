@@ -218,7 +218,9 @@ async function init() {
   // La ventana puede estar oculta aunque Chromium ya haya cargado la página.
   // El saludo no depende de que terminen de cargar los datos del panel.
   void window.notch.waitForLaunchWindow().then((visible) => {
-    if (visible) startLaunchGreeting({ onComplete: () => window.notch.finishLaunchGreeting() });
+    if (!visible) return;
+    if (state.settings?.greeting === false) window.notch.finishLaunchGreeting();
+    else startLaunchGreeting({ onComplete: () => window.notch.finishLaunchGreeting() });
   });
 
   const loaded = await content;

@@ -3,11 +3,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { DEFAULT_SETTINGS, validateSettings } = require('../main/config');
 
-test('los perfiles anteriores conservan a Clawd y la selección solo acepta mascotas instaladas', () => {
-  assert.equal(DEFAULT_SETTINGS.mascot, 'clawd');
-  assert.equal(validateSettings({}).mascot, 'clawd');
-  assert.equal(validateSettings({ mascot: 'kitten' }).mascot, 'kitten');
-  for (const mascot of ['../../../file', '<script>', '', null, 42, {}]) assert.equal(validateSettings({ mascot }).mascot, 'clawd');
+test('Michi es la mascota por defecto y la selección solo acepta mascotas instaladas', () => {
+  assert.equal(DEFAULT_SETTINGS.mascot, 'kitten');
+  assert.equal(validateSettings({}).mascot, 'kitten');
+  assert.equal(validateSettings({ mascot: 'clawd' }).mascot, 'clawd');
+  for (const mascot of ['../../../file', '<script>', '', null, 42, {}]) assert.equal(validateSettings({ mascot }).mascot, 'kitten');
 });
 
 test('cambiar de mascota conserva los ajustes de disfraces, sueño y visibilidad', () => {

@@ -409,6 +409,176 @@
   font-weight: 700;
 }
 
+/* ---------- 9. Isla del rediseño: negra, sin borde de colores y saludo compacto ----------
+   La isla cerrada es negra de verdad, con un filo casi invisible. La luz de la
+   carátula se queda en la franja de Música del panel, no alrededor de la isla.
+   La hora en reposo va sin caja. El saludo es una píldora: sol o luna,
+   «Buenos días, Eidan», una línea útil de la agenda y Michi a la derecha.
+   Respeta el cristal, los colores e imágenes de la isla y la tienda. */
+:root {
+  --michi-black: #000;
+  --michi-hairline: rgba(255, 255, 255, 0.07);
+  --michi-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+/* -- 1. La isla: negro puro ---------------------------------------------------- */
+:root:not([data-island-glass="true"])[data-island-bg="default"]:not([data-store-island]:not([data-store-island=""])) #island:not([data-shape="expanded"]) {
+  background-color: var(--michi-black);
+  background-image: none;
+  box-shadow: var(--michi-shadow), inset 0 0 0 1px var(--michi-hairline);
+}
+
+:root:not([data-island-glass="true"])[data-island-bg="default"]:not([data-store-island]:not([data-store-island=""])) #island:not([data-shape="expanded"])::before {
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-island-style="floating"]:not([data-island-glass="true"])[data-island-bg="default"] .island::after {
+  background: var(--michi-black);
+}
+
+:root[data-island-style="attached"]:not([data-island-glass="true"])[data-island-bg="default"] .stage {
+  --notch-shoulder-fill: var(--michi-black);
+}
+
+/* -- 2. Sin borde de colores alrededor de la isla cerrada ---------------------- */
+:root #island:not([data-shape="expanded"]) .island-light .light-outline,
+:root #island:not([data-shape="expanded"]) .island-light[data-effect] .light-outline,
+:root #island:not([data-shape="expanded"]) .island-store-rim {
+  opacity: 0;
+}
+
+/* -- 3. La hora en reposo, sin caja --------------------------------------------- */
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]) .island-clock {
+  color: #f5f5f7;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-island-clock="true"] #island[data-shape="pill"]:not([data-greeting="true"]) .island-clock::before {
+  content: none;
+}
+
+/* -- 4. Saludo compacto ------------------------------------------------------- */
+:root #island[data-shape="pill"][data-greeting="true"],
+:root[data-island-clock="true"] #island[data-shape="pill"][data-greeting="true"] {
+  width: 372px;
+  height: 78px;
+  --island-radius: 39px;
+  background-color: var(--michi-black);
+  background-image: none;
+  box-shadow: var(--michi-shadow), inset 0 0 0 1px var(--michi-hairline);
+}
+
+:root[data-theme="light"] #island[data-shape="pill"][data-greeting="true"] {
+  background-color: var(--michi-black);
+  box-shadow: var(--michi-shadow), inset 0 0 0 1px var(--michi-hairline);
+}
+
+#island[data-greeting="true"] .island-greeting {
+  --greeting-flare: #ffb066;
+  --greeting-tint: rgba(255, 150, 90, 0.34);
+}
+
+#island[data-greeting-period="morning"] .island-greeting { --greeting-flare: #ffc46b; --greeting-tint: rgba(255, 170, 90, 0.38); }
+#island[data-greeting-period="afternoon"] .island-greeting { --greeting-flare: #ffd36b; --greeting-tint: rgba(110, 170, 255, 0.34); }
+#island[data-greeting-period="night"] .island-greeting { --greeting-flare: #e6e1ff; --greeting-tint: rgba(110, 90, 255, 0.36); }
+
+#island[data-greeting="true"] .coucou-greeting-card,
+:root[data-theme="light"] #island[data-greeting="true"] .coucou-greeting-card {
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  padding: 0 84px 0 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  background: linear-gradient(90deg, var(--greeting-tint), transparent 46%);
+}
+
+#island[data-greeting="true"] .island-greeting-sky {
+  background: none;
+}
+
+/* El sol o la luna, a la izquierda */
+#island[data-greeting="true"] .island-greeting-sky i {
+  left: 26px;
+  right: auto;
+  top: 50%;
+  width: 22px;
+  translate: 0 -50%;
+  background: var(--greeting-flare);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--greeting-flare) 70%, transparent);
+}
+
+#island[data-greeting-period="night"][data-greeting="true"] .island-greeting-sky i {
+  background: transparent;
+  box-shadow: inset -6px -3px 0 1px var(--greeting-flare), 2px 3px 14px rgba(185, 176, 255, 0.35);
+}
+
+#island[data-greeting="true"] .island-greeting-orbit,
+#island[data-greeting="true"] .coucou-greeting-cam {
+  display: none;
+}
+
+/* Estrellas solo de noche, pocas y quietas */
+#island[data-greeting="true"]:not([data-greeting-period="night"]) .island-greeting-sparkles {
+  display: none;
+}
+
+#island[data-greeting="true"] .island-greeting-copy {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: 100%;
+  text-align: left;
+}
+
+#island[data-greeting="true"] .island-greeting-title {
+  color: #f5f5f7;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#island[data-greeting="true"] .island-greeting-sub {
+  color: rgba(235, 235, 245, 0.62);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Michi a la derecha */
+:root[data-island-clock="true"] #island[data-shape="pill"][data-greeting="true"] .face,
+:root[data-island-clock="true"] #island[data-shape="pill"][data-greeting="true"] .face:has(#clawd),
+:root #island[data-shape="pill"][data-greeting="true"] .face {
+  left: auto;
+  right: 18px;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+:root #island[data-shape="pill"][data-greeting="true"] .clawd[data-mascot="kitten"] {
+  --clawd-px: 2.4px;
+}
+
+:root #island[data-shape="pill"][data-greeting="true"] .clawd:not([data-mascot="kitten"]) {
+  --clawd-px: 3px;
+}
+
 /* ---------- 8. Accesibilidad ---------- */
 
 :root .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn, .btn):focus-visible {

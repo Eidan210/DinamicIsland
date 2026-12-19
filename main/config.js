@@ -71,8 +71,10 @@ const DEFAULT_SETTINGS = {
   clipboard: true, // historial del portapapeles: los últimos 30 textos que copias (solo en memoria)
   // Clawd (Fase 5)
   clawd: true, // Clawd vive en la isla en lugar de los ojos (false = los ojos de siempre)
-  mascot: 'clawd', // 'clawd' o 'kitten': conserva la mascota original en perfiles existentes
+  mascot: 'kitten', // 'kitten' (Michi) o 'clawd'
   christmasDecor: false, // detalles navideños discretos en la isla y la Casa
+  greeting: true, // saludo de buenos días, tardes o noches al abrir Michi
+  greetingName: '', // cómo te llama Michi en el saludo (vacío = sin nombre)
   islandClock: true, // hora junto a Clawd en la isla compacta; false vuelve a centrarlo
   closedIslandContent: 'auto', // 'auto', 'mascot', 'clock', 'date' o 'both' en la isla cerrada
   dockWhenMinimized: true, // pegar la rayita de inactividad al borde superior
@@ -211,7 +213,7 @@ const DEFAULT_SETTINGS = {
   liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
-  islandStyle: 'attached', // 'attached' (integrada al borde, por defecto), 'notch' (clásica) o 'floating'
+  islandStyle: 'floating', // 'floating' (píldora flotante, por defecto), 'attached' (integrada al borde) o 'notch' (clásica)
   glass: false, // cristal simulado (translúcido, con brillo en el borde)
   glassTint: '#101014', // tinte del cristal, #rrggbb
   islandBackground: 'default', // fondo del panel abierto: 'default', 'color' o 'image' (tu foto)
@@ -434,6 +436,10 @@ function validateSettings(data) {
   result.clawd = result.clawd !== false;
   if (!['clawd', 'kitten'].includes(result.mascot)) result.mascot = DEFAULT_SETTINGS.mascot;
   result.christmasDecor = result.christmasDecor === true;
+  result.greeting = result.greeting !== false;
+  result.greetingName = typeof result.greetingName === 'string'
+    ? result.greetingName.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 24)
+    : '';
   result.islandClock = result.islandClock === true;
   if (!['auto', 'mascot', 'clock', 'date', 'both'].includes(result.closedIslandContent)) result.closedIslandContent = DEFAULT_SETTINGS.closedIslandContent;
   result.dockWhenMinimized = result.dockWhenMinimized !== false;

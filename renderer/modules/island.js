@@ -120,19 +120,44 @@ function greetingIsVisible() {
   return !document.hidden && document.documentElement?.dataset?.animationSuspended !== 'true';
 }
 
+/**
+ * La línea útil del saludo: lo primero que queda hoy en tu calendario. Sin
+ * calendario conectado se queda en «Michi listo».
+ */
+function fillGreetingLine(subEl, now, period) {
+  const get = window.notch?.calendar?.get;
+  if (!subEl || typeof get !== 'function') return;
+  Promise.resolve(get()).then((calendar) => {
+    const events = Array.isArray(calendar?.events) ? calendar.events : [];
+    if (!events.length || !greetingUntil) return;
+    const end = new Date(now); end.setHours(23, 59, 59, 999);
+    const next = events
+      .filter((event) => !event.allDay && Number(event.startMs) > now && Number(event.startMs) <= end.getTime() && event.title)
+      .sort((a, b) => a.startMs - b.startMs)[0];
+    if (next) {
+      const at = new Date(next.startMs);
+      const time = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+      subEl.textContent = `${period === 'night' ? 'Aún hoy' : 'Primero hoy'}: ${String(next.title).slice(0, 60)} a las ${time}`;
+    } else {
+      subEl.textContent = period === 'night' ? 'Nada más por hoy. Descansa' : 'Nada pendiente por hoy';
+    }
+  }).catch(() => {});
+}
+
 function revealLaunchGreeting(now) {
   pendingGreeting = false;
   greetingUntil = now + greetingDuration;
   const hour = new Date(now).getHours();
   const period = hour < 5 || hour >= 20 ? 'night' : hour < 12 ? 'morning' : 'afternoon';
-  const titleText = { morning: '¡Buenos días!', afternoon: '¡Buenas tardes!', night: '¡Buenas noches!' }[period];
-  const activeMascot = state.settings?.mascot === 'kitten' ? 'kitten' : 'clawd';
+  const name = String(state.settings?.greetingName || '').trim();
+  const titleText = { morning: 'Buenos días', afternoon: 'Buenas tardes', night: 'Buenas noches' }[period] + (name ? `, ${name}` : '');
   const mascotName = 'Michi listo';
   const titleEl = $('island-greeting-title');
   const subEl = $('island-greeting-sub');
   const greetingEl = $('island-greeting');
   if (titleEl) titleEl.textContent = titleText;
   if (subEl) subEl.textContent = mascotName;
+  fillGreetingLine(subEl, now, period);
 
   if (island?.dataset) {
     island.dataset.greetingPeriod = period;
