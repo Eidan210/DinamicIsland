@@ -579,6 +579,46 @@
   --clawd-px: 3px;
 }
 
+/* Llamada en una fila: quién llama a la izquierda y los dos botones redondos a
+   la derecha. En llamada, el tiempo en verde queda junto a los botones. */
+:root #island[data-shape="call"] {
+  width: 384px;
+  height: 84px;
+  --island-radius: 42px;
+}
+
+:root #island:not([data-shape="expanded"]) #call-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 0 16px;
+}
+
+:root #island:not([data-shape="expanded"]) #call-card .call-head {
+  flex: 1;
+  min-width: 0;
+}
+
+:root #island:not([data-shape="expanded"]) #call-card .call-bar {
+  flex: none;
+}
+
+:root #island:not([data-shape="expanded"]) #call-card[data-status="ringing"] .call-line {
+  display: none;
+}
+
+:root #island:not([data-shape="expanded"]) #call-card[data-status="active"] .call-line {
+  flex: none;
+  height: auto;
+  padding: 0 4px 0 0;
+  background: none;
+}
+
+:root #island:not([data-shape="expanded"]) #call-card[data-status="active"] .call-wave {
+  display: none;
+}
+
 /* ---------- 8. Accesibilidad ---------- */
 
 :root .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn, .btn):focus-visible {
