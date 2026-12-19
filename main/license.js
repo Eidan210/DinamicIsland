@@ -32,10 +32,20 @@ let deviceId = null;
 let timer = null;
 let busy = null;
 
-const publicKey = () => core.publicKeyFrom(process.env.MICHI_LICENSE_PUBLIC_KEY || pkg.michiLicenseKey);
+/**
+ * MICHI_LICENSE_PUBLIC_KEY y MICHI_SERVER_URL sirven para probar en desarrollo.
+ * En la app instalada no cuentan: si contaran, cualquiera podría poner su propia
+ * clave pública (y firmarse una licencia o una actualización) con una variable de Windows.
+ */
+function devOverride(name) {
+  if (electron?.app?.isPackaged) return '';
+  return typeof process.env[name] === 'string' ? process.env[name] : '';
+}
+
+const publicKey = () => core.publicKeyFrom(devOverride('MICHI_LICENSE_PUBLIC_KEY') || pkg.michiLicenseKey);
 
 function serverUrl() {
-  const value = (process.env.MICHI_SERVER_URL || pkg.michiServer || '').trim();
+  const value = (devOverride('MICHI_SERVER_URL') || pkg.michiServer || '').trim();
   return value && require('./updater-core').validBaseUrl(value) ? value.replace(/\/+$/, '') : '';
 }
 
@@ -308,4 +318,4 @@ function configureForTests({ device, dir } = {}) {
   if (dir !== undefined) { testDir = dir; cache = null; trialCache = undefined; }
 }
 
-module.exports = { initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey, currentLicense, startTrial, isTrialActive, trialStatus, configureForTests };
+module.exports = { devOverride, initLicense, activate, deactivate, refreshLease, describe, isPremiumActive, onChange, getDeviceId, serverUrl, publicKey, currentLicense, startTrial, isTrialActive, trialStatus, configureForTests };
