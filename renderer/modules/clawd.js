@@ -127,6 +127,8 @@ const MOTION_SHAPES = {
   dancing: ['mini', 'pill', 'activity', 'expanded'],
   sleeping: ['mini', 'pill', 'activity', 'expanded'],
   resting: ['mini', 'pill', 'activity', 'expanded'],
+  listening: ['voice'],
+  controlling: ['mini', 'pill', 'activity'],
 };
 const SLEEP_MOTION_MS = 12 * 1000; // las "z" suben 12 s y luego se quedan quietas
 const WALK_MS = 3600;
@@ -198,7 +200,7 @@ export function isClawdOn() {
 function isVisible() {
   return isClawdOn() && !document.hidden && !fullscreenHidden && !appPaused &&
     !(state.shape === 'mini' && document.documentElement.dataset.closedContent === 'clock') &&
-    (state.isExpanded || ['mini', 'pill', 'activity', 'call', 'decision'].includes(state.shape));
+    (state.isExpanded || ['mini', 'pill', 'activity', 'call', 'decision', 'voice', 'ai-input'].includes(state.shape));
 }
 
 /** Un solo sprite: acompaña a la isla cerrada, al héroe Coucou de Inicio y se instala en la barra al abrir. */
@@ -276,6 +278,11 @@ function computeMode() {
     return 'browsing';
   }
   if (state.shape === 'pill' && $('island')?.dataset?.greeting === 'true') return 'idle';
+  // Animaciones nuevas del borrador: escucha al dictar, lee con gafas en la IA rápida
+  // y usa el ratón cuando la IA controla el PC.
+  if (state.voice?.status === 'recording') return 'listening';
+  if (state.computer?.active) return 'controlling';
+  if (state.aiQuickOpen) return 'reading';
   if (ai.sessions.some((session) => session.status === 'working') || state.chat.busy) return 'working';
   if (ai.pending.length || ai.sessions.some((session) => session.status === 'waiting')) return 'waiting';
   if (pomodoro.phase === 'break' && ['running', 'paused'].includes(pomodoro.status)) return 'resting';

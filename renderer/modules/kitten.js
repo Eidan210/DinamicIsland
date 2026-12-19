@@ -77,6 +77,30 @@ function makeHeadphones(doc) {
   return headphones;
 }
 
+/** Lo que Michi lleva en las animaciones nuevas: gafas para leer, un ratón para usar el PC y ondas al escuchar. */
+function makeGlasses(doc) {
+  const glasses = node(doc, 'g', { class: 'kitten-glasses' });
+  glasses.appendChild(node(doc, 'rect', { class: 'kitten-glasses-lens', x: '9.4', y: '6.1', width: '4.2', height: '3', rx: '1' }));
+  glasses.appendChild(node(doc, 'rect', { class: 'kitten-glasses-lens', x: '15.4', y: '6.1', width: '4.2', height: '3', rx: '1' }));
+  glasses.appendChild(node(doc, 'path', { class: 'kitten-glasses-bridge', d: 'M13.6 7.3h1.8' }));
+  return glasses;
+}
+
+function makeListenWaves(doc) {
+  const waves = node(doc, 'g', { class: 'kitten-listen' });
+  waves.appendChild(node(doc, 'path', { class: 'kitten-listen-wave kitten-listen-wave-1', d: 'M5.4 4.4a3 3 0 0 0 0 4.2' }));
+  waves.appendChild(node(doc, 'path', { class: 'kitten-listen-wave kitten-listen-wave-2', d: 'M3.6 3a5.4 5.4 0 0 0 0 7' }));
+  return waves;
+}
+
+function makeMouse(doc) {
+  const mouse = node(doc, 'g', { class: 'kitten-mouse' });
+  mouse.appendChild(node(doc, 'path', { class: 'kitten-mouse-cord', d: 'M26.2 13.6c0-2 1.6-2 1.6-4' }));
+  mouse.appendChild(node(doc, 'rect', { class: 'kitten-mouse-body', x: '24.6', y: '13.4', width: '3.4', height: '4.8', rx: '1.7' }));
+  mouse.appendChild(node(doc, 'path', { class: 'kitten-mouse-split', d: 'M26.3 13.6v1.6' }));
+  return mouse;
+}
+
 function makeWorkspace(doc) {
   const workspace = node(doc, 'g', { class: 'kitten-workspace', 'aria-hidden': 'true' });
   // Todo el equipo comparte el encuadre del gato, también con la isla cerrada.
@@ -248,6 +272,9 @@ export function ensureKittenPoses(...poses) {
     if (piece) head.appendChild(piece);
     if (front) {
       head.appendChild(makeHeadphones(document));
+      head.appendChild(makeGlasses(document));
+      head.appendChild(makeListenWaves(document));
+      sprite.appendChild(makeMouse(document));
       const mask = host.querySelector('.clawd-body > .clawd-anonymous')?.cloneNode(true);
       if (mask) {
         mask.setAttribute('class', 'kitten-mask');

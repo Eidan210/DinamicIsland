@@ -11975,7 +11975,7 @@ code {
   height: 340px;
 }
 
-.island[data-shape="ai-input"] :is(.face, .activity, .panel, .charging-alert, .key-alert, .volume-bar, .banner, .alert, .drop, .decision) {
+.island[data-shape="ai-input"] :is(.activity, .panel, .charging-alert, .key-alert, .volume-bar, .banner, .alert, .drop, .decision) {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -12310,7 +12310,7 @@ code {
   border-radius: 30px;
 }
 
-.island[data-shape="voice"] :is(.face, .status, .activity, .panel, .charging-alert, .key-alert, .volume, .volume-bar, .banner, .alert, .drop, .decision, .ai-input-view, .island-clock, .song-progress, .drop-overlay) {
+.island[data-shape="voice"] :is(.status, .activity, .panel, .charging-alert, .key-alert, .volume, .volume-bar, .banner, .alert, .drop, .decision, .ai-input-view, .island-clock, .song-progress, .drop-overlay) {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;

@@ -266,3 +266,21 @@
     animation: none;
   }
 }
+
+/* -- Michi en el dictado (escucha) y en la IA rápida (lee con gafas) ------------- */
+#island[data-shape="voice"] .face:is(:has(#clawd), #face) {
+  top: 50%;
+  left: calc(100% - 156px);
+  opacity: 1;
+  scale: 1;
+  translate: -50% -50%;
+}
+
+#island[data-shape="ai-input"] .face:is(:has(#clawd), #face) {
+  top: 30px;
+  left: 50%;
+  z-index: 5;
+  opacity: 1;
+  scale: 1;
+  translate: -50% -50%;
+}

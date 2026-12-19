@@ -231,3 +231,17 @@
 /* Paseo por la barra: al ir hacia la izquierda la mascota mira hacia allí. Se
    voltea con la propiedad scale (no transform) para no pisar los demás gestos. */
 .clawd.is-facing-left .clawd-svg { scale: -1 1; }
+
+/* Animaciones nuevas del borrador: gafas para leer, ondas al escuchar y ratón para usar el PC. */
+.kitten-glasses, .kitten-listen, .kitten-mouse { display: none; fill: none; stroke-linecap: round; }
+.kitten-glasses-lens, .kitten-glasses-bridge { stroke: #1c1c1f; stroke-width: .55; }
+.kitten-glasses-lens { fill: rgba(170, 210, 255, .28); }
+.kitten-listen-wave { stroke: #fff; stroke-width: .6; opacity: .8; }
+.kitten-mouse-body { fill: #e9e9ee; stroke: #1c1c1f; stroke-width: .35; }
+.kitten-mouse-cord, .kitten-mouse-split { stroke: #8e8e96; stroke-width: .35; }
+.clawd[data-mascot="kitten"][data-mode="reading"] .kitten-glasses,
+.clawd[data-mascot="kitten"][data-mode="listening"] .kitten-listen,
+.clawd[data-mascot="kitten"][data-mode="controlling"] .kitten-mouse { display: inline; }
+.clawd[data-mascot="kitten"][data-mode="listening"] .kitten-head { rotate: -6deg; transform-origin: 50% 90%; transform-box: fill-box; }
+.clawd[data-mascot="kitten"][data-mode="listening"][data-f2="1"] .kitten-listen-wave-2 { opacity: .35; }
+.clawd[data-mascot="kitten"][data-mode="controlling"][data-f2="1"] .kitten-mouse { translate: .4px 0; }
