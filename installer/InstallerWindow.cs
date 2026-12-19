@@ -20,7 +20,15 @@ namespace MichiSetup
     {
         private const double StepHeight = 38;
         private const double MeterWidth = 432;
-        private const double MeterHeight = 10;
+        // La barra de progreso es una isla de Michi: una píldora negra con una
+        // pista fina de colores y Michi caminando sobre la punta.
+        private const double IslandWidth = 432;
+        private const double IslandHeight = 64;
+        private const double TrackLeft = 26;
+        private const double TrackWidth = 300;
+        private const double TrackHeight = 6;
+        private const double KittenWidth = 38;
+        private const double KittenHeight = 35;
         private const double ArtCenter = 88;
         private const double RingRadius = 70;
         private const double RingThickness = 2.5;
@@ -49,6 +57,11 @@ namespace MichiSetup
         private TranslateTransform sweep;
         private TextBlock progressStatus;
         private TextBlock progressValue;
+        private Image kitten;
+        private TranslateTransform kittenShift;
+        private TranslateTransform kittenHop;
+        private readonly ImageSource[] walkFrames;
+        private readonly ImageSource sitFrame;
         private bool? startupChoice;
         private InstallResult installed;
         private bool busy;
@@ -65,6 +78,8 @@ namespace MichiSetup
         {
             motion = animate ?? SystemParameters.ClientAreaAnimation;
             this.logo = logo;
+            walkFrames = new[] { LoadFrame("MichiSetup.Walk1"), LoadFrame("MichiSetup.Walk2"), LoadFrame("MichiSetup.Walk3"), LoadFrame("MichiSetup.Walk4") };
+            sitFrame = LoadFrame("MichiSetup.Sit");
             this.initialStartup = initialStartup;
             this.install = install;
             Title = "Instalador de " + Program.ProductName;
@@ -427,42 +442,75 @@ namespace MichiSetup
             var title = Heading("Instalando " + Program.ProductName);
             title.Focusable = true;
             stack.Children.Add(title);
-            var reading = new Grid { Width = MeterWidth, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 13) };
-            reading.ColumnDefinitions.Add(new ColumnDefinition());
-            reading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            progressStatus = Label("Preparando archivos…", 16, Dim, FontWeights.Normal);
+            progressStatus = Label("Preparando archivos…", 16, Dim, FontWeights.Normal, new Thickness(0, 0, 0, 14));
             AutomationProperties.SetLiveSetting(progressStatus, AutomationLiveSetting.Polite);
-            reading.Children.Add(progressStatus);
-            progressValue = Label("0 %", 17, Mint, FontWeights.SemiBold, new Thickness(12, 0, 0, 0));
-            Typography.SetNumeralAlignment(progressValue, FontNumeralAlignment.Tabular);
-            Grid.SetColumn(progressValue, 1);
-            reading.Children.Add(progressValue);
-            stack.Children.Add(reading);
-
-            var bar = new Grid { Width = MeterWidth, Height = MeterHeight, HorizontalAlignment = HorizontalAlignment.Left };
-            bar.Children.Add(new Border { CornerRadius = new CornerRadius(MeterHeight / 2), Background = Edge });
-            progressClip = new RectangleGeometry(MeterBounds(reportedProgress), MeterHeight / 2, MeterHeight / 2);
-            var fill = new Grid
-            {
-                Clip = progressClip,
-                Background = new LinearGradientBrush(ColorFrom("#C9CBD1"), ColorFrom("#FFFFFF"), 0)
-            };
-            sweep = new TranslateTransform(-104, 0);
-            fill.Children.Add(new Border
-            {
-                Width = 102, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = sweep,
-                Background = new LinearGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Colors.Transparent, 0), new GradientStop(ColorFrom("#99FFFFFF"), .50), new GradientStop(Colors.Transparent, 1)
-                }, new Point(0, 0), new Point(1, 0))
-            });
-            bar.Children.Add(fill);
-            stack.Children.Add(bar);
+            stack.Children.Add(progressStatus);
+            stack.Children.Add(CreateProgressIsland());
             stack.Children.Add(FinePrint("Mantén esta ventana abierta hasta que termine."));
             SetStep(1);
             ShowScene(stack, title);
             SetRingProgress(reportedProgress);
             UpdateWorkingMotion();
+        }
+
+        // La isla de progreso: pista de colores, Michi en la punta y el porcentaje a la derecha.
+        private Border CreateProgressIsland()
+        {
+            var inside = new Grid { ClipToBounds = true };
+            var trackTop = IslandHeight / 2 + 6;
+            var track = new Grid
+            {
+                Width = TrackWidth, Height = TrackHeight, HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(TrackLeft, trackTop, 0, 0)
+            };
+            track.Children.Add(new Border { CornerRadius = new CornerRadius(TrackHeight / 2), Background = ColorBrush("#26272C") });
+            progressClip = new RectangleGeometry(MeterBounds(reportedProgress), TrackHeight / 2, TrackHeight / 2);
+            var glow = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            glow.GradientStops.Add(new GradientStop(ColorFrom("#FF9A3C"), 0));
+            glow.GradientStops.Add(new GradientStop(ColorFrom("#FF5E8A"), .25));
+            glow.GradientStops.Add(new GradientStop(ColorFrom("#B36BFF"), .5));
+            glow.GradientStops.Add(new GradientStop(ColorFrom("#5B8CFF"), .75));
+            glow.GradientStops.Add(new GradientStop(ColorFrom("#36D1E6"), 1));
+            glow.Freeze();
+            var fill = new Grid { Clip = progressClip, Background = glow };
+            sweep = new TranslateTransform(-80, 0);
+            fill.Children.Add(new Border
+            {
+                Width = 78, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = sweep,
+                Background = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Colors.Transparent, 0), new GradientStop(ColorFrom("#AAFFFFFF"), .50), new GradientStop(Colors.Transparent, 1)
+                }, new Point(0, 0), new Point(1, 0))
+            });
+            track.Children.Add(fill);
+            inside.Children.Add(track);
+
+            kittenShift = new TranslateTransform(TrackWidth * reportedProgress, 0);
+            kittenHop = new TranslateTransform();
+            kitten = new Image
+            {
+                Source = walkFrames[0], Width = KittenWidth, Height = KittenHeight, Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(TrackLeft - KittenWidth / 2, trackTop - KittenHeight + 3, 0, 0),
+                RenderTransform = new TransformGroup { Children = new TransformCollection { kittenShift, kittenHop } },
+                IsHitTestVisible = false
+            };
+            RenderOptions.SetBitmapScalingMode(kitten, BitmapScalingMode.NearestNeighbor);
+            AutomationProperties.SetName(kitten, "Michi");
+            inside.Children.Add(kitten);
+
+            progressValue = Label("0 %", 17, Ink, FontWeights.SemiBold, new Thickness(0, 0, 22, 0));
+            progressValue.HorizontalAlignment = HorizontalAlignment.Right;
+            Typography.SetNumeralAlignment(progressValue, FontNumeralAlignment.Tabular);
+            inside.Children.Add(progressValue);
+
+            return new Border
+            {
+                Width = IslandWidth, Height = IslandHeight, HorizontalAlignment = HorizontalAlignment.Left,
+                CornerRadius = new CornerRadius(IslandHeight / 2), Background = Brushes.Black,
+                BorderBrush = ColorBrush("#1FFFFFFF"), BorderThickness = new Thickness(1), Child = inside,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 8, Direction = 270, Opacity = .45, Color = Colors.Black }
+            };
         }
 
         private void UpdateWorkingMotion()
@@ -473,12 +521,14 @@ namespace MichiSetup
             if (play)
             {
                 orbitRotation.BeginAnimation(RotateTransform.AngleProperty, Loop(-33, 327, 2350));
-                sweep.BeginAnimation(TranslateTransform.XProperty, Loop(-104, MeterWidth + 1, 1360));
+                sweep.BeginAnimation(TranslateTransform.XProperty, Loop(-80, TrackWidth + 1, 1360));
+                if (kitten != null && reportedProgress < 1) kitten.BeginAnimation(Image.SourceProperty, Walk());
             }
             else
             {
                 orbitRotation.BeginAnimation(RotateTransform.AngleProperty, null);
                 sweep.BeginAnimation(TranslateTransform.XProperty, null);
+                if (kitten != null) kitten.BeginAnimation(Image.SourceProperty, null);
             }
         }
 
@@ -528,10 +578,59 @@ namespace MichiSetup
             progressClip.Rect = bounds;
             if (motion) progressClip.BeginAnimation(RectangleGeometry.RectProperty,
                 new RectAnimation(initial, bounds, DurationMs(320)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
+            MoveKitten(target);
             SetRingProgress(target);
         }
 
-        private static Rect MeterBounds(double progress) { return new Rect(0, 0, MeterWidth * progress, MeterHeight); }
+        private static Rect MeterBounds(double progress) { return new Rect(0, 0, TrackWidth * progress, TrackHeight); }
+
+        // Michi sigue la punta de la pista; al llegar al 100 % se sienta y da un saltito.
+        private void MoveKitten(double progress)
+        {
+            if (kittenShift == null) return;
+            var from = kittenShift.X;
+            var to = TrackWidth * progress;
+            kittenShift.BeginAnimation(TranslateTransform.XProperty, null);
+            kittenShift.X = to;
+            if (motion) kittenShift.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(from, to, DurationMs(320)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
+            if (progress < 1) return;
+            kitten.BeginAnimation(Image.SourceProperty, null);
+            if (sitFrame != null) kitten.Source = sitFrame;
+            if (!motion) return;
+            var hop = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+            hop.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            hop.KeyFrames.Add(new EasingDoubleKeyFrame(-9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(170)), EaseOut()));
+            hop.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(380)), new BounceEase { Bounces = 1, Bounciness = 3, EasingMode = EasingMode.EaseOut }));
+            kittenHop.BeginAnimation(TranslateTransform.YProperty, hop);
+        }
+
+        // Los cuatro pasos de Michi caminando, en bucle mientras instala.
+        private ObjectAnimationUsingKeyFrames Walk()
+        {
+            var steps = new ObjectAnimationUsingKeyFrames { Duration = DurationMs(480), RepeatBehavior = RepeatBehavior.Forever };
+            for (int index = 0; index < walkFrames.Length; index++)
+            {
+                if (walkFrames[index] == null) return null;
+                steps.KeyFrames.Add(new DiscreteObjectKeyFrame(walkFrames[index], KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(index * 120))));
+            }
+            return steps;
+        }
+
+        private static ImageSource LoadFrame(string resource)
+        {
+            using (var stream = typeof(InstallerWindow).Assembly.GetManifestResourceStream(resource))
+            {
+                if (stream == null) return null;
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+        }
 
         private void SetRingProgress(double value)
         {
@@ -614,7 +713,8 @@ namespace MichiSetup
             var stack = ContentStack();
             stack.Children.Add(Label("Instalación interrumpida", 14, ColorBrush("#FFC2AA"), FontWeights.SemiBold));
             stack.Children.Add(Heading("No se instaló " + Program.ProductName));
-            stack.Children.Add(Paragraph(error.Message));
+            stack.Children.Add(Paragraph("Algo interrumpió la instalación. Tus archivos no se tocaron."));
+            stack.Children.Add(Label(error.Message, 13, Dim, FontWeights.Normal, new Thickness(0, -12, 0, 22)));
             var resume = ActionButton("Volver a intentar", true);
             resume.IsDefault = true;
             resume.Click += async (s, e) => await BeginInstall();

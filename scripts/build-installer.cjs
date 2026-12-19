@@ -30,6 +30,9 @@ function compileStub() {
     `/win32manifest:${path.join(sources, 'app.manifest')}`,
     `/win32icon:${path.join(engine, '.icon-ico', 'icon.ico')}`,
     `/resource:${path.join(root, 'assets', 'icon.png')},MichiSetup.Logo`,
+    // Michi camina sobre la barra de progreso y se sienta al terminar.
+    ...[['michi-walk-1', 'Walk1'], ['michi-walk-2', 'Walk2'], ['michi-walk-3', 'Walk3'], ['michi-walk-4', 'Walk4'], ['michi-sit', 'Sit']]
+      .map(([file, name]) => `/resource:${path.join(sources, file + '.png')},MichiSetup.${name}`),
     versionFile,
     ...['Program.cs', 'InstallerWindow.cs', 'InstallerEngine.cs', 'WindowsStartup.cs'].map(name => path.join(sources, name)),
   ], { stdio: 'inherit', windowsHide: true });
