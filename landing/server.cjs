@@ -153,9 +153,26 @@ function createLanding(config, options = {}) {
   const interval = setInterval(mail, 20_000);
   interval.unref();
 
+  /**
+   * IP de quien visita. Detrás de un proxy (Render) la conexión siempre viene del
+   * proxy: sin esto, todos los compradores compartirían el mismo límite por minuto.
+   * Solo se cree a X-Forwarded-For si MICHI_TRUST_PROXY dice cuántos proxies hay,
+   * y se toma la entrada que añadió el proxy más cercano a la persona (no la que ella escribió).
+   */
+  function clientAddress(req) {
+    const hops = config.proxyHops || 0;
+    const socket = req.socket.remoteAddress || '';
+    if (!hops) return socket;
+    const header = req.headers['x-forwarded-for'];
+    const list = (Array.isArray(header) ? header.join(',') : String(header || ''))
+      .split(',').map(part => part.trim()).filter(Boolean);
+    const candidate = list.length >= hops ? list[list.length - hops] : '';
+    return /^[0-9a-f:.]{2,45}$/i.test(candidate) ? candidate : socket;
+  }
+
   function requestLimit(req, label, limit) {
     const minute = Math.floor(config.now() / 60_000);
-    const key = label + ':' + req.socket.remoteAddress;
+    const key = label + ':' + clientAddress(req);
     if (rate.size >= 2048) for (const [name, time] of rate) if (time.minute !== minute) rate.delete(name);
     if (rate.size >= 4096 && !rate.has(key)) fail(429, 'Vuelve a intentarlo en un momento.');
     const prior = rate.get(key);
@@ -457,6 +474,7 @@ function createLanding(config, options = {}) {
     }
   });
   server.adminToken = adminToken;
+  server.clientAddress = clientAddress;
   server.on('listening', mail);
   server.on('close', () => {
     clearInterval(interval);

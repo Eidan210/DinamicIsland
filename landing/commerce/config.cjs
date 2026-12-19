@@ -136,7 +136,10 @@ function loadConfig(env = process.env, now = Date.now) {
       support: hasSeller && (mode !== 'production' || (secure && !local && Boolean(env.MICHI_DATA_DIR))),
     };
   };
+  // Cuántos proxies de confianza hay delante (Render pone 1). Con 0 se usa la IP de la conexión.
+  const proxyHops = Math.min(5, Math.max(0, Number.parseInt(env.MICHI_TRUST_PROXY || '0', 10) || 0));
   return {
+    proxyHops,
     siteRoot, dbFile: path.join(realData, mode + '.sqlite'), premiumDir, updatesDir, licenseKey, mode, port, host, origin, secure, now,
     wompi, secret, mail, mailReady, gatewayReady, seller: sellerInfo, offer, revision, policyVersion, publicState, available,
     store: { catalog, available: storeAvailable, offer: storeOffer, errors: storeErrors },
