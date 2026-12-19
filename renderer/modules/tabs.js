@@ -30,7 +30,7 @@ const topbarNav = tabbar?.parentElement;
 const tabIndicator = $('tab-indicator');
 const tabButtons = document.querySelectorAll('.tab');
 const tabListeners = [];
-const COUCOU_PRIMARY_TABS = 5;
+const COUCOU_PRIMARY_TABS = 4;
 const tabGeometry = new Map();
 const HIDDEN_INDICATOR = { x: 0, width: 0 };
 
@@ -325,6 +325,10 @@ function updateMoreSelection(moreBtn, moreMenu) {
     active?.setAttribute('aria-current', 'page');
   }
   moreBtn.classList.toggle('is-active', Boolean(active));
+  // Como en el borrador: «Más» pasa a decir la sección que estás viendo.
+  const word = moreBtn.querySelector('span:not(.coucou-more-dot)');
+  const wordText = active ? TAB_NAMES[currentTab] : 'Más';
+  if (word && word.textContent !== wordText) word.textContent = wordText;
   const label = active ? `Más secciones · Actual: ${TAB_NAMES[currentTab]}` : 'Más secciones';
   if (moreBtn.getAttribute('aria-label') !== label) moreBtn.setAttribute('aria-label', label);
 }
@@ -348,7 +352,7 @@ export function syncCoucouOverflow(visible = getVisibleTabs(), space) {
 
   if (!moreBtn || !moreMenu) return;
 
-  moreBtn.hidden = overflow.length === 0;
+  moreBtn.hidden = overflow.length === 0 && !$('airpods-button');
   moreBtn.title = overflow.map(name => TAB_NAMES[name]).join(', ');
   if (focusedTab?.classList?.contains('is-overflow')) moreBtn.focus({ preventScroll: true });
   if (!overflow.length) {
@@ -382,6 +386,19 @@ export function syncCoucouOverflow(visible = getVisibleTabs(), space) {
       keys.textContent = shortcutLabel;
       item.appendChild(keys);
     }
+    moreMenu.appendChild(item);
+  }
+  const airpods = $('airpods-button');
+  if (airpods) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'coucou-more-item';
+    item.dataset.moreAction = 'airpods';
+    const svgClone = airpods.querySelector('svg')?.cloneNode?.(true);
+    if (svgClone) item.appendChild(svgClone);
+    const label = document.createElement('span');
+    label.textContent = 'Audífonos';
+    item.appendChild(label);
     moreMenu.appendChild(item);
   }
   updateMoreSelection(moreBtn, moreMenu);
@@ -501,6 +518,11 @@ export function initTabs() {
   const moreBtn = $('coucou-more-btn');
   const moreMenu = $('coucou-more-menu');
   moreMenu?.addEventListener?.('click', (event) => {
+    if (event.target?.closest?.('[data-more-action="airpods"]')) {
+      moreMenu.hidePopover?.();
+      $('airpods-button')?.click();
+      return;
+    }
     const item = event.target?.closest?.('[data-tab-jump]');
     if (!item) return;
     showTab(item.dataset.tabJump);

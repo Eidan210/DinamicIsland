@@ -619,6 +619,980 @@
   display: none;
 }
 
+/* ---------- 10. Panel del rediseño: como el borrador aprobado ----------
+   Negro con un velo frío abajo. Arriba: pestañas con palabra (Inicio, Música,
+   IA, Focus y «Más»), Michi en el centro y solo buscar, ajustes y cerrar.
+   Inicio: la hora grande y fina con la fecha larga, lo que suena dentro de la
+   tarjeta con la luz de la carátula, y seis accesos con iconos grises. */
+
+:root {
+  --michi-panel-card: rgba(255, 255, 255, 0.065);
+  --michi-panel-card-hover: rgba(255, 255, 255, 0.1);
+  --michi-panel-chip: rgba(255, 255, 255, 0.11);
+  --michi-panel-text-2: rgba(235, 235, 245, 0.6);
+  --michi-panel-text-3: rgba(235, 235, 245, 0.36);
+}
+
+:root:not([data-theme="light"]):not([data-island-glass="true"])[data-island-bg="default"] #island[data-shape="expanded"] {
+  background-color: var(--michi-black);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(52, 44, 112, 0.22) 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 0 0 1px var(--michi-hairline);
+}
+
+/* -- Barra de arriba ------------------------------------------------------------ */
+#island .panel .topbar .tabbar .tab > span:not(.tab-badge),
+#island .panel .coucou-more-btn > span:not(.coucou-more-dot) {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+
+#island .panel .topbar .tabbar .tab svg,
+#island .panel .coucou-more-btn > svg {
+  display: none;
+}
+
+#island .panel .topbar .tabbar,
+:root[data-tabbar-transparent="true"] #island .panel .topbar .tabbar {
+  gap: 0;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#island .panel .topbar .tabbar .tab,
+#island .panel .coucou-more-btn {
+  width: auto;
+  min-width: 0;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 13px;
+  color: var(--michi-panel-text-2);
+  font: 500 13px/1 var(--pro-font);
+  letter-spacing: -0.01em;
+}
+
+#island .panel .topbar .tabbar .tab.is-active {
+  color: #fff;
+  font-weight: 600;
+}
+
+#island .panel .topbar .tabbar .tab-indicator,
+:root[data-tabbar-transparent="true"] #island .panel .topbar .tabbar .tab-indicator {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+#island .panel .coucou-more-btn {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+#island .panel .coucou-more-btn::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  rotate: 45deg;
+  opacity: 0.8;
+}
+
+#island .panel .coucou-more-btn.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Solo buscar, ajustes y cerrar: lo demás vive en «Más» o en la isla. */
+#island .panel .topbar .topbar-tools {
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+}
+
+#island .panel .topbar .topbar-tools > :is(#topbar-voice, #topbar-ai-quick, #airpods-button, #quick-controls-open, #github-open),
+#island .panel .topbar .topbar-tools > #notices-button:has(.bell-count[hidden]),
+#island .panel .topbar .topbar-glance,
+#island .panel .topbar .topbar-copy > :is(.panel-section, .home-greeting, .date),
+#island .panel .topbar .coucou-notch-cam {
+  display: none;
+}
+
+/* Michi vive en el centro de la barra en todas las secciones (también en Inicio). */
+#island .panel[data-tab="home"] .panel-clawd:not(:has(.panel-clawd-stage:empty)) {
+  display: inline-flex;
+  width: 86px;
+  height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+}
+
+#island .panel .topbar .topbar-tools > :is(.bell, .panel-collapse),
+:root[data-theme="light"] #island .panel .topbar-tools > #action-palette-open {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+}
+
+#island .panel .topbar .topbar-tools > :is(.bell, .panel-collapse):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+#island .panel .topbar .topbar-tools > :is(.bell, .panel-collapse) svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* -- Inicio: la tarjeta de la hora ----------------------------------------------- */
+#island .panel .home[data-editing="false"] .coucou-home {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 12px;
+}
+
+#island .panel .coucou-hero-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 22px 22px 14px;
+  border-radius: 24px;
+  background: var(--michi-panel-card);
+  box-shadow: none;
+}
+
+#island .panel .coucou-hero-card::before,
+#island .panel .coucou-hero-card::after,
+#island .panel .coucou-hero-mascot,
+#island .panel .coucou-hero-actions,
+#island .panel .coucou-hero-status {
+  display: none;
+}
+
+#island .panel .coucou-hero-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+#island .panel .coucou-hero-date {
+  order: -1;
+  color: rgba(255, 255, 255, 0.72);
+  font: 500 14px/18px var(--pro-font);
+}
+
+#island .panel .coucou-hero-time {
+  color: #fff;
+  font-size: 84px;
+  font-weight: 250;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+#island .panel .coucou-hero-period {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Lo que suena: con la luz de la carátula, solo aquí. */
+#island .panel .michi-home-now {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  margin: auto -8px 0;
+  padding: 8px 8px 8px 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--art-1, #ff9a5a) 46%, transparent), color-mix(in srgb, var(--art-2, #7a3d8f) 30%, transparent) 70%, transparent),
+    rgba(255, 255, 255, 0.05);
+  animation: michi-rise var(--pro-base, 320ms) var(--pro-ease-out, ease-out) both;
+}
+
+#island .panel .michi-home-now[hidden] {
+  display: none;
+}
+
+#island .panel .michi-home-now-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#island .panel .michi-home-now-art {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--art-1, #ff9a5a) 60%, #222);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+#island .panel .michi-home-now-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#island .panel .michi-home-now-art img[hidden] {
+  display: none;
+}
+
+#island .panel .michi-home-now-copy {
+  display: grid;
+  min-width: 0;
+}
+
+#island .panel .michi-home-now-title,
+#island .panel .michi-home-now-artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#island .panel .michi-home-now-title {
+  color: #fff;
+  font: 600 13px/16px var(--pro-font);
+}
+
+#island .panel .michi-home-now-artist {
+  color: rgba(255, 255, 255, 0.68);
+  font: 500 11.5px/14px var(--pro-font);
+}
+
+#island .panel .michi-home-now-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+#island .panel .michi-home-now-bars i {
+  width: 2.5px;
+  height: 40%;
+  border-radius: 2px;
+  background: #fff;
+  transform-origin: center;
+}
+
+#island .panel .michi-home-now[data-playing="true"] .michi-home-now-bars i {
+  animation: michi-bars 0.9s ease-in-out 600 alternate;
+}
+
+#island .panel .michi-home-now-bars i:nth-child(2) { animation-delay: -0.3s; }
+#island .panel .michi-home-now-bars i:nth-child(3) { animation-delay: -0.6s; }
+
+#island .panel .michi-home-now-play {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+#island .panel .michi-home-now-play svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+#island .panel .michi-home-now[data-playing="true"] .michi-home-now-play .icon-play,
+#island .panel .michi-home-now:not([data-playing="true"]) .michi-home-now-play .icon-pause {
+  display: none;
+}
+
+@keyframes michi-bars {
+  from { height: 30%; }
+  to { height: 100%; }
+}
+
+@keyframes michi-rise {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* -- Inicio: seis accesos con iconos grises -------------------------------------- */
+#island .panel .coucou-pills-card {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#island .panel .coucou-pill,
+#island .panel .coucou-pill:hover,
+#island .panel .coucou-pill[data-active="true"] {
+  height: auto;
+  min-height: 0;
+  padding: 0 12px 0 60px;
+  border-radius: 20px;
+  background: var(--michi-panel-card);
+}
+
+#island .panel .coucou-pill:hover {
+  background: var(--michi-panel-card-hover);
+}
+
+#island .panel .coucou-pill-icon,
+#island .panel .coucou-pill[data-active="true"] .coucou-pill-icon {
+  left: 14px;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--michi-panel-chip);
+  color: #fff;
+  box-shadow: none;
+}
+
+#island .panel .coucou-pill-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+#island .panel .coucou-pill[data-has-art="true"] .coucou-pill-icon {
+  border-radius: 10px;
+}
+
+#island .panel .coucou-pill[data-has-art="true"] .coucou-pill-icon svg {
+  display: none;
+}
+
+.coucou-pill-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.coucou-pill-art[hidden] {
+  display: none;
+}
+
+#island .panel .coucou-pill-title {
+  color: #fff;
+  font: 600 14px/17px var(--pro-font);
+}
+
+#island .panel .coucou-pill-sub {
+  color: var(--michi-panel-text-2);
+  font: 500 12px/15px var(--pro-font);
+}
+
+#island .panel .coucou-pill::after {
+  display: none;
+}
+
+/* -- Música: una sola superficie con la luz de la carátula ----------------------- */
+#island .panel .player {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+  column-gap: 18px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+#island .panel .player:is([data-lyrics-visible="false"], :has(.lyrics[data-status="off"])) {
+  grid-template-columns: minmax(0, 1fr) 0px;
+  column-gap: 0;
+}
+
+#island .panel .player-main,
+#island .panel .lyrics {
+  position: static;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#island .panel .player-main::after,
+#island .panel .lyrics > .music-mesh,
+#island .panel .lyrics-head,
+#island .panel .player-source,
+#island .panel .player-playback,
+#island .panel .player-art-badge,
+#island .panel .player-options > :is(#music-airpods, #media-float, #media-island, #media-output) {
+  display: none;
+}
+
+/* Portada y letra: carátula chica arriba con el título al lado, y debajo la barra y los botones. */
+#island .panel .player[data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-main {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  column-gap: 14px;
+  row-gap: 0;
+  padding: 18px 4px 18px 22px;
+}
+
+#island .panel .player[data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-info {
+  display: contents;
+}
+
+#island .panel .player[data-state="ok"][data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-art-wrap {
+  grid-column: 1;
+  grid-row: 2;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+#island .panel .player[data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-title {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  margin-top: -16px;
+  font-size: 17px;
+  line-height: 21px;
+}
+
+#island .panel .player[data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-artist {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  margin-top: 26px;
+}
+
+#island .panel .player[data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-progress {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin-top: 18px;
+}
+
+#island .panel .player[data-lyrics-visible="true"]:not(:has(.lyrics[data-status="off"])) .player-controls {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+/* Solo portada: la carátula grande y el título más grande. */
+#island .panel .player[data-state="ok"]:is([data-lyrics-visible="false"], :has(.lyrics[data-status="off"])) .player-art-wrap {
+  width: 150px;
+  height: 150px;
+  border-radius: 18px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+}
+
+#island .panel .player:is([data-lyrics-visible="false"], :has(.lyrics[data-status="off"])) .player-main {
+  padding: 20px 26px;
+  gap: 26px;
+}
+
+#island .panel .player:is([data-lyrics-visible="false"], :has(.lyrics[data-status="off"])) .player-title {
+  font-size: 26px;
+  line-height: 31px;
+}
+
+#island .panel .player:is([data-lyrics-visible="false"], :has(.lyrics[data-status="off"])) .player-controls {
+  justify-content: center;
+}
+
+#island .panel .player-title {
+  color: #fff;
+  font-weight: 650;
+}
+
+#island .panel .player-artist {
+  color: rgba(255, 255, 255, 0.7);
+  font: 500 13.5px/17px var(--pro-font);
+}
+
+#island .panel .player-times .time {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* Botones blancos, sin círculo azul. */
+#island .panel .player-transport .ctrl,
+#island .panel .player-transport .ctrl.ctrl-main {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+
+#island .panel .player-transport .ctrl svg {
+  width: 24px;
+  height: 24px;
+}
+
+#island .panel .player-transport .ctrl.ctrl-main svg {
+  width: 30px;
+  height: 30px;
+}
+
+#island .panel .player-transport .ctrl:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Portada | Letra: el interruptor de dos iconos, abajo a la derecha. */
+#island .panel .player-options {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  padding: 0;
+  background: transparent;
+}
+
+#island .panel .player-options > #media-lyrics {
+  position: relative;
+  width: 62px;
+  height: 28px;
+  padding: 0 0 0 30px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+}
+
+#island .panel .player-options > #media-lyrics svg {
+  position: relative;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+}
+
+#island .panel .player-options > #media-lyrics::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 11px;
+  width: 9px;
+  height: 9px;
+  border: 1.6px solid currentColor;
+  border-radius: 3px;
+}
+
+#island .panel .player-options > #media-lyrics::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 28px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  transition: translate var(--pro-base, 320ms) var(--pro-ease-out, ease-out);
+}
+
+#island .panel .player-options > #media-lyrics[aria-pressed="true"]::after {
+  translate: 30px 0;
+}
+
+/* La letra: grande, en negrita, la línea que suena en blanco y las demás tenues. */
+#island .panel .lyrics {
+  padding: 10px 18px 44px 0;
+}
+
+#island .panel .lyrics .lyric {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* -- IA: limpia, con el color de cada IA ------------------------------------------ */
+#island .panel .ai-backdrop,
+#island .panel .ai-sigil {
+  display: none;
+}
+
+#island .panel #chat-provider.segmented,
+#island .panel #ai-modes.segmented {
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#island .panel #chat-provider .segment,
+#island .panel #ai-modes .segment {
+  color: var(--michi-panel-text-2);
+  font: 500 12.5px/1 var(--pro-font);
+}
+
+#island .panel #chat-provider .segment[aria-checked="true"],
+#island .panel #ai-modes .segment.is-active {
+  color: #fff;
+  font-weight: 600;
+}
+
+#island .panel :is(#chat-provider, #ai-modes) .segmented-indicator {
+  border: 0;
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+}
+
+#island .panel .chat-empty-title {
+  color: #fff;
+  font: 600 22px/27px var(--pro-font);
+  letter-spacing: -0.02em;
+}
+
+#island .panel .chat-empty-copy {
+  color: var(--michi-panel-text-2);
+}
+
+#island .panel .chat-chip {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  box-shadow: none;
+}
+
+#island .panel .chat-chip:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+#island .panel .chat-chip svg {
+  display: none;
+}
+
+#island .panel .composer {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#island .panel .composer-radiance {
+  display: none;
+}
+
+#island .panel .composer-send {
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+}
+
+#island .panel .msg-user .msg-bubble {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* El texto nuevo nace del color de su IA y se asienta en blanco. */
+#island .panel #ai .msg-ai {
+  --michi-ai-tone: #fff;
+}
+
+#island .panel #ai .msg-ai[data-provider="claude"] { --michi-ai-tone: #f0a27a; }
+#island .panel #ai .msg-ai[data-provider="gemini"] { --michi-ai-tone: #7fb0ff; }
+#island .panel #ai .msg-ai[data-provider="chatgpt"] { --michi-ai-tone: #5ee08a; }
+#island .panel #ai .msg-ai[data-provider="local"] { --michi-ai-tone: #ffd36e; }
+
+#island .panel #ai .msg-ai .msg-body {
+  color: rgba(255, 255, 255, 0.92);
+  transition: color 1.4s ease;
+}
+
+#island .panel #ai[data-chat-busy="true"] .msg-ai:last-child .msg-body,
+#island .panel #ai[data-chat-busy="true"] .msg-pair:last-child .msg-ai .msg-body {
+  color: var(--michi-ai-tone);
+  transition-duration: 0.3s;
+}
+
+#island .panel #ai .msg-ai .msg-icon {
+  color: var(--michi-ai-tone);
+}
+
+/* -- Focus: anillo naranja a la izquierda y todo lo demás a la derecha ------------- */
+#island .panel .focus {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#island .panel .focus > :is(.divider, .links) {
+  display: none;
+}
+
+#island .panel .focus .pomodoro {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-auto-rows: auto;
+  align-content: center;
+  column-gap: 26px;
+  row-gap: 12px;
+  padding: 18px 26px;
+  border-radius: 24px;
+  background: var(--michi-panel-card);
+}
+
+#island .panel .focus :is(.pomo-core, .pomo-side) {
+  display: contents;
+}
+
+#island .panel .focus :is(.focus-card-head, .pomo-side > .section-title, .pomo-ruler, .pomo-count, .focus-timeline) {
+  display: none;
+}
+
+#island .panel .focus .ring-wrap {
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 190px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+#island .panel .focus .stepper { grid-column: 2; grid-row: 1; }
+#island .panel .focus .focus-presets { grid-column: 2; grid-row: 2; }
+#island .panel .focus .pomo-actions { grid-column: 2; grid-row: 3; }
+#island .panel .focus .focus-session-plan { grid-column: 2; grid-row: 4; }
+#island .panel .focus .focus-goal { grid-column: 2; grid-row: 5; }
+
+#island .panel .focus .focus-ring-start { stop-color: #ffb340; }
+#island .panel .focus .focus-ring-end { stop-color: #ff6a2c; }
+
+#island .panel .focus .ring-track {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+#island .panel .focus .ring-time {
+  color: #fff;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+
+#island .panel .focus .ring-label {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+#island .panel .focus .stepper {
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#island .panel .focus .stepper-value {
+  color: #fff;
+  font: 600 14px/1 var(--pro-font);
+}
+
+#island .panel .focus .step-btn {
+  border: 0;
+  background: transparent;
+  color: #fff;
+}
+
+#island .panel .focus .focus-presets {
+  gap: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#island .panel .focus .focus-presets button {
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  box-shadow: none;
+}
+
+#island .panel .focus .focus-presets button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+#island .panel .focus .pomo-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#island .panel .focus #pomo-toggle {
+  flex: 1;
+  height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+#island .panel .focus #pomo-toggle:hover {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+#island .panel .focus #pomodoro[data-status="running"] #pomo-toggle {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+#island .panel .focus #pomo-reset {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+#island .panel .focus .pomo-plan {
+  color: var(--michi-panel-text-3);
+}
+
+#island .panel .focus .focus-dial,
+#island .panel .focus .focus-dial-major {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+
+#island .panel .focus .ring-track {
+  stroke: rgba(255, 159, 10, 0.26);
+}
+
+/* -- Gaming: negro y verde, sin morado ------------------------------------------ */
+#island .panel .gaming-hero,
+#island .panel :is(.gaming-metric, .gaming-message) {
+  border: 0;
+  border-radius: 22px;
+  background: var(--michi-panel-card);
+  box-shadow: none;
+}
+
+#island .panel .gaming-hero h2,
+#island .panel .gaming-hero h2 em,
+#island .panel .gaming[data-phase="active"] .gaming-hero h2 em {
+  color: #fff;
+}
+
+#island .panel .gaming-message {
+  background: #121214;
+}
+
+#island .panel .gaming-overline,
+#island .panel .gaming-metric-label {
+  color: var(--michi-panel-text-2);
+}
+
+#island .panel .gaming-meter {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#island .panel .gaming-meter i,
+#island .panel .gaming-meter-vram i {
+  background: linear-gradient(90deg, #30d158, #a8f0b6);
+}
+
+#island .panel .gaming-launch {
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+}
+
+#island .panel .gaming-tools > button {
+  border: 0;
+  border-radius: 16px;
+  background: var(--michi-panel-card);
+  color: #fff;
+}
+
+/* -- Notas, Portapapeles y Agenda: tarjetas grafito y botones blancos ------------- */
+#island .panel .note,
+#island .panel :is(.agenda-left, .agenda-center, .agenda-right, .agenda-date-card) {
+  border: 0;
+  border-radius: 22px;
+  background: var(--michi-panel-card);
+  box-shadow: none;
+}
+
+#island .panel .note:focus-within {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+#island .panel .note input[type="checkbox"],
+#island .panel .task-check {
+  accent-color: #ffd60a;
+}
+
+#island .panel :is(#note .segmented, #clipboard .segmented) {
+  border: 0;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#island .panel .clip-filter,
+#island .panel [data-clip-filter] {
+  border: 0;
+  border-radius: 999px;
+  color: var(--michi-panel-text-2);
+}
+
+#island .panel :is(.clip-filter, [data-clip-filter])[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+#island .panel .clip {
+  border: 0;
+  border-radius: 18px;
+  background: var(--michi-panel-card);
+  box-shadow: none;
+}
+
+#island .panel .agenda-action-btn:not(.agenda-btn-secondary, .agenda-btn-danger) {
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+}
+
+#island .panel .agenda-day-cell[aria-current="date"],
+#island .panel .agenda-day-cell.is-today {
+  background: #fff;
+  color: #000;
+}
+
+#island .panel .agenda-date-label,
+#island .panel .agenda-date-weekday {
+  color: #ff9f0a;
+}
+
 /* ---------- 8. Accesibilidad ---------- */
 
 :root .panel :is(.tab, .coucou-more-btn, .coucou-pill, .coucou-hero-btn, .btn):focus-visible {

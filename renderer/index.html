@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="hey-michi.css" />
   <link rel="stylesheet" href="plus-tools.css" />
   <link rel="stylesheet" href="weather-scenes.css" />
+  <link rel="stylesheet" href="michi-luces.css" />
   <link rel="stylesheet" href="island-call.css" />
   <link rel="stylesheet" href="island-drop.css" />
   <link rel="stylesheet" href="music-mesh.css" />
@@ -1829,6 +1830,20 @@
                     <span class="coucou-mascot-spotlight" aria-hidden="true"></span>
                     <span class="coucou-hero-stage" id="home-clawd-stage" aria-hidden="true"></span>
                   </button>
+                  <div class="michi-home-now" id="michi-home-now" hidden>
+                    <button class="michi-home-now-open" type="button" data-coucou-pill="music" aria-label="Abrir Música">
+                      <span class="michi-home-now-art"><img id="michi-home-now-art" alt="" /></span>
+                      <span class="michi-home-now-copy">
+                        <span class="michi-home-now-title" id="michi-home-now-title"></span>
+                        <span class="michi-home-now-artist" id="michi-home-now-artist"></span>
+                      </span>
+                    </button>
+                    <span class="michi-home-now-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <button class="michi-home-now-play" id="michi-home-now-play" type="button" aria-label="Pausar">
+                      <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"></use></svg>
+                      <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"></use></svg>
+                    </button>
+                  </div>
                   <div class="coucou-hero-actions">
                     <button class="coucou-hero-btn" id="coucou-quick-ask" type="button">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-ai"></use></svg><span>IA rápida</span>
@@ -1841,7 +1856,7 @@
 
                 <section class="coucou-pills-card" aria-label="Accesos rápidos">
                   <button class="coucou-pill" type="button" data-coucou-pill="music">
-                    <span class="coucou-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-nav-music"></use></svg></span>
+                    <span class="coucou-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-nav-music"></use></svg><img class="coucou-pill-art" id="coucou-pill-music-art" alt="" hidden /></span>
                     <span class="coucou-pill-copy">
                       <span class="coucou-pill-title">Música</span>
                       <span class="coucou-pill-sub" id="coucou-pill-music-sub">En silencio</span>

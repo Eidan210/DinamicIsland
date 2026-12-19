@@ -1,0 +1,74 @@
+/* =============================================================================
+   renderer/michi-luces.css — Las luces de la IA del rediseño
+   -----------------------------------------------------------------------------
+   Mientras la IA responde, el borde del panel se llena de colores que giran
+   y respiran, y la caja de escribir lleva el mismo anillo. Al terminar, la
+   luz se apaga en un segundo (no de golpe). Con movimiento reducido o la luz
+   en pausa, el anillo se queda quieto.
+   ============================================================================= */
+
+@property --michi-glow-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+:root {
+  --michi-glow-colors: #ff8a4c, #ffd36e, #5ac8fa, #6e8bff, #ff6fae, #ff8a4c;
+}
+
+.panel::after,
+#island .panel .composer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  padding: 2px;
+  border-radius: var(--michi-panel-radius, 34px);
+  background: conic-gradient(from var(--michi-glow-angle), var(--michi-glow-colors));
+  pointer-events: none;
+  opacity: 0;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity 900ms ease;
+}
+
+#island .panel .composer {
+  position: relative;
+}
+
+#island .panel .composer::after {
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+}
+
+.panel:has(#ai[data-chat-busy="true"])[data-tab="ai"]::after,
+#island .panel #ai[data-chat-busy="true"] .composer::after {
+  opacity: 1;
+  animation: michi-glow-spin 4s linear infinite, michi-glow-breathe 2.4s ease-in-out infinite alternate;
+}
+
+.panel:has(#ai[data-chat-busy="true"])[data-tab="ai"] {
+  box-shadow: 0 0 22px -4px rgba(255, 138, 76, 0.45), 0 0 34px -8px rgba(90, 200, 250, 0.4);
+  transition: box-shadow 900ms ease;
+}
+
+@keyframes michi-glow-spin {
+  to { --michi-glow-angle: 360deg; }
+}
+
+@keyframes michi-glow-breathe {
+  from { opacity: 0.62; }
+  to { opacity: 1; }
+}
+
+:root[data-reduce-motion="true"] :is(.panel, #island .panel .composer)::after,
+.stage[data-light-suspended="true"] :is(.panel, #island .panel .composer)::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.panel, #island .panel .composer)::after {
+    animation: none;
+  }
+}

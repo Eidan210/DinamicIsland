@@ -204,15 +204,13 @@ function isVisible() {
 /** Un solo sprite: acompaña a la isla cerrada, al héroe Coucou de Inicio y se instala en la barra al abrir. */
 function syncMount() {
   const inCall = ['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed;
-  const homeEditing = $('home')?.dataset?.editing === 'true';
   const decisionStage = $('decision-clawd-stage');
   const aiStage = $('ai-clawd-stage');
   const inAiSessions = section === 'ai' && $('ai')?.dataset?.mode === 'sessions' && state.ai?.sessions?.length === 1;
   const target = state.ai?.pending?.length > 0 && (state.shape === 'decision' || state.isExpanded) && isClawdOn() && decisionStage ? decisionStage
     : inCall && isClawdOn() && callStage ? callStage
       : state.isExpanded && isClawdOn() && section === 'gaming' && gamingStage ? gamingStage
-        : state.isExpanded && isClawdOn() && section === 'home' && !homeEditing && homeStage ? homeStage
-          : state.isExpanded && isClawdOn() && inAiSessions && aiStage?.isConnected ? aiStage
+        : state.isExpanded && isClawdOn() && inAiSessions && aiStage?.isConnected ? aiStage
             : state.isExpanded && isClawdOn() && panelStage ? panelStage : faceHome;
   if (clawdEl.parentElement === target) return;
   cancelGestures();

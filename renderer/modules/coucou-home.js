@@ -8,7 +8,7 @@
 
 import { $, formatCountdown, setText } from './utils.js';
 import { state } from './state.js';
-import { onMediaChange } from './music.js';
+import { getMediaArt, onMediaChange, toggleMedia } from './music.js';
 import { onPomodoroRender } from './pomodoro.js';
 import { onAiChange, verbOf } from './ai.js';
 import { onChatBusyChange } from './chat.js';
@@ -63,6 +63,13 @@ export function initCoucouHome() {
   const pillMore = rootEl?.querySelector('[data-coucou-pill="more"]');
 
   const musicSub = $('coucou-pill-music-sub');
+  const musicTileArt = $('coucou-pill-music-art');
+  const nowEl = $('michi-home-now');
+  const nowArt = $('michi-home-now-art');
+  const nowTitle = $('michi-home-now-title');
+  const nowArtist = $('michi-home-now-artist');
+  const nowPlay = $('michi-home-now-play');
+  let nowArtSrc = null;
   const focusSub = $('coucou-pill-focus-sub');
   const aiSub = $('coucou-pill-ai-sub');
   const agendaSub = $('coucou-pill-agenda-sub');
@@ -95,7 +102,7 @@ export function initCoucouHome() {
     if (locale !== nextLocale) {
       locale = nextLocale;
       dateKey = undefined;
-      const options = { weekday: 'long', day: 'numeric', month: 'short' };
+      const options = { weekday: 'long', day: 'numeric', month: 'long' };
       try { formatter = new Intl.DateTimeFormat(locale, options); }
       catch { formatter = new Intl.DateTimeFormat('es-ES', options); }
     }
@@ -164,6 +171,28 @@ export function initCoucouHome() {
     setText(stateEl, statusText);
     if (stateEl && stateEl.title !== statusText) stateEl.title = statusText;
 
+    // Lo que suena, dentro de la tarjeta de la hora (con la luz de la carátula)
+    if (nowEl) {
+      if (nowEl.hidden === musicOn) nowEl.hidden = !musicOn;
+      setData(nowEl, 'playing', musicPlaying);
+      if (rootEl) setData(rootEl, 'music', musicOn);
+      setText(nowTitle, media.title || '');
+      setText(nowArtist, media.artist || media.appName || '');
+      const art = musicOn ? getMediaArt() : null;
+      if (art !== nowArtSrc) {
+        nowArtSrc = art;
+        for (const img of [nowArt, musicTileArt]) {
+          if (!img) continue;
+          if (art) img.src = art; else img.removeAttribute('src');
+          img.hidden = !art;
+        }
+        setData(nowEl, 'hasArt', Boolean(art));
+        setData(pillMusic, 'hasArt', Boolean(art));
+      }
+      const label = musicPlaying ? 'Pausar' : 'Reproducir';
+      if (nowPlay && nowPlay.getAttribute('aria-label') !== label) nowPlay.setAttribute('aria-label', label);
+    }
+
     // Accesos rápidos de Inicio
     setData(pillMusic, 'active', musicOn);
     setText(musicSub, musicOn ? `${musicPausedPrefix(media.status)}${media.title}` : 'En silencio');
@@ -209,6 +238,10 @@ export function initCoucouHome() {
   }
 
   rootEl?.addEventListener('click', (event) => {
+    if (event.target?.closest?.('#michi-home-now-play')) {
+      toggleMedia();
+      return;
+    }
     const pill = event.target?.closest?.('[data-coucou-pill]');
     if (pill) {
       const target = pill.dataset.coucouPill;
