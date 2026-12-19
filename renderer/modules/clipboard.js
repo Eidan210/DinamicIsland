@@ -43,9 +43,9 @@ export function matchesClipFilter(item, filter) {
 // Lo que se ve cuando no hay tarjetas (o en la cabecera, si las hay), según el estado
 const STATUS_TEXT = {
   paused: { chip: 'En pausa', title: 'En pausa', text: 'No se guarda lo que copias. Pulsa Reanudar para seguir.' },
-  off: { chip: 'Apagado', title: 'Historial desactivado', text: 'El historial está desactivado en los ajustes de Notch.' },
-  'old-helper': { chip: 'Actualizar', title: 'El historial necesita una actualización', text: 'Actualiza el servicio de Notch y vuelve a abrir la aplicación.' },
-  'no-helper': { chip: 'Sin conexión', title: 'El historial no está disponible', text: 'Comprueba la instalación del servicio de Notch para Windows.' },
+  off: { chip: 'Apagado', title: 'Historial desactivado', text: 'El historial está desactivado en los ajustes de Michi.' },
+  'old-helper': { chip: 'Actualizar', title: 'El historial necesita una actualización', text: 'Actualiza el servicio de Michi y vuelve a abrir la aplicación.' },
+  'no-helper': { chip: 'Sin conexión', title: 'El historial no está disponible', text: 'Comprueba la instalación del servicio de Michi para Windows.' },
   error: { chip: 'Error', title: 'No se pudo vigilar el portapapeles', text: '' },
 };
 

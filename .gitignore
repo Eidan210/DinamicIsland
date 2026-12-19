@@ -8,6 +8,7 @@ node_modules/
 # Salida de electron-builder (`npm run pack` / `npm run dist`)
 dist/
 out/
+landing/assets/Michi-Setup-*.exe
 landing/assets/Notch-Setup-*.exe
 
 # Helper en C# (.NET): binarios, objetos de compilación y archivos de Visual Studio
@@ -43,3 +44,4 @@ desktop.ini
 
 # graphify (grafo generado)
 graphify-out/
+.tmp_test_userdata/

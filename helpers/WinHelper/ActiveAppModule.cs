@@ -199,6 +199,7 @@ internal static class ActiveAppModule
 
     internal static bool IsNotchProcess(string name) =>
         name.Equals("electron", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("michi", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("notch", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("WinHelper", StringComparison.OrdinalIgnoreCase);
 

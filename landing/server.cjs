@@ -18,7 +18,7 @@ const mime = {
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.exe': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
   '.yml': 'text/yaml; charset=utf-8',
 };
-const updateFilePattern = /^(?:latest\.yml|Notch-Setup-\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?-x64\.exe)$/;
+const updateFilePattern = /^(?:latest\.yml|(?:Michi|Notch)-Setup-\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?-x64\.exe)$/;
 
 /** Archivo de actualización dentro de MICHI_UPDATES_DIR (solo latest.yml y los instaladores). */
 function updateFile(directory, name) {
@@ -91,7 +91,7 @@ function publicFile(root, urlPath) {
   const type = path.extname(name).toLowerCase();
   const asset = parts.length > 1 && parts[0] === 'assets'
     && parts.every(part => part && !part.startsWith('.') && !/[\\:\0]/.test(part))
-    && Boolean(mime[type]) && (type !== '.exe' || /^Notch-Setup-\d+\.\d+\.\d+-beta\.\d+-x64\.exe$/.test(parts.at(-1)));
+    && Boolean(mime[type]) && (type !== '.exe' || /^(?:Michi|Notch)-Setup-\d+\.\d+\.\d+-beta\.\d+-x64\.exe$/.test(parts.at(-1)));
   if (!publicFiles.has(name) && !asset) return null;
   try {
     const file = fs.realpathSync(path.join(root, name));

@@ -127,7 +127,7 @@ function revealLaunchGreeting(now) {
   const period = hour < 5 || hour >= 20 ? 'night' : hour < 12 ? 'morning' : 'afternoon';
   const titleText = { morning: '¡Buenos días!', afternoon: '¡Buenas tardes!', night: '¡Buenas noches!' }[period];
   const activeMascot = state.settings?.mascot === 'kitten' ? 'kitten' : 'clawd';
-  const mascotName = state.settings?.clawd === false ? 'Notch listo' : activeMascot === 'kitten' ? 'Gatito listo' : 'Clawd listo';
+  const mascotName = 'Michi listo';
   const titleEl = $('island-greeting-title');
   const subEl = $('island-greeting-sub');
   const greetingEl = $('island-greeting');

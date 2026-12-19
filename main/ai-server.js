@@ -387,7 +387,7 @@ function getClaudeHooksConfig() {
       // Espera tu respuesta en las preguntas (AskUserQuestion) y los planes (ExitPlanMode)
       PreToolUse: toolHook(600),
       // Espera tu respuesta en los permisos
-      PermissionRequest: toolHook(600, { statusMessage: 'Esperando tu respuesta en Notch…' }),
+      PermissionRequest: toolHook(600, { statusMessage: 'Esperando tu respuesta en Michi…' }),
       PostToolUse: toolHook(5),
       PostToolUseFailure: toolHook(5),
       Notification: hook(5),

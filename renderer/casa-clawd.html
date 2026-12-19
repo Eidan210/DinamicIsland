@@ -8,7 +8,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'"
   />
-  <title>Casa de Clawd — Ajustes de Notch</title>
+  <title>Ajustes de Michi</title>
   <!-- Fuentes: se piden antes que las hojas. Sin crossorigin: en file:// Chromium carga las
        @font-face sin CORS y un preload con crossorigin se descartaba y bajaba la fuente dos veces. -->
   <link rel="preload" href="../assets/fonts/InterVariable.woff2" as="font" type="font/woff2" />
@@ -146,8 +146,8 @@
           </svg>
         </div>
         <div class="casa-title">
-          <h2>Casa de Clawd</h2>
-          <span class="casa-subtitle">Ajustes de Notch</span>
+          <h2>Ajustes</h2>
+          <span class="casa-subtitle">Michi</span>
         </div>
       </div>
 
@@ -218,7 +218,7 @@
       <p class="nav-empty" id="nav-empty" role="status" aria-live="polite" hidden>No se encontraron ajustes.</p>
 
       <div class="casa-footer">
-        <span class="footer-caption">Notch</span>
+        <span class="footer-caption">Michi</span>
         <span class="casa-version-pill" id="sidebar-version">v0.18.0</span>
       </div>
     </aside>
@@ -836,7 +836,7 @@
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-doNotDisturb" data-key="doNotDisturb" class="toggle-cb">
-          <label for="setting-doNotDisturb">Modo No Molestar en Notch (silencia avisos emergentes y notificaciones)</label>
+          <label for="setting-doNotDisturb">Modo No Molestar en Michi (silencia avisos emergentes y notificaciones)</label>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-respectSystemDnd" data-key="respectSystemDnd" class="toggle-cb">
@@ -956,7 +956,7 @@
       <section class="casa-section" id="sec-voz-acerca" role="tabpanel">
         <header class="section-head">
           <h3>Voz y acerca de</h3>
-          <p>Dictado por voz con Whisper y detalles del sistema Notch.</p>
+          <p>Dictado por voz con Whisper y detalles del sistema de Michi.</p>
         </header>
         <div class="voice-diagnostics" id="voice-diagnostics" data-status="checking">
           <div class="diagnostic-heading"><span class="diagnostic-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-mic"></use></svg></span><div><h4 id="voice-status-title">Comprobando dictado…</h4><p id="voice-status-detail">Revisando el modelo de voz y el micrófono.</p></div><button type="button" class="btn-secondary" id="btn-check-voice" aria-label="Volver a comprobar el dictado">Comprobar</button></div>
@@ -969,7 +969,7 @@
         <div class="form-group">
           <label for="setting-voiceModelPath">Modelo Whisper local</label>
           <input type="text" id="setting-voiceModelPath" data-key="voiceModelPath" class="input-text" placeholder="Automático · ggml-base.bin" spellcheck="false">
-          <span class="field-hint" id="voice-model-path">Déjalo vacío para usar la carpeta de modelos de Notch.</span>
+          <span class="field-hint" id="voice-model-path">Déjalo vacío para usar la carpeta de modelos de Michi.</span>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-voicePasteOnFinish" data-key="voicePasteOnFinish" class="toggle-cb">
@@ -1010,10 +1010,10 @@
           <span class="field-hint">Mientras espera la palabra, el audio se queda en tu equipo y no se guarda. Solo después de «Hey Michi» se transcribe tu orden con Whisper, también en tu equipo. Se pausa en modo juego y mientras dictas.</span>
         </div>
         <div class="about-card">
-          <h4>Notch Dynamic Island para Windows</h4>
+          <h4>Michi, isla dinámica para Windows</h4>
           <p>Versión instalada: <strong id="about-app-version">0.18.0</strong></p>
           <p>Toda la configuración, notas, tareas y letras se guardan de forma privada en tu perfil de usuario.</p>
-          <button type="button" class="btn-primary" id="btn-open-appdata">Abrir carpeta de datos (%APPDATA%\Notch)</button>
+          <button type="button" class="btn-primary" id="btn-open-appdata">Abrir carpeta de datos</button>
         </div>
       </section>
 

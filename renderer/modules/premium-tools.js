@@ -154,7 +154,7 @@ function paletteActions(pages) {
   for (const command of pluginCommands) {
     actions.push([command.title, command.subtitle || command.plugin, 'i-bolt', () => { void window.notch.plus.runPlugin(command.pluginId, command.id); }]);
   }
-  actions.push(['Ajustes', 'Casa de Clawd y preferencias', 'i-gear', () => window.notch.openCasaDeClawd()]);
+  actions.push(['Ajustes', 'Preferencias de Michi', 'i-gear', () => window.notch.openCasaDeClawd()]);
   return actions;
 }
 

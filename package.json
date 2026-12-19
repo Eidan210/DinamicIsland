@@ -1,6 +1,6 @@
 {
   "name": "notch",
-  "productName": "Notch",
+  "productName": "Michi",
   "version": "0.23.0-beta.8",
   "michiEdition": "beta",
   "michiServer": "",
@@ -10,7 +10,7 @@
     "googleClientId": "",
     "googleClientSecret": ""
   },
-  "description": "Isla dinámica estilo iPhone para Windows 11, hecha con Electron.",
+  "description": "Michi: isla dinámica para Windows 11, hecha con Electron.",
   "main": "main.js",
   "private": true,
   "author": "Eidan Cuadros",
@@ -26,7 +26,7 @@
     "prepare:local-ai": "node scripts/prepare-local-ai.cjs",
     "pack": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --dir --publish never",
     "build:installer": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine && node scripts/build-installer.cjs",
-    "build:installer:premium": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine-premium --config.extraMetadata.michiEdition=premium --config.win.artifactName=Notch-Premium-Setup-${version}-${arch}.${ext} && node scripts/build-installer.cjs --premium",
+    "build:installer:premium": "npm run prepare:local-ai && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine-premium --config.extraMetadata.michiEdition=premium --config.win.artifactName=Michi-Premium-Setup-${version}-${arch}.${ext} && node scripts/build-installer.cjs --premium",
     "dist": "npm run build:installer && node scripts/stage-beta.cjs",
     "dist:update": "npm run build:installer && node scripts/stage-update.cjs",
     "license:keys": "node --env-file-if-exists=.env.landing scripts/license-keys.cjs",
@@ -47,7 +47,7 @@
   },
   "build": {
     "appId": "com.eidancuadros.notch",
-    "productName": "Notch",
+    "productName": "Michi",
     "files": [
       "main.js",
       "main/**/*",
@@ -84,7 +84,7 @@
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "Notch-Setup-${version}-${arch}.${ext}",
+      "artifactName": "Michi-Setup-${version}-${arch}.${ext}",
       "icon": "assets/icon.png"
     },
     "electronFuses": {

@@ -339,8 +339,8 @@ describe('Fase 16 — Pulido y Ajustes', () => {
       assert.ok(sysTray.includes('openCasaClawd()'), 'system-tray debe llamar a openCasaClawd()');
     });
 
-    it('window.js incluye opción "Casa de Clawd (Ajustes)" en el menú contextual', () => {
-      assert.ok(winModule.includes('Casa de Clawd (Ajustes)'), 'menú contextual debe incluir Casa de Clawd');
+    it('window.js incluye la opción "Ajustes" en el menú contextual', () => {
+      assert.ok(winModule.includes("label: 'Ajustes'"), 'menú contextual debe incluir Ajustes');
       assert.ok(winModule.includes('openCasaClawd()'), 'menú contextual debe abrir openCasaClawd()');
     });
   });

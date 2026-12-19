@@ -730,8 +730,8 @@ function buildResponse(kind, payload, decision, data = {}) {
         hookSpecificOutput: {
           hookEventName: 'PermissionRequest',
           permissionDecision: 'deny',
-          permissionDecisionReason: 'El usuario lo denegó desde Notch.',
-          decision: { behavior: 'deny', message: 'El usuario lo denegó desde Notch.' },
+          permissionDecisionReason: 'El usuario lo denegó desde Michi.',
+          decision: { behavior: 'deny', message: 'El usuario lo denegó desde Michi.' },
         },
       };
     }
@@ -754,7 +754,7 @@ function buildResponse(kind, payload, decision, data = {}) {
     if (decision === 'reject') {
       return preToolUse({
         permissionDecision: 'deny',
-        permissionDecisionReason: 'El usuario rechazó el plan desde Notch. Sigue en modo plan y pregúntale qué cambiar.',
+        permissionDecisionReason: 'El usuario rechazó el plan desde Michi. Sigue en modo plan y pregúntale qué cambiar.',
       });
     }
   }
@@ -808,7 +808,7 @@ function needsAgyPermission(toolName) {
 function buildAgyResponse(kind, payload, decision) {
   if (kind !== 'permission') return {};
   if (decision === 'allow') return { decision: 'allow' };
-  if (decision === 'deny') return { decision: 'deny', reason: 'El usuario lo denegó desde Notch.' };
+  if (decision === 'deny') return { decision: 'deny', reason: 'El usuario lo denegó desde Michi.' };
   if (decision === 'terminal') return { decision: 'ask' };
   return null;
 }

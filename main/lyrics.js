@@ -58,7 +58,7 @@ function getUserDataDir() {
 /** LRCLIB pide que cada app se presente con su nombre, versión y web. */
 function getUserAgent() {
   const version = typeof app?.getVersion === 'function' ? app.getVersion() : '0.18.0';
-  return `Notch/${version} (https://github.com/Eidan210/DinamicIsland)`;
+  return `Michi/${version} (https://github.com/Eidan210/DinamicIsland)`;
 }
 
 function trackKey(track) {

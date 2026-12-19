@@ -82,7 +82,7 @@ function createWindow() {
   const studioPreview = app.commandLine?.hasSwitch?.('studio-preview') === true;
   const win = new BrowserWindow({
     ...getWindowBounds(),
-    title: studioPreview ? 'Notch Studio · Preview' : 'Notch',
+    title: studioPreview ? 'Michi Studio · Preview' : 'Michi',
     show: false, // la mostramos cuando el HTML esté listo (evita un destello)
     frame: false, // sin barra de título ni bordes
     transparent: true, // lo que no pinte el CSS se ve transparente
@@ -438,13 +438,13 @@ function showContextMenu() {
     },
     { type: 'separator' },
     {
-      label: 'Casa de Clawd (Ajustes)',
+      label: 'Ajustes',
       click: () => {
         const casaClawd = require('./casa-clawd');
         casaClawd.openCasaClawd();
       },
     },
-    { label: 'Salir de Notch', click: () => app.quit() },
+    { label: 'Salir de Michi', click: () => app.quit() },
   ]);
 
   menu.popup({

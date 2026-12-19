@@ -74,7 +74,7 @@ namespace MichiSetup
                 if (!File.Exists(receipt))
                     throw new InvalidOperationException("Windows no confirmó la instalación. Si Michi está abierto, ciérralo antes de volver a intentar.");
                 var installed = File.ReadAllText(receipt, Encoding.Unicode).Trim();
-                if (!Path.IsPathRooted(installed) || !String.Equals(Path.GetFileName(installed), "Notch.exe", StringComparison.OrdinalIgnoreCase) ||
+                if (!Path.IsPathRooted(installed) || !IsAppExecutable(Path.GetFileName(installed)) ||
                     !File.Exists(installed))
                     throw new InvalidOperationException("El ejecutable instalado no está disponible.");
 
@@ -90,6 +90,13 @@ namespace MichiSetup
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
+        }
+
+        // La app se llama Michi.exe; las betas anteriores se instalaban como Notch.exe.
+        private static bool IsAppExecutable(string name)
+        {
+            return String.Equals(name, "Michi.exe", StringComparison.OrdinalIgnoreCase) ||
+                   String.Equals(name, "Notch.exe", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void TryDelete(string path)

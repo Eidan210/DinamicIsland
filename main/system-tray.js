@@ -55,7 +55,7 @@ function setIslandPaused(pause) {
 }
 
 /**
- * Abre o enfoca la Casa de Clawd (ajustes).
+ * Abre o enfoca los Ajustes.
  */
 function openCasaDeClawd() {
   if (isPaused) setIslandPaused(false);
@@ -81,7 +81,7 @@ function updateTrayMenu() {
       },
     },
     {
-      label: 'Casa de Clawd',
+      label: 'Ajustes',
       click: openCasaDeClawd,
     },
     { type: 'separator' },
@@ -119,7 +119,7 @@ function initSystemTray() {
   const iconPath = path.join(ROOT_DIR, 'assets', 'icon.png');
   try {
     tray = new Tray(iconPath);
-    tray.setToolTip('Notch — Isla dinámica para Windows 11');
+    tray.setToolTip('Michi — Isla dinámica para Windows 11');
     updateTrayMenu();
 
     // Clic izquierdo en el icono: abre/cierra el panel

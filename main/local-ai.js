@@ -288,7 +288,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
       const cpu = await startServer(pack, 'off', signal);
       if (cpu) return Object.assign(cpu, { requested: mode });
     }
-    throw new Error('No se pudo iniciar el motor local de Notch.');
+    throw new Error('No se pudo iniciar el motor local de Michi.');
   }
 
   async function generateOnce(messages, onText, cancellation, options) {

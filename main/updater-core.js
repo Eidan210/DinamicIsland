@@ -11,7 +11,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 
-const installerPattern = /^Notch-Setup-\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?-x64\.exe$/;
+const installerPattern = /^(?:Michi|Notch)-Setup-\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?-x64\.exe$/;
 
 function unquote(value) {
   const text = value.trim();

@@ -55,7 +55,7 @@ function describeWeatherCode(code) {
 
 function fetchJson(url, timeoutMs = TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': 'Notch-DynamicIsland/0.15' } }, (res) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'Michi-DynamicIsland/0.15' } }, (res) => {
       if (res.statusCode < 200 || res.statusCode >= 300) {
         res.resume();
         return reject(new Error(`HTTP ${res.statusCode}`));

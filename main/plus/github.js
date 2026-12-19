@@ -72,7 +72,7 @@ async function api(pathname) {
       Authorization: `Bearer ${getToken()}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'Michi-Notch',
+      'User-Agent': 'Michi',
     },
   });
   if (response.status === 401) throw Object.assign(new Error('GitHub no aceptó el token. Crea uno nuevo y pégalo en la Casa.'), { auth: true });

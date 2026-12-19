@@ -6,7 +6,7 @@ import { bindLocalSetup, localAiReady } from './local-ai.js';
 const LABELS = { local: 'Qwen3', claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT' };
 const ERRORS = {
   title: 'Elige un título válido sin signos reservados.', exists: 'Ya existe una nota con ese título.',
-  conflict: 'El archivo cambió fuera de Notch. Puedes copiar tu borrador o cargar el archivo.',
+  conflict: 'El archivo cambió fuera de Michi. Puedes copiar tu borrador o cargar el archivo.',
   'too-long': 'La nota supera el límite de 100.000 caracteres.', encoding: 'El archivo debe estar en UTF-8.',
   read: 'No se pudo leer el archivo.', write: 'No se pudo guardar. El borrador sigue abierto.',
   busy: 'Hay otra consulta en curso. Espera a que termine o detenla.',

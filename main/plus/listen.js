@@ -70,7 +70,7 @@ function start(mode) {
   if (!['subtitles', 'meeting'].includes(mode)) return { ok: false, error: 'Modo desconocido.' };
   const name = mode === 'meeting' ? 'Las notas de reunión' : 'Los subtítulos en vivo';
   if (!d().premium()) return { ok: false, error: `${name} son parte de Michi Premium.` };
-  if (d().platform !== 'win32' || !d().helperReady()) return { ok: false, error: 'El ayudante de Windows de Notch no está listo.' };
+  if (d().platform !== 'win32' || !d().helperReady()) return { ok: false, error: 'El ayudante de Windows de Michi no está listo.' };
   if (!d().modelReady()) return { ok: false, error: 'Descarga Whisper en la Casa › Voz para que Michi entienda el audio.' };
   if (status.phase !== 'idle') {
     return status.mode === mode ? { ok: true, already: true } : { ok: false, error: 'Michi ya está escuchando. Detén lo otro primero.' };

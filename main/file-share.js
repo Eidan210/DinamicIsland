@@ -48,7 +48,7 @@ function downloadPage(files, route) {
     return `<li><a href="${route}/${index}"><strong>${escapeHtml(name)}</strong><small>${size}</small><span>Descargar</span></a></li>`;
   }).join('');
   return `<!doctype html><html lang="es"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Archivos de Notch</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Archivos de Michi</title>
 <style>
 :root{color-scheme:light dark;font:16px system-ui;color:#17263a;background:#edf2f8}
 body{margin:0} main{max-width:32rem;margin:auto;padding:clamp(1.2rem,6vw,2.5rem)}
@@ -62,7 +62,7 @@ a:focus-visible{outline:2px solid #2971b8;outline-offset:3px}
 @media(prefers-color-scheme:dark){:root{color:#edf5ff;background:#101a2a}a{background:#1a2b42;border-color:#354963}
 p,a small{color:#b1c4dd}a span{background:#a9d1ff;color:#142a46}}
 </style>
-<main><h1>Archivos de Notch</h1><p>Toca un archivo para descargarlo. El enlace vence diez minutos después de crearse.</p>
+<main><h1>Archivos de Michi</h1><p>Toca un archivo para descargarlo. El enlace vence diez minutos después de crearse.</p>
 <ul>${list}</ul></main></html>`;
 }
 
@@ -79,7 +79,7 @@ async function sendFile(request, response, selected) {
     const original = selected.stat;
     if (!stat.isFile() || stat.dev !== original.dev || stat.ino !== original.ino ||
         stat.size !== original.size || stat.mtimeMs !== original.mtimeMs) {
-      respond(response, 410, 'El archivo cambió. Genera otro enlace desde Notch.');
+      respond(response, 410, 'El archivo cambió. Genera otro enlace desde Michi.');
       return;
     }
     if (response.destroyed) return;

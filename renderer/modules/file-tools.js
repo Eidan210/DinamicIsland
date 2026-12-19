@@ -19,7 +19,7 @@ const ERROR_TEXT = {
   extension: 'Elige la extensión del formato seleccionado.',
   write: 'No se pudo guardar la copia en esa ubicación.',
   'zip-size': 'Los archivos superan los 200 MB que admite un ZIP desde la bandeja.',
-  network: 'No se pudo abrir el envío local. Comprueba la conexión a la red y el permiso de Notch en el firewall de Windows.',
+  network: 'No se pudo abrir el envío local. Comprueba la conexión a la red y el permiso de Michi en el firewall de Windows.',
 };
 
 const panel = $('file-tools');

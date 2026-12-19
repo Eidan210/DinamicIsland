@@ -439,7 +439,7 @@ function fetchIcsContent(rawUrl, redirectCount = 0) {
       {
         timeout: FETCH_TIMEOUT_MS,
         headers: {
-          'User-Agent': 'Notch-DynamicIsland/1.0',
+          'User-Agent': 'Michi-DynamicIsland/1.0',
           Accept: 'text/calendar, text/plain, */*',
         },
       },

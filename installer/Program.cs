@@ -69,12 +69,15 @@ namespace MichiSetup
             int session;
             using (var self = Process.GetCurrentProcess()) session = self.SessionId;
             var running = false;
-            foreach (var process in Process.GetProcessesByName("Notch"))
+            foreach (var name in new[] { "Michi", "Notch" })
             {
-                using (process)
+                foreach (var process in Process.GetProcessesByName(name))
                 {
-                    try { if (process.SessionId == session && !process.HasExited) running = true; }
-                    catch (InvalidOperationException) { }
+                    using (process)
+                    {
+                        try { if (process.SessionId == session && !process.HasExited) running = true; }
+                        catch (InvalidOperationException) { }
+                    }
                 }
             }
             if (running)

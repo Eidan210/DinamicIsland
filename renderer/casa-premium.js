@@ -528,7 +528,7 @@ const HEY_ERRORS = {
   mic_permission_denied: 'Windows no deja usar el micrófono. Actívalo en Configuración › Privacidad › Micrófono.',
   no_microphone: 'No hay ningún micrófono conectado.',
   model_missing: 'Falta el modelo de Whisper para entender la orden. Descárgalo en el dictado de arriba.',
-  helper_not_ready: 'El ayudante de Windows de Notch no está listo.',
+  helper_not_ready: 'El ayudante de Windows de Michi no está listo.',
   busy: 'El micrófono estaba ocupado con otro dictado.',
 };
 
@@ -541,7 +541,7 @@ function renderHeyMichi(status) {
     disabled: ['Hey Michi está apagado', 'Actívalo abajo y di «Hey Michi» seguido de tu orden. Por escrito funciona siempre, en la paleta de la isla (Ctrl+K).'],
     premium: ['Hey Michi es de Premium', 'Activa tu licencia en Licencia y actualizaciones para usarlo.'],
     model: ['Falta el modelo de activación', 'Es un archivo pequeño que reconoce «Hey Michi» sin internet. Descárgalo una vez.'],
-    helper: ['Esperando el ayudante de Windows', 'Hey Michi necesita el ayudante de Notch en marcha.'],
+    helper: ['Esperando el ayudante de Windows', 'Hey Michi necesita el ayudante de Windows en marcha.'],
     gaming: ['En pausa por el modo juego', 'Vuelve a escuchar al salir del juego.'],
     dictation: ['En pausa mientras dictas', 'Vuelve a escuchar al terminar el dictado.'],
   };

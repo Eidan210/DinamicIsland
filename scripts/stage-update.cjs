@@ -2,7 +2,7 @@
 
 // Prepara una actualización después de `npm run build:installer`:
 //   out/updates/latest.yml  (versión, archivo, sha512, tamaño y firma Ed25519)
-//   out/updates/Notch-Setup-<versión>-x64.exe  (el instalador NSIS, que acepta /S)
+//   out/updates/Michi-Setup-<versión>-x64.exe  (el instalador NSIS, que acepta /S)
 // Súbelos a la carpeta MICHI_UPDATES_DIR del servidor (o pon esa variable aquí y se copian).
 
 const fs = require('node:fs');

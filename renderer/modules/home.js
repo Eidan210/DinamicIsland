@@ -462,7 +462,7 @@ async function saveNow() {
     kind: 'error',
     tone: 'warning',
     title: 'No se pudo guardar Home',
-    text: 'Los widgets se quedan así hasta que cierres Notch, pero no se guardaron en home.json.',
+    text: 'Los widgets se quedan así hasta que cierres Michi, pero no se guardaron en home.json.',
   });
 }
 

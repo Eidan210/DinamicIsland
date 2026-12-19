@@ -13,7 +13,7 @@ const premium = process.argv.includes('--premium');
 const engine = path.join(root, 'out', premium ? 'installer-engine-premium' : 'installer-engine');
 const release = premium ? path.join(root, 'out', 'installer-release', 'premium') : path.join(root, 'out', 'installer-release');
 const sources = path.join(root, 'installer');
-const artifactTemplate = premium ? 'Notch-Premium-Setup-${version}-${arch}.${ext}' : build.win.artifactName;
+const artifactTemplate = premium ? 'Michi-Premium-Setup-${version}-${arch}.${ext}' : build.win.artifactName;
 const artifact = artifactTemplate.replace('${version}', version).replace('${arch}', 'x64').replace('${ext}', 'exe');
 const framework = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
 

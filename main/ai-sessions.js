@@ -263,7 +263,7 @@ async function handleAgyEvent(eventName, payload, signal) {
   const cwd =
     workspaceFromList || firstString(payload, ['cwd', 'workspace', 'workspacePath', 'workspace_path', 'projectRoot']);
   if (isIgnored(cwd)) {
-    return eventName === 'PreToolUse' ? { decision: 'deny', reason: 'El chat de Notch no usa herramientas.' } : {};
+    return eventName === 'PreToolUse' ? { decision: 'deny', reason: 'El chat de Michi no usa herramientas.' } : {};
   }
   lastEventAt = Date.now();
 

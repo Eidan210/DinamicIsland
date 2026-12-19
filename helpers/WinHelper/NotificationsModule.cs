@@ -599,9 +599,9 @@ internal static class NotificationsModule
         if (!string.IsNullOrWhiteSpace(appId))
         {
             if (appId.Equals("com.eidancuadros.notch", StringComparison.OrdinalIgnoreCase)) return true;
-            if (appId.Equals("Notch", StringComparison.OrdinalIgnoreCase)) return true;
+            if (appId.Equals("Michi", StringComparison.OrdinalIgnoreCase) || appId.Equals("Notch", StringComparison.OrdinalIgnoreCase)) return true;
         }
-        if (!string.IsNullOrWhiteSpace(appName) && appName.Equals("Notch", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(appName) && (appName.Equals("Michi", StringComparison.OrdinalIgnoreCase) || appName.Equals("Notch", StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }

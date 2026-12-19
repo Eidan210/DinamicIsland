@@ -13,7 +13,7 @@ const { settingsPage, protectNavigation } = require('./window-security');
 let casaWindow = null;
 
 /**
- * Abre la Casa de Clawd o la enfoca si ya está abierta.
+ * Abre los Ajustes o los enfoca si ya está abierta.
  * @returns {BrowserWindow}
  */
 function openCasaClawd() {
@@ -28,7 +28,7 @@ function openCasaClawd() {
     height: 740,
     minWidth: 760,
     minHeight: 520,
-    title: 'Casa de Clawd — Ajustes de Notch',
+    title: 'Ajustes de Michi',
     backgroundColor: '#0c0c10',
     autoHideMenuBar: true,
     show: false,

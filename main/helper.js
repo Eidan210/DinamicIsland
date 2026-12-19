@@ -78,7 +78,7 @@ function setStatus(status) {
       tone: 'warning',
       title: 'Falta el helper de Windows',
       text: app.isPackaged
-        ? 'Sin él no hay música, volumen ni portapapeles. Reinstala Notch.'
+        ? 'Sin él no hay música, volumen ni portapapeles. Reinstala Michi.'
         : 'Sin él no hay música, volumen ni portapapeles. Compílalo con: npm run build:helper',
       alert: true,
     });

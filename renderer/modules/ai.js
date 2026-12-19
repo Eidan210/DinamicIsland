@@ -1123,7 +1123,7 @@ function renderPlan(decision) {
 function setActions(buttons) {
   const terminal = button('En la terminal', 'decision-terminal', () => decide('terminal'));
   terminal.prepend(icon('#i-terminal', 'decision-terminal-icon'));
-  terminal.title = 'Que te pregunte la terminal (Notch no decide)';
+  terminal.title = 'Que te pregunte la terminal (Michi no decide)';
   const spacer = document.createElement('span');
   spacer.className = 'decision-spacer';
   decisionActions.replaceChildren(terminal, spacer, ...buttons);

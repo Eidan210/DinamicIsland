@@ -440,7 +440,7 @@ function setMode(nextMode, { focus = true, prefillFromAsk = false, prefillText =
 
   if (translateToggleEl) {
     translateToggleEl.setAttribute('aria-pressed', String(isTranslate));
-    translateToggleEl.title = isTranslate ? 'Volver a Ask Notch (Tab)' : 'Cambiar a Traductor (Tab)';
+    translateToggleEl.title = isTranslate ? 'Volver a Pregúntale a Michi (Tab)' : 'Cambiar a Traductor (Tab)';
   }
   if (translateTitleEl) translateTitleEl.hidden = !isTranslate;
   if (askPaneEl) askPaneEl.hidden = normalized !== 'ask';

@@ -48,7 +48,7 @@ function nativeAction(session, args) {
     const id = randomUUID();
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error('El control de Windows no respondió. Reinicia Notch después de compilar WinHelper.'));
+      reject(new Error('El control de Windows no respondió. Reinicia Michi después de compilar WinHelper.'));
       stopSession(session, 'Windows no respondió');
     }, 12000);
     pending.set(id, { resolve, reject, timer, session });

@@ -38,6 +38,11 @@
 'use strict';
 
 const { app, Menu, powerMonitor, screen, session } = require('electron');
+// La app ahora se llama Michi, pero sus datos siguen en %APPDATA%\Notch:
+// así nadie pierde ajustes, notas ni licencia al actualizar.
+if (!app.commandLine.hasSwitch('studio-preview')) {
+  try { app.setPath('userData', require('node:path').join(app.getPath('appData'), 'Notch')); } catch {}
+}
 const { APP_ID, state } = require('./main/state');
 const { sendToRenderer, installRendererPermissions } = require('./main/bridge');
 const config = require('./main/config');
@@ -157,7 +162,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   const vaultWrites = require('./main/memory-vault').flushVault();
   gaming.shutdown?.();
   try { require('./main/file-share').stopShare?.(); } catch {}
-  try { require('./main/computer-control').stopComputer?.('Notch cerrado'); } catch {}
+  try { require('./main/computer-control').stopComputer?.('Michi cerrado'); } catch {}
   try { require('./main/ai-translate').cancelTranslation?.(); } catch {}
   try {
     screen?.removeListener?.('display-metrics-changed', onDisplaysChanged);
@@ -175,7 +180,7 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   // Chromium puede escribir antes algún error de "cache" (Acceso denegado):
   // es esta copia intentando usar la caché de la que ya está abierta. Es inofensivo.
-  console.log('[notch] Notch ya estaba abierto: le pido que abra su panel y cierro esta copia.');
+  console.log('[michi] Michi ya estaba abierto: le pido que abra su panel y cierro esta copia.');
   app.quit();
 } else {
   // Windows agrupa las notificaciones por este identificador.
