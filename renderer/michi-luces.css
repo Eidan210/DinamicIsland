@@ -99,6 +99,10 @@
   transition: opacity 900ms ease;
 }
 
+#island #voice-banner[data-state="recording"] .voice-mic-icon {
+  animation: michi-glow-spin 3s linear infinite;
+}
+
 #island .island-halo[data-active="true"] {
   opacity: 0.9;
   animation: michi-glow-spin 5s linear infinite, michi-glow-breathe 2.6s ease-in-out infinite alternate;
@@ -112,13 +116,13 @@
   --michi-glow-colors: #ff6b81, #ff9fb1, #ff6b81;
 }
 
-:root[data-reduce-motion="true"] #island .island-halo,
-.stage[data-light-suspended="true"] #island .island-halo {
+:root[data-reduce-motion="true"] #island :is(.island-halo, #voice-banner .voice-mic-icon),
+.stage[data-light-suspended="true"] #island :is(.island-halo, #voice-banner .voice-mic-icon) {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #island .island-halo {
+  #island :is(.island-halo, #voice-banner .voice-mic-icon) {
     animation: none;
   }
 }

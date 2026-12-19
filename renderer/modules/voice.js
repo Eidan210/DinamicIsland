@@ -17,6 +17,7 @@ import { runOnFrames, stopOnBeat } from './beat.js';
 import { startListenHalo, setListenLevel, stopListenHalo, showVoiceLight } from './light.js';
 import { playClipboardMotion } from './clipboard-motion.js';
 import { showPasteHandoff } from './key-cue.js';
+import { createVoiceRibbons } from './voice-ribbons.js';
 
 // La voz nace en el centro y llega a los extremos con un pequeño retraso.
 const ENVELOPE = [0.24, 0.44, 0.7, 0.92, 1.1, 0.92, 0.7, 0.44, 0.24];
@@ -26,6 +27,7 @@ let statusTextEl = null;
 let shortcutHintEl = null;
 let spinnerEl = null;
 let waveformEl = null;
+let ribbons = null; // cintas de luz del borrador (voice-ribbons.js)
 let waveAuraEl = null;
 let waveRibbonEl = null;
 let waveFilamentEl = null;
@@ -254,6 +256,7 @@ export function initVoice() {
   shortcutHintEl = $('voice-shortcut-hint');
   spinnerEl = $('voice-spinner');
   waveformEl = $('voice-waveform');
+  ribbons = createVoiceRibbons(waveformEl);
   waveAuraEl = $('voice-wave-aura');
   waveRibbonEl = $('voice-wave-ribbon');
   waveFilamentEl = $('voice-wave-filament');
@@ -533,6 +536,7 @@ function startWaveformAnimation() {
     const tau = target > smoothLevel ? .026 : .128;
     smoothLevel += (target - smoothLevel) * (1 - Math.exp(-seconds / tau));
     if (smoothLevel < .006) smoothLevel = 0;
+    ribbons?.draw(smoothLevel, now);
     if (resting && smoothLevel === 0) return;
     levelTrail.unshift(smoothLevel);
     levelTrail.pop();
@@ -555,6 +559,7 @@ function startWaveformAnimation() {
 /** Detiene la animación con stopOnBeat garantizando 0% de CPU en reposo. */
 function stopWaveformAnimation() {
   stopOnBeat('voice-wave');
+  ribbons?.clear();
   waveRunning = false;
   smoothLevel = 0;
   waveLastFrame = 0;

@@ -652,6 +652,161 @@
   display: none;
 }
 
+/* -- Avisos de teclas y volumen como el borrador --------------------------------
+   Teclas: el icono blanco sin caja, la palabra y las teclas en fichas; Bloq Mayús
+   enciende su lucecita verde. Volumen: una sola fila con el altavoz, la barra
+   y el número. */
+:root #island .key-alert .key-chip,
+:root #island:is([data-cue="caps-on"], [data-cue="shift"]) .key-alert .key-chip {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+
+:root #island[data-cue="caps-on"] .key-alert .key-chip::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #34c759;
+  box-shadow: 0 0 6px #34c759;
+  animation: michi-led 0.3s ease-out both;
+}
+
+@keyframes michi-led {
+  from { opacity: 0; scale: 0.4; }
+  to { opacity: 1; scale: 1; }
+}
+
+:root #island .key-alert .key-chip svg {
+  color: #fff;
+  animation: michi-key-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes michi-key-pop {
+  from { scale: 0.6; }
+  to { scale: 1; }
+}
+
+:root #island .key-alert .key-label {
+  color: #f5f5f7;
+  font: 600 13px/1 var(--pro-font);
+}
+
+:root #island .key-alert .key-state {
+  color: rgba(235, 235, 245, 0.6);
+  font: 500 12.5px/1 var(--pro-font);
+}
+
+:root #island[data-cue="caps-on"] .key-alert .key-state {
+  color: #34c759;
+}
+
+:root #island .key-alert .key-trailing kbd {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  color: #f5f5f7;
+  font: 600 11px/20px var(--pro-font);
+}
+
+:root #stage #island[data-shape="volume"] {
+  width: 300px;
+  height: 40px;
+  --island-radius: 20px;
+  border-radius: 20px;
+}
+
+:root #island[data-shape="volume"] .volume {
+  gap: 12px;
+  padding: 0 18px 0 12px;
+}
+
+:root #island .volume .volume-device-art {
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  background: transparent;
+}
+
+:root #island .volume .volume-icon {
+  width: 20px;
+  height: 20px;
+}
+
+:root #island .volume .volume-content {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+:root #island .volume .volume-heading {
+  order: 2;
+  flex: none;
+}
+
+:root #island .volume .volume-name {
+  display: none;
+}
+
+:root #island .volume .volume-value {
+  min-width: 26px;
+  color: #f5f5f7;
+  font: 600 13px/1 var(--pro-font);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+:root #island .volume .volume-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+:root #island .volume .volume-fill {
+  border-radius: 3px;
+  background: #fff;
+  transition: transform 0.42s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* -- Dictado: micrófono de colores y las cintas de luz del borrador -------------- */
+:root #island #voice-banner .voice-waveform {
+  position: relative;
+}
+
+:root #island #voice-banner .voice-wave-svg {
+  opacity: 0;
+}
+
+.michi-voice-ribbons {
+  position: absolute;
+  inset: -10px 0;
+  width: 100%;
+  height: calc(100% + 20px);
+  pointer-events: none;
+}
+
+:root #island #voice-banner[data-state="recording"] .voice-mic-icon {
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(from var(--michi-glow-angle, 0deg), #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c);
+  box-shadow: 0 0 0 calc(3px + 5px * var(--voice-energy, 0)) rgba(255, 255, 255, 0.08);
+  color: #fff;
+  transition: box-shadow 0.12s ease-out;
+}
+
 /* ---------- 10. Panel del rediseño: como el borrador aprobado ----------
    Negro con un velo frío abajo. Arriba: pestañas con palabra (Inicio, Música,
    IA, Focus y «Más»), Michi en el centro y solo buscar, ajustes y cerrar.
