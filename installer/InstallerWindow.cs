@@ -29,10 +29,6 @@ namespace MichiSetup
         private const double TrackHeight = 6;
         private const double KittenWidth = 38;
         private const double KittenHeight = 35;
-        private const double ArtCenter = 88;
-        private const double RingRadius = 70;
-        private const double RingThickness = 2.5;
-        private const double RingLength = 2 * Math.PI * RingRadius / RingThickness;
         private static readonly Brush Paper = ColorBrush("#0A0A0B");
         private static readonly Brush Panel = ColorBrush("#141518");
         private static readonly Brush Edge = ColorBrush("#2A2B30");
@@ -43,16 +39,11 @@ namespace MichiSetup
 
         private readonly ImageSource logo;
         private readonly Grid viewport = new Grid { ClipToBounds = true };
-        private readonly Border[] stepBadges = new Border[3];
-        private readonly TextBlock[] stepLabels = new TextBlock[3];
-        private readonly TranslateTransform stepPosition = new TranslateTransform();
-        private readonly RotateTransform orbitRotation = new RotateTransform(-33, ArtCenter, ArtCenter);
         private readonly Func<IProgress<InstallProgress>, bool?, Task<InstallResult>> install;
         private readonly bool initialStartup;
         private readonly bool motion;
         private readonly Button dismiss;
         private FrameworkElement scene;
-        private System.Windows.Shapes.Path progressRing;
         private RectangleGeometry progressClip;
         private TranslateTransform sweep;
         private TextBlock progressStatus;
@@ -62,11 +53,14 @@ namespace MichiSetup
         private TranslateTransform kittenHop;
         private readonly ImageSource[] walkFrames;
         private readonly ImageSource sitFrame;
+        private readonly ImageSource waveFrame;
+        private readonly ImageSource lieFrame;
+        private readonly string versionText;
+        private Border topIsland;
         private bool? startupChoice;
         private InstallResult installed;
         private bool busy;
         private bool workingMotion;
-        private int activeStep = -1;
         private double reportedProgress;
         private InstallPhase? shownPhase;
         private DateTime shownSince;
@@ -80,12 +74,15 @@ namespace MichiSetup
             this.logo = logo;
             walkFrames = new[] { LoadFrame("MichiSetup.Walk1"), LoadFrame("MichiSetup.Walk2"), LoadFrame("MichiSetup.Walk3"), LoadFrame("MichiSetup.Walk4") };
             sitFrame = LoadFrame("MichiSetup.Sit");
+            waveFrame = LoadFrame("MichiSetup.Wave");
+            lieFrame = LoadFrame("MichiSetup.Lie");
+            versionText = version;
             this.initialStartup = initialStartup;
             this.install = install;
             Title = "Instalador de " + Program.ProductName;
             Icon = logo;
-            Width = Math.Min(844, SystemParameters.WorkArea.Width - 16);
-            Height = Math.Min(530, SystemParameters.WorkArea.Height - 16);
+            Width = Math.Min(820, SystemParameters.WorkArea.Width - 16);
+            Height = Math.Min(540, SystemParameters.WorkArea.Height - 16);
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -99,35 +96,38 @@ namespace MichiSetup
                 GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(0)
             });
 
-            var frame = new Grid { Width = 844, Height = 530, Background = Paper };
-            frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
-            frame.RowDefinitions.Add(new RowDefinition());
-            var main = new Grid { Margin = new Thickness(16, 0, 16, 16) };
-            main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
-            main.ColumnDefinitions.Add(new ColumnDefinition());
-            main.Children.Add(CreateRail(version));
-            Grid.SetColumn(viewport, 1);
-            main.Children.Add(viewport);
-            Grid.SetRow(main, 1);
-            frame.Children.Add(main);
+            // Una sola columna centrada. Arriba vive la isla de Michi, como en Windows después
+            // de instalar; mientras instala, la isla es la barra de progreso.
+            var light = new RadialGradientBrush { Center = new Point(.5, .16), GradientOrigin = new Point(.5, .16), RadiusX = .62, RadiusY = .58 };
+            light.GradientStops.Add(new GradientStop(ColorFrom("#1B2238"), 0));
+            light.GradientStops.Add(new GradientStop(ColorFrom("#0B0C10"), 1));
+            light.Freeze();
+            var frame = new Grid { Width = 820, Height = 540, Background = light, ClipToBounds = true };
+            viewport.Margin = new Thickness(0, 70, 0, 0);
+            frame.Children.Add(viewport);
 
-            var header = new DockPanel { Margin = new Thickness(23, 0, 17, 0), Background = Brushes.Transparent };
+            topIsland = new Border
+            {
+                Width = 200, Height = 36, CornerRadius = new CornerRadius(18), Background = Brushes.Black,
+                BorderBrush = ColorBrush("#1FFFFFFF"), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 22, 0, 0), IsHitTestVisible = false,
+                Child = KittenImage(sitFrame, 27, 25)
+            };
+            frame.Children.Add(topIsland);
+
+            var header = new Grid { Height = 64, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent };
             header.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
             dismiss = ActionButton("×", false, 38, 34);
-            dismiss.Margin = new Thickness(0);
+            dismiss.Margin = new Thickness(0, 0, 16, 0);
+            dismiss.HorizontalAlignment = HorizontalAlignment.Right;
             dismiss.VerticalAlignment = VerticalAlignment.Center;
             AutomationProperties.SetName(dismiss, "Cerrar instalador");
             dismiss.Click += (s, e) => Close();
-            DockPanel.SetDock(dismiss, Dock.Right);
             header.Children.Add(dismiss);
-
-            var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            brand.Children.Add(Logo(28));
-            brand.Children.Add(Label(Program.ProductName, 19, Ink, FontWeights.SemiBold, new Thickness(11, 0, 0, 0)));
-            header.Children.Add(brand);
             frame.Children.Add(header);
             Content = new Viewbox { Stretch = Stretch.Uniform, Child = frame };
-            Loaded += (s, e) => { ShowWelcome(); EnterVisual(heroMark, .78, 0, 440); };
+            Loaded += (s, e) => { ShowWelcome(); if (heroMark != null) EnterVisual(heroMark, .78, 0, 440); };
             Activated += (s, e) => UpdateWorkingMotion();
             Deactivated += (s, e) => UpdateWorkingMotion();
             IsVisibleChanged += (s, e) => UpdateWorkingMotion();
@@ -142,154 +142,64 @@ namespace MichiSetup
             base.OnClosing(e);
         }
 
-        private Border CreateRail(string version)
-        {
-            var rail = new Grid();
-            var light = new RadialGradientBrush
-            {
-                Center = new Point(.48, .30), GradientOrigin = new Point(.48, .30), RadiusX = .82, RadiusY = .60
-            };
-            light.GradientStops.Add(new GradientStop(ColorFrom("#1D1E22"), 0));
-            light.GradientStops.Add(new GradientStop(ColorFrom("#141518"), .75));
-            light.GradientStops.Add(new GradientStop(ColorFrom("#0E0F11"), 1));
-            var stack = new StackPanel { Margin = new Thickness(25, 23, 25, 22) };
-            stack.Children.Add(Label("MICHI PARA WINDOWS", 11, Dim, FontWeights.SemiBold));
-            stack.Children.Add(CreateArtwork());
-
-            var labels = new[] { "Bienvenida", "Instalación", "Finalización" };
-            var steps = new Grid { Height = StepHeight * labels.Length };
-            steps.Children.Add(new Border
-            {
-                Height = 34, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(10),
-                Background = ColorBrush("#1E1F23"), BorderBrush = ColorBrush("#33353A"), BorderThickness = new Thickness(1),
-                RenderTransform = stepPosition, IsHitTestVisible = false
-            });
-            var rows = new StackPanel();
-            for (int index = 0; index < labels.Length; index++)
-            {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Height = StepHeight, Margin = new Thickness(7, 0, 0, 0) };
-                stepBadges[index] = new Border
-                {
-                    Width = 25, Height = 25, Margin = new Thickness(0, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center,
-                    CornerRadius = new CornerRadius(8), Background = Panel,
-                    BorderBrush = Edge, BorderThickness = new Thickness(1),
-                    Child = Label((index + 1).ToString(), 12, Dim, FontWeights.SemiBold)
-                };
-                ((TextBlock)stepBadges[index].Child).HorizontalAlignment = HorizontalAlignment.Center;
-                stepLabels[index] = Label(labels[index], 14, Dim, FontWeights.Medium, new Thickness(10, 0, 0, 4));
-                row.Children.Add(stepBadges[index]);
-                row.Children.Add(stepLabels[index]);
-                rows.Children.Add(row);
-            }
-            steps.Children.Add(rows);
-            stack.Children.Add(steps);
-            rail.Children.Add(stack);
-            var buildLabel = Label("Versión " + version, 12, Dim, FontWeights.Normal, new Thickness(25, 0, 0, 22));
-            buildLabel.VerticalAlignment = VerticalAlignment.Bottom;
-            rail.Children.Add(buildLabel);
-            return new Border
-            {
-                CornerRadius = new CornerRadius(20), BorderBrush = Edge, BorderThickness = new Thickness(1), Child = rail,
-                Margin = new Thickness(0, 0, 1, 0), Background = light
-            };
-        }
-
-        private Grid CreateArtwork()
-        {
-            var art = new Grid { Height = 193, IsHitTestVisible = false };
-            var track = new Canvas
-            {
-                Width = ArtCenter * 2, Height = ArtCenter * 2,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-            };
-            var halo = new RadialGradientBrush(ColorFrom("#1FFFFFFF"), Colors.Transparent);
-            var glow = new Ellipse { Width = 168, Height = 168, Fill = halo };
-            Canvas.SetLeft(glow, 4);
-            Canvas.SetTop(glow, 4);
-            track.Children.Add(glow);
-            var outline = new Ellipse
-            {
-                Width = 160, Height = 160, Stroke = ColorBrush("#303237"), StrokeThickness = 1,
-                StrokeDashArray = new DoubleCollection { 1.2, 4.8 }
-            };
-            Canvas.SetLeft(outline, ArtCenter - 80);
-            Canvas.SetTop(outline, ArtCenter - 80);
-            track.Children.Add(outline);
-
-            var top = new Point(ArtCenter, ArtCenter - RingRadius);
-            var bottom = new Point(ArtCenter, ArtCenter + RingRadius);
-            var radius = new Size(RingRadius, RingRadius);
-            var figure = new PathFigure { StartPoint = top, IsFilled = false };
-            figure.Segments.Add(new ArcSegment(bottom, radius, 0, false, SweepDirection.Clockwise, true));
-            figure.Segments.Add(new ArcSegment(top, radius, 0, false, SweepDirection.Clockwise, true));
-            var circle = new PathGeometry(new[] { figure });
-            circle.Freeze();
-            track.Children.Add(new System.Windows.Shapes.Path { Data = circle, Stroke = ColorBrush("#2C2E33"), StrokeThickness = 1 });
-            progressRing = new System.Windows.Shapes.Path
-            {
-                Data = circle, Stroke = new LinearGradientBrush(ColorFrom("#FFFFFF"), ColorFrom("#9A9DA6"), 45),
-                StrokeThickness = RingThickness, StrokeDashArray = new DoubleCollection { RingLength, RingLength },
-                StrokeDashCap = PenLineCap.Flat, StrokeDashOffset = RingLength
-            };
-            track.Children.Add(progressRing);
-
-            var orbit = new Canvas { Width = ArtCenter * 2, Height = ArtCenter * 2, RenderTransform = orbitRotation };
-            var signal = new Ellipse { Width = 8, Height = 8, Fill = ColorBrush("#FFFFFF"), Stroke = ColorBrush("#6E717A"), StrokeThickness = 1 };
-            Canvas.SetLeft(signal, ArtCenter - 4);
-            Canvas.SetTop(signal, ArtCenter - RingRadius - 4);
-            orbit.Children.Add(signal);
-            var echo = new Ellipse { Width = 4, Height = 4, Fill = ColorBrush("#8E919A") };
-            Canvas.SetLeft(echo, ArtCenter - 2);
-            Canvas.SetTop(echo, ArtCenter + RingRadius - 2);
-            orbit.Children.Add(echo);
-            track.Children.Add(orbit);
-            art.Children.Add(track);
-            heroMark = Logo(100);
-            art.Children.Add(heroMark);
-            return art;
-        }
-
-        private void SetStep(int selected)
-        {
-            var initialPosition = stepPosition.Y;
-            stepPosition.BeginAnimation(TranslateTransform.YProperty, null);
-            stepPosition.Y = selected * StepHeight;
-            if (motion && activeStep >= 0 && activeStep != selected)
-            {
-                stepPosition.BeginAnimation(TranslateTransform.YProperty, Spring(initialPosition, stepPosition.Y, 360));
-                EnterVisual(stepBadges[selected], .81, 2, 355);
-            }
-            activeStep = selected;
-            for (int index = 0; index < stepBadges.Length; index++)
-            {
-                var badge = stepBadges[index];
-                var label = (TextBlock)badge.Child;
-                label.Text = index < selected ? "✓" : (index + 1).ToString();
-                badge.Background = index == selected ? Mint : Panel;
-                badge.BorderBrush = index <= selected ? Mint : Edge;
-                label.Foreground = index == selected ? Dark : (index < selected ? Mint : Dim);
-                stepLabels[index].Foreground = index == selected ? Ink : Dim;
-            }
-        }
-
         private void ShowWelcome()
         {
             var stack = ContentStack();
-            stack.Children.Add(Label("Tu isla en Windows 11", 14, Dim, FontWeights.SemiBold));
-            stack.Children.Add(Heading("Bienvenido a " + Program.ProductName));
+            var hero = new Grid { Width = 260, Height = 150, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
+            hero.Children.Add(new Ellipse { Width = 230, Height = 150, Fill = new RadialGradientBrush(ColorFrom("#3AFF9A3C"), Colors.Transparent) });
+            var michi = KittenImage(waveFrame ?? sitFrame, 128, 118);
+            michi.VerticalAlignment = VerticalAlignment.Bottom;
+            michi.Margin = new Thickness(0, 0, 0, 6);
+            hero.Children.Add(michi);
+            heroMark = hero;
+            stack.Children.Add(hero);
+            stack.Children.Add(Heading("Te damos la bienvenida a " + Program.ProductName));
 #if PREMIUM
-            stack.Children.Add(Paragraph("Abre acciones y notas con la paleta. Convierte conversaciones en borradores con Qwen3 local."));
+            stack.Children.Add(Paragraph("Tu isla dinámica para Windows, con IA en tu PC, notas y la paleta Ctrl + K."));
 #else
-            stack.Children.Add(Paragraph("Controla tu música, organiza sesiones de Focus y consulta tus agentes de IA desde la parte superior del escritorio."));
+            stack.Children.Add(Paragraph("Tu isla dinámica para Windows"));
 #endif
-            stack.Children.Add(CreateStartupOption());
-            var start = ActionButton("Instalar " + Program.ProductName + "   →", true);
+            var option = CreateStartupOption();
+            stack.Children.Add(option);
+            var start = ActionButton("Instalar", true, 220, 46);
+            start.HorizontalAlignment = HorizontalAlignment.Center;
             start.IsDefault = true;
             start.Click += async (s, e) => await BeginInstall();
             stack.Children.Add(start);
-            stack.Children.Add(FinePrint("Se instalará para tu usuario de Windows."));
-            SetStep(0);
+            stack.Children.Add(FinePrint("Se instala solo para tu usuario de Windows. Versión " + versionText));
+            ShowIsland(true);
             ShowScene(stack, start);
+            WaveHello(michi);
+        }
+
+        // Michi saluda y se sienta, una y otra vez, mientras esperas en la bienvenida.
+        private void WaveHello(Image michi)
+        {
+            if (!motion || waveFrame == null || sitFrame == null) return;
+            var greeting = new ObjectAnimationUsingKeyFrames { Duration = DurationMs(3200), RepeatBehavior = RepeatBehavior.Forever };
+            greeting.KeyFrames.Add(new DiscreteObjectKeyFrame(waveFrame, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            greeting.KeyFrames.Add(new DiscreteObjectKeyFrame(sitFrame, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1600))));
+            michi.BeginAnimation(Image.SourceProperty, greeting);
+            var hop = new TranslateTransform();
+            michi.RenderTransform = hop;
+            var jump = new DoubleAnimationUsingKeyFrames { Duration = DurationMs(3200), RepeatBehavior = RepeatBehavior.Forever };
+            jump.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            jump.KeyFrames.Add(new EasingDoubleKeyFrame(-12, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(260)), EaseOut()));
+            jump.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(600)), new BounceEase { Bounces = 1, Bounciness = 3, EasingMode = EasingMode.EaseOut }));
+            jump.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(3200))));
+            hop.BeginAnimation(TranslateTransform.YProperty, jump);
+        }
+
+        // La isla de arriba se esconde mientras instala, porque entonces la isla es la barra.
+        private void ShowIsland(bool visible)
+        {
+            if (topIsland == null) return;
+            var target = visible ? 1.0 : 0.0;
+            topIsland.BeginAnimation(OpacityProperty, null);
+            var from = topIsland.Opacity;
+            topIsland.Opacity = target;
+            if (motion && from != target) topIsland.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(from, target, DurationMs(220)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
         }
 
         private CheckBox CreateStartupOption()
@@ -360,8 +270,8 @@ namespace MichiSetup
 
             var option = new CheckBox
             {
-                Template = template, Content = content, Width = MeterWidth, Height = 68,
-                HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 0, 13, 0),
+                Template = template, Content = content, Width = 380, Height = 68,
+                HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(12, 0, 13, 0),
                 Margin = new Thickness(0, 0, 0, 19), Background = surface, BorderBrush = outline,
                 Cursor = Cursors.Hand, IsChecked = initial
             };
@@ -438,18 +348,18 @@ namespace MichiSetup
         private void ShowInstallation()
         {
             var stack = ContentStack();
-            stack.Children.Add(Label("Instalación en curso", 14, Dim, FontWeights.SemiBold));
             var title = Heading("Instalando " + Program.ProductName);
             title.Focusable = true;
             stack.Children.Add(title);
-            progressStatus = Label("Preparando archivos…", 16, Dim, FontWeights.Normal, new Thickness(0, 0, 0, 14));
+            progressStatus = Label("Preparando archivos…", 15, Dim, FontWeights.Normal, new Thickness(0, 0, 0, 26));
+            progressStatus.HorizontalAlignment = HorizontalAlignment.Center;
+            progressStatus.TextAlignment = TextAlignment.Center;
             AutomationProperties.SetLiveSetting(progressStatus, AutomationLiveSetting.Polite);
             stack.Children.Add(progressStatus);
             stack.Children.Add(CreateProgressIsland());
-            stack.Children.Add(FinePrint("Mantén esta ventana abierta hasta que termine."));
-            SetStep(1);
+            stack.Children.Add(FinePrint("Puedes seguir usando tu PC mientras tanto."));
+            ShowIsland(false);
             ShowScene(stack, title);
-            SetRingProgress(reportedProgress);
             UpdateWorkingMotion();
         }
 
@@ -506,7 +416,7 @@ namespace MichiSetup
 
             return new Border
             {
-                Width = IslandWidth, Height = IslandHeight, HorizontalAlignment = HorizontalAlignment.Left,
+                Width = IslandWidth, Height = IslandHeight, HorizontalAlignment = HorizontalAlignment.Center,
                 CornerRadius = new CornerRadius(IslandHeight / 2), Background = Brushes.Black,
                 BorderBrush = ColorBrush("#1FFFFFFF"), BorderThickness = new Thickness(1), Child = inside,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 8, Direction = 270, Opacity = .45, Color = Colors.Black }
@@ -520,13 +430,11 @@ namespace MichiSetup
             workingMotion = play;
             if (play)
             {
-                orbitRotation.BeginAnimation(RotateTransform.AngleProperty, Loop(-33, 327, 2350));
                 sweep.BeginAnimation(TranslateTransform.XProperty, Loop(-80, TrackWidth + 1, 1360));
                 if (kitten != null && reportedProgress < 1) kitten.BeginAnimation(Image.SourceProperty, Walk());
             }
             else
             {
-                orbitRotation.BeginAnimation(RotateTransform.AngleProperty, null);
                 sweep.BeginAnimation(TranslateTransform.XProperty, null);
                 if (kitten != null) kitten.BeginAnimation(Image.SourceProperty, null);
             }
@@ -579,7 +487,6 @@ namespace MichiSetup
             if (motion) progressClip.BeginAnimation(RectangleGeometry.RectProperty,
                 new RectAnimation(initial, bounds, DurationMs(320)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
             MoveKitten(target);
-            SetRingProgress(target);
         }
 
         private static Rect MeterBounds(double progress) { return new Rect(0, 0, TrackWidth * progress, TrackHeight); }
@@ -632,93 +539,96 @@ namespace MichiSetup
             }
         }
 
-        private void SetRingProgress(double value)
-        {
-            var initial = progressRing.StrokeDashOffset;
-            var offset = RingLength * (1 - value);
-            progressRing.BeginAnimation(Shape.StrokeDashOffsetProperty, null);
-            progressRing.StrokeDashOffset = offset;
-            if (motion && initial != offset) progressRing.BeginAnimation(Shape.StrokeDashOffsetProperty,
-                new DoubleAnimation(initial, offset, DurationMs(350)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
-        }
-
         private void ShowFinish()
         {
-            SetRingProgress(1);
             var stack = ContentStack();
-            var mark = new Grid { Width = 56, Height = 56, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
-            var pulseScale = new ScaleTransform(1, 1);
-            var pulse = new Border
+            // Un check verde que se dibuja y unos puntos de colores que salen de él.
+            var mark = new Grid { Width = 140, Height = 110, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
+            var burst = new Canvas { Width = 140, Height = 110 };
+            var colors = new[] { "#FF9A3C", "#FF5E8A", "#B36BFF", "#5B8CFF", "#36D1E6" };
+            var sparks = new System.Collections.Generic.List<Ellipse>();
+            for (int index = 0; index < 10; index++)
             {
-                CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1), BorderBrush = Mint,
-                Opacity = 0, RenderTransform = pulseScale, RenderTransformOrigin = new Point(.5, .5)
-            };
-            mark.Children.Add(pulse);
+                var spark = new Ellipse { Width = 6, Height = 6, Fill = ColorBrush(colors[index % colors.Length]), Opacity = 0 };
+                Canvas.SetLeft(spark, 67);
+                Canvas.SetTop(spark, 52);
+                burst.Children.Add(spark);
+                sparks.Add(spark);
+            }
+            mark.Children.Add(burst);
+            var circleScale = new ScaleTransform(1, 1);
+            var circle = new Grid { Width = 68, Height = 68, RenderTransform = circleScale, RenderTransformOrigin = new Point(.5, .5) };
+            circle.Children.Add(new Ellipse { Fill = ColorBrush("#30D158") });
             var trace = new System.Windows.Shapes.Path
             {
-                Data = Geometry.Parse("M 0 7 L 6 13 L 20 0"), Stroke = Mint, StrokeThickness = 3,
+                Data = Geometry.Parse("M 0 11 L 10 21 L 30 0"), Stroke = Brushes.White, StrokeThickness = 5,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
-            var check = new Border
-            {
-                CornerRadius = new CornerRadius(17),
-                Background = ColorBrush("#1A1B1F"), BorderBrush = ColorBrush("#3A3C42"), BorderThickness = new Thickness(1),
-                Child = trace
-            };
-            mark.Children.Add(check);
+            circle.Children.Add(trace);
+            mark.Children.Add(circle);
             stack.Children.Add(mark);
             stack.Children.Add(Heading(Program.ProductName + " está listo"));
-            stack.Children.Add(Paragraph("Gracias por instalar " + Program.ProductName + ". También puedes abrirlo desde el menú Inicio de Windows."));
+            stack.Children.Add(Paragraph("Lo encuentras arriba, en el centro de tu pantalla. También está en el menú Inicio."));
             var startupNote = installed.StartupEnabled == null
                 ? "Windows no pudo confirmar el inicio automático. Puedes cambiarlo desde el icono de " + Program.ProductName + " junto al reloj."
-                : installed.StartupEnabled.Value ? "Inicio con Windows activado." : "Inicio con Windows desactivado.";
-            stack.Children.Add(Label(startupNote, 13, installed.StartupEnabled == null ? ColorBrush("#FFC2AA") : Dim,
-                FontWeights.Medium, new Thickness(0, 0, 0, 16)));
-            // Antes era una casilla estándar de Windows que no casaba con el tema oscuro: ahora es la misma tarjeta que "Iniciar con Windows".
-            var launch = CreateToggleCard("Abrir " + Program.ProductName, "Se abre al pulsar Finalizar.",
-                "M 4 2 L 14 8.5 L 4 15 Z", true, enabled => { });
-            stack.Children.Add(launch);
-            var done = ActionButton("Finalizar", true);
-            done.IsDefault = true;
-            done.Click += (s, e) =>
+                : installed.StartupEnabled.Value ? "Se abrirá al encender el PC." : "No se abrirá al encender el PC.";
+            var note = Label(startupNote, 13, installed.StartupEnabled == null ? ColorBrush("#FFC2AA") : Dim, FontWeights.Medium, new Thickness(0, -8, 0, 22));
+            note.HorizontalAlignment = HorizontalAlignment.Center;
+            note.TextAlignment = TextAlignment.Center;
+            stack.Children.Add(note);
+            var open = ActionButton("Abrir " + Program.ProductName, true, 220, 46);
+            open.HorizontalAlignment = HorizontalAlignment.Center;
+            open.IsDefault = true;
+            open.Click += (s, e) =>
             {
-                if (launch.IsChecked == true)
-                {
-                    try { Process.Start(new ProcessStartInfo(installed.Executable) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(installed.Executable) }); }
-                    catch (Exception error) { MessageBox.Show(this, error.Message, "No se pudo abrir " + Program.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
-                }
+                try { Process.Start(new ProcessStartInfo(installed.Executable) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(installed.Executable) }); }
+                catch (Exception failure) { MessageBox.Show(this, failure.Message, "No se pudo abrir " + Program.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
                 Close();
             };
-            stack.Children.Add(done);
-            SetStep(2);
-            ShowScene(stack, done);
-            if (motion)
+            stack.Children.Add(open);
+            var later = ActionButton("Ahora no", false, 220, 40);
+            later.HorizontalAlignment = HorizontalAlignment.Center;
+            later.Margin = new Thickness(0, 10, 0, 0);
+            later.Click += (s, e) => Close();
+            stack.Children.Add(later);
+            ShowIsland(true);
+            ShowScene(stack, open);
+            if (!motion) return;
+            circleScale.BeginAnimation(ScaleTransform.ScaleXProperty, Spring(.6, 1, 430));
+            circleScale.BeginAnimation(ScaleTransform.ScaleYProperty, Spring(.6, 1, 430));
+            trace.StrokeDashArray = new DoubleCollection { 9, 9 };
+            trace.StrokeDashCap = PenLineCap.Round;
+            trace.BeginAnimation(Shape.StrokeDashOffsetProperty, Stagger(9, 0, 150, 330));
+            for (int index = 0; index < sparks.Count; index++)
             {
-                EnterVisual(check, .66, 3, 430);
-                trace.StrokeDashArray = new DoubleCollection { 11, 11 };
-                trace.StrokeDashCap = PenLineCap.Round;
-                trace.BeginAnimation(Shape.StrokeDashOffsetProperty, Stagger(11, 0, 90, 270));
-                pulseScale.BeginAnimation(ScaleTransform.ScaleXProperty,
-                    new DoubleAnimation(1, 1.54, DurationMs(510)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
-                pulseScale.BeginAnimation(ScaleTransform.ScaleYProperty,
-                    new DoubleAnimation(1, 1.54, DurationMs(510)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
-                pulse.BeginAnimation(OpacityProperty, new DoubleAnimation(.65, 0, DurationMs(490))
-                    { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
+                var angle = index / (double)sparks.Count * Math.PI * 2;
+                var shift = new TranslateTransform();
+                sparks[index].RenderTransform = shift;
+                shift.BeginAnimation(TranslateTransform.XProperty, Stagger(Math.Cos(angle) * 36, Math.Cos(angle) * 66, 200, 800));
+                shift.BeginAnimation(TranslateTransform.YProperty, Stagger(Math.Sin(angle) * 36, Math.Sin(angle) * 54, 200, 800));
+                sparks[index].BeginAnimation(OpacityProperty, Stagger(1, 0, 200, 800));
             }
         }
 
         private void ShowFailure(Exception error)
         {
             var stack = ContentStack();
-            stack.Children.Add(Label("Instalación interrumpida", 14, ColorBrush("#FFC2AA"), FontWeights.SemiBold));
-            stack.Children.Add(Heading("No se instaló " + Program.ProductName));
+            var michi = KittenImage(lieFrame ?? sitFrame, 96, 88);
+            michi.HorizontalAlignment = HorizontalAlignment.Center;
+            stack.Children.Add(michi);
+            stack.Children.Add(Heading("No se pudo terminar la instalación"));
             stack.Children.Add(Paragraph("Algo interrumpió la instalación. Tus archivos no se tocaron."));
-            stack.Children.Add(Label(error.Message, 13, Dim, FontWeights.Normal, new Thickness(0, -12, 0, 22)));
-            var resume = ActionButton("Volver a intentar", true);
+            var detail = Label(error.Message, 13, Dim, FontWeights.Normal, new Thickness(0, -10, 0, 22));
+            detail.HorizontalAlignment = HorizontalAlignment.Center;
+            detail.TextAlignment = TextAlignment.Center;
+            stack.Children.Add(detail);
+            var resume = ActionButton("Volver a intentar", true, 220, 46);
+            resume.HorizontalAlignment = HorizontalAlignment.Center;
             resume.IsDefault = true;
             resume.Click += async (s, e) => await BeginInstall();
             stack.Children.Add(resume);
+            ShowIsland(true);
             ShowScene(stack, resume);
         }
 
@@ -842,10 +752,30 @@ namespace MichiSetup
         }
 
         private static Binding FromControl(string property) { return new Binding(property) { RelativeSource = RelativeSource.TemplatedParent }; }
-        private static StackPanel ContentStack() { return new StackPanel { Margin = new Thickness(44, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center }; }
-        private static TextBlock Heading(string text) { return Label(text, 43, Ink, FontWeights.SemiBold, new Thickness(0, 8, 0, 10)); }
-        private static TextBlock Paragraph(string text) { return Label(text, 16, Dim, FontWeights.Normal, new Thickness(0, 0, 0, 24)); }
-        private static TextBlock FinePrint(string text) { return Label(text, 12, Dim, FontWeights.Normal, new Thickness(0, 12, 0, 0)); }
+        private static StackPanel ContentStack()
+        {
+            return new StackPanel
+            {
+                Margin = new Thickness(40, 0, 40, 26), MaxWidth = 560,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+        private static TextBlock Heading(string text) { return Centered(Label(text, 28, Ink, FontWeights.Bold, new Thickness(0, 6, 0, 8))); }
+        private static TextBlock Paragraph(string text) { return Centered(Label(text, 15, Dim, FontWeights.Normal, new Thickness(0, 0, 0, 22))); }
+        private static TextBlock FinePrint(string text) { return Centered(Label(text, 12, Dim, FontWeights.Normal, new Thickness(0, 14, 0, 0))); }
+        private static TextBlock Centered(TextBlock text)
+        {
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            text.TextAlignment = TextAlignment.Center;
+            return text;
+        }
+
+        private static Image KittenImage(ImageSource source, double width, double height)
+        {
+            var image = new Image { Source = source, Width = width, Height = height, Stretch = Stretch.Uniform, IsHitTestVisible = false };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            return image;
+        }
         private static TextBlock Label(string text, double size, Brush color, FontWeight weight, Thickness margin = default(Thickness))
         {
             return new TextBlock
