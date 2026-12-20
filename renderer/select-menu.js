@@ -60,6 +60,7 @@ function closeMenu({ focus = true, instant = false } = {}) {
   button.setAttribute('aria-expanded', 'false');
   button.classList.remove('is-open');
   window.removeEventListener('pointerdown', onOutside, true);
+  window.removeEventListener('click', onOutside, true);
   window.removeEventListener('blur', onBlur);
   window.removeEventListener('resize', onBlur);
   document.removeEventListener('scroll', onScroll, true);
@@ -172,6 +173,7 @@ function openMenu(select, button) {
   moveHighlight(current >= 0 ? current : 0);
   requestAnimationFrame(() => menu.classList.add('is-open'));
   window.addEventListener('pointerdown', onOutside, true);
+  window.addEventListener('click', onOutside, true);
   window.addEventListener('blur', onBlur);
   window.addEventListener('resize', onBlur);
   document.addEventListener('scroll', onScroll, true);
