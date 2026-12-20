@@ -487,7 +487,7 @@ function drawMixed(t) {
     M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
     ctx.rect(b.x - 90, b.y - 90, b.w + 180, b.h + 180);
     ctx.clip('evenodd');
-    M.H.assistantGlow(ctx, b, r, t, k * 0.75, sc * 1.15, energy);
+    M.H.assistantGlow(ctx, b, r, t, k * 0.45, sc, energy);
     ctx.restore();
   }
   if (proto === 'permiso') {

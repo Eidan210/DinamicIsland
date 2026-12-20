@@ -1035,17 +1035,56 @@
     earbud(ctx, cx + s * 0.33, cy - s * 0.1 - f, s, true, 0.2);
   }
   // estuche: canto redondeado, línea de la tapa, luz de estado
+  // Estuche de carga de los audífonos (dibujo propio, sin logos): la forma del estuche de verdad
+  // vista de frente y un poco desde arriba. Ancho : alto ≈ 4 : 3, esquinas de «guijarro» muy suaves,
+  // la tapa ocupa el tercio de arriba con su junta fina, la luz de estado en el centro del frente,
+  // la ranura de la correa en el costado derecho y los agujeritos del altavoz abajo.
   function budsCase(ctx, cx, cy, s, led) {
-    const w = s * 1.22, h = s * 0.92, r = h * 0.46;
-    ctx.save(); ctx.globalAlpha *= 0.4; if ('filter' in ctx) ctx.filter = `blur(${(s * 0.06).toFixed(1)}px)`;
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.5, w * 0.42, s * 0.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    const g = ctx.createLinearGradient(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
-    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.55, '#ECECF0'); g.addColorStop(1, '#BEBEC7');
-    ctx.fillStyle = g; rrect(ctx, cx - w / 2, cy - h / 2, w, h, r); ctx.fill();
-    const lg = ctx.createLinearGradient(0, cy - h / 2, 0, cy - h * 0.15); lg.addColorStop(0, 'rgba(255,255,255,0.9)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = lg; rrect(ctx, cx - w / 2 + 1, cy - h / 2 + 1, w - 2, h * 0.32, r); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(cx - w / 2 + r * 0.25, cy - h * 0.17, w - r * 0.5, Math.max(0.8, s * 0.012));
-    if (led) { ctx.save(); ctx.shadowColor = led; ctx.shadowBlur = s * 0.1; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(cx, cy + h * 0.08, s * 0.03, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    const w = s * 1.26, h = w * 0.746, x = cx - w / 2, y = cy - h / 2, r = h * 0.42;
+    const big = s >= 30;
+    // sombra suave en el suelo
+    ctx.save(); ctx.globalAlpha *= 0.38; if (big && 'filter' in ctx) ctx.filter = `blur(${(s * 0.07).toFixed(1)}px)`;
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(cx, y + h + s * 0.03, w * 0.4, s * 0.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    // cuerpo: blanco brillante, más claro arriba y gris perla abajo
+    ctx.save();
+    squirclePath(ctx, x, y, w, h, r, 0.72); ctx.clip();
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.32, '#F7F7F9'); g.addColorStop(0.75, '#E6E6EB'); g.addColorStop(1, '#C9C9D1');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    // volumen: los costados se oscurecen un poco (el estuche es redondo de lado)
+    const sg = ctx.createLinearGradient(x, 0, x + w, 0);
+    sg.addColorStop(0, 'rgba(120,120,135,0.22)'); sg.addColorStop(0.16, 'rgba(120,120,135,0)'); sg.addColorStop(0.84, 'rgba(120,120,135,0)'); sg.addColorStop(1, 'rgba(120,120,135,0.26)');
+    ctx.fillStyle = sg; ctx.fillRect(x, y, w, h);
+    // la cara de arriba de la tapa asoma como una franja más clara
+    const tg = ctx.createLinearGradient(0, y, 0, y + h * 0.16);
+    tg.addColorStop(0, 'rgba(255,255,255,1)'); tg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = tg; ctx.fillRect(x, y, w, h * 0.16);
+    // junta de la tapa: una línea oscura finísima con su brillo justo debajo
+    const sy = y + h * 0.31, lw = Math.max(0.7, s * 0.011);
+    ctx.fillStyle = 'rgba(70,70,82,0.42)'; ctx.fillRect(x, sy, w, lw);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x, sy + lw, w, lw * 0.9);
+    // sombra suave bajo el borde de la tapa
+    const ug = ctx.createLinearGradient(0, sy + lw, 0, sy + h * 0.12);
+    ug.addColorStop(0, 'rgba(0,0,0,0.06)'); ug.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ug; ctx.fillRect(x, sy + lw * 2, w, h * 0.12);
+    // brillo especular en la tapa
+    ctx.globalAlpha *= 0.55; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(cx - w * 0.16, y + h * 0.13, w * 0.26, h * 0.05, -0.05, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // ranura de la correa en el costado derecho
+    if (big) {
+      ctx.fillStyle = 'rgba(60,60,70,0.55)'; rrect(ctx, x + w - s * 0.022, cy - h * 0.02, s * 0.02, h * 0.16, s * 0.01); ctx.fill();
+      // agujeritos del altavoz, abajo a la izquierda
+      ctx.fillStyle = 'rgba(70,70,82,0.45)';
+      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(x + w * 0.24 + i * s * 0.03, y + h * 0.9, Math.max(0.5, s * 0.007), 0, Math.PI * 2); ctx.fill(); }
+    }
+    // borde: una línea de luz muy fina que define la silueta sobre el fondo oscuro
+    ctx.save(); squirclePath(ctx, x + 0.4, y + 0.4, w - 0.8, h - 0.8, r, 0.72);
+    ctx.lineWidth = Math.max(0.6, s * 0.008); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke(); ctx.restore();
+    // luz de estado en el centro del frente, debajo de la junta
+    const ly = y + h * 0.5, lr = Math.max(0.9, s * 0.024);
+    ctx.fillStyle = 'rgba(40,40,48,0.35)'; ctx.beginPath(); ctx.arc(cx, ly, lr * 1.25, 0, Math.PI * 2); ctx.fill();
+    if (led) { ctx.save(); ctx.shadowColor = led; ctx.shadowBlur = s * 0.09; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(cx, ly, lr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   }
   // anillo de batería al estilo del sistema: verde, rojo si está baja; se llena al aparecer
   function batRing(ctx, cx, cy, r, frac, k, lw) {
@@ -1228,13 +1267,16 @@
     ctx.restore();
   }
   const GLOW2 = ['#36D1E6', '#B36BFF', '#FF5E8A', '#FFB86B', '#5B8CFF', '#36D1E6'];
+  const GLOW_GAIN = 0.5; // cuánto brillan las luces de IA (1 = como el primer borrador)
   function assistantGlow(ctx, b, r, t, k, sc, energy) {
     sc = sc || 1; energy = clamp(energy || 0, 0, 1);
     if (k <= 0.01) return;
-    const pulse = 0.72 + 0.18 * Math.sin(t * 3.1) + 0.1 * Math.sin(t * 7.3) + 0.3 * energy;
+    // respiración lenta y suave (sin latidos rápidos) y un brillo que se ve sin forzar
+    const pulse = 0.82 + 0.1 * Math.sin(t * 2.2) + 0.03 * Math.sin(t * 5.1) + 0.12 * energy;
+    k *= GLOW_GAIN;
     if (typeof document !== 'undefined' && ctx.getTransform) {
       const s = Math.min(2, Math.max(1, Math.round(ctx.getTransform().a * 2) / 2));
-      const gw = 0.35 + 0.65 * smooth(k), m = glowMask(b.w, b.h, r, sc * gw, s);
+      const gw = 0.35 + 0.65 * smooth(k / GLOW_GAIN), m = glowMask(b.w, b.h, r, sc * gw * 0.82, s);
       // dos ruedas de color que giran en sentidos contrarios: el color se mezcla y nunca se repite igual
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       glowPaint(ctx, b, m, s, t * (1.3 + 0.8 * energy), GLOW, k * Math.min(1.25, pulse), 1 + 0.004 * (pulse - 0.8) * 10 / Math.max(1, b.w / 200));
@@ -1485,7 +1527,7 @@
         const a0 = t * 1.6, cxr = x + w / 2, cyr = iy + ih / 2;
         const g = ctx.createLinearGradient(cxr + Math.cos(a0) * w / 2, cyr + Math.sin(a0) * 40, cxr - Math.cos(a0) * w / 2, cyr - Math.sin(a0) * 40);
         g.addColorStop(0, '#FF9A3C'); g.addColorStop(0.35, '#FF5E8A'); g.addColorStop(0.7, '#B36BFF'); g.addColorStop(1, '#36D1E6');
-        ctx.globalAlpha *= clamp(gk, 0, 1); ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
+        ctx.globalAlpha *= 0.6 * clamp(gk, 0, 1); ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
       }
       ctx.fillStyle = '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
       if (thinking && !(A && A.typed)) {
