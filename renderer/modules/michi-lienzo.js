@@ -650,13 +650,17 @@ function frame(ms) {
 
   if (ghost) { box = union(box, { x: ghost.x, y: ghost.y, w: ghost.w, h: ghost.h }); moving = true; }
   {
-    const want = privacy.mic || privacy.cam ? 1 : 0;
-    if (reduced) privacy.k = want;
-    else { privacy.v += ((want - privacy.k) * 220 - privacy.v * 2 * 0.62 * Math.sqrt(220)) * dt; privacy.k += privacy.v * dt; }
-    if (Math.abs(want - privacy.k) > 0.004 || Math.abs(privacy.v) > 0.01) moving = true;
-    else privacy.k = want;
-    const pb = privacyBox();
-    if (pb) box = union(box, { x: pb.x - 6, y: pb.y - 6, w: pb.w + 12, h: pb.h + 12 });
+    // cada punto con su propio muelle: aparece con un pequeño rebote y se va suave, como en el teléfono
+    let busy = false;
+    for (const d of [privacy.m, privacy.c]) {
+      if (reduced) { d.k = d.want; d.v = 0; continue; }
+      d.v += ((d.want - d.k) * 260 - d.v * 2 * 0.58 * Math.sqrt(260)) * dt; d.k += d.v * dt;
+      if (Math.abs(d.want - d.k) > 0.004 || Math.abs(d.v) > 0.01) busy = true; else { d.k = d.want; d.v = 0; }
+    }
+    if (busy) moving = true;
+    M.H.setIdleCalm?.(privacy.m.k > 0.01 || privacy.c.k > 0.01 || privacy.m.want > 0 || privacy.c.want > 0);
+    const pb = privacyBox(mode);
+    if (pb && mode !== 'lienzo') box = union(box, { x: pb.x - 12, y: pb.y - 12, w: 24, h: 24 });
   }
   const clearBox = union(prevBox, box);
   if (ks !== 1 || smart.wasScaled) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -698,7 +702,7 @@ function frame(ms) {
   }
   if (mode !== 'lienzo') drawGhost();
   else if (ghost) { ghost.c.width = 0; ghost = null; }
-  drawPrivacy();
+  drawPrivacy(mode);
 
   if (showFps) drawFps();
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy());
@@ -816,23 +820,46 @@ function placeQuickCat() {
 }
 const quickCat = { x: 0, y: 0 };
 
-// Punto naranja (micrófono) o verde (cámara) junto a la isla mientras otra app los usa, como en el teléfono
-const privacy = { mic: false, cam: false, k: 0, v: 0, col: '#FF9F0A' };
-function privacyBox() {
-  if (privacy.k < 0.01) return null;
-  const r = island.getBoundingClientRect();
-  return { x: r.right + 2, y: r.top, w: 22, h: Math.min(r.height, 40) };
+// Puntos de privacidad: verde (cámara) y naranja (micrófono) DENTRO de la isla, pequeños y sin brillo, como en el teléfono
+const privacy = { mic: false, cam: false, m: { want: 0, k: 0, v: 0 }, c: { want: 0, k: 0, v: 0 } };
+const PRIV_GAP = 8, PRIV_R = 2.2;
+// dónde va el par de puntos: en la isla cerrada, en el hueco del centro un poco a la derecha;
+// en un panel, en la barra de arriba entre Michi y los botones
+function privacyBox(mode) {
+  if (privacy.m.k < 0.01 && privacy.c.k < 0.01) return null;
+  let x, y, w, h;
+  if (mode === 'lienzo' && isl) { w = isl.w.x; h = isl.h.x; x = isl.cx - w / 2; y = isl.top; }
+  else { const r = island.getBoundingClientRect(); x = r.left; y = r.top; w = r.width; h = r.height; }
+  // IA rápida: en el hueco del encabezado, a la izquierda de Michi
+  if (proto === 'iaRapida') {
+    const sp = island.querySelector('#ai-input-view[data-mode="ask"] .ai-input-spacer');
+    const face = mode !== 'lienzo' && sp && sp.offsetParent ? island.querySelector('#clawd, .face') : null;
+    if (face && face.offsetParent) {
+      const fr = face.getBoundingClientRect();
+      return { x: fr.left + fr.width / 2 - 30, y: fr.top + fr.height / 2 };
+    }
+    return { x: x + w / 2 + w * 0.11, y: y + 22 };
+  }
+  // en reposo Michi está a la derecha y los puntos van en el hueco; en las demás cerradas Michi está en el centro
+  if (h <= 48) return { x: x + w / 2 + (proto === 'reposo' ? w * 0.13 : 42), y: y + h / 2 };
+  return { x: x + w / 2 + w * 0.22, y: y + 22 };
 }
-function drawPrivacy() {
-  const pb = privacyBox();
+function drawPrivacy(mode) {
+  const pb = privacyBox(mode);
   if (!pb) return;
-  const k = Math.max(0, privacy.k), x = pb.x + 9, y = pb.y + pb.h / 2;
   ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.globalAlpha = Math.min(1, k);
-  ctx.shadowColor = privacy.col; ctx.shadowBlur = 6;
-  ctx.fillStyle = privacy.col;
-  ctx.beginPath(); ctx.arc(x, y, 3.6 * Math.min(1.15, k), 0, Math.PI * 2); ctx.fill();
+  if (mode !== 'lienzo') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dots = [[privacy.c, '#30D158', -1], [privacy.m, '#FF9F0A', 1]];
+  for (const [d, col, side] of dots) {
+    const k = d.k;
+    if (k < 0.01) continue;
+    const other = side < 0 ? privacy.m.k : privacy.c.k;
+    // los dos se separan con suavidad cuando aparece el otro
+    const x = pb.x + side * (PRIV_GAP / 2) * Math.max(0, Math.min(1, other));
+    ctx.globalAlpha = Math.max(0, Math.min(1, k));
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(x, pb.y, PRIV_R * Math.max(0, k), 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -992,7 +1019,8 @@ export function initMichiLienzo() {
   const onPrivacy = (p) => {
     privacy.mic = Boolean(p?.mic);
     privacy.cam = Boolean(p?.cam);
-    privacy.col = privacy.cam ? '#30D158' : '#FF9F0A';
+    privacy.m.want = privacy.mic ? 1 : 0;
+    privacy.c.want = privacy.cam ? 1 : 0;
     wake();
   };
   window.notch?.privacy?.getState?.().then(onPrivacy).catch(() => {});
@@ -1073,7 +1101,7 @@ export function getLienzoState() {
   // los botones dibujados (con su sitio en la ventana), para las pruebas de puntero
   const box = isl && S ? { x: isl.cx - S.w / 2, y: isl.top } : null;
   const hits = box ? (isl.data.hits || []).filter((h) => h.key).map((h) => ({ key: h.key, x: box.x + h.x, y: box.y + h.y, w: h.w, h: h.h })) : [];
-  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf), hits };
+  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf), hits, privacy: privacyBox(mode), privacyK: [privacy.m.k, privacy.c.k], quickCat: { ...quickCat } };
 }
 
 /** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */

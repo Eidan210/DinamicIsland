@@ -331,8 +331,12 @@
   }
   // Michi en reposo: duerme y, cada rato, se despierta a hacer algo distinto (vuelta de 24 s):
   // da un paseíto, persigue una luciérnaga, se estira con un bostezo o se lava la patita.
+  // con los puntos de micrófono o cámara a la vista, Michi no se pasea ni caza luciérnagas hacia el centro
+  let IDLE_CALM = false;
   function michiIdle(ctx, cx, cy, h, t) {
-    const L = 24, n = Math.floor(t / L) % 4, p = t % L;
+    const L = 24, p = t % L;
+    let n = Math.floor(t / L) % 4;
+    if (IDLE_CALM && n < 2) n += 2;
     const sleep = () => { kitten(ctx, 'durmiendo', cx, cy, h, 0); sleepZ(ctx, cx + h * 0.35, cy - h * 0.2, h * 0.55, t); };
     if (p < 9) return sleep();
     if (p < 9.5) { const k = (p - 9) / 0.5; kitten(ctx, 'acostado', cx, cy + 1, h * 0.92, 0, { squash: -0.12 * Math.sin(k * Math.PI), breathe: 0 }); return; }
@@ -2939,7 +2943,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
+  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; }, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);
