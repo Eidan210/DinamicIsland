@@ -559,8 +559,23 @@ function setMode(nextMode, { focus = true, prefillFromAsk = false, prefillText =
 }
 
 /** «Inglés · 2 líneas»: el idioma que leyó y cuánto texto encontró. */
+// El idioma que da Windows es el del lector de texto (el del sistema), no el del texto:
+// «People» salía como «Español». Se adivina del propio texto y, si no está claro, no se dice.
+const LANG_WORDS = {
+  Español: ['de', 'la', 'que', 'el', 'en', 'y', 'los', 'se', 'del', 'las', 'un', 'por', 'con', 'no', 'una', 'su', 'para', 'es', 'al', 'lo', 'como', 'más', 'pero', 'sus', 'le', 'ya', 'o', 'este', 'sí', 'porque', 'esta', 'entre', 'cuando', 'muy', 'sin', 'sobre', 'también', 'me', 'hasta', 'hay', 'donde', 'desde', 'todo', 'nos', 'durante', 'uno', 'ni', 'contra', 'ese', 'eso', 'mi', 'qué', 'tu', 'te'],
+  Inglés: ['the', 'and', 'of', 'to', 'in', 'is', 'you', 'that', 'it', 'for', 'on', 'with', 'are', 'this', 'be', 'as', 'at', 'have', 'was', 'your', 'from', 'or', 'by', 'not', 'but', 'what', 'all', 'can', 'will', 'my', 'we', 'they', 'an', 'if', 'do', 'there', 'their', 'has', 'more', 'about', 'how', 'out', 'up', 'when', 'which', 'who', 'get', 'join', 'people', 'server', 'help', 'settings', 'player', 'players', 'friends'],
+};
+export function guessTextLanguage(text) {
+  const words = String(text || '').toLowerCase().match(/[a-záéíóúüñ']+/g) || [];
+  const score = { Español: /[áéíóúñ¿¡]/i.test(text) ? 2 : 0, Inglés: 0 };
+  for (const w of words) for (const [lang, list] of Object.entries(LANG_WORDS)) if (list.includes(w)) score[lang]++;
+  const [best, second] = Object.entries(score).sort((a, b) => b[1] - a[1]);
+  if (best[1] === 0 || best[1] === second[1]) return '';
+  return words.length < 3 && best[1] < 2 && best[0] === 'Español' ? '' : best[0];
+}
+
 function ocrMeta(data, text) {
-  const lang = String(data?.languageName || '').replace(/\s*\(.*\)\s*$/, '').trim();
+  const lang = guessTextLanguage(text);
   const lines = text.split(/\n/).filter((line) => line.trim()).length;
   const words = text.split(/\s+/).filter(Boolean).length;
   const parts = [];
@@ -579,6 +594,7 @@ function applyOcrPayload(ocrData) {
     stopLightByName('aiWorking');
     setQuickPhase('idle');
   }
+  if ($('island')) delete $('island').dataset.ocrSize;
   currentOcrData = ocrData && typeof ocrData === 'object' ? ocrData : {};
   currentOcrText = typeof currentOcrData.text === 'string' ? currentOcrData.text.trim() : '';
 
@@ -629,6 +645,10 @@ function applyOcrPayload(ocrData) {
       delete ocrTextEl.dataset.empty;
       ocrTextEl.textContent = currentOcrText;
     }
+    // la tarjeta crece con el texto: una palabra no deja un cuadro grande y vacío
+    const lines = currentOcrText.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 62)), 0);
+    const isl = $('island');
+    if (isl) isl.dataset.ocrSize = lines <= 1 ? 's' : lines <= 3 ? 'm' : 'l';
     if (ocrStatusEl) ocrStatusEl.textContent = 'Texto copiado';
   }
 
@@ -1557,6 +1577,7 @@ function resetQueryUI() {
   lastDetectedCode = null;
   currentOcrData = null;
   currentOcrText = '';
+  if ($('island')) delete $('island').dataset.ocrSize;
   if (calcCardEl) calcCardEl.hidden = true;
   if (ocrPaneEl) ocrPaneEl.hidden = true;
   if (ocrWarningEl) ocrWarningEl.hidden = true;

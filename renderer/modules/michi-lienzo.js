@@ -1042,7 +1042,10 @@ export function initMichiLienzo() {
   canvas.className = 'michi-lienzo';
   canvas.setAttribute('aria-hidden', 'true');
   document.body.append(canvas);
-  ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+  // Sin «desynchronized»: en Windows, con la ventana transparente, ese modo muestra el lienzo
+  // mientras se está dibujando (borrado a medias, la luz sin terminar, Michi que aparece y
+  // desaparece) y se ve como un parpadeo. Con el modo normal cada cuadro sale completo.
+  ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return;
   isl = new M.Island({ cx: window.innerWidth / 2, top: 12 });
   isl.noEdge = true;

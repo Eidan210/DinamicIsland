@@ -617,6 +617,8 @@ html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-provider .segmen
   background-color: #000 !important;
   background-image: none !important;
 }
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"][data-ocr-size="s"] { height: 206px !important; }
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"][data-ocr-size="m"] { height: 246px !important; }
 :root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"] .face:is(:has(#clawd), #face),
 :root #stage #island[data-shape="ai-input"]:has(#ai-ocr-pane:not([hidden])) .face:is(:has(#clawd), #face) { opacity: 0 !important; transition: none !important; pointer-events: none; }
 :root #stage #island[data-shape="ai-input"] #ai-ocr-pane:not([hidden]) {
