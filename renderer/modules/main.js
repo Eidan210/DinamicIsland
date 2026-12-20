@@ -72,7 +72,6 @@ import { initBattery } from './battery.js';
 import { handleKeyboardEvent, handleClipboardEvent } from './key-cue.js';
 import { initNote, loadNote } from './note.js';
 import { initTheme, setTheme } from './theme.js';
-import { withDraftLook, DRAFT_THEME } from './michi-look.js';
 import { initShop } from './shop.js';
 import { initHeyMichi } from './hey-michi.js';
 import { initMotion, applyMotionSetting } from './motion.js';
@@ -196,7 +195,7 @@ async function init() {
 
   // Al guardar config/settings.json, se aplica al momento.
   window.notch.onSettingsChange((newSettings) => {
-    state.settings = withDraftLook({ ...state.settings, ...newSettings });
+    state.settings = { ...state.settings, ...newSettings };
     applyMotionSetting();
     applyLightSettings();
     applyClockSettings();
@@ -215,10 +214,10 @@ async function init() {
   const appearance = loadInitialState({ settings: window.notch.getSettings(), theme: window.notch.theme.get() });
   const content = loadInitialContent();
   const { settings, theme } = await appearance;
-  if (settings) state.settings = withDraftLook({ ...state.settings, ...settings });
+  if (settings) state.settings = { ...state.settings, ...settings };
   applyLightSettings(); // initLight() corrió antes con los valores por defecto
   applyMotionSetting();
-  if (theme) setTheme(DRAFT_THEME); // el borrador es siempre oscuro, aunque Windows esté en modo claro
+  if (theme) setTheme(theme);
   applyIslandStyle();
   // La ventana puede estar oculta aunque Chromium ya haya cargado la página.
   // El saludo no depende de que terminen de cargar los datos del panel.

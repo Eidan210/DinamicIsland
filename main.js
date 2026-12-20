@@ -210,6 +210,7 @@ if (!hasSingleInstanceLock) {
     // Sin menú de aplicación: evita atajos por defecto como Ctrl+W (cerrar) o Ctrl+R.
     Menu.setApplicationMenu(null);
 
+    config.applyDraftLookOnce(); // el aspecto del rediseño, una sola vez
     state.settings = config.loadSettings();
     loginItem.syncLoginItemState();
     applyTheme();

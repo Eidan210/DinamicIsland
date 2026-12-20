@@ -13,6 +13,5 @@ export function setTheme(theme) {
 }
 
 export function initTheme() {
-  // El rediseño (el borrador aprobado) es siempre oscuro: la isla y el panel son negros.
-  window.notch.theme.onChange(() => setTheme('dark'));
+  window.notch.theme.onChange(setTheme);
 }

@@ -693,6 +693,29 @@ function loadSettings() {
 }
 
 /**
+ * Rediseño de Michi: la primera vez que abres esta versión, los ajustes de aspecto
+ * vuelven a los del borrador (isla flotante, tema oscuro, sin cristal ni Navidad,
+ * Michi sin disfraz, fondo del panel automático). Pasa una sola vez: después
+ * puedes cambiarlos en Ajustes como siempre.
+ */
+const DRAFT_LOOK = Object.freeze({
+  islandStyle: 'floating',
+  theme: 'dark',
+  glass: false,
+  tabbarTransparent: false,
+  christmasDecor: false,
+  clawdCostume: 'none',
+  islandBackground: 'default',
+});
+const DRAFT_LOOK_MARK = 'michiRedesignLook';
+
+function applyDraftLookOnce() {
+  const data = readConfigJson('settings.json');
+  if (data && typeof data === 'object' && data[DRAFT_LOOK_MARK] === 1) return false;
+  return saveSettings({ ...DRAFT_LOOK, [DRAFT_LOOK_MARK]: 1 });
+}
+
+/**
  * Guarda UNA clave en settings.json sin tocar las demás.
  * Si el archivo tiene un error de sintaxis no lo sobrescribimos: perderías lo que escribiste.
  */
@@ -785,6 +808,8 @@ module.exports = {
   stripBom,
   readConfigJson,
   loadSettings,
+  applyDraftLookOnce,
+  DRAFT_LOOK,
   saveSetting,
   saveSettings,
   updateLinksConfig,

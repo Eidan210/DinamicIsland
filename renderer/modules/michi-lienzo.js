@@ -443,6 +443,12 @@ function frame(ms) {
   prevBox = box;
 
   if (mode === 'lienzo') {
+    // «Pegada al borde» (Integrada): la isla sale del borde de arriba, sin esquinas arriba
+    if (document.documentElement.dataset.islandStyle === 'attached' && isl.top < 6) {
+      const W = isl.w.x * isl.press.x;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(isl.cx - W / 2, 0, W, isl.top + Math.min(isl.r.x, isl.h.x / 2, W / 2));
+    }
     isl.draw(ctx);
     if (proto.startsWith('panel')) {
       const rect = island.getBoundingClientRect();
