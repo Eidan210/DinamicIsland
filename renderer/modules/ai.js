@@ -901,7 +901,7 @@ function renderDecision() {
 
   if (decision.kind === 'permission') {
     testLight('permission');
-    setText(decisionTitle, `${source.name} quiere ${ACTIONS[decision.tool] || `usar ${decision.tool}`}`);
+    setText(decisionTitle, `${source.name} quiere ${ACTIONS[decision.tool] || (decision.tool ? `usar ${decision.tool}` : 'tu permiso')}`);
     renderPermission(decision);
   } else if (decision.kind === 'question') {
     setText(decisionTitle, `${source.name} pregunta`);

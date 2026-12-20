@@ -1341,12 +1341,12 @@
   // bonito, mucho más barato. energy (0–1): la voz o la IA trabajando lo encienden más.
   const glowMasks = new Map();
   let glowTmp = null;
-  function glowMask(w, h, r, sc, s) {
+  function glowMask(w, h, r, sc, s, round) {
     // Medidas redondeadas: mientras la isla cambia de tamaño o la luz se enciende, la
     // máscara se reutiliza (antes se creaba una nueva casi en cada fotograma: más RAM y tirones)
     w = Math.max(8, Math.round(w / 8) * 8); h = Math.max(8, Math.round(h / 8) * 8);
     r = Math.round(r / 2) * 2; sc = Math.round(sc * 20) / 20;
-    const key = [w, h, r, sc, s].join('|');
+    const key = [w, h, r, sc, s, round ? 1 : 0].join('|');
     let m = glowMasks.get(key);
     if (m) { glowMasks.delete(key); glowMasks.set(key, m); return m; }
     const pad = Math.ceil(60 * sc + 6);
@@ -1356,7 +1356,8 @@
     // halo ancho, halo medio y el filo nítido: las mismas tres capas del borrador
     [[34 * sc, 18 * sc, 0.5], [12 * sc, 6 * sc, 0.85], [3 * Math.max(sc, 0.6), 0, 1]].forEach(([lw, bl, a]) => {
       g.save(); g.globalAlpha = a; if (bl) g.filter = `blur(${bl}px)`;
-      squirclePath(g, pad, pad, w, h, r, 0.6); g.lineWidth = lw; g.strokeStyle = '#fff'; g.stroke(); g.restore();
+      if (round) { g.beginPath(); g.roundRect(pad, pad, w, h, r); } else squirclePath(g, pad, pad, w, h, r, 0.6);
+      g.lineWidth = lw; g.strokeStyle = '#fff'; g.stroke(); g.restore();
     });
     m = { cv, pad, w, h };
     while (glowMasks.size >= 8) glowMasks.delete(glowMasks.keys().next().value);
@@ -1418,7 +1419,7 @@
     k *= GLOW_GAIN;
     if (typeof document !== 'undefined' && ctx.getTransform) {
       const s = Math.min(2, Math.max(1, Math.round(ctx.getTransform().a * 2) / 2));
-      const gw = 0.35 + 0.65 * smooth(k / GLOW_GAIN), m = glowMask(b.w, b.h, r, sc * gw * 0.82, s);
+      const gw = 0.35 + 0.65 * smooth(k / GLOW_GAIN), m = glowMask(b.w, b.h, r, sc * gw * 0.82, s, b.round);
       // dos ruedas de color que giran en sentidos contrarios: el color se mezcla y nunca se repite igual
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       glowPaint(ctx, b, m, s, t * (1.3 + 0.8 * energy), GLOW, k * Math.min(1.25, pulse), 1 + 0.004 * (pulse - 0.8) * 10 / Math.max(1, b.w / 200));
@@ -2323,17 +2324,24 @@
     draftGlow(ctx, b, 38, t, 0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1));
     ctx.restore();
     const x = b.x + 18, w = b.w - 36, ty = b.y + 14;
-    const chip = (label, key, ic, on) => {
+    // una ficha elegida se llena de blanco (con un rebote) y su texto pasa a negro: se ve cuál está puesta
+    const chip = (label, key, ic, onK) => {
+      const k = clamp(onK || 0, 0, 1.15), kc = clamp(k, 0, 1);
       ctx.font = `500 12px ${FONT}`; const cw = ctx.measureText(label).width + 34;
-      ctx.fillStyle = on ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)'; rrect(ctx, cx, ty, cw, 26, 13); ctx.fill();
-      stroke(ctx, 1.3, on ? C.text : C.text2); rrect(ctx, cx + 10, ty + 8, 12, 9, 2); ctx.stroke();
-      if (ic === 'texto') { ctx.fillStyle = on ? C.text : C.text2; ctx.fillRect(cx + 12.5, ty + 11, 7, 1.2); ctx.fillRect(cx + 12.5, ty + 13.5, 5, 1.2); }
-      if (ic === 'pantalla') { ctx.fillStyle = on ? C.text : C.text2; ctx.beginPath(); ctx.arc(cx + 16, ty + 12.5, 1.6, 0, Math.PI * 2); ctx.fill(); }
-      text(ctx, label, cx + 27, ty + 13.5, 12, 500, on ? C.text : C.text2, 'left');
+      const sc = 1 + 0.06 * Math.sin(Math.PI * kc) * (k > 0.02 && k < 0.98 ? 1 : 0);
+      ctx.save(); ctx.translate(cx + cw / 2, ty + 13); ctx.scale(sc, sc); ctx.translate(-(cx + cw / 2), -(ty + 13));
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; rrect(ctx, cx, ty, cw, 26, 13); ctx.fill();
+      if (kc > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.94 * kc})`; rrect(ctx, cx + (1 - kc) * cw / 2, ty, cw * kc, 26, 13); ctx.fill(); }
+      const col = kc > 0.5 ? '#000' : C.text2;
+      stroke(ctx, 1.3, col); rrect(ctx, cx + 10, ty + 8, 12, 9, 2); ctx.stroke();
+      if (ic === 'texto') { ctx.fillStyle = col; ctx.fillRect(cx + 12.5, ty + 11, 7, 1.2); ctx.fillRect(cx + 12.5, ty + 13.5, 5, 1.2); }
+      if (ic === 'pantalla') { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + 16, ty + 12.5, 1.6, 0, Math.PI * 2); ctx.fill(); }
+      text(ctx, label, cx + 27, ty + 13.5, 12, kc > 0.5 ? 600 : 500, col, 'left');
+      ctx.restore();
       R.push({ key, x: cx - b.x, y: ty - b.y, w: cw, h: 26 }); cx += cw + 6;
     };
     let cx = x;
-    chip('Pantalla', 'pantalla', 'pantalla', Q.shot);
+    chip('Pantalla', 'pantalla', 'pantalla', Q.shotK != null ? Q.shotK : (Q.shot ? 1 : 0));
     chip('Texto en pantalla', 'ocr', 'texto', false);
     // a la derecha: el modelo y «Usar mi PC» (una ficha redonda con la pantalla, verde si está encendido)
     ctx.font = `600 12px ${FONT}`; const mw = ctx.measureText(model).width + 34;

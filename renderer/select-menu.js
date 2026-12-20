@@ -36,7 +36,7 @@ function sync(select) {
   text.textContent = labelOf(select) || '—';
   button.disabled = select.disabled;
   // si el <select> se esconde (o su caja), el botón también
-  button.hidden = select.hidden;
+  button.hidden = select.hidden || select.dataset.pills === 'true';
   button.title = text.textContent;
 }
 
@@ -197,6 +197,10 @@ function onKey(event, select, button) {
 
 function enhance(select) {
   if (enhanced.has(select) || select.multiple || select.size > 1 || select.dataset.native === 'true') return;
+  // los que ya tienen su propio control (píldoras, el selector de IA rápida) o están escondidos a propósito
+  if (select.dataset.pills === 'true' || select.classList.contains('choice-pills-source') || select.id === 'ai-quick-provider') return;
+  if (select.hidden && !select.closest('[hidden]')) return;
+  if (select.style.display === 'none' || (select.isConnected && getComputedStyle(select).display === 'none' && !select.closest('[hidden]'))) return;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = `mi-select ${select.className.split(/\s+/).filter(Boolean).map((c) => `mi-select--${c}`).join(' ')}`.trim();
@@ -218,14 +222,16 @@ function enhance(select) {
   button.addEventListener('click', () => { if (open?.select === select) closeMenu(); else openMenu(select, button); });
   button.addEventListener('keydown', (e) => onKey(e, select, button));
   select.addEventListener('change', () => sync(select));
-  new MutationObserver(() => sync(select)).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'selected', 'label'] });
+  new MutationObserver(() => sync(select)).observe(select, { childList: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
   sync(select);
 }
 
 /** Viste todos los <select> de la página (y los que aparezcan después). */
-export function initSelectMenus(root = document.body) {
+export function initSelectMenus(root = document.body, { watch = true } = {}) {
   if (!root) return;
   root.querySelectorAll('select').forEach(enhance);
+  // la isla cambia su HTML a cada rato (letras, reloj…): ahí no se vigila el árbol entero
+  if (!watch) return;
   new MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.addedNodes) {

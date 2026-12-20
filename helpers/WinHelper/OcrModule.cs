@@ -538,6 +538,8 @@ internal static class OcrModule
             // 5. Recortar la región seleccionada (incluso si cruza varios monitores) y ejecutar OCR
             var ocrPayload = RecognizeSelectionSync(surfaces, selRect, requestedLanguage, available);
             Program.Send(ocrPayload);
+            // la captura ampliada y sus versiones pesan varios MB: se sueltan al terminar
+            VoiceModule.ForceWorkingSetCleanup();
         }
         catch (Exception ex)
         {

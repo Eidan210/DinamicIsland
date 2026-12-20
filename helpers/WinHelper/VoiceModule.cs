@@ -644,10 +644,12 @@ internal static class VoiceModule
         });
     }
 
-    private static void ForceWorkingSetCleanup()
+    internal static void ForceWorkingSetCleanup()
     {
         try
         {
+            // las capturas y el audio son arreglos grandes: se compactan para que el proceso no se quede con ellos
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(2, GCCollectionMode.Forced, true);
             GC.WaitForPendingFinalizers();
             GC.Collect(2, GCCollectionMode.Forced, true);

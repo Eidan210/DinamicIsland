@@ -760,4 +760,74 @@ html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-provider .segmen
 
 /* ---------- Barra inteligente: con un juego o algo en pantalla completa, la isla se queda chiquita ---------- */
 #stage { transition: scale 460ms cubic-bezier(.22, 1.12, .36, 1); }
-html[data-michi-small="on"] #stage { scale: 0.78; }
+html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
+
+/* ---------- Hover y presión en todos los botones de la isla ----------
+   Se aclaran al pasar el puntero (con un filo de luz fino) y se hunden al presionar.
+   Funciona con :hover y con la clase mi-hov que pone el lienzo (por si Windows no avisa).
+   La transición base va con :where() para no pisar las que ya tiene cada botón. */
+:where(#stage) :where(button, [role="button"], [role="tab"], [role="radio"], .chip) {
+  transition: filter 170ms ease, scale 200ms cubic-bezier(.2, .9, .3, 1.3), box-shadow 170ms ease, background-color 170ms ease, color 170ms ease, opacity 170ms ease, transform 200ms cubic-bezier(.2, .9, .3, 1.2);
+}
+#stage :is(button, [role="button"], [role="tab"], [role="radio"], .chip):not(:disabled):is(:hover, .mi-hov) {
+  filter: brightness(1.28);
+  scale: 1.04;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 0 0 2.5px rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+#stage :is(button, [role="button"], [role="tab"], [role="radio"], .chip):not(:disabled):is(:active, .mi-press) {
+  scale: 0.93;
+  filter: brightness(0.86);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+@media (prefers-reduced-motion: reduce) {
+  #stage :is(button, [role="button"], [role="tab"], [role="radio"], .chip):not(:disabled):is(:hover, .mi-hov, :active, .mi-press) { scale: 1; }
+}
+
+/* Dictado listo: el texto es lo importante; el Michi pequeño de HTML no va encima */
+:root #stage #island[data-shape="voice"] .face:is(:has(#clawd), #face) { opacity: 0 !important; pointer-events: none; }
+
+/* ---------- Aviso «Juego detectado» con el estilo nuevo ----------
+   Negro puro, la ficha del juego con su degradado, el nombre grande y dos píldoras:
+   «Activar Bestia» blanca y «Ahora no» translúcida. Al aparecer, la luz da una vuelta (lienzo). */
+:root #stage #island[data-shape="game-prompt"] {
+  width: 480px;
+  height: 104px;
+  border-radius: 38px;
+  background: #000 !important;
+  background-image: none !important;
+}
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation { gap: 14px; padding: 18px 18px 18px 20px; color: #fff; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-icon {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 15px;
+  background: linear-gradient(140deg, #7B5CFF 0%, #C04BFF 55%, #FF5E8A 100%);
+  box-shadow: 0 6px 18px rgba(160, 90, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-icon svg { width: 28px; height: 28px; stroke: #fff; stroke-width: 1.8; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-copy { gap: 2px; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-kicker { font: 600 11px/14px Inter, "Segoe UI", sans-serif; letter-spacing: 0.02em; color: #C9A8FF; text-transform: none; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-copy strong { font: 650 17px/21px Inter, "Segoe UI", sans-serif; letter-spacing: -0.02em; color: #fff; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-copy > span:last-child { font: 500 12.5px/16px Inter, "Segoe UI", sans-serif; color: rgba(255, 255, 255, 0.55); max-width: 240px; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-actions { flex: 0 0 132px; gap: 6px; }
+:root #stage #island[data-shape="game-prompt"] .gaming-invitation-actions button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 12.5px Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+:root #stage #island[data-shape="game-prompt"] #gaming-invitation-accept { background: #fff; color: #000; }
+:root #stage #island[data-shape="game-prompt"] #gaming-invitation-accept .gaming-accept-arrow { width: 13px; height: 13px; stroke: currentColor; }
+:root #stage #island[data-shape="game-prompt"] #gaming-invitation-decline { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.85); }
+
+/* «Pantalla» con una captura puesta: la ficha queda llena de blanco, como en el dibujo */
+#stage #island:has(#ai-screen-preview-wrap:not([hidden])) #ai-input-attach-btn {
+  background: rgba(255, 255, 255, 0.94);
+  color: #000;
+  animation: mi-chip-on 320ms cubic-bezier(.2, .9, .3, 1.35);
+}
+#stage #island:has(#ai-screen-preview-wrap:not([hidden])) #ai-input-attach-btn svg { color: #000; stroke: #000; }
+@keyframes mi-chip-on { 0% { scale: 0.9; } 60% { scale: 1.06; } 100% { scale: 1; } }
+@media (prefers-reduced-motion: reduce) { #stage #island:has(#ai-screen-preview-wrap:not([hidden])) #ai-input-attach-btn { animation: none; } }

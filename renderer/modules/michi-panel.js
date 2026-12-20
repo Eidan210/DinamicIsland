@@ -760,7 +760,11 @@ function inside(h, x, y) { return x >= h.x && x <= h.x + h.w && y >= h.y && y <=
 
 /** Calcula qué botón está bajo el puntero y anima su brillo (d.hov) y su presión (d.prs). */
 export function hoverFrame(proto, ctx, isl, d, dt) {
-  const hits = proto ? panelHits(proto, ctx, isl, d) : [];
+  hoverHits(proto ? panelHits(proto, ctx, isl, d) : [], d, dt);
+}
+
+/** El brillo al pasar y el hundido al presionar, para cualquier lista de botones dibujados. */
+export function hoverHits(hits, d, dt) {
   const over = ptr.in ? hits.find((h) => h.key && inside(h, ptr.x, ptr.y)) : null;
   hover.key = over ? over.key : '';
   d.hov = d.hov || {};
@@ -782,14 +786,14 @@ export function hoverFrame(proto, ctx, isl, d, dt) {
 
 /** Pinta el brillo de los botones del panel (las pestañas y herramientas las pinta la barra). */
 export function drawHover(ctx, b, d) {
-  if (!d.hits || menuOpen() || models.open) return;
+  if (!d.hits || (d.hits.panel !== false && (menuOpen() || models.open))) return;
   for (const h of d.hits) {
     if (!h.hl || !h.key) continue;
     const hk = clamp(d.hov?.[h.key] || 0, 0, 1);
     const pk = clamp(d.prs?.[h.key] || 0, 0, 1);
     if (hk < 0.01 && pk < 0.01) continue;
     const r = h.hl === 'pill' ? h.h / 2 : h.hl === 'circle' ? Math.min(h.w, h.h) / 2 : h.hl === 'card' ? 20 : 12;
-    const s = 1 - 0.04 * pk;
+    const s = 1 + 0.03 * hk - 0.07 * pk;
     const cx = b.x + h.x + h.w / 2;
     const cy = b.y + h.y + h.h / 2;
     ctx.save();
@@ -797,9 +801,21 @@ export function drawHover(ctx, b, d) {
     ctx.scale(s, s);
     ctx.translate(-cx, -cy);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(255,255,255,${0.07 * hk + 0.05 * pk})`;
+    // relleno que se aclara, filo de luz y un halo suave: se nota cuál vas a tocar
+    ctx.fillStyle = `rgba(255,255,255,${0.12 * hk + 0.08 * pk})`;
     M.H.rrect(ctx, b.x + h.x, b.y + h.y, h.w, h.h, r);
     ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `rgba(255,255,255,${0.3 * hk})`;
+    M.H.rrect(ctx, b.x + h.x + 0.6, b.y + h.y + 0.6, h.w - 1.2, h.h - 1.2, Math.max(0, r - 0.6));
+    ctx.stroke();
+    if (h.hl !== 'card') {
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(255,255,255,${0.1 * hk})`;
+      M.H.rrect(ctx, b.x + h.x - 2.5, b.y + h.y - 2.5, h.w + 5, h.h + 5, r + 2.5);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }

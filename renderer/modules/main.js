@@ -176,7 +176,7 @@ async function init() {
   initClipboard();
   initTray();
   initMichiLienzo();
-  initSelectMenus(document.body); // menús desplegables con el estilo nuevo
+  initSelectMenus(document.body, { watch: false }); // menús desplegables con el estilo nuevo
   initDropGota();
   initFx(); // después de Clawd: le pide gestos
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo

@@ -29,7 +29,7 @@ import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.j
 import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
-import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, drawHover, drawModelMenu } from './michi-panel.js';
+import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -102,6 +102,8 @@ function pick() {
     return ['html', ''];
   }
   if (shape === 'charging') return ['lienzo', 'bateria'];
+  // juego detectado: la tarjeta de HTML con una vuelta de luz al aparecer
+  if (shape === 'game-prompt') return ['mixto', 'juego'];
   if (shape === 'volume') return ['lienzo', 'nivel'];
   if (shape === 'keys') return ['lienzo', 'aviso'];
   if (shape === 'drop') return ['lienzo', 'soltar'];
@@ -320,6 +322,10 @@ function feedQuick(d, t) {
   if (quickK.pc == null) quickK.pc = pcOn ? 1 : 0;
   quickK.pcV += ((((pcOn ? 1 : 0) - quickK.pc) * 320) - quickK.pcV * 2 * 0.7 * Math.sqrt(320)) * dt; quickK.pc += quickK.pcV * dt;
   quickK.glowV += ((((busy ? 1 : 0) - quickK.glow) * 60) - quickK.glowV * 2 * 0.9 * Math.sqrt(60)) * dt; quickK.glow += quickK.glowV * dt;
+  // «Pantalla» elegida: la ficha se llena de blanco con un pequeño rebote
+  const shotOn = !document.getElementById('ai-screen-preview-wrap')?.hidden;
+  quickK.shot = quickK.shot ?? (shotOn ? 1 : 0); quickK.shotV = quickK.shotV || 0;
+  quickK.shotV += ((((shotOn ? 1 : 0) - quickK.shot) * 260) - quickK.shotV * 2 * 0.62 * Math.sqrt(260)) * dt; quickK.shot += quickK.shotV * dt;
   d.q = {
     model: QUICK_MODELS[island.dataset.quickProvider] || 'Gemini',
     usePc: pcOn,
@@ -328,10 +334,23 @@ function feedQuick(d, t) {
     glowK: Math.max(0, quickK.glow),
     typed: input?.value || '',
     focused: document.activeElement === input,
-    shot: !document.getElementById('ai-screen-preview-wrap')?.hidden,
+    shot: shotOn,
+    shotK: Math.max(0, Math.min(1.15, quickK.shot)),
     prompts: QUICK_IDEAS,
     rects: d.q?.rects || [],
   };
+}
+
+/** Los botones que dibuja la isla fuera del panel, para que se aclaren al pasar el puntero. */
+function drawnHits() {
+  const d = isl.data, S = M.SHAPES[proto];
+  if (!S) return [];
+  const out = [];
+  if (proto === 'iaRapida') for (const r of d.q?.rects || []) out.push({ ...r, key: `q:${r.key}`, hl: r.key === 'pc' || r.key === 'enviar' ? 'circle' : 'pill' });
+  if (proto === 'permiso') for (const r of d.permRects || []) out.push({ ...r, key: `perm:${r.key}`, hl: 'pill' });
+  (HITS[proto]?.(S.w, S.h) || []).forEach((c, i) => { if (c.r < 40) out.push({ x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2, key: `c:${i}`, hl: 'circle' }); });
+  out.panel = false;
+  return out;
 }
 
 function quickHit(key) {
@@ -410,14 +429,28 @@ function radiusOf(rect) {
 //  Barra inteligente: con un juego o algo en pantalla completa la isla se achica
 // -----------------------------------------------------------------------------
 const SMART_SCALE = 0.78;
-const smart = { fullscreen: false, on: false };
+const SMART_IDLE_MS = 30000; // sin tocar la isla 30 s: también se achica
+const smart = { fullscreen: false, on: false, idle: false, idleT: 0, lastPoke: 0 };
+
+/** Algo pasó en la isla (el puntero, un aviso, la música): vuelve a su tamaño y cuenta de nuevo. */
+function smartActive() {
+  const now = performance.now();
+  if (!smart.idle && now - smart.lastPoke < 1000) return;
+  smart.lastPoke = now;
+  clearTimeout(smart.idleT);
+  smart.idleT = setTimeout(() => { smart.idle = true; syncSmart(); }, SMART_IDLE_MS);
+  if (smart.idle) { smart.idle = false; syncSmart(); }
+}
 
 function syncSmart() {
   const stage = document.getElementById('stage');
   if (!stage || !island) return;
   const want = state.settings?.smartIsland === true && !state.isExpanded && !state.aiQuickOpen
     && state.shape !== 'voice' && state.shape !== 'decision' && state.shape !== 'call'
-    && (smart.fullscreen || state.gaming?.phase === 'active');
+    && (smart.fullscreen || state.gaming?.phase === 'active' || smart.idle);
+  // con un juego o pantalla completa un poco más chiquita que tras un rato sin usarla
+  const scale = smart.fullscreen || state.gaming?.phase === 'active' ? SMART_SCALE : 0.84;
+  document.documentElement.style.setProperty('--michi-small', String(scale));
   if (want === smart.on) return;
   smart.on = want;
   if (want) {
@@ -441,9 +474,38 @@ function domScale() {
   return s > 0.3 && s < 1.2 ? s : 1;
 }
 
+// Al pasar del dibujo a la tarjeta de HTML, el último cuadro del dibujo se desvanece encima
+// mientras la tarjeta entra: no queda ningún cuadro vacío entre las dos.
+const GHOST_HOLD = 170; // la tarjeta de HTML tarda un poco en pintar su fondo
+const GHOST_MS = 210;
+let ghost = null;
+function takeGhost() {
+  ghost = null;
+  if (!prevBox || isMotionReduced()) return;
+  const x = Math.max(0, Math.floor(prevBox.x * dpr)), y = Math.max(0, Math.floor(prevBox.y * dpr));
+  const w = Math.min(canvas.width - x, Math.ceil(prevBox.w * dpr)), h = Math.min(canvas.height - y, Math.ceil(prevBox.h * dpr));
+  if (w < 4 || h < 4) return;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
+  ghost = { c, x: x / dpr, y: y / dpr, w: w / dpr, h: h / dpr, at: performance.now() };
+}
+
+function drawGhost() {
+  if (!ghost) return false;
+  const p = Math.max(0, performance.now() - ghost.at - GHOST_HOLD) / GHOST_MS;
+  if (p >= 1) { ghost.c.width = 0; ghost = null; return false; }
+  ctx.save();
+  ctx.globalAlpha = (1 - p) * (1 - p);
+  ctx.drawImage(ghost.c, ghost.x, ghost.y, ghost.w, ghost.h);
+  ctx.restore();
+  return true;
+}
+
 function apply() {
-  syncSmart();
   const [nextMode, nextProto] = pick();
+  if (nextMode !== mode || nextProto !== proto) smartActive();
+  syncSmart();
   if (nextMode === mode && nextProto === proto) return;
   const wasLienzo = mode === 'lienzo';
   if (nextMode === 'lienzo') {
@@ -462,12 +524,13 @@ function apply() {
     island.dataset.michiCanvas = 'on';
     island.dataset.michiDraw = nextProto;
   } else {
-    if (wasLienzo) clearDomSize();
+    if (wasLienzo) { takeGhost(); clearDomSize(); }
     delete island.dataset.michiCanvas;
     if (nextMode === 'mixto' || nextMode === 'marco') island.dataset.michiDraw = nextProto;
     else delete island.dataset.michiDraw;
-    if ((nextMode === 'mixto' || nextMode === 'marco') && nextProto !== proto) {
+    if ((nextMode === 'mixto' || nextMode === 'marco') && (nextProto !== proto || nextMode !== mode)) {
       glow.r = 0; // se vuelve a medir
+      glow.since = performance.now();
       if (nextProto === 'dictado' && proto === 'dictado') glow.k = Math.max(glow.k, 0.5);
     }
   }
@@ -512,9 +575,13 @@ function union(a, b) {
 function glowTarget() {
   if (proto === 'iaRapida') {
     const ph = island.dataset.quickPhase || 'idle';
-    return ph === 'working' || ph === 'writing' ? 1 : 0.24;
+    // el traductor también brilla mientras traduce
+    const translating = island.dataset.aiMode === 'translate' && document.getElementById('ai-translate-pane')?.dataset.translating === 'true';
+    return ph === 'working' || ph === 'writing' || translating ? 1 : 0.24;
   }
-  if (proto === 'dictado') return 0.3;
+  // dictado listo: una vuelta de luz al terminar y luego queda suave en el borde
+  if (proto === 'dictado') return mode === 'mixto' && performance.now() - (glow.since || 0) < 1200 ? 0.8 : 0.3;
+  if (proto === 'juego') return performance.now() - (glow.since || 0) < 1300 ? 0.9 : 0.12;
   if (proto === 'lectura') return lectura.since && performance.now() - lectura.since < 1100 ? 1 : 0.22;
   if (proto === 'panel') {
     const panel = document.querySelector('.panel');
@@ -538,7 +605,7 @@ function frame(ms) {
 
   // Barra inteligente: la isla de HTML está achicada con CSS; el dibujo se achica igual
   const ks = mode === 'lienzo' ? domScale() : 1;
-  smart.easing = Math.abs(ks - (smart.on ? SMART_SCALE : 1)) > 0.003;
+  smart.easing = Math.abs(ks - (smart.on ? Number(document.documentElement.style.getPropertyValue('--michi-small')) || SMART_SCALE : 1)) > 0.003;
   const ox = smart.ox || 0;
   if (mode === 'lienzo') {
     const rect = island.getBoundingClientRect();
@@ -546,6 +613,7 @@ function frame(ms) {
     isl.top = rect.top / ks;
     feed(isl.data, t, now, dt);
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
+    else hoverHits(drawnHits(), isl.data, dt);
     if (!reduced) isl.step(dt);
     else isl.t += dt;
     const W = isl.w.x;
@@ -566,7 +634,8 @@ function frame(ms) {
     const needKitten = mode === 'mixto' && proto === 'permiso';
     if (glow.k > 0.004 || glow.target > 0 || needKitten || mode === 'marco') {
       const rect = island.getBoundingClientRect();
-      if (!glow.r) glow.r = radiusOf(rect);
+      // el radio se mide en cada cuadro: la tarjeta de HTML cambia de tamaño con su transición
+      glow.r = radiusOf(rect);
       box = { x: rect.left - 100, y: rect.top - 100, w: rect.width + 200, h: Math.max(rect.height, 420) + 200 };
       if (mode === 'marco') {
         isl.cx = rect.left + rect.width / 2;
@@ -578,6 +647,7 @@ function frame(ms) {
     }
   }
 
+  if (ghost) { box = union(box, { x: ghost.x, y: ghost.y, w: ghost.w, h: ghost.h }); moving = true; }
   const clearBox = union(prevBox, box);
   if (ks !== 1 || smart.wasScaled) ctx.clearRect(0, 0, canvas.width, canvas.height);
   else if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
@@ -594,6 +664,10 @@ function frame(ms) {
       ctx.fillRect(isl.cx - W / 2, 0, W, isl.top + Math.min(isl.r.x, isl.h.x / 2, W / 2));
     }
     isl.draw(ctx);
+    if (!proto.startsWith('panel') && isl.data.hits?.length && M.SHAPES[proto] && isl.t - isl.changedAt > 0.2) {
+      const S = M.SHAPES[proto];
+      drawHover(ctx, { x: isl.cx - S.w / 2, y: isl.top, w: S.w, h: S.h }, isl.data);
+    }
     if (proto === 'iaRapida') {
       const rect = island.getBoundingClientRect();
       syncOverlays(proto, rect, isl.t - isl.changedAt > 0.2 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6);
@@ -612,9 +686,11 @@ function frame(ms) {
     drawMixed(t);
     if (mode === 'marco') drawMarco();
   }
+  if (mode !== 'lienzo') drawGhost();
+  else if (ghost) { ghost.c.width = 0; ghost = null; }
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && proto.startsWith('panel') && hoverBusy());
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy());
   if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
   // quieta un rato: suelta las máscaras de luz que guardaba (se rehacen al volver a brillar)
@@ -716,7 +792,8 @@ function drawLectura(t, b) {
 
 function drawMixed(t) {
   const rect = island.getBoundingClientRect();
-  const b = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+  // la isla de HTML tiene esquinas redondas normales (border-radius): la luz sigue esa misma forma
+  const b = { x: rect.left, y: rect.top, w: rect.width, h: rect.height, round: true };
   M.H.setNow(t);
   if (glow.k > 0.004) {
     const r = glow.r || 30;
@@ -725,8 +802,9 @@ function drawMixed(t) {
     // el muelle puede pasarse un poco de 1: brilla un instante de más, como un latido
     const k = Math.max(0, glow.k);
     // como en el borrador: la luz por dentro del borde…
+    const shape = () => { ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, r); };
     ctx.save();
-    M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
+    shape();
     ctx.clip();
     // la luz por dentro, sin pasarse: el color pulsa suave y no se riega fuera de la isla
     const inner = proto === 'iaRapida' ? k * 1.1 : k;
@@ -734,7 +812,7 @@ function drawMixed(t) {
     ctx.restore();
     // …y, mejor que el borrador, un halo suave que se escapa por fuera (como la luz del asistente del teléfono)
     ctx.save();
-    M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
+    shape();
     ctx.rect(b.x - 90, b.y - 90, b.w + 180, b.h + 180);
     ctx.clip('evenodd');
     M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' || proto === 'panel' ? k * 0.14 : k * 0.45, sc, proto === 'iaRapida' ? energy * 0.4 : energy);
@@ -862,6 +940,7 @@ export function initMichiLienzo() {
   window.addEventListener('resize', resize);
   window.notch?.onSmartCompactChange?.((active) => { smart.fullscreen = active; syncSmart(); });
   window.notch?.onSettingsChange?.(() => syncSmart());
+  smartActive();
   island.addEventListener('click', onClick, true);
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar
@@ -870,10 +949,31 @@ export function initMichiLienzo() {
     setPointer(event.clientX - rect.left, event.clientY - rect.top, true, down);
     wake();
   };
-  island.addEventListener('pointermove', (event) => track(event));
+  island.addEventListener('pointermove', (event) => { track(event); smartActive(); });
   island.addEventListener('pointerdown', (event) => track(event, true));
   window.addEventListener('pointerup', (event) => track(event, false));
   island.addEventListener('pointerleave', () => { setPointer(-1, -1, false, false); wake(); });
+  // Botones de HTML de la isla: «mi-hov» marca el que tiene el puntero encima (en Windows la
+  // ventana deja pasar los clics y a veces :hover no se entera; así siempre se nota)
+  let hovered = null;
+  const markHover = (el) => {
+    if (el === hovered) return;
+    hovered?.classList.remove('mi-hov', 'mi-press');
+    hovered = el;
+    hovered?.classList.add('mi-hov');
+  };
+  document.addEventListener('pointermove', (event) => {
+    const el = event.target instanceof Element ? event.target.closest('#stage :is(button, [role="button"], [role="tab"], [role="radio"], a, label.toggle, .chip):not(:disabled)') : null;
+    markHover(el);
+    // Barra inteligente: con el puntero acercándose ya vuelve a su tamaño (no espera a tocarla)
+    if (smart.on && smart.idle) {
+      const r = island.getBoundingClientRect();
+      if (event.clientX > r.left - 70 && event.clientX < r.right + 70 && event.clientY < r.bottom + 60) smartActive();
+    }
+  }, { passive: true });
+  document.addEventListener('pointerdown', () => hovered?.classList.add('mi-press'), { passive: true });
+  window.addEventListener('pointerup', () => hovered?.classList.remove('mi-press'), { passive: true });
+  document.addEventListener('pointerleave', () => markHover(null));
   onShapeChange(() => apply());
   onTrayChange?.(() => wake());
   // el modelo de los audífonos del repo (el mismo que usa el panel)
@@ -894,6 +994,7 @@ export function initMichiLienzo() {
   watchAttr(document.querySelector('.panel'), ['data-tab']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy', 'data-mode']);
   watchAttr(document.getElementById('decision'), ['data-compact', 'data-kind']);
+  watchAttr(document.getElementById('ai-translate-pane'), ['data-translating']);
   for (const id of ['ai-ocr-pane', 'ai-screen-preview-wrap', 'ai-input-app-chip', 'ai-input-response-wrap']) watchAttr(document.getElementById(id), ['hidden']);
   for (const id of ['clip-detail', 'agenda-task-drawer', 'agenda-event-drawer', 'agenda-ical-drawer', 'airpods-panel']) watchAttr(document.getElementById(id), ['hidden', 'data-open', 'aria-hidden']);
   window.addEventListener('michi:airpods-open', () => { apply(); wake(); });
@@ -911,7 +1012,11 @@ export function initMichiLienzo() {
 
 /** Para pruebas y capturas: el estado del dibujo ahora mismo. */
 export function getLienzoState() {
-  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf) };
+  const S = M.SHAPES?.[proto];
+  // los botones dibujados (con su sitio en la ventana), para las pruebas de puntero
+  const box = isl && S ? { x: isl.cx - S.w / 2, y: isl.top } : null;
+  const hits = box ? (isl.data.hits || []).filter((h) => h.key).map((h) => ({ key: h.key, x: box.x + h.x, y: box.y + h.y, w: h.w, h: h.h })) : [];
+  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf), hits };
 }
 
 /** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */
