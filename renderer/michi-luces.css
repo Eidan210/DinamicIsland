@@ -290,3 +290,193 @@
 /* Campos de texto del panel dibujado: el lienzo pinta su texto; el campo de verdad queda transparente */
 [data-michi-overlay="on"]::placeholder { color: transparent; }
 [data-michi-overlay="on"]::selection { background: rgba(255, 154, 60, 0.28); color: transparent; }
+
+/* =============================================================================
+   Permiso de un agente (comando de una línea): la tarjeta del borrador
+   Insignia de color, nombre del agente en su color, el comando en una caja,
+   y Denegar / Permitir del mismo ancho. Michi con su portátil lo pinta el lienzo.
+   ============================================================================= */
+:root #stage #island[data-shape="decision"]:has(> .decision[data-kind="permission"][data-compact="true"]) {
+  width: 392px;
+  height: 168px;
+  --island-radius: 40px;
+  border-radius: 40px;
+}
+#island[data-shape="decision"] > .decision[data-kind="permission"][data-compact="true"] {
+  --agent: #E8835A;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 8px;
+  padding: 16px 20px 16px;
+  background-image: none;
+}
+#island > .decision[data-kind="permission"][data-source="codex"] { --agent: #3FCF8E; }
+#island > .decision[data-kind="permission"][data-source="agy"] { --agent: #5B8CFF; }
+#island > .decision[data-kind="permission"][data-source="gemini"] { --agent: #5B8CFF; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-head {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 30px;
+  padding-right: 52px;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-icon {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--agent);
+  color: #fff;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-icon svg { width: 16px; height: 16px; color: #fff; fill: currentColor; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--agent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-project {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.6);
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-project::before { content: none; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-body { display: grid; gap: 4px; min-height: 0; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-command {
+  margin: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.82);
+  font: 500 13px/30px "Cascadia Code", Consolas, ui-monospace, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-command::before { content: '$ '; color: rgba(255, 255, 255, 0.5); }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-note {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-actions {
+  display: grid;
+  grid-template-columns: 30px 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-spacer { display: none; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-terminal {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-terminal svg { width: 15px; height: 15px; margin: 0; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-btn.is-deny { background: #2C2C2E; color: #fff; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-btn.is-allow { background: #fff; color: #000; }
+#island > .decision[data-kind="permission"][data-compact="true"] .decision-kbd { display: none; }
+
+/* =============================================================================
+   IA rápida (preguntar): la tarjeta del borrador
+   Fila de arriba con fichas grises (Pantalla, Texto en pantalla, el modelo),
+   la caja redonda para preguntar y las ideas debajo. Las luces las pinta el lienzo.
+   ============================================================================= */
+:root #stage #island[data-shape="ai-input"]:not([data-ai-expanded="true"]):not([data-ai-mode="translate"]) {
+  width: 452px;
+  --island-radius: 38px;
+  border-radius: 38px;
+}
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] { padding: 14px 18px 14px; gap: 10px; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-head { gap: 6px; min-height: 26px; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn, .ai-input-models) {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models { color: #fff; font-weight: 600; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-provider { background: transparent; border: 0; color: #fff; font: 600 12px Inter, "Segoe UI", sans-serif; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-quick-glyph { display: none; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-quick-compose {
+  min-height: 36px;
+  padding: 0 6px 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: #18181B;
+  box-shadow: none;
+}
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-quick-input { font-size: 13.5px; color: #fff; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-quick-input::placeholder { color: rgba(255, 255, 255, 0.34); }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-submit {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+}
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-prompts button {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  font-weight: 500;
+}
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice { font-size: 11.5px; color: rgba(255, 255, 255, 0.56); }
+:root #stage #island[data-shape="ai-input"]:not([data-ai-expanded="true"]):not([data-ai-mode="translate"]) .ai-input-view {
+  left: 0;
+  right: 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  translate: none;
+  transform: none;
+}
+#island > .decision[data-kind="permission"][data-compact="true"] { grid-template-rows: auto auto auto; align-content: start; }
+/* IA rápida: Michi con gafas entre las fichas y el modelo, como en el borrador */
+:root #stage #island[data-shape="ai-input"]:not([data-ai-expanded="true"]):not([data-ai-mode="translate"]) .face:is(:has(#clawd), #face) {
+  top: 27px;
+  left: calc(50% - 36px);
+}
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-prompts { flex-wrap: nowrap; gap: 6px; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-prompts button { white-space: nowrap; padding: 0 10px; font-size: 11.5px; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice { white-space: nowrap; gap: 6px; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice { font-size: 11px; }
+#island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice > svg { display: none; }
