@@ -598,3 +598,166 @@ html[data-michi-marco="on"] #island .panel :is(button, [role="button"]) { transi
 html[data-michi-marco="on"] #island .panel :is(button, [role="button"]):active:not(:disabled) { transform: scale(0.96); }
 html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-provider .segment.is-active { border-color: transparent; background: rgba(255, 255, 255, 0.15); }
 html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-provider .segment { border-color: transparent; }
+
+/* ---------- Copiar texto de una zona (OCR): la tarjeta nueva, como el borrador ----------
+   Arriba la captura con su check y el título; a la derecha Michi con gafas (los dos los
+   pinta el lienzo) y el botón de cerrar. En medio el texto; abajo la pregunta con su flecha,
+   Traducir y Copiar. Las mismas funciones de antes, solo cambia cómo se ve. */
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"] {
+  width: 540px !important;
+  height: 296px !important;
+  border-radius: 38px !important;
+  background-color: #000 !important;
+  background-image: none !important;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"] .face:is(:has(#clawd), #face),
+:root #stage #island[data-shape="ai-input"]:has(#ai-ocr-pane:not([hidden])) .face:is(:has(#clawd), #face) { opacity: 0 !important; transition: none !important; pointer-events: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane:not([hidden]) {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto 30px;
+  grid-template-rows: 20px 18px minmax(0, 1fr) 42px;
+  grid-template-areas:
+    "icon title title title close"
+    "icon meta  meta  meta  close"
+    "body body  body  body  body"
+    "ask  ask   tr    copy  copy";
+  column-gap: 10px;
+  row-gap: 4px;
+  height: 100%;
+  padding: 4px 4px 2px;
+  box-sizing: border-box;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane :is(.ai-ocr-bar, .ai-ocr-foot, .ai-ocr-actions) { display: contents; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-eyes { display: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-body {
+  grid-area: body;
+  margin: 10px 0 10px;
+  padding: 14px 16px;
+  background: #141416;
+  border: 0;
+  border-radius: 20px;
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-text { color: rgba(255, 255, 255, 0.92); font: 450 14px/1.55 Inter, "Segoe UI", sans-serif; white-space: pre-wrap; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-text[data-empty="true"] { color: rgba(255, 255, 255, 0.5); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-status {
+  grid-area: title;
+  align-self: end;
+  padding-right: 64px;
+  color: #fff;
+  font: 600 15px/20px Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-state="error"] #ai-ocr-status { color: #FFB340; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-meta {
+  grid-area: meta;
+  padding-right: 64px;
+  color: rgba(255, 255, 255, 0.5);
+  font: 500 12.5px/18px Inter, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* la pregunta: la misma píldora de la IA rápida, con la flecha blanca */
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-input {
+  grid-area: ask;
+  height: 42px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 48px 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #141416;
+  color: #fff;
+  font: 450 14px Inter, "Segoe UI", sans-serif;
+  outline: none;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-input:focus { background: #1b1b1e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-input::placeholder { color: rgba(255, 255, 255, 0.36); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-btn {
+  grid-area: ask;
+  justify-self: end;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 5px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  transition: transform 180ms cubic-bezier(.2, .8, .2, 1), opacity 180ms ease;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-btn svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-btn:hover:not(:disabled) { transform: scale(1.08); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-btn:active:not(:disabled) { transform: scale(0.9); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-ask-btn:disabled { opacity: 0.35; }
+/* Traducir y Copiar: píldoras como las del borrador */
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane :is(#ai-ocr-translate-btn, #ai-ocr-copy) {
+  height: 42px;
+  min-width: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 13px Inter, "Segoe UI", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: background-color 180ms ease, transform 180ms cubic-bezier(.2, .8, .2, 1);
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-translate-btn { grid-area: tr; background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 12px; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-translate-btn::after { content: "Traducir"; font-size: 13px; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-copy-wrap { grid-area: copy; position: relative; display: grid; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-copy { width: 100%; min-width: 96px; background: #fff; color: #000; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-copy[data-copied] { background: #30D158; color: #000; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane :is(#ai-ocr-translate-btn, #ai-ocr-copy):hover:not(:disabled) { transform: scale(1.04); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-translate-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.17); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane :is(#ai-ocr-translate-btn, #ai-ocr-copy):active:not(:disabled) { transform: scale(0.94); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane :is(#ai-ocr-translate-btn, #ai-ocr-copy):disabled { opacity: 0.35; }
+/* cerrar: un círculo con la x, arriba a la derecha */
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-close {
+  grid-area: close;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: transparent;
+  font-size: 0;
+  position: relative;
+  transition: background-color 180ms ease, transform 180ms cubic-bezier(.2, .8, .2, 1);
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-close::before,
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-close::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 1.8px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.85);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-close:hover { background: rgba(255, 255, 255, 0.18); transform: scale(1.08); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane #ai-ocr-close:active { transform: scale(0.9); }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-copy-tip { position: absolute; bottom: calc(100% + 6px); right: 0; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane .ai-ocr-warning { background: rgba(255, 179, 64, 0.1); color: #FFD08A; border: 0; border-radius: 14px; }
+
+/* ---------- Barra inteligente: con un juego o algo en pantalla completa, la isla se queda chiquita ---------- */
+#stage { transition: scale 460ms cubic-bezier(.22, 1.12, .36, 1); }
+html[data-michi-small="on"] #stage { scale: 0.78; }

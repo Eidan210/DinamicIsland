@@ -50,7 +50,10 @@ const MAX_HISTORY_CHARS = 12000; // la conversación que mandamos (lo más viejo
 const FIRST_OUTPUT_TIMEOUT = 60 * 1000; // si en 60 s no escribe nada, lo damos por colgado
 const TOTAL_TIMEOUT = 5 * 60 * 1000; // ninguna respuesta puede tardar más de 5 minutos
 const UPDATE_DELAY = 50; // ms: juntamos los trozos de texto antes de mandarlos a la página
-const DEFAULT_AGY_MODEL = 'gemini-4-hydrogen-xhigh';
+const DEFAULT_AGY_MODEL = 'gemini-4-helium-xhigh';
+// Claude Code recibe el modelo exacto (Sonnet 5.5 y Haiku 5.5 por defecto en Michi)
+const CLAUDE_IDS = { sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' };
+const claudeId = (model) => CLAUDE_IDS[model] || model;
 const SYSTEM_PROMPT =
   'Eres el asistente de chat de Michi, una app de escritorio. Responde en el idioma del usuario, ' +
   'de forma clara y breve (usa listas cortas cuando ayuden). No tienes herramientas: no puedes leer ' +
@@ -806,7 +809,7 @@ async function runClaude(reply, prompt, model) {
   const args = [
     '-p',
     '--model',
-    model,
+    claudeId(model),
     '--tools',
     '',
     '--output-format',
@@ -886,7 +889,7 @@ async function runGemini(reply, prompt, options = {}) {
     emitMessage(reply);
     const args = ['--output-format', 'stream-json', '--disable-slash-commands'];
     if (model) args.push('--model', model);
-    if (model === DEFAULT_AGY_MODEL) args.push('--effort', 'xhigh');
+    if (/^gemini-4-[a-z]+-xhigh$/.test(model || '')) args.push('--effort', 'xhigh');
     if (control) args.push('--settings', control.settingsFile);
     else if (privateSettings) args.push('--settings', privateSettings);
     args.push(`-p=${fullPrompt}`);
@@ -920,7 +923,7 @@ async function runGemini(reply, prompt, options = {}) {
   emitMessage(reply);
   const args = ['--output-format', 'stream-json'];
   if (privateSettings) args.push('--approval-mode', 'default', '--extensions', 'none', '--allowed-mcp-server-names', 'notch-no-mcp');
-  const validGeminiModel = model && model !== 'auto' && model !== 'gemini-2.0' && !/^gemini-4-(hydrogen|argon)-/.test(model) && /^[a-zA-Z0-9_.-]+$/.test(model);
+  const validGeminiModel = model && model !== 'auto' && model !== 'gemini-2.0' && !/^gemini-4-(hydrogen|helium|argon)-/.test(model) && /^[a-zA-Z0-9_.-]+$/.test(model);
   if (validGeminiModel) args.push('-m', model);
   const result = await runProcess(reply, gemini, args, { stdin: fullPrompt, parseLine: parseGeminiLine, label: 'Gemini CLI' });
   if (!result.ok && !result.cancelled && !result.gotText) {
@@ -936,7 +939,7 @@ async function runGemini(reply, prompt, options = {}) {
       if (control) agyArgs.push('--settings', control.settingsFile);
       else if (privateSettings) agyArgs.push('--settings', privateSettings);
       if (agyModel) agyArgs.push('--model', agyModel);
-      if (agyModel === DEFAULT_AGY_MODEL) agyArgs.push('--effort', 'xhigh');
+      if (/^gemini-4-[a-z]+-xhigh$/.test(agyModel || '')) agyArgs.push('--effort', 'xhigh');
       agyArgs.push(`-p=${fullPrompt}`);
       const agyResult = await runProcess(reply, agyFallback, agyArgs, { parseLine: parseAgyLine, label: 'Antigravity' });
       applyResult(reply, agyResult);

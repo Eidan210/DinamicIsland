@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="shop.css" />
   <link rel="stylesheet" href="hey-michi.css" />
   <link rel="stylesheet" href="plus-tools.css" />
+  <link rel="stylesheet" href="select-menu.css" />
   <link rel="stylesheet" href="weather-scenes.css" />
   <link rel="stylesheet" href="michi-luces.css" />
   <link rel="stylesheet" href="island-call.css" />
@@ -1139,7 +1140,7 @@
             <input id="ai-ocr-ask-input" class="ai-ocr-ask-input" type="text" placeholder="Pregunta sobre este texto" aria-label="Pregunta sobre este texto" maxlength="1000" autocomplete="off" />
             <button id="ai-ocr-translate-btn" class="ai-ocr-action-btn is-pill" type="button" title="Enviar directo al Traductor" aria-label="Enviar directo al Traductor">文A</button>
             <button id="ai-ocr-ask-btn" class="ai-ocr-action-btn is-search" type="button" title="Consultar con IA" aria-label="Consultar con IA">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"></use></svg>
             </button>
           </div>
           <div class="ai-ocr-body">
@@ -1151,6 +1152,7 @@
           </div>
           <footer class="ai-ocr-foot">
             <span id="ai-ocr-status" class="ai-ocr-status" role="status">Texto copiado</span>
+            <span id="ai-ocr-meta" class="ai-ocr-meta"></span>
             <div class="ai-ocr-actions">
               <span class="ai-ocr-copy-wrap">
                 <button id="ai-ocr-copy" class="ai-ocr-btn" type="button">Copiar</button>
@@ -2387,10 +2389,10 @@
                   <section class="chat-model-wrap model-section is-claude" id="chat-model-claude-wrap" aria-labelledby="model-claude-title">
                     <div class="model-section-head"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-claude"></use></svg><strong id="model-claude-title">Claude</strong><span>Claude Code</span></div>
                     <div class="model-options" id="chat-claude-models" role="radiogroup" aria-label="Modelo de Claude">
-                      <button class="model-option" type="button" role="radio" data-claude-model="sonnet" aria-checked="false"><span>Sonnet</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
-                      <button class="model-option" type="button" role="radio" data-claude-model="opus" aria-checked="false"><span>Opus</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
-                      <button class="model-option" type="button" role="radio" data-claude-model="haiku" aria-checked="false"><span>Haiku</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
-                      <button class="model-option" type="button" role="radio" data-claude-model="fable" aria-checked="false"><span>Fable</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
+                      <button class="model-option" type="button" role="radio" data-claude-model="sonnet" aria-checked="false"><span>Sonnet 5.5</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
+                      <button class="model-option" type="button" role="radio" data-claude-model="opus" aria-checked="false"><span>Opus 5.5</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
+                      <button class="model-option" type="button" role="radio" data-claude-model="haiku" aria-checked="false"><span>Haiku 5.5</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
+                      <button class="model-option" type="button" role="radio" data-claude-model="fable" aria-checked="false"><span>Fable 5.2</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg></button>
                     </div>
                     <span class="model-unavailable" id="chat-claude-unavailable" hidden>Claude CLI no detectado</span>
                   </section>

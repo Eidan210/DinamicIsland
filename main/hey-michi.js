@@ -176,6 +176,10 @@ function describe() {
 function setStatus(next) {
   status = { heard: '', reply: '', reason: '', ...next };
   if (status.state === 'error') errorAt = d().now();
+  // qué la detiene o qué falló (sin lo que dijiste), para poder revisarlo en logs/michi.log
+  if (status.state === 'error' || status.state === 'paused' || status.state === 'listening') {
+    try { require('./diag-log').diag('hey-michi', `${status.state} ${status.reason || ''} ${status.state === 'error' ? status.reply || '' : ''}`); } catch {}
+  }
   d().sendToRenderer('hey:state', describe());
 }
 

@@ -208,6 +208,12 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   /** Avisa cuando una app entra o sale de pantalla completa: callback(isFullscreen). */
   onFullscreenChange: (callback) => subscribe('notch:fullscreen', (active) => callback(active === true)),
 
+  /** Barra inteligente: hay un juego o algo en pantalla completa y la isla se queda chiquita: callback(active). */
+  onSmartCompactChange: (callback) => subscribe('notch:smart-compact', (active) => callback(active === true)),
+
+  /** La isla lleva rato quieta: suelta lo que Chrome guardaba en memoria (imágenes ya usadas, etc.). */
+  trimMemory: () => { try { webFrame.clearCache(); } catch {} },
+
   /** Avisa cuando Notch se pausa desde la bandeja: callback(isPaused). */
   onPausedChange: (callback) => subscribe('notch:paused', (isPaused) => callback(isPaused === true)),
 

@@ -58,6 +58,7 @@ let ctx = null;
 let island = null;
 let isl = null;
 let dpr = 1;
+let idleDrop = 0;
 let raf = 0;
 let lastT = 0;
 let mode = 'html';
@@ -112,7 +113,12 @@ function pick() {
   // permiso de un comando de una línea: la tarjeta del borrador; los demás (cambios en archivos, preguntas, planes) en HTML
   if (shape === 'decision') return compactPermission() ? ['lienzo', 'permiso'] : ['mixto', 'permiso'];
   // IA rápida al preguntar: la tarjeta del borrador; la respuesta, el traductor, el OCR y la calculadora en HTML
-  if (shape === 'ai-input') return quickOnCanvas() ? ['lienzo', 'iaRapida'] : ['mixto', 'iaRapida'];
+  if (shape === 'ai-input') {
+    // copiar texto de una zona: la tarjeta nueva (captura, Michi con gafas y el texto)
+    const ocr = document.getElementById('ai-ocr-pane');
+    if (ocr && !ocr.hidden && island.dataset.aiMode === 'ocr') return ['mixto', 'lectura'];
+    return quickOnCanvas() ? ['lienzo', 'iaRapida'] : ['mixto', 'iaRapida'];
+  }
   if (shape === 'expanded') {
     // el panel abierto, dibujado como el borrador (con «Vista completa» vuelve la página de siempre)
     const p = panelProto();
@@ -219,6 +225,7 @@ function feed(d, t, now, dt = 1 / 60) {
     d.paused = media.status !== 'playing';
     d.songPos = getMediaPosition(now);
     d.songLen = media.duration || 1;
+    d.live = !(media.duration > 0); // sin duración (radio, directo): «En vivo»
   }
   if (proto === 'temporizador') {
     const left = pomodoro.status === 'running' && pomodoro.endsAt ? Math.max(0, pomodoro.endsAt - now) : pomodoro.remainingMs;
@@ -399,7 +406,43 @@ function radiusOf(rect) {
   return Number.isFinite(r) ? Math.min(r, rect.height / 2, rect.width / 2) : rect.height / 2;
 }
 
+// -----------------------------------------------------------------------------
+//  Barra inteligente: con un juego o algo en pantalla completa la isla se achica
+// -----------------------------------------------------------------------------
+const SMART_SCALE = 0.78;
+const smart = { fullscreen: false, on: false };
+
+function syncSmart() {
+  const stage = document.getElementById('stage');
+  if (!stage || !island) return;
+  const want = state.settings?.smartIsland === true && !state.isExpanded && !state.aiQuickOpen
+    && state.shape !== 'voice' && state.shape !== 'decision' && state.shape !== 'call'
+    && (smart.fullscreen || state.gaming?.phase === 'active');
+  if (want === smart.on) return;
+  smart.on = want;
+  if (want) {
+    // se achica hacia el centro de arriba de la isla, esté donde esté
+    const sr = stage.getBoundingClientRect();
+    const ir = island.getBoundingClientRect();
+    smart.ox = ir.left + ir.width / 2;
+    stage.style.transformOrigin = `${smart.ox - sr.left}px ${-sr.top}px`;
+    document.documentElement.dataset.michiSmall = 'on';
+  } else {
+    delete document.documentElement.dataset.michiSmall;
+  }
+  wake();
+}
+
+/** Cuánto está achicada la isla ahora mismo (sigue la transición del CSS). */
+function domScale() {
+  if (!island || !smart.on && !document.documentElement.dataset.michiSmall && !smart.easing) return 1;
+  const w = island.offsetWidth;
+  const s = w > 0 ? island.getBoundingClientRect().width / w : 1;
+  return s > 0.3 && s < 1.2 ? s : 1;
+}
+
 function apply() {
+  syncSmart();
   const [nextMode, nextProto] = pick();
   if (nextMode === mode && nextProto === proto) return;
   const wasLienzo = mode === 'lienzo';
@@ -472,6 +515,7 @@ function glowTarget() {
     return ph === 'working' || ph === 'writing' ? 1 : 0.24;
   }
   if (proto === 'dictado') return 0.3;
+  if (proto === 'lectura') return lectura.since && performance.now() - lectura.since < 1100 ? 1 : 0.22;
   if (proto === 'panel') {
     const panel = document.querySelector('.panel');
     const busy = state.chat?.busy || document.getElementById('ai')?.dataset.chatBusy === 'true';
@@ -492,10 +536,14 @@ function frame(ms) {
   let box = null;
   let moving = false;
 
+  // Barra inteligente: la isla de HTML está achicada con CSS; el dibujo se achica igual
+  const ks = mode === 'lienzo' ? domScale() : 1;
+  smart.easing = Math.abs(ks - (smart.on ? SMART_SCALE : 1)) > 0.003;
+  const ox = smart.ox || 0;
   if (mode === 'lienzo') {
     const rect = island.getBoundingClientRect();
-    isl.cx = rect.left + rect.width / 2;
-    isl.top = rect.top;
+    isl.cx = ox + (rect.left + rect.width / 2 - ox) / ks;
+    isl.top = rect.top / ks;
     feed(isl.data, t, now, dt);
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
     if (!reduced) isl.step(dt);
@@ -531,8 +579,12 @@ function frame(ms) {
   }
 
   const clearBox = union(prevBox, box);
-  if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
+  if (ks !== 1 || smart.wasScaled) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  else if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
+  smart.wasScaled = ks !== 1;
   prevBox = box;
+  if (ks !== 1) ctx.setTransform(dpr * ks, 0, 0, dpr * ks, dpr * ox * (1 - ks), 0);
+  if (smart.easing) moving = true;
 
   if (mode === 'lienzo') {
     // «Pegada al borde» (Integrada): la isla sale del borde de arriba, sin esquinas arriba
@@ -565,6 +617,13 @@ function frame(ms) {
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && proto.startsWith('panel') && hoverBusy());
   if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
+  // quieta un rato: suelta las máscaras de luz que guardaba (se rehacen al volver a brillar)
+  clearTimeout(idleDrop);
+  if (!raf) idleDrop = setTimeout(() => {
+    if (raf) return;
+    M.H.dropCaches?.();
+    if (!state.isExpanded && !state.aiQuickOpen) window.notch?.trimMemory?.();
+  }, 15000);
 }
 
 // «Vista completa»: la barra de pestañas del dibujo nuevo encima de la página de siempre
@@ -590,6 +649,68 @@ function drawMarco() {
   } finally {
     M.SHAPES.panelInicio.w = keepW;
   }
+  ctx.restore();
+}
+
+// -----------------------------------------------------------------------------
+//  Copiar texto de una zona: la captura que se escanea, el check y Michi con gafas
+// -----------------------------------------------------------------------------
+const lectura = { key: '', since: 0 };
+
+function drawLectura(t, b) {
+  const H = M.H;
+  const pane = document.getElementById('ai-ocr-pane');
+  const st = pane?.dataset.state || 'ready';
+  const key = `${st}:${document.getElementById('ai-ocr-text')?.textContent?.length || 0}`;
+  const now = performance.now();
+  if (key !== lectura.key) { lectura.key = key; lectura.since = now; }
+  const age = (now - lectura.since) / 1000;
+  const ac = H.AIC?.Gemini || [71, 150, 227];
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  // la captura, con sus esquinas de recorte y una línea que la recorre una vez
+  const ix = b.x + 22, iy = b.y + 20, iw = 50, ih = 36;
+  const pop = H.easeOut(H.clamp(age / 0.45, 0, 1));
+  ctx.save();
+  ctx.translate(ix + iw / 2, iy + ih / 2);
+  ctx.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
+  ctx.translate(-(ix + iw / 2), -(iy + ih / 2));
+  ctx.globalAlpha = pop;
+  H.screenThumb(ctx, ix, iy, iw, ih);
+  const scan = H.clamp(age / 0.9, 0, 1);
+  if (scan < 1) {
+    const sy = iy + ih * H.smooth(scan);
+    ctx.save(); H.rrect(ctx, ix, iy, iw, ih, 10); ctx.clip();
+    const g = ctx.createLinearGradient(0, sy - 12, 0, sy + 1);
+    g.addColorStop(0, rgba(ac, 0)); g.addColorStop(1, rgba(ac, 0.6));
+    ctx.fillStyle = g; ctx.fillRect(ix, sy - 12, iw, 13);
+    ctx.fillStyle = rgba(ac, 1); ctx.fillRect(ix, sy, iw, 1.4);
+    ctx.restore();
+  }
+  H.stroke(ctx, 1.8, 'rgba(255,255,255,0.9)');
+  for (const [qx, qy, sx, sy] of [[ix, iy, 1, 1], [ix + iw, iy, -1, 1], [ix, iy + ih, 1, -1], [ix + iw, iy + ih, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(qx + sx * 8, qy); ctx.lineTo(qx, qy); ctx.lineTo(qx, qy + sy * 8); ctx.stroke();
+  }
+  ctx.restore();
+  // el check verde (o el aviso ámbar) salta cuando termina de leer
+  const ck = H.clamp((age - 0.75) / 0.35, 0, 1);
+  if (ck > 0) {
+    const s = H.easeOut(ck) * (1 + 0.18 * Math.sin(Math.PI * ck));
+    const cx = ix + iw - 1, cy = iy + ih - 1;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fill();
+    if (st === 'ready') H.check(ctx, 0, 0, 8.5, '#30D158', 1);
+    else { ctx.fillStyle = '#FF9F0A'; ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(-1, -4.5, 2, 5.5); ctx.fillRect(-1, 2.5, 2, 2); }
+    ctx.restore();
+  }
+  // Michi con gafas, sentado a la izquierda de la x: mira el texto y el brillo del lente pasa
+  const kh = 40, kx = b.x + b.w - 24 - 30 - 10 - 52, ky = b.y + 38 + Math.sin(t * 2.4) * 0.6;
+  const look = Math.sin(t * 1.3) > 0 ? -1 : 1;
+  ctx.save();
+  ctx.globalAlpha = H.clamp((age - 0.2) / 0.4, 0, 1);
+  H.kitten(ctx, 'sentado', kx, ky, kh, 0, { look, breathe: 0.6 });
+  H.glasses(ctx, kx, ky, kh, '#1c1c1f');
+  const gl = Math.max(0, Math.sin(t * 2.4 + 0.6));
+  ctx.fillStyle = `rgba(255,255,255,${0.5 * gl})`; ctx.fillRect(kx - 6, ky - 10, 2, 1.5);
   ctx.restore();
 }
 
@@ -619,6 +740,7 @@ function drawMixed(t) {
     M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' || proto === 'panel' ? k * 0.14 : k * 0.45, sc, proto === 'iaRapida' ? energy * 0.4 : energy);
     ctx.restore();
   }
+  if (proto === 'lectura') drawLectura(t, b);
   if (proto === 'permiso') {
     const d = isl.data;
     const ag = M.H.AGENTS[d.agent || 'Claude'] || M.H.AGENTS.Claude;
@@ -677,8 +799,9 @@ function onClick(event) {
   // solo los clics de verdad sobre la isla: los .click() que hacemos nosotros sobre sus botones pasan sin tocar
   if (event.target !== island) return;
   const rect = island.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
+  const ks = domScale();
+  const x = (event.clientX - rect.left) / ks;
+  const y = (event.clientY - rect.top) / ks;
   if (proto.startsWith('panel')) {
     // dentro del panel, todo clic es nuestro: el HTML de debajo está escondido
     event.stopPropagation();
@@ -704,7 +827,7 @@ function onClick(event) {
     wake();
     return;
   }
-  const hits = HITS[proto]?.(rect.width, rect.height) || [];
+  const hits = HITS[proto]?.(rect.width / ks, rect.height / ks) || [];
   const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
   if (hit) {
     event.stopPropagation();
@@ -737,6 +860,8 @@ export function initMichiLienzo() {
   }
   resize();
   window.addEventListener('resize', resize);
+  window.notch?.onSmartCompactChange?.((active) => { smart.fullscreen = active; syncSmart(); });
+  window.notch?.onSettingsChange?.(() => syncSmart());
   island.addEventListener('click', onClick, true);
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar

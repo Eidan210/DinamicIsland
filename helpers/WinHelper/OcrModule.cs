@@ -610,15 +610,15 @@ internal static class OcrModule
         int targetW = rawW;
         int targetH = rawH;
 
-        // Ampliar capturas pequeñas de texto de interfaz mejora notablemente el OCR de Windows
-        if (rawW < 140 || rawH < 64)
+        // El OCR de Windows lee mucho mejor letras de ~30-40 px: el texto de una interfaz
+        // (12-16 px) se amplía 2-3 veces. Las zonas muy grandes se dejan como están.
+        double area = (double)rawW * rawH;
+        double wanted = area < 250_000 ? 3.0 : area < 700_000 ? 2.0 : area < 1_400_000 ? 1.5 : 1.0;
+        double up = Math.Min(wanted, Math.Min((double)maxDim / rawW, (double)maxDim / rawH));
+        if (up > 1.05 && rawW <= maxDim && rawH <= maxDim)
         {
-            double up = Math.Min(2.0, Math.Min((double)maxDim / rawW, (double)maxDim / rawH));
-            if (up > 1.0)
-            {
-                targetW = Math.Max(1, (int)Math.Round(rawW * up));
-                targetH = Math.Max(1, (int)Math.Round(rawH * up));
-            }
+            targetW = Math.Max(1, (int)Math.Round(rawW * up));
+            targetH = Math.Max(1, (int)Math.Round(rawH * up));
         }
         else if (rawW > maxDim || rawH > maxDim)
         {
@@ -718,27 +718,45 @@ internal static class OcrModule
         // Asegurar canal alfa opaco (0xFF) y medir si la región tiene contraste/contenido visual
         bool hasVisualContent = PreparePixelsAndCheckContent(pixelBytes);
 
-        using var softwareBitmap = SoftwareBitmap.CreateCopyFromBuffer(
-            pixelBytes.AsBuffer(),
-            BitmapPixelFormat.Bgra8,
-            targetW,
-            targetH,
-            BitmapAlphaMode.Premultiplied);
-
-        var ocrResult = engine.RecognizeAsync(softwareBitmap).AsTask().GetAwaiter().GetResult();
-        var lines = new List<string>();
-        if (ocrResult?.Lines != null)
+        // Se prueban varias versiones de la imagen (original, gris con contraste y en
+        // blanco y negro, siempre con letra oscura sobre fondo claro) y, en modo
+        // automático, también el inglés. Gana la lectura que se parece más a texto real.
+        var engines = new List<(OcrEngine Engine, OcrLangInfo Lang)> { (engine!, usedLang) };
+        if (string.IsNullOrWhiteSpace(requestedLanguage) || string.Equals(requestedLanguage.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
         {
-            foreach (var line in ocrResult.Lines)
+            foreach (var extraTag in new[] { "en-US", "en", "es-ES", "es" })
             {
-                var lineText = line.Text?.TrimEnd();
-                if (!string.IsNullOrWhiteSpace(lineText)) lines.Add(lineText);
+                if (engines.Count >= 2) break;
+                var extra = available.FirstOrDefault(l => string.Equals(l.Tag, extraTag, StringComparison.OrdinalIgnoreCase))
+                    ?? available.FirstOrDefault(l => l.Tag.StartsWith(extraTag.Split('-')[0] + "-", StringComparison.OrdinalIgnoreCase));
+                if (extra == null || engines.Any(e => SameBaseLanguage(e.Lang.Tag, extra.Tag))) continue;
+                try
+                {
+                    var other = OcrEngine.TryCreateFromLanguage(new Language(extra.Tag));
+                    if (other != null) engines.Add((other, new OcrLangInfo(other.RecognizerLanguage.LanguageTag, other.RecognizerLanguage.DisplayName)));
+                }
+                catch { }
             }
         }
-        var finalText = string.Join("\n", lines).Trim();
-        if (string.IsNullOrEmpty(finalText) && !string.IsNullOrWhiteSpace(ocrResult?.Text))
+
+        var variants = BuildOcrVariants(pixelBytes);
+        string finalText = "";
+        double bestScore = double.NegativeInfinity;
+        foreach (var variant in variants)
         {
-            finalText = ocrResult.Text.Trim();
+            foreach (var candidate in engines)
+            {
+                string text;
+                try { text = RecognizeText(candidate.Engine, variant, targetW, targetH); }
+                catch { continue; }
+                double score = ScoreOcrText(text);
+                if (score > bestScore + 0.01)
+                {
+                    bestScore = score;
+                    finalText = text;
+                    usedLang = candidate.Lang;
+                }
+            }
         }
 
         return new
@@ -756,6 +774,148 @@ internal static class OcrModule
             height = rawH,
             availableLanguages = available.Select(l => new { tag = l.Tag, name = l.Name }).ToArray(),
         };
+    }
+
+    private static bool SameBaseLanguage(string a, string b)
+    {
+        string Base(string t) => (t ?? "").Split('-')[0].ToLowerInvariant();
+        return Base(a) == Base(b);
+    }
+
+    private static string RecognizeText(OcrEngine engine, byte[] bgra, int width, int height)
+    {
+        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(
+            bgra.AsBuffer(),
+            BitmapPixelFormat.Bgra8,
+            width,
+            height,
+            BitmapAlphaMode.Premultiplied);
+        var result = engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult();
+        var lines = new List<string>();
+        if (result?.Lines != null)
+        {
+            foreach (var line in result.Lines)
+            {
+                var lineText = line.Text?.TrimEnd();
+                if (!string.IsNullOrWhiteSpace(lineText)) lines.Add(lineText);
+            }
+        }
+        var text = string.Join("\n", lines).Trim();
+        if (string.IsNullOrEmpty(text) && !string.IsNullOrWhiteSpace(result?.Text)) text = result!.Text.Trim();
+        return text;
+    }
+
+    /// <summary>
+    /// Versiones de la captura para el OCR: la original, una en gris con el contraste
+    /// estirado y otra en blanco y negro (umbral de Otsu). Las dos últimas siempre con
+    /// letra oscura sobre fondo claro, que es lo que mejor lee Windows (texto claro sobre
+    /// fondo oscuro, letras de colores o sombras de los juegos fallan mucho).
+    /// </summary>
+    internal static List<byte[]> BuildOcrVariants(byte[] bgra)
+    {
+        var list = new List<byte[]> { bgra };
+        int n = bgra.Length / 4;
+        if (n == 0) return list;
+
+        var lum = new byte[n];
+        var hist = new int[256];
+        for (int p = 0, i = 0; p < n; p++, i += 4)
+        {
+            int l = (bgra[i] * 29 + bgra[i + 1] * 150 + bgra[i + 2] * 77) >> 8;
+            lum[p] = (byte)l;
+            hist[l]++;
+        }
+
+        // Percentiles 1 % y 99 % para estirar el contraste
+        int lo = 0, hi = 255, acc = 0, cut = Math.Max(1, n / 100);
+        for (int v = 0; v < 256; v++) { acc += hist[v]; if (acc >= cut) { lo = v; break; } }
+        acc = 0;
+        for (int v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= cut) { hi = v; break; } }
+        if (hi - lo < 16) return list;
+
+        // El color que más se repite es el fondo: si es oscuro, se invierte
+        int median = 0; acc = 0;
+        for (int v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n / 2) { median = v; break; } }
+        bool invert = median < 128;
+
+        var gray = new byte[bgra.Length];
+        var stretched = new byte[n];
+        double k = 255.0 / (hi - lo);
+        for (int p = 0, i = 0; p < n; p++, i += 4)
+        {
+            int v = (int)Math.Round((lum[p] - lo) * k);
+            v = v < 0 ? 0 : v > 255 ? 255 : v;
+            if (invert) v = 255 - v;
+            stretched[p] = (byte)v;
+            gray[i] = gray[i + 1] = gray[i + 2] = (byte)v;
+            gray[i + 3] = 255;
+        }
+        list.Add(gray);
+
+        // Umbral de Otsu sobre la versión estirada
+        var h2 = new int[256];
+        foreach (var v in stretched) h2[v]++;
+        double sum = 0;
+        for (int v = 0; v < 256; v++) sum += v * (double)h2[v];
+        double sumB = 0, best = -1;
+        int wB = 0, threshold = 128;
+        for (int v = 0; v < 256; v++)
+        {
+            wB += h2[v];
+            if (wB == 0) continue;
+            int wF = n - wB;
+            if (wF == 0) break;
+            sumB += v * (double)h2[v];
+            double mB = sumB / wB, mF = (sum - sumB) / wF;
+            double between = (double)wB * wF * (mB - mF) * (mB - mF);
+            if (between > best) { best = between; threshold = v; }
+        }
+        var bw = new byte[bgra.Length];
+        for (int p = 0, i = 0; p < n; p++, i += 4)
+        {
+            byte v = stretched[p] > threshold ? (byte)255 : (byte)0;
+            bw[i] = bw[i + 1] = bw[i + 2] = v;
+            bw[i + 3] = 255;
+        }
+        list.Add(bw);
+        return list;
+    }
+
+    /// <summary>
+    /// Qué tanto se parece una lectura a texto real: premia palabras normales y castiga
+    /// símbolos sueltos, mayúsculas en medio de una palabra y letras pegadas a símbolos.
+    /// </summary>
+    internal static double ScoreOcrText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        double score = 0;
+        foreach (var raw in text.Split(new[] { ' ', '\n', '\t', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var word = raw.Trim('.', ',', ';', ':', '!', '?', '¡', '¿', '"', '\'', '(', ')', '[', ']', '«', '»', '“', '”', '…');
+            if (word.Length == 0) { score -= 0.5; continue; }
+            int letters = 0, digits = 0, odd = 0, caseFlips = 0;
+            bool prevLower = false;
+            foreach (var c in word)
+            {
+                if (char.IsLetter(c))
+                {
+                    letters++;
+                    if (char.IsUpper(c) && prevLower) caseFlips++;
+                    prevLower = char.IsLower(c);
+                }
+                else if (char.IsDigit(c)) { digits++; prevLower = false; }
+                else if ("-'’/%&@#+=_.,:$€".IndexOf(c) >= 0) { prevLower = false; }
+                else { odd++; prevLower = false; }
+            }
+            int good = letters + digits;
+            if (good == 0) { score -= 1 + odd; continue; }
+            double w = good - 4.0 * odd - 3.0 * caseFlips;
+            if (odd == 0 && caseFlips == 0 && good >= 2) w += 1; // palabra limpia
+            if (letters > 0 && digits > 0 && letters + digits > 3) w -= 1;
+            if (good == 1 && word.Length == 1 && !char.IsDigit(word[0]) && "aeoyAEOYI".IndexOf(word[0]) < 0) w -= 1;
+            score += w;
+        }
+        return score;
     }
 
     private static bool PreparePixelsAndCheckContent(byte[] bgra)

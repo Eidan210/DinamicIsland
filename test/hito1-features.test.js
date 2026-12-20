@@ -626,7 +626,7 @@ describe('Hito 1 · Regresiones verificadas y corregidas', () => {
     assert.equal(agySpec.command, 'C:\\Program Files\\agy\\agy.exe');
     assert.ok(!agySpec.args.includes('--print'), 'agy no debe recibir --print');
     assert.ok(agySpec.args.includes('-p=Hola\nmundo'), 'agy debe recibir -p=<prompt>');
-    assert.equal(agySpec.args[agySpec.args.indexOf('--model') + 1], 'gemini-4-hydrogen-low');
+    assert.equal(agySpec.args[agySpec.args.indexOf('--model') + 1], 'gemini-4-helium-low');
     assert.equal(agySpec.stdinText, null);
     assert.match(agySpec.cwd, /notch-dev[\\/]+chat$/i);
 

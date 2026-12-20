@@ -235,9 +235,12 @@ let gamingPromptVisible = false;
 function syncFullscreenPresentation() {
   const { win } = state;
   if (!win || win.isDestroyed()) return;
-  const hidden = isFullscreenHidden && !gamingPromptVisible && !state.aiQuickOpen;
+  // Barra inteligente: en pantalla completa la isla no se esconde, se queda más chiquita
+  const smart = state.settings?.smartIsland === true;
+  const hidden = isFullscreenHidden && !smart && !gamingPromptVisible && !state.aiQuickOpen;
   if (hidden || state.isPaused) win.hide();
   else win.showInactive();
+  sendToRenderer('notch:smart-compact', isFullscreenHidden && smart);
   sendToRenderer('notch:fullscreen', hidden);
 }
 
@@ -256,6 +259,12 @@ function setFullscreenHidden(active) {
   state.fullscreenHidden = isFullscreenHidden;
   if (!win || win.isDestroyed()) return;
   if (isFullscreenHidden && state.isExpanded) setExpanded(false);
+  syncFullscreenPresentation();
+}
+
+/** Al encender o apagar la Barra inteligente con algo en pantalla completa, se aplica ya. */
+function syncSmartIsland(previous) {
+  if (previous?.smartIsland === state.settings?.smartIsland) return;
   syncFullscreenPresentation();
 }
 
@@ -516,6 +525,7 @@ module.exports = {
   setMouseInteractive,
   showContextMenu,
   setFullscreenHidden,
+  syncSmartIsland,
   isFullscreenActive,
   setGamingPromptVisible,
   waitForLaunchWindow,

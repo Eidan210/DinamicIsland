@@ -55,6 +55,8 @@
     modoRuido: { w: 296, h: 40, r: 20 },
     panelPortapapeles: { w: 640, h: 300, r: 46 },
     panelAgenda: { w: 640, h: 300, r: 46 },
+    panelSesiones: { w: 640, h: 300, r: 46 },
+    panelSesionesVacio: { w: 640, h: 300, r: 46 },
     panelAjustes: { w: 640, h: 300, r: 46 },
     dictado: { w: 344, h: 76, r: 30 },
     iaRapida: { w: 452, h: 150, r: 38 },
@@ -588,6 +590,7 @@
 
   // Barra de progreso: brillo que la recorre despacio y una bolita que late con la música
   function progressBar(ctx, x, y, w, frac, t) {
+    frac = Number.isFinite(frac) ? clamp(frac, 0, 1) : 0; // nunca se sale de su carril (en vivo, sin duración, etc.)
     const fw = w * frac, beat = Math.pow(Math.abs(Math.sin(t * 4.4)), 2);
     ctx.fillStyle = 'rgba(255,255,255,0.2)'; rrect(ctx, x, y, w, 4, 2); ctx.fill();
     ctx.save(); rrect(ctx, x, y, fw, 4, 2); ctx.clip();
@@ -648,8 +651,8 @@
       if (!d.title) waveBars(ctx, x + 72 + 118, y + 18, t, C.music, 4, 2.5, 2.5, 12);
       const py = b.y + 101, px = b.x + 64, pw = b.w - 128;
       text(ctx, fmt(d.songPos), b.x + 22, py, 11, 500, C.text3, 'left');
-      text(ctx, '-' + fmt(d.songLen - d.songPos), b.x + b.w - 22, py, 11, 500, C.text3, 'right');
-      progressBar(ctx, px, py - 2, pw, d.songPos / d.songLen, t);
+      text(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), b.x + b.w - 22, py, 11, 500, C.text3, 'right');
+      progressBar(ctx, px, py - 2, pw, d.live ? 1 : d.songPos / d.songLen, t);
       playerIcons(ctx, b.x + b.w / 2, b.y + 128, !d.paused);
     },
     permiso(ctx, b, t, d) {
@@ -907,8 +910,8 @@
 
   // ================= Panel abierto (la isla por dentro) =================
   const TABS = ['Inicio', 'Música', 'Focus', 'IA', 'Más'];
-  const MAS = { panelGaming: 'Gaming', panelNotas: 'Notas', panelPortapapeles: 'Portapapeles', panelAgenda: 'Agenda', panelAudifonos: 'Audífonos', panelBandeja: 'Bandeja' };
-  const TAB_OF = { panelInicio: 0, panelMusica: 1, panelFocus: 2, panelIA: 3, panelGaming: 4, panelNotas: 4, panelPortapapeles: 4, panelAgenda: 4, panelAudifonos: 4, panelBandeja: 4 };
+  const MAS = { panelGaming: 'Gaming', panelNotas: 'Notas', panelPortapapeles: 'Portapapeles', panelAgenda: 'Agenda', panelAudifonos: 'Audífonos', panelBandeja: 'Bandeja', panelSesiones: 'Sesiones', panelSesionesVacio: 'Sesiones' };
+  const TAB_OF = { panelInicio: 0, panelMusica: 1, panelFocus: 2, panelIA: 3, panelGaming: 4, panelNotas: 4, panelPortapapeles: 4, panelAgenda: 4, panelAudifonos: 4, panelBandeja: 4, panelSesiones: 4, panelSesionesVacio: 4 };
   const tabLabels = (st) => TABS.map((t, i) => (i === 4 && MAS[st]) ? MAS[st] : t);
   const isPanel = (s) => !!s && s.indexOf('panel') === 0;
   const SURF = '#141416';
@@ -1339,9 +1342,13 @@
   const glowMasks = new Map();
   let glowTmp = null;
   function glowMask(w, h, r, sc, s) {
-    const key = [Math.round(w / 2), Math.round(h / 2), Math.round(r), sc.toFixed(2), s].join('|');
+    // Medidas redondeadas: mientras la isla cambia de tamaño o la luz se enciende, la
+    // máscara se reutiliza (antes se creaba una nueva casi en cada fotograma: más RAM y tirones)
+    w = Math.max(8, Math.round(w / 8) * 8); h = Math.max(8, Math.round(h / 8) * 8);
+    r = Math.round(r / 2) * 2; sc = Math.round(sc * 20) / 20;
+    const key = [w, h, r, sc, s].join('|');
     let m = glowMasks.get(key);
-    if (m) return m;
+    if (m) { glowMasks.delete(key); glowMasks.set(key, m); return m; }
     const pad = Math.ceil(60 * sc + 6);
     const cv = document.createElement('canvas');
     cv.width = Math.ceil((w + pad * 2) * s); cv.height = Math.ceil((h + pad * 2) * s);
@@ -1351,8 +1358,8 @@
       g.save(); g.globalAlpha = a; if (bl) g.filter = `blur(${bl}px)`;
       squirclePath(g, pad, pad, w, h, r, 0.6); g.lineWidth = lw; g.strokeStyle = '#fff'; g.stroke(); g.restore();
     });
-    m = { cv, pad };
-    if (glowMasks.size > 24) glowMasks.delete(glowMasks.keys().next().value);
+    m = { cv, pad, w, h };
+    while (glowMasks.size >= 8) glowMasks.delete(glowMasks.keys().next().value);
     glowMasks.set(key, m);
     return m;
   }
@@ -1368,10 +1375,17 @@
     else { grad = g.createLinearGradient(0, 0, W, Hh); cols.forEach((c, i) => grad.addColorStop(i / (cols.length - 1), c)); }
     g.fillStyle = grad; g.fillRect(0, 0, W, Hh);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(m.cv, 0, 0);
-    const dw = W / s, dh = Hh / s, gx = (dw * (grow - 1)) / 2, gy = (dh * (grow - 1)) / 2;
+    // se estira a la medida exacta de la isla (la máscara está redondeada a 8 px)
+    const dw = b.w + m.pad * 2, dh = b.h + m.pad * 2, gx = (dw * (grow - 1)) / 2, gy = (dh * (grow - 1)) / 2;
     ctx.save(); ctx.globalAlpha *= alpha;
     ctx.drawImage(glowTmp, 0, 0, W, Hh, b.x - m.pad - gx, b.y - m.pad - gy, dw + gx * 2, dh + gy * 2);
     ctx.restore();
+  }
+  /** Suelta las máscaras de luz guardadas (la isla lleva rato quieta): menos RAM. */
+  function dropCaches() {
+    glowMasks.clear();
+    if (blurLayer) { blurLayer.width = 1; blurLayer.height = 1; }
+    if (glowTmp) { glowTmp.width = 1; glowTmp.height = 1; }
   }
   const GLOW2 = ['#36D1E6', '#B36BFF', '#FF5E8A', '#FFB86B', '#5B8CFF', '#36D1E6'];
   // La luz de IA exactamente como en el borrador (anillo de colores con desenfoque). Se usa en el panel IA
@@ -1571,9 +1585,9 @@
       text(ctx, fit(ctx, d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, top + lerp(58, 43, k), lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
       // barra y controles: a lo ancho en «portada», en columna con la letra
       const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k), py = lerp(top + 104, top + 96, k);
-      progressBar(ctx, px, py, pw, d.songPos / d.songLen, t);
+      progressBar(ctx, px, py, pw, d.live ? 1 : d.songPos / d.songLen, t);
       text(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
-      text(ctx, '-' + fmt(d.songLen - d.songPos), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
+      text(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
       playerIcons(ctx, px + pw / 2, py + lerp(46, 52, k), !d.paused);
       // en «portada», el gatito baila al lado del título
       djBooth(ctx, b.x + b.w - 100, top + 60, 120, d.paused ? 0 : t, 1 - clamp(k * 1.6, 0, 1), d.pal);
@@ -1886,6 +1900,126 @@
         ctx.save(); rrect(ctx, cx, cy, cw, ch, 18); ctx.clip(); fn(cx, cy); ctx.restore();
         ctx.restore();
       });
+    },
+    // Sesiones de Claude Code y Antigravity: a la izquierda tus sesiones, a la derecha lo que hace la elegida.
+    // En la app, d.ss trae los datos de verdad; sin ellos se ve el ejemplo del borrador.
+    panelSesiones(ctx, b, t, d) {
+      const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 214;
+      const SS = d.ss && d.ss.list ? d.ss : null, R = SS ? (SS.rects = []) : [];
+      const S = SS ? SS.list : [
+        { ag: 'Claude', proj: 'portafolio', st: 'trabaja', txt: 'Corriendo las pruebas', time: '4 min' },
+        { ag: 'ChatGPT', proj: 'michi-landing', st: 'permiso', txt: 'Espera tu permiso', time: '1 min' },
+        { ag: 'Gemini', proj: 'campus-api', st: 'listo', txt: 'Terminó: 3 archivos', time: '12 min' },
+      ];
+      const sel = SS ? clamp(SS.sel, 0, Math.max(0, S.length - 1)) : Math.floor((t / 4.5) % S.length);
+      const selK = SS ? clamp(SS.selK == null ? 1 : SS.selK, 0, 1) : smooth(clamp(((t / 4.5) % 1) / 0.12, 0, 1));
+      const HV = d.hov || {};
+      // lista
+      S.slice(0, 3).forEach((s, i) => {
+        const y = top + i * 72, ag = AGENTS[s.ag] || AGENTS.Claude, on = i === sel, hk = clamp(HV['ss:item:' + i] || 0, 0, 1);
+        ctx.fillStyle = on ? 'rgba(255,255,255,0.11)' : SURF; rrect(ctx, lx, y, lw, 64, 20); ctx.fill();
+        if (!on && hk > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.06 * hk})`; rrect(ctx, lx, y, lw, 64, 20); ctx.fill(); }
+        if (on) { ctx.save(); ctx.globalAlpha *= selK; ctx.strokeStyle = rgbs(ag.c, 0.5); ctx.lineWidth = 1; rrect(ctx, lx + 0.5, y + 0.5, lw - 1, 63, 20); ctx.stroke(); ctx.restore(); }
+        agentBadge(ctx, lx + 12, y + 14, 34, ag.c, ag.i, s.ag);
+        text(ctx, fit(ctx, s.proj, lw - 110, 13.5, 600), lx + 56, y + 23, 13.5, 600, C.text, 'left');
+        text(ctx, s.time || '', lx + lw - 14, y + 23, 11.5, 500, C.text3, 'right');
+        const dy = y + 43;
+        if (s.st === 'trabaja') { const p = 0.5 + 0.5 * Math.sin(t * 4); ctx.fillStyle = rgbs(ag.c, 0.35 + 0.65 * p); ctx.beginPath(); ctx.arc(lx + 60, dy, 3.6, 0, Math.PI * 2); ctx.fill(); }
+        else if (s.st === 'permiso') { ctx.fillStyle = '#F7C04A'; ctx.beginPath(); ctx.arc(lx + 60, dy, 3.6, 0, Math.PI * 2); ctx.fill(); }
+        else if (s.st === 'error') { ctx.fillStyle = '#FF5A4F'; ctx.beginPath(); ctx.arc(lx + 60, dy, 3.6, 0, Math.PI * 2); ctx.fill(); }
+        else { ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(lx + 60, dy, 5, 0, Math.PI * 2); ctx.fill(); stroke(ctx, 1.4, '#000'); ctx.beginPath(); ctx.moveTo(lx + 57.8, dy); ctx.lineTo(lx + 59.6, dy + 1.8); ctx.lineTo(lx + 62.4, dy - 1.6); ctx.stroke(); }
+        text(ctx, fit(ctx, s.txt || '', lw - 84, 12, 500), lx + 70, dy + 0.5, 12, 500, s.st === 'permiso' ? '#F7C04A' : s.st === 'error' ? '#FF8A80' : C.text2, 'left');
+        R.push({ key: 'item:' + i, x: lx - b.x, y: y - b.y, w: lw, h: 64 });
+      });
+      if (S.length > 3) text(ctx, '+' + (S.length - 3) + ' más en Ver detalles', lx + lw / 2, top + bh - 2, 11, 500, C.text3, 'center');
+      // detalle de la sesión elegida
+      const s = S[sel]; if (!s) return;
+      const ag = AGENTS[s.ag] || AGENTS.Claude, rx = lx + lw + 12, rw = b.x + b.w - 18 - rx;
+      const D = (SS && SS.detail) || null;
+      ctx.save(); ctx.globalAlpha *= 0.4 + 0.6 * selK; ctx.translate((1 - selK) * 10, 0);
+      ctx.fillStyle = SURF; rrect(ctx, rx, top, rw, bh, 24); ctx.fill();
+      aiLogo(ctx, s.ag, rx + 18, top + 16, 18);
+      text(ctx, ag.name, rx + 44, top + 25.5, 14, 700, rgbs(ag.c), 'left');
+      ctx.font = `500 11.5px ${MONO}`;
+      const path = D ? D.path : '~/proyectos/' + s.proj;
+      text(ctx, fit(ctx, path, rw - 44 - 18 - ctx.measureText(ag.name).width - 30, 11.5, 500, MONO), rx + rw - 18, top + 25.5, 11.5, 500, C.text3, 'right', MONO);
+      const steps = D ? D.steps : s.st === 'listo'
+        ? [['ok', 'Leyó 6 archivos'], ['ok', 'Editó src/rutas.js  +18 −4'], ['ok', 'Pruebas: 42 de 42 bien']]
+        : s.st === 'permiso'
+          ? [['ok', 'Leyó package.json'], ['ok', 'Editó index.html  +9 −2'], ['wait', 'Espera tu permiso']]
+          : [['ok', 'Leyó 4 archivos'], ['ok', 'Editó src/app.js  +12 −3'], ['run', 'Corriendo npm test']];
+      if (!steps.length) text(ctx, D && D.empty ? D.empty : 'Aún no hace nada', rx + 22, top + 58, 13, 500, C.text3, 'left');
+      steps.slice(-3).forEach(([k, label], i, arr) => {
+        const y = top + 58 + i * 26, x = rx + 22;
+        if (k === 'ok') { ctx.fillStyle = 'rgba(52,210,123,0.18)'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); stroke(ctx, 1.6, C.green); ctx.beginPath(); ctx.moveTo(x - 3.2, y); ctx.lineTo(x - 0.8, y + 2.4); ctx.lineTo(x + 3.4, y - 2.6); ctx.stroke(); }
+        else if (k === 'run') { stroke(ctx, 1.8, rgbs(ag.c)); ctx.beginPath(); ctx.arc(x, y, 6.5, t * 5, t * 5 + Math.PI * 1.4); ctx.stroke(); }
+        else if (k === 'err') { ctx.fillStyle = 'rgba(255,90,79,0.2)'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); stroke(ctx, 1.6, '#FF5A4F'); ctx.beginPath(); ctx.moveTo(x - 2.6, y - 2.6); ctx.lineTo(x + 2.6, y + 2.6); ctx.moveTo(x + 2.6, y - 2.6); ctx.lineTo(x - 2.6, y + 2.6); ctx.stroke(); }
+        else { ctx.fillStyle = '#F7C04A'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); }
+        if (i < arr.length - 1) { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x - 0.5, y + 10, 1, 8); }
+        const lab = fit(ctx, label, rw - 22 - 16 - 70, 13, 500);
+        if (k === 'run') {
+          ctx.font = `500 13px ${FONT}`; const mw = ctx.measureText(lab).width, sx = x + 16 + ((t * 0.8) % 1.4) * (mw + 60) - 30;
+          const sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0); sg.addColorStop(0, 'rgba(255,255,255,0.5)'); sg.addColorStop(0.5, '#fff'); sg.addColorStop(1, 'rgba(255,255,255,0.5)');
+          ctx.fillStyle = sg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lab, x + 16, y + 0.5);
+        } else text(ctx, lab, x + 16, y + 0.5, 13, 500, k === 'wait' ? '#F7C04A' : k === 'err' ? '#FF8A80' : C.text, 'left');
+      });
+      const fy = top + bh - 46, PK = (k) => clamp(HV['ss:' + k] || 0, 0, 1);
+      const perm = D ? D.perm : (s.st === 'permiso' ? { cmd: '$ npm run build' } : null);
+      if (perm) {
+        // el permiso, ahí mismo
+        ctx.fillStyle = C.fill2; rrect(ctx, rx + 14, fy - 42, rw - 28, 30, 10); ctx.fill();
+        ctx.font = `500 12.5px ${MONO}`;
+        text(ctx, fit(ctx, perm.cmd, rw - 52, 12.5, 500, MONO), rx + 26, fy - 26.5, 12.5, 500, 'rgba(255,255,255,0.85)', 'left', MONO);
+        const bw = (rw - 28 - 8) / 2;
+        ctx.fillStyle = `rgba(${44 + 20 * PK('deny')},${44 + 20 * PK('deny')},${46 + 20 * PK('deny')},1)`; rrect(ctx, rx + 14, fy, bw, 32, 16); ctx.fill(); text(ctx, perm.denyLabel || 'Denegar', rx + 14 + bw / 2, fy + 16.5, 13, 600, C.text, 'center');
+        ctx.fillStyle = `rgba(255,255,255,${1 - 0.12 * PK('allow')})`; rrect(ctx, rx + 22 + bw, fy, bw, 32, 16); ctx.fill(); text(ctx, perm.allowLabel || 'Permitir', rx + 22 + bw * 1.5, fy + 16.5, 13, 600, '#000', 'center');
+        R.push({ key: 'deny', x: rx + 14 - b.x, y: fy - b.y, w: bw, h: 32 }, { key: 'allow', x: rx + 22 + bw - b.x, y: fy - b.y, w: bw, h: 32 });
+      } else {
+        ctx.fillStyle = '#1B1B1E'; rrect(ctx, rx + 14, fy, rw - 28, 34, 17); ctx.fill();
+        const note = D ? D.note : s.st === 'listo' ? 'Pídele algo más en tu terminal' : 'Sigue trabajando en tu terminal';
+        text(ctx, fit(ctx, note, rw - 28 - 130, 12.5, 450), rx + 30, fy + 17.5, 12.5, 450, C.text3, 'left');
+        const bx = rx + rw - 14 - 108;
+        ctx.fillStyle = `rgba(255,255,255,${1 - 0.12 * PK('more')})`; rrect(ctx, bx + 4, fy + 4, 100, 26, 13); ctx.fill();
+        text(ctx, 'Ver detalles', bx + 54, fy + 17.5, 12, 600, '#000', 'center');
+        R.push({ key: 'more', x: bx + 4 - b.x, y: fy + 4 - b.y, w: 100, h: 26 });
+      }
+      kittenLaptop(ctx, rx + rw - 44, top + 92, 34, t, ag.c, s.st === 'permiso' ? 'pregunta' : s.st === 'listo' ? 'listo' : 'trabaja', s.st === 'listo' ? (SS ? 1 : clamp(((t / 4.5) % 1) * 3, 0, 1)) : null);
+      ctx.restore();
+    },
+    // Sin sesiones: Michi explica qué hace y cada agente se conecta con un botón
+    panelSesionesVacio(ctx, b, t, d) {
+      const top = b.y + 66, lx = b.x + 18, lw = 250, rx = lx + lw + 14, rw = b.x + b.w - 18 - rx;
+      const SS = d.ss && d.ss.agents ? d.ss : null, R = SS ? (SS.rects = []) : [], HV = d.hov || {};
+      const hk = (t % 6) / 6;
+      kittenLaptop(ctx, lx + lw / 2, top + 66, 70, t, AGENTS.Claude.c, hk < 0.5 ? 'trabaja' : 'pregunta');
+      text(ctx, 'Tus agentes, en la isla', lx + lw / 2, top + 134, 16, 700, C.text, 'center');
+      ctx.font = `450 12.5px ${FONT}`;
+      wrap(ctx, 'Michi te muestra lo que hacen y te avisa cuando necesitan tu permiso.', lw - 20).forEach((l, i) => text(ctx, l, lx + lw / 2, top + 158 + i * 18, 12.5, 450, C.text2, 'center'));
+      const A = SS ? SS.agents : [['Claude', 'Claude Code', 'on', 'Conectado · 2 sesiones hoy'], ['ChatGPT', 'Codex', 'off', 'Sin conectar'], ['Gemini', 'Gemini CLI', 'off', 'Sin conectar'], ['Antigravity', 'Antigravity', 'off', 'Sin conectar']];
+      A.forEach(([key, name, st, sub, kind], i) => {
+        const y = top + i * 54, ag = AGENTS[key];
+        ctx.fillStyle = SURF; rrect(ctx, rx, y, rw, 46, 18); ctx.fill();
+        agentBadge(ctx, rx + 10, y + 8, 30, ag.c, ag.i, key);
+        text(ctx, name, rx + 50, y + 18, 13.5, 600, C.text, 'left');
+        text(ctx, fit(ctx, sub, rw - 50 - 112, 11.5, 450), rx + 50, y + 33, 11.5, 450, st === 'on' || st === 'copied' ? C.green : C.text3, 'left');
+        const bx = rx + rw - 102, pk = clamp(HV['ss:connect:' + i] || 0, 0, 1);
+        if (st === 'on' || st === 'copied') {
+          ctx.fillStyle = 'rgba(52,210,123,0.16)'; rrect(ctx, bx, y + 9, 90, 28, 14); ctx.fill();
+          text(ctx, st === 'copied' ? 'Copiado' : 'Conectado', bx + 45, y + 23.5, 12, 600, C.green, 'center');
+          if (st === 'on' && kind) R.push({ key: 'connect:' + i, kind, x: bx - b.x, y: y + 9 - b.y, w: 90, h: 28 });
+        } else if (st === 'soon') {
+          ctx.fillStyle = 'rgba(255,255,255,0.06)'; rrect(ctx, bx, y + 9, 90, 28, 14); ctx.fill();
+          text(ctx, 'Pronto', bx + 45, y + 23.5, 12, 600, C.text3, 'center');
+        } else {
+          const pulse = !SS && i === 1 ? 0.5 + 0.5 * Math.sin(t * 3) : 0;
+          ctx.fillStyle = `rgba(255,255,255,${1 - 0.12 * pk})`; rrect(ctx, bx, y + 9, 90, 28, 14); ctx.fill();
+          if (pulse > 0) { ctx.save(); ctx.globalAlpha *= 0.35 * pulse; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; rrect(ctx, bx - 3, y + 6, 96, 34, 17); ctx.stroke(); ctx.restore(); }
+          text(ctx, 'Conectar', bx + 45, y + 23.5, 12, 600, '#000', 'center');
+          if (kind) R.push({ key: 'connect:' + i, kind, x: bx - b.x, y: y + 9 - b.y, w: 90, h: 28 });
+        }
+      });
+      const foot = SS && SS.foot ? SS.foot : 'Se conecta con un clic y se quita en Ajustes cuando quieras.';
+      text(ctx, fit(ctx, foot, rw, 11, 450), rx + rw / 2, top + A.length * 54 + 1, 11, 450, SS && SS.footOk ? C.green : C.text3, 'center');
     },
     panelAgenda(ctx, b, t, d) {
       if (d.a) return agendaReal(ctx, b, t, d.a);
@@ -2378,6 +2512,8 @@
     if (state === 'dictado') this.data.dictAt = this.t;
     this.data.stateAt = this.t;
     this.prev = this.state; this.state = state; this.changedAt = this.t;
+    // de dónde sale la forma: el contenido nuevo espera a que la isla esté casi en su tamaño
+    this.fromW = this.w.x; this.fromH = this.h.x;
     this.w.target = b.w; this.h.target = b.h; this.r.target = b.r;
   };
   // La app (michi-lienzo.js): saltar al tamaño que ya tiene la isla de verdad, sin animar
@@ -2485,11 +2621,22 @@
     const since = this.t - this.changedAt;
     const swap = isPanel(this.prev) && isPanel(this.state);
     if (this.prev && since < 0.2) {
-      const k = clamp(since / 0.14, 0, 1);
+      // el viejo se va rápido (antes de que entre el nuevo): nunca se ven los dos a la vez
+      const k = clamp(since / 0.11, 0, 1);
       if (swap) this.drawContent(ctx, this.prev, 1 - easeOut(k), 1, 3 * k, -16 * this.tabDir * easeOut(k));
       else this.drawContent(ctx, this.prev, 1 - easeOut(k), lerp(1, 0.94, k), 5 * k);
     }
-    const kin = clamp((since - (this.prev ? 0.07 : 0)) / 0.3, 0, 1);
+    let kin = clamp((since - (this.prev ? 0.07 : 0)) / 0.3, 0, 1);
+    // Al encogerse (de un panel grande a la píldora) el contenido nuevo no aparece flotando en
+    // medio de una forma enorme: entra cuando la isla ya casi tiene su tamaño, sin pisarse con el viejo.
+    if (this.prev && !swap && this.fromW != null) {
+      const dW = this.fromW - this.w.target, dH = this.fromH - this.h.target;
+      const big = Math.max(dW, dH);
+      if (big > 40) {
+        const left = Math.max((this.w.x - this.w.target) / Math.max(1, dW), (this.h.x - this.h.target) / Math.max(1, dH));
+        kin = Math.min(kin, easeOut(clamp((0.45 - left) / 0.4, 0, 1)));
+      }
+    }
     if (swap) this.drawContent(ctx, this.state, easeOut(kin), 1, 4 * (1 - easeOut(kin)), 20 * this.tabDir * (1 - easeOut(kin)));
     else this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
     // barra de pestañas: fija entre pestañas, entra y sale con el panel
@@ -2506,16 +2653,42 @@
       } }
   };
 
+  // Para el desenfoque de las transiciones: el contenido se pinta una vez en esta capa y se
+  // desenfoca de una sola vez (antes cada trazo y cada texto se desenfocaba por separado: tirones).
+  let blurLayer = null;
   Island.prototype.drawContent = function (ctx, shape, alpha, scale, blur, dx) {
     if (alpha <= 0.01 || !CONTENT[shape]) return;
     const b = this.box(shape);
     // centra la caja final en la isla actual (el contenido «crece» con ella)
     const cy = this.top + this.h.x / 2;
+    const paint = (g) => {
+      g.translate(this.cx + (dx || 0), cy); g.scale(scale, scale); g.translate(-this.cx, -(b.y + b.h / 2));
+      CONTENT[shape](g, b, this.t, this.data);
+    };
+    const tf = blur > 0.3 && 'filter' in ctx && ctx.getTransform && typeof document !== 'undefined' ? ctx.getTransform() : null;
+    if (tf && tf.b === 0 && tf.c === 0) {
+      const W = this.w.x, H = this.h.x, pad = Math.ceil(blur * 3 + 6);
+      const x0 = this.cx - W / 2 - pad, y0 = this.top - pad, lw = W + pad * 2, lh = H + pad * 2;
+      const sx = tf.a, sy = tf.d;
+      const pw = Math.ceil(lw * sx), ph = Math.ceil(lh * sy);
+      if (!blurLayer) blurLayer = document.createElement('canvas');
+      if (blurLayer.width < pw || blurLayer.height < ph) { blurLayer.width = Math.max(blurLayer.width, pw); blurLayer.height = Math.max(blurLayer.height, ph); }
+      const g = blurLayer.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, pw + 2, ph + 2);
+      g.setTransform(sx, 0, 0, sy, -x0 * sx, -y0 * sy);
+      g.save(); paint(g); g.restore();
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.filter = `blur(${blur.toFixed(2)}px)`;
+      ctx.drawImage(blurLayer, 0, 0, pw, ph, x0, y0, pw / sx, ph / sy);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha *= alpha;
     if (blur > 0.3 && 'filter' in ctx) ctx.filter = `blur(${blur.toFixed(2)}px)`;
-    ctx.translate(this.cx + (dx || 0), cy); ctx.scale(scale, scale); ctx.translate(-this.cx, -(b.y + b.h / 2));
-    CONTENT[shape](ctx, b, this.t, this.data);
+    paint(ctx);
     ctx.restore();
   };
 
@@ -2684,7 +2857,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, assistantGlow, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
+  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

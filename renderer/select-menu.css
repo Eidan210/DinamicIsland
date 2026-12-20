@@ -1,0 +1,92 @@
+/* Menús desplegables con el estilo nuevo (renderer/select-menu.js). El <select> de
+   siempre se queda escondido y guarda el valor; esto es lo que se ve. */
+select.mi-select-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+}
+:is(.select-wrap, .study-select):has(> .mi-select-native) > .select-chevron { display: none; }
+:is(.select-wrap, .study-select):has(> .mi-select-native)::after { display: none; }
+
+.mi-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 8px 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font: 500 13px/1.2 Inter, "Segoe UI", system-ui, sans-serif;
+  cursor: default;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+.mi-select[hidden] { display: none; }
+.mi-select:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.mi-select:active:not(:disabled) { transform: scale(0.97); }
+.mi-select.is-open { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.mi-select:focus-visible { outline: 2px solid rgba(10, 132, 255, 0.9); outline-offset: 2px; }
+.mi-select:disabled { opacity: 0.4; }
+.mi-select-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-select-chevron { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; transition: transform 200ms cubic-bezier(.2, .9, .3, 1.2); }
+.mi-select.is-open .mi-select-chevron { transform: rotate(180deg); }
+
+.mi-menu {
+  position: fixed;
+  z-index: 2147483000;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(28, 28, 32, 0.9);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font: 500 13px/1.2 Inter, "Segoe UI", system-ui, sans-serif;
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.96);
+  transition: opacity 170ms ease, transform 220ms cubic-bezier(.2, .9, .3, 1.15);
+}
+.mi-menu.is-up { transform-origin: bottom right; transform: translateY(4px) scale(0.96); }
+.mi-menu.is-open { opacity: 1; transform: none; }
+.mi-menu.is-closing { opacity: 0; transform: scale(0.97); transition: opacity 120ms ease, transform 120ms ease; }
+.mi-menu-list { position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mi-menu-hl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.11);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 190ms cubic-bezier(.2, .9, .3, 1.1), height 190ms ease, opacity 120ms ease;
+}
+.mi-menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 14px 5px 8px;
+  border-radius: 9px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.92);
+}
+.mi-menu-item.is-active { color: #fff; }
+.mi-menu-item[aria-disabled="true"] { opacity: 0.4; }
+.mi-menu-check { flex: none; width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mi-menu-group { padding: 8px 10px 4px 31px; color: rgba(255, 255, 255, 0.45); font-size: 11px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .mi-menu, .mi-menu-hl, .mi-select-chevron { transition: none; }
+}

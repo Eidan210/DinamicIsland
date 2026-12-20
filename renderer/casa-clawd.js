@@ -1574,8 +1574,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const detail = document.getElementById('voice-status-detail');
     const button = document.getElementById('btn-check-voice');
     button.disabled = true;
+    // que se note que comprobó: «Comprobando…» un momento y luego el resultado con la hora
+    const label = button.textContent;
+    button.textContent = 'Comprobando…';
+    title.textContent = 'Comprobando el micrófono y el modelo…';
+    card.dataset.status = 'checking';
+    const started = performance.now();
     try {
       const status = await window.notch.voice?.getStatus?.();
+      await new Promise((done) => setTimeout(done, Math.max(0, 650 - (performance.now() - started))));
       if (request !== voiceCheck) return;
       if (!status) throw new Error('Estado no disponible');
       const ready = status.modelAvailable && status.micAllowed && status.helperReady !== false;
@@ -1587,6 +1594,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('voice-model-status').textContent = status.modelAvailable ? 'Modelo disponible' : 'Modelo no encontrado';
       document.getElementById('voice-mic-status').textContent = status.micAllowed ? 'Micrófono permitido' : 'Micrófono bloqueado';
       document.getElementById('voice-model-path').textContent = `Ruta actual: ${status.modelPath || 'Automática'}`;
+      const at = new Date().toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+      detail.textContent += ` Comprobado a las ${at}.`;
+      card.animate?.([{ transform: 'scale(0.985)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     } catch {
       if (request !== voiceCheck) return;
       card.dataset.status = 'warning';
@@ -1594,7 +1604,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       title.textContent = 'No se pudo comprobar el dictado';
       detail.textContent = 'Pulsa Comprobar para volver a consultar su estado.';
     } finally {
-      if (request === voiceCheck) button.disabled = false;
+      if (request === voiceCheck) { button.disabled = false; button.textContent = label; }
     }
   }
   document.getElementById('btn-check-voice').addEventListener('click', updateVoiceStatus);

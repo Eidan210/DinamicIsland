@@ -17,13 +17,13 @@ const customApply = customForm.querySelector('button');
 const customError = $('chat-gemini-model-error');
 const backend = $('chat-model-gemini');
 const MODEL_ID = /^[A-Za-z0-9._:-]{1,60}$/;
-const CLAUDE_NAMES = { sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku', fable: 'Fable' };
+const CLAUDE_NAMES = { sonnet: 'Sonnet 5.5', opus: 'Opus 5.5', haiku: 'Haiku 5.5', fable: 'Fable 5.2' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let changed = () => {};
 let previousProvider = '';
 let currentSignature = '';
 let choicesSignature = '';
-let recentGemini = ['gemini-4-hydrogen-xhigh'];
+let recentGemini = ['gemini-4-helium-xhigh'];
 let entrance = null;
 
 function icon(href) {

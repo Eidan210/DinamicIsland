@@ -115,6 +115,7 @@ function onConfigChanged(changedFiles) {
     // marcha, se aplicará al reiniciarlo.
     pomodoro.onSettingsChanged();
     notchWindow.applyScreenPlacement(previous);
+    notchWindow.syncSmartIsland(previous); // "smartIsland": Barra inteligente
     systemTray.updateTrayMenu();
     sendToRenderer('settings:changed', state.settings);
     console.log('[config] settings.json recargado.');
@@ -172,6 +173,18 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   } catch {}
   return chatWrites || vaultWrites ? Promise.allSettled([chatWrites, vaultWrites]) : null;
 }
+
+// Menos RAM: funciones de Chrome que Michi no usa (traductor de páginas, sugerencias
+// de autocompletar, el proceso de reserva para pestañas nuevas y las teclas multimedia,
+// que ya las lee el helper de Windows). No cambia nada de lo que se ve.
+app.commandLine.appendSwitch('disable-features', [
+  'Translate',
+  'OptimizationHints',
+  'AutofillServerCommunication',
+  'SpareRendererForSitePerProcess',
+  'HardwareMediaKeyHandling',
+  'BackForwardCache',
+].join(','));
 
 // Solo puede haber un Notch a la vez. Si lo abres otra vez, la copia nueva se
 // cierra sola y la que ya estaba abierta despliega su panel.

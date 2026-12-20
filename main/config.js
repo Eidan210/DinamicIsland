@@ -54,6 +54,7 @@ const DEFAULT_SETTINGS = {
   locale: 'es-ES', // idioma para la fecha y la hora
   hour12: false, // true = reloj de 12 horas (a. m. / p. m.)
   autoHide: true, // cuando no lo usas, se encoge a una mini-muesca (no tapa pestañas)
+  smartIsland: false, // Barra inteligente: con un juego o algo en pantalla completa, la isla se queda más chiquita en vez de esconderse
   revealOnHover: true, // pasar el ratón por la mini-muesca la despierta
   pomodoroMinutes: 25, // tiempo total del plan personalizado
   focusPreset: 'custom',
@@ -86,7 +87,7 @@ const DEFAULT_SETTINGS = {
   aiPort: 47823, // su puerto (si lo cambias, cambia también la URL en la configuración de Claude Code)
   chatProvider: 'gemini', // "gemini", "claude", "chatgpt", "local" o "both" (Gemini y Claude)
   claudeModel: 'sonnet', // modelo de Claude en el chat: "opus", "sonnet", "haiku" o "fable"
-  geminiModel: 'gemini-4-hydrogen-xhigh', // catálogo de Agy: Hydrogen, esfuerzo XHigh
+  geminiModel: 'gemini-4-helium-xhigh', // catálogo de Agy: Helium, esfuerzo XHigh
   geminiCli: 'agy', // 'agy' (Antigravity), 'auto' o 'gemini'
   // Fase 9: La ventana
   startWithWindows: false, // iniciar con Windows
@@ -416,6 +417,7 @@ function validateSettings(data) {
   if (typeof result.locale !== 'string') result.locale = DEFAULT_SETTINGS.locale;
   result.hour12 = result.hour12 === true;
   result.autoHide = result.autoHide !== false;
+  result.smartIsland = result.smartIsland === true;
   result.revealOnHover = result.revealOnHover !== false;
   result.pomodoroMinutes = clampMinutes(result.pomodoroMinutes);
   if (typeof result.focusPreset !== 'string' || !Object.hasOwn(FOCUS_PRESETS, result.focusPreset)) {
@@ -458,7 +460,7 @@ function validateSettings(data) {
   if (!CHAT_PROVIDERS.includes(result.chatProvider)) result.chatProvider = DEFAULT_SETTINGS.chatProvider;
   if (!CLAUDE_MODELS.includes(result.claudeModel)) result.claudeModel = DEFAULT_SETTINGS.claudeModel;
   // El modelo de Gemini va a la línea de comandos: solo letras, números y . _ : -
-  if (typeof result.geminiModel !== 'string' || !result.geminiModel || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel) || ['gemini-1.5-flash-8b', 'gemini-3.8-flash-high'].includes(result.geminiModel)) {
+  if (typeof result.geminiModel !== 'string' || !result.geminiModel || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel) || ['gemini-1.5-flash-8b', 'gemini-3.8-flash-high', 'gemini-4-hydrogen-xhigh'].includes(result.geminiModel)) {
     result.geminiModel = DEFAULT_SETTINGS.geminiModel;
   }
   if (!GEMINI_CLIS.includes(result.geminiCli)) result.geminiCli = DEFAULT_SETTINGS.geminiCli;

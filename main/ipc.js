@@ -100,6 +100,7 @@ function registerIpcHandlers() {
         try { require('./plus/pulse').sync(); } catch {}
       }
       notchWindow.applyScreenPlacement(previous);
+      if (cleanKey === 'smartIsland') notchWindow.syncSmartIsland(previous);
       sendToRenderer('settings:changed', state.settings);
     }
     return { ok };

@@ -2,8 +2,8 @@
 
 const MODELS = {
   gemini: { fast: 'flash-lite', balanced: 'flash', deep: 'pro' },
-  claude: { fast: 'haiku', balanced: 'sonnet', deep: 'opus' },
-  agy: { fast: 'gemini-4-hydrogen-low', balanced: 'gemini-4-hydrogen-medium', deep: 'gemini-4-hydrogen-xhigh' },
+  claude: { fast: 'haiku', balanced: 'sonnet', deep: 'sonnet' }, // Haiku 5.5 y Sonnet 5.5
+  agy: { fast: 'gemini-4-helium-low', balanced: 'gemini-4-helium-medium', deep: 'gemini-4-helium-xhigh' },
 };
 
 const TEXT_EDIT = /^(?:(?:por favor|puedes|podrias|ayudame a|necesito|quiero que|please|could you|can you)\s+)*(?:traduc(?:e|ir|eme|elo)|traduzcas?|traduccion|translate|resume(?:me|lo)?|resumir|summari[sz]e|condense|corrige|corregir|revisa la ortografia|mejora la redaccion|proofread|rephrase|reescribe|reformula|parafrasea)\b/;

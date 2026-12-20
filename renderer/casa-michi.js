@@ -12,6 +12,8 @@
 //     ahora») y cuatro accesos.
 // =============================================================================
 
+import { initSelectMenus } from './select-menu.js';
+
 const $ = (id) => document.getElementById(id);
 const M = window.MichiIsla || null;
 
@@ -343,6 +345,7 @@ function startPreview(canvas, opts = {}) {
 
 // -----------------------------------------------------------------------------
 export function initCasaMichi() {
+  initSelectMenus(document.body);
   document.documentElement.dataset.michiSkin = 'on';
   // la ventana de Ajustes del borrador es oscura (el tema que elijas se aplica a la isla)
   const root = document.documentElement;

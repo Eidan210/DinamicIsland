@@ -44,6 +44,7 @@
 //  Este archivo solo los pone en marcha, en orden.
 // =============================================================================
 
+import { initSelectMenus } from '../select-menu.js';
 import { state } from './state.js';
 import { initIsland, keepAwakeFor, startLaunchGreeting, onLaunchGreeting, updateShape, onShapeChange } from './island.js';
 import { initPanel, onPanelChange } from './panel.js';
@@ -175,6 +176,7 @@ async function init() {
   initClipboard();
   initTray();
   initMichiLienzo();
+  initSelectMenus(document.body); // menús desplegables con el estilo nuevo
   initDropGota();
   initFx(); // después de Clawd: le pide gestos
   initHome(); // después de los demás: cada widget se apunta a los avisos de su módulo

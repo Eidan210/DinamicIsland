@@ -88,7 +88,8 @@ export function panelProto() {
   // Formularios y detalles que el borrador no dibuja: se ven con su página de siempre
   if (tab === 'agenda' && [...document.querySelectorAll('#agenda-task-drawer, #agenda-event-drawer, #agenda-ical-drawer')].some((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.dataset.open !== 'false')) return '';
   if (tab === 'clipboard' && $('clip-detail') && !$('clip-detail').hidden) return '';
-  if (tab === 'ai' && $('ai')?.dataset.mode === 'sessions') return '';
+  // Sesiones de Claude Code: dibujadas como el borrador («Ver detalles» abre la página completa)
+  if (tab === 'ai' && $('ai')?.dataset.mode === 'sessions') return state.ai.sessions.length ? 'panelSesiones' : 'panelSesionesVacio';
   return PANEL_OF[tab] || '';
 }
 
@@ -158,6 +159,7 @@ function musicData(d) {
   d.paused = media.status !== 'playing';
   d.songPos = getMediaPosition();
   d.songLen = media.duration || 1;
+  d.live = !(media.duration > 0); // sin duración (radio, directo): «En vivo»
   d.pal = getMediaArt() ? artPalette() : null;
 }
 
@@ -243,6 +245,101 @@ function aiData(d, t, dt) {
     menuK: clamp(models.k || 0, 0, 1),
   };
   if (answer && (answer.id !== lastAnswer.id || answer.text !== lastAnswer.text)) lastAnswer = { id: answer.id, text: answer.text };
+}
+
+// -----------------------------------------------------------------------------
+//  Sesiones de Claude Code y Antigravity
+// -----------------------------------------------------------------------------
+const AGENT_OF = { claude: 'Claude', agy: 'Antigravity', codex: 'ChatGPT', gemini: 'Gemini' };
+const ss = { selId: '', selAt: 0, copied: null };
+
+function ago(ms) {
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'ahora';
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h`;
+}
+
+function shortPath(cwd) {
+  const parts = String(cwd || '').split(/[\\/]+/).filter(Boolean);
+  return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : parts.join('/');
+}
+
+function orderedSessions() {
+  const rank = { waiting: 0, working: 1, error: 2, done: 3, idle: 4 };
+  return [...state.ai.sessions].sort((a, b) => (rank[a.status] ?? 5) - (rank[b.status] ?? 5) || (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+function pendingOf(session) {
+  return state.ai.pending.find((p) => p.sessionId === session.id) || null;
+}
+
+function sessionLine(s, p) {
+  if (s.status === 'waiting') return p && p.kind !== 'permission' ? (p.kind === 'plan' ? 'Tiene un plan listo' : 'Te hace una pregunta') : 'Espera tu permiso';
+  if (s.status === 'working') return s.tool ? `${s.tool.verb} ${s.tool.target || ''}`.trim() : 'Pensando…';
+  if (s.status === 'error') return s.error?.text || 'Se detuvo por un error';
+  if (s.status === 'done') return s.fileCount ? `Terminó: ${s.fileCount} ${s.fileCount === 1 ? 'archivo' : 'archivos'}` : 'Terminó';
+  return s.task || 'Esperando';
+}
+
+function sessionsData(d, dt) {
+  const now = Date.now();
+  const list = orderedSessions();
+  if (!list.length) {
+    const count = (src) => state.ai.sessions.filter((s) => s.source === src).length;
+    const copied = ss.copied && now - ss.copied.at < 6000 ? ss.copied : null;
+    const row = (key, name, kind) => {
+      if (copied?.kind === kind) return [key, name, 'copied', copied.ok ? 'Copiado al portapapeles' : 'No se pudo copiar', kind];
+      const n = count(kind);
+      return n ? [key, name, 'on', `Conectado · ${n} ${n === 1 ? 'sesión' : 'sesiones'}`, kind] : [key, name, 'off', 'Sin conectar', kind];
+    };
+    d.ss = {
+      agents: [row('Claude', 'Claude Code', 'claude'), ['ChatGPT', 'Codex', 'soon', 'Muy pronto'], ['Gemini', 'Gemini CLI', 'soon', 'Muy pronto'], row('Antigravity', 'Antigravity', 'agy')],
+      foot: copied?.ok ? (copied.kind === 'agy' ? 'Pégalo en ~/.gemini/config/hooks.json' : 'Pégalo en ~/.claude/settings.json') : '',
+      footOk: Boolean(copied?.ok),
+      rects: d.ss?.rects || [],
+    };
+    return;
+  }
+  if (!list.some((s) => s.id === ss.selId)) { ss.selId = list[0].id; ss.selAt = now; }
+  const sel = Math.max(0, Math.min(2, list.findIndex((s) => s.id === ss.selId)));
+  const cur = list[sel];
+  const p = pendingOf(cur);
+  const steps = (cur.events || []).slice(-3).map((ev) => {
+    const k = ev.status === 'ok' ? 'ok' : ev.status === 'error' ? 'err' : ev.status === 'waiting' ? 'wait' : 'run';
+    const diff = ev.added || ev.removed ? `  +${ev.added || 0} −${ev.removed || 0}` : '';
+    return [k, `${ev.verb || ''} ${ev.target || ''}`.trim() + diff];
+  });
+  if (cur.status === 'done' && cur.summary && steps.length < 3) steps.push(['ok', String(cur.summary).split('\n')[0]]);
+  d.ss = {
+    list: list.map((s) => {
+      const pp = pendingOf(s);
+      const live = s.status === 'working' || s.status === 'waiting';
+      return {
+        ag: AGENT_OF[s.source] || 'Claude',
+        proj: s.project || 'Proyecto',
+        st: s.status === 'waiting' ? 'permiso' : s.status === 'working' ? 'trabaja' : s.status === 'error' ? 'error' : 'listo',
+        txt: sessionLine(s, pp),
+        time: ago(now - (live ? s.startedAt || s.updatedAt : s.endedAt || s.updatedAt || now)),
+      };
+    }),
+    sel,
+    selK: clamp((now - ss.selAt) / 220, 0, 1),
+    detail: {
+      path: shortPath(cur.cwd) || cur.project || '',
+      steps,
+      empty: cur.task ? `Le pediste: ${cur.task}` : 'Aún no hace nada',
+      perm: p && p.kind === 'permission' ? { id: p.id, cmd: `$ ${p.detail || p.verb || 'comando'}` } : null,
+      note: cur.status === 'error' ? cur.error?.text || 'Revisa la terminal' : cur.status === 'working' ? 'Sigue trabajando en tu terminal' : p ? 'Respóndele en Ver detalles' : 'Pídele algo más en tu terminal',
+    },
+    rects: d.ss?.rects || [],
+  };
+}
+
+async function copyAgentSetup(kind) {
+  let ok = false;
+  try { ok = await window.notch?.ai?.copySetup?.(kind); } catch { ok = false; }
+  ss.copied = { kind, ok: Boolean(ok), at: Date.now() };
 }
 
 // La respuesta en una o dos líneas: sin viñetas, asteriscos ni títulos de Markdown
@@ -335,7 +432,8 @@ function clipImage(id, src) {
     img = new Image();
     img.src = src;
     clipImages.set(id, img);
-    if (clipImages.size > 40) clipImages.delete(clipImages.keys().next().value);
+    // las capturas del portapapeles pesan: solo las últimas 16 se guardan ya decodificadas
+    while (clipImages.size > 16) clipImages.delete(clipImages.keys().next().value);
   }
   return img.complete && img.naturalWidth ? img : null;
 }
@@ -429,6 +527,7 @@ export function feedPanel(proto, d, t, dt, extra = {}) {
   if (proto === 'panelPortapapeles') clipsData(d, t); else d.c = null;
   if (proto === 'panelAgenda') agendaData(d, t); else d.a = null;
   if (proto === 'panelAudifonos') budsData(d, extra.buds, dt);
+  if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else d.ss = null;
   // «Más» con la sección secundaria que se ve
   menu.k = Math.max(0, spring('menu', menu.open ? 1 : 0, dt, 340, 0.8));
   if (proto !== 'panelIA') models.open = false;
@@ -447,7 +546,6 @@ function openSection(key) {
   if (key === 'sessions') {
     showTab('ai');
     $('ai-mode-sessions')?.click();
-    fullView = 'ai';
     return;
   }
   if (key === 'full') {
@@ -464,7 +562,14 @@ function tabBarHits(ctx, isl, b) {
   const rs = M.H.tabRects(ctx, { x: 0, y: 0, w: b.w, h: b.h }, labels);
   const hits = rs.map((r, i) => ({
     x: r.x, y: 14, w: r.w, h: 40, key: `tab:${i}`,
-    fn: i < 4 ? () => { menu.open = false; if (state.airpodsOpen) $('airpods-close')?.click(); if (fullView) fullView = ''; showTab(TAB_OF_INDEX[i]); } : () => { menu.open = !menu.open; },
+    fn: i < 4 ? () => {
+      menu.open = false;
+      if (state.airpodsOpen) $('airpods-close')?.click();
+      if (fullView) fullView = '';
+      showTab(TAB_OF_INDEX[i]);
+      // la pestaña IA vuelve al chat (las sesiones se abren desde «Más»)
+      if (i === 3 && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
+    } : () => { menu.open = !menu.open; },
   }));
   ['buscar', 'ajustes', 'cerrar'].forEach((n, i) => {
     const cx = b.w - 22 - 16 - (2 - i) * 38;
@@ -585,6 +690,16 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: lx + lw - 30, y: top + 12, w: 22, h: 26, fn: () => moveAgendaMonth(1) });
     for (const cell of A?.cells || []) hits.push({ x: cell.x, y: cell.y, w: cell.w, h: cell.h, fn: () => selectAgendaDay(cell.day) });
     hits.push({ x: lx + lw + 14, y: top, w: b.w - 18 - (lx + lw + 14), h: bh, fn: () => { fullView = 'agenda'; } });
+  } else if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') {
+    const S = d.ss;
+    for (const r of S?.rects || []) {
+      let fn = null;
+      if (r.key.startsWith('item:')) { const i = Number(r.key.slice(5)); fn = () => { const s = orderedSessions()[i]; if (s && s.id !== ss.selId) { ss.selId = s.id; ss.selAt = Date.now(); } }; }
+      else if (r.key === 'allow' || r.key === 'deny') fn = () => { const id = S.detail?.perm?.id; if (id) window.notch?.ai?.decide?.(id, r.key).catch?.(() => {}); };
+      else if (r.key === 'more') fn = () => { fullView = 'ai'; };
+      else if (r.key.startsWith('connect:') && r.kind) fn = () => copyAgentSetup(r.kind);
+      if (fn) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `ss:${r.key}`, fn });
+    }
   } else if (proto === 'panelAudifonos') {
     const x = 22;
     const sw = 222;

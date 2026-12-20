@@ -286,7 +286,8 @@ export function shortModel(raw) {
   }
   const gemini = /^gemini-(.+)$/i.exec(clean);
   if (gemini) {
-      if (/^4-hydrogen-xhigh$/i.test(gemini[1])) return 'Hydrogen · XHigh';
+      const named = /^4-(hydrogen|helium)-(low|medium|high|xhigh)$/i.exec(gemini[1]);
+      if (named) return `${capitalize(named[1].toLowerCase())} · ${{ low: 'Bajo', medium: 'Medio', high: 'Alto', xhigh: 'XHigh' }[named[2].toLowerCase()]}`;
     // el último trozo "high/medium/low" es el nivel de esfuerzo, no parte del nombre
     const parts = gemini[1].split('-').filter((w, i, all) => !(i === all.length - 1 && all.length > 1 && /^(low|medium|high|xhigh)$/i.test(w)));
     return `Gemini ${parts.map(capitalize).join(' ')}`;

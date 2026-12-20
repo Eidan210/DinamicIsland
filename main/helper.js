@@ -103,6 +103,7 @@ function startHelper() {
   }
   if (!fs.existsSync(helperPath)) {
     console.warn(`[helper] No encuentro ${helperPath}. Compílalo con: npm run build:helper`);
+    require('./diag-log').diag('helper', `No encuentro ${helperPath}`);
     setStatus('missing');
     return;
   }
@@ -115,7 +116,7 @@ function startHelper() {
   readline.createInterface({ input: child.stdout }).on('line', handleHelperLine);
 
   child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (text) => console.warn(`[helper] ${text.trim()}`));
+  child.stderr.on('data', (text) => { console.warn(`[helper] ${text.trim()}`); require('./diag-log').diag('helper', text); });
   child.stdin.on('error', () => {}); // si el helper muere, escribirle falla: lo ignoramos
   child.on('error', (error) => {
     console.warn(`[helper] No se pudo arrancar: ${error.message}`);

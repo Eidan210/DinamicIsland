@@ -338,7 +338,7 @@ function modelLabel(provider, model) {
   if (model === 'flash-lite') return 'Gemini Flash-Lite';
   if (model === 'flash') return 'Gemini Flash';
   if (model === 'pro') return 'Gemini Pro';
-  if (/^gemini-4-hydrogen-(low|medium)$/.test(model)) return `Hydrogen · ${model.endsWith('-low') ? 'Bajo' : 'Medio'}`;
+  if (/^gemini-4-(hydrogen|helium)-(low|medium)$/.test(model)) return `${/helium/.test(model) ? 'Helium' : 'Hydrogen'} · ${model.endsWith('-low') ? 'Bajo' : 'Medio'}`;
   return name;
 }
 
@@ -535,6 +535,17 @@ function setMode(nextMode, { focus = true, prefillFromAsk = false, prefillText =
   }
 }
 
+/** «Inglés · 2 líneas»: el idioma que leyó y cuánto texto encontró. */
+function ocrMeta(data, text) {
+  const lang = String(data?.languageName || '').replace(/\s*\(.*\)\s*$/, '').trim();
+  const lines = text.split(/\n/).filter((line) => line.trim()).length;
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const parts = [];
+  if (lang) parts.push(lang.charAt(0).toUpperCase() + lang.slice(1));
+  parts.push(lines > 1 ? `${lines} líneas` : `${words} ${words === 1 ? 'palabra' : 'palabras'}`);
+  return parts.join(' · ');
+}
+
 function applyOcrPayload(ocrData) {
   if (isWorking) {
     queryGeneration++;
@@ -598,6 +609,8 @@ function applyOcrPayload(ocrData) {
     if (ocrStatusEl) ocrStatusEl.textContent = 'Texto copiado';
   }
 
+  const metaEl = $('ai-ocr-meta');
+  if (metaEl) metaEl.textContent = hasText ? ocrMeta(currentOcrData, currentOcrText) : isError ? (isLangMissing ? 'Se instala gratis en la configuración de Windows' : 'Vuelve a intentarlo en un momento') : 'Prueba con una zona más grande';
   if (ocrCopyBtnEl) ocrCopyBtnEl.disabled = !hasText;
   if (ocrTranslateBtnEl) ocrTranslateBtnEl.disabled = !hasText;
   if (ocrAskBtnEl) ocrAskBtnEl.disabled = !hasText;

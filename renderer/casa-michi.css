@@ -567,3 +567,57 @@ html[data-michi-skin="on"][data-michi-skin] .casa-app .mi-tile svg {
   translate: none;
 }
 html[data-michi-skin="on"][data-michi-skin] .casa-app .nav-item { padding: 0 8px; min-height: 27px; border-radius: 7px; }
+
+/* ---------- Filas que no se cortan: el texto se parte en líneas y el interruptor queda dentro ---------- */
+html[data-michi-skin="on"][data-michi-skin] .form-group-toggle > label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+html[data-michi-skin="on"][data-michi-skin] .form-group-toggle > .toggle-cb { flex: none; }
+html[data-michi-skin="on"][data-michi-skin] .form-group-toggle > label .toggle-hint { display: block; margin-top: 3px; line-height: 1.4; }
+html[data-michi-skin="on"][data-michi-skin] .form-group > label { min-width: 0; overflow-wrap: anywhere; }
+html[data-michi-skin="on"][data-michi-skin] .select-wrap:has(> .mi-select-native) { justify-content: flex-end; min-width: 0; }
+
+/* Píldoras activas: el mismo grupo redondeado que las demás filas, con su cuadrito de color */
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .settings-card {
+  padding: 0;
+  margin: 0 0 18px;
+  border: 1px solid var(--mi-group-line);
+  border-radius: 12px;
+  background: var(--mi-group);
+  overflow: hidden;
+}
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .settings-card > .form-group-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  min-height: 52px;
+  padding: 9px 14px 9px 14px;
+  border: 0;
+  background: transparent;
+}
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .settings-card > .form-group-toggle + .form-group-toggle { border-top: 0; }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .settings-card > .form-group-toggle + .form-group-toggle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 54px;
+  right: 0;
+  height: 1px;
+  background: var(--mi-line);
+}
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .settings-card > .form-group-toggle:hover { background: rgba(255, 255, 255, 0.03); }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label { gap: 12px; align-items: center; }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label > svg {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  color: #fff;
+  background: #FF375F;
+}
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting:nth-child(2) label > svg { background: #5E5CE6; }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting:nth-child(3) label > svg { background: linear-gradient(135deg, #4796E3, #9177C7 55%, #CA6673); }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label > span { min-width: 0; }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label strong { font-size: 13px; font-weight: 600; color: var(--mi-t1); }
+html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label small { font-size: 11.5px; line-height: 1.4; color: var(--mi-t2); }
