@@ -1890,7 +1890,8 @@
       else { const talk = 0.4 + 0.6 * smooth((Math.sin(p * 1.15) + 0.5) * 1.6); lvl = clamp(talk * (0.45 + 0.55 * Math.abs(Math.sin(t * 2.9) * Math.sin(t * 1.3 + 1))), 0, 1); }
       const busy = d.voicePhase === 'processing';
       // la luz de colores respira con tu voz; al transcribir, gira más rápido
-      assistantGlow(ctx, b, 30, t, glowEnv(p, 0, 0.7) * (busy ? 0.6 : 0.35 + 0.25 * lvl), 0.35, busy ? 0.7 : lvl);
+      // la luz del dictado tal cual el borrador: mismos colores, brillo y alcance
+      draftGlow(ctx, b, 30, t, glowEnv(p, 0, 0.7) * (busy ? 0.6 : 0.35 + 0.25 * lvl), 0.35);
       const cy = b.y + 27;
       // micrófono con anillo que respira con tu voz
       const mx = b.x + 28;
