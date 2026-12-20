@@ -576,8 +576,8 @@ function applyOcrPayload(ocrData) {
     if (ocrLangSettingsBtnEl) ocrLangSettingsBtnEl.hidden = !isLangMissing;
     if (ocrStatusEl) {
       ocrStatusEl.textContent = isLangMissing
-        ? 'Smart OCR · Falta paquete de idioma OCR en Windows'
-        : 'Smart OCR · Error de captura';
+        ? 'Falta el paquete de idioma para leer texto en Windows'
+        : 'No se pudo capturar la pantalla';
     }
   } else if (!hasText) {
     if (ocrWarningEl) ocrWarningEl.hidden = true;
@@ -587,7 +587,7 @@ function applyOcrPayload(ocrData) {
       ocrTextEl.textContent =
         currentOcrData.message || 'No se detectó texto reconocible en el área seleccionada.';
     }
-    if (ocrStatusEl) ocrStatusEl.textContent = 'Smart OCR · Sin texto detectado';
+    if (ocrStatusEl) ocrStatusEl.textContent = 'No encontré texto en la captura';
   } else {
     if (ocrWarningEl) ocrWarningEl.hidden = true;
     if (ocrTextEl) {
@@ -595,7 +595,7 @@ function applyOcrPayload(ocrData) {
       delete ocrTextEl.dataset.empty;
       ocrTextEl.textContent = currentOcrText;
     }
-    if (ocrStatusEl) ocrStatusEl.textContent = 'Smart OCR · Copied to clipboard';
+    if (ocrStatusEl) ocrStatusEl.textContent = 'Texto copiado';
   }
 
   if (ocrCopyBtnEl) ocrCopyBtnEl.disabled = !hasText;
@@ -1052,7 +1052,7 @@ export function initAiQuick() {
     const text = currentOcrText;
     const ok = await copyQuickResult(text, ocrCopyBtnEl, ocrCopyTipEl, window.notch?.ocr?.copy);
     if (ok && currentMode === 'ocr' && text === currentOcrText && ocrStatusEl) {
-      ocrStatusEl.textContent = 'Smart OCR · Copied to clipboard';
+      ocrStatusEl.textContent = 'Texto copiado';
     }
   });
 

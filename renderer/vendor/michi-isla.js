@@ -501,54 +501,88 @@
     ctx.beginPath(); ctx.moveTo(ox + (14.45 - bb.x0) * px, oy + (7.7 - bb.y0) * px); ctx.lineTo(ox + (16.55 - bb.x0) * px, oy + (7.7 - bb.y0) * px); ctx.stroke();
   }
 
-  // Cabina de DJ: el gatito con audífonos detrás de un tocadiscos con la carátula girando
-  function djBooth(ctx, cx, cy, s, t, alpha) {
+  // Cabina de DJ: Michi con audífonos detrás de una controladora con dos platos, el mezclador y luces al ritmo.
+  // pal: colores de la carátula ([r,g,b]); sin ellos, los tonos cálidos del borrador
+  function djBooth(ctx, cx, cy, s, t, alpha, pal) {
     if (alpha != null && alpha <= 0.01) return;
     ctx.save(); if (alpha != null) ctx.globalAlpha *= alpha;
-    const beat = Math.pow(Math.abs(Math.sin(t * 4.4)), 2);
-    // luz suave detrás que respira con el ritmo
-    const lg = ctx.createRadialGradient(cx, cy - s * 0.2, 0, cx, cy - s * 0.2, s * 0.75);
-    lg.addColorStop(0, `rgba(247,163,92,${0.22 + 0.14 * beat})`); lg.addColorStop(1, 'rgba(247,163,92,0)');
-    ctx.fillStyle = lg; ctx.fillRect(cx - s, cy - s, s * 2, s * 1.6);
-    // notas que suben
-    const cols = ['#F7A35C', '#F2795A', '#C9A7FF', '#FFD3B0'];
+    const P = (pal && pal.length >= 2 ? pal : [[247, 163, 92], [201, 167, 255], [242, 121, 90]]).map((c) => {
+      // los colores de la carátula, un poco más vivos para que se vean sobre negro
+      const m = Math.max(c[0], c[1], c[2]) || 1, k = Math.min(1.6, 235 / m);
+      return [Math.round(Math.min(255, c[0] * k)), Math.round(Math.min(255, c[1] * k)), Math.round(Math.min(255, c[2] * k))];
+    });
+    const col = (i, a) => rgbs(P[i % P.length], a);
+    const beat = Math.pow(Math.abs(Math.sin(t * 4.4)), 2.2), beat2 = Math.pow(Math.abs(Math.sin(t * 4.4 + 1.3)), 2);
+    const dw = s * 1.34, dh = s * 0.3, dx = cx - dw / 2, dy = cy;
+    // focos detrás: dos haces de luz que se cruzan y respiran con el ritmo
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    [[-1, 0], [1, 1]].forEach(([side, ci]) => {
+      const ox = cx + side * dw * 0.62, oy = dy - s * 0.72, ang = Math.sin(t * 0.9 + ci * 2) * 0.18;
+      const tx = cx - side * s * 0.1 + Math.sin(ang) * s * 0.6, ty = dy;
+      const g = ctx.createLinearGradient(ox, oy, tx, ty);
+      g.addColorStop(0, col(ci, 0.0)); g.addColorStop(0.35, col(ci, 0.10 + 0.08 * beat)); g.addColorStop(1, col(ci, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx - s * 0.34, ty); ctx.lineTo(tx + s * 0.34, ty); ctx.closePath(); ctx.fill();
+    });
+    const halo = ctx.createRadialGradient(cx, dy - s * 0.18, 0, cx, dy - s * 0.18, s * 0.62);
+    halo.addColorStop(0, col(0, 0.16 + 0.12 * beat)); halo.addColorStop(1, col(0, 0));
+    ctx.fillStyle = halo; ctx.fillRect(cx - s, dy - s * 0.9, s * 2, s * 1.1);
+    ctx.restore();
+    // notas que salen de los platos
     for (let i = 0; i < 4; i++) {
-      const ph = ((t * 0.42 + i / 4) % 1), side = i % 2 ? 1 : -1;
-      const nx = cx + side * s * (0.34 + 0.08 * Math.sin(ph * 5 + i)), ny = cy - s * 0.05 - ph * s * 0.62;
-      ctx.save(); ctx.globalAlpha *= Math.sin(ph * Math.PI) * 0.9; note(ctx, nx, ny, s * 0.055, cols[i]); ctx.restore();
+      const ph = ((t * 0.38 + i / 4) % 1), side = i % 2 ? 1 : -1;
+      const nx = cx + side * dw * (0.3 + 0.06 * Math.sin(ph * 5 + i)) + side * ph * s * 0.12, ny = dy - s * 0.02 - ph * s * 0.6;
+      ctx.save(); ctx.globalAlpha *= Math.sin(ph * Math.PI) * 0.95; note(ctx, nx, ny, s * 0.05, col(i)); ctx.restore();
     }
-    // el gatito, moviendo la cabeza
-    const kh = s * 0.56;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(t * 2.2) * 0.08); ctx.translate(-cx, -cy);
-    kitten(ctx, 'sentado', cx, cy - kh * 0.32 - beat * s * 0.02, kh);
-    headphones(ctx, cx, cy - kh * 0.32 - beat * s * 0.02, kh, `rgba(247,163,92,${0.6 + 0.4 * beat})`);
+    // Michi: mueve la cabeza al ritmo; solo asoma de la cintura para arriba
+    const kh = s * 0.66, bobY = beat * s * 0.025, kcy = dy - kh * 0.3 - bobY;
+    ctx.save(); ctx.translate(cx, dy); ctx.rotate(Math.sin(t * 2.2) * 0.06); ctx.translate(-cx, -dy);
+    kitten(ctx, 'sentado', cx, kcy, kh);
+    headphones(ctx, cx, kcy, kh, col(0, 0.55 + 0.45 * beat));
     ctx.restore();
-    // la mesa
-    const dw = s, dh = s * 0.3, dx = cx - dw / 2, dy = cy;
-    ctx.fillStyle = '#26262B'; rrect(ctx, dx, dy, dw, dh, s * 0.07); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(dx + s * 0.06, dy + 1, dw - s * 0.12, 1.2);
-    // tocadiscos con la carátula al centro, girando
-    const vx = dx + dw * 0.3, vy = dy + dh * 0.5, vr = dh * 0.4;
-    ctx.save(); ctx.translate(vx, vy); ctx.scale(1, 0.5);
-    ctx.fillStyle = '#0a0a0c'; ctx.beginPath(); ctx.arc(0, 0, vr * 1.7, 0, Math.PI * 2); ctx.fill();
-    stroke(ctx, 0.8, 'rgba(255,255,255,0.08)'); [1.45, 1.2, 0.95].forEach((k) => { ctx.beginPath(); ctx.arc(0, 0, vr * k, 0, Math.PI * 2); ctx.stroke(); });
-    ctx.rotate(t * 3.5);
-    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, vr * 0.62, 0, Math.PI * 2); ctx.clip(); albumArt(ctx, -vr * 0.62, -vr * 0.62, vr * 1.24, 0); ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(vr * 0.7, -0.8, vr * 0.8, 1.6);
-    ctx.restore();
-    // brazo del tocadiscos
-    stroke(ctx, 1.6, '#9a9aa2'); ctx.beginPath(); ctx.moveTo(vx + vr * 1.9, vy - vr * 0.5); ctx.lineTo(vx + vr * 0.9, vy + vr * 0.15); ctx.stroke();
-    // mezclador: perillas y luces al ritmo
-    const mx = dx + dw * 0.66;
-    for (let i = 0; i < 3; i++) {
-      const lv = Math.abs(Math.sin(t * 4.4 + i * 0.9));
-      ctx.fillStyle = i === 1 ? '#F7A35C' : '#C9A7FF'; ctx.globalAlpha *= 1;
-      ctx.save(); ctx.globalAlpha *= 0.35 + 0.65 * lv; rrect(ctx, mx + i * s * 0.075, dy + dh * 0.22, s * 0.04, dh * 0.5, s * 0.02); ctx.fill(); ctx.restore();
+    // la controladora: cuerpo con luz arriba y un borde frontal más oscuro
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+    const bodyG = ctx.createLinearGradient(0, dy, 0, dy + dh);
+    bodyG.addColorStop(0, '#34343B'); bodyG.addColorStop(0.62, '#202025'); bodyG.addColorStop(1, '#141417');
+    ctx.fillStyle = bodyG; rrect(ctx, dx, dy, dw, dh, s * 0.07); ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(dx + s * 0.07, dy + 0.6, dw - s * 0.14, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; rrect(ctx, dx + 1, dy + dh * 0.72, dw - 2, dh * 0.28 - 1, s * 0.05); ctx.fill();
+    // dos platos en perspectiva, con el disco girando y un aro de luz del color de la carátula
+    const plat = (px, ci, spin) => {
+      const pr = dh * 0.78, py = dy + dh * 0.36;
+      ctx.save(); ctx.translate(px, py); ctx.scale(1, 0.42);
+      ctx.save(); ctx.shadowColor = col(ci, 0.9); ctx.shadowBlur = 8 + 10 * beat; ctx.strokeStyle = col(ci, 0.55 + 0.45 * beat); ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, pr + 2.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#0B0B0D'; ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(spin);
+      stroke(ctx, 0.8, 'rgba(255,255,255,0.09)'); [0.86, 0.72, 0.58].forEach((k) => { ctx.beginPath(); ctx.arc(0, 0, pr * k, 0, Math.PI * 2); ctx.stroke(); });
+      // brillo del vinilo que gira
+      ctx.save(); ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.clip();
+      const sh = ctx.createLinearGradient(-pr, -pr, pr, pr); sh.addColorStop(0.4, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,0.10)'); sh.addColorStop(0.6, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sh; ctx.fillRect(-pr, -pr, pr * 2, pr * 2); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.arc(0, 0, pr * 0.42, 0, Math.PI * 2); ctx.clip(); albumArt(ctx, -pr * 0.42, -pr * 0.42, pr * 0.84, 0); ctx.restore();
+      ctx.fillStyle = '#e9e9ee'; ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return { x: px, y: py, r: pr };
+    };
+    const L = plat(dx + dw * 0.21, 0, t * 3.4 + Math.sin(t * 6) * 0.5), R = plat(dx + dw * 0.79, 1, t * 3.4);
+    // mezclador: tres medidores que saltan con la música y el crossfader que va y viene
+    const mx = cx, mw = dw * 0.2, segs = 5;
+    for (let c = 0; c < 3; c++) {
+      const lv = clamp(0.25 + 0.75 * Math.abs(Math.sin(t * (4.4 + c * 0.7) + c * 1.7)) * (0.6 + 0.4 * beat), 0, 1);
+      const x0 = mx - mw / 2 + (c + 0.5) * (mw / 3) - 1.6;
+      for (let k2 = 0; k2 < segs; k2++) {
+        const on = k2 / segs < lv, yy = dy + dh * 0.56 - k2 * dh * 0.1;
+        ctx.fillStyle = on ? (k2 >= 4 ? '#FF6B5A' : k2 >= 3 ? '#F7C04A' : '#34D27B') : 'rgba(255,255,255,0.08)';
+        ctx.fillRect(x0, yy, 3.2, dh * 0.065);
+      }
     }
-    ctx.fillStyle = '#4A4A52'; ctx.beginPath(); ctx.arc(dx + dw * 0.92, dy + dh * 0.45, dh * 0.15, 0, Math.PI * 2); ctx.fill();
-    // patita que raya el disco
-    const sx = vx + Math.sin(t * 6) * vr * 0.5;
-    ctx.fillStyle = '#f6f2ec'; rrect(ctx, sx - s * 0.04, dy - s * 0.015, s * 0.08, s * 0.05, s * 0.025); ctx.fill();
+    const xf = Math.sin(t * 1.3) * mw * 0.32;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(ctx, mx - mw / 2, dy + dh * 0.8, mw, 2, 1); ctx.fill();
+    ctx.fillStyle = '#E8E8EE'; rrect(ctx, mx + xf - 4, dy + dh * 0.74, 8, dh * 0.16, 1.5); ctx.fill();
+    // patitas: la izquierda raya el disco y la derecha marca el ritmo
+    const paw = (x, y) => { ctx.fillStyle = '#f6f2ec'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.045, s * 0.03, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x - s * 0.02, y + s * 0.012, s * 0.04, 1); };
+    paw(L.x + Math.sin(t * 6) * L.r * 0.4, L.y - L.r * 0.2);
+    paw(R.x - R.r * 0.2, R.y - R.r * 0.24 - beat2 * s * 0.035);
     ctx.restore();
   }
 
@@ -908,9 +942,11 @@
     const tv = clamp(isl.tab.x, 0, rs.length - 1), i0 = Math.floor(tv), i1 = Math.min(rs.length - 1, i0 + 1), f = tv - i0;
     const ix = lerp(rs[i0].x, rs[i1].x, f), iw = lerp(rs[i0].w, rs[i1].w, f);
     ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, ix, y, iw, h, h / 2); ctx.fill();
+    const HV = isl.data.hov || {}, PR = isl.data.prs || {};
     rs.forEach((r, i) => {
-      const on = 1 - clamp(Math.abs(tv - i), 0, 1);
-      const col = `rgba(255,255,255,${0.5 + 0.5 * on})`;
+      const on = 1 - clamp(Math.abs(tv - i), 0, 1), hk = clamp(HV['tab:' + i] || 0, 0, 1) * (1 - on), pk = clamp(PR['tab:' + i] || 0, 0, 1);
+      if (hk > 0.01 || pk > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.1 * hk + 0.06 * pk})`; rrect(ctx, r.x + 2, y + 2, r.w - 4, h - 4, (h - 4) / 2); ctx.fill(); }
+      const col = `rgba(255,255,255,${0.5 + 0.5 * Math.max(on, hk * 0.7)})`;
       if (i === 4) {
         text(ctx, labels[i], r.x + (r.w - 12) / 2, y + h / 2 + 0.5, 13, 500, col, 'center');
         stroke(ctx, 1.4, col); ctx.beginPath(); const cx = r.x + r.w - 17, cy = y + h / 2 + 1;
@@ -929,8 +965,12 @@
     const names = ['buscar', 'ajustes', 'cerrar'];
     names.forEach((n, i) => {
       const cx = b.x + b.w - 22 - 16 - (names.length - 1 - i) * 38, cy = y + h / 2;
-      ctx.fillStyle = (n === 'ajustes' && st === 'panelAjustes') ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)'; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
-      ICON[n](ctx, cx, cy, 'rgba(255,255,255,0.72)', 6.5);
+      const hk = clamp(HV['tool:' + n] || 0, 0, 1.2), pk = clamp(PR['tool:' + n] || 0, 0, 1.2);
+      const sc = 1 + 0.08 * hk - 0.14 * pk;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+      ctx.fillStyle = (n === 'ajustes' && st === 'panelAjustes') ? 'rgba(255,255,255,0.22)' : `rgba(255,255,255,${0.07 + 0.13 * clamp(hk, 0, 1) + 0.08 * clamp(pk, 0, 1)})`; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
+      ICON[n](ctx, cx, cy, `rgba(255,255,255,${0.72 + 0.28 * clamp(hk, 0, 1)})`, 6.5);
+      ctx.restore();
     });
     ctx.restore();
   }
@@ -1376,6 +1416,7 @@
   const AIC = { Claude: [232, 131, 90], Gemini: [91, 140, 255], ChatGPT: [63, 207, 142], Local: [200, 200, 210] };
   // texto que nace del color de la IA y se asienta en blanco
   function typeColored(ctx, lines, x, y, lh, shown, c, size) {
+    lines = lines.map((l) => Array.from(l));
     const all = lines.reduce((a, l) => a + l.length, 0), fresh = 16;
     ctx.font = `450 ${size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     let off = 0;
@@ -1518,7 +1559,7 @@
       text(ctx, '-' + fmt(d.songLen - d.songPos), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
       playerIcons(ctx, px + pw / 2, py + lerp(46, 52, k), !d.paused);
       // en «portada», el gatito baila al lado del título
-      djBooth(ctx, b.x + b.w - 96, top + 54, 124, d.paused ? 0 : t, 1 - clamp(k * 1.6, 0, 1));
+      djBooth(ctx, b.x + b.w - 100, top + 60, 120, d.paused ? 0 : t, 1 - clamp(k * 1.6, 0, 1), d.pal);
       // la letra entra desde la derecha
       if (k > 0.02) {
         ctx.save(); ctx.globalAlpha *= clamp(k, 0, 1); ctx.translate(30 * (1 - k), 0);
@@ -1545,7 +1586,7 @@
       const model = (A && A.model) || d.aiModel || 'Claude', mc = AIC[model] || AIC.Claude;
       aiDot(ctx, x + 18, top + 15, 8, model, mc);
       text(ctx, model, x + 32, top + 15.5, 13, 600, C.text, 'left');
-      stroke(ctx, 1.4, C.text2); ctx.beginPath(); ctx.moveTo(x + 92, top + 13.5); ctx.lineTo(x + 95, top + 16.5); ctx.lineTo(x + 98, top + 13.5); ctx.stroke();
+      { const mk = clamp((A && A.menuK) || 0, 0, 1), cy0 = top + 15; ctx.save(); ctx.translate(x + 95, cy0); ctx.rotate(Math.PI * mk); stroke(ctx, 1.4, C.text2); ctx.beginPath(); ctx.moveTo(-3, -1.5); ctx.lineTo(0, 1.5); ctx.lineTo(3, -1.5); ctx.stroke(); ctx.restore(); }
       const pcOn = A ? A.usePc : true, pk = A && A.usePcK != null ? A.usePcK : (pcOn ? 1 : 0);
       text(ctx, 'Usar mi PC', x + w - 52, top + 15.5, 12.5, 500, C.text2, 'right');
       ctx.fillStyle = `rgba(${Math.round(lerp(58, 52, pk))},${Math.round(lerp(58, 210, pk))},${Math.round(lerp(62, 123, pk))},1)`; rrect(ctx, x + w - 42, top + 5, 42, 24, 12); ctx.fill();
@@ -1562,11 +1603,12 @@
         ctx.font = `450 13.5px ${FONT}`;
         const lines = A.answer ? wrap(ctx, A.answer.replace(/\s+/g, ' '), w - 24) : [];
         ans = lines.slice(0, 2);
-        if (lines.length > 2) { let l2 = ans[1]; while (l2 && ctx.measureText(l2 + '…').width > w - 24) l2 = l2.slice(0, -1); ans[1] = l2.trimEnd() + '…'; }
+        if (lines.length > 2) { let l2 = Array.from(ans[1]); while (l2.length && ctx.measureText(l2.join('') + '…').width > w - 24) l2.pop(); ans[1] = l2.join('').trimEnd() + '…'; }
+        ans = ans.map((l) => Array.from(l));
         all = ans.reduce((a, l) => a + l.length, 0); shown = all;
         if (!A.busy) fresh = 0.0001;
       } else {
-        ans = ['Hablaron del lanzamiento de Michi y del precio de 10 €.', 'Quedó pendiente revisar la página legal antes del lunes.'];
+        ans = ['Hablaron del lanzamiento de Michi y del precio de 10 €.', 'Quedó pendiente revisar la página legal antes del lunes.'].map((l) => Array.from(l));
         shown = Math.floor(clamp((((t - (d.aiAt || 0)) % 9) - 1.2) / 3, 0, 1) * (ans[0].length + ans[1].length));
         all = ans[0].length + ans[1].length;
       }
@@ -1613,7 +1655,7 @@
       else { stroke(ctx, 1.9, '#000'); ctx.beginPath(); ctx.moveTo(x + w - 19, iy + ih / 2 + 5); ctx.lineTo(x + w - 19, iy + ih / 2 - 5); ctx.moveTo(x + w - 23.5, iy + ih / 2 - 1); ctx.lineTo(x + w - 19, iy + ih / 2 - 5.5); ctx.lineTo(x + w - 14.5, iy + ih / 2 - 1); ctx.stroke(); }
     },
     panelGaming(ctx, b, t, d) {
-      const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 236, G = C.green, Gd = d.g || null;
+      const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 222, G = C.green, Gd = d.g || null;
       // en la app: si no hay FPS, el marcador muestra el uso de la GPU
       const fps = Gd ? (Gd.gauge == null ? 0 : Gd.gauge) : 141 + 3 * Math.sin(t * 2.1) + Math.sin(t * 5.3), gmax = Gd ? Gd.gaugeMax || 100 : 165;
       // tarjeta del juego: marcador de FPS como un velocímetro
@@ -1643,7 +1685,7 @@
       const kx = gx0, ky = top + bh - 24;
       kitten(ctx, 'sentado', kx, ky + bob(t, 6, 0.8), 30); headphones(ctx, kx, ky + bob(t, 6, 0.8), 30, G);
       // a la derecha: rendimiento y tiempo por fotograma
-      const rx = lx + lw + 12, rw = b.x + b.w - 18 - rx, ch1 = 132;
+      const rx = lx + lw + 12, rw = b.x + b.w - 18 - rx, ch1 = 140;
       ctx.fillStyle = SURF; rrect(ctx, rx, top, rw, ch1, 24); ctx.fill();
       const rows = Gd ? Gd.rows : [
         ['GPU', 92 + 3 * Math.sin(t * 1.1), '%', 64 + Math.sin(t * 0.7), '°C'],
@@ -1651,24 +1693,25 @@
         ['RAM', 58 + Math.sin(t * 0.6), '%', 9.3, ' GB'],
       ];
       rows.forEach(([lab, use, u1, sec, u2], i) => {
-        const y = top + 22 + i * 26;
+        // más aire: tres columnas fijas (uso, barra, dato) para que los números no se toquen
+        const y = top + 24 + i * 27;
         text(ctx, lab, rx + 18, y, 12.5, 600, C.text, 'left');
-        const bx = rx + 62, bw = rw - 62 - 112;
+        const bx = rx + 58, bw = rw - 58 - 142;
         ctx.fillStyle = 'rgba(255,255,255,0.09)'; rrect(ctx, bx, y - 3, bw, 6, 3); ctx.fill();
         const c2 = use > 85 ? '#F7C04A' : G;
         ctx.fillStyle = c2; rrect(ctx, bx, y - 3, bw * clamp((use || 0) / 100, 0, 1), 6, 3); ctx.fill();
-        text(ctx, use == null ? '—' : Math.round(use) + u1, rx + rw - 64, y + 0.5, 12.5, 600, C.text, 'right');
-        text(ctx, sec == null ? '—' : (u2 === ' GB' || u2 === ' W' ? Number(sec).toFixed(1) : Math.round(sec)) + u2, rx + rw - 18, y + 0.5, 12.5, 500, C.text2, 'right');
+        text(ctx, use == null ? '—' : Math.round(use) + u1, rx + rw - 92, y + 0.5, 12.5, 600, C.text, 'right');
+        text(ctx, sec == null ? '—' : (u2 === ' GB' || u2 === ' W' ? Number(sec).toFixed(1) : Math.round(sec)) + u2, rx + rw - 18, y + 0.5, 12, 500, C.text2, 'right');
       });
       // tiempo por fotograma: barras finas que se mueven
-      text(ctx, Gd ? Gd.histLabel : 'Tiempo por fotograma', rx + 18, top + 100, 11.5, 500, C.text3, 'left');
-      text(ctx, Gd ? Gd.histValue : (1000 / fps).toFixed(1) + ' ms', rx + rw - 18, top + 100, 11.5, 600, C.text2, 'right');
+      text(ctx, Gd ? Gd.histLabel : 'Tiempo por fotograma', rx + 18, top + 106, 11.5, 500, C.text3, 'left');
+      text(ctx, Gd ? Gd.histValue : (1000 / fps).toFixed(1) + ' ms', rx + rw - 18, top + 106, 11.5, 600, C.text2, 'right');
       const nb = 46, bw2 = (rw - 36) / nb, H2 = Gd && Gd.hist && Gd.hist.length ? Gd.hist : null;
       for (let i = 0; i < nb; i++) {
         const hv = H2 ? H2[Math.max(0, H2.length - nb + i)] : null;
         const v = H2 ? (hv == null ? 0.08 : clamp(hv / 100, 0.08, 1)) : 0.35 + 0.25 * Math.abs(Math.sin((t * 6 - i) * 0.7)) + (Math.sin(i * 12.9898 + Math.floor(t * 6)) > 0.93 ? 0.4 : 0);
         ctx.fillStyle = v > 0.7 ? '#F7C04A' : 'rgba(52,210,123,0.75)';
-        rrect(ctx, rx + 18 + i * bw2, top + 124 - v * 12, Math.max(1.5, bw2 - 1.5), v * 12, 1); ctx.fill();
+        rrect(ctx, rx + 18 + i * bw2, top + 128 - v * 12, Math.max(1.5, bw2 - 1.5), v * 12, 1); ctx.fill();
       }
       // accesos rápidos, como el centro de control
       const qy = top + ch1 + 10, qh = bh - ch1 - 10, qw = (rw - 30) / 4;
@@ -1676,7 +1719,7 @@
       Q.forEach(([lab, on, ic], i) => {
         const qx = rx + i * (qw + 10);
         ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : SURF; rrect(ctx, qx, qy, qw, qh, 20); ctx.fill();
-        const icx = qx + 22, icy = qy + 22, col = on ? '#000' : '#fff';
+        const icx = qx + 20, icy = qy + 20, col = on ? '#000' : '#fff';
         if (ic === 'luna') { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(icx, icy, 7, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : SURF; ctx.beginPath(); ctx.arc(icx + 3.5, icy - 3, 6, 0, Math.PI * 2); ctx.fill(); }
         if (ic === 'rec') { ctx.fillStyle = '#FF5A4F'; ctx.beginPath(); ctx.arc(icx, icy, 6 + 0.8 * Math.sin(t * 4), 0, Math.PI * 2); ctx.fill(); }
         if (ic === 'rayo') { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(icx + 2, icy - 9); ctx.lineTo(icx - 5, icy + 1); ctx.lineTo(icx, icy + 1); ctx.lineTo(icx - 2, icy + 9); ctx.lineTo(icx + 5, icy - 1); ctx.lineTo(icx, icy - 1); ctx.closePath(); ctx.fill(); }
@@ -1684,7 +1727,7 @@
         if (ic === 'libro') { stroke(ctx, 1.7, col); [-6, -1, 4].forEach((o, k) => { rrect(ctx, icx + o - 1.5, icy - 8 + (k === 2 ? 1 : 0), 4, 16 - (k === 2 ? 1 : 0), 1); ctx.stroke(); }); }
         if (ic === 'grafico') { ctx.fillStyle = col; [[-7, 4], [-2, 9], [3, 13]].forEach(([o, hh]) => { rrect(ctx, icx + o, icy + 8 - hh * 1.1, 3.6, hh * 1.1, 1.2); ctx.fill(); }); }
         if (ic === 'lista') { ctx.fillStyle = col; [-6, 0, 6].forEach((o) => { ctx.beginPath(); ctx.arc(icx - 6, icy + o, 1.6, 0, 7); ctx.fill(); rrect(ctx, icx - 2, icy + o - 1, 10, 2, 1); ctx.fill(); }); }
-        text(ctx, lab, qx + 14, qy + qh - 16, 11.5, 600, on ? '#000' : C.text, 'left');
+        text(ctx, fit(ctx, lab, qw - 24, 11.5, 600), qx + 12, qy + qh - 14, 11.5, 600, on ? '#000' : C.text, 'left');
       });
     },
     panelAudifonos(ctx, b, t, d) {
@@ -2124,7 +2167,10 @@
     const model = Q.model || 'Gemini', c = AIC[model] || AIC.Gemini, p = t - (d.qaAt != null ? d.qaAt : 0);
     const thinking = Q.busy, R = (Q.rects = []);
     // la luz del borrador, tal cual: un destello al abrir y la luz completa mientras piensa
+    // la luz del borrador, pero sin regarse lejos de la isla: se queda pegada al borde
+    ctx.save(); squirclePath(ctx, b.x - 7, b.y - 7, b.w + 14, b.h + 14, 45, 0.6); ctx.clip();
     draftGlow(ctx, b, 38, t, 0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1));
+    ctx.restore();
     const x = b.x + 18, w = b.w - 36, ty = b.y + 14;
     const chip = (label, key, ic, on) => {
       ctx.font = `500 12px ${FONT}`; const cw = ctx.measureText(label).width + 34;
@@ -2621,7 +2667,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, assistantGlow, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
+  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, assistantGlow, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

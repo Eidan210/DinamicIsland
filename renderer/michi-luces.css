@@ -480,3 +480,121 @@
 #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice { white-space: nowrap; gap: 6px; }
 #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice { font-size: 11px; }
 #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice > svg { display: none; }
+
+/* ---------- IA rápida: la respuesta, el estado y el OCR con el estilo nuevo ---------- */
+#island[data-shape="ai-input"] .ai-input-status {
+  background: #141416;
+  border: 0;
+  border-radius: 16px;
+  color: rgba(255, 255, 255, 0.7);
+  font: 500 12.5px Inter, "Segoe UI", sans-serif;
+  min-height: 34px;
+  padding: 0 8px 0 14px;
+}
+#island[data-shape="ai-input"] .ai-input-status .ai-cancel-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.8);
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+#island[data-shape="ai-input"] .ai-input-status .ai-cancel-btn:hover { background: rgba(255, 255, 255, 0.16); transform: scale(1.08); }
+#island[data-shape="ai-input"] .ai-input-status .ai-cancel-btn:active { transform: scale(0.9); }
+#island[data-shape="ai-input"] .ai-input-response-wrap {
+  background: #141416;
+  border: 0;
+  border-radius: 20px;
+  box-shadow: none;
+  padding: 12px 16px 10px;
+}
+#island[data-shape="ai-input"] .ai-answer-header {
+  color: rgba(255, 255, 255, 0.5);
+  font: 600 11px Inter, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
+#island[data-shape="ai-input"] .ai-input-response {
+  color: rgba(255, 255, 255, 0.92);
+  font: 450 13.5px/1.5 Inter, "Segoe UI", sans-serif;
+}
+#island[data-shape="ai-input"] .ai-quick-progress summary {
+  color: rgba(255, 255, 255, 0.4);
+  font: 500 11.5px Inter, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+#island[data-shape="ai-input"] .ai-input-actions .ai-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font: 500 12px Inter, "Segoe UI", sans-serif;
+  min-height: 30px;
+  padding: 0 14px;
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+#island[data-shape="ai-input"] .ai-input-actions .ai-btn.is-primary { background: #fff; color: #000; }
+#island[data-shape="ai-input"] .ai-input-actions .ai-btn:hover { background: rgba(255, 255, 255, 0.16); }
+#island[data-shape="ai-input"] .ai-input-actions .ai-btn.is-primary:hover { background: rgba(255, 255, 255, 0.86); }
+#island[data-shape="ai-input"] .ai-input-actions .ai-btn:active { transform: scale(0.95); }
+#island[data-shape="ai-input"] .ai-ocr-pane { gap: 10px; }
+#island[data-shape="ai-input"] .ai-ocr-bar {
+  background: #141416;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 6px 4px 14px;
+}
+#island[data-shape="ai-input"] .ai-ocr-ask-input { color: #fff; font: 450 13.5px Inter, "Segoe UI", sans-serif; }
+#island[data-shape="ai-input"] .ai-ocr-ask-input::placeholder { color: rgba(255, 255, 255, 0.34); }
+#island[data-shape="ai-input"] .ai-ocr-action-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  color: #fff;
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+#island[data-shape="ai-input"] .ai-ocr-action-btn:hover { background: rgba(255, 255, 255, 0.16); transform: scale(1.06); }
+#island[data-shape="ai-input"] .ai-ocr-action-btn:active { transform: scale(0.92); }
+#island[data-shape="ai-input"] .ai-ocr-body {
+  background: #141416;
+  border: 0;
+  border-radius: 20px;
+}
+#island[data-shape="ai-input"] .ai-ocr-text { color: rgba(255, 255, 255, 0.92); font: 450 13.5px/1.5 Inter, "Segoe UI", sans-serif; }
+#island[data-shape="ai-input"] .ai-ocr-status { color: rgba(255, 255, 255, 0.45); font: 500 11.5px Inter, "Segoe UI", sans-serif; }
+#island[data-shape="ai-input"] .ai-ocr-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font: 500 12px Inter, "Segoe UI", sans-serif;
+  min-height: 30px;
+  padding: 0 14px;
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+#island[data-shape="ai-input"] .ai-ocr-btn:hover { background: rgba(255, 255, 255, 0.16); }
+#island[data-shape="ai-input"] .ai-ocr-btn:active { transform: scale(0.95); }
+#island[data-shape="ai-input"] #ai-ocr-copy { background: #fff; color: #000; }
+/* el botón de enviar como en el borrador: círculo blanco con la flecha negra */
+:root #stage #island[data-shape="ai-input"] #ai-input-view .quick-submit,
+:root[data-theme] #stage #island[data-shape="ai-input"] #ai-input-view[data-provider] .quick-submit {
+  background: #fff;
+  color: #000;
+  transition: transform 160ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease;
+}
+:root #stage #island[data-shape="ai-input"] #ai-input-view .quick-submit:hover:not(:disabled) { transform: scale(1.08); }
+:root #stage #island[data-shape="ai-input"] #ai-input-view .quick-submit:active:not(:disabled) { transform: scale(0.9); }
+
+/* ---------- «Vista completa»: la barra de arriba la dibuja el lienzo (igual que el panel nuevo) ---------- */
+html[data-michi-marco="on"] #topbar > * { visibility: hidden; }
+html[data-michi-marco="on"] #topbar { pointer-events: auto; }
+/* el contenido de la vista completa, con los tonos del panel nuevo: negro, superficies grises y sin bordes de color */
+html[data-michi-marco="on"] #island .panel { background: #000; }
+html[data-michi-marco="on"] #island .panel .segmented { background: rgba(255, 255, 255, 0.07); border-color: transparent; box-shadow: none; }
+html[data-michi-marco="on"] #island .panel .segmented .segment { border-color: transparent; box-shadow: none; }
+html[data-michi-marco="on"] #island .panel .segmented .segment.is-active,
+html[data-michi-marco="on"] #island .panel .segmented .segment[aria-checked="true"] { color: #fff; }
+html[data-michi-marco="on"] #island .panel .segmented-indicator { background: rgba(255, 255, 255, 0.16); border-color: transparent; box-shadow: none; }
+html[data-michi-marco="on"] #island .panel :is(.chat-chip, .agenda-filter, .clip-filter) { border-color: transparent; }
+html[data-michi-marco="on"] #island .panel :is(button, [role="button"]) { transition: background-color 160ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease; }
+html[data-michi-marco="on"] #island .panel :is(button, [role="button"]):active:not(:disabled) { transform: scale(0.96); }
+html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-provider .segment.is-active { border-color: transparent; background: rgba(255, 255, 255, 0.15); }
+html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-provider .segment { border-color: transparent; }

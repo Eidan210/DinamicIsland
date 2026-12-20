@@ -29,7 +29,7 @@ import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.j
 import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
-import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen } from './michi-panel.js';
+import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -116,7 +116,8 @@ function pick() {
   if (shape === 'expanded') {
     // el panel abierto, dibujado como el borrador (con «Vista completa» vuelve la página de siempre)
     const p = panelProto();
-    return p ? ['lienzo', p] : ['mixto', 'panel'];
+    // «Vista completa» y lo que el borrador no dibuja: la página de siempre con la barra nueva encima
+    return p ? ['lienzo', p] : ['marco', 'panel'];
   }
   return ['html', ''];
 }
@@ -420,14 +421,16 @@ function apply() {
   } else {
     if (wasLienzo) clearDomSize();
     delete island.dataset.michiCanvas;
-    if (nextMode === 'mixto') island.dataset.michiDraw = nextProto;
+    if (nextMode === 'mixto' || nextMode === 'marco') island.dataset.michiDraw = nextProto;
     else delete island.dataset.michiDraw;
-    if (nextMode === 'mixto' && nextProto !== proto) {
+    if ((nextMode === 'mixto' || nextMode === 'marco') && nextProto !== proto) {
       glow.r = 0; // se vuelve a medir
       if (nextProto === 'dictado' && proto === 'dictado') glow.k = Math.max(glow.k, 0.5);
     }
   }
   if ((!nextProto.startsWith('panel') && nextProto !== 'iaRapida') || nextMode !== 'lienzo') hideOverlays();
+  if (nextMode === 'marco') document.documentElement.dataset.michiMarco = 'on';
+  else delete document.documentElement.dataset.michiMarco;
   if (state.shape !== 'expanded') resetPanel();
   mode = nextMode;
   proto = nextProto;
@@ -494,6 +497,7 @@ function frame(ms) {
     isl.cx = rect.left + rect.width / 2;
     isl.top = rect.top;
     feed(isl.data, t, now, dt);
+    if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
     if (!reduced) isl.step(dt);
     else isl.t += dt;
     const W = isl.w.x;
@@ -503,20 +507,26 @@ function frame(ms) {
     moving = true;
   } else {
     isl.t += dt;
-    if (mode === 'mixto' && proto !== 'dictado') feed(isl.data, t, now);
+    if ((mode === 'mixto' || mode === 'marco') && proto !== 'dictado') feed(isl.data, t, now, dt);
     // luces de IA: un muelle suave para que no aparezcan ni desaparezcan de golpe
-    glow.target = mode === 'mixto' ? glowTarget() : 0;
+    glow.target = mode === 'mixto' || mode === 'marco' ? glowTarget() : 0;
     if (reduced) glow.k = glow.target;
     else {
       glow.v += ((glow.target - glow.k) * 60 - glow.v * 2 * 0.9 * Math.sqrt(60)) * dt;
       glow.k += glow.v * dt;
     }
     const needKitten = mode === 'mixto' && proto === 'permiso';
-    if (glow.k > 0.004 || glow.target > 0 || needKitten) {
+    if (glow.k > 0.004 || glow.target > 0 || needKitten || mode === 'marco') {
       const rect = island.getBoundingClientRect();
       if (!glow.r) glow.r = radiusOf(rect);
-      box = { x: rect.left - 100, y: rect.top - 100, w: rect.width + 200, h: rect.height + 200 };
-      moving = true;
+      box = { x: rect.left - 100, y: rect.top - 100, w: rect.width + 200, h: Math.max(rect.height, 420) + 200 };
+      if (mode === 'marco') {
+        isl.cx = rect.left + rect.width / 2;
+        isl.top = rect.top;
+        M.SHAPES.marco = { w: rect.width, h: 600, r: 46 };
+        hoverFrame('marco', ctx, isl, isl.data, dt);
+      }
+      moving = glow.k > 0.004 || glow.target > 0 || needKitten || (mode === 'marco' && (hoverBusy() || menuOpen()));
     }
   }
 
@@ -540,16 +550,47 @@ function frame(ms) {
       const rect = island.getBoundingClientRect();
       const b = { x: isl.cx - M.SHAPES[proto].w / 2, y: isl.top, w: M.SHAPES[proto].w, h: M.SHAPES[proto].h };
       if (isl.t - isl.changedAt > 0.25) drawFieldText(ctx, proto, b, isl.t);
+      drawHover(ctx, b, isl.data);
+      drawModelMenu(ctx, isl, b);
       drawMenu(ctx, isl, b);
       // los campos de texto aparecen cuando el panel ya se abrió del todo
       syncOverlays(proto, rect, isl.t - isl.changedAt > 0.25 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6 && !menuOpen());
     }
-  } else if (box) drawMixed(t);
+  } else if (box) {
+    drawMixed(t);
+    if (mode === 'marco') drawMarco();
+  }
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled());
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && proto.startsWith('panel') && hoverBusy());
   if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
+}
+
+// «Vista completa»: la barra de pestañas del dibujo nuevo encima de la página de siempre
+function drawMarco() {
+  const st = marcoState();
+  isl.state = st;
+  const idx = { panelInicio: 0, panelMusica: 1, panelFocus: 2, panelIA: 3 }[st];
+  isl.tab.x = isl.tab.target = idx == null ? 4 : idx;
+  // la barra se pinta al ancho de la página de siempre, que en «Vista completa» puede ser más ancha
+  const w = island.getBoundingClientRect().width || M.SHAPES.panelInicio.w;
+  const keepW = M.SHAPES.panelInicio.w;
+  M.SHAPES.marco = { w, h: 600, r: 46 };
+  const b = { x: isl.cx - w / 2, y: isl.top, w, h: 60 };
+  ctx.save();
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.rect(b.x + 14, b.y + 8, b.w - 28, 52);
+  ctx.fill();
+  M.SHAPES.panelInicio.w = w;
+  try {
+    M.H.drawTabBar(ctx, isl, 1);
+    drawMenu(ctx, isl, b);
+  } finally {
+    M.SHAPES.panelInicio.w = keepW;
+  }
+  ctx.restore();
 }
 
 function drawMixed(t) {
@@ -566,14 +607,16 @@ function drawMixed(t) {
     ctx.save();
     M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
     ctx.clip();
-    M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' ? k * 2 : k, sc, energy);
+    // la luz por dentro, sin pasarse: el color pulsa suave y no se riega fuera de la isla
+    const inner = proto === 'iaRapida' ? k * 1.1 : k;
+    M.H.assistantGlow(ctx, b, r, t, inner, proto === 'iaRapida' ? 0.72 : sc, proto === 'iaRapida' ? energy * 0.4 : energy);
     ctx.restore();
     // …y, mejor que el borrador, un halo suave que se escapa por fuera (como la luz del asistente del teléfono)
     ctx.save();
     M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
     ctx.rect(b.x - 90, b.y - 90, b.w + 180, b.h + 180);
     ctx.clip('evenodd');
-    M.H.assistantGlow(ctx, b, r, t, k * 0.45, sc, energy);
+    M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' || proto === 'panel' ? k * 0.14 : k * 0.45, sc, proto === 'iaRapida' ? energy * 0.4 : energy);
     ctx.restore();
   }
   if (proto === 'permiso') {
@@ -616,6 +659,20 @@ function drawFps() {
 //  Clics: el lienzo dibuja los botones, el HTML hace el trabajo
 // -----------------------------------------------------------------------------
 function onClick(event) {
+  if (mode === 'marco') {
+    // la barra de arriba y el menú «Más» son del dibujo; el resto es la página de siempre
+    const rect = island.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    if (!menuOpen() && y > 60) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const ph = panelHits('marco', ctx, isl, isl.data).find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    if (ph?.fn) ph.fn();
+    apply();
+    wake();
+    return;
+  }
   if (mode !== 'lienzo') return;
   // solo los clics de verdad sobre la isla: los .click() que hacemos nosotros sobre sus botones pasan sin tocar
   if (event.target !== island) return;
@@ -682,6 +739,16 @@ export function initMichiLienzo() {
   window.addEventListener('resize', resize);
   island.addEventListener('click', onClick, true);
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
+  // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar
+  const track = (event, down) => {
+    const rect = island.getBoundingClientRect();
+    setPointer(event.clientX - rect.left, event.clientY - rect.top, true, down);
+    wake();
+  };
+  island.addEventListener('pointermove', (event) => track(event));
+  island.addEventListener('pointerdown', (event) => track(event, true));
+  window.addEventListener('pointerup', (event) => track(event, false));
+  island.addEventListener('pointerleave', () => { setPointer(-1, -1, false, false); wake(); });
   onShapeChange(() => apply());
   onTrayChange?.(() => wake());
   // el modelo de los audífonos del repo (el mismo que usa el panel)
@@ -720,4 +787,11 @@ export function initMichiLienzo() {
 /** Para pruebas y capturas: el estado del dibujo ahora mismo. */
 export function getLienzoState() {
   return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf) };
+}
+
+/** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */
+export function refreshLienzo() {
+  if (!isl) return;
+  apply();
+  wake();
 }

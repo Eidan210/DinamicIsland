@@ -656,7 +656,7 @@ describe('Hito 2 · Renderer: Smart OCR en Ask Notch y Píldora de Notificacione
     assert.equal(ocrPane.hidden, false);
     assert.equal(askPane.hidden, true);
     assert.equal(ocrText.textContent, menuText);
-    assert.equal(ocrStatus.textContent, 'Smart OCR · Copied to clipboard');
+    assert.equal(ocrStatus.textContent, 'Texto copiado');
 
     // 1. Botón Copy vuelve a copiar el texto extraído
     env.makeEl('ai-ocr-copy').emit('click');
@@ -707,7 +707,7 @@ describe('Hito 2 · Renderer: Smart OCR en Ask Notch y Píldora de Notificacione
     });
     assert.equal(env.makeEl('ai-ocr-warning').hidden, false);
     assert.match(env.makeEl('ai-ocr-warning-text').textContent, /paquetes de idioma OCR/i);
-    assert.match(ocrStatus.textContent, /Falta paquete de idioma OCR/i);
+    assert.match(ocrStatus.textContent, /paquete de idioma/i);
 
     env.makeEl('ai-ocr-lang-settings').emit('click');
     assert.equal(env.getLangSettingsOpened(), 1);

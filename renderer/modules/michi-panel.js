@@ -50,6 +50,17 @@ const MORE_ITEMS = [
 // «Vista completa»: la sección que se ve con su página de antes (hasta cambiar de sección o cerrar)
 let fullView = '';
 const menu = { open: false, k: 0, v: 0 };
+// menú de modelos de la IA (se abre al tocar el modelo, como en el teléfono)
+const models = { open: false };
+const MODEL_ROWS = [
+  ['gemini', 'Gemini', 'Rápida y ve tu pantalla'],
+  ['claude', 'Claude', 'Piensa con calma'],
+  ['chatgpt', 'ChatGPT', 'Codex, solo texto'],
+  ['local', 'Local', 'Gratis y sin internet'],
+];
+// el puntero sobre la isla (en coordenadas de la isla) para que los botones respondan al pasar y al presionar
+const ptr = { x: -1, y: -1, in: false, down: false };
+const hover = { key: '', busy: false };
 const springs = new Map(); // valores que se deslizan con muelle (selecciones, interruptores)
 const clipFlash = new Map(); // id → momento en que se copió (la tarjeta late en verde)
 let lastTab = '';
@@ -71,7 +82,7 @@ function spring(key, target, dt, k = 260, z = 0.78) {
 /** ¿Qué panel del borrador toca ahora? ('' = la página de HTML de siempre) */
 export function panelProto() {
   const tab = getCurrentTab();
-  if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; panelSince = performance.now() / 1000; }
+  if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; panelSince = performance.now() / 1000; }
   if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
   if (fullView === tab) return '';
   // Formularios y detalles que el borrador no dibuja: se ven con su página de siempre
@@ -84,6 +95,20 @@ export function panelProto() {
 export function resetPanel() {
   fullView = '';
   menu.open = false;
+  models.open = false;
+}
+
+/** El puntero sobre la isla, en coordenadas de la isla (lo pasa michi-lienzo). */
+export function setPointer(x, y, inside, down) {
+  ptr.x = x;
+  ptr.y = y;
+  ptr.in = inside;
+  if (down != null) ptr.down = down;
+}
+
+/** ¿Hay alguna animación de botón a medias? (para seguir pintando) */
+export function hoverBusy() {
+  return hover.busy || ptr.in;
 }
 
 export function menuOpen() {
@@ -210,13 +235,26 @@ function aiData(d, t, dt) {
     usePc: pcOn,
     usePcK: spring('pc', pcOn ? 1 : 0, dt, 320, 0.7),
     user,
-    answer: answer ? String(answer.text || '') : '',
+    answer: answer ? cleanAnswer(answer.text) : '',
     busy,
     glowK: Math.max(0, spring('aiGlow', busy ? 1 : 0, dt, 60, 0.9)),
     typed: Boolean(input && input.value),
     empty: `Pregúntale lo que quieras a ${MODELS[provider] || 'Gemini'}`,
+    menuK: clamp(models.k || 0, 0, 1),
   };
   if (answer && (answer.id !== lastAnswer.id || answer.text !== lastAnswer.text)) lastAnswer = { id: answer.id, text: answer.text };
+}
+
+// La respuesta en una o dos líneas: sin viñetas, asteriscos ni títulos de Markdown
+function cleanAnswer(text) {
+  return String(text || '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^#+\s*/, '').trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function gamingData(d, dt) {
@@ -393,6 +431,8 @@ export function feedPanel(proto, d, t, dt, extra = {}) {
   if (proto === 'panelAudifonos') budsData(d, extra.buds, dt);
   // «Más» con la sección secundaria que se ve
   menu.k = Math.max(0, spring('menu', menu.open ? 1 : 0, dt, 340, 0.8));
+  if (proto !== 'panelIA') models.open = false;
+  models.k = Math.max(0, spring('models', models.open ? 1 : 0, dt, 340, 0.8));
 }
 
 // -----------------------------------------------------------------------------
@@ -402,6 +442,7 @@ const click = (sel) => () => { const el = typeof sel === 'string' ? document.que
 
 function openSection(key) {
   menu.open = false;
+  models.open = false;
   if (key === 'airpods') { $('airpods-button')?.click(); return; }
   if (key === 'sessions') {
     showTab('ai');
@@ -410,7 +451,8 @@ function openSection(key) {
     return;
   }
   if (key === 'full') {
-    fullView = state.airpodsOpen ? 'airpods' : getCurrentTab();
+    // otra vez «Vista completa» (o «Volver a la vista compacta») regresa al dibujo
+    fullView = fullView ? '' : state.airpodsOpen ? 'airpods' : getCurrentTab();
     return;
   }
   if (state.airpodsOpen) $('airpods-close')?.click();
@@ -421,13 +463,13 @@ function tabBarHits(ctx, isl, b) {
   const labels = M.H.tabLabels(isl.state);
   const rs = M.H.tabRects(ctx, { x: 0, y: 0, w: b.w, h: b.h }, labels);
   const hits = rs.map((r, i) => ({
-    x: r.x, y: 14, w: r.w, h: 40,
+    x: r.x, y: 14, w: r.w, h: 40, key: `tab:${i}`,
     fn: i < 4 ? () => { menu.open = false; if (state.airpodsOpen) $('airpods-close')?.click(); if (fullView) fullView = ''; showTab(TAB_OF_INDEX[i]); } : () => { menu.open = !menu.open; },
   }));
   ['buscar', 'ajustes', 'cerrar'].forEach((n, i) => {
     const cx = b.w - 22 - 16 - (2 - i) * 38;
     hits.push({
-      x: cx - 18, y: 16, w: 36, h: 36,
+      x: cx - 18, y: 16, w: 36, h: 36, key: `tool:${n}`,
       fn: n === 'buscar' ? click('#action-palette-open') : n === 'ajustes' ? click('#topbar-casa') : () => { menu.open = false; $('panel-collapse')?.click(); },
     });
   });
@@ -440,13 +482,19 @@ function menuGeometry(more) {
 
 /** Los botones dibujados del panel, en coordenadas de la isla. */
 export function panelHits(proto, ctx, isl, d) {
-  const b = { x: 0, y: 0, w: M.SHAPES[proto].w, h: M.SHAPES[proto].h };
+  const shape = M.SHAPES[proto] || M.SHAPES.panelInicio;
+  const b = { x: 0, y: 0, w: shape.w, h: proto === 'marco' ? 600 : shape.h };
   const { hits, more } = tabBarHits(ctx, isl, b);
   if (menu.open) {
     const g = menuGeometry(more);
-    const items = MORE_ITEMS.map(([key], i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, fn: () => openSection(key) }));
+    const items = MORE_ITEMS.map(([key], i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `menu:${key}`, fn: () => openSection(key) }));
     // con el menú abierto, un clic fuera lo cierra
     return [...items, ...hits, { x: 0, y: 0, w: b.w, h: b.h, fn: () => { menu.open = false; } }];
+  }
+  if (proto === 'panelIA' && models.open) {
+    const g = modelGeometry();
+    const rows = modelRows().map((r, i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `model:${r[0]}`, fn: () => pickModel(r[0]) }));
+    return [...rows, ...hits, { x: 0, y: 0, w: b.w, h: b.h, fn: () => { models.open = false; } }];
   }
   const top = 66;
   const bh = b.h - 66 - 18;
@@ -458,7 +506,7 @@ export function panelHits(proto, ctx, isl, d) {
     const tw = (gw - 10) / 2;
     const th = (bh - 20) / 3;
     const pills = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].slice(0, 6);
-    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) showTab(key); else el.click(); } }));
+    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) showTab(key); else el.click(); } }));
     const ry = top + bh - 22 - 36;
     hits.push({ x: lx + lw - 22 - 22, y: ry, w: 30, h: 36, fn: () => toggleMedia() });
     hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => showTab('music') });
@@ -473,52 +521,52 @@ export function panelHits(proto, ctx, isl, d) {
     const py = lerp(t0 + 104, t0 + 96, k);
     const cy = py + lerp(46, 52, k);
     const cx = px + pw / 2;
-    hits.push({ x: cx - 75, y: cy - 18, w: 36, h: 36, fn: () => skipTrack(-1) });
-    hits.push({ x: cx - 20, y: cy - 20, w: 40, h: 40, fn: () => toggleMedia() });
-    hits.push({ x: cx + 39, y: cy - 18, w: 36, h: 36, fn: () => skipTrack(1) });
+    hits.push({ x: cx - 75, y: cy - 18, w: 36, h: 36, key: 'mu:prev', hl: 'circle', fn: () => skipTrack(-1) });
+    hits.push({ x: cx - 20, y: cy - 20, w: 40, h: 40, key: 'mu:play', hl: 'circle', fn: () => toggleMedia() });
+    hits.push({ x: cx + 39, y: cy - 18, w: 36, h: 36, key: 'mu:next', hl: 'circle', fn: () => skipTrack(1) });
     hits.push({ x: px - 4, y: py - 8, w: pw + 8, h: 18, seek: { x: px, w: pw } });
-    hits.push({ x: b.w - 26 - 76, y: b.h - 44, w: 76, h: 28, fn: click('#media-lyrics') });
+    hits.push({ x: b.w - 26 - 76, y: b.h - 44, w: 76, h: 28, key: 'mu:lyrics', hl: 'pill', fn: click('#media-lyrics') });
   } else if (proto === 'panelFocus') {
     const rx = 262;
     const rw = b.w - 22 - rx;
-    hits.push({ x: rx, y: top, w: 48, h: 36, fn: click('#pomo-minus') });
-    hits.push({ x: rx + rw - 48, y: top, w: 48, h: 36, fn: click('#pomo-plus') });
+    hits.push({ x: rx, y: top, w: 48, h: 36, key: 'fo:minus', hl: 'pill', fn: click('#pomo-minus') });
+    hits.push({ x: rx + rw - 48, y: top, w: 48, h: 36, key: 'fo:plus', hl: 'pill', fn: click('#pomo-plus') });
     const presets = [...document.querySelectorAll('[data-focus-preset]')];
     const pw = rw / Math.max(1, presets.length);
-    presets.forEach((el, i) => hits.push({ x: rx + pw * i, y: top + 46, w: pw, h: 48, fn: () => el.click() }));
-    hits.push({ x: rx, y: top + 104, w: rw, h: 40, fn: click('#pomo-toggle') });
+    presets.forEach((el, i) => hits.push({ x: rx + pw * i + 4, y: top + 50, w: pw - 8, h: 40, key: `fo:preset:${i}`, hl: 'round', fn: () => el.click() }));
+    hits.push({ x: rx, y: top + 104, w: rw, h: 40, key: 'fo:go', hl: 'pill', fn: click('#pomo-toggle') });
   } else if (proto === 'panelIA') {
     const x = 22;
     const w = b.w - 44;
-    hits.push({ x, y: top, w: 112, h: 30, fn: cycleModel });
+    hits.push({ x, y: top, w: 112, h: 30, key: 'ia:model', hl: 'pill', fn: () => { models.open = !models.open; } });
     hits.push({ x: x + w - 130, y: top, w: 130, h: 34, fn: click('#chat-computer') });
     let cx = x;
     const ctxw = ctx;
     ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'].forEach((c) => {
       ctxw.font = '500 12.5px Inter, sans-serif';
       const cw = ctxw.measureText(c).width + 24;
-      hits.push({ x: cx, y: top + 146, w: cw, h: 26, fn: () => useChip(c) });
+      hits.push({ x: cx, y: top + 146, w: cw, h: 26, key: `ia:chip:${c}`, hl: 'pill', fn: () => useChip(c) });
       cx += cw + 8;
     });
-    hits.push({ x: x + w - 34, y: top + 182 + 4, w: 30, h: 30, fn: sendOrStop });
+    hits.push({ x: x + w - 34, y: top + 182 + 4, w: 30, h: 30, key: 'ia:send', hl: 'circle', fn: sendOrStop });
     // la respuesta: abre la conversación completa
     hits.push({ x, y: top + 84, w, h: 52, fn: () => { fullView = 'ai'; } });
   } else if (proto === 'panelGaming') {
     const lx = 18;
-    const lw = 236;
+    const lw = 222;
     const rx = lx + lw + 12;
     const rw = b.w - 18 - rx;
     hits.push({ x: lx + lw - 64, y: top + 12, w: 48, h: 32, fn: click('#gaming-launch') });
-    const qy = top + 132 + 10;
-    const qh = bh - 132 - 10;
+    const qy = top + 140 + 10;
+    const qh = bh - 140 - 10;
     const qw = (rw - 30) / 4;
     const tools = ['#gaming-launch', '[data-gaming-tool="steam"]', '[data-gaming-tool="graphics"]', '[data-gaming-tool="config"]'];
-    tools.forEach((sel, i) => hits.push({ x: rx + i * (qw + 10), y: qy, w: qw, h: qh, fn: click(sel) }));
+    tools.forEach((sel, i) => hits.push({ x: rx + i * (qw + 10), y: qy, w: qw, h: qh, key: `ga:tool:${i}`, hl: 'card', fn: click(sel) }));
   } else if (proto === 'panelNotas') {
     const lx = 18;
     const lw = 200;
-    ['note', 'tasks', 'memory'].forEach((key, i) => hits.push({ x: lx, y: top + i * 62, w: lw, h: 56, fn: () => { $(`note-tab-${key}`)?.click(); if (key !== 'note') fullView = 'note'; } }));
-    hits.push({ x: lx, y: top + bh - 36, w: lw, h: 36, fn: click('#note-copy') });
+    ['note', 'tasks', 'memory'].forEach((key, i) => hits.push({ x: lx, y: top + i * 62, w: lw, h: 56, key: `no:${key}`, hl: 'card', fn: () => { $(`note-tab-${key}`)?.click(); if (key !== 'note') fullView = 'note'; } }));
+    hits.push({ x: lx, y: top + bh - 36, w: lw, h: 36, key: 'no:copy', hl: 'pill', fn: click('#note-copy') });
   } else if (proto === 'panelPortapapeles') {
     const c = d.c;
     for (const r of c?.filterRects || []) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, fn: click(`[data-clip-filter="${r.key}"]`) });
@@ -550,11 +598,22 @@ export function panelHits(proto, ctx, isl, d) {
   return hits;
 }
 
-function cycleModel() {
-  const order = ['gemini', 'claude', 'chatgpt', 'local'];
-  const current = $('ai')?.dataset.provider || state.chat.provider || 'gemini';
-  const next = order[(order.indexOf(current) + 1) % order.length];
-  document.querySelector(`#chat-provider [data-provider="${next}"], .segment[data-provider="${next}"]`)?.click();
+function providerButton(key) {
+  return document.querySelector(`#chat-provider [data-provider="${key}"]`);
+}
+
+function modelRows() {
+  return MODEL_ROWS.filter(([key]) => providerButton(key));
+}
+
+function modelGeometry() {
+  return { x: 22, y: 66 + 36, w: 258, row: 44, pad: 6 };
+}
+
+function pickModel(key) {
+  models.open = false;
+  const btn = providerButton(key);
+  if (btn && !btn.disabled) btn.click();
 }
 
 function useChip(label) {
@@ -580,6 +639,114 @@ export function seekFromHit(hit, x) {
 }
 
 // -----------------------------------------------------------------------------
+//  Botones que responden: al pasar el puntero se aclaran y al presionar se hunden
+// -----------------------------------------------------------------------------
+function inside(h, x, y) { return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h; }
+
+/** Calcula qué botón está bajo el puntero y anima su brillo (d.hov) y su presión (d.prs). */
+export function hoverFrame(proto, ctx, isl, d, dt) {
+  const hits = proto ? panelHits(proto, ctx, isl, d) : [];
+  const over = ptr.in ? hits.find((h) => h.key && inside(h, ptr.x, ptr.y)) : null;
+  hover.key = over ? over.key : '';
+  d.hov = d.hov || {};
+  d.prs = d.prs || {};
+  d.hits = hits;
+  let busy = false;
+  const keys = new Set([...Object.keys(d.hov), ...hits.filter((h) => h.key).map((h) => h.key)]);
+  for (const key of keys) {
+    const on = key === hover.key;
+    const hk = spring(`hv:${key}`, on ? 1 : 0, dt, 420, 0.72);
+    const pk = spring(`pr:${key}`, on && ptr.down ? 1 : 0, dt, 700, 0.62);
+    d.hov[key] = Math.max(0, hk);
+    d.prs[key] = Math.max(0, pk);
+    if (Math.abs(hk - (on ? 1 : 0)) > 0.004 || Math.abs(pk - (on && ptr.down ? 1 : 0)) > 0.004) busy = true;
+    if (!on && hk < 0.002 && pk < 0.002) { delete d.hov[key]; delete d.prs[key]; }
+  }
+  hover.busy = busy;
+}
+
+/** Pinta el brillo de los botones del panel (las pestañas y herramientas las pinta la barra). */
+export function drawHover(ctx, b, d) {
+  if (!d.hits || menuOpen() || models.open) return;
+  for (const h of d.hits) {
+    if (!h.hl || !h.key) continue;
+    const hk = clamp(d.hov?.[h.key] || 0, 0, 1);
+    const pk = clamp(d.prs?.[h.key] || 0, 0, 1);
+    if (hk < 0.01 && pk < 0.01) continue;
+    const r = h.hl === 'pill' ? h.h / 2 : h.hl === 'circle' ? Math.min(h.w, h.h) / 2 : h.hl === 'card' ? 20 : 12;
+    const s = 1 - 0.04 * pk;
+    const cx = b.x + h.x + h.w / 2;
+    const cy = b.y + h.y + h.h / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+    ctx.translate(-cx, -cy);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(255,255,255,${0.07 * hk + 0.05 * pk})`;
+    M.H.rrect(ctx, b.x + h.x, b.y + h.y, h.w, h.h, r);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// -----------------------------------------------------------------------------
+//  El menú de modelos de la IA
+// -----------------------------------------------------------------------------
+export function drawModelMenu(ctx, isl, b) {
+  if (!(models.k > 0.01) || isl.state !== 'panelIA') return;
+  const g = modelGeometry();
+  const rows = modelRows();
+  const k = clamp(models.k, 0, 1.1);
+  const H = rows.length * g.row + g.pad * 2;
+  const current = $('ai')?.dataset.provider || state.chat.provider || 'gemini';
+  const F = M.H.FONT;
+  ctx.save();
+  ctx.translate(b.x + g.x + 20, b.y + g.y);
+  ctx.scale(0.92 + 0.08 * k, 0.92 + 0.08 * k);
+  ctx.translate(-20, 0);
+  ctx.globalAlpha *= clamp(k, 0, 1);
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = '#1C1C1E';
+  M.H.rrect(ctx, 0, 0, g.w, H * Math.min(1, 0.62 + 0.38 * k), 18);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  M.H.rrect(ctx, 0.5, 0.5, g.w - 1, H * Math.min(1, 0.62 + 0.38 * k) - 1, 18);
+  ctx.stroke();
+  // resaltado que sigue al puntero
+  const hi = rows.findIndex(([key]) => hover.key === `model:${key}`);
+  const target = hi >= 0 ? g.pad + hi * g.row : (models.hlY ?? g.pad);
+  models.hlY = target;
+  const hy = spring('modelHL', target, 1 / 60, 520, 0.8);
+  const ha = Math.max(0, spring('modelHLa', hi >= 0 ? 1 : 0, 1 / 60, 420, 0.8));
+  if (ha > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.1 * ha})`; M.H.rrect(ctx, 6, hy + 2, g.w - 12, g.row - 4, 12); ctx.fill(); }
+  rows.forEach(([key, name, hint], i) => {
+    const y = g.pad + i * g.row;
+    const ik = clamp((k - i * 0.05) / 0.8, 0, 1);
+    const dis = providerButton(key)?.disabled;
+    ctx.save();
+    ctx.globalAlpha *= ik * (dis ? 0.45 : 1);
+    ctx.translate(0, (1 - ik) * -4);
+    if (key === 'local') {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; M.H.rrect(ctx, 16, y + 15, 18, 12, 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(25, y + 27); ctx.lineTo(25, y + 31); ctx.moveTo(21, y + 31); ctx.lineTo(29, y + 31); ctx.stroke();
+    } else M.H.aiLogo(ctx, MODELS[key], 16, y + 13, 18);
+    M.H.text(ctx, name, 46, y + 16.5, 13.5, 600, '#fff', 'left');
+    M.H.text(ctx, hint, 46, y + 31, 11.5, 450, 'rgba(255,255,255,0.5)', 'left');
+    if (key === current) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(g.w - 30, y + 22); ctx.lineTo(g.w - 26, y + 26); ctx.lineTo(g.w - 18, y + 17); ctx.stroke();
+    }
+    ctx.restore();
+  });
+  ctx.font = `450 11px ${F}`;
+  ctx.restore();
+}
+
+// -----------------------------------------------------------------------------
 //  El menú «Más» (dibujado como el resto del borrador)
 // -----------------------------------------------------------------------------
 export function drawMenu(ctx, isl, b) {
@@ -601,15 +768,26 @@ export function drawMenu(ctx, isl, b) {
   ctx.fill();
   ctx.shadowColor = 'transparent';
   const tab = getCurrentTab();
+  // resaltado que se desliza a la opción bajo el puntero
+  const hi = MORE_ITEMS.findIndex(([key]) => hover.key === `menu:${key}`);
+  const hy = spring('menuHL', hi >= 0 ? g.pad + hi * g.row : (menu.hlY ?? g.pad), 1 / 60, 520, 0.8);
+  if (hi >= 0) menu.hlY = g.pad + hi * g.row;
+  const ha = Math.max(0, spring('menuHLa', hi >= 0 ? 1 : 0, 1 / 60, 420, 0.8));
+  if (ha > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.12 * ha})`; M.H.rrect(ctx, 6, hy + 1, g.w - 12, g.row - 2, 12); ctx.fill(); }
   MORE_ITEMS.forEach(([key, label], i) => {
     const y = g.pad + i * g.row;
     const ik = clamp((k - i * 0.04) / 0.8, 0, 1);
     const on = key === tab || (key === 'airpods' && state.airpodsOpen);
     ctx.save();
     ctx.globalAlpha *= ik;
-    if (on) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; M.H.rrect(ctx, 6, y + 1, g.w - 12, g.row - 2, 12); ctx.fill(); }
+    ctx.translate((1 - ik) * -4, 0);
+    if (on) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(g.w - 30, y + g.row / 2); ctx.lineTo(g.w - 26.5, y + g.row / 2 + 3.5); ctx.lineTo(g.w - 19, y + g.row / 2 - 4); ctx.stroke();
+    }
     if (i === MORE_ITEMS.length - 2) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(16, y - 1, g.w - 32, 1); }
-    M.H.text(ctx, label, 18, y + g.row / 2 + 0.5, 13, on ? 600 : 500, i >= MORE_ITEMS.length - 2 ? 'rgba(255,255,255,0.6)' : '#fff', 'left');
+    const shown = key === 'full' && fullView ? 'Volver a la vista compacta' : label;
+    M.H.text(ctx, shown, 18, y + g.row / 2 + 0.5, 13, on ? 600 : 500, i >= MORE_ITEMS.length - 2 ? 'rgba(255,255,255,0.6)' : '#fff', 'left');
     ctx.restore();
   });
   ctx.restore();
@@ -773,4 +951,15 @@ export function drawFieldText(ctx, proto, b, t) {
     }
     ctx.restore();
   }
+}
+
+/** Abre una sección del menú «Más» desde fuera (atajos y pruebas). */
+export function openPanelSection(key) {
+  openSection(key);
+}
+
+/** En «Vista completa», qué pestaña muestra la barra dibujada encima. */
+export function marcoState() {
+  if (state.airpodsOpen) return 'panelAudifonos';
+  return PANEL_OF[getCurrentTab()] || 'panelInicio';
 }
