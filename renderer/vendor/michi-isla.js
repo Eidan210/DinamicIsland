@@ -1086,12 +1086,29 @@
 
 
   // ---------- piezas nuevas: audífonos, notas, luces tipo asistente ----------
+  // Audífonos de diadema puestos de verdad: la diadema pasa por encima de la cabeza (entre las orejas)
+  // y cada auricular tapa un lado de la cabeza, a la altura de los ojos. Se mide sobre el dibujo del gatito sentado.
   function headphones(ctx, kx, ky, h, glow) {
-    const k = h / 54;
-    stroke(ctx, 3.2 * k, '#3A3A3F'); ctx.beginPath(); ctx.arc(kx, ky - 6 * k, 22 * k, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-    ctx.fillStyle = '#3A3A3F'; rrect(ctx, kx - 27 * k, ky - 12 * k, 9 * k, 15 * k, 4 * k); ctx.fill(); rrect(ctx, kx + 18 * k, ky - 12 * k, 9 * k, 15 * k, 4 * k); ctx.fill();
-    if (glow) { ctx.fillStyle = glow; rrect(ctx, kx - 25 * k, ky - 8 * k, 2.5 * k, 7 * k, 1); ctx.fill(); rrect(ctx, kx + 22.5 * k, ky - 8 * k, 2.5 * k, 7 * k, 1); ctx.fill(); }
+    const bb = bounds('sentado'), px = h / bb.h, ox = kx - (bb.w * px) / 2, oy = ky - (bb.h * px) / 2;
+    const X = (c) => ox + (c - bb.x0) * px, Y = (r) => oy + (r - bb.y0) * px;
+    const hx = X(15), left = X(8), right = X(22), cupY = Y(7.6);
+    const cw = px * 2.6, ch = px * 4.6, rr = px * 1.2;
+    // diadema: un arco que va de un auricular al otro por encima de la cabeza
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2C2C31'; ctx.lineWidth = px * 1.35;
+    ctx.beginPath(); ctx.ellipse(hx, cupY - ch * 0.35, (right - left) / 2 + px * 0.2, cupY - ch * 0.35 - Y(0.9), 0, Math.PI, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = px * 0.35;
+    ctx.beginPath(); ctx.ellipse(hx, cupY - ch * 0.35, (right - left) / 2 + px * 0.2, cupY - ch * 0.35 - Y(0.9) - px * 0.4, 0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    // auriculares a los lados de la cabeza
+    [[left - cw * 0.55, -1], [right - cw * 0.45, 1]].forEach(([x, side]) => {
+      ctx.fillStyle = '#3A3A3F'; rrect(ctx, x, cupY - ch / 2, cw, ch, rr); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(ctx, x + (side < 0 ? cw * 0.18 : cw * 0.52), cupY - ch / 2 + px * 0.5, cw * 0.3, ch - px, rr * 0.6); ctx.fill();
+      if (glow) { ctx.fillStyle = glow; rrect(ctx, side < 0 ? x - px * 0.15 : x + cw - px * 0.55, cupY - ch * 0.28, px * 0.7, ch * 0.56, px * 0.35); ctx.fill(); }
+    });
+    ctx.restore();
   }
+
   // Audífono dibujado a mano, de forma propia (no copia ningún modelo): cabeza redonda brillante,
   // almohadilla gris hacia adentro, rejilla oscura y un tallo corto que baja. s = alto total.
   function earbud(ctx, x, y, s, flip, rot) {
