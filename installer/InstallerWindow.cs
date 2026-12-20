@@ -57,6 +57,9 @@ namespace MichiSetup
         private readonly ImageSource lieFrame;
         private readonly string versionText;
         private Border topIsland;
+        private Grid stage;
+        private Border progressIsland;
+        private int islandMorph;
         private bool? startupChoice;
         private InstallResult installed;
         private bool busy;
@@ -115,6 +118,9 @@ namespace MichiSetup
                 Child = KittenImage(sitFrame, 27, 25)
             };
             frame.Children.Add(topIsland);
+            stage = frame;
+            // Las esquinas siguen siendo de píldora mientras la isla cambia de tamaño
+            topIsland.SizeChanged += (s, e) => topIsland.CornerRadius = new CornerRadius(topIsland.ActualHeight / 2);
 
             var header = new Grid { Height = 64, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent };
             header.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
@@ -356,11 +362,17 @@ namespace MichiSetup
             progressStatus.TextAlignment = TextAlignment.Center;
             AutomationProperties.SetLiveSetting(progressStatus, AutomationLiveSetting.Polite);
             stack.Children.Add(progressStatus);
-            stack.Children.Add(CreateProgressIsland());
+            progressIsland = CreateProgressIsland();
+            // un marco para la isla: la escena anima el marco y la isla aparece cuando llega la de arriba
+            var holder = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+            holder.Children.Add(progressIsland);
+            stack.Children.Add(holder);
             stack.Children.Add(FinePrint("Puedes seguir usando tu PC mientras tanto."));
-            ShowIsland(false);
+            if (motion) progressIsland.Opacity = 0;
+            else ShowIsland(false);
             ShowScene(stack, title);
             UpdateWorkingMotion();
+            if (motion) GrowIslandIntoProgress();
         }
 
         // La isla de progreso: pista de colores, Michi en la punta y el porcentaje a la derecha.
@@ -592,7 +604,7 @@ namespace MichiSetup
             later.Margin = new Thickness(0, 10, 0, 0);
             later.Click += (s, e) => Close();
             stack.Children.Add(later);
-            ShowIsland(true);
+            if (!ShrinkIslandFromProgress()) RestoreTopIsland();
             ShowScene(stack, open);
             if (!motion) return;
             circleScale.BeginAnimation(ScaleTransform.ScaleXProperty, Spring(.6, 1, 430));
@@ -609,6 +621,133 @@ namespace MichiSetup
                 shift.BeginAnimation(TranslateTransform.YProperty, Stagger(Math.Sin(angle) * 36, Math.Sin(angle) * 54, 200, 800));
                 sparks[index].BeginAnimation(OpacityProperty, Stagger(1, 0, 200, 800));
             }
+        }
+
+        // Como en el borrador: al pulsar Instalar, la isla de arriba baja y se agranda hasta ser la barra
+        // de progreso; al terminar, vuelve a subir a su lugar con su tamaño de siempre.
+        private void GrowIslandIntoProgress()
+        {
+            if (topIsland == null || stage == null || progressIsland == null) return;
+            var run = ++islandMorph;
+            ResetTopIsland();
+            topIsland.Opacity = 1;
+            FadeIslandKitten(0, 140);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (run != islandMorph) return;
+                var top = IslandTopIn(progressIsland, 7);
+                if (double.IsNaN(top)) { progressIsland.Opacity = 1; ShowIsland(false); return; }
+                topIsland.Effect = IslandShadow();
+                MorphTopIsland(200, IslandWidth, 36, IslandHeight, 22, top, 560);
+                var arrival = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(470) };
+                arrival.Tick += (s, e) =>
+                {
+                    arrival.Stop();
+                    if (run != islandMorph) return;
+                    // ya llegó: la barra aparece justo encima y la isla de arriba se apaga sin que se note
+                    progressIsland.BeginAnimation(OpacityProperty, null);
+                    progressIsland.Opacity = 1;
+                    progressIsland.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, DurationMs(150)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
+                    var fade = new DoubleAnimation(1, 0, DurationMs(170)) { BeginTime = TimeSpan.FromMilliseconds(60), FillBehavior = FillBehavior.Stop };
+                    topIsland.Opacity = 0;
+                    fade.Completed += (s2, e2) => { if (run == islandMorph) ResetTopIsland(); };
+                    topIsland.BeginAnimation(OpacityProperty, fade);
+                };
+                arrival.Start();
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        private bool ShrinkIslandFromProgress()
+        {
+            if (!motion || topIsland == null || stage == null || progressIsland == null || progressIsland.Opacity < 0.5) return false;
+            var top = IslandTopIn(progressIsland, 0);
+            if (double.IsNaN(top)) return false;
+            var run = ++islandMorph;
+            topIsland.BeginAnimation(OpacityProperty, null);
+            topIsland.Opacity = 1;
+            topIsland.Effect = IslandShadow();
+            SetChildOpacity(0);
+            MorphTopIsland(IslandWidth, 200, IslandHeight, 36, top, 22, 600);
+            var home = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) };
+            home.Tick += (s, e) =>
+            {
+                home.Stop();
+                if (run != islandMorph) return;
+                topIsland.Effect = null;
+                FadeIslandKitten(1, 220);
+            };
+            home.Start();
+            return true;
+        }
+
+        // borde de arriba de la isla de progreso dentro de la ventana (menos el pequeño salto de entrada)
+        private double IslandTopIn(FrameworkElement element, double rise)
+        {
+            try
+            {
+                if (!element.IsLoaded || element.ActualHeight <= 0) stage.UpdateLayout();
+                var point = element.TranslatePoint(new Point(0, 0), stage);
+                return point.Y - rise;
+            }
+            catch (InvalidOperationException) { return double.NaN; }
+        }
+
+        private void MorphTopIsland(double fromWidth, double toWidth, double fromHeight, double toHeight, double fromTop, double toTop, double ms)
+        {
+            topIsland.Width = toWidth;
+            topIsland.Height = toHeight;
+            topIsland.Margin = new Thickness(0, toTop, 0, 0);
+            topIsland.BeginAnimation(WidthProperty, Spring(fromWidth, toWidth, ms));
+            topIsland.BeginAnimation(HeightProperty, Spring(fromHeight, toHeight, ms));
+            topIsland.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(0, fromTop, 0, 0), new Thickness(0, toTop, 0, 0), DurationMs(ms * .9))
+            {
+                EasingFunction = new SetupSpring { EasingMode = EasingMode.EaseIn }, FillBehavior = FillBehavior.Stop
+            });
+        }
+
+        // vuelve a mostrar la isla de arriba en su lugar, cortando cualquier cambio de tamaño a medias
+        private void RestoreTopIsland()
+        {
+            islandMorph++;
+            if (topIsland != null) ResetTopIsland();
+            ShowIsland(true);
+        }
+
+        private void ResetTopIsland()
+        {
+            topIsland.BeginAnimation(WidthProperty, null);
+            topIsland.BeginAnimation(HeightProperty, null);
+            topIsland.BeginAnimation(MarginProperty, null);
+            topIsland.BeginAnimation(OpacityProperty, null);
+            topIsland.Width = 200;
+            topIsland.Height = 36;
+            topIsland.Margin = new Thickness(0, 22, 0, 0);
+            topIsland.Effect = null;
+            topIsland.Opacity = 0;
+            SetChildOpacity(1);
+        }
+
+        private void FadeIslandKitten(double to, double ms)
+        {
+            var child = topIsland.Child as UIElement;
+            if (child == null) return;
+            var from = child.Opacity;
+            child.BeginAnimation(OpacityProperty, null);
+            child.Opacity = to;
+            child.BeginAnimation(OpacityProperty, new DoubleAnimation(from, to, DurationMs(ms)) { EasingFunction = EaseOut(), FillBehavior = FillBehavior.Stop });
+        }
+
+        private void SetChildOpacity(double value)
+        {
+            var child = topIsland.Child as UIElement;
+            if (child == null) return;
+            child.BeginAnimation(OpacityProperty, null);
+            child.Opacity = value;
+        }
+
+        private static System.Windows.Media.Effects.DropShadowEffect IslandShadow()
+        {
+            return new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 8, Direction = 270, Opacity = .45, Color = Colors.Black };
         }
 
         private void ShowFailure(Exception error)
@@ -628,7 +767,7 @@ namespace MichiSetup
             resume.IsDefault = true;
             resume.Click += async (s, e) => await BeginInstall();
             stack.Children.Add(resume);
-            ShowIsland(true);
+            RestoreTopIsland();
             ShowScene(stack, resume);
         }
 

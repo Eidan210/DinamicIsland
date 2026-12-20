@@ -388,19 +388,61 @@
   const fmt = (sec) => { sec = Math.max(0, Math.floor(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 
 
-  // ---------- agentes de código: nombre y color (sin logos de marca) ----------
-  // En la app real, la insignia muestra el archivo de logo oficial de cada IA (assets/agentes/<ia>.svg).
-  // En este borrador va un espacio con su color y su inicial.
+  // ---------- agentes de código: nombre, color y logo de cada IA ----------
+  // Logos sin modificar (Claude, OpenAI y Gemini: Simple Icons; Antigravity: Google Antigravity Press Assets),
+  // dibujados en el color de cada marca. Si no se puede dibujar el logo, se usa la inicial.
   const AGENTS = { Claude: { name: 'Claude Code', c: [232, 131, 90], i: 'C' }, Gemini: { name: 'Gemini CLI', c: [91, 140, 255], i: 'G' }, ChatGPT: { name: 'Codex', c: [63, 207, 142], i: 'X' }, Antigravity: { name: 'Antigravity', c: [91, 140, 255], i: 'A' } };
   const INITIAL = { Claude: 'C', Gemini: 'G', ChatGPT: 'X', Local: 'L', Antigravity: 'A' };
+  const LOGO_D = {
+    Claude: "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z",
+    ChatGPT: "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z",
+    Gemini: "M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81",
+    Antigravity: "M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z",
+  };
+  const LOGO_BOX = { Antigravity: [6, 6, 168] }; // [x, y, lado] del dibujo original; los demás usan 24x24
+  const LOGO_CACHE = {};
+  const logoPath = (m) => {
+    if (!LOGO_D[m] || typeof Path2D === 'undefined') return null;
+    return LOGO_CACHE[m] || (LOGO_CACHE[m] = new Path2D(LOGO_D[m]));
+  };
+  function logoFill(ctx, m, x, y, s) {
+    if (m === 'Claude') return '#D97757';
+    if (m === 'Gemini' || m === 'Antigravity') {
+      const g = ctx.createLinearGradient(x, y + s, x + s, y);
+      g.addColorStop(0, '#4796E3'); g.addColorStop(0.55, '#9177C7'); g.addColorStop(1, '#CA6673');
+      return g;
+    }
+    return '#fff';
+  }
+  // dibuja el logo de la IA en un cuadro de lado s con esquina en (x, y); devuelve false si no hay logo
+  function aiLogo(ctx, m, x, y, s) {
+    const p = logoPath(m);
+    if (!p) return false;
+    const box = LOGO_BOX[m] || [0, 0, 24];
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(s / box[2], s / box[2]); ctx.translate(-box[0], -box[1]);
+    ctx.fillStyle = logoFill(ctx, m, box[0], box[1], box[2]);
+    ctx.fill(p);
+    ctx.restore();
+    return true;
+  }
   const agentOf = (d) => AGENTS[(d && d.agent) || 'Claude'] || AGENTS.Claude;
+  const agentKey = (ag) => Object.keys(AGENTS).find((k) => AGENTS[k] === ag) || 'Claude';
   const rgbs = (c, a) => a == null ? `rgb(${c.join(',')})` : `rgba(${c.join(',')},${a})`;
-  function agentBadge(ctx, x, y, s, c, ini) {
+  // insignia del agente: cuadrito oscuro con el logo de la IA en su color
+  function agentBadge(ctx, x, y, s, c, ini, model) {
+    if (logoPath(model || 'Claude')) {
+      ctx.fillStyle = 'rgba(255,255,255,0.09)'; rrect(ctx, x, y, s, s, s * 0.3); ctx.fill();
+      ctx.strokeStyle = rgbs(c, 0.35); ctx.lineWidth = 1; rrect(ctx, x + 0.5, y + 0.5, s - 1, s - 1, s * 0.3); ctx.stroke();
+      aiLogo(ctx, model || 'Claude', x + s * 0.2, y + s * 0.2, s * 0.6);
+      return;
+    }
     ctx.fillStyle = rgbs(c); rrect(ctx, x, y, s, s, s * 0.3); ctx.fill();
     text(ctx, ini || 'C', x + s / 2, y + s / 2 + 0.5, s * 0.52, 800, '#fff', 'center');
   }
-  // punto redondo con la inicial de la IA (lugar del logo oficial)
+  // el logo de la IA en el lugar del punto redondo (si no hay logo, la inicial)
   function aiDot(ctx, x, y, r, model, c) {
+    if (aiLogo(ctx, model, x - r * 1.05, y - r * 1.05, r * 2.1)) return;
     ctx.fillStyle = rgbs(c); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     text(ctx, INITIAL[model] || 'C', x, y + 0.5, r * 1.1, 800, '#fff', 'center');
   }
@@ -579,7 +621,7 @@
     permiso(ctx, b, t, d) {
       const x = b.x + 20, P = d.perm || null;
       const ag = agentOf(d);
-      agentBadge(ctx, x, b.y + 16, 26, ag.c, ag.i);
+      agentBadge(ctx, x, b.y + 16, 26, ag.c, ag.i, agentKey(ag));
       text(ctx, ag.name, x + 36, b.y + 23.5, 13.5, 700, rgbs(ag.c), 'left');
       text(ctx, fit(ctx, P ? P.sub : 'quiere ejecutar un comando', b.w - 40 - 36 - 56, 12, 500), x + 36, b.y + 39, 12, 500, C.text2, 'left');
       kittenLaptop(ctx, b.x + b.w - 42, b.y + 30, 34, t, ag.c, 'pregunta');
@@ -1275,6 +1317,27 @@
     ctx.restore();
   }
   const GLOW2 = ['#36D1E6', '#B36BFF', '#FF5E8A', '#FFB86B', '#5B8CFF', '#36D1E6'];
+  // La luz de IA exactamente como en el borrador (anillo de colores con desenfoque). Se usa en el panel IA
+  // y en IA rápida, donde el borrador es la medida.
+  function draftGlow(ctx, b, r, t, k, sc) {
+    sc = sc || 1;
+    if (k <= 0.01) return;
+    const pulse = 0.72 + 0.18 * Math.sin(t * 3.1) + 0.1 * Math.sin(t * 7.3);
+    const grad = () => {
+      let g;
+      if (ctx.createConicGradient) { g = ctx.createConicGradient(t * 1.3, b.x + b.w / 2, b.y + b.h / 2); GLOW.forEach((c, i) => g.addColorStop(i / (GLOW.length - 1), c)); }
+      else { g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h); GLOW.forEach((c, i) => g.addColorStop(i / (GLOW.length - 1), c)); }
+      return g;
+    };
+    const gw = 0.35 + 0.65 * smooth(Math.min(1, k));
+    const layers = [[30 * pulse * sc * gw, 16 * sc * gw, 0.55], [12 * pulse * sc * gw, 6 * sc * gw, 0.8], [3 * Math.max(sc, 0.6), 0, 0.95]];
+    for (const [w, bl, a] of layers) {
+      ctx.save(); ctx.globalAlpha *= a * k;
+      if (bl && 'filter' in ctx) ctx.filter = `blur(${bl}px)`;
+      squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6); ctx.lineWidth = w; ctx.strokeStyle = grad(); ctx.stroke();
+      ctx.restore();
+    }
+  }
   const GLOW_GAIN = 0.5; // cuánto brillan las luces de IA (1 = como el primer borrador)
   function assistantGlow(ctx, b, r, t, k, sc, energy) {
     sc = sc || 1; energy = clamp(energy || 0, 0, 1);
@@ -1529,13 +1592,13 @@
       let thinking, gk;
       if (A) { thinking = A.busy; gk = clamp(A.glowK == null ? (A.busy ? 1 : 0) : A.glowK, 0, 1.2); }
       else { const ph = (t - (d.aiAt || 0)) % 9; thinking = ph < 4.2; gk = clamp(Math.min(ph / 0.45, (4.2 - ph) / 0.45), 0, 1); }
-      assistantGlow(ctx, b, 46, t, gk, 1, thinking ? 0.45 : 0);
+      draftGlow(ctx, b, 46, t, gk);
       if (gk > 0.01) {
         ctx.save(); rrect(ctx, x - 1.5, iy - 1.5, w + 3, ih + 3, (ih + 3) / 2); ctx.clip();
         const a0 = t * 1.6, cxr = x + w / 2, cyr = iy + ih / 2;
         const g = ctx.createLinearGradient(cxr + Math.cos(a0) * w / 2, cyr + Math.sin(a0) * 40, cxr - Math.cos(a0) * w / 2, cyr - Math.sin(a0) * 40);
         g.addColorStop(0, '#FF9A3C'); g.addColorStop(0.35, '#FF5E8A'); g.addColorStop(0.7, '#B36BFF'); g.addColorStop(1, '#36D1E6');
-        ctx.globalAlpha *= 0.6 * clamp(gk, 0, 1); ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
+        ctx.globalAlpha *= clamp(gk, 0, 1); ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
       }
       ctx.fillStyle = '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
       if (thinking && !(A && A.typed)) {
@@ -1917,7 +1980,7 @@
       if (d.q) return iaRapidaReal(ctx, b, t, d, d.q);
       const model = d.qModel || 'Gemini', c = AIC[model], p = t - (d.qaAt != null ? d.qaAt : 0);
       const thinking = p > 1.3 && p < 3.1, answering = p >= 3.1;
-      assistantGlow(ctx, b, 38, t, (0.22 * glowEnv(p, 0, 0.6) + 0.78 * glowEnv(p, 0.9, 0.7, 3.0, 1.1)) / GLOW_GAIN);
+      draftGlow(ctx, b, 38, t, 0.22 * glowEnv(p, 0, 0.6) + 0.78 * glowEnv(p, 0.9, 0.7, 3.0, 1.1));
       const x = b.x + 18, w = b.w - 36;
       // fila de arriba: herramientas y modelo
       const chips = [['Pantalla', 'pantalla'], ['Texto en pantalla', 'texto']];
@@ -2060,7 +2123,7 @@
     const model = Q.model || 'Gemini', c = AIC[model] || AIC.Gemini, p = t - (d.qaAt != null ? d.qaAt : 0);
     const thinking = Q.busy, R = (Q.rects = []);
     // la luz del borrador, tal cual: un destello al abrir y la luz completa mientras piensa
-    assistantGlow(ctx, b, 38, t, (0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1.2)) / GLOW_GAIN);
+    draftGlow(ctx, b, 38, t, 0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1));
     const x = b.x + 18, w = b.w - 36, ty = b.y + 14;
     const chip = (label, key, ic, on) => {
       ctx.font = `500 12px ${FONT}`; const cw = ctx.measureText(label).width + 34;

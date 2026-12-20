@@ -26,7 +26,7 @@ import { showComputerOutcome } from './computer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const NAMES = { claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT', local: 'IA local' };
-const ICONS = { claude: '#i-claude', gemini: '#i-gemini', chatgpt: '#i-w-ai', local: '#i-monitor' };
+const ICONS = { claude: '#i-claude', gemini: '#i-gemini', chatgpt: '#i-openai', local: '#i-monitor' };
 const CLI_NAMES = { agy: 'Antigravity', gemini: 'Gemini CLI', codex: 'Codex CLI' };
 const PLACEHOLDERS = {
   gemini: 'Escribe a Gemini…',

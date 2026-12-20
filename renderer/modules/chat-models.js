@@ -100,7 +100,7 @@ function renderCurrent() {
     const label = document.createElement('span');
     label.textContent = source === 'local' ? 'Qwen3 4B' : source === 'claude' ? claudeName : source === 'chatgpt' ? 'Codex CLI'
       : provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName;
-    part.append(icon({ claude: '#i-claude', chatgpt: '#i-w-ai', gemini: '#i-gemini', local: '#i-monitor' }[source]), label);
+    part.append(icon({ claude: '#i-claude', chatgpt: '#i-openai', gemini: '#i-gemini', local: '#i-monitor' }[source]), label);
     parts.push(part);
   }
   current.replaceChildren(...parts);

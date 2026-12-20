@@ -13,7 +13,7 @@ const PROVIDERS = {
   auto: { icon: 'i-nav-ai', hint: 'Elige la mejor por ti' },
   gemini: { icon: 'i-gemini', hint: 'Rápida y ve tu pantalla' },
   claude: { icon: 'i-claude', hint: 'Piensa con calma' },
-  chatgpt: { icon: 'i-w-ai', hint: 'Codex, solo texto' },
+  chatgpt: { icon: 'i-openai', hint: 'Codex, solo texto' },
   local: { icon: 'i-monitor', hint: 'Gratis y sin internet' },
   both: { icon: ['i-gemini', 'i-claude'], hint: 'Las dos a la vez' },
 };
