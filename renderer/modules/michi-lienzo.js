@@ -308,8 +308,11 @@ function feed(d, t, now, dt = 1 / 60) {
   else d.drag = null;
   if (proto === 'llamada' || proto === 'llamadaActiva') {
     d.call = { name: state.call.caller || 'Llamada', app: state.call.app || 'Llamada' };
+    d.real = true;
+    // el tiempo empieza en 0:00 cuando la llamada empieza de verdad (lo marca el helper de Windows)
     if (state.call.startedAt) d.callAt = t - (now - state.call.startedAt) / 1000;
-  }
+    else if (proto === 'llamadaActiva' && d.callAt == null) d.callAt = t;
+  } else d.callAt = null;
   if (proto === 'saludo') {
     const h = new Date().getHours();
     d.period = h >= 5 && h < 12 ? 'manana' : h >= 12 && h < 19 ? 'tarde' : 'noche';

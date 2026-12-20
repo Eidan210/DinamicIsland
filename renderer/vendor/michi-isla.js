@@ -48,7 +48,7 @@
     soltar: { w: 380, h: 118, r: 44 },
     llamada: { w: 384, h: 84, r: 42 },
     saludo: { w: 372, h: 78, r: 39 },
-    llamadaActiva: { w: 250, h: 36, r: 18 },
+    llamadaActiva: { w: 176, h: 36, r: 18 }, // mismo ancho que en reposo, como la música
     aviso: { w: 262, h: 36, r: 18 },
     nivel: { w: 300, h: 36, r: 18 },
     bandejaMini: { w: 236, h: 36, r: 18 },
@@ -912,12 +912,18 @@
     },
     // En llamada: píldora verde con el tiempo y barritas que siguen la voz
     llamadaActiva(ctx, b, t, d) {
-      const cy = b.y + b.h / 2, p = t - (d.callAt != null ? d.callAt : (d.stateAt != null ? d.stateAt : 0));
-      ctx.fillStyle = 'rgba(52,199,89,0.22)'; rrect(ctx, b.x + 7, b.y + 6, 74, 24, 12); ctx.fill();
-      phoneIcon(ctx, b.x + 21, cy, 13, C.green);
-      text(ctx, fmt(p + 134), b.x + 33, cy + 0.5, 13, 600, C.green, 'left');
-      kitten(ctx, 'sentado', b.x + b.w / 2 + 14, cy + 1, 22, 0, { tilt: Math.sin(t * 1.3) * 0.06 });
-      for (let i = 0; i < 5; i++) { const h = 4 + 10 * Math.abs(Math.sin(t * (5 + i * 1.7) + i)) * (0.4 + 0.6 * Math.abs(Math.sin(t * 1.1))); ctx.fillStyle = C.green; rrect(ctx, b.x + b.w - 56 + i * 7, cy - h / 2, 3.5, h, 1.75); ctx.fill(); }
+      // el tiempo cuenta desde que empezó la llamada de verdad (0:00); el +2:14 solo era del borrador
+      const cy = b.y + b.h / 2, p = d.callAt != null ? t - d.callAt : t - (d.stateAt != null ? d.stateAt : 0) + (d.real ? 0 : 134);
+      const label = fmt(p);
+      ctx.font = `600 13px ${FONT}`;
+      const pw = Math.ceil(ctx.measureText(label).width) + 38;
+      ctx.fillStyle = 'rgba(52,199,89,0.22)'; rrect(ctx, b.x + 7, b.y + 6, pw, 24, 12); ctx.fill();
+      phoneIcon(ctx, b.x + 20, cy, 13, C.green);
+      text(ctx, label, b.x + 31, cy + 0.5, 13, 600, C.green, 'left');
+      // Michi en el hueco entre el tiempo y las barras, con espacios parejos
+      const bx = b.x + b.w - 42, kx = Math.max(b.x + 7 + pw + 16, (b.x + 7 + pw + bx) / 2);
+      kitten(ctx, 'sentado', kx, cy + 1, 22, 0, { tilt: Math.sin(t * 1.3) * 0.06 });
+      for (let i = 0; i < 5; i++) { const h = 4 + 10 * Math.abs(Math.sin(t * (5 + i * 1.7) + i)) * (0.4 + 0.6 * Math.abs(Math.sin(t * 1.1))); ctx.fillStyle = C.green; rrect(ctx, bx + i * 7, cy - h / 2, 3.5, h, 1.75); ctx.fill(); }
     },
     // Avisos de teclado: un ícono que se mueve, el nombre y las teclas
     aviso(ctx, b, t, d) {
