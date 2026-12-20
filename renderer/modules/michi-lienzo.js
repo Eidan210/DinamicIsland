@@ -652,6 +652,10 @@ function frame(ms) {
   {
     // cada punto con su propio muelle: aparece con un pequeño rebote y se va suave, como en el teléfono
     let busy = false;
+    // solo en la isla cerrada (como en la maqueta); en cualquier otro estado se desvanecen
+    const closed = proto === 'reposo';
+    privacy.m.want = closed && privacy.mic ? 1 : 0;
+    privacy.c.want = closed && privacy.cam ? 1 : 0;
     for (const d of [privacy.m, privacy.c]) {
       if (reduced) { d.k = d.want; d.v = 0; continue; }
       d.v += ((d.want - d.k) * 260 - d.v * 2 * 0.58 * Math.sqrt(260)) * dt; d.k += d.v * dt;
@@ -820,29 +824,16 @@ function placeQuickCat() {
 }
 const quickCat = { x: 0, y: 0 };
 
-// Puntos de privacidad: verde (cámara) y naranja (micrófono) DENTRO de la isla, pequeños y sin brillo, como en el teléfono
+// Puntos de privacidad: verde (cámara) y naranja (micrófono) dentro de la isla cerrada, pequeños y sin brillo, como en el teléfono
 const privacy = { mic: false, cam: false, m: { want: 0, k: 0, v: 0 }, c: { want: 0, k: 0, v: 0 } };
 const PRIV_GAP = 8, PRIV_R = 2.2;
-// dónde va el par de puntos: en la isla cerrada, en el hueco del centro un poco a la derecha;
-// en un panel, en la barra de arriba entre Michi y los botones
 function privacyBox(mode) {
   if (privacy.m.k < 0.01 && privacy.c.k < 0.01) return null;
   let x, y, w, h;
   if (mode === 'lienzo' && isl) { w = isl.w.x; h = isl.h.x; x = isl.cx - w / 2; y = isl.top; }
   else { const r = island.getBoundingClientRect(); x = r.left; y = r.top; w = r.width; h = r.height; }
-  // IA rápida: en el hueco del encabezado, a la izquierda de Michi
-  if (proto === 'iaRapida') {
-    const sp = island.querySelector('#ai-input-view[data-mode="ask"] .ai-input-spacer');
-    const face = mode !== 'lienzo' && sp && sp.offsetParent ? island.querySelector('#clawd, .face') : null;
-    if (face && face.offsetParent) {
-      const fr = face.getBoundingClientRect();
-      return { x: fr.left + fr.width / 2 - 30, y: fr.top + fr.height / 2 };
-    }
-    return { x: x + w / 2 + w * 0.11, y: y + 22 };
-  }
-  // en reposo Michi está a la derecha y los puntos van en el hueco; en las demás cerradas Michi está en el centro
-  if (h <= 48) return { x: x + w / 2 + (proto === 'reposo' ? w * 0.13 : 42), y: y + h / 2 };
-  return { x: x + w / 2 + w * 0.22, y: y + 22 };
+  // en el hueco del centro de la isla cerrada, un poco a la derecha (Michi está a la derecha)
+  return { x: x + w / 2 + w * 0.13, y: y + Math.min(h, 36) / 2 };
 }
 function drawPrivacy(mode) {
   const pb = privacyBox(mode);
@@ -1019,8 +1010,6 @@ export function initMichiLienzo() {
   const onPrivacy = (p) => {
     privacy.mic = Boolean(p?.mic);
     privacy.cam = Boolean(p?.cam);
-    privacy.m.want = privacy.mic ? 1 : 0;
-    privacy.c.want = privacy.cam ? 1 : 0;
     wake();
   };
   window.notch?.privacy?.getState?.().then(onPrivacy).catch(() => {});
