@@ -104,6 +104,13 @@
   transition: none;
 }
 
+/* Ninguna pieza de adentro se asoma, aunque su propia regla diga visibility: visible
+   (la vista activa del panel lo hacía: al abrir se veía el inicio de HTML por fuera del dibujo).
+   Solo los campos que el lienzo coloca encima (estilo en línea) siguen visibles. */
+:root #stage #island[data-michi-canvas="on"] *:not([data-michi-overlay="on"]) {
+  visibility: hidden !important;
+}
+
 :root #stage #island[data-michi-canvas="on"] > *,
 :root #stage #island[data-michi-canvas="on"]::before,
 :root #stage #island[data-michi-canvas="on"]::after {

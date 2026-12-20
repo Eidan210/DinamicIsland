@@ -115,6 +115,7 @@ internal static class Program
                     && !WakeModule.TryRunCommand(command, argument)
                     && !LiveAudioModule.TryRunCommand(command, argument)
                     && !MusicPulseModule.TryRunCommand(command, argument)
+                    && !MemoryModule.TryRunCommand(command, argument)
                     && !await QuickControlsModule.TryRunCommandAsync(command, argument)
                     && !await VoiceModule.TryRunCommandAsync(command, argument))
                 {

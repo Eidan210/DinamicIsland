@@ -185,6 +185,9 @@ app.commandLine.appendSwitch('disable-features', [
   'HardwareMediaKeyHandling',
   'BackForwardCache',
 ].join(','));
+// El servicio de red corre dentro del proceso principal: un proceso menos en el
+// Administrador de tareas (Michi casi no usa la red y nada cambia en lo que hace).
+app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2,NetworkServiceInProcess');
 
 // Solo puede haber un Notch a la vez. Si lo abres otra vez, la copia nueva se
 // cierra sola y la que ya estaba abierta despliega su panel.

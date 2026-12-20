@@ -213,7 +213,7 @@ export function initCoucouHome() {
     const clipCount = getClips()?.items?.length ?? 0;
     const trayCount = getTray()?.items?.length ?? 0;
     setData(pillClipboard, 'active', clipCount > 0 || trayCount > 0);
-    setText(clipSub, `${clipCount} clips · ${trayCount} arch.`);
+    setText(clipSub, `${clipCount} ${clipCount === 1 ? 'clip' : 'clips'} · ${trayCount} arch.`);
 
     setData(pillMore, 'active', gamingActive);
     setText(extraTitle, gamingActive ? 'Gaming' : 'Nota rápida');

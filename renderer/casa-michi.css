@@ -621,3 +621,20 @@ html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting:nth-
 html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label > span { min-width: 0; }
 html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label strong { font-size: 13px; font-weight: 600; color: var(--mi-t1); }
 html[data-michi-skin="on"][data-michi-skin] #sec-pildoras .activity-setting label small { font-size: 11.5px; line-height: 1.4; color: var(--mi-t2); }
+
+/* Sin contornos azules: foco, buscador y elección de forma en blanco, como el resto del rediseño */
+html[data-michi-skin="on"][data-michi-skin] { --focus-ring: rgba(255, 255, 255, 0.55); }
+html[data-michi-skin="on"][data-michi-skin] .casa-search:focus-within {
+  outline: none;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+html[data-michi-skin="on"][data-michi-skin] .island-choice[aria-pressed="true"] { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9); }
+html[data-michi-skin="on"][data-michi-skin] .island-choice:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+html[data-michi-skin="on"][data-michi-skin] .island-choice[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9); }
+html[data-michi-skin="on"][data-michi-skin] .btn-primary { background: #fff; color: #000; }
+html[data-michi-skin="on"][data-michi-skin] .range-slider { accent-color: #fff; }
+html[data-michi-skin="on"][data-michi-skin] .btn-primary:hover { background: rgba(255, 255, 255, 0.86); }
+html[data-michi-skin="on"][data-michi-skin] .casa-search input:is(:focus, :focus-visible) { outline: none; }
+html[data-michi-skin="on"][data-michi-skin] .casa-app :is(.input-text, .select-field, input, textarea, select):focus-visible:not([type="checkbox"]):not([type="range"]) { outline-color: rgba(255, 255, 255, 0.5); }
+html[data-michi-skin="on"][data-michi-skin] .casa-app .casa-search input:not([type="checkbox"]):not([type="range"]) { outline: none; background: transparent; }

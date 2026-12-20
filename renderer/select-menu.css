@@ -32,7 +32,7 @@ select.mi-select-native {
 .mi-select:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); color: #fff; }
 .mi-select:active:not(:disabled) { transform: scale(0.97); }
 .mi-select.is-open { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.mi-select:focus-visible { outline: 2px solid rgba(10, 132, 255, 0.9); outline-offset: 2px; }
+.mi-select:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 2px; }
 .mi-select:disabled { opacity: 0.4; }
 .mi-select-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-select-chevron { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; transition: transform 200ms cubic-bezier(.2, .9, .3, 1.2); }

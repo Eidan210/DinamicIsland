@@ -214,6 +214,9 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   /** La isla lleva rato quieta: suelta lo que Chrome guardaba en memoria (imágenes ya usadas, etc.). */
   trimMemory: () => { try { webFrame.clearCache(); } catch {} },
 
+  /** Modo reposo (30 s sin usar la isla): suelta cachés y, en Windows, recorta la RAM de Michi. */
+  restMemory: () => { try { webFrame.clearCache(); } catch {} ipcRenderer.send('app:rest-memory'); },
+
   /** Avisa cuando Notch se pausa desde la bandeja: callback(isPaused). */
   onPausedChange: (callback) => subscribe('notch:paused', (isPaused) => callback(isPaused === true)),
 

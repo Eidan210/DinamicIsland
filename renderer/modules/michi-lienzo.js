@@ -45,6 +45,12 @@ const HITS = {
     { x: w / 2, y: 128, r: 22, fn: () => toggleMedia() },
     { x: w / 2 + 57, y: 128, r: 20, fn: () => skipTrack(1) },
   ],
+  // Focus abierto: Pausar/Reanudar y Terminar dentro de la isla; un clic en el resto abre el panel de Focus (panel.js)
+  focoVivo: (w, h) => [
+    // se llaman directo: un .click() en los botones del panel subiría hasta la isla y la abriría
+    { x: w - 16 - 19 - 48, y: h / 2, r: 19, fn: () => (state.pomodoro.status === 'running' ? window.notch?.pomodoro?.pause?.() : window.notch?.pomodoro?.start?.()) },
+    { x: w - 16 - 19, y: h / 2, r: 19, fn: () => window.notch?.pomodoro?.reset?.() },
+  ],
   dictado: (w) => [
     { x: w - 27, y: 27, r: 16, id: 'voice-stop' },
     { x: w - 59, y: 27, r: 15, id: 'voice-cancel' },
@@ -89,8 +95,9 @@ function pick() {
   if (shape === 'pill' || shape === 'mini') return greetingVisible() ? ['lienzo', 'saludo'] : ['lienzo', 'reposo'];
   if (shape === 'activity') {
     const kind = island.dataset.activity;
+    if (kind !== 'pomodoro' && island.dataset.focusLive) delete island.dataset.focusLive;
     if (kind === 'music') return ['lienzo', 'musica'];
-    if (kind === 'pomodoro') return ['lienzo', 'temporizador'];
+    if (kind === 'pomodoro') return ['lienzo', island.dataset.focusLive === 'on' ? 'focoVivo' : 'temporizador'];
     if (kind === 'ai') return ['lienzo', aiSession() ? 'claude' : 'hecho'];
     return ['html', ''];
   }
@@ -230,12 +237,20 @@ function feed(d, t, now, dt = 1 / 60) {
     d.songLen = media.duration || 1;
     d.live = !(media.duration > 0); // sin duración (radio, directo): «En vivo»
   }
-  if (proto === 'temporizador') {
+  if (proto === 'temporizador' || proto === 'focoVivo') {
     const left = pomodoro.status === 'running' && pomodoro.endsAt ? Math.max(0, pomodoro.endsAt - now) : pomodoro.remainingMs;
     d.timerLeft = Math.ceil((left || 0) / 1000);
     d.timerFrac = pomodoro.durationMs ? Math.max(0, Math.min(1, left / pomodoro.durationMs)) : 0;
     d.timerPaused = pomodoro.status === 'paused';
     d.timerBreak = pomodoro.phase === 'break';
+    d.block = pomodoro.blockIndex || 1;
+    d.blocks = pomodoro.blocksTotal || 1;
+    if (proto === 'focoVivo') {
+      d.liveT = isl.t - isl.changedAt;
+      // Pausar se vuelve ▶ con un fundido corto
+      const want = d.timerPaused ? 1 : 0;
+      d.swapK = d.swapK == null ? want : d.swapK + (want - d.swapK) * Math.min(1, dt * 14);
+    } else d.swapK = null;
   }
   if (proto === 'claude' || proto === 'hecho' || proto === 'permiso') {
     const s = aiSession() || state.ai.sessions.find((x) => x.id === state.aiDoneId) || state.ai.sessions[0];
@@ -334,7 +349,8 @@ function feedQuick(d, t) {
     busy,
     glowK: Math.max(0, quickK.glow),
     typed: input?.value || '',
-    focused: document.activeElement === input,
+    // con el menú de modelos abierto no se dibuja el cursor de escribir: se está eligiendo, no escribiendo
+    focused: document.activeElement === input && !document.querySelector('[data-provider-menu="open"]'),
     shot: shotOn,
     shotK: Math.max(0, Math.min(1.15, quickK.shot)),
     prompts: QUICK_IDEAS,
@@ -480,6 +496,8 @@ function domScale() {
 const GHOST_HOLD = 170; // la tarjeta de HTML tarda un poco en pintar su fondo
 const GHOST_MS = 210;
 let ghost = null;
+let closeTrim = 0;
+let lastUse = performance.now(), resting = false; // modo reposo de la RAM (ver checkRest)
 function takeGhost() {
   ghost = null;
   if (!prevBox || isMotionReduced()) return;
@@ -508,6 +526,13 @@ function apply() {
   if (nextMode !== mode || nextProto !== proto) smartActive();
   syncSmart();
   if (nextMode === mode && nextProto === proto) return;
+  markUse();
+  // al cerrar el panel o la IA rápida, Chrome suelta lo que guardó para pintarlos (cientos de MB):
+  // se hace un momento después, cuando la isla ya se cerró, y solo si sigue cerrada
+  if ((proto.startsWith('panel') || proto === 'iaRapida' || mode === 'marco') && !nextProto.startsWith('panel') && nextProto !== 'iaRapida') {
+    clearTimeout(closeTrim);
+    closeTrim = setTimeout(() => { if (quietIsland()) { M.H.dropCaches?.(); window.notch?.trimMemory?.(); } }, 1600);
+  }
   const wasLienzo = mode === 'lienzo';
   if (nextMode === 'lienzo') {
     if (!wasLienzo) {
@@ -720,6 +745,31 @@ function frame(ms) {
     if (!state.isExpanded && !state.aiQuickOpen) window.notch?.trimMemory?.();
   }, 15000);
 }
+
+// Modo reposo de la RAM: 30 s sin usar la isla (sin puntero, teclas ni cambios) y con la isla
+// cerrada, Michi suelta lo que guardaba (máscaras de luz, la última imagen de transición y las
+// cachés de Chrome) y en Windows recorta su memoria. Nada se apaga: Michi sigue animado y todo se
+// rehace solo en cuanto se usa.
+const REST_AFTER_MS = 30000;
+function markUse() { lastUse = performance.now(); resting = false; }
+function quietIsland() {
+  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && proto !== 'focoVivo';
+}
+function checkRest() {
+  if (resting || performance.now() - lastUse < REST_AFTER_MS) return;
+  if (!quietIsland()) { lastUse = performance.now(); return; }
+  resting = true;
+  M.H.dropCaches?.();
+  if (ghost) { ghost.c.width = 0; ghost = null; }
+  window.notch?.restMemory?.();
+}
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, markUse, { passive: true, capture: true });
+setInterval(checkRest, 5000);
+// Con el panel o la IA rápida abiertos, Chrome va guardando lo que pinta y la RAM sube sin parar.
+// Cada 6 s se le pide que suelte lo que ya no usa (lo que se ve no se toca): el uso se queda estable.
+setInterval(() => { if (!quietIsland() && !document.hidden) window.notch?.trimMemory?.(); }, 6000);
+/** Para las pruebas: cuánto falta y si ya está en reposo. */
+export function restState() { return { resting, idleMs: Math.round(performance.now() - lastUse) }; }
 
 // «Vista completa»: la barra de pestañas del dibujo nuevo encima de la página de siempre
 function drawMarco() {
@@ -973,7 +1023,8 @@ function onClick(event) {
   const hits = HITS[proto]?.(rect.width / ks, rect.height / ks) || [];
   const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
   if (hit) {
-    event.stopPropagation();
+    // el clic es del botón: que el panel no se abra también (escucha en la misma isla)
+    event.stopImmediatePropagation();
     event.preventDefault();
     if (hit.fn) hit.fn();
     else document.getElementById(hit.id)?.click();
@@ -1016,6 +1067,20 @@ export function initMichiLienzo() {
   window.notch?.privacy?.onChange?.(onPrivacy);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (privacy.mic || privacy.cam) wake(); }).observe(island);
   island.addEventListener('click', onClick, true);
+  // Focus: al dejar el puntero sobre la isla cerrada se abre como Actividad en vivo; al salir, vuelve
+  let liveOpen = 0, liveClose = 0;
+  island.addEventListener('pointerenter', () => {
+    clearTimeout(liveClose);
+    if (proto !== 'temporizador' || island.dataset.focusLive === 'on') return;
+    clearTimeout(liveOpen);
+    liveOpen = setTimeout(() => { if (proto === 'temporizador') { island.dataset.focusLive = 'on'; apply(); wake(); } }, 280);
+  });
+  island.addEventListener('pointerleave', () => {
+    clearTimeout(liveOpen);
+    if (island.dataset.focusLive !== 'on') return;
+    clearTimeout(liveClose);
+    liveClose = setTimeout(() => { delete island.dataset.focusLive; apply(); wake(); }, 700);
+  });
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar
   const track = (event, down) => {

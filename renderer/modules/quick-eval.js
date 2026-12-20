@@ -466,7 +466,11 @@ export function evaluateCurrency(lhs, ratesSnapshot) {
  * Prioriza conversión de divisas (cuando hay monedas explícitas) y si no, matemáticas offline.
  */
 export function evaluateQuickExpression(rawInput, ratesSnapshot = null) {
-  const str = String(rawInput || '');
+  let str = String(rawInput || '');
+  // «cuánto es 20 + 20 * 95», «calcula 12% de 300»: es un cálculo aunque no termine en «=».
+  // Se resuelve aquí, exacto y al instante, en vez de mandarlo a un modelo que puede equivocarse.
+  const asked = str.match(/^\s*(?:cu[aá]nto\s+(?:es|son|da|vale)|calcula(?:r|me)?|resuelve|what\s+is|how\s+much\s+is)\s+(.+?)\s*[?=]?\s*$/i);
+  if (asked) str = `${asked[1]} =`;
   if (!/=\s*$/.test(str)) return null;
   const lhs = str.replace(/=\s*$/, '').trim();
   if (!lhs || lhs.includes('=')) return null;

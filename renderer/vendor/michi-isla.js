@@ -28,8 +28,9 @@
   // Tamaños (px lógicos) de cada estado.
   const SHAPES = {
     reposo: { w: 176, h: 36, r: 18 },
-    musica: { w: 256, h: 36, r: 18 },
+    musica: { w: 176, h: 36, r: 18 }, // mismo ancho que en reposo: no se ve estirada
     temporizador: { w: 236, h: 36, r: 18 },
+    focoVivo: { w: 380, h: 84, r: 42 },
     claude: { w: 248, h: 36, r: 18 },
     hecho: { w: 248, h: 36, r: 18 },
     musicaAbierta: { w: 372, h: 152, r: 44 },
@@ -680,10 +681,60 @@
       compactWash(ctx, b, d.tint);
       albumArt(ctx, b.x + 7, b.y + 6, 24, 7);
       // la hora junto a la carátula (se puede apagar en Ajustes)
-      if (d.showClock !== false) text(ctx, d.clock || '7:11', b.x + 40, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'left');
-      kitten(ctx, 'sentado', b.x + b.w / 2 + (d.showClock !== false ? 8 : 0), b.y + b.h / 2 + 1 + bob(t, 4.4, 1.6), 22);
+      // portada, hora, Michi y barras con espacios parejos
+      if (d.showClock !== false) text(ctx, d.clock || '7:11', b.x + 38, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'left');
+      kitten(ctx, 'sentado', b.x + (d.showClock !== false ? 108 : b.w / 2), b.y + b.h / 2 + 1 + bob(t, 4.4, 1.6), 22);
       if (d.paused) { ctx.fillStyle = C.text2; rrect(ctx, b.x + b.w - 30, b.y + b.h / 2 - 6, 3.5, 12, 1.5); ctx.fill(); rrect(ctx, b.x + b.w - 23, b.y + b.h / 2 - 6, 3.5, 12, 1.5); ctx.fill(); }
-      else waveBars(ctx, b.x + b.w - 30, b.y + b.h / 2, t, d.tint ? rgbs(d.tint.map((v) => Math.round(v + (255 - v) * 0.35))) : C.music, 4, 3, 3, 16);
+      else waveBars(ctx, b.x + b.w - 32, b.y + b.h / 2, t, d.tint ? rgbs(d.tint.map((v) => Math.round(v + (255 - v) * 0.35))) : C.music, 4, 3, 3, 16);
+    },
+    // Focus abierto como Actividad en vivo: anillo a la izquierda, etiqueta y tiempo, Michi y los botones a la derecha.
+    // Las partes entran escalonadas con un pequeño rebote (d.liveT: segundos desde que se abrió).
+    focoVivo(ctx, b, t, d) {
+      const lt = d.liveT == null ? 9 : d.liveT;
+      const pop = (dl, dur) => { const x = clamp((lt - dl) / dur, 0, 1); return x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(9 * x); };
+      const fade = (dl, dur) => easeOut(clamp((lt - dl) / dur, 0, 1));
+      const acc = d.timerBreak ? '#30D158' : '#FF9F0A', paused = !!d.timerPaused, cy = b.y + b.h / 2, P = 16, BR = 19;
+      // anillo limpio
+      const kr = pop(0.12, 0.45), R = 21 * (0.8 + 0.2 * clamp(kr, 0, 1.1));
+      if (kr > 0) {
+        ctx.save(); ctx.globalAlpha *= clamp(kr, 0, 1);
+        stroke(ctx, 4.5, 'rgba(255,255,255,0.1)'); ctx.beginPath(); ctx.arc(b.x + P + 23, cy, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha *= paused ? 0.5 : 1; stroke(ctx, 4.5, acc); ctx.lineCap = 'round';
+        const fr = clamp(d.timerFrac || 0, 0, 1) * fade(0.12, 0.5);
+        if (fr > 0.002) { ctx.beginPath(); ctx.arc(b.x + P + 23, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr); ctx.stroke(); }
+        ctx.restore();
+      }
+      // etiqueta y tiempo
+      const kt = fade(0.2, 0.3), tx = b.x + P + 60, dy = (1 - kt) * 8;
+      if (kt > 0) {
+        ctx.save(); ctx.globalAlpha *= kt;
+        text(ctx, paused ? 'En pausa' : d.timerBreak ? 'Descanso' : (d.blocks > 1 ? `Focus · ${d.block} de ${d.blocks}` : 'Focus'), tx, cy - 16 + dy, 12, 600, 'rgba(235,235,245,0.6)', 'left');
+        ctx.globalAlpha *= paused ? 0.55 : 1;
+        text(ctx, fmt(d.timerLeft || 0), tx - 1, cy + 8 + dy, 32, 300, acc, 'left');
+        ctx.restore();
+      }
+      // botones: Pausar/Reanudar (color) y Terminar (gris con cuadrado rojo), mismo tamaño siempre
+      const b2x = b.x + b.w - P - BR, b1x = b2x - BR * 2 - 10;
+      const hov = d.hov || {}, prs = d.prs || {};
+      const btn = (bx, k, bg, key, glyph) => {
+        if (k <= 0) return;
+        const h = clamp(hov[key] || 0, 0, 1), pr = clamp(prs[key] || 0, 0, 1), s = clamp(k, 0, 1.2) * (1 - 0.1 * pr) * (1 + 0.05 * h);
+        ctx.save(); ctx.translate(bx, cy); ctx.scale(s, s); ctx.globalAlpha *= clamp(k * 1.4, 0, 1);
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI * 2); ctx.fill();
+        if (h > 0) { ctx.fillStyle = `rgba(255,255,255,${0.1 * h})`; ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI * 2); ctx.fill(); }
+        glyph(); ctx.restore();
+      };
+      const sw = clamp(d.swapK == null ? (paused ? 1 : 0) : d.swapK, 0, 1);
+      btn(b1x, pop(0.28, 0.45), d.timerBreak ? 'rgba(48,209,88,0.22)' : 'rgba(255,159,10,0.24)', 'c:0', () => {
+        const ga = ctx.globalAlpha;
+        ctx.globalAlpha = ga * (1 - sw); ctx.fillStyle = acc; rrect(ctx, -5.3, -6.6, 3.8, 13.2, 1.6); ctx.fill(); rrect(ctx, 1.5, -6.6, 3.8, 13.2, 1.6); ctx.fill();
+        ctx.globalAlpha = ga * sw; ctx.beginPath(); ctx.moveTo(-3.7, -6.6); ctx.lineTo(7, 0); ctx.lineTo(-3.7, 6.6); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = ga;
+      });
+      btn(b2x, pop(0.36, 0.45), 'rgba(255,255,255,0.16)', 'c:1', () => { ctx.fillStyle = '#FF453A'; rrect(ctx, -4.8, -4.8, 9.6, 9.6, 2.1); ctx.fill(); });
+      // Michi pequeño junto a los botones, siempre en la misma pose
+      const km = pop(0.24, 0.45);
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1) * (paused ? 0.6 : 1); michiFocus(ctx, b1x - BR - 26, cy + 2, 24 * (0.85 + 0.15 * clamp(km, 0, 1.1)), t, 'focus'); ctx.restore(); }
     },
     temporizador(ctx, b, t, d) {
       ring(ctx, b.x + 19, b.y + b.h / 2, 8, d.timerFrac, d.timerBreak ? C.green : C.orange, 2.6);
@@ -1045,11 +1096,17 @@
     ctx.restore();
   }
 
-  function tile(ctx, x, y, w, h, icon, label, sub, drawIcon) {
+  // hk: cuánto está el puntero encima (0..1); hc: el color propio de la sección, solo para el icono
+  function tile(ctx, x, y, w, h, icon, label, sub, drawIcon, hk, hc) {
     ctx.fillStyle = SURF; rrect(ctx, x, y, w, h, 20); ctx.fill();
     const cx = x + 16 + 17, cy = y + h / 2;
     if (drawIcon) drawIcon(cx, cy);
-    else { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill(); ICON[icon](ctx, cx, cy, '#fff'); }
+    else {
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill();
+      const k = clamp(hk || 0, 0, 1), c = hc || [255, 255, 255];
+      const col = k > 0.001 ? `rgb(${Math.round(255 + (c[0] - 255) * k)},${Math.round(255 + (c[1] - 255) * k)},${Math.round(255 + (c[2] - 255) * k)})` : '#fff';
+      ICON[icon](ctx, cx, cy, col);
+    }
     text(ctx, fit(ctx, label, w - 72, 13.5, 600), x + 60, cy - 8, 13.5, 600, C.text, 'left');
     text(ctx, fit(ctx, String(sub || ''), w - 72, 12, 450), x + 60, cy + 10, 12, 450, C.text2, 'left');
   }
@@ -1486,11 +1543,14 @@
     k *= GLOW_GAIN;
     if (typeof document !== 'undefined' && ctx.getTransform) {
       const s = Math.min(2, Math.max(1, Math.round(ctx.getTransform().a * 2) / 2));
-      const gw = 0.35 + 0.65 * smooth(k / GLOW_GAIN), m = glowMask(b.w, b.h, r, sc * gw * 0.82, s, b.round);
-      // dos ruedas de color que giran en sentidos contrarios: el color se mezcla y nunca se repite igual
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      glowPaint(ctx, b, m, s, t * (1.3 + 0.8 * energy), GLOW, k * Math.min(1.25, pulse), 1 + 0.004 * (pulse - 0.8) * 10 / Math.max(1, b.w / 200));
-      glowPaint(ctx, b, m, s, -t * 0.83 + 1.7, GLOW2, k * 0.38 * (0.6 + 0.4 * Math.sin(t * 1.9 + 1)), 1);
+      // la máscara tiene siempre el mismo grosor: al encenderse solo cambia la intensidad.
+      // (antes el grosor crecía con la luz y se rehacía la máscara a saltos: escalones de color y más RAM)
+      const gw = 0.45 + 0.55 * smooth(clamp(k / GLOW_GAIN, 0, 1)), m = glowMask(b.w, b.h, r, sc * 0.82, s, b.round);
+      // dos ruedas de color que giran en sentidos contrarios. Se pintan una sobre otra (no se suman):
+      // en la ventana transparente de Windows la suma saturaba y salían tonos raros
+      ctx.save(); ctx.globalCompositeOperation = 'source-over';
+      glowPaint(ctx, b, m, s, t * (1.3 + 0.8 * energy), GLOW, clamp(k * gw * Math.min(1.25, pulse), 0, 1), 1 + 0.004 * (pulse - 0.8) * 10 / Math.max(1, b.w / 200));
+      glowPaint(ctx, b, m, s, -t * 0.83 + 1.7, GLOW2, clamp(k * gw * 0.3 * (0.6 + 0.4 * Math.sin(t * 1.9 + 1)), 0, 1), 1);
       ctx.restore();
       return;
     }
@@ -1630,7 +1690,10 @@
       }
       // accesos: iconos en gris; el color solo cuando algo está activo
       const gx = lx + lw + 12, gw = b.x + b.w - 18 - gx, tw = (gw - 10) / 2, th = (bh - 20) / 3;
-      const ICONS = { music: 'nota', focus: 'reloj', ai: 'chispa', agenda: 'agenda', clipboard: 'clip', note: 'lapiz' };
+      const ICONS = { music: 'nota', focus: 'reloj', ai: 'chispa', agenda: 'agenda', clipboard: 'clip', note: 'lapiz', more: 'lapiz' };
+      // al pasar el puntero, el icono toma el color de su sección (como los iconos de las apps de Apple)
+      const TINT = { music: [255, 55, 95], focus: [255, 159, 10], ai: [191, 90, 242], agenda: [100, 210, 255], clipboard: [48, 209, 88], note: [255, 214, 10], more: [255, 214, 10] };
+      const keys = P.tiles ? P.tiles.map((tl) => tl.key) : ['music', 'focus', 'ai', 'agenda', 'clipboard', 'note'];
       const T = P.tiles ? P.tiles.map((tl) => [ICONS[tl.key] || 'nota', tl.label, tl.sub, tl.key === 'music' && P.music ? (cx, cy) => { albumArt(ctx, cx - 17, cy - 17, 34, 11); } : null]) : [
         ['nota', 'Música', 'Sonando', (cx, cy) => { albumArt(ctx, cx - 17, cy - 17, 34, 11); }],
         ['reloj', 'Focus', '25 min', null],
@@ -1639,7 +1702,7 @@
         ['clip', 'Portapapeles', '3 copiados', null],
         ['lapiz', 'Nota rápida', 'Vacía', null],
       ];
-      T.forEach((it, i) => tile(ctx, gx + (i % 2) * (tw + 10), top + Math.floor(i / 2) * (th + 10), tw, th, it[0], it[1], it[2], it[3]));
+      T.forEach((it, i) => tile(ctx, gx + (i % 2) * (tw + 10), top + Math.floor(i / 2) * (th + 10), tw, th, it[0], it[1], it[2], it[3], d.hov ? d.hov[`in:tile:${i}`] : 0, TINT[keys[i]]));
     },
     panelMusica(ctx, b, t, d) {
       artMesh(ctx, b, t, 1, d.pal);
@@ -2363,9 +2426,14 @@
       if (endK > 0.02) {
         ctx.save(); ctx.globalAlpha *= clamp(endK, 0, 1);
         const ex = rx + rw - 104 * clamp(endK, 0, 1);
-        ctx.fillStyle = 'rgba(255,69,58,0.16)'; rrect(ctx, ex, top + 104, 104, 40, 20); ctx.fill();
-        ctx.fillStyle = '#FF453A'; rrect(ctx, ex + 18, top + 118.5, 11, 11, 2.5); ctx.fill();
-        text(ctx, 'Terminar', ex + 62, top + 124.5, 13.5, 600, '#FF6961', 'center');
+        // entra con un rebote: la píldora crece, el cuadrado gira a su sitio y el texto aparece
+        const pk = F && F.endPop != null ? F.endPop : endK, ps = 0.72 + 0.28 * clamp(pk, 0, 1.25);
+        ctx.translate(ex + 52, top + 124); ctx.scale(ps, ps); ctx.translate(-(ex + 52), -(top + 124));
+        ctx.fillStyle = `rgba(255,69,58,${0.1 + 0.06 * clamp(pk, 0, 1)})`; rrect(ctx, ex, top + 104, 104, 40, 20); ctx.fill();
+        ctx.save(); ctx.translate(ex + 23.5, top + 124); ctx.rotate((1 - clamp(pk, 0, 1)) * Math.PI / 2);
+        ctx.fillStyle = '#FF453A'; rrect(ctx, -5.5, -5.5, 11, 11, 2.5); ctx.fill(); ctx.restore();
+        ctx.globalAlpha *= clamp(pk * 1.3 - 0.2, 0, 1);
+        text(ctx, 'Terminar', ex + 62 + (1 - clamp(pk, 0, 1)) * 8, top + 124.5, 13.5, 600, '#FF6961', 'center');
         ctx.restore();
       }
       ctx.save(); ctx.translate(rx + mw / 2, top + 124); ctx.scale(sc, sc);

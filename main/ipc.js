@@ -111,6 +111,8 @@ function registerIpcHandlers() {
     casaClawd.openCasaClawd();
   });
   onRendererMessage('casa:open-tray', () => notchWindow.openTab('clipboard', { files: true }), { casa: true });
+  // la isla lleva 30 s sin usarse: Michi suelta la RAM que no está tocando
+  onRendererMessage('app:rest-memory', () => require('./memory-rest').restMemory());
   onRendererMessage('app:open-data-folder', () => {
     try {
       const dir = typeof app?.getPath === 'function' ? app.getPath('userData') : '';

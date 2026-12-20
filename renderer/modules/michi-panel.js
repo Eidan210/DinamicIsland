@@ -113,7 +113,9 @@ export function hoverBusy() {
 }
 
 export function menuOpen() {
-  return menu.open || menu.k > 0.01;
+  // también el menú de modelos de la IA: mientras se ve, los campos de texto no van encima
+  // (si no, el puntero mostraba el cursor de escribir y el clic caía en el cuadro de abajo)
+  return menu.open || menu.k > 0.01 || models.open || models.k > 0.01;
 }
 
 // -----------------------------------------------------------------------------
@@ -208,6 +210,8 @@ function focusData(d, dt) {
     button: p.status === 'running' ? 'Pausar' : p.status === 'paused' ? 'Seguir' : 'Iniciar',
     // «Terminar» aparece con su muelle cuando hay una sesión en marcha o en pausa
     endK: spring('focusEnd', p.status === 'idle' ? 0 : 1, dt, 300, 0.72),
+    // el botón «Terminar» entra con un rebote propio, un poco después de abrirse su hueco
+    endPop: spring('focusEndPop', p.status === 'idle' ? 0 : ((springs.get('focusEnd')?.x || 0) > 0.55 ? 1 : 0), dt, 420, 0.46),
     week: weekBars(),
     todayIdx: (new Date().getDay() + 6) % 7,
     today: textOf($('michi-focus-today')) || '0 min hoy',
@@ -573,7 +577,7 @@ function tabBarHits(ctx, isl, b) {
       showTab(TAB_OF_INDEX[i]);
       // la pestaña IA vuelve al chat (las sesiones se abren desde «Más»)
       if (i === 3 && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
-    } : () => { menu.open = !menu.open; },
+    } : () => { menu.open = !menu.open; if (menu.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); },
   }));
   ['buscar', 'ajustes', 'cerrar'].forEach((n, i) => {
     const cx = b.w - 22 - 16 - (2 - i) * 38;
@@ -650,7 +654,7 @@ export function panelHits(proto, ctx, isl, d) {
   } else if (proto === 'panelIA') {
     const x = 22;
     const w = b.w - 44;
-    hits.push({ x, y: top, w: 112, h: 30, key: 'ia:model', hl: 'pill', fn: () => { models.open = !models.open; } });
+    hits.push({ x, y: top, w: 112, h: 30, key: 'ia:model', hl: 'pill', fn: () => { models.open = !models.open; if (models.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); } });
     hits.push({ x: x + w - 130, y: top, w: 130, h: 34, fn: click('#chat-computer') });
     let cx = x;
     const ctxw = ctx;
@@ -1013,7 +1017,7 @@ export function drawFieldText(ctx, proto, b, t) {
     const w = b.w - 44 - 60;
     const cy = b.y + 66 + 182 + 19.5;
     const busy = state.chat.busy === true || $('ai')?.dataset.chatBusy === 'true';
-    const focused = document.activeElement === el;
+    const focused = document.activeElement === el && !menuOpen();
     ctx.save();
     ctx.font = `450 13.5px ${F}`;
     ctx.textBaseline = 'middle';

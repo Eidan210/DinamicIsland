@@ -912,3 +912,8 @@
     box-shadow: none !important;
   }
 }
+
+/* Mientras se elige un modelo no parpadea el cursor de escribir: se está eligiendo, no escribiendo */
+[data-provider-menu="open"] :is(input, textarea) {
+  caret-color: transparent !important;
+}
