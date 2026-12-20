@@ -286,3 +286,7 @@
 #island[data-michi-draw="permiso"]::after {
   content: none;
 }
+
+/* Campos de texto del panel dibujado: el lienzo pinta su texto; el campo de verdad queda transparente */
+[data-michi-overlay="on"]::placeholder { color: transparent; }
+[data-michi-overlay="on"]::selection { background: rgba(255, 154, 60, 0.28); color: transparent; }

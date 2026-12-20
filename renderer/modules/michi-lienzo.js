@@ -29,6 +29,7 @@ import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.j
 import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
+import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -83,7 +84,8 @@ let buds = null; // el último estado de los audífonos (batería de cada uno y 
 // -----------------------------------------------------------------------------
 function pick() {
   const shape = state.shape;
-  if (shape === 'pill') return greetingVisible() ? ['lienzo', 'saludo'] : ['lienzo', 'reposo'];
+  // La mini-muesca (ocultar en reposo) se ve igual que el reposo del borrador; sigue dejando pasar los clics.
+  if (shape === 'pill' || shape === 'mini') return greetingVisible() ? ['lienzo', 'saludo'] : ['lienzo', 'reposo'];
   if (shape === 'activity') {
     const kind = island.dataset.activity;
     if (kind === 'music') return ['lienzo', 'musica'];
@@ -109,7 +111,11 @@ function pick() {
   }
   if (shape === 'decision') return ['mixto', 'permiso'];
   if (shape === 'ai-input') return ['mixto', 'iaRapida'];
-  if (shape === 'expanded') return ['mixto', 'panel'];
+  if (shape === 'expanded') {
+    // el panel abierto, dibujado como el borrador (con «Vista completa» vuelve la página de siempre)
+    const p = panelProto();
+    return p ? ['lienzo', p] : ['mixto', 'panel'];
+  }
   return ['html', ''];
 }
 
@@ -179,7 +185,12 @@ function syncWords(t) {
   return list;
 }
 
-function feed(d, t, now) {
+function feed(d, t, now, dt = 1 / 60) {
+  if (proto.startsWith('panel')) {
+    feedPanel(proto, d, t, dt, { buds });
+    if (proto === 'panelInicio' || proto === 'panelMusica') syncArt(d);
+    return;
+  }
   d.clock = clock(now);
   d.showClock = state.settings.islandClock !== false;
   const { media, pomodoro, battery } = state;
@@ -334,6 +345,8 @@ function apply() {
       if (nextProto === 'dictado' && proto === 'dictado') glow.k = Math.max(glow.k, 0.5);
     }
   }
+  if (!nextProto.startsWith('panel') || nextMode !== 'lienzo') hideOverlays();
+  if (state.shape !== 'expanded') resetPanel();
   mode = nextMode;
   proto = nextProto;
   wake();
@@ -398,7 +411,7 @@ function frame(ms) {
     const rect = island.getBoundingClientRect();
     isl.cx = rect.left + rect.width / 2;
     isl.top = rect.top;
-    feed(isl.data, t, now);
+    feed(isl.data, t, now, dt);
     if (!reduced) isl.step(dt);
     else isl.t += dt;
     const W = isl.w.x;
@@ -429,8 +442,17 @@ function frame(ms) {
   if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
   prevBox = box;
 
-  if (mode === 'lienzo') isl.draw(ctx);
-  else if (box) drawMixed(t);
+  if (mode === 'lienzo') {
+    isl.draw(ctx);
+    if (proto.startsWith('panel')) {
+      const rect = island.getBoundingClientRect();
+      const b = { x: isl.cx - M.SHAPES[proto].w / 2, y: isl.top, w: M.SHAPES[proto].w, h: M.SHAPES[proto].h };
+      if (isl.t - isl.changedAt > 0.25) drawFieldText(ctx, proto, b, isl.t);
+      drawMenu(ctx, isl, b);
+      // los campos de texto aparecen cuando el panel ya se abrió del todo
+      syncOverlays(proto, rect, isl.t - isl.changedAt > 0.25 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6 && !menuOpen());
+    }
+  } else if (box) drawMixed(t);
 
   if (showFps) drawFps();
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled());
@@ -503,9 +525,24 @@ function drawFps() {
 // -----------------------------------------------------------------------------
 function onClick(event) {
   if (mode !== 'lienzo') return;
+  // solo los clics de verdad sobre la isla: los .click() que hacemos nosotros sobre sus botones pasan sin tocar
+  if (event.target !== island) return;
   const rect = island.getBoundingClientRect();
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
+  if (proto.startsWith('panel')) {
+    // dentro del panel, todo clic es nuestro: el HTML de debajo está escondido
+    event.stopPropagation();
+    event.preventDefault();
+    const ph = panelHits(proto, ctx, isl, isl.data).find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    if (ph) {
+      if (ph.seek) seekFromHit(ph, x);
+      else ph.fn();
+    }
+    apply();
+    wake();
+    return;
+  }
   const hits = HITS[proto]?.(rect.width, rect.height) || [];
   const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
   if (hit) {
@@ -540,9 +577,13 @@ export function initMichiLienzo() {
   resize();
   window.addEventListener('resize', resize);
   island.addEventListener('click', onClick, true);
-  island.addEventListener('pointerdown', () => { if (mode === 'lienzo') { isl.tap(); wake(); } });
+  island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   onShapeChange(() => apply());
   onTrayChange?.(() => wake());
+  // el modelo de los audífonos del repo (el mismo que usa el panel)
+  const budsImg = new Image();
+  budsImg.onload = () => M.H.setBuds(budsImg);
+  budsImg.src = '../assets/airpods-pro-2.png';
   window.notch?.airpods?.onChange?.((next) => { buds = next; });
   window.notch?.airpods?.getState?.().then((next) => { buds = next; }).catch(() => {});
   // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…
@@ -555,6 +596,9 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('alert'), ['data-kind', 'data-mode']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy']);
   watchAttr(document.querySelector('.panel'), ['data-tab']);
+  watchAttr(document.getElementById('ai'), ['data-chat-busy', 'data-mode']);
+  for (const id of ['clip-detail', 'agenda-task-drawer', 'agenda-event-drawer', 'agenda-ical-drawer', 'airpods-panel']) watchAttr(document.getElementById(id), ['hidden', 'data-open', 'aria-hidden']);
+  window.addEventListener('michi:airpods-open', () => { apply(); wake(); });
   // Pantalla completa / modo juego: el reloj de animaciones se suspende y el lienzo también
   const root = document.documentElement;
   new MutationObserver(() => {

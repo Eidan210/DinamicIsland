@@ -394,3 +394,14 @@ export function initLyrics() {
     onVisibilityChange();
   });
 }
+
+/** Para el panel del borrador (michi-lienzo.js): la letra de la canción que suena. */
+export function getLyricsView() {
+  const current = isForCurrentTrack();
+  return {
+    status: current ? lyrics.status : 'loading',
+    lines: current && lyrics.status === 'synced' && Array.isArray(lyrics.lines) ? lyrics.lines : null,
+    plain: current && lyrics.status === 'plain' ? lyrics.plain : null,
+    message: MESSAGES[current ? lyrics.status : 'loading'] || '',
+  };
+}

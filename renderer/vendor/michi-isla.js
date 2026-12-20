@@ -884,8 +884,8 @@
     const cx = x + 16 + 17, cy = y + h / 2;
     if (drawIcon) drawIcon(cx, cy);
     else { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill(); ICON[icon](ctx, cx, cy, '#fff'); }
-    text(ctx, label, x + 60, cy - 8, 13.5, 600, C.text, 'left');
-    text(ctx, sub, x + 60, cy + 10, 12, 450, C.text2, 'left');
+    text(ctx, fit(ctx, label, w - 72, 13.5, 600), x + 60, cy - 8, 13.5, 600, C.text, 'left');
+    text(ctx, fit(ctx, String(sub || ''), w - 72, 12, 450), x + 60, cy + 10, 12, 450, C.text2, 'left');
   }
 
 
@@ -898,13 +898,16 @@
     if (cur) out.push(cur); return out;
   }
   // Fondo vivo con los colores de la carátula (manchas que se mueven despacio, desenfocadas)
-  function artMesh(ctx, b, t, k) {
+  // pal: los colores de la carátula de verdad (3 o más, en [r,g,b]); sin ellos, los del borrador
+  function artMesh(ctx, b, t, k, pal) {
     k = k == null ? 1 : k;
+    const P = Array.isArray(pal) && Array.isArray(pal[0]) ? pal : null;
+    const cs = P ? [P[0], P[1] || P[0], P[2] || P[0], (P[2] || P[0]).map((v) => Math.round(v * 0.45))].map((c) => c.join(',')) : ['242,121,90', '246,178,107', '122,75,140', '59,42,82'];
     const blobs = [
-      ['242,121,90', 0.55, 0.22, 0.30, 0.55, 0.31],
-      ['246,178,107', 0.45, 0.70, 0.18, 0.45, 0.23],
-      ['122,75,140', 0.60, 0.40, 0.85, 0.60, 0.19],
-      ['59,42,82', 0.55, 0.85, 0.75, 0.55, 0.27],
+      [cs[0], 0.55, 0.22, 0.30, 0.55, 0.31],
+      [cs[1], 0.45, 0.70, 0.18, 0.45, 0.23],
+      [cs[2], 0.60, 0.40, 0.85, 0.60, 0.19],
+      [cs[3], 0.55, 0.85, 0.75, 0.55, 0.27],
     ];
     ctx.save();
     ctx.fillStyle = '#120a10'; ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -923,22 +926,25 @@
   // las próximas al 40 %, las pasadas al 25 % y desenfocadas. Al cambiar, cada línea sube con su muelle
   // y un pequeño retraso respecto a la anterior (efecto cascada). Las palabras se encienden con un
   // degradado suave y se elevan apenas mientras suenan.
-  function drawLyrics(ctx, x, y, w, h, t) {
-    const n = LYRICS.length - 1, raw = (t / LINE_T) % n, idx = Math.floor(raw), frac = raw - idx;
+  // L (en la app): { lines: [texto], idx: línea que suena, since: segundos desde que empezó, dur: lo que dura }
+  function drawLyrics(ctx, x, y, w, h, t, L) {
+    const real = !!(L && L.lines && L.lines.length);
+    const LY = real ? L.lines : LYRICS, LT = real ? Math.max(0.6, L.dur || LINE_T) : LINE_T;
+    const n = LY.length - 1, raw = real ? 0 : (t / LINE_T) % n, idx = real ? clamp(L.idx, 0, LY.length - 1) : Math.floor(raw), frac = raw - Math.floor(raw);
     const size = 21, lead = 6, gap = 14;
     ctx.save();
     ctx.beginPath(); ctx.rect(x - 8, y, w + 16, h); ctx.clip();
     ctx.font = `700 ${size}px ${FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    const blocks = LYRICS.map((l) => wrap(ctx, l, w));
+    const blocks = LY.map((l) => wrap(ctx, l, w));
     const hOf = (i) => blocks[i].length * (size + lead) - lead;
     // posición fija de cada línea si la actual fuera «k»
     const topOf = (i, k) => { let yy = 0; for (let j = k; j < i; j++) yy += hOf(j) + gap; for (let j = i; j < k; j++) yy -= hOf(j) + gap; return yy; };
     const anchor = y + 44;
-    const tc = frac * LINE_T; // segundos desde que empezó la línea
-    for (let i = Math.max(0, idx - 2); i <= Math.min(LYRICS.length - 1, idx + 5); i++) {
+    const tc = real ? Math.max(0, L.since) : frac * LINE_T; // segundos desde que empezó la línea
+    for (let i = Math.max(0, idx - 2); i <= Math.min(LY.length - 1, idx + 5); i++) {
       // cascada: la línea i empieza a moverse 0,05 s después de la anterior
       const delay = Math.max(0, (i - idx + 1)) * 0.05;
-      const m = idx === 0 && t < LINE_T ? 1 : easeSpring((tc - delay) / 0.75);
+      const m = idx === 0 && (real ? tc < 0.01 : t < LINE_T) ? 1 : easeSpring((tc - delay) / 0.75);
       const prevTop = topOf(i, Math.max(0, idx - 1)), curTop = topOf(i, idx);
       const ly = anchor + lerp(prevTop, curTop, m);
       if (ly > y + h + 10 || ly + hOf(i) < y - 10) continue;
@@ -958,8 +964,8 @@
         if (!isCur) { ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillText(ln, 0, yy); return; }
         // línea actual: palabras ya cantadas en blanco, la que suena con borde suave
         const before = blocks[i].slice(0, r).join(' ').split(' ').filter(Boolean).length;
-        const words = ln.split(' '), all = LYRICS[i].split(' ').length;
-        const k = clamp(tc / (LINE_T * 0.82), 0, 1) * all;
+        const words = ln.split(' '), all = LY[i].split(' ').length;
+        const k = clamp(tc / (LT * 0.82), 0, 1) * all;
         let wx = 0;
         words.forEach((wd, j) => {
           const ww = ctx.measureText(wd).width, sp = ctx.measureText(' ').width;
@@ -1014,8 +1020,17 @@
     ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.ellipse(-hr * 0.38, -hr * 0.46, hr * 0.3, hr * 0.12, -0.55, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  // En la app se usa el modelo de los audífonos que ya está en el repo (assets/airpods-pro-2.png)
+  let BUDS = null;
+  function setBuds(img) { BUDS = img && img.complete && img.naturalWidth ? img : null; }
   function budsPair(ctx, cx, cy, s, t, float) {
     const f = float ? Math.sin(t * 1.5) * s * 0.035 : 0;
+    if (BUDS) {
+      // recorte del par (sin el margen transparente de la imagen), con su flotación suave
+      const sx = 238, sy = 136, sw = 526, sh = 677, h = s * 1.12, w = h * sw / sh;
+      ctx.save(); ctx.translate(0, f); ctx.drawImage(BUDS, sx, sy, sw, sh, cx - w / 2, cy - h / 2 - s * 0.06, w, h); ctx.restore();
+      return;
+    }
     earbud(ctx, cx - s * 0.33, cy - s * 0.1 + f, s, false, 0.2);
     earbud(ctx, cx + s * 0.33, cy - s * 0.1 - f, s, true, 0.2);
   }
@@ -1334,26 +1349,36 @@
       // tarjeta de la hora: dos grupos y un solo margen. Arriba fecha y hora; abajo lo que suena.
       const lx = b.x + 18, lw = 262, pad = 22;
       ctx.fillStyle = SURF; rrect(ctx, lx, top, lw, bh, 28); ctx.fill();
-      text(ctx, 'Viernes, 18 de diciembre', lx + pad, top + pad + 8, 13, 500, C.text2, 'left');
+      const P = d.p || {};
+      text(ctx, P.date || 'Viernes, 18 de diciembre', lx + pad, top + pad + 8, 13, 500, C.text2, 'left');
       // el reloj: fino y grande, alineado al mismo margen (el ajuste compensa el espacio del «7»)
-      text(ctx, '7:11', lx + pad - 4, top + pad + 62, 84, 300, C.text, 'left');
+      text(ctx, P.clock || '7:11', lx + pad - 4, top + pad + 62, 84, 300, C.text, 'left');
       // lo que suena: con la luz de la canción solo en esta franja, que se funde con la tarjeta
       const ry = top + bh - pad - 36, zy = ry - 24;
       ctx.save(); rrect(ctx, lx, top, lw, bh, 28); ctx.clip();
       ctx.beginPath(); ctx.rect(lx, zy, lw, top + bh - zy); ctx.clip();
-      artMesh(ctx, { x: lx, y: zy, w: lw, h: top + bh - zy }, t, 0.95);
+      if (!P.tiles || P.music) artMesh(ctx, { x: lx, y: zy, w: lw, h: top + bh - zy }, t, 0.95, d.pal);
       const fade = ctx.createLinearGradient(0, zy, 0, zy + 30);
       fade.addColorStop(0, SURF); fade.addColorStop(1, 'rgba(20,20,22,0)');
       ctx.fillStyle = fade; ctx.fillRect(lx, zy, lw, 30);
       ctx.restore();
-      albumArt(ctx, lx + pad, ry, 36, 9);
-      text(ctx, 'Luz de la tarde', lx + pad + 48, ry + 11, 13, 600, C.text, 'left');
-      text(ctx, 'Michi Band', lx + pad + 48, ry + 27, 12, 450, 'rgba(255,255,255,0.66)', 'left');
-      waveBars(ctx, lx + lw - pad - 42, ry + 18, t, 'rgba(255,255,255,0.8)', 3, 2.5, 2.5, 12);
-      ctx.fillStyle = C.text; rrect(ctx, lx + lw - pad - 14, ry + 10, 4, 16, 1.4); ctx.fill(); rrect(ctx, lx + lw - pad - 6, ry + 10, 4, 16, 1.4); ctx.fill();
+      if (!P.tiles || P.music) {
+        const mu = P.music || { title: 'Luz de la tarde', artist: 'Michi Band', playing: true };
+        albumArt(ctx, lx + pad, ry, 36, 9);
+        text(ctx, fit(ctx, mu.title, lw - pad * 2 - 48 - 56, 13, 600), lx + pad + 48, ry + 11, 13, 600, C.text, 'left');
+        text(ctx, fit(ctx, mu.artist, lw - pad * 2 - 48 - 56, 12, 450), lx + pad + 48, ry + 27, 12, 450, 'rgba(255,255,255,0.66)', 'left');
+        if (mu.playing) {
+          waveBars(ctx, lx + lw - pad - 42, ry + 18, t, 'rgba(255,255,255,0.8)', 3, 2.5, 2.5, 12);
+          ctx.fillStyle = C.text; rrect(ctx, lx + lw - pad - 14, ry + 10, 4, 16, 1.4); ctx.fill(); rrect(ctx, lx + lw - pad - 6, ry + 10, 4, 16, 1.4); ctx.fill();
+        } else { ctx.fillStyle = C.text; ctx.beginPath(); ctx.moveTo(lx + lw - pad - 14, ry + 9); ctx.lineTo(lx + lw - pad, ry + 18); ctx.lineTo(lx + lw - pad - 14, ry + 27); ctx.closePath(); ctx.fill(); }
+      } else {
+        // sin música: Michi duerme en la franja
+        text(ctx, 'Nada sonando', lx + pad, ry + 18, 12.5, 500, C.text3, 'left');
+      }
       // accesos: iconos en gris; el color solo cuando algo está activo
       const gx = lx + lw + 12, gw = b.x + b.w - 18 - gx, tw = (gw - 10) / 2, th = (bh - 20) / 3;
-      const T = [
+      const ICONS = { music: 'nota', focus: 'reloj', ai: 'chispa', agenda: 'agenda', clipboard: 'clip', note: 'lapiz' };
+      const T = P.tiles ? P.tiles.map((tl) => [ICONS[tl.key] || 'nota', tl.label, tl.sub, tl.key === 'music' && P.music ? (cx, cy) => { albumArt(ctx, cx - 17, cy - 17, 34, 11); } : null]) : [
         ['nota', 'Música', 'Sonando', (cx, cy) => { albumArt(ctx, cx - 17, cy - 17, 34, 11); }],
         ['reloj', 'Focus', '25 min', null],
         ['chispa', 'IA', 'Pregunta algo', null],
@@ -1364,26 +1389,30 @@
       T.forEach((it, i) => tile(ctx, gx + (i % 2) * (tw + 10), top + Math.floor(i / 2) * (th + 10), tw, th, it[0], it[1], it[2], it[3]));
     },
     panelMusica(ctx, b, t, d) {
-      artMesh(ctx, b, t, 1);
+      artMesh(ctx, b, t, 1, d.pal);
       const k = clamp(d.mk == null ? 1 : d.mk, -0.1, 1.1); // 0 = solo portada, 1 = portada y letra
       const ax = b.x + 26, top = lerp(b.y + 72, b.y + 76, k), as = lerp(150, 64, k);
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = lerp(28, 18, k); ctx.shadowOffsetY = lerp(10, 6, k);
       albumArt(ctx, ax, top, as, lerp(26, 14, k)); ctx.restore();
       const tx = ax + as + lerp(26, 14, k);
-      text(ctx, 'Luz de la tarde', tx, top + lerp(28, 22, k), lerp(24, 16, k), 700, C.text, 'left');
-      text(ctx, 'Michi Band', tx, top + lerp(58, 43, k), lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
+      const tmax = lerp(b.x + b.w - 26 - 190, b.x + 270, k) - tx;
+      text(ctx, fit(ctx, d.title || 'Luz de la tarde', tmax, lerp(24, 16, k), 700), tx, top + lerp(28, 22, k), lerp(24, 16, k), 700, C.text, 'left');
+      text(ctx, fit(ctx, d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, top + lerp(58, 43, k), lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
       // barra y controles: a lo ancho en «portada», en columna con la letra
       const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k), py = lerp(top + 104, top + 96, k);
       progressBar(ctx, px, py, pw, d.songPos / d.songLen, t);
       text(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
       text(ctx, '-' + fmt(d.songLen - d.songPos), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
-      playerIcons(ctx, px + pw / 2, py + lerp(46, 52, k), true);
+      playerIcons(ctx, px + pw / 2, py + lerp(46, 52, k), !d.paused);
       // en «portada», el gatito baila al lado del título
-      djBooth(ctx, b.x + b.w - 96, top + 54, 124, t, 1 - clamp(k * 1.6, 0, 1));
+      djBooth(ctx, b.x + b.w - 96, top + 54, 124, d.paused ? 0 : t, 1 - clamp(k * 1.6, 0, 1));
       // la letra entra desde la derecha
       if (k > 0.02) {
         ctx.save(); ctx.globalAlpha *= clamp(k, 0, 1); ctx.translate(30 * (1 - k), 0);
-        drawLyrics(ctx, b.x + 282, b.y + 66, b.x + b.w - 30 - (b.x + 282), b.h - 66 - 50, t);
+        if (d.lyr && !(d.lyr.lines && d.lyr.lines.length)) {
+          // sin letra: un aviso tranquilo en su lugar
+          text(ctx, d.lyr.msg || 'Sin letra para esta canción', b.x + 282, b.y + 110, 15, 600, 'rgba(255,255,255,0.42)', 'left');
+        } else drawLyrics(ctx, b.x + 282, b.y + 66, b.x + b.w - 30 - (b.x + 282), b.h - 66 - 50, t, d.lyr);
         ctx.restore();
       }
       // botón para cambiar de vista: portada | letra
@@ -1394,97 +1423,116 @@
       ctx.fillStyle = '#fff'; [-4, 0, 4].forEach((o, i) => rrect(ctx, sx + sw * 0.75 - 6, sy + sh / 2 + o - 0.8, i === 2 ? 8 : 12, 1.8, 0.9) || ctx.fill());
     },
     panelIA(ctx, b, t, d) {
+      const A = d.ia || null;
       const x = b.x + 22, w = b.w - 44, top = b.y + 66;
       // arriba: modelo y «Usar mi PC»
       ctx.fillStyle = SURF; rrect(ctx, x, top, 112, 30, 15); ctx.fill();
       // cada IA tiene su color; el texto nuevo nace de ese color y se asienta en blanco
       const AIC = { Claude: [232, 131, 90], Gemini: [91, 140, 255], ChatGPT: [63, 207, 142], Local: [200, 200, 210] };
-      const model = d.aiModel || 'Claude', mc = AIC[model] || AIC.Claude, mcs = `rgb(${mc.join(',')})`;
+      const model = (A && A.model) || d.aiModel || 'Claude', mc = AIC[model] || AIC.Claude;
       aiDot(ctx, x + 18, top + 15, 8, model, mc);
       text(ctx, model, x + 32, top + 15.5, 13, 600, C.text, 'left');
       stroke(ctx, 1.4, C.text2); ctx.beginPath(); ctx.moveTo(x + 92, top + 13.5); ctx.lineTo(x + 95, top + 16.5); ctx.lineTo(x + 98, top + 13.5); ctx.stroke();
+      const pcOn = A ? A.usePc : true, pk = A && A.usePcK != null ? A.usePcK : (pcOn ? 1 : 0);
       text(ctx, 'Usar mi PC', x + w - 52, top + 15.5, 12.5, 500, C.text2, 'right');
-      ctx.fillStyle = C.green; rrect(ctx, x + w - 42, top + 5, 42, 24, 12); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w - 12, top + 17, 10, 0, Math.PI * 2); ctx.fill();
-      // conversación
-      const q = '¿Me resumes la reunión de hoy?';
-      ctx.font = `500 13.5px ${FONT}`; const qw = ctx.measureText(q).width + 28;
-      ctx.fillStyle = C.button; rrect(ctx, x + w - qw, top + 44, qw, 32, 16); ctx.fill();
-      text(ctx, q, x + w - qw + 14, top + 60.5, 13.5, 500, C.text, 'left');
-      aiDot(ctx, x + 8, top + 98, 7, model, mc);
-      const ans = ['Hablaron del lanzamiento de Michi y del precio de 10 €.', 'Quedó pendiente revisar la página legal antes del lunes.'];
-      const shown = Math.floor(clamp((((t - (d.aiAt || 0)) % 9) - 1.2) / 3, 0, 1) * (ans[0].length + ans[1].length));
-      const all = ans[0].length + ans[1].length, fresh = 16;
+      ctx.fillStyle = `rgba(${Math.round(lerp(58, 52, pk))},${Math.round(lerp(58, 210, pk))},${Math.round(lerp(62, 123, pk))},1)`; rrect(ctx, x + w - 42, top + 5, 42, 24, 12); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w - 30 + 18 * pk, top + 17, 10, 0, Math.PI * 2); ctx.fill();
+      // conversación: tu último mensaje y la respuesta
+      const q = A ? A.user : '¿Me resumes la reunión de hoy?';
+      if (q) {
+        ctx.font = `500 13.5px ${FONT}`; const qs = fit(ctx, q, w - 60, 13.5, 500), qw = ctx.measureText(qs).width + 28;
+        ctx.fillStyle = C.button; rrect(ctx, x + w - qw, top + 44, qw, 32, 16); ctx.fill();
+        text(ctx, qs, x + w - qw + 14, top + 60.5, 13.5, 500, C.text, 'left');
+      }
+      let ans, shown, all, fresh = 16;
+      if (A) {
+        ctx.font = `450 13.5px ${FONT}`;
+        const lines = A.answer ? wrap(ctx, A.answer.replace(/\s+/g, ' '), w - 24) : [];
+        ans = lines.slice(0, 2);
+        if (lines.length > 2) { let l2 = ans[1]; while (l2 && ctx.measureText(l2 + '…').width > w - 24) l2 = l2.slice(0, -1); ans[1] = l2.trimEnd() + '…'; }
+        all = ans.reduce((a, l) => a + l.length, 0); shown = all;
+        if (!A.busy) fresh = 0.0001;
+      } else {
+        ans = ['Hablaron del lanzamiento de Michi y del precio de 10 €.', 'Quedó pendiente revisar la página legal antes del lunes.'];
+        shown = Math.floor(clamp((((t - (d.aiAt || 0)) % 9) - 1.2) / 3, 0, 1) * (ans[0].length + ans[1].length));
+        all = ans[0].length + ans[1].length;
+      }
+      if (ans.length && (shown > 0 || !A)) aiDot(ctx, x + 8, top + 98, 7, model, mc);
+      if (A && !ans.length && !A.user) text(ctx, A.empty || 'Pregúntale lo que quieras a ' + model, x, top + 98.5, 13.5, 450, C.text3, 'left');
       ctx.font = `450 13.5px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ans.forEach((line, li) => {
         const off = li ? ans[0].length : 0, n = clamp(shown - off, 0, line.length);
         let cx2 = x + 24; const yy = top + 98.5 + li * 22;
         for (let j = 0; j < n; j++) {
           const age = (shown - (off + j)) / fresh; // 0 = recién escrita
-          const m = shown >= all ? 1 : clamp(age, 0, 1);
+          const m = shown >= all && (!A || !A.busy) ? 1 : clamp(age, 0, 1);
           const r = Math.round(lerp(mc[0], 255, m)), g = Math.round(lerp(mc[1], 255, m)), bb = Math.round(lerp(mc[2], 255, m));
           ctx.fillStyle = `rgba(${r},${g},${bb},${lerp(1, 0.9, m)})`;
           ctx.fillText(line[j], cx2, yy); cx2 += ctx.measureText(line[j]).width;
         }
       });
       // sugerencias
-      const chips = ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
+      const chips = (A && A.chips) || ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
       let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; ctx.fillStyle = SURF; rrect(ctx, cx, top + 146, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5, 12.5, 500, C.text2, 'left'); cx += cwid + 8; });
       // caja para escribir; mientras responde, un borde de color que gira despacio
       const iy = top + 182, ih = 38;
-      const ph = (t - (d.aiAt || 0)) % 9, thinking = ph < 4.2;
-      const gk = clamp(Math.min(ph / 0.45, (4.2 - ph) / 0.45), 0, 1);
-      assistantGlow(ctx, b, 46, t, gk);
-      if (thinking) {
+      let thinking, gk;
+      if (A) { thinking = A.busy; gk = clamp(A.glowK == null ? (A.busy ? 1 : 0) : A.glowK, 0, 1.2); }
+      else { const ph = (t - (d.aiAt || 0)) % 9; thinking = ph < 4.2; gk = clamp(Math.min(ph / 0.45, (4.2 - ph) / 0.45), 0, 1); }
+      assistantGlow(ctx, b, 46, t, gk, 1, thinking ? 0.45 : 0);
+      if (gk > 0.01) {
         ctx.save(); rrect(ctx, x - 1.5, iy - 1.5, w + 3, ih + 3, (ih + 3) / 2); ctx.clip();
         const a0 = t * 1.6, cxr = x + w / 2, cyr = iy + ih / 2;
         const g = ctx.createLinearGradient(cxr + Math.cos(a0) * w / 2, cyr + Math.sin(a0) * 40, cxr - Math.cos(a0) * w / 2, cyr - Math.sin(a0) * 40);
         g.addColorStop(0, '#FF9A3C'); g.addColorStop(0.35, '#FF5E8A'); g.addColorStop(0.7, '#B36BFF'); g.addColorStop(1, '#36D1E6');
-        ctx.globalAlpha *= gk; ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
+        ctx.globalAlpha *= clamp(gk, 0, 1); ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
       }
       ctx.fillStyle = '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
-      if (thinking) {
+      if (thinking && !(A && A.typed)) {
         // texto con un brillo que lo recorre
         const msg = 'Michi está pensando…'; ctx.font = `500 13.5px ${FONT}`; const mw = ctx.measureText(msg).width;
         const sx = x + 18 + ((t * 0.9) % 1.4) * (mw + 60) - 30, sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
         sg.addColorStop(0, 'rgba(255,255,255,0.4)'); sg.addColorStop(0.5, 'rgba(255,255,255,1)'); sg.addColorStop(1, 'rgba(255,255,255,0.4)');
         ctx.fillStyle = sg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(msg, x + 18, iy + ih / 2 + 0.5);
-      } else text(ctx, 'Pregúntale a Michi', x + 18, iy + ih / 2 + 0.5, 13.5, 450, C.text3, 'left');
+      } else if (!A) text(ctx, 'Pregúntale a Michi', x + 18, iy + ih / 2 + 0.5, 13.5, 450, C.text3, 'left');
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w - 19, iy + ih / 2, 13, 0, Math.PI * 2); ctx.fill();
-      stroke(ctx, 1.9, '#000'); ctx.beginPath(); ctx.moveTo(x + w - 19, iy + ih / 2 + 5); ctx.lineTo(x + w - 19, iy + ih / 2 - 5); ctx.moveTo(x + w - 23.5, iy + ih / 2 - 1); ctx.lineTo(x + w - 19, iy + ih / 2 - 5.5); ctx.lineTo(x + w - 14.5, iy + ih / 2 - 1); ctx.stroke();
+      if (thinking) { ctx.fillStyle = '#000'; rrect(ctx, x + w - 23.5, iy + ih / 2 - 4.5, 9, 9, 2.2); ctx.fill(); }
+      else { stroke(ctx, 1.9, '#000'); ctx.beginPath(); ctx.moveTo(x + w - 19, iy + ih / 2 + 5); ctx.lineTo(x + w - 19, iy + ih / 2 - 5); ctx.moveTo(x + w - 23.5, iy + ih / 2 - 1); ctx.lineTo(x + w - 19, iy + ih / 2 - 5.5); ctx.lineTo(x + w - 14.5, iy + ih / 2 - 1); ctx.stroke(); }
     },
     panelGaming(ctx, b, t, d) {
-      const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 236, G = C.green;
-      const fps = 141 + 3 * Math.sin(t * 2.1) + Math.sin(t * 5.3);
+      const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 236, G = C.green, Gd = d.g || null;
+      // en la app: si no hay FPS, el marcador muestra el uso de la GPU
+      const fps = Gd ? (Gd.gauge == null ? 0 : Gd.gauge) : 141 + 3 * Math.sin(t * 2.1) + Math.sin(t * 5.3), gmax = Gd ? Gd.gaugeMax || 100 : 165;
       // tarjeta del juego: marcador de FPS como un velocímetro
       ctx.save(); rrect(ctx, lx, top, lw, bh, 28); ctx.clip();
       ctx.fillStyle = SURF; ctx.fillRect(lx, top, lw, bh);
       const halo = ctx.createRadialGradient(lx + lw / 2, top + 128, 0, lx + lw / 2, top + 128, 130);
       halo.addColorStop(0, 'rgba(52,210,123,0.20)'); halo.addColorStop(1, 'rgba(52,210,123,0)');
       ctx.fillStyle = halo; ctx.fillRect(lx, top, lw, bh); ctx.restore();
-      text(ctx, 'Modo juego', lx + 20, top + 26, 15, 700, C.text, 'left');
-      ctx.fillStyle = G; ctx.beginPath(); ctx.arc(lx + 22, top + 46, 3.5, 0, Math.PI * 2); ctx.fill();
-      text(ctx, 'Jugando · 1 h 24 min', lx + 31, top + 46.5, 12, 500, C.text2, 'left');
-      ctx.fillStyle = G; rrect(ctx, lx + lw - 60, top + 16, 40, 24, 12); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx + lw - 32, top + 28, 9.5, 0, Math.PI * 2); ctx.fill();
+      text(ctx, Gd ? Gd.title : 'Modo juego', lx + 20, top + 26, 15, 700, C.text, 'left');
+      const gon = Gd ? Gd.on : true, gk = Gd && Gd.onK != null ? Gd.onK : (gon ? 1 : 0);
+      ctx.fillStyle = gon ? G : 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(lx + 22, top + 46, 3.5, 0, Math.PI * 2); ctx.fill();
+      text(ctx, fit(ctx, Gd ? Gd.status : 'Jugando · 1 h 24 min', lw - 50, 12, 500), lx + 31, top + 46.5, 12, 500, C.text2, 'left');
+      ctx.fillStyle = `rgba(${Math.round(lerp(58, 52, gk))},${Math.round(lerp(58, 210, gk))},${Math.round(lerp(62, 123, gk))},1)`; rrect(ctx, lx + lw - 60, top + 16, 40, 24, 12); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx + lw - 48 + 16 * gk, top + 28, 9.5, 0, Math.PI * 2); ctx.fill();
       const gx0 = lx + lw / 2, gy0 = top + 142, gr = 76, a0 = Math.PI * 0.8, a1 = Math.PI * 2.2;
       ctx.lineCap = 'round';
       ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(gx0, gy0, gr, a0, a1); ctx.stroke();
-      const fr = clamp(fps / 165, 0, 1), ae = a0 + (a1 - a0) * fr;
+      const fr = clamp(fps / gmax, 0, 1), ae = a0 + (a1 - a0) * fr;
       const gg = ctx.createLinearGradient(gx0 - gr, 0, gx0 + gr, 0); gg.addColorStop(0, '#1FA35F'); gg.addColorStop(1, '#7CF2A8');
       ctx.strokeStyle = gg; ctx.beginPath(); ctx.arc(gx0, gy0, gr, a0, ae); ctx.stroke();
       ctx.save(); ctx.shadowColor = 'rgba(124,242,168,0.9)'; ctx.shadowBlur = 12; ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(gx0 + Math.cos(ae) * gr, gy0 + Math.sin(ae) * gr, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       for (let i = 0; i <= 10; i++) { const a = a0 + (a1 - a0) * i / 10; stroke(ctx, 1.4, 'rgba(255,255,255,0.18)'); ctx.beginPath(); ctx.moveTo(gx0 + Math.cos(a) * (gr - 15), gy0 + Math.sin(a) * (gr - 15)); ctx.lineTo(gx0 + Math.cos(a) * (gr - 11), gy0 + Math.sin(a) * (gr - 11)); ctx.stroke(); }
-      text(ctx, String(Math.round(fps)), gx0, gy0 - 8, 44, 300, C.text, 'center');
-      text(ctx, 'FPS · pantalla de 144 Hz', gx0, gy0 + 22, 11.5, 500, C.text2, 'center');
+      text(ctx, Gd && Gd.gauge == null ? '—' : String(Math.round(fps)) + (Gd && Gd.gaugeUnit ? Gd.gaugeUnit : ''), gx0, gy0 - 8, 44, 300, C.text, 'center');
+      text(ctx, fit(ctx, Gd ? Gd.gaugeLabel : 'FPS · pantalla de 144 Hz', lw - 40, 11.5, 500), gx0, gy0 + 22, 11.5, 500, C.text2, 'center');
       // el gatito juega abajo, con audífonos
       const kx = gx0, ky = top + bh - 24;
       kitten(ctx, 'sentado', kx, ky + bob(t, 6, 0.8), 30); headphones(ctx, kx, ky + bob(t, 6, 0.8), 30, G);
       // a la derecha: rendimiento y tiempo por fotograma
       const rx = lx + lw + 12, rw = b.x + b.w - 18 - rx, ch1 = 132;
       ctx.fillStyle = SURF; rrect(ctx, rx, top, rw, ch1, 24); ctx.fill();
-      const rows = [
+      const rows = Gd ? Gd.rows : [
         ['GPU', 92 + 3 * Math.sin(t * 1.1), '%', 64 + Math.sin(t * 0.7), '°C'],
         ['CPU', 47 + 6 * Math.sin(t * 1.4 + 1), '%', 58 + Math.sin(t * 0.5 + 2), '°C'],
         ['RAM', 58 + Math.sin(t * 0.6), '%', 9.3, ' GB'],
@@ -1495,22 +1543,23 @@
         const bx = rx + 62, bw = rw - 62 - 112;
         ctx.fillStyle = 'rgba(255,255,255,0.09)'; rrect(ctx, bx, y - 3, bw, 6, 3); ctx.fill();
         const c2 = use > 85 ? '#F7C04A' : G;
-        ctx.fillStyle = c2; rrect(ctx, bx, y - 3, bw * use / 100, 6, 3); ctx.fill();
-        text(ctx, Math.round(use) + u1, rx + rw - 64, y + 0.5, 12.5, 600, C.text, 'right');
-        text(ctx, (u2 === ' GB' ? sec.toFixed(1) : Math.round(sec)) + u2, rx + rw - 18, y + 0.5, 12.5, 500, C.text2, 'right');
+        ctx.fillStyle = c2; rrect(ctx, bx, y - 3, bw * clamp((use || 0) / 100, 0, 1), 6, 3); ctx.fill();
+        text(ctx, use == null ? '—' : Math.round(use) + u1, rx + rw - 64, y + 0.5, 12.5, 600, C.text, 'right');
+        text(ctx, sec == null ? '—' : (u2 === ' GB' || u2 === ' W' ? Number(sec).toFixed(1) : Math.round(sec)) + u2, rx + rw - 18, y + 0.5, 12.5, 500, C.text2, 'right');
       });
       // tiempo por fotograma: barras finas que se mueven
-      text(ctx, 'Tiempo por fotograma', rx + 18, top + 100, 11.5, 500, C.text3, 'left');
-      text(ctx, (1000 / fps).toFixed(1) + ' ms', rx + rw - 18, top + 100, 11.5, 600, C.text2, 'right');
-      const nb = 46, bw2 = (rw - 36) / nb;
+      text(ctx, Gd ? Gd.histLabel : 'Tiempo por fotograma', rx + 18, top + 100, 11.5, 500, C.text3, 'left');
+      text(ctx, Gd ? Gd.histValue : (1000 / fps).toFixed(1) + ' ms', rx + rw - 18, top + 100, 11.5, 600, C.text2, 'right');
+      const nb = 46, bw2 = (rw - 36) / nb, H2 = Gd && Gd.hist && Gd.hist.length ? Gd.hist : null;
       for (let i = 0; i < nb; i++) {
-        const v = 0.35 + 0.25 * Math.abs(Math.sin((t * 6 - i) * 0.7)) + (Math.sin(i * 12.9898 + Math.floor(t * 6)) > 0.93 ? 0.4 : 0);
+        const hv = H2 ? H2[Math.max(0, H2.length - nb + i)] : null;
+        const v = H2 ? (hv == null ? 0.08 : clamp(hv / 100, 0.08, 1)) : 0.35 + 0.25 * Math.abs(Math.sin((t * 6 - i) * 0.7)) + (Math.sin(i * 12.9898 + Math.floor(t * 6)) > 0.93 ? 0.4 : 0);
         ctx.fillStyle = v > 0.7 ? '#F7C04A' : 'rgba(52,210,123,0.75)';
         rrect(ctx, rx + 18 + i * bw2, top + 124 - v * 12, Math.max(1.5, bw2 - 1.5), v * 12, 1); ctx.fill();
       }
       // accesos rápidos, como el centro de control
       const qy = top + ch1 + 10, qh = bh - ch1 - 10, qw = (rw - 30) / 4;
-      const Q = [['Silencio', true, 'luna'], ['Grabar', false, 'rec'], ['Turbo', true, 'rayo'], ['Micro', false, 'mic']];
+      const Q = Gd && Gd.tools ? Gd.tools : [['Silencio', true, 'luna'], ['Grabar', false, 'rec'], ['Turbo', true, 'rayo'], ['Micro', false, 'mic']];
       Q.forEach(([lab, on, ic], i) => {
         const qx = rx + i * (qw + 10);
         ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : SURF; rrect(ctx, qx, qy, qw, qh, 20); ctx.fill();
@@ -1519,6 +1568,9 @@
         if (ic === 'rec') { ctx.fillStyle = '#FF5A4F'; ctx.beginPath(); ctx.arc(icx, icy, 6 + 0.8 * Math.sin(t * 4), 0, Math.PI * 2); ctx.fill(); }
         if (ic === 'rayo') { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(icx + 2, icy - 9); ctx.lineTo(icx - 5, icy + 1); ctx.lineTo(icx, icy + 1); ctx.lineTo(icx - 2, icy + 9); ctx.lineTo(icx + 5, icy - 1); ctx.lineTo(icx, icy - 1); ctx.closePath(); ctx.fill(); }
         if (ic === 'mic') { stroke(ctx, 1.7, col); rrect(ctx, icx - 3.5, icy - 9, 7, 12, 3.5); ctx.stroke(); ctx.beginPath(); ctx.arc(icx, icy - 1, 7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.moveTo(icx, icy + 6); ctx.lineTo(icx, icy + 9); ctx.stroke(); }
+        if (ic === 'libro') { stroke(ctx, 1.7, col); [-6, -1, 4].forEach((o, k) => { rrect(ctx, icx + o - 1.5, icy - 8 + (k === 2 ? 1 : 0), 4, 16 - (k === 2 ? 1 : 0), 1); ctx.stroke(); }); }
+        if (ic === 'grafico') { ctx.fillStyle = col; [[-7, 4], [-2, 9], [3, 13]].forEach(([o, hh]) => { rrect(ctx, icx + o, icy + 8 - hh * 1.1, 3.6, hh * 1.1, 1.2); ctx.fill(); }); }
+        if (ic === 'lista') { ctx.fillStyle = col; [-6, 0, 6].forEach((o) => { ctx.beginPath(); ctx.arc(icx - 6, icy + o, 1.6, 0, 7); ctx.fill(); rrect(ctx, icx - 2, icy + o - 1, 10, 2, 1); ctx.fill(); }); }
         text(ctx, lab, qx + 14, qy + qh - 16, 11.5, 600, on ? '#000' : C.text, 'left');
       });
     },
@@ -1538,7 +1590,7 @@
       ctx.restore();
       text(ctx, d.budsName || 'Tus audífonos', scx, top + sh - 34, 15, 600, C.text, 'center');
       ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(scx - 36, top + sh - 15, 3.5, 0, Math.PI * 2); ctx.fill();
-      text(ctx, 'Conectados', scx - 28, top + sh - 14.5, 12, 500, C.text2, 'left');
+      text(ctx, d.budsText || 'Conectados', scx - 28, top + sh - 14.5, 12, 500, C.text2, 'left');
       // derecha: batería con anillos
       const rx = x + sw + 22, rw = b.x + b.w - 22 - rx;
       const bats = [['Izquierdo', d.budsL, false, 'L'], ['Derecho', d.budsR, false, 'R'], ['Estuche', d.budsCase, d.budsCaseCharging, 'C']];
@@ -1546,10 +1598,10 @@
       ctx.fillStyle = SURF; rrect(ctx, rx, top, rw, 92, 22); ctx.fill();
       bats.forEach(([l, v, ch, kind], i) => {
         const cx2 = rx + cw * i + cw / 2, cy2 = top + 36;
-        batRing(ctx, cx2, cy2, 22, v / 100, smooth((p - 0.2 - i * 0.12) / 0.9), 4);
+        batRing(ctx, cx2, cy2, 22, (v || 0) / 100, smooth((p - 0.2 - i * 0.12) / 0.9), 4);
         if (kind === 'C') budsCase(ctx, cx2, cy2, 17, null); else earbud(ctx, cx2, cy2 - 3, 22, kind === 'R', 0.16);
         if (ch) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx2 + 16, cy2 - 16, 7, 0, Math.PI * 2); ctx.fill(); bolt(ctx, cx2 + 16, cy2 - 16, 10); }
-        text(ctx, Math.round(v * clamp(fk * 1.2, 0, 1)) + ' %', cx2, top + 72, 13, 600, v <= 20 ? C.red : C.text, 'center');
+        text(ctx, v == null ? '—' : Math.round(v * clamp(fk * 1.2, 0, 1)) + ' %', cx2, top + 72, 13, 600, v != null && v <= 20 ? C.red : C.text, 'center');
         text(ctx, l, cx2, top + 86, 10.5, 500, C.text3, 'center');
       });
       // control de ruido
@@ -1604,21 +1656,25 @@
     },
     panelNotas(ctx, b, t, d) {
       const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 200;
-      // lista de notas
-      const N = [['Ideas para Michi', 'Gatito en la isla, letra…', 'Hoy'], ['Compras', 'Leche, café, pan', 'Ayer'], ['Clase de Java', 'Records y validación', 'Mié']];
+      // lista de notas (en la app: las partes de tu nota)
+      const Nd = d.n || null;
+      const N = Nd ? Nd.items.map((it) => [it.title, it.sub, it.tag || '']) : [['Ideas para Michi', 'Gatito en la isla, letra…', 'Hoy'], ['Compras', 'Leche, café, pan', 'Ayer'], ['Clase de Java', 'Records y validación', 'Mié']];
+      const sel = Nd ? Nd.active : 0, selK = Nd && Nd.activeK != null ? Nd.activeK : sel;
+      // la selección se desliza entre notas con su muelle
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; rrect(ctx, lx, top + selK * 62, lw, 56, 16); ctx.fill();
       N.forEach((n, i) => {
         const y = top + i * 62;
-        if (i === 0) { ctx.fillStyle = 'rgba(255,255,255,0.1)'; rrect(ctx, lx, y, lw, 56, 16); ctx.fill(); }
-        text(ctx, n[0], lx + 14, y + 19, 13.5, 600, C.text, 'left');
-        text(ctx, n[2] + '  ' + n[1], lx + 14, y + 38, 12, 450, C.text2, 'left');
+        text(ctx, fit(ctx, n[0], lw - 28, 13.5, 600), lx + 14, y + 19, 13.5, 600, C.text, 'left');
+        text(ctx, fit(ctx, (n[2] ? n[2] + '  ' : '') + n[1], lw - 28, 12, 450), lx + 14, y + 38, 12, 450, C.text2, 'left');
       });
       ctx.fillStyle = SURF; rrect(ctx, lx, top + bh - 36, lw, 36, 18); ctx.fill();
-      ICON.lapiz(ctx, lx + 22, top + bh - 18, '#fff'); text(ctx, 'Nueva nota', lx + 38, top + bh - 17.5, 13, 500, C.text, 'left');
+      ICON.lapiz(ctx, lx + 22, top + bh - 18, '#fff'); text(ctx, Nd ? Nd.action || 'Copiar nota' : 'Nueva nota', lx + 38, top + bh - 17.5, 13, 500, C.text, 'left');
       // la nota abierta
       const ex = lx + lw + 14, ew = b.x + b.w - 18 - ex;
       ctx.fillStyle = SURF; rrect(ctx, ex, top, ew, bh, 24); ctx.fill();
-      text(ctx, 'Ideas para Michi', ex + 22, top + 32, 18, 700, C.text, 'left');
-      text(ctx, '18 de diciembre, 7:11 p. m.', ex + 22, top + 54, 11.5, 450, C.text3, 'left');
+      text(ctx, fit(ctx, Nd ? Nd.title : 'Ideas para Michi', ew - 44, 18, 700), ex + 22, top + 32, 18, 700, C.text, 'left');
+      text(ctx, Nd ? Nd.date : '18 de diciembre, 7:11 p. m.', ex + 22, top + 54, 11.5, 450, C.text3, 'left');
+      if (Nd && Nd.editor) return; // en la app, el texto de la nota es el editor de verdad, encima del dibujo
       const items = [['Gatito en el centro de la isla', true], ['Letra como en el teléfono', true], ['Hora al lado en reposo', false], ['Probar en Windows real', false]];
       items.forEach(([it, done], i) => {
         const y = top + 84 + i * 28;
@@ -1631,6 +1687,7 @@
       if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#FFC94D'; ctx.fillRect(ex + 50 + cwid, top + 84 + 3 * 28 - 9, 1.6, 18); }
     },
     panelPortapapeles(ctx, b, t, d) {
+      if (d.c) return clipsReal(ctx, b, t, d.c);
       const x = b.x + 18, w = b.w - 36, top = b.y + 66;
       // buscar + filtros
       ctx.fillStyle = SURF; rrect(ctx, x, top, 190, 32, 16); ctx.fill();
@@ -1658,6 +1715,7 @@
       });
     },
     panelAgenda(ctx, b, t, d) {
+      if (d.a) return agendaReal(ctx, b, t, d.a);
       const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 232;
       ctx.fillStyle = SURF; rrect(ctx, lx, top, lw, bh, 24); ctx.fill();
       text(ctx, 'Diciembre', lx + 18, top + 26, 15, 700, C.text, 'left');
@@ -1887,8 +1945,10 @@
       text(ctx, 'Detener', b.x + b.w - 48, b.y + b.h / 2 + 0.5, 12.5, 700, '#000', 'center');
     },
     panelFocus(ctx, b, t, d) {
+      const F = d.f || null;
       const top = b.y + 66, cx = b.x + 130, cy = top + 106, r = 80;
-      const run = d.focusRun, frac = run ? clamp(1 - (t - d.focusAt) / 1500, 0, 1) : 1;
+      const run = F ? F.running : d.focusRun, frac = F ? F.frac : (run ? clamp(1 - (t - d.focusAt) / 1500, 0, 1) : 1);
+      const brk = F && F.isBreak, ac = brk ? C.green : C.orange;
       // marcas de minutos alrededor del anillo
       for (let i = 0; i < 60; i++) {
         const a = -Math.PI / 2 + i / 60 * Math.PI * 2, big = i % 5 === 0;
@@ -1896,42 +1956,155 @@
         ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (r + 12), cy + Math.sin(a) * (r + 12)); ctx.lineTo(cx + Math.cos(a) * (r + (big ? 18 : 15)), cy + Math.sin(a) * (r + (big ? 18 : 15))); ctx.stroke();
       }
       ctx.lineCap = 'round'; ctx.lineWidth = 8;
-      ctx.strokeStyle = 'rgba(255,154,60,0.14)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = brk ? 'rgba(52,210,123,0.14)' : 'rgba(255,154,60,0.14)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
       const ae = -Math.PI / 2 + Math.PI * 2 * frac;
       let rg;
-      if (ctx.createConicGradient) { rg = ctx.createConicGradient(-Math.PI / 2, cx, cy); rg.addColorStop(0, '#FFB45E'); rg.addColorStop(1, '#FF7A2E'); } else rg = C.orange;
+      if (ctx.createConicGradient) { rg = ctx.createConicGradient(-Math.PI / 2, cx, cy); rg.addColorStop(0, brk ? '#7CF2A8' : '#FFB45E'); rg.addColorStop(1, brk ? '#1FA35F' : '#FF7A2E'); } else rg = ac;
       ctx.strokeStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, ae); ctx.stroke();
-      ctx.save(); ctx.shadowColor = 'rgba(255,170,90,0.9)'; ctx.shadowBlur = run ? 14 : 6; ctx.fillStyle = '#fff';
+      // mientras corre, el anillo respira con una luz suave
+      ctx.save(); ctx.shadowColor = brk ? 'rgba(124,242,168,0.9)' : 'rgba(255,170,90,0.9)'; ctx.shadowBlur = run ? 10 + 6 * Math.sin(t * 2.4) : 6; ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(cx + Math.cos(ae) * r, cy + Math.sin(ae) * r, run ? 5.5 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      const left = run ? 25 * 60 - (t - d.focusAt) : 25 * 60;
+      const left = F ? F.left : (run ? 25 * 60 - (t - d.focusAt) : 25 * 60);
       text(ctx, fmt(left).padStart(5, '0'), cx, cy - 6, 44, 300, C.text, 'center');
-      text(ctx, run ? 'Enfocado' : 'Bloque 1 de 2', cx, cy + 24, 12.5, 500, run ? C.orange : C.text2, 'center');
+      const sub = F ? F.sub : (run ? 'Enfocado' : 'Bloque 1 de 2');
+      text(ctx, sub, cx, cy + 24, 12.5, 500, run ? ac : C.text2, 'center');
       // controles
       const rx = b.x + 262, rw = b.x + b.w - 22 - rx;
       ctx.fillStyle = SURF; rrect(ctx, rx, top, rw, 36, 18); ctx.fill();
       text(ctx, '−', rx + 22, top + 18.5, 18, 400, C.text, 'center'); text(ctx, '+', rx + rw - 22, top + 18.5, 18, 400, C.text, 'center');
-      text(ctx, '25 min de foco', rx + rw / 2, top + 19, 13.5, 600, C.text, 'center');
-      const P = [['Breve', '15 + 3'], ['Clásico', '25 + 5'], ['Profundo', '50 + 10'], ['Tuyo', '25 min']], pw = rw / 4;
+      text(ctx, F ? F.label : '25 min de foco', rx + rw / 2, top + 19, 13.5, 600, C.text, 'center');
+      const P = F && F.presets && F.presets.length ? F.presets : [{ name: 'Breve', sub: '15 + 3' }, { name: 'Clásico', sub: '25 + 5', active: true }, { name: 'Profundo', sub: '50 + 10' }, { name: 'Tuyo', sub: '25 min' }];
+      const pw = rw / P.length, act = Math.max(0, P.findIndex((q) => q.active));
       ctx.fillStyle = SURF; rrect(ctx, rx, top + 46, rw, 48, 20); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, rx + 3 + pw * 1, top + 49, pw - 6, 42, 17); ctx.fill();
-      P.forEach(([p, m], i) => { text(ctx, p, rx + pw * i + pw / 2, top + 63.5, 12.5, 600, i === 1 ? C.text : C.text2, 'center'); text(ctx, m, rx + pw * i + pw / 2, top + 80, 11, 500, C.text3, 'center'); });
+      // la pastilla elegida se desliza con su muelle (F.presetK lo mueve la app)
+      const pk = F && F.presetK != null ? F.presetK : act;
+      if (P.some((q) => q.active)) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, rx + 3 + pw * pk, top + 49, pw - 6, 42, 17); ctx.fill(); }
+      P.forEach((q, i) => { text(ctx, q.name, rx + pw * i + pw / 2, top + 63.5, 12.5, 600, q.active ? C.text : C.text2, 'center'); text(ctx, q.sub, rx + pw * i + pw / 2, top + 80, 11, 500, C.text3, 'center'); });
       const sc = 1 - 0.05 * Math.sin(Math.PI * clamp(d.focusPressK || 0, 0, 1));
       ctx.save(); ctx.translate(rx + rw / 2, top + 124); ctx.scale(sc, sc);
       ctx.fillStyle = run ? C.button : '#fff'; rrect(ctx, -rw / 2, -20, rw, 40, 20); ctx.fill();
       if (run) { ctx.fillStyle = C.text; rrect(ctx, -40, -6, 3.5, 12, 1); ctx.fill(); rrect(ctx, -34, -6, 3.5, 12, 1); ctx.fill(); }
       else { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(-40, -6); ctx.lineTo(-31, 0); ctx.lineTo(-40, 6); ctx.closePath(); ctx.fill(); }
-      text(ctx, run ? 'Pausar' : 'Iniciar', 6, 0.5, 14.5, 600, run ? C.text : '#000', 'center');
+      const btn = F ? F.button : (run ? 'Pausar' : 'Iniciar');
+      text(ctx, btn, 6, 0.5, 14.5, 600, run ? C.text : '#000', 'center');
       ctx.restore();
       // esta semana: barras por día
       text(ctx, 'Esta semana', rx, top + 164, 12, 500, C.text2, 'left');
-      text(ctx, '50 min hoy', rx + rw, top + 164, 12, 600, C.text, 'right');
-      const W = [80, 120, 45, 95, 50, 0, 0], L = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], cw2 = rw / 7;
+      text(ctx, F ? F.today : '50 min hoy', rx + rw, top + 164, 12, 600, C.text, 'right');
+      const W = F && F.week ? F.week : [80, 120, 45, 95, 50, 0, 0], ti = F ? F.todayIdx : 4, mx = Math.max(30, ...W), cw2 = rw / 7;
       W.forEach((v, i) => {
-        const bx = rx + i * cw2 + cw2 / 2 - 4, hh = Math.max(4, v / 120 * 30);
-        ctx.fillStyle = i === 4 ? C.orange : 'rgba(255,255,255,0.2)'; rrect(ctx, bx, top + 208 - hh, 8, hh, 4); ctx.fill();
+        const bx = rx + i * cw2 + cw2 / 2 - 4, hh = Math.max(4, v / mx * 30);
+        ctx.fillStyle = i === ti ? C.orange : 'rgba(255,255,255,0.2)'; rrect(ctx, bx, top + 208 - hh, 8, hh, 4); ctx.fill();
       });
     },
   });
+
+  // Agenda con tus eventos y tareas (mismo dibujo que el borrador)
+  const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  function agendaReal(ctx, b, t, A) {
+    const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 232;
+    ctx.fillStyle = SURF; rrect(ctx, lx, top, lw, bh, 24); ctx.fill();
+    text(ctx, MESES[A.month], lx + 18, top + 26, 15, 700, C.text, 'left');
+    // flechas para cambiar de mes
+    stroke(ctx, 1.6, C.text2);
+    [[lx + lw - 44, -1], [lx + lw - 20, 1]].forEach(([ax, dir]) => { ctx.beginPath(); ctx.moveTo(ax - 2 * dir, top + 21); ctx.lineTo(ax + 2 * dir, top + 26); ctx.lineTo(ax - 2 * dir, top + 31); ctx.stroke(); });
+    const D = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], cell = (lw - 28) / 7;
+    D.forEach((dd, i) => text(ctx, dd, lx + 14 + cell * i + cell / 2, top + 50, 10.5, 600, C.text3, 'center'));
+    const rows = Math.ceil((A.firstWeekday + A.days) / 7), rh = rows > 5 ? 20 : 24;
+    A.cells = [];
+    for (let day = 1; day <= A.days; day++) {
+      const pos = day - 1 + A.firstWeekday, col = pos % 7, row = Math.floor(pos / 7);
+      const cx = lx + 14 + cell * col + cell / 2, cy = top + 72 + row * rh;
+      A.cells.push({ x: cx - cell / 2 - b.x, y: cy - rh / 2 - b.y, w: cell, h: rh, day });
+      const isSel = day === A.selectedDay, isToday = day === A.today;
+      if (isSel) { const k = easeSpring(clamp((t - (A.selAt || 0)) / 0.45, 0, 1)); ctx.fillStyle = isToday ? '#fff' : 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(cx, cy, 11 * k, 0, Math.PI * 2); ctx.fill(); }
+      else if (isToday) { stroke(ctx, 1.4, 'rgba(255,255,255,0.5)'); ctx.beginPath(); ctx.arc(cx, cy, 10.5, 0, Math.PI * 2); ctx.stroke(); }
+      text(ctx, String(day), cx, cy + 0.5, 12, isSel || isToday ? 700 : 500, isSel && isToday ? '#000' : (col > 4 ? C.text2 : C.text), 'center');
+      if (A.busy.includes(day)) { ctx.fillStyle = C.orange; ctx.beginPath(); ctx.arc(cx, cy + 10, 1.8, 0, Math.PI * 2); ctx.fill(); }
+    }
+    const ex = lx + lw + 14, ew = b.x + b.w - 18 - ex;
+    const wd = DIAS[A.selected.getDay()] + ' ' + A.selected.getDate();
+    text(ctx, A.selectedIsToday ? 'Hoy' : MESES[A.selected.getMonth()].slice(0, 3), ex + 4, top + 16, 15, 700, C.text, 'left');
+    ctx.font = `700 15px ${FONT}`; const hw = ctx.measureText(A.selectedIsToday ? 'Hoy' : MESES[A.selected.getMonth()].slice(0, 3)).width;
+    text(ctx, wd, ex + 14 + hw, top + 16.5, 13, 500, C.text2, 'left');
+    if (!A.items.length) {
+      ctx.fillStyle = SURF; rrect(ctx, ex, top + 34, ew, 50, 16); ctx.fill();
+      text(ctx, 'Nada para este día', ex + 18, top + 52, 13.5, 600, C.text2, 'left');
+      text(ctx, 'Agrega un evento o una tarea', ex + 18, top + 70, 12, 450, C.text3, 'left');
+    }
+    const cols = ['#8C7BFF', C.orange, C.green, '#5B8CFF', '#FF5E8A'];
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    A.items.slice(0, 3).forEach((it, i) => {
+      const y = top + 34 + i * 58, past = it.done || (A.selectedIsToday && it.at >= 0 && it.at < nowMin - 30 && it.kind === 'event');
+      const k = easeSpring(clamp((t - (A.since || 0) - i * 0.06) / 0.5, 0, 1));
+      ctx.save(); ctx.globalAlpha *= clamp(k * 1.3, 0, 1); ctx.translate((1 - k) * 18, 0);
+      ctx.fillStyle = SURF; rrect(ctx, ex, y, ew, 50, 16); ctx.fill();
+      ctx.fillStyle = it.color || (it.kind === 'task' ? (it.urgent ? C.red : C.text3) : cols[i % cols.length]); rrect(ctx, ex + 12, y + 11, 4, 28, 2); ctx.fill();
+      text(ctx, fit(ctx, it.title, ew - 44, 13.5, 600), ex + 28, y + 18, 13.5, 600, past ? C.text2 : C.text, 'left');
+      text(ctx, fit(ctx, it.kind === 'task' ? (it.done ? 'Tarea hecha' : 'Tarea' + (it.time && it.time !== 'Tarea' ? ' · ' + it.time : '')) : it.time, ew - 44, 12, 450), ex + 28, y + 36, 12, 450, C.text3, 'left');
+      ctx.restore();
+    });
+    if (A.items.length > 3) text(ctx, '+' + (A.items.length - 3) + ' más', ex + ew, top + 16.5, 12, 500, C.text3, 'right');
+    // la línea de «ahora» entre el evento pasado y el siguiente
+    if (A.selectedIsToday && A.items.length) {
+      const nextI = A.items.slice(0, 3).findIndex((it) => it.at >= nowMin);
+      if (nextI > 0) { const ny = top + 34 + nextI * 58 - 4 + Math.sin(t) * 0.5; ctx.fillStyle = C.orange; ctx.beginPath(); ctx.arc(ex + 3, ny, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(ex + 3, ny - 0.75, ew - 3, 1.5); }
+    }
+  }
+
+  // Portapapeles con lo que copiaste de verdad (mismo dibujo que el borrador)
+  function clipsReal(ctx, b, t, c) {
+    const x = b.x + 18, w = b.w - 36, top = b.y + 66;
+    ctx.fillStyle = SURF; rrect(ctx, x, top, 190, 32, 16); ctx.fill();
+    ICON.buscar(ctx, x + 20, top + 16, C.text2);
+    if (!c.typing) text(ctx, c.query ? fit(ctx, c.query, 140, 12.5, 450) : 'Buscar en lo copiado', x + 36, top + 16.5, 12.5, 450, c.query ? C.text : C.text3, 'left');
+    let fx = x + 202; c.filterRects = [];
+    c.filters.forEach((f, i) => {
+      ctx.font = `500 12.5px ${FONT}`; const fw = ctx.measureText(f.label).width + 22;
+      if (i === c.active) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, fx, top + 2, fw, 28, 14); ctx.fill(); }
+      text(ctx, f.label, fx + fw / 2, top + 16.5, 12.5, 500, i === c.active ? C.text : C.text2, 'center');
+      c.filterRects.push({ x: fx - b.x, y: top + 2 - b.y, w: fw, h: 28, key: f.key }); fx += fw + 4;
+    });
+    const cw = (w - 20) / 3, ch = 82, gy = top + 44;
+    if (!c.cards.length) {
+      text(ctx, c.empty || 'Copia algo y aparecerá aquí', x + w / 2, gy + 86, 14, 600, C.text2, 'center');
+      kitten(ctx, 'durmiendo', x + w / 2, gy + 50, 28, 0); sleepZ(ctx, x + w / 2 + 10, gy + 42, 15, t);
+      return;
+    }
+    c.cardRects = [];
+    c.cards.slice(0, 6).forEach((it, i) => {
+      const cx = x + (i % 3) * (cw + 10), cy = gy + Math.floor(i / 3) * (ch + 10);
+      c.cardRects.push({ x: cx - b.x, y: cy - b.y, w: cw, h: ch, id: it.id });
+      // cada tarjeta entra con su muelle, una detrás de otra; la recién copiada late
+      const k = easeSpring(clamp((t - (c.since || 0) - i * 0.05) / 0.5, 0, 1)), flash = it.copiedAt != null ? clamp(1 - (t - it.copiedAt) / 0.9, 0, 1) : 0;
+      ctx.save(); ctx.translate(cx + cw / 2, cy + ch / 2); const sc = (0.9 + 0.1 * k) * (1 + 0.04 * Math.sin(flash * Math.PI)); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(k * 1.4, 0, 1); ctx.translate(-(cx + cw / 2), -(cy + ch / 2));
+      ctx.fillStyle = SURF; rrect(ctx, cx, cy, cw, ch, 18); ctx.fill();
+      ctx.save(); rrect(ctx, cx, cy, cw, ch, 18); ctx.clip();
+      const tw = cw - 28;
+      if ((it.kind === 'image' || it.kind === 'screenshot') && it.img) {
+        const im = it.img, r = Math.max((cw - 16) / im.naturalWidth, (ch - 16) / im.naturalHeight);
+        ctx.save(); rrect(ctx, cx + 8, cy + 8, cw - 16, ch - 16, 12); ctx.clip(); ctx.drawImage(im, cx + cw / 2 - im.naturalWidth * r / 2, cy + ch / 2 - im.naturalHeight * r / 2, im.naturalWidth * r, im.naturalHeight * r); ctx.restore();
+      } else if (it.kind === 'color' && it.color) {
+        ctx.fillStyle = it.color; rrect(ctx, cx + 12, cy + 14, 34, 34, 10); ctx.fill();
+        text(ctx, fit(ctx, it.title, tw - 44, 13.5, 600), cx + 56, cy + 31, 13.5, 600, C.text, 'left');
+        text(ctx, fit(ctx, it.meta, tw - 44, 11.5, 500), cx + 56, cy + 50, 11.5, 500, C.text3, 'left');
+      } else if (it.kind === 'files') {
+        ctx.fillStyle = C.button; rrect(ctx, cx + 12, cy + 14, 28, 34, 6); ctx.fill(); text(ctx, it.ext || 'DOC', cx + 26, cy + 31, 9, 700, C.text2, 'center');
+        text(ctx, fit(ctx, it.title, tw - 40, 13, 600), cx + 50, cy + 26, 13, 600, C.text, 'left');
+        text(ctx, fit(ctx, it.meta, tw - 40, 11.5, 500), cx + 50, cy + 44, 11.5, 500, C.text3, 'left');
+      } else {
+        text(ctx, fit(ctx, it.label, tw, 11.5, 500), cx + 14, cy + 18, 11.5, 500, C.text3, 'left');
+        const mono = it.kind === 'code';
+        ctx.font = `${it.kind === 'link' ? 600 : 450} ${mono ? 12 : 13}px ${mono ? MONO : FONT}`;
+        const lines = wrap(ctx, it.title.replace(/\s+/g, ' '), tw).slice(0, 2);
+        lines.forEach((ln, li) => text(ctx, li === 1 && it.title.length > 60 ? fit(ctx, ln + '…', tw, mono ? 12 : 13, 450, mono) : ln, cx + 14, cy + 40 + li * 18, mono ? 12 : 13, it.kind === 'link' ? 600 : 450, mono ? 'rgba(255,255,255,0.85)' : C.text, 'left', mono ? MONO : undefined));
+        if (lines.length < 2) text(ctx, fit(ctx, it.meta, tw, 11, 500), cx + 14, cy + 62, 11, 500, C.text3, 'left');
+      }
+      if (flash > 0) { ctx.fillStyle = `rgba(52,210,123,${0.85 * flash})`; rrect(ctx, cx, cy, cw, ch, 18); ctx.fill(); text(ctx, '¡Copiado!', cx + cw / 2, cy + ch / 2 + 0.5, 14, 700, `rgba(0,0,0,${flash})`, 'center'); }
+      ctx.restore(); ctx.restore();
+    });
+  }
 
   // ---------- La isla ----------
   function Island(opts) {
@@ -2265,7 +2438,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, kittenLaptop, assistantGlow, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
+  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, assistantGlow, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1062,3 +1062,51 @@ export function initAgenda() {
     renderTimeStrip(now, { events: false });
   });
 }
+
+/**
+ * Lo que dibuja el panel del borrador (michi-lienzo.js): el mes del calendario,
+ * el día elegido y lo que tiene ese día (eventos y tareas, en orden).
+ */
+export function getAgendaView(now = new Date()) {
+  const todayStr = formatLocalDate(now);
+  const cursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth(), 1);
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const days = new Date(year, month + 1, 0).getDate();
+  const busy = [];
+  for (let day = 1; day <= days; day++) {
+    const dateStr = formatLocalDate(new Date(year, month, day));
+    const { eventCount, taskCount } = getActivityCounts(dateStr, todayStr);
+    if (eventCount + taskCount > 0) busy.push(day);
+  }
+  const minutesOf = (value) => (value && /^\d{1,2}:\d{2}$/.test(value) ? value.split(':').map(Number).reduce((h, m) => h * 60 + m) : null);
+  const items = [
+    ...getEventsForDate(selectedDateStr).map((ev) => ({ kind: 'event', title: ev.title || 'Evento', time: ev.allDay ? 'Todo el día' : [ev.time, ev.endTime].filter(Boolean).join(' – '), at: ev.allDay ? -1 : minutesOf(ev.time) ?? 24 * 60, color: ev.color || '' })),
+    ...getTasksForDate(selectedDateStr, todayStr).map((task) => ({ kind: 'task', title: task.title || 'Tarea', time: task.time || 'Tarea', at: minutesOf(task.time) ?? 24 * 60 + (task.completed ? 200 : 50), done: Boolean(task.completed), urgent: task.priority === 'urgent' })),
+  ].sort((a, b) => a.at - b.at);
+  const selected = parseLocalDate(selectedDateStr);
+  return {
+    year,
+    month,
+    days,
+    firstWeekday: (new Date(year, month, 1).getDay() + 6) % 7, // lunes = 0
+    today: todayStr.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`) ? now.getDate() : 0,
+    selectedDay: selected.getFullYear() === year && selected.getMonth() === month ? selected.getDate() : 0,
+    selectedIsToday: selectedDateStr === todayStr,
+    selected,
+    busy,
+    items,
+  };
+}
+
+/** Elige un día del mes que se ve (clic en el calendario dibujado). */
+export function selectAgendaDay(day) {
+  const dateStr = formatLocalDate(new Date(calendarCursor.getFullYear(), calendarCursor.getMonth(), day));
+  selectDay(dateStr);
+}
+
+/** Mes anterior (-1) o siguiente (1). */
+export function moveAgendaMonth(delta) {
+  calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + delta, 1);
+  renderAgenda();
+}
