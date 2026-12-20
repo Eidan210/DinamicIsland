@@ -57,7 +57,7 @@
     panelAgenda: { w: 640, h: 300, r: 46 },
     panelAjustes: { w: 640, h: 300, r: 46 },
     dictado: { w: 344, h: 76, r: 30 },
-    iaRapida: { w: 420, h: 150, r: 38 },
+    iaRapida: { w: 452, h: 150, r: 38 },
     leyendo: { w: 400, h: 96, r: 34 },
     controlPC: { w: 384, h: 40, r: 20 },
   };
@@ -360,8 +360,8 @@
 
   // Lavado de color de la carátula (solo en Música).
   // recorta un texto con «…» para que quepa en w
-  function fit(ctx, str, w, size, weight) {
-    ctx.font = `${weight} ${size}px ${FONT}`;
+  function fit(ctx, str, w, size, weight, family) {
+    ctx.font = `${weight} ${size}px ${family || FONT}`;
     if (ctx.measureText(str).width <= w) return str;
     let lo = 0, hi = str.length;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(str.slice(0, m) + '…').width <= w) lo = m; else hi = m - 1; }
@@ -577,22 +577,36 @@
       playerIcons(ctx, b.x + b.w / 2, b.y + 128, !d.paused);
     },
     permiso(ctx, b, t, d) {
-      const x = b.x + 20;
+      const x = b.x + 20, P = d.perm || null;
       const ag = agentOf(d);
       agentBadge(ctx, x, b.y + 16, 26, ag.c, ag.i);
       text(ctx, ag.name, x + 36, b.y + 23.5, 13.5, 700, rgbs(ag.c), 'left');
-      text(ctx, 'quiere ejecutar un comando', x + 36, b.y + 39, 12, 500, C.text2, 'left');
+      text(ctx, fit(ctx, P ? P.sub : 'quiere ejecutar un comando', b.w - 40 - 36 - 56, 12, 500), x + 36, b.y + 39, 12, 500, C.text2, 'left');
       kittenLaptop(ctx, b.x + b.w - 42, b.y + 30, 34, t, ag.c, 'pregunta');
       ctx.fillStyle = C.fill2; rrect(ctx, x, b.y + 52, b.w - 40, 30, 10); ctx.fill();
-      text(ctx, '$ npm test', x + 12, b.y + 67.5, 13, 500, 'rgba(255,255,255,0.82)', 'left', MONO);
-      const bw = (b.w - 40 - 10) / 2, by = b.y + 92, bh = 30;
-      ctx.fillStyle = C.button; rrect(ctx, x, by, bw, bh, bh / 2); ctx.fill();
-      text(ctx, 'Denegar', x + bw / 2, by + bh / 2 + 0.5, 13.5, 600, C.text, 'center');
-      const press = d.pressK || 0, sc = 1 - 0.06 * Math.sin(Math.PI * clamp(press, 0, 1));
-      ctx.save(); ctx.translate(x + bw + 10 + bw / 2, by + bh / 2); ctx.scale(sc, sc);
-      ctx.fillStyle = '#FFFFFF'; rrect(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill();
-      text(ctx, 'Permitir', 0, 0.5, 13.5, 600, '#000', 'center');
-      ctx.restore();
+      ctx.font = `500 13px ${MONO}`;
+      text(ctx, fit(ctx, P ? (P.shell ? '$ ' : '') + P.cmd : '$ npm test', b.w - 64, 13, 500, MONO), x + 12, b.y + 67.5, 13, 500, 'rgba(255,255,255,0.82)', 'left', MONO);
+      // botones: «En la terminal» (redondo, a la izquierda), Denegar, Siempre (si se puede) y Permitir
+      const by = b.y + 92, bh = 30, term = P && P.terminal ? bh + 8 : 0;
+      const btns = P && P.always ? ['deny', 'always', 'allow'] : ['deny', 'allow'];
+      const bw = (b.w - 40 - term - 10 * (btns.length - 1)) / btns.length;
+      const R = (d.permRects = []);
+      if (term) {
+        ctx.fillStyle = C.button; ctx.beginPath(); ctx.arc(x + bh / 2, by + bh / 2, bh / 2, 0, Math.PI * 2); ctx.fill();
+        stroke(ctx, 1.5, 'rgba(255,255,255,0.75)'); rrect(ctx, x + bh / 2 - 7, by + bh / 2 - 5.5, 14, 11, 2.5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + bh / 2 - 4, by + bh / 2 - 2); ctx.lineTo(x + bh / 2 - 1.5, by + bh / 2); ctx.lineTo(x + bh / 2 - 4, by + bh / 2 + 2); ctx.moveTo(x + bh / 2, by + bh / 2 + 2.2); ctx.lineTo(x + bh / 2 + 3.5, by + bh / 2 + 2.2); ctx.stroke();
+        R.push({ key: 'terminal', x: x - b.x, y: by - b.y, w: bh, h: bh });
+      }
+      btns.forEach((k, i) => {
+        const bx = x + term + i * (bw + 10), allow = k === 'allow';
+        const press = allow ? d.pressK || 0 : 0, sc = 1 - 0.06 * Math.sin(Math.PI * clamp(press, 0, 1));
+        ctx.save(); ctx.translate(bx + bw / 2, by + bh / 2); ctx.scale(sc, sc);
+        ctx.fillStyle = allow ? '#FFFFFF' : C.button; rrect(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill();
+        const label = k === 'deny' ? 'Denegar' : k === 'allow' ? 'Permitir' : 'Siempre';
+        text(ctx, label, 0, 0.5, 13.5, 600, allow ? '#000' : C.text, 'center');
+        ctx.restore();
+        R.push({ key: k, x: bx - b.x, y: by - b.y, w: bw, h: bh });
+      });
     },
     // Se conectan los audífonos: tarjeta corta al estilo del sistema, luego se recoge en una píldora
     audifonos(ctx, b, t, d) {
@@ -1035,56 +1049,50 @@
     earbud(ctx, cx + s * 0.33, cy - s * 0.1 - f, s, true, 0.2);
   }
   // estuche: canto redondeado, línea de la tapa, luz de estado
-  // Estuche de carga de los audífonos (dibujo propio, sin logos): la forma del estuche de verdad
-  // vista de frente y un poco desde arriba. Ancho : alto ≈ 4 : 3, esquinas de «guijarro» muy suaves,
-  // la tapa ocupa el tercio de arriba con su junta fina, la luz de estado en el centro del frente,
-  // la ranura de la correa en el costado derecho y los agujeritos del altavoz abajo.
+  // Estuche de carga de los audífonos (dibujo propio, sin logos), como el de los AirPods Pro:
+  // visto de frente y un poco desde arriba. Mide 4 de ancho por 3 de alto, tiene los bordes de
+  // arriba y abajo casi rectos y las esquinas redondas y continuas. Arriba asoma la cara de la tapa;
+  // la junta de la tapa va a un tercio; la luz de estado en el centro del frente; la ranura de la
+  // correa en el costado derecho.
   function budsCase(ctx, cx, cy, s, led) {
-    const w = s * 1.26, h = w * 0.746, x = cx - w / 2, y = cy - h / 2, r = h * 0.42;
-    const big = s >= 30;
+    const w = s * 1.26, H = w * 0.746, top = H * 0.13, h = H - top;
+    const x = cx - w / 2, y0 = cy - H / 2, y = y0 + top, r = h * 0.34;
+    const big = s >= 30, path = (yy, hh, rr) => squirclePath(ctx, x, yy, w, hh, rr, 0.85);
     // sombra suave en el suelo
-    ctx.save(); ctx.globalAlpha *= 0.38; if (big && 'filter' in ctx) ctx.filter = `blur(${(s * 0.07).toFixed(1)}px)`;
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(cx, y + h + s * 0.03, w * 0.4, s * 0.05, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    // cuerpo: blanco brillante, más claro arriba y gris perla abajo
-    ctx.save();
-    squirclePath(ctx, x, y, w, h, r, 0.72); ctx.clip();
+    ctx.save(); ctx.globalAlpha *= 0.4; if (big && 'filter' in ctx) ctx.filter = `blur(${(s * 0.06).toFixed(1)}px)`;
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(cx, y + h + s * 0.025, w * 0.42, s * 0.045, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    // cara de arriba de la tapa: una superficie clara que asoma detrás del frente
+    ctx.save(); path(y0, h * 0.6, r); ctx.clip();
+    const tg = ctx.createLinearGradient(0, y0, 0, y0 + top * 2);
+    tg.addColorStop(0, '#FDFDFE'); tg.addColorStop(1, '#E9E9EE');
+    ctx.fillStyle = tg; ctx.fillRect(x, y0, w, h * 0.6);
+    ctx.restore();
+    // frente: blanco brillante, un poco abombado (más luz en el centro, sombra hacia los lados y abajo)
+    ctx.save(); path(y, h, r); ctx.clip();
     const g = ctx.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.32, '#F7F7F9'); g.addColorStop(0.75, '#E6E6EB'); g.addColorStop(1, '#C9C9D1');
+    g.addColorStop(0, '#FBFBFD'); g.addColorStop(0.4, '#F3F3F6'); g.addColorStop(0.8, '#E2E2E8'); g.addColorStop(1, '#CFCFD7');
     ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    // volumen: los costados se oscurecen un poco (el estuche es redondo de lado)
-    const sg = ctx.createLinearGradient(x, 0, x + w, 0);
-    sg.addColorStop(0, 'rgba(120,120,135,0.22)'); sg.addColorStop(0.16, 'rgba(120,120,135,0)'); sg.addColorStop(0.84, 'rgba(120,120,135,0)'); sg.addColorStop(1, 'rgba(120,120,135,0.26)');
-    ctx.fillStyle = sg; ctx.fillRect(x, y, w, h);
-    // la cara de arriba de la tapa asoma como una franja más clara
-    const tg = ctx.createLinearGradient(0, y, 0, y + h * 0.16);
-    tg.addColorStop(0, 'rgba(255,255,255,1)'); tg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = tg; ctx.fillRect(x, y, w, h * 0.16);
-    // junta de la tapa: una línea oscura finísima con su brillo justo debajo
-    const sy = y + h * 0.31, lw = Math.max(0.7, s * 0.011);
-    ctx.fillStyle = 'rgba(70,70,82,0.42)'; ctx.fillRect(x, sy, w, lw);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x, sy + lw, w, lw * 0.9);
-    // sombra suave bajo el borde de la tapa
-    const ug = ctx.createLinearGradient(0, sy + lw, 0, sy + h * 0.12);
-    ug.addColorStop(0, 'rgba(0,0,0,0.06)'); ug.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = ug; ctx.fillRect(x, sy + lw * 2, w, h * 0.12);
-    // brillo especular en la tapa
-    ctx.globalAlpha *= 0.55; ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.ellipse(cx - w * 0.16, y + h * 0.13, w * 0.26, h * 0.05, -0.05, 0, Math.PI * 2); ctx.fill();
+    const rg = ctx.createRadialGradient(cx - w * 0.08, y + h * 0.35, 0, cx, y + h * 0.45, w * 0.62);
+    rg.addColorStop(0, 'rgba(255,255,255,0.75)'); rg.addColorStop(0.55, 'rgba(255,255,255,0)'); rg.addColorStop(1, 'rgba(110,110,125,0.28)');
+    ctx.fillStyle = rg; ctx.fillRect(x, y, w, h);
+    // canto de arriba del frente: un brillo fino donde se dobla hacia la tapa
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(x, y, w, Math.max(0.8, s * 0.012));
+    // junta de la tapa: línea fina oscura con su brillo debajo
+    const sy = y + h * 0.27, lw = Math.max(0.7, s * 0.01);
+    ctx.fillStyle = 'rgba(80,80,92,0.5)'; ctx.fillRect(x, sy, w, lw);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x, sy + lw, w, lw * 0.8);
+    const ug = ctx.createLinearGradient(0, sy + lw * 2, 0, sy + h * 0.1);
+    ug.addColorStop(0, 'rgba(0,0,0,0.05)'); ug.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ug; ctx.fillRect(x, sy + lw * 2, w, h * 0.1);
     ctx.restore();
     // ranura de la correa en el costado derecho
-    if (big) {
-      ctx.fillStyle = 'rgba(60,60,70,0.55)'; rrect(ctx, x + w - s * 0.022, cy - h * 0.02, s * 0.02, h * 0.16, s * 0.01); ctx.fill();
-      // agujeritos del altavoz, abajo a la izquierda
-      ctx.fillStyle = 'rgba(70,70,82,0.45)';
-      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(x + w * 0.24 + i * s * 0.03, y + h * 0.9, Math.max(0.5, s * 0.007), 0, Math.PI * 2); ctx.fill(); }
-    }
-    // borde: una línea de luz muy fina que define la silueta sobre el fondo oscuro
-    ctx.save(); squirclePath(ctx, x + 0.4, y + 0.4, w - 0.8, h - 0.8, r, 0.72);
-    ctx.lineWidth = Math.max(0.6, s * 0.008); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke(); ctx.restore();
-    // luz de estado en el centro del frente, debajo de la junta
-    const ly = y + h * 0.5, lr = Math.max(0.9, s * 0.024);
-    ctx.fillStyle = 'rgba(40,40,48,0.35)'; ctx.beginPath(); ctx.arc(cx, ly, lr * 1.25, 0, Math.PI * 2); ctx.fill();
-    if (led) { ctx.save(); ctx.shadowColor = led; ctx.shadowBlur = s * 0.09; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(cx, ly, lr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    if (big) { ctx.fillStyle = 'rgba(90,90,102,0.6)'; rrect(ctx, x + w - s * 0.018, y + h * 0.42, s * 0.016, h * 0.18, s * 0.008); ctx.fill(); }
+    // silueta: una línea de luz finísima que la separa del fondo oscuro
+    ctx.save(); path(y0 + 0.4, H - 0.8, r); ctx.lineWidth = Math.max(0.5, s * 0.007); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke(); ctx.restore();
+    // luz de estado en el centro del frente
+    const ly = y + h * 0.56, lr = Math.max(0.9, s * 0.022);
+    ctx.fillStyle = 'rgba(40,40,48,0.3)'; ctx.beginPath(); ctx.arc(cx, ly, lr * 1.3, 0, Math.PI * 2); ctx.fill();
+    if (led) { ctx.save(); ctx.shadowColor = led; ctx.shadowBlur = s * 0.08; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(cx, ly, lr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   }
   // anillo de batería al estilo del sistema: verde, rojo si está baja; se llena al aparecer
   function batRing(ctx, cx, cy, r, frac, k, lw) {
@@ -1906,9 +1914,10 @@
       if (shown > 0 && Math.sin(t * 7) > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x - 2, ty - 7, 1.6, 14); }
     },
     iaRapida(ctx, b, t, d) {
+      if (d.q) return iaRapidaReal(ctx, b, t, d, d.q);
       const model = d.qModel || 'Gemini', c = AIC[model], p = t - (d.qaAt != null ? d.qaAt : 0);
       const thinking = p > 1.3 && p < 3.1, answering = p >= 3.1;
-      assistantGlow(ctx, b, 38, t, 0.22 * glowEnv(p, 0, 0.6) + 0.78 * glowEnv(p, 0.9, 0.7, 3.0, 1.1));
+      assistantGlow(ctx, b, 38, t, (0.22 * glowEnv(p, 0, 0.6) + 0.78 * glowEnv(p, 0.9, 0.7, 3.0, 1.1)) / GLOW_GAIN);
       const x = b.x + 18, w = b.w - 36;
       // fila de arriba: herramientas y modelo
       const chips = [['Pantalla', 'pantalla'], ['Texto en pantalla', 'texto']];
@@ -2044,6 +2053,74 @@
   // Agenda con tus eventos y tareas (mismo dibujo que el borrador)
   const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  // IA rápida con los datos de la app: el mismo dibujo del borrador, con todas sus funciones
+  // (Pantalla, Texto en pantalla, Usar mi PC, el modelo, las ideas y Traducir). Guarda dónde
+  // quedó cada botón en Q.rects (coordenadas dentro de la isla) para que la app sepa qué se tocó.
+  function iaRapidaReal(ctx, b, t, d, Q) {
+    const model = Q.model || 'Gemini', c = AIC[model] || AIC.Gemini, p = t - (d.qaAt != null ? d.qaAt : 0);
+    const thinking = Q.busy, R = (Q.rects = []);
+    // la luz del borrador, tal cual: un destello al abrir y la luz completa mientras piensa
+    assistantGlow(ctx, b, 38, t, (0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1.2)) / GLOW_GAIN);
+    const x = b.x + 18, w = b.w - 36, ty = b.y + 14;
+    const chip = (label, key, ic, on) => {
+      ctx.font = `500 12px ${FONT}`; const cw = ctx.measureText(label).width + 34;
+      ctx.fillStyle = on ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)'; rrect(ctx, cx, ty, cw, 26, 13); ctx.fill();
+      stroke(ctx, 1.3, on ? C.text : C.text2); rrect(ctx, cx + 10, ty + 8, 12, 9, 2); ctx.stroke();
+      if (ic === 'texto') { ctx.fillStyle = on ? C.text : C.text2; ctx.fillRect(cx + 12.5, ty + 11, 7, 1.2); ctx.fillRect(cx + 12.5, ty + 13.5, 5, 1.2); }
+      if (ic === 'pantalla') { ctx.fillStyle = on ? C.text : C.text2; ctx.beginPath(); ctx.arc(cx + 16, ty + 12.5, 1.6, 0, Math.PI * 2); ctx.fill(); }
+      text(ctx, label, cx + 27, ty + 13.5, 12, 500, on ? C.text : C.text2, 'left');
+      R.push({ key, x: cx - b.x, y: ty - b.y, w: cw, h: 26 }); cx += cw + 6;
+    };
+    let cx = x;
+    chip('Pantalla', 'pantalla', 'pantalla', Q.shot);
+    chip('Texto en pantalla', 'ocr', 'texto', false);
+    // a la derecha: el modelo y «Usar mi PC» (una ficha redonda con la pantalla, verde si está encendido)
+    ctx.font = `600 12px ${FONT}`; const mw = ctx.measureText(model).width + 34;
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; rrect(ctx, x + w - mw, ty, mw, 26, 13); ctx.fill();
+    aiDot(ctx, x + w - mw + 14, ty + 13, 7, model, c); text(ctx, model, x + w - mw + 26, ty + 13.5, 12, 600, C.text, 'left');
+    R.push({ key: 'modelo', x: x + w - mw - b.x, y: ty - b.y, w: mw, h: 26 });
+    const pcx = x + w - mw - 6 - 26, pk = clamp(Q.usePcK == null ? (Q.usePc ? 1 : 0) : Q.usePcK, 0, 1);
+    ctx.fillStyle = `rgba(${Math.round(lerp(255, 52, pk))},${Math.round(lerp(255, 199, pk))},${Math.round(lerp(255, 89, pk))},${lerp(0.08, 0.22, pk)})`;
+    ctx.beginPath(); ctx.arc(pcx + 13, ty + 13, 13, 0, Math.PI * 2); ctx.fill();
+    stroke(ctx, 1.3, pk > 0.5 ? '#34C759' : C.text2); rrect(ctx, pcx + 7, ty + 8, 12, 8.5, 1.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(pcx + 10.5, ty + 19); ctx.lineTo(pcx + 15.5, ty + 19); ctx.stroke();
+    R.push({ key: 'pc', x: pcx - b.x, y: ty - b.y, w: 26, h: 26 });
+    { const kx = pcx - 24, ky = ty + 14;
+      kitten(ctx, 'sentado', kx, ky, 26, 0, { look: thinking ? 1 : 0, tilt: thinking ? Math.sin(t * 1.8) * 0.08 : 0 });
+      if (thinking) for (let i = 0; i < 3; i++) {
+        const k = Math.max(0, Math.sin(t * 4 - i * 0.8));
+        ctx.fillStyle = rgbs(c, 0.4 + 0.6 * k); ctx.beginPath(); ctx.arc(kx + 13 + i * 4.5, ky - 10 - i * 3 - k * 1.5, 1.4 + i * 0.5, 0, Math.PI * 2); ctx.fill();
+      } }
+    // caja de pregunta (el texto lo escribe el campo de verdad, que va debajo y transparente)
+    const iy = b.y + 50, ih = 36;
+    ctx.fillStyle = '#18181b'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
+    Q.input = { x: x + 16 - b.x, y: iy - b.y, w: w - 52, h: ih };
+    if (thinking) {
+      const msg = 'Michi está pensando…'; ctx.font = `500 13.5px ${FONT}`; const mw2 = ctx.measureText(msg).width;
+      const sx = x + 16 + ((t * 0.9) % 1.4) * (mw2 + 60) - 30, sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0.4)'); sg.addColorStop(0.5, '#fff'); sg.addColorStop(1, 'rgba(255,255,255,0.4)');
+      ctx.fillStyle = sg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(msg, x + 16, iy + ih / 2 + 0.5);
+    } else {
+      ctx.font = `450 13.5px ${FONT}`;
+      let v = Q.typed || '';
+      while (v.length > 1 && ctx.measureText(v).width > w - 56) v = v.slice(1);
+      text(ctx, v || 'Pregunta o escribe un cálculo', x + 16, iy + ih / 2 + 0.5, 13.5, 450, v ? C.text : C.text3, 'left');
+      if (Q.focused && Math.floor(t * 1.9) % 2 === 0) { ctx.fillStyle = rgbs(c); ctx.fillRect(x + 16 + (v ? ctx.measureText(v).width + 1 : -1), iy + ih / 2 - 9, 1.6, 18); }
+    }
+    const can = Boolean(Q.typed) || thinking;
+    ctx.fillStyle = can ? '#fff' : 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(x + w - 18, iy + ih / 2, 12, 0, Math.PI * 2); ctx.fill();
+    if (thinking) { ctx.fillStyle = '#000'; rrect(ctx, x + w - 22, iy + ih / 2 - 4, 8, 8, 2); ctx.fill(); }
+    else { stroke(ctx, 1.8, '#000'); ctx.beginPath(); ctx.moveTo(x + w - 18, iy + ih / 2 + 4.5); ctx.lineTo(x + w - 18, iy + ih / 2 - 4.5); ctx.moveTo(x + w - 22, iy + ih / 2 - 0.5); ctx.lineTo(x + w - 18, iy + ih / 2 - 5); ctx.lineTo(x + w - 14, iy + ih / 2 - 0.5); ctx.stroke(); }
+    R.push({ key: 'enviar', x: x + w - 34 - b.x, y: iy - b.y, w: 34, h: ih });
+    // las ideas del borrador, con «Crear pasos» de la app al final
+    let sx2 = x;
+    (Q.prompts || ['Resumir', 'Explicar', 'Traducir', 'Mejorar texto']).forEach((l) => {
+      ctx.font = `500 11.5px ${FONT}`; const cw = ctx.measureText(l).width + 20;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; rrect(ctx, sx2, b.y + 100, cw, 26, 13); ctx.fill();
+      text(ctx, l, sx2 + 10, b.y + 113.5, 11.5, 500, C.text2, 'left');
+      R.push({ key: 'idea:' + l, x: sx2 - b.x, y: b.y + 100 - b.y, w: cw, h: 26 }); sx2 += cw + 6;
+    });
+  }
+
   function agendaReal(ctx, b, t, A) {
     const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 232;
     ctx.fillStyle = SURF; rrect(ctx, lx, top, lw, bh, 24); ctx.fill();

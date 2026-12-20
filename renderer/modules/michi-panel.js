@@ -619,6 +619,7 @@ export function drawMenu(ctx, isl, b) {
 //  Campos de texto de verdad encima del dibujo
 // -----------------------------------------------------------------------------
 const OVERLAYS = {
+  iaRapida: () => [{ id: 'ai-quick-input', x: 34, y: 50, w: 452 - 36 - 52, h: 36, size: 13.5 }],
   panelIA: (b) => [{ id: 'chat-input', x: 22 + 16, y: 66 + 182 + 4, w: b.w - 44 - 60, h: 30, size: 13.5 }],
   panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 20, y: 66 + 66, w: b.w - 18 - (18 + 200 + 14) - 40, h: b.h - 66 - 18 - 76, size: 13.5, area: true }],
   panelPortapapeles: () => [{ id: 'clip-search', x: 18 + 32, y: 66 + 2, w: 150, h: 28, size: 12.5 }],

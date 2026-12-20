@@ -109,8 +109,10 @@ function pick() {
     const vs = document.getElementById('voice-banner')?.dataset.state || 'recording';
     return vs === 'recording' || vs === 'transcribing' || vs === 'idle' ? ['lienzo', 'dictado'] : ['mixto', 'dictado'];
   }
-  if (shape === 'decision') return ['mixto', 'permiso'];
-  if (shape === 'ai-input') return ['mixto', 'iaRapida'];
+  // permiso de un comando de una línea: la tarjeta del borrador; los demás (cambios en archivos, preguntas, planes) en HTML
+  if (shape === 'decision') return compactPermission() ? ['lienzo', 'permiso'] : ['mixto', 'permiso'];
+  // IA rápida al preguntar: la tarjeta del borrador; la respuesta, el traductor, el OCR y la calculadora en HTML
+  if (shape === 'ai-input') return quickOnCanvas() ? ['lienzo', 'iaRapida'] : ['mixto', 'iaRapida'];
   if (shape === 'expanded') {
     // el panel abierto, dibujado como el borrador (con «Vista completa» vuelve la página de siempre)
     const p = panelProto();
@@ -118,6 +120,21 @@ function pick() {
   }
   return ['html', ''];
 }
+
+function compactPermission() {
+  const el = document.getElementById('decision');
+  return Boolean(el && el.dataset.kind === 'permission' && el.dataset.compact === 'true' && el.querySelector('.decision-command'));
+}
+
+function quickOnCanvas() {
+  const ds = island.dataset;
+  const shown = (id) => { const el = document.getElementById(id); return Boolean(el && !el.hidden); };
+  return ds.aiMode !== 'translate' && ds.aiExpanded !== 'true' && ds.calcActive !== 'true'
+    && !shown('ai-ocr-pane') && !shown('ai-screen-preview-wrap') && !shown('ai-input-app-chip') && !shown('ai-input-response-wrap');
+}
+
+const QUICK_MODELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', codex: 'ChatGPT', local: 'Local' };
+const QUICK_IDEAS = ['Resumir', 'Explicar', 'Traducir', 'Mejorar texto', 'Crear pasos'];
 
 function greetingVisible() {
   const el = document.getElementById('island-greeting');
@@ -212,12 +229,27 @@ function feed(d, t, now, dt = 1 / 60) {
   if (proto === 'claude' || proto === 'hecho' || proto === 'permiso') {
     const s = aiSession() || state.ai.sessions.find((x) => x.id === state.aiDoneId) || state.ai.sessions[0];
     const src = proto === 'permiso' ? state.ai.pending[0]?.source : s?.source;
-    d.agent = src === 'agy' ? 'Antigravity' : 'Claude';
+    d.agent = src === 'agy' ? 'Antigravity' : src === 'codex' ? 'ChatGPT' : src === 'gemini' ? 'Gemini' : 'Claude';
+    if (proto === 'permiso') {
+      const dec = document.getElementById('decision');
+      const cmd = dec?.querySelector('.decision-command');
+      const shell = cmd?.dataset.shell === 'true';
+      const title = dec?.querySelector('.decision-title')?.textContent || '';
+      d.perm = {
+        cmd: (cmd?.textContent || '').trim(),
+        shell,
+        sub: shell ? 'quiere ejecutar un comando' : title.replace(/^\S+\s+/, '') || 'quiere tu permiso',
+        terminal: Boolean(dec?.querySelector('.decision-terminal')),
+        always: Boolean(dec?.querySelector('.decision-btn.is-always')),
+      };
+      d.pressK = d.pressAt != null ? Math.max(0, Math.min(1, (t - d.pressAt) / 0.22)) : 0;
+    }
     d.claudeWaiting = s?.status === 'waiting';
     if (s?.startedAt) d.claudeElapsed = ((s.endedAt || now) - s.startedAt) / 1000;
     if (proto === 'hecho' && d.checkAt == null) d.checkAt = t;
     d.checkK = d.checkAt != null ? Math.max(0, Math.min(1, (t - d.checkAt - 0.12) / 0.35)) : 1;
   } else d.checkAt = null;
+  if (proto === 'iaRapida') feedQuick(d, t);
   if (proto === 'audifonos' || proto === 'modoRuido') {
     // el aviso pone el estado arriba («Conectados») y el nombre debajo; el dibujo los quiere al revés
     d.budsName = document.getElementById('alert-body')?.textContent || 'Tus audífonos';
@@ -269,6 +301,56 @@ function feed(d, t, now, dt = 1 / 60) {
     d.words = syncWords(t);
   }
 }
+
+const quickK = { pc: null, pcV: 0, glow: 0, glowV: 0 };
+function feedQuick(d, t) {
+  const input = document.getElementById('ai-quick-input');
+  const pc = document.getElementById('quick-computer');
+  const busy = (island.dataset.quickPhase || 'idle') === 'working' || island.dataset.quickPhase === 'writing';
+  const dt = 1 / 60;
+  const pcOn = pc ? pc.checked : true;
+  if (quickK.pc == null) quickK.pc = pcOn ? 1 : 0;
+  quickK.pcV += ((((pcOn ? 1 : 0) - quickK.pc) * 320) - quickK.pcV * 2 * 0.7 * Math.sqrt(320)) * dt; quickK.pc += quickK.pcV * dt;
+  quickK.glowV += ((((busy ? 1 : 0) - quickK.glow) * 60) - quickK.glowV * 2 * 0.9 * Math.sqrt(60)) * dt; quickK.glow += quickK.glowV * dt;
+  d.q = {
+    model: QUICK_MODELS[island.dataset.quickProvider] || 'Gemini',
+    usePc: pcOn,
+    usePcK: quickK.pc,
+    busy,
+    glowK: Math.max(0, quickK.glow),
+    typed: input?.value || '',
+    focused: document.activeElement === input,
+    shot: !document.getElementById('ai-screen-preview-wrap')?.hidden,
+    prompts: QUICK_IDEAS,
+    rects: d.q?.rects || [],
+  };
+}
+
+function quickHit(key) {
+  const $ = (id) => document.getElementById(id);
+  if (key === 'pantalla') return $('ai-input-attach-btn')?.click();
+  if (key === 'ocr') return $('ai-ocr-trigger-btn')?.click();
+  if (key === 'pc') return $('quick-computer')?.click();
+  if (key === 'enviar') return $('ai-quick-submit')?.click();
+  if (key === 'modelo') {
+    const sel = $('ai-quick-provider');
+    if (!sel) return;
+    const opts = [...sel.options].filter((o) => !o.disabled);
+    const i = opts.findIndex((o) => o.value === sel.value);
+    sel.value = opts[(i + 1) % opts.length].value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+  if (key === 'idea:Traducir') return $('ai-translate-toggle')?.click();
+  if (key.startsWith('idea:')) {
+    const label = key.slice(5);
+    const btn = [...document.querySelectorAll('#quick-prompts [data-quick-prompt]')].find((b) => b.textContent.trim() === label);
+    btn?.click();
+    $('ai-quick-input')?.focus();
+  }
+}
+
+const PERM_BUTTON = { deny: '.decision-btn.is-deny', allow: '.decision-btn.is-allow', always: '.decision-btn.is-always', terminal: '.decision-terminal' };
 
 function feedDrop(d, t) {
   const el = document.getElementById('drop');
@@ -345,7 +427,7 @@ function apply() {
       if (nextProto === 'dictado' && proto === 'dictado') glow.k = Math.max(glow.k, 0.5);
     }
   }
-  if (!nextProto.startsWith('panel') || nextMode !== 'lienzo') hideOverlays();
+  if ((!nextProto.startsWith('panel') && nextProto !== 'iaRapida') || nextMode !== 'lienzo') hideOverlays();
   if (state.shape !== 'expanded') resetPanel();
   mode = nextMode;
   proto = nextProto;
@@ -450,6 +532,10 @@ function frame(ms) {
       ctx.fillRect(isl.cx - W / 2, 0, W, isl.top + Math.min(isl.r.x, isl.h.x / 2, W / 2));
     }
     isl.draw(ctx);
+    if (proto === 'iaRapida') {
+      const rect = island.getBoundingClientRect();
+      syncOverlays(proto, rect, isl.t - isl.changedAt > 0.2 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6);
+    }
     if (proto.startsWith('panel')) {
       const rect = island.getBoundingClientRect();
       const b = { x: isl.cx - M.SHAPES[proto].w / 2, y: isl.top, w: M.SHAPES[proto].w, h: M.SHAPES[proto].h };
@@ -480,7 +566,7 @@ function drawMixed(t) {
     ctx.save();
     M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
     ctx.clip();
-    M.H.assistantGlow(ctx, b, r, t, k, sc, energy);
+    M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' ? k * 2 : k, sc, energy);
     ctx.restore();
     // …y, mejor que el borrador, un halo suave que se escapa por fuera (como la luz del asistente del teléfono)
     ctx.save();
@@ -549,6 +635,18 @@ function onClick(event) {
     wake();
     return;
   }
+  if (proto === 'permiso' || proto === 'iaRapida') {
+    event.stopPropagation();
+    event.preventDefault();
+    const list = proto === 'permiso' ? isl.data.permRects || [] : isl.data.q?.rects || [];
+    const r = list.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    if (r && proto === 'permiso') { if (r.key === 'allow') isl.data.pressAt = isl.t; document.querySelector(`#decision ${PERM_BUTTON[r.key]}`)?.click(); }
+    else if (r) quickHit(r.key);
+    else if (proto === 'iaRapida') document.getElementById('ai-quick-input')?.focus();
+    apply();
+    wake();
+    return;
+  }
   const hits = HITS[proto]?.(rect.width, rect.height) || [];
   const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
   if (hit) {
@@ -595,7 +693,7 @@ export function initMichiLienzo() {
   // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…
   const watch = new MutationObserver(() => { apply(); wake(); });
   const watchAttr = (el, attrs) => el && watch.observe(el, { attributes: true, attributeFilter: attrs });
-  watchAttr(island, ['data-activity', 'data-quick-phase', 'data-cue']);
+  watchAttr(island, ['data-activity', 'data-quick-phase', 'data-cue', 'data-ai-expanded', 'data-ai-mode', 'data-calc-active', 'data-quick-provider']);
   watchAttr(document.getElementById('voice-banner'), ['data-state']);
   watchAttr(document.getElementById('island-greeting'), ['hidden']);
   watchAttr(document.getElementById('drop'), ['data-state']);
@@ -603,6 +701,8 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('ai'), ['data-chat-busy']);
   watchAttr(document.querySelector('.panel'), ['data-tab']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy', 'data-mode']);
+  watchAttr(document.getElementById('decision'), ['data-compact', 'data-kind']);
+  for (const id of ['ai-ocr-pane', 'ai-screen-preview-wrap', 'ai-input-app-chip', 'ai-input-response-wrap']) watchAttr(document.getElementById(id), ['hidden']);
   for (const id of ['clip-detail', 'agenda-task-drawer', 'agenda-event-drawer', 'agenda-ical-drawer', 'airpods-panel']) watchAttr(document.getElementById(id), ['hidden', 'data-open', 'aria-hidden']);
   window.addEventListener('michi:airpods-open', () => { apply(); wake(); });
   // Pantalla completa / modo juego: el reloj de animaciones se suspende y el lienzo también
