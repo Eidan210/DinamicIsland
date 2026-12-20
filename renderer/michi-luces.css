@@ -831,3 +831,365 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
 #stage #island:has(#ai-screen-preview-wrap:not([hidden])) #ai-input-attach-btn svg { color: #000; stroke: #000; }
 @keyframes mi-chip-on { 0% { scale: 0.9; } 60% { scale: 1.06; } 100% { scale: 1; } }
 @media (prefers-reduced-motion: reduce) { #stage #island:has(#ai-screen-preview-wrap:not([hidden])) #ai-input-attach-btn { animation: none; } }
+
+/* =============================================================================
+   IA rápida en HTML (cuando hay app a la vista, captura, cálculo o respuesta):
+   la misma tarjeta del dibujo, más redonda. Fichas de 28 px en una sola fila,
+   Michi en el hueco del medio (lo coloca el lienzo), sin espacios negros vacíos.
+   ============================================================================= */
+:root #stage #island[data-shape="ai-input"]:not([data-ai-mode="translate"]):not([data-ai-mode="ocr"]) { --quick-card-width: 600px; }
+:root #stage #island[data-shape="ai-input"]:not([data-ai-expanded="true"]):not([data-ai-mode="translate"]):is([data-michi-draw="iaRapida"]) {
+  width: 600px;
+  --island-radius: 36px;
+  border-radius: 36px;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-expanded="true"]:not([data-ai-mode="translate"]) {
+  width: 600px;
+  height: var(--ai-quick-h, 404px);
+  --island-radius: 36px;
+  border-radius: 36px;
+  background: #000;
+  background-image: none;
+}
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] { padding: 16px 18px 16px; gap: 10px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-head { gap: 6px; min-height: 28px; flex-wrap: nowrap; overflow: visible; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn, .ai-input-models, .ai-input-app-chip) {
+  height: 28px;
+  min-height: 28px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  font: 500 12px Inter, "Segoe UI", sans-serif;
+  border: 0;
+  box-shadow: none;
+}
+/* «Texto en pantalla» y «Pantalla» como botones redondos con su icono (con nombre al pasar el puntero) */
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] #ai-ocr-trigger-btn,
+:root #stage #island[data-shape="ai-input"]:not(:has(#ai-screen-preview-wrap:not([hidden]))) .ai-input-view[data-mode="ask"] #ai-input-attach-btn {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] #ai-ocr-trigger-btn .ai-attach-text,
+:root #stage #island[data-shape="ai-input"]:not(:has(#ai-screen-preview-wrap:not([hidden]))) .ai-input-view[data-mode="ask"] #ai-input-attach-btn .ai-attach-text { display: none !important; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-attach-btn svg { display: block !important; width: 15px; height: 15px; flex: 0 0 auto; color: currentColor; stroke: currentColor; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-app-chip { max-width: 150px; padding: 0 6px 0 10px; gap: 6px; color: #fff; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-app-chip .ai-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-app-chip .ai-chip-remove { width: 18px; height: 18px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 0; flex: 0 0 auto; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-spacer { flex: 1 1 auto; min-width: 58px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-mode-toggle { width: 32px; padding: 0; justify-content: center; color: #fff; font-weight: 600; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models { padding: 0 8px 0 10px; gap: 6px; color: #fff; max-width: 210px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models .quick-provider { max-width: 104px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-model-badge {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font: 600 11px Inter, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  max-width: 140px;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-close-btn { padding: 0 11px; color: rgba(255, 255, 255, 0.8); font-weight: 600; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-quick-compose { min-height: 40px; border-radius: 20px; background: #1A1A1D; padding: 0 6px 0 16px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-submit { width: 28px; height: 28px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .quick-prompts button { height: 28px; border-radius: 14px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .computer-choice { height: 28px; padding: 0 6px 0 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 0; color: rgba(255, 255, 255, 0.78); }
+:root #stage #island[data-shape="ai-input"] .ai-input-status { min-height: 40px; border-radius: 20px; background: #141416; padding: 0 6px 0 14px; gap: 10px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-status .ai-cancel-btn { width: 28px; height: 28px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-response-wrap { border-radius: 24px; background: #141416; padding: 14px 16px 12px; }
+:root #stage #island[data-shape="ai-input"] .ai-input-actions .ai-btn { height: 32px; padding: 0 14px; border-radius: 16px; gap: 6px; }
+/* Michi en el hueco del medio de la fila de arriba (el lienzo le dice dónde) */
+:root #stage #island[data-shape="ai-input"][data-michi-draw="iaRapida"] .face:is(:has(#clawd), #face) {
+  top: var(--quick-cat-y, 30px);
+  left: var(--quick-cat-x, 50%);
+  translate: -50% -50%;
+}
+
+/* =============================================================================
+   Ventanas de Michi (paleta de acciones y paneles): vidrio oscuro, esquinas de
+   28 px, sin bordes azules. La paleta (Ctrl+K) se ve como el buscador del Mac.
+   ============================================================================= */
+:root .michi-dialog {
+  border: 0 !important;
+  border-radius: 28px !important;
+  background: rgba(24, 24, 27, 0.86) !important;
+  backdrop-filter: blur(34px) saturate(1.7);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  color: #fff;
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+:root .michi-dialog[open] { animation: mi-dialog-in 340ms cubic-bezier(.2, .9, .3, 1.12) both; }
+@keyframes mi-dialog-in { from { opacity: 0; scale: 0.94; translate: 0 -8px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+:root .michi-dialog::backdrop { background: rgba(0, 0, 0, 0.22); }
+:root .michi-dialog .michi-dialog-head { gap: 10px; }
+:root .michi-dialog .michi-dialog-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 0;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
+  color: #fff;
+  box-shadow: none;
+}
+:root .michi-dialog .michi-dialog-icon svg { color: #fff; stroke: #fff; }
+:root .michi-dialog .michi-dialog-head h2 { font: 650 17px/1.2 Inter, "Segoe UI", sans-serif; letter-spacing: -0.02em; color: #fff; }
+:root .michi-dialog .michi-dialog-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.8);
+}
+:root .michi-dialog .michi-dialog-close:hover { background: rgba(255, 255, 255, 0.18); scale: 1.06; }
+:root .michi-dialog :is(input[type="text"], input[type="search"], input:not([type]), textarea, select) {
+  border: 0 !important;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #fff;
+  box-shadow: none !important;
+  outline: none;
+}
+:root .michi-dialog .michi-dialog-intro, :root .michi-dialog .michi-dialog-status { color: rgba(255, 255, 255, 0.6); }
+
+/* Paleta de acciones */
+:root .michi-dialog.action-palette { width: min(560px, calc(100vw - 32px)); padding: 16px 12px 12px; }
+:root .michi-dialog.action-palette .michi-dialog-head { padding: 0 6px 10px; }
+:root .michi-dialog.action-palette .action-palette-search {
+  position: relative;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0;
+  margin: 0 0 8px;
+}
+:root .michi-dialog.action-palette #action-palette-query {
+  width: 100%;
+  height: 48px;
+  padding: 0 70px 0 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08) !important;
+  font: 500 16px Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+:root .michi-dialog.action-palette #action-palette-query::placeholder { color: rgba(255, 255, 255, 0.38); }
+:root .michi-dialog.action-palette .action-palette-search kbd { position: absolute; right: 12px; top: 50%; translate: 0 -50%; }
+:root .michi-dialog.action-palette kbd {
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
+  font: 600 11px Inter, "Segoe UI", sans-serif;
+  padding: 3px 7px;
+  box-shadow: none;
+}
+:root .michi-dialog.action-palette .action-palette-results { gap: 2px; padding: 2px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+:root .michi-dialog.action-palette .action-palette-results > li {
+  min-height: 50px;
+  padding: 7px 10px;
+  gap: 12px;
+  border: 0 !important;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none !important;
+  transition: background-color 160ms ease, scale 200ms cubic-bezier(.2, .9, .3, 1.2);
+}
+:root .michi-dialog.action-palette .action-palette-results > li:hover { background: rgba(255, 255, 255, 0.06); }
+:root .michi-dialog.action-palette .action-palette-results > li[aria-selected="true"] { background: rgba(255, 255, 255, 0.13) !important; }
+:root .michi-dialog.action-palette .action-palette-results > li:active { scale: 0.985; }
+:root .michi-dialog.action-palette .action-palette-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 0 !important;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #5E5E66, #3A3A40);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+:root .michi-dialog.action-palette .action-palette-icon svg { width: 18px; height: 18px; color: #fff; stroke: #fff; }
+:root .michi-dialog.action-palette li:is([data-icon="i-timer"], [data-icon*="focus"]) .action-palette-icon { background: linear-gradient(160deg, #FF9F0A, #FF6B00); }
+:root .michi-dialog.action-palette li:is([data-icon*="ai"], [data-icon="i-bolt"]) .action-palette-icon { background: linear-gradient(160deg, #A67CFF, #5E5CE6); }
+:root .michi-dialog.action-palette li:is([data-icon="i-w-note"], [data-icon="i-library"], [data-icon="i-lyrics"]) .action-palette-icon { background: linear-gradient(160deg, #FFD60A, #FF9F0A); }
+:root .michi-dialog.action-palette li:is([data-icon*="home"], [data-icon="i-folder"], [data-icon="i-search"], [data-icon="i-pin"]) .action-palette-icon { background: linear-gradient(160deg, #64D2FF, #0A84FF); }
+:root .michi-dialog.action-palette li:is([data-icon*="music"], [data-icon="i-mic"], [data-icon="i-record"]) .action-palette-icon { background: linear-gradient(160deg, #FF6482, #FF2D55); }
+:root .michi-dialog.action-palette li:is([data-icon*="gaming"], [data-icon="i-bar-chart"], [data-icon="i-copy"]) .action-palette-icon { background: linear-gradient(160deg, #30D158, #00A86B); }
+:root .michi-dialog.action-palette li:is([data-icon="i-monitor"], [data-icon="i-layouts"], [data-icon="i-app-window"]) .action-palette-icon { background: linear-gradient(160deg, #7D7AFF, #5856D6); }
+:root .michi-dialog.action-palette .action-palette-labels strong { font: 600 14px/1.25 Inter, "Segoe UI", sans-serif; color: #fff; letter-spacing: -0.01em; }
+:root .michi-dialog.action-palette .action-palette-labels small { font: 450 12px/1.3 Inter, "Segoe UI", sans-serif; color: rgba(255, 255, 255, 0.5); }
+:root .michi-dialog.action-palette .action-palette-keys { padding: 10px 8px 0; color: rgba(255, 255, 255, 0.45); font: 500 11.5px Inter, "Segoe UI", sans-serif; border-top: 0.5px solid rgba(255, 255, 255, 0.08); margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { :root .michi-dialog[open] { animation: none; } }
+
+/* Botón principal de cada ventana: píldora blanca con texto negro (como en la isla), sin azul */
+:root .michi-dialog :is(#recall-ask, #write-go, #study-make, #know-add, #tsel-replace, .notice-draft-primary, .agent-allow) {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #000 !important;
+  font-weight: 600;
+  box-shadow: none !important;
+  transition: scale 200ms cubic-bezier(.2, .9, .3, 1.3), filter 160ms ease;
+}
+:root .michi-dialog :is(#recall-ask, #write-go, #study-make, #know-add, #tsel-replace):hover:not(:disabled) { scale: 1.04; filter: brightness(0.92); }
+:root .michi-dialog :is(#recall-ask, #write-go, #study-make, #know-add, #tsel-replace):active:not(:disabled) { scale: 0.95; }
+:root .michi-dialog :is(#recall-ask, #write-go, #study-make, #know-add, #tsel-replace):disabled { background: rgba(255, 255, 255, 0.14) !important; color: rgba(255, 255, 255, 0.4) !important; }
+:root .michi-dialog :is(button, [tabindex]):focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4) !important; outline-offset: 2px; }
+:root .michi-dialog :is(input, textarea, select):focus, :root .michi-dialog :is(input, textarea, select):focus-visible { outline: none !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important; }
+/* al abrir, el foco cae en la X: sin anillo, solo un poco más clara */
+:root .michi-dialog :is(.michi-dialog-close, #github-refresh):focus-visible { outline: none !important; background: rgba(255, 255, 255, 0.16); }
+:root .michi-dialog .write-chip[aria-pressed="true"], :root .michi-dialog .write-chip[aria-checked="true"], :root .michi-dialog .write-chip.is-active { background: #fff; color: #000; }
+:root .michi-dialog .write-chip[aria-pressed="true"] span, :root .michi-dialog .write-chip[aria-checked="true"] span, :root .michi-dialog .write-chip.is-active span { color: #000; }
+:root .michi-dialog .write-chip span { color: inherit; }
+:root .michi-dialog .qc-orb { background: #fff; color: #000; }
+/* «Usar mi PC» y los interruptores de la isla: verde como en el dibujo */
+:root #stage #island { --computer-tone: #30D158; }
+:root #stage #status-dot { background: #30D158; }
+:root .michi-dialog { --qc-on: #30D158; }
+:root .michi-dialog .write-chip[aria-checked="true"] { box-shadow: none; }
+
+/* =============================================================================
+   Dictado listo: tarjeta redonda como la isla. Check verde lleno, el texto
+   grande sobre un fondo suave y los botones en píldoras (Pegar en blanco).
+   ============================================================================= */
+:root #stage #island[data-shape="voice"]:is([data-voice-state="done"], [data-voice-state="transcribed"], :has(.voice-banner[data-state="done"])) {
+  width: 540px;
+  --island-radius: 36px;
+  border-radius: 36px;
+  background: #000;
+  background-image: none;
+}
+:root #stage #island[data-shape="voice"] #voice-banner[data-state="done"] { padding: 18px 20px 16px; row-gap: 12px; }
+:root #stage #island #voice-banner[data-state="done"] .voice-banner-left { gap: 12px; align-items: center; }
+:root #stage #island #voice-banner[data-state="done"] .voice-mic-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border: 0;
+  border-radius: 50%;
+  background: #30D158;
+  color: #000;
+  box-shadow: 0 0 0 4px rgba(48, 209, 88, 0.16);
+  animation: mi-ready-pop 420ms cubic-bezier(.2, .9, .3, 1.35) both;
+}
+:root #stage #island #voice-banner[data-state="done"] .voice-ready-glyph { width: 17px; height: 17px; stroke: #000; stroke-width: 2.6; fill: none; }
+@keyframes mi-ready-pop { 0% { scale: 0.4; opacity: 0; } 70% { scale: 1.1; opacity: 1; } 100% { scale: 1; } }
+:root #stage #island #voice-banner[data-state="done"] .voice-status-text { font: 650 15px/1.2 Inter, "Segoe UI", sans-serif; letter-spacing: -0.02em; color: #fff; }
+:root #stage #island #voice-banner[data-state="done"] .voice-shortcut-hint { font: 500 12px/1.3 Inter, "Segoe UI", sans-serif; color: rgba(255, 255, 255, 0.5); }
+:root #stage #island #voice-banner[data-state="done"] .voice-result-wrap { border: 0; background: transparent; padding: 0; }
+:root #stage #island #voice-banner[data-state="done"] .voice-transcript {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: 500 15px/1.45 Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+  outline: none;
+  resize: none;
+}
+:root #stage #island #voice-banner[data-state="done"] .voice-transcript:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+:root #stage #island #voice-banner[data-state="done"] .voice-actions { gap: 8px; }
+:root #stage #island #voice-banner[data-state="done"] .voice-btn {
+  height: 34px;
+  padding: 0 14px;
+  gap: 6px;
+  border: 0;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: 600 13px Inter, "Segoe UI", sans-serif;
+  box-shadow: none;
+}
+:root #stage #island #voice-banner[data-state="done"] .voice-btn svg { width: 15px; height: 15px; }
+:root #stage #island #voice-banner[data-state="done"] #voice-btn-paste.is-primary { background: #fff; color: #000; padding: 0 18px; }
+:root #stage #island #voice-banner[data-state="done"] #voice-btn-paste.is-primary svg { color: #000; stroke: #000; fill: #000; }
+:root #stage #island #voice-banner[data-state="done"] .voice-btn.is-close { width: 34px; padding: 0; justify-content: center; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.7); }
+@media (prefers-reduced-motion: reduce) { :root #stage #island #voice-banner[data-state="done"] .voice-mic-icon { animation: none; } }
+
+/* =============================================================================
+   Vista completa de IA (el chat): tarjetas redondas sin bordes de colores,
+   controles segmentados como en iOS, la caja de escribir sin borde azul y el
+   selector de modelo con su nombre entero.
+   ============================================================================= */
+:root #stage #ai .ai-head { gap: 8px; }
+:root #stage #ai .segmented { padding: 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.07); box-shadow: none; }
+:root #stage #ai .segmented .segmented-indicator { border-radius: 999px; background: rgba(255, 255, 255, 0.18); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+:root #stage #ai .segmented .segment { border: 0 !important; border-radius: 999px; color: rgba(255, 255, 255, 0.6); font-weight: 600; }
+:root #stage #ai .segmented .segment.is-active { color: #fff; }
+:root #stage #ai #chat-model-trigger {
+  width: auto;
+  min-width: 0;
+  max-width: 190px;
+  height: 30px;
+  padding: 0 10px 0 12px;
+  gap: 6px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+:root #stage #ai #chat-model-trigger .chat-model-current { max-width: none; overflow: visible; }
+:root #stage #ai #chat-model-trigger .model-current-part > span { white-space: nowrap; overflow: visible; text-overflow: clip; max-width: none; }
+:root #stage #ai .ai-head .icon-btn { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.07); }
+/* mensajes */
+:root #stage #ai .msg-user .msg-bubble { border: 0; border-radius: 20px; background: #2C2C2E; color: #fff; padding: 8px 14px; }
+:root #stage #ai .msg-ai {
+  border: 0 !important;
+  border-radius: 24px;
+  background: #141416 !important;
+  box-shadow: none !important;
+  padding: 14px 16px;
+}
+:root #stage #ai .msg-ai::before, :root #stage #ai .msg-ai::after { display: none !important; }
+:root #stage #ai .msg-head .msg-name { font-weight: 650; }
+:root #stage #ai .msg-head .msg-meta { color: rgba(255, 255, 255, 0.45); }
+:root #stage #ai .msg-copy, :root #stage #ai .msg-reuse { border: 0 !important; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.8); }
+:root #stage #ai .msg-process { border: 0 !important; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+:root #stage #ai .msg-body { color: rgba(255, 255, 255, 0.92); font-size: 14px; line-height: 1.5; }
+/* herramientas y caja de escribir */
+:root #stage #ai :is(.chat-attach-btn, #chat-suggest-note, .composer-tools > button) {
+  height: 30px;
+  padding: 0 12px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-weight: 600;
+}
+:root #stage #ai :is(.chat-attach-btn, #chat-suggest-note, .composer-tools > button) svg { color: currentColor; stroke: currentColor; }
+:root #stage #ai .computer-choice { height: 30px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.07); padding: 0 6px 0 12px; }
+:root #stage .computer-choice input:checked { background: #30D158 !important; }
+:root #stage #ai .composer {
+  min-height: 48px;
+  padding: 0 8px 0 18px;
+  border: 0 !important;
+  border-radius: 24px;
+  background: #1A1A1D;
+  box-shadow: none !important;
+}
+:root #stage #ai .composer:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important; }
+:root #stage #ai .composer-input { color: #fff; font-size: 14px; }
+:root #stage #ai .composer-send { width: 32px; height: 32px; border-radius: 50%; background: #fff; color: #000; }
+:root #stage #ai .composer-send:disabled { background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.4); }
+:root #stage #ai .composer-foot { color: rgba(255, 255, 255, 0.38); }
+:root #stage #ai .composer-foot kbd { border: 0; border-radius: 5px; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.6); box-shadow: none; }
+/* la fila de arriba en dos: modo arriba y, debajo, con quién hablas, el modelo y las acciones (nada se corta) */
+:root #stage #ai:has(#ai-mode-chat.is-active) .ai-head { flex-wrap: wrap; row-gap: 8px; height: auto; min-height: 36px; }
+:root #stage #ai:has(#ai-mode-chat.is-active) .ai-head-end { flex: 1 1 100%; justify-content: flex-start; gap: 8px; }
+:root #stage #ai:has(#ai-mode-chat.is-active) .ai-head-end #chat-model-trigger { margin-left: auto; }
+
+/* Avisos y decisiones con las esquinas de la isla (más redondas) y los iconos de estado con color de sistema */
+:root #stage #island[data-shape="alert"]:not([data-michi-canvas="on"]) { --island-radius: 28px; border-radius: 28px; }
+:root #stage #island[data-shape="decision"]:not([data-michi-canvas="on"]) { --island-radius: 34px; border-radius: 34px; }
+:root #stage #island[data-shape="alert"] .alert[data-tone="error"] :is(.alert-icon, .alert-glyph) { color: #FF453A; }
+:root #stage #island[data-shape="alert"] .alert[data-tone="error"] svg { color: #FF453A; fill: currentColor; }
+/* IA rápida: con el modelo activo a la vista, el selector queda en su logo y el nombre del modelo entra completo */
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models:has(.ai-input-model-badge:not([hidden])) .quick-provider-trigger-name { display: none; }
+:root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models:has(.ai-input-model-badge:not([hidden])) .ai-input-model-badge { flex: 0 0 auto; }

@@ -312,6 +312,12 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onChange: (callback) => subscribe('lyrics:state', callback),
   },
 
+  // ---------- Micrófono y cámara en uso (punto naranja y verde) ----------
+  privacy: {
+    getState: () => ipcRenderer.invoke('privacy:get'),
+    onChange: (callback) => subscribe('privacy:state', callback),
+  },
+
   // ---------- Salidas de audio ----------
   audio: {
     /** Devuelve (Promise) { devices: [{ id, name, isDefault }], pendingId }. */

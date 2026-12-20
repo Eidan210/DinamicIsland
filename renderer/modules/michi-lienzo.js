@@ -213,7 +213,8 @@ function syncWords(t) {
 
 function feed(d, t, now, dt = 1 / 60) {
   if (proto.startsWith('panel')) {
-    feedPanel(proto, d, t, dt, { buds });
+    // la pestaña de antes se sigue dibujando un instante al cambiar: conserva sus datos reales
+    feedPanel(proto, d, t, dt, { buds, prev: isl.t - isl.changedAt < 0.6 ? isl.prev : '' });
     if (proto === 'panelInicio' || proto === 'panelMusica') syncArt(d);
     return;
   }
@@ -648,6 +649,15 @@ function frame(ms) {
   }
 
   if (ghost) { box = union(box, { x: ghost.x, y: ghost.y, w: ghost.w, h: ghost.h }); moving = true; }
+  {
+    const want = privacy.mic || privacy.cam ? 1 : 0;
+    if (reduced) privacy.k = want;
+    else { privacy.v += ((want - privacy.k) * 220 - privacy.v * 2 * 0.62 * Math.sqrt(220)) * dt; privacy.k += privacy.v * dt; }
+    if (Math.abs(want - privacy.k) > 0.004 || Math.abs(privacy.v) > 0.01) moving = true;
+    else privacy.k = want;
+    const pb = privacyBox();
+    if (pb) box = union(box, { x: pb.x - 6, y: pb.y - 6, w: pb.w + 12, h: pb.h + 12 });
+  }
   const clearBox = union(prevBox, box);
   if (ks !== 1 || smart.wasScaled) ctx.clearRect(0, 0, canvas.width, canvas.height);
   else if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
@@ -688,6 +698,7 @@ function frame(ms) {
   }
   if (mode !== 'lienzo') drawGhost();
   else if (ghost) { ghost.c.width = 0; ghost = null; }
+  drawPrivacy();
 
   if (showFps) drawFps();
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy());
@@ -790,6 +801,41 @@ function drawLectura(t, b) {
   ctx.restore();
 }
 
+/** IA rápida en HTML: Michi se sienta en el hueco libre de la fila de arriba, sin tapar ningún botón. */
+function placeQuickCat() {
+  const sp = island.querySelector('#ai-input-view[data-mode="ask"] .ai-input-spacer');
+  if (!sp || !sp.offsetParent) { island.style.removeProperty('--quick-cat-x'); island.style.removeProperty('--quick-cat-y'); return; }
+  const ir = island.getBoundingClientRect(), r = sp.getBoundingClientRect();
+  const k = island.offsetWidth ? ir.width / island.offsetWidth : 1;
+  const x = Math.round((r.left + r.width / 2 - ir.left) / k), y = Math.round((r.top + r.height / 2 - ir.top) / k);
+  if (x !== quickCat.x || y !== quickCat.y) {
+    quickCat.x = x; quickCat.y = y;
+    island.style.setProperty('--quick-cat-x', `${x}px`);
+    island.style.setProperty('--quick-cat-y', `${y}px`);
+  }
+}
+const quickCat = { x: 0, y: 0 };
+
+// Punto naranja (micrófono) o verde (cámara) junto a la isla mientras otra app los usa, como en el teléfono
+const privacy = { mic: false, cam: false, k: 0, v: 0, col: '#FF9F0A' };
+function privacyBox() {
+  if (privacy.k < 0.01) return null;
+  const r = island.getBoundingClientRect();
+  return { x: r.right + 2, y: r.top, w: 22, h: Math.min(r.height, 40) };
+}
+function drawPrivacy() {
+  const pb = privacyBox();
+  if (!pb) return;
+  const k = Math.max(0, privacy.k), x = pb.x + 9, y = pb.y + pb.h / 2;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = Math.min(1, k);
+  ctx.shadowColor = privacy.col; ctx.shadowBlur = 6;
+  ctx.fillStyle = privacy.col;
+  ctx.beginPath(); ctx.arc(x, y, 3.6 * Math.min(1.15, k), 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 function drawMixed(t) {
   const rect = island.getBoundingClientRect();
   // la isla de HTML tiene esquinas redondas normales (border-radius): la luz sigue esa misma forma
@@ -818,6 +864,7 @@ function drawMixed(t) {
     M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' || proto === 'panel' ? k * 0.14 : k * 0.45, sc, proto === 'iaRapida' ? energy * 0.4 : energy);
     ctx.restore();
   }
+  if (proto === 'iaRapida') placeQuickCat();
   if (proto === 'lectura') drawLectura(t, b);
   if (proto === 'permiso') {
     const d = isl.data;
@@ -941,6 +988,16 @@ export function initMichiLienzo() {
   window.notch?.onSmartCompactChange?.((active) => { smart.fullscreen = active; syncSmart(); });
   window.notch?.onSettingsChange?.(() => syncSmart());
   smartActive();
+  // micrófono y cámara en uso: el punto aparece y sigue a la isla si cambia de tamaño
+  const onPrivacy = (p) => {
+    privacy.mic = Boolean(p?.mic);
+    privacy.cam = Boolean(p?.cam);
+    privacy.col = privacy.cam ? '#30D158' : '#FF9F0A';
+    wake();
+  };
+  window.notch?.privacy?.getState?.().then(onPrivacy).catch(() => {});
+  window.notch?.privacy?.onChange?.(onPrivacy);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (privacy.mic || privacy.cam) wake(); }).observe(island);
   island.addEventListener('click', onClick, true);
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar

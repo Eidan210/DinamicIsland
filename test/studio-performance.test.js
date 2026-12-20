@@ -523,21 +523,21 @@ test('ai-quick.js restores --ai-quick-h after ask -> translate -> ask and ask ->
 
   context.api.syncQuickInput();
   flushRaf();
-  assert.equal(props.get('--ai-quick-h'), '196px');
+  assert.equal(props.get('--ai-quick-h'), '168px');
 
   context.api.setMode('translate', { focus: false });
   assert.equal(props.has('--ai-quick-h'), false, 'translate mode clears --ai-quick-h');
 
   context.api.setMode('ask', { focus: false });
   flushRaf();
-  assert.equal(props.get('--ai-quick-h'), '196px', 'ask -> translate -> ask restores --ai-quick-h');
+  assert.equal(props.get('--ai-quick-h'), '168px', 'ask -> translate -> ask restores --ai-quick-h');
 
   context.api.setMode('ocr', { focus: false });
   assert.equal(props.has('--ai-quick-h'), false, 'ocr mode clears --ai-quick-h');
 
   context.api.setMode('ask', { focus: false });
   flushRaf();
-  assert.equal(props.get('--ai-quick-h'), '196px', 'ask -> ocr -> ask restores --ai-quick-h');
+  assert.equal(props.get('--ai-quick-h'), '168px', 'ask -> ocr -> ask restores --ai-quick-h');
 
   // Also ensure switching away before rAF flushes cancels the pending ask rAF
   context.api.syncQuickInput({ forceMeasure: true });

@@ -82,6 +82,8 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const lerp = (a, b, t) => a + (b - a) * t;
   const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  // como easeOut, pero se pasa un poquito y vuelve (el rebote suave de iOS)
+  const backOut = (t) => { const x = clamp(t, 0, 1) - 1; return 1 + 2.2 * x * x * x + 1.2 * x * x; };
   const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   // luces de IA que entran y salen suave: sube en 'inn' s desde 'a' y baja en 'out' s desde 'b'
   const glowEnv = (p, a, inn, b, out) => smooth((p - a) / inn) * (b == null ? 1 : 1 - smooth((p - b) / out));
@@ -327,26 +329,85 @@
       ctx.restore();
     }
   }
-  // Michi en reposo: duerme, a ratos se despierta, mira, da un paseíto y vuelve a acostarse (ciclo de 18 s)
+  // Michi en reposo: duerme y, cada rato, se despierta a hacer algo distinto (vuelta de 24 s):
+  // da un paseíto, persigue una luciérnaga, se estira con un bostezo o se lava la patita.
   function michiIdle(ctx, cx, cy, h, t) {
-    const p = t % 18;
-    if (p < 11) { kitten(ctx, 'durmiendo', cx, cy, h, 0); sleepZ(ctx, cx + h * 0.35, cy - h * 0.2, h * 0.55, t); return; }
-    if (p < 11.5) { const k = (p - 11) / 0.5; kitten(ctx, 'acostado', cx, cy + 1, h * 0.92, 0, { squash: -0.12 * Math.sin(k * Math.PI), breathe: 0 }); return; }
-    if (p < 13.2) { const q = p - 11.5; kitten(ctx, 'sentado', cx, cy - 1, h * 1.04, 0, { look: q < 0.6 ? 0 : q < 1.1 ? -1 : 1, squash: q < 0.25 ? 0.12 * (1 - q / 0.25) : 0 }); return; }
-    if (p < 15.6) {
-      const q = p - 13.2, out = q < 1.2, k = out ? q / 1.2 : (q - 1.2) / 1.2, dx = -16 * (out ? k : 1 - k);
-      const fr = 'caminando_' + (1 + Math.floor(t * 9) % 4);
-      kitten(ctx, fr, cx + dx, cy - 1 - Math.abs(Math.sin(t * 18)) * 0.6, h * 0.98, 0, { flip: out });
+    const L = 24, n = Math.floor(t / L) % 4, p = t % L;
+    const sleep = () => { kitten(ctx, 'durmiendo', cx, cy, h, 0); sleepZ(ctx, cx + h * 0.35, cy - h * 0.2, h * 0.55, t); };
+    if (p < 9) return sleep();
+    if (p < 9.5) { const k = (p - 9) / 0.5; kitten(ctx, 'acostado', cx, cy + 1, h * 0.92, 0, { squash: -0.12 * Math.sin(k * Math.PI), breathe: 0 }); return; }
+    const q = p - 9.5; // 0 → 10,5 s de actividad
+    if (q < 10.5) {
+      if (n === 0) {
+        // paseíto: mira a los lados, camina un poco y vuelve
+        if (q < 1.7) { kitten(ctx, 'sentado', cx, cy - 1, h * 1.04, 0, { look: q < 0.6 ? 0 : q < 1.1 ? -1 : 1, squash: q < 0.25 ? 0.12 * (1 - q / 0.25) : 0 }); return; }
+        if (q < 4.1) {
+          const w = q - 1.7, out = w < 1.2, k = out ? w / 1.2 : (w - 1.2) / 1.2, dx = -16 * (out ? k : 1 - k);
+          kitten(ctx, 'caminando_' + (1 + Math.floor(t * 9) % 4), cx + dx, cy - 1 - Math.abs(Math.sin(t * 18)) * 0.6, h * 0.98, 0, { flip: out });
+          return;
+        }
+        kitten(ctx, 'sentado', cx, cy - 1, h * 1.04, 0, { look: Math.sin(q * 1.3) > 0.6 ? 1 : 0 });
+      } else if (n === 1) {
+        // una luciérnaga pasa cerca: la sigue con la mirada y salta a atraparla
+        const fx = cx - h * 0.9 + Math.sin(q * 1.9) * h * 0.55, fy = cy - h * 0.28 + Math.sin(q * 3.1) * h * 0.16;
+        const caught = q > 6.2, glowA = caught ? clamp(1 - (q - 6.2) / 0.5, 0, 1) : clamp(q / 0.6, 0, 1);
+        if (glowA > 0.01) {
+          ctx.save(); ctx.globalAlpha *= glowA * (0.75 + 0.25 * Math.sin(q * 9));
+          const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, h * 0.32);
+          g.addColorStop(0, 'rgba(255,236,140,0.95)'); g.addColorStop(0.3, 'rgba(255,214,90,0.45)'); g.addColorStop(1, 'rgba(255,200,60,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, h * 0.32, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FFF6C8'; ctx.beginPath(); ctx.arc(fx, fy, h * 0.05, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        if (q > 5.4 && q < 6.4) { michiHop(ctx, 'sentado', cx - 4 * Math.sin((q - 5.4) * Math.PI), cy - 1, h * 1.04, (q - 5.4) / 1); return; }
+        kitten(ctx, 'sentado', cx, cy - 1, h * 1.04, 0, { look: fx < cx - 2 ? -1 : 1, flip: caught && q < 8 });
+        if (caught && q < 7.4) burst(ctx, cx - h * 0.35, cy - h * 0.35, h * 0.6, (q - 6.2) / 1.2, '#FFD60A');
+      } else if (n === 2) {
+        // se estira (largo y bajito), bosteza y se sienta
+        if (q < 2.4) { const k = Math.sin(clamp(q / 2.4, 0, 1) * Math.PI); kitten(ctx, 'acostado', cx - 2 * k, cy + 1, h * 0.92, 0, { squash: 0.2 * k, breathe: 0 }); return; }
+        if (q < 4.4) { const k = Math.sin(clamp((q - 2.4) / 2, 0, 1) * Math.PI); kitten(ctx, 'sentado', cx, cy - 1, h * 1.04, 0, { squash: -0.1 * k, blink: k > 0.3 });
+          if (k > 0.3) { ctx.save(); ctx.globalAlpha *= (k - 0.3) / 0.7; ctx.fillStyle = '#F2A0B6'; ctx.beginPath(); ctx.ellipse(cx - h * 0.02, cy - h * 0.12, h * 0.07, h * 0.08 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+          return; }
+        kitten(ctx, 'sentado', cx, cy - 1, h * 1.04, 0, { look: (q % 3) < 1 ? -1 : 0 });
+      } else {
+        // se lava: levanta la patita varias veces, se peina y queda contento
+        const lick = q > 0.8 && q < 6 && Math.floor(q * 2.6) % 2 === 0;
+        kitten(ctx, lick ? 'saludando' : 'sentado', cx, cy - 1 + (lick ? 0.4 : 0), h * 1.04, 0, { tilt: lick ? -0.06 : 0, blink: lick });
+        if (q > 6 && q < 7.6) burst(ctx, cx, cy - h * 0.45, h * 0.55, (q - 6) / 1.6, '#FFD3B0');
+      }
       return;
     }
-    if (p < 16.4) { kitten(ctx, 'acostado', cx, cy + 1, h * 0.92, 0, { squash: 0.08 * Math.sin((p - 15.6) / 0.8 * Math.PI) }); return; }
-    kitten(ctx, 'durmiendo', cx, cy, h, 0); sleepZ(ctx, cx + h * 0.35, cy - h * 0.2, h * 0.55, t);
+    if (p < L - 2.5) { kitten(ctx, 'acostado', cx, cy + 1, h * 0.92, 0, { squash: 0.08 * Math.sin((p - 20) / 1.5 * Math.PI) }); return; }
+    sleep();
   }
   // Saltito de alegría: sube, se estira y cae aplastándose un poco
   function michiHop(ctx, pose, cx, cy, h, k) {
     k = clamp(k, 0, 1);
     const up = Math.sin(k * Math.PI), land = k > 0.85 ? Math.sin((k - 0.85) / 0.15 * Math.PI) : 0;
     kitten(ctx, up > 0.5 ? 'saludando' : pose, cx, cy - up * h * 0.32, h, 0, { squash: k < 0.12 ? 0.14 * Math.sin(k / 0.12 * Math.PI) : land * 0.12 - up * 0.06 });
+  }
+  // Michi en Focus: sentado muy quieto, con los ojos cerrados, flota un poquito con un aura naranja que respira.
+  // En el descanso: se tumba a jugar con un ovillo verde que rueda de un lado a otro.
+  function michiFocus(ctx, cx, cy, h, t, mode) {
+    if (mode === 'break') {
+      const ph = t * 1.3, bx = cx - h * 0.95 + Math.sin(ph) * h * 0.38, near = Math.sin(ph) > 0.75;
+      const br = h * 0.16, by = cy + h * 0.33 - br;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(ph * 3);
+      ctx.fillStyle = '#30D158'; ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2); ctx.fill();
+      stroke(ctx, 1, 'rgba(0,60,20,0.55)'); ctx.beginPath(); ctx.arc(0, 0, br * 0.6, 0.4, 2.6); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, br * 0.6, 3.5, 5.6); ctx.stroke();
+      ctx.restore();
+      kitten(ctx, near ? 'saludando' : 'acostado', cx, cy + (near ? -1 : 1), near ? h : h * 0.86, 0, { look: -1, flip: false, tilt: near ? -0.05 : 0 });
+      return;
+    }
+    if (mode === 'focus') {
+      const fl = Math.sin(t * 1.4) * h * 0.04, pulse = 0.5 + 0.5 * Math.sin(t * 1.6);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, h * 0.75);
+      g.addColorStop(0, `rgba(255,159,10,${0.2 + 0.12 * pulse})`); g.addColorStop(1, 'rgba(255,159,10,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, h * 0.75, 0, Math.PI * 2); ctx.fill();
+      kitten(ctx, 'sentado', cx, cy - 1 + fl, h, 0, { blink: true, breathe: 0.6 });
+      return;
+    }
+    kitten(ctx, 'acostado', cx, cy + 1, h * 0.82, 0, { look: (t % 6) < 2 ? -1 : 0, flip: true });
   }
   // chispitas que salen del gatito cuando algo termina bien
   function burst(ctx, cx, cy, s, k, col) {
@@ -621,8 +682,8 @@
       else waveBars(ctx, b.x + b.w - 30, b.y + b.h / 2, t, d.tint ? rgbs(d.tint.map((v) => Math.round(v + (255 - v) * 0.35))) : C.music, 4, 3, 3, 16);
     },
     temporizador(ctx, b, t, d) {
-      ring(ctx, b.x + 19, b.y + b.h / 2, 8, d.timerFrac, C.orange, 2.6);
-      kitten(ctx, 'acostado', b.x + b.w / 2, b.y + b.h / 2 + 1, 18, 0, { look: (t % 6) < 2 ? -1 : 0, flip: true });
+      ring(ctx, b.x + 19, b.y + b.h / 2, 8, d.timerFrac, d.timerBreak ? C.green : C.orange, 2.6);
+      michiFocus(ctx, b.x + b.w / 2, b.y + b.h / 2 + 1, 21, t, d.timerPaused ? 'pausa' : d.timerBreak ? 'break' : 'focus');
       text(ctx, fmt(d.timerLeft), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 15, 600, d.timerPaused ? C.text2 : d.timerBreak ? C.green : C.orange, 'right');
     },
     claude(ctx, b, t, d) {
@@ -959,10 +1020,12 @@
     // gatito arriba en el centro
     const st = isl.state;
     const pose = st === 'panelFocus' ? 'acostado' : 'sentado';
+    const FF = st === 'panelFocus' && isl.data.f;
     const kxx = Math.max(b.x + b.w / 2 + 62, rs[4].x + rs[4].w + 34);
     if (st === 'panelMusica') kittenDJ(ctx, kxx, y + h / 2 + 1, 24, isl.t, clamp(isl.data.mk == null ? 1 : isl.data.mk, 0, 1));
     else if (st === 'panelAudifonos' && !(isl.t - isl.changedAt < 0.55)) kittenBuds(ctx, kxx, y + h / 2 + 1, 24, { tilt: Math.sin(isl.t * 2) * 0.05 });
     else if (isl.t - isl.changedAt < 0.55 && isPanel(isl.prev)) michiHop(ctx, pose, kxx, y + h / 2 + 1, 24, (isl.t - isl.changedAt) / 0.55);
+    else if (FF && FF.running) michiFocus(ctx, kxx, y + h / 2 + 1, 22, isl.t, FF.isBreak ? 'break' : 'focus');
     else kitten(ctx, pose, kxx, y + h / 2 + 1, pose === 'acostado' ? 18 : 24);
     // herramientas: solo cuatro, grises
     const names = ['buscar', 'ajustes', 'cerrar'];
@@ -2291,8 +2354,18 @@
       if (P.some((q) => q.active)) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, rx + 3 + pw * pk, top + 49, pw - 6, 42, 17); ctx.fill(); }
       P.forEach((q, i) => { text(ctx, q.name, rx + pw * i + pw / 2, top + 63.5, 12.5, 600, q.active ? C.text : C.text2, 'center'); text(ctx, q.sub, rx + pw * i + pw / 2, top + 80, 11, 500, C.text3, 'center'); });
       const sc = 1 - 0.05 * Math.sin(Math.PI * clamp(d.focusPressK || 0, 0, 1));
-      ctx.save(); ctx.translate(rx + rw / 2, top + 124); ctx.scale(sc, sc);
-      ctx.fillStyle = run ? C.button : '#fff'; rrect(ctx, -rw / 2, -20, rw, 40, 20); ctx.fill();
+      // con una sesión en marcha o en pausa aparece «Terminar» a la derecha (se desliza desde el botón)
+      const endK = clamp(F && F.endK != null ? F.endK : 0, 0, 1.1), mw = rw - 112 * clamp(endK, 0, 1);
+      if (endK > 0.02) {
+        ctx.save(); ctx.globalAlpha *= clamp(endK, 0, 1);
+        const ex = rx + rw - 104 * clamp(endK, 0, 1);
+        ctx.fillStyle = 'rgba(255,69,58,0.16)'; rrect(ctx, ex, top + 104, 104, 40, 20); ctx.fill();
+        ctx.fillStyle = '#FF453A'; rrect(ctx, ex + 18, top + 118.5, 11, 11, 2.5); ctx.fill();
+        text(ctx, 'Terminar', ex + 62, top + 124.5, 13.5, 600, '#FF6961', 'center');
+        ctx.restore();
+      }
+      ctx.save(); ctx.translate(rx + mw / 2, top + 124); ctx.scale(sc, sc);
+      ctx.fillStyle = run ? C.button : '#fff'; rrect(ctx, -mw / 2, -20, mw, 40, 20); ctx.fill();
       if (run) { ctx.fillStyle = C.text; rrect(ctx, -40, -6, 3.5, 12, 1); ctx.fill(); rrect(ctx, -34, -6, 3.5, 12, 1); ctx.fill(); }
       else { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(-40, -6); ctx.lineTo(-31, 0); ctx.lineTo(-40, 6); ctx.closePath(); ctx.fill(); }
       const btn = F ? F.button : (run ? 'Pausar' : 'Iniciar');
@@ -2628,13 +2701,14 @@
     ctx.clip();
     const since = this.t - this.changedAt;
     const swap = isPanel(this.prev) && isPanel(this.state);
-    if (this.prev && since < 0.2) {
-      // el viejo se va rápido (antes de que entre el nuevo): nunca se ven los dos a la vez
-      const k = clamp(since / 0.11, 0, 1);
-      if (swap) this.drawContent(ctx, this.prev, 1 - easeOut(k), 1, 3 * k, -16 * this.tabDir * easeOut(k));
+    // entre pestañas, como en iOS: la vieja se desliza y se desvanece mientras la nueva llega
+    // desde el otro lado con un pequeño rebote; se cruzan muy poco (sin cuadros vacíos ni pisarse)
+    if (this.prev && since < (swap ? 0.24 : 0.2)) {
+      const k = clamp(since / (swap ? 0.17 : 0.11), 0, 1);
+      if (swap) this.drawContent(ctx, this.prev, 1 - easeOut(k), lerp(1, 0.985, k), 3 * k, -26 * this.tabDir * easeOut(k));
       else this.drawContent(ctx, this.prev, 1 - easeOut(k), lerp(1, 0.94, k), 5 * k);
     }
-    let kin = clamp((since - (this.prev ? 0.07 : 0)) / 0.3, 0, 1);
+    let kin = clamp((since - (this.prev ? (swap ? 0.05 : 0.07) : 0)) / (swap ? 0.38 : 0.3), 0, 1);
     // Al encogerse (de un panel grande a la píldora) el contenido nuevo no aparece flotando en
     // medio de una forma enorme: entra cuando la isla ya casi tiene su tamaño, sin pisarse con el viejo.
     if (this.prev && !swap && this.fromW != null) {
@@ -2645,7 +2719,7 @@
         kin = Math.min(kin, easeOut(clamp((0.45 - left) / 0.4, 0, 1)));
       }
     }
-    if (swap) this.drawContent(ctx, this.state, easeOut(kin), 1, 4 * (1 - easeOut(kin)), 20 * this.tabDir * (1 - easeOut(kin)));
+    if (swap) { const e = backOut(kin); this.drawContent(ctx, this.state, easeOut(kin), lerp(0.985, 1, easeOut(kin)), 4 * (1 - easeOut(kin)), 30 * this.tabDir * (1 - e)); }
     else this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
     // barra de pestañas: fija entre pestañas, entra y sale con el panel
     if (isPanel(this.state)) drawTabBar(ctx, this, isPanel(this.prev) ? 1 : easeOut(clamp((since - 0.1) / 0.3, 0, 1)));

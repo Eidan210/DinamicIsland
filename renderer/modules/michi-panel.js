@@ -206,6 +206,8 @@ function focusData(d, dt) {
     presets,
     presetK: spring('preset', act, dt),
     button: p.status === 'running' ? 'Pausar' : p.status === 'paused' ? 'Seguir' : 'Iniciar',
+    // «Terminar» aparece con su muelle cuando hay una sesión en marcha o en pausa
+    endK: spring('focusEnd', p.status === 'idle' ? 0 : 1, dt, 300, 0.72),
     week: weekBars(),
     todayIdx: (new Date().getDay() + 6) % 7,
     today: textOf($('michi-focus-today')) || '0 min hoy',
@@ -504,6 +506,8 @@ function budsData(d, buds, dt) {
 
 /** Le pasa al dibujo los datos del panel que se ve. */
 export function feedPanel(proto, d, t, dt, extra = {}) {
+  // la pestaña que se está yendo conserva sus datos (si no, se vería el ejemplo del borrador un instante)
+  const keep = (p) => p === proto || p === extra.prev;
   if (proto === 'panelInicio') {
     const tiles = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].map((el) => ({
       key: el.dataset.coucouPill,
@@ -518,16 +522,16 @@ export function feedPanel(proto, d, t, dt, extra = {}) {
       tiles: tiles.length ? tiles : null,
     };
     musicData(d);
-  } else d.p = null;
+  } else if (!keep('panelInicio')) d.p = null;
   if (proto === 'panelMusica') { musicData(d); lyricsData(d, t, dt); }
-  if (proto === 'panelFocus') focusData(d, dt); else d.f = null;
-  if (proto === 'panelIA') aiData(d, t, dt); else d.ia = null;
-  if (proto === 'panelGaming') gamingData(d, dt); else d.g = null;
-  if (proto === 'panelNotas') notesData(d, dt); else d.n = null;
-  if (proto === 'panelPortapapeles') clipsData(d, t); else d.c = null;
-  if (proto === 'panelAgenda') agendaData(d, t); else d.a = null;
+  if (proto === 'panelFocus') focusData(d, dt); else if (!keep('panelFocus')) d.f = null;
+  if (proto === 'panelIA') aiData(d, t, dt); else if (!keep('panelIA')) d.ia = null;
+  if (proto === 'panelGaming') gamingData(d, dt); else if (!keep('panelGaming')) d.g = null;
+  if (proto === 'panelNotas') notesData(d, dt); else if (!keep('panelNotas')) d.n = null;
+  if (proto === 'panelPortapapeles') clipsData(d, t); else if (!keep('panelPortapapeles')) d.c = null;
+  if (proto === 'panelAgenda') agendaData(d, t); else if (!keep('panelAgenda')) d.a = null;
   if (proto === 'panelAudifonos') budsData(d, extra.buds, dt);
-  if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else d.ss = null;
+  if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else if (!keep('panelSesiones') && !keep('panelSesionesVacio')) d.ss = null;
   // «Más» con la sección secundaria que se ve
   menu.k = Math.max(0, spring('menu', menu.open ? 1 : 0, dt, 340, 0.8));
   if (proto !== 'panelIA') models.open = false;
@@ -639,7 +643,10 @@ export function panelHits(proto, ctx, isl, d) {
     const presets = [...document.querySelectorAll('[data-focus-preset]')];
     const pw = rw / Math.max(1, presets.length);
     presets.forEach((el, i) => hits.push({ x: rx + pw * i + 4, y: top + 50, w: pw - 8, h: 40, key: `fo:preset:${i}`, hl: 'round', fn: () => el.click() }));
-    hits.push({ x: rx, y: top + 104, w: rw, h: 40, key: 'fo:go', hl: 'pill', fn: click('#pomo-toggle') });
+    const ending = state.pomodoro.status !== 'idle';
+    hits.push({ x: rx, y: top + 104, w: ending ? rw - 112 : rw, h: 40, key: 'fo:go', hl: 'pill', fn: click('#pomo-toggle') });
+    // terminar la sesión antes de tiempo (vuelve a cero, como «Reiniciar»)
+    if (ending) hits.push({ x: rx + rw - 104, y: top + 104, w: 104, h: 40, key: 'fo:end', hl: 'pill', fn: click('#pomo-reset') });
   } else if (proto === 'panelIA') {
     const x = 22;
     const w = b.w - 44;

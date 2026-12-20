@@ -69,6 +69,7 @@ internal static class Program
         CallsModule.Start();
         OcrModule.Start();
         NotificationsModule.Start();
+        PrivacyModule.Start();
 
         Send(new { type = "ready", gamingTelemetry = true });
         if (mediaStarted) MediaModule.RequestFullRefresh();

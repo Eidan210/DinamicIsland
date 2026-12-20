@@ -213,9 +213,32 @@ function cancelAskHeightRaf() {
   askHeightRaf = 0;
 }
 
+function applyExpandedHeight(islandEl) {
+  // con respuesta: la isla mide lo que mide la respuesta (hasta 404 px), sin un hueco negro debajo
+  const view = quickViewEl;
+  if (!view) return;
+  let h = 32;
+  for (const el of view.children) {
+    if (el.hidden || !el.offsetHeight) continue;
+    if (el === responseWrapEl) {
+      const body = el.querySelector('.ai-input-response');
+      const extra = [...el.children].filter((c) => c !== body && !c.hidden).reduce((a, c) => a + c.offsetHeight + 6, 0);
+      h += (body ? body.scrollHeight : 0) + extra + 26 + 10;
+    } else if (el.classList.contains('ai-input-body')) {
+      h += [...el.children].filter((c) => !c.hidden && c.offsetHeight).reduce((a, c) => a + c.offsetHeight + 10, 0);
+    } else h += el.offsetHeight + 10;
+  }
+  const next = `${Math.max(232, Math.min(404, Math.ceil(h)))}px`;
+  if (next !== lastQuickHeight) { lastQuickHeight = next; islandEl.style.setProperty('--ai-quick-h', next); }
+}
+
 function applyAskContainerHeight() {
   const islandEl = $('island');
   if (!islandEl || !islandEl.style) return;
+  if (state.aiQuickOpen && state.shape === 'ai-input' && currentMode === 'ask' && islandEl.dataset.aiExpanded === 'true') {
+    applyExpandedHeight(islandEl);
+    return;
+  }
   if (!state.aiQuickOpen || state.shape !== 'ai-input' || currentMode !== 'ask' || islandEl.dataset.aiExpanded === 'true') {
     if (lastQuickHeight !== '') {
       lastQuickHeight = '';
@@ -235,7 +258,7 @@ function applyAskContainerHeight() {
   const optsOffsetH = optsEl ? optsEl.offsetHeight : 0;
   const statusOffsetH = statusEl && !statusEl.hidden ? statusEl.offsetHeight : 0;
 
-  const baseMin = currentCalcResult ? 252 : (isWorking ? 208 : 196);
+  const baseMin = currentCalcResult ? 236 : 160;
   const previewH = screenPreviewWrapEl && !screenPreviewWrapEl.hidden ? (previewOffsetH || 44) + 10 : 0;
   const calcH = calcCardEl && !calcCardEl.hidden ? (calcOffsetH || 46) + 10 : 0;
   const optsH = optsEl ? (optsOffsetH || 28) + 10 : 38;
@@ -253,7 +276,7 @@ function applyAskContainerHeight() {
 function syncAskContainerHeight() {
   const islandEl = $('island');
   if (!islandEl || !islandEl.style) return;
-  if (!state.aiQuickOpen || state.shape !== 'ai-input' || currentMode !== 'ask' || islandEl.dataset.aiExpanded === 'true') {
+  if (!state.aiQuickOpen || state.shape !== 'ai-input' || currentMode !== 'ask') {
     cancelAskHeightRaf();
     if (lastQuickHeight !== '') {
       lastQuickHeight = '';
@@ -1421,6 +1444,7 @@ export function initAiQuick() {
       if (firstResponse) animateQuick(responseWrapEl, 'result');
       const island = $('island');
       if (island) island.dataset.aiExpanded = 'true';
+      syncAskContainerHeight();
     } else {
       setAnswer('');
       if (responseWrapEl) responseWrapEl.hidden = true;
@@ -1610,6 +1634,9 @@ async function submitQuery(quickTask = 'ask') {
   renderQuickProgress([]);
   setAnswer('');
   if (responseWrapEl) responseWrapEl.hidden = true;
+  // una consulta nueva: la tarjeta vuelve a su tamaño (sin el hueco de la respuesta anterior)
+  if ($('island')) delete $('island').dataset.aiExpanded;
+  syncAskContainerHeight();
 
   if (!explain && includeApp && currentActiveApp && currentActiveApp.appName) {
     text = `[Contexto: usuario usando ${currentActiveApp.appName}${currentActiveApp.title ? ` - "${currentActiveApp.title}"` : ''}]\n${text}`;

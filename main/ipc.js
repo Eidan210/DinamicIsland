@@ -16,6 +16,7 @@ const links = require('./links');
 const music = require('./music');
 const lyrics = require('./lyrics');
 const audio = require('./audio');
+const privacy = require('./privacy');
 const airpods = require('./airpods');
 const calls = require('./calls');
 const volume = require('./volume');
@@ -173,6 +174,7 @@ function registerIpcHandlers() {
   onRendererMessage('lyrics:retry', () => lyrics.retryLyrics());
   onRendererRequest('lyrics:clear-cache', () => lyrics.clearCache(), { casa: true });
   onRendererRequest('audio:get', () => audio.getAudioState());
+  onRendererRequest('privacy:get', () => privacy.getPrivacy());
   onRendererMessage('audio:set-output', (id) => audio.setOutputDevice(String(id)));
   onRendererRequest('airpods:get', () => airpods.getAirPodsState());
   onRendererRequest('calls:get', () => calls.getCallState());
