@@ -1,0 +1,550 @@
+// =============================================================================
+//  renderer/modules/michi-lienzo.js — La isla dibujada como en el borrador
+// -----------------------------------------------------------------------------
+//  El borrador aprobado se dibujaba en un lienzo (vendor/michi-isla.js): la forma
+//  con muelles, el contenido que entra desenfocado, Michi en píxeles y las luces
+//  de IA de colores. Este módulo pinta ESE MISMO dibujo encima de la isla de
+//  verdad, con los datos de la app (la hora, la canción, el tiempo de Focus,
+//  la sesión de Claude Code, la batería, el volumen, las teclas, el archivo que
+//  arrastras, la llamada y lo que vas dictando).
+//
+//  Tres maneras de estar:
+//   · lienzo  → la isla de HTML se queda invisible (pero sigue recibiendo los
+//               clics) y el lienzo la pinta entera.
+//   · mixto   → la isla de HTML se ve (permiso de Claude, IA rápida, resultado
+//               del dictado: tienen texto que se edita y muchos botones) y el
+//               lienzo le pone encima las luces de IA y a Michi.
+//   · html    → el lienzo no pinta nada (mini, barra, avisos, panel sin IA…).
+//
+//  Fluidez: un solo bucle con requestAnimationFrame (sigue el refresco de la
+//  pantalla), solo borra y pinta el recuadro de la isla, y se duerme del todo
+//  cuando no hay nada que mover. Con el modo juego (pantalla completa) se para.
+//  Medidor: arranca Michi con --fps (npm run fps) y arriba a la izquierda verás
+//  los fotogramas por segundo, el peor fotograma y los tirones.
+// =============================================================================
+
+import { state } from './state.js';
+import { onShapeChange } from './island.js';
+import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.js';
+import { getTray, onTrayChange } from './tray.js';
+import { getDragPoint } from './drop-gota.js';
+import { isMotionReduced } from './utils.js';
+
+const M = typeof window !== 'undefined' ? window.MichiIsla : null;
+
+// Botones dibujados en el lienzo → el botón de verdad que se pulsa (coordenadas dentro de la isla)
+const HITS = {
+  llamada: (w, h) => [
+    { x: w - 96, y: h / 2, r: 24, id: 'call-dismiss' },
+    { x: w - 40, y: h / 2, r: 24, id: 'call-open' },
+  ],
+  llamadaActiva: (w, h) => [{ x: w / 2, y: h / 2, r: Math.max(w, h), id: 'call-open' }],
+  musicaAbierta: (w) => [
+    { x: w / 2 - 57, y: 128, r: 20, fn: () => skipTrack(-1) },
+    { x: w / 2, y: 128, r: 22, fn: () => toggleMedia() },
+    { x: w / 2 + 57, y: 128, r: 20, fn: () => skipTrack(1) },
+  ],
+  dictado: (w) => [
+    { x: w - 27, y: 27, r: 16, id: 'voice-stop' },
+    { x: w - 59, y: 27, r: 15, id: 'voice-cancel' },
+  ],
+};
+// Estados en los que un clic fuera de los botones no abre el panel
+const NO_OPEN = new Set(['llamada', 'dictado']);
+
+let canvas = null;
+let ctx = null;
+let island = null;
+let isl = null;
+let dpr = 1;
+let raf = 0;
+let lastT = 0;
+let mode = 'html';
+let proto = '';
+let prevBox = null;
+let showFps = false;
+let suspended = false;
+const fps = { frames: 0, since: 0, worst: 0, jank: 0, text: '' };
+
+// Mixto: cuánto brillan las luces de IA (con muelle, para que entren y salgan suaves)
+const glow = { k: 0, v: 0, target: 0, r: 30, kind: '' };
+const words = { list: [], text: '', n: 0 };
+const drop = { near: 0, droppedAt: null, last: '', from: null, k: 0 };
+let voiceLevel = 0;
+let voiceStart = 0;
+let clockText = '';
+let clockAt = 0;
+let artSrc = null;
+let accentSrc = '';
+
+// -----------------------------------------------------------------------------
+//  Qué dibujar según la forma de la isla
+// -----------------------------------------------------------------------------
+function pick() {
+  const shape = state.shape;
+  if (shape === 'pill') return greetingVisible() ? ['lienzo', 'saludo'] : ['lienzo', 'reposo'];
+  if (shape === 'activity') {
+    const kind = island.dataset.activity;
+    if (kind === 'music') return ['lienzo', 'musica'];
+    if (kind === 'pomodoro') return ['lienzo', 'temporizador'];
+    if (kind === 'ai') return ['lienzo', aiSession() ? 'claude' : 'hecho'];
+    return ['html', ''];
+  }
+  if (shape === 'banner') return ['lienzo', 'musicaAbierta'];
+  if (shape === 'charging') return ['lienzo', 'bateria'];
+  if (shape === 'volume') return ['lienzo', 'nivel'];
+  if (shape === 'keys') return ['lienzo', 'aviso'];
+  if (shape === 'drop') return ['lienzo', 'soltar'];
+  if (shape === 'call') return ['lienzo', state.call?.status === 'active' ? 'llamadaActiva' : 'llamada'];
+  if (shape === 'voice') {
+    const vs = document.getElementById('voice-banner')?.dataset.state || 'recording';
+    return vs === 'recording' || vs === 'transcribing' || vs === 'idle' ? ['lienzo', 'dictado'] : ['mixto', 'dictado'];
+  }
+  if (shape === 'decision') return ['mixto', 'permiso'];
+  if (shape === 'ai-input') return ['mixto', 'iaRapida'];
+  if (shape === 'expanded') return ['mixto', 'panel'];
+  return ['html', ''];
+}
+
+function greetingVisible() {
+  const el = document.getElementById('island-greeting');
+  return Boolean(el && !el.hidden);
+}
+
+function aiSession() {
+  return state.ai.sessions.find((s) => s.status === 'working' || s.status === 'waiting') || null;
+}
+
+// -----------------------------------------------------------------------------
+//  Datos de la app → datos del dibujo
+// -----------------------------------------------------------------------------
+function clock(now) {
+  if (now - clockAt < 1000 && clockText) return clockText;
+  clockAt = now;
+  const d = new Date();
+  const h = state.settings.hour12 ? (d.getHours() % 12 || 12) : d.getHours();
+  clockText = `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return clockText;
+}
+
+function parseColor(str) {
+  if (!str) return null;
+  const probe = parseColor.ctx || (parseColor.ctx = document.createElement('canvas').getContext('2d'));
+  probe.fillStyle = '#000';
+  probe.fillStyle = str.trim();
+  const v = probe.fillStyle;
+  if (v.startsWith('#')) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+  const m = v.match(/[\d.]+/g);
+  return m ? m.slice(0, 3).map(Number) : null;
+}
+
+function syncArt(d) {
+  const src = getMediaArt();
+  if (src !== artSrc) {
+    artSrc = src;
+    M.H.setArt(null);
+    if (src) {
+      const img = new Image();
+      img.onload = () => { if (artSrc === src) M.H.setArt(img); };
+      img.src = src;
+    }
+  }
+  const accent = document.documentElement.style.getPropertyValue('--music-accent');
+  if (accent !== accentSrc) {
+    accentSrc = accent;
+    d.tint = parseColor(accent);
+  }
+}
+
+function syncWords(t) {
+  const v = state.voice || {};
+  const text = String(v.partial || v.transcript || '').trim();
+  if (text === words.text) return words.list;
+  const next = text ? text.split(/\s+/) : [];
+  const old = words.list;
+  let same = 0;
+  while (same < old.length && same < next.length && old[same].w === next[same]) same++;
+  const list = old.slice(0, same);
+  // las palabras nuevas llegan una detrás de otra (aunque el motor las mande juntas)
+  for (let i = same; i < next.length; i++) list.push({ w: next[i], at: t + (i - same) * 0.11, i: words.n++, final: !v.partial });
+  if (!v.partial) list.forEach((it) => { it.final = true; });
+  words.list = list;
+  words.text = text;
+  return list;
+}
+
+function feed(d, t, now) {
+  d.clock = clock(now);
+  d.showClock = state.settings.islandClock !== false;
+  const { media, pomodoro, battery } = state;
+  if (proto === 'musica' || proto === 'musicaAbierta') {
+    d.title = media.title;
+    d.artist = media.artist;
+    syncArt(d);
+    d.paused = media.status !== 'playing';
+    d.songPos = getMediaPosition(now);
+    d.songLen = media.duration || 1;
+  }
+  if (proto === 'temporizador') {
+    const left = pomodoro.status === 'running' && pomodoro.endsAt ? Math.max(0, pomodoro.endsAt - now) : pomodoro.remainingMs;
+    d.timerLeft = Math.ceil((left || 0) / 1000);
+    d.timerFrac = pomodoro.durationMs ? Math.max(0, Math.min(1, left / pomodoro.durationMs)) : 0;
+    d.timerPaused = pomodoro.status === 'paused';
+    d.timerBreak = pomodoro.phase === 'break';
+  }
+  if (proto === 'claude' || proto === 'hecho' || proto === 'permiso') {
+    const s = aiSession() || state.ai.sessions.find((x) => x.id === state.aiDoneId) || state.ai.sessions[0];
+    const src = proto === 'permiso' ? state.ai.pending[0]?.source : s?.source;
+    d.agent = src === 'agy' ? 'Antigravity' : 'Claude';
+    d.claudeWaiting = s?.status === 'waiting';
+    if (s?.startedAt) d.claudeElapsed = ((s.endedAt || now) - s.startedAt) / 1000;
+    if (proto === 'hecho' && d.checkAt == null) d.checkAt = t;
+    d.checkK = d.checkAt != null ? Math.max(0, Math.min(1, (t - d.checkAt - 0.12) / 0.35)) : 1;
+  } else d.checkAt = null;
+  if (proto === 'bateria') {
+    d.batLevel = battery.level;
+    d.batCharging = battery.charging;
+  }
+  if (proto === 'nivel') {
+    const vol = document.getElementById('volume');
+    d.levelKind = vol?.dataset.device === 'brightness' ? 'brillo' : 'volumen';
+    const v = parseFloat(vol?.style.getPropertyValue('--volume'));
+    d.level = Number.isFinite(v) ? v : (state.volume.muted ? 0 : state.volume.level);
+  }
+  if (proto === 'aviso') {
+    const label = document.getElementById('key-label')?.textContent || '';
+    d.cue = label.startsWith('Pegando') ? 'app-paste' : (island.dataset.cue || 'copy');
+  }
+  if (proto === 'soltar') feedDrop(d, t);
+  else d.drag = null;
+  if (proto === 'llamada' || proto === 'llamadaActiva') {
+    d.call = { name: state.call.caller || 'Llamada', app: state.call.app || 'Llamada' };
+    if (state.call.startedAt) d.callAt = t - (now - state.call.startedAt) / 1000;
+  }
+  if (proto === 'saludo') {
+    const h = new Date().getHours();
+    d.period = h >= 5 && h < 12 ? 'manana' : h >= 12 && h < 19 ? 'tarde' : 'noche';
+    d.greetTitle = document.getElementById('island-greeting-title')?.textContent || '';
+    d.greetSub = document.getElementById('island-greeting-sub')?.textContent || '';
+  }
+  if (proto === 'dictado') {
+    const raw = state.voice?.level || 0;
+    const target = Math.min(1, (Math.max(0, raw - 0.014) / 0.66) ** 0.68);
+    voiceLevel += (target - voiceLevel) * 0.35;
+    d.voiceLevel = voiceLevel;
+    const vs = document.getElementById('voice-banner')?.dataset.state;
+    d.voicePhase = vs === 'transcribing' ? 'processing' : 'recording';
+    d.voiceSecs = (now - voiceStart) / 1000;
+    d.words = syncWords(t);
+  }
+}
+
+function feedDrop(d, t) {
+  const el = document.getElementById('drop');
+  const st = el?.dataset.state || 'over';
+  const pt = getDragPoint();
+  const rect = island.getBoundingClientRect();
+  const fresh = pt.over && performance.now() - pt.at < 400;
+  if (fresh) {
+    const dx = Math.max(rect.left - pt.x, 0, pt.x - rect.right);
+    const dy = Math.max(rect.top - pt.y, 0, pt.y - rect.bottom);
+    const near = Math.max(0, Math.min(1, 1 - Math.hypot(dx, dy) / 220));
+    drop.near += (near - drop.near) * 0.25;
+    drop.from = { x: pt.x, y: pt.y };
+  } else if (st === 'over') drop.near += (1 - drop.near) * 0.15;
+  const landed = st === 'landing' || st === 'done';
+  if (landed && drop.droppedAt == null) drop.droppedAt = t;
+  if (!landed && st === 'over') drop.droppedAt = null;
+  drop.k += ((fresh && !landed ? 1 : 0) - drop.k) * 0.3;
+  d.dropNear = drop.near;
+  d.droppedAt = drop.droppedAt;
+  d.dropFull = st === 'full' || st === 'error';
+  d.dropFrom = drop.from;
+  d.trayCount = Math.max(1, (getTray() || []).length);
+  d.drag = fresh || drop.k > 0.02 ? { x: pt.x, y: pt.y, k: drop.k, gone: landed } : null;
+}
+
+// -----------------------------------------------------------------------------
+//  Cambiar de estado
+// -----------------------------------------------------------------------------
+function setDomSize(s) {
+  const st = island.style;
+  st.setProperty('width', `${s.w}px`, 'important');
+  st.setProperty('height', `${s.h}px`, 'important');
+  st.setProperty('min-width', '0', 'important');
+  st.setProperty('max-width', 'none', 'important');
+  st.setProperty('border-radius', `${s.r}px`, 'important');
+}
+
+function clearDomSize() {
+  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius']) island.style.removeProperty(p);
+}
+
+function radiusOf(rect) {
+  const r = parseFloat(getComputedStyle(island).borderTopLeftRadius);
+  return Number.isFinite(r) ? Math.min(r, rect.height / 2, rect.width / 2) : rect.height / 2;
+}
+
+function apply() {
+  const [nextMode, nextProto] = pick();
+  if (nextMode === mode && nextProto === proto) return;
+  const wasLienzo = mode === 'lienzo';
+  if (nextMode === 'lienzo') {
+    if (!wasLienzo) {
+      // la isla de HTML tenía otro tamaño: el dibujo arranca desde ahí y se estira con su muelle
+      const rect = island.getBoundingClientRect();
+      if (rect.width > 4) isl.snap(rect.width, rect.height, radiusOf(rect));
+      isl.state = 'controlPC';
+    }
+    if (nextProto === 'dictado' && proto !== 'dictado') { voiceStart = Date.now(); words.list = []; words.text = ''; }
+    if (nextProto === 'soltar' && proto !== 'soltar') { drop.near = 0; drop.droppedAt = null; drop.k = 0; }
+    isl.set(nextProto);
+    if (!wasLienzo) isl.prev = null;
+    if (isMotionReduced()) isl.snap(M.SHAPES[nextProto].w, M.SHAPES[nextProto].h, M.SHAPES[nextProto].r);
+    setDomSize(M.SHAPES[nextProto]);
+    island.dataset.michiCanvas = 'on';
+    island.dataset.michiDraw = nextProto;
+  } else {
+    if (wasLienzo) clearDomSize();
+    delete island.dataset.michiCanvas;
+    if (nextMode === 'mixto') island.dataset.michiDraw = nextProto;
+    else delete island.dataset.michiDraw;
+    if (nextMode === 'mixto' && nextProto !== proto) {
+      glow.r = 0; // se vuelve a medir
+      if (nextProto === 'dictado' && proto === 'dictado') glow.k = Math.max(glow.k, 0.5);
+    }
+  }
+  mode = nextMode;
+  proto = nextProto;
+  wake();
+}
+
+// -----------------------------------------------------------------------------
+//  El bucle
+// -----------------------------------------------------------------------------
+function wake() {
+  if (raf || suspended || !canvas) return;
+  lastT = 0;
+  raf = requestAnimationFrame(frame);
+}
+
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(window.innerWidth * dpr);
+  const h = Math.round(window.innerHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    prevBox = null;
+  }
+  wake();
+}
+
+function union(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+function glowTarget() {
+  if (proto === 'iaRapida') {
+    const ph = island.dataset.quickPhase || 'idle';
+    return ph === 'working' || ph === 'writing' ? 1 : 0.24;
+  }
+  if (proto === 'dictado') return 0.3;
+  if (proto === 'panel') {
+    const panel = document.querySelector('.panel');
+    const busy = state.chat?.busy || document.getElementById('ai')?.dataset.chatBusy === 'true';
+    return panel?.dataset.tab === 'ai' && busy ? 1 : 0;
+  }
+  return 0;
+}
+
+function frame(ms) {
+  raf = 0;
+  const now = Date.now();
+  const dt = lastT ? Math.min(0.05, (ms - lastT) / 1000) : 1 / 60;
+  if (showFps && lastT) trackFps(ms - lastT, ms);
+  lastT = ms;
+  const reduced = isMotionReduced();
+  const t = isl.t;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let box = null;
+  let moving = false;
+
+  if (mode === 'lienzo') {
+    const rect = island.getBoundingClientRect();
+    isl.cx = rect.left + rect.width / 2;
+    isl.top = rect.top;
+    feed(isl.data, t, now);
+    if (!reduced) isl.step(dt);
+    else isl.t += dt;
+    const W = isl.w.x;
+    const H = isl.h.x;
+    box = { x: isl.cx - W / 2 - 70, y: isl.top - 40, w: W + 140, h: H + 110 };
+    if (isl.data.drag) box = union(box, { x: isl.data.drag.x - 60, y: isl.top, w: 120, h: isl.data.drag.y - isl.top + 60 });
+    moving = true;
+  } else {
+    isl.t += dt;
+    if (mode === 'mixto' && proto !== 'dictado') feed(isl.data, t, now);
+    // luces de IA: un muelle suave para que no aparezcan ni desaparezcan de golpe
+    glow.target = mode === 'mixto' ? glowTarget() : 0;
+    if (reduced) glow.k = glow.target;
+    else {
+      glow.v += ((glow.target - glow.k) * 60 - glow.v * 2 * 0.9 * Math.sqrt(60)) * dt;
+      glow.k += glow.v * dt;
+    }
+    const needKitten = mode === 'mixto' && proto === 'permiso';
+    if (glow.k > 0.004 || glow.target > 0 || needKitten) {
+      const rect = island.getBoundingClientRect();
+      if (!glow.r) glow.r = radiusOf(rect);
+      box = { x: rect.left - 100, y: rect.top - 100, w: rect.width + 200, h: rect.height + 200 };
+      moving = true;
+    }
+  }
+
+  const clearBox = union(prevBox, box);
+  if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
+  prevBox = box;
+
+  if (mode === 'lienzo') isl.draw(ctx);
+  else if (box) drawMixed(t);
+
+  if (showFps) drawFps();
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled());
+  if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
+  else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
+}
+
+function drawMixed(t) {
+  const rect = island.getBoundingClientRect();
+  const b = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+  M.H.setNow(t);
+  if (glow.k > 0.004) {
+    const r = glow.r || 30;
+    const sc = proto === 'panel' ? 1 : proto === 'iaRapida' ? 0.9 : 0.5;
+    const energy = proto === 'dictado' ? 0.2 : glow.target >= 1 ? 0.45 : 0;
+    // el muelle puede pasarse un poco de 1: brilla un instante de más, como un latido
+    const k = Math.max(0, glow.k);
+    // como en el borrador: la luz por dentro del borde…
+    ctx.save();
+    M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
+    ctx.clip();
+    M.H.assistantGlow(ctx, b, r, t, k, sc, energy);
+    ctx.restore();
+    // …y, mejor que el borrador, un halo suave que se escapa por fuera (como la luz del asistente del teléfono)
+    ctx.save();
+    M.squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6);
+    ctx.rect(b.x - 90, b.y - 90, b.w + 180, b.h + 180);
+    ctx.clip('evenodd');
+    M.H.assistantGlow(ctx, b, r, t, k * 0.75, sc * 1.15, energy);
+    ctx.restore();
+  }
+  if (proto === 'permiso') {
+    const d = isl.data;
+    const ag = M.H.AGENTS[d.agent || 'Claude'] || M.H.AGENTS.Claude;
+    M.H.kittenLaptop(ctx, b.x + b.w - 46, b.y + 34, 34, t, ag.c, 'pregunta');
+  }
+}
+
+function trackFps(delta, ms) {
+  fps.frames += 1;
+  fps.worst = Math.max(fps.worst, delta);
+  if (delta > 25) fps.jank += 1;
+  if (!fps.since) fps.since = ms;
+  if (ms - fps.since >= 1000) {
+    const n = Math.round((fps.frames * 1000) / (ms - fps.since));
+    fps.text = `${n} fps · peor ${Math.round(fps.worst)} ms · tirones ${fps.jank}`;
+    fps.frames = 0;
+    fps.worst = 0;
+    fps.since = ms;
+  }
+}
+
+function drawFps() {
+  const text = fps.text || 'midiendo…';
+  ctx.save();
+  ctx.font = '600 11px Inter, "Segoe UI", sans-serif';
+  const w = ctx.measureText(text).width + 16;
+  ctx.clearRect(6, 6, 260, 24);
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  M.H.rrect(ctx, 8, 8, w, 20, 10);
+  ctx.fill();
+  ctx.fillStyle = '#34D27B';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 16, 18.5);
+  ctx.restore();
+}
+
+// -----------------------------------------------------------------------------
+//  Clics: el lienzo dibuja los botones, el HTML hace el trabajo
+// -----------------------------------------------------------------------------
+function onClick(event) {
+  if (mode !== 'lienzo') return;
+  const rect = island.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  const hits = HITS[proto]?.(rect.width, rect.height) || [];
+  const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
+  if (hit) {
+    event.stopPropagation();
+    event.preventDefault();
+    if (hit.fn) hit.fn();
+    else document.getElementById(hit.id)?.click();
+    wake();
+    return;
+  }
+  if (NO_OPEN.has(proto)) event.stopPropagation();
+}
+
+export function initMichiLienzo() {
+  island = document.getElementById('island');
+  if (!M || !island || typeof document.createElement('canvas').getContext !== 'function') return;
+  window.MICHI_REAL = true;
+  canvas = document.createElement('canvas');
+  canvas.className = 'michi-lienzo';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+  ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+  if (!ctx) return;
+  isl = new M.Island({ cx: window.innerWidth / 2, top: 12 });
+  isl.noEdge = true;
+  isl.noCursor = true;
+  try {
+    showFps = new URLSearchParams(location.search).has('fps') || localStorage.getItem('michi-fps') === '1';
+  } catch {
+    showFps = false;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  island.addEventListener('click', onClick, true);
+  island.addEventListener('pointerdown', () => { if (mode === 'lienzo') { isl.tap(); wake(); } });
+  onShapeChange(() => apply());
+  onTrayChange?.(() => wake());
+  // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…
+  const watch = new MutationObserver(() => { apply(); wake(); });
+  const watchAttr = (el, attrs) => el && watch.observe(el, { attributes: true, attributeFilter: attrs });
+  watchAttr(island, ['data-activity', 'data-quick-phase', 'data-cue']);
+  watchAttr(document.getElementById('voice-banner'), ['data-state']);
+  watchAttr(document.getElementById('island-greeting'), ['hidden']);
+  watchAttr(document.getElementById('drop'), ['data-state']);
+  watchAttr(document.getElementById('ai'), ['data-chat-busy']);
+  watchAttr(document.querySelector('.panel'), ['data-tab']);
+  // Pantalla completa / modo juego: el reloj de animaciones se suspende y el lienzo también
+  const root = document.documentElement;
+  new MutationObserver(() => {
+    suspended = root.dataset.animationSuspended === 'true';
+    if (suspended && raf) { cancelAnimationFrame(raf); raf = 0; }
+    wake();
+  }).observe(root, { attributes: true, attributeFilter: ['data-animation-suspended'] });
+  document.addEventListener('visibilitychange', () => wake());
+  apply();
+  wake();
+}
+
+/** Para pruebas y capturas: el estado del dibujo ahora mismo. */
+export function getLienzoState() {
+  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf) };
+}

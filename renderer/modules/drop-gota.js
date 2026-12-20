@@ -12,6 +12,11 @@ import { isMotionReduced } from './utils.js';
 
 const REACH = 220; // px alrededor de la isla en los que la gota se asoma
 
+// El dibujo de la isla (michi-lienzo.js) pinta su propia gota y el archivo que vuela:
+// aquí solo se apunta dónde va el archivo que arrastras.
+const drag = { x: 0, y: 0, at: 0, over: false };
+export function getDragPoint() { return drag; }
+
 export function initDropGota() {
   const island = document.getElementById('island');
   const stage = document.getElementById('stage') || island?.parentElement;
@@ -53,7 +58,8 @@ export function initDropGota() {
   };
 
   document.addEventListener('dragover', (event) => {
-    if (isMotionReduced() || state.isExpanded) return hide();
+    drag.x = event.clientX; drag.y = event.clientY; drag.at = performance.now(); drag.over = true;
+    if (isMotionReduced() || state.isExpanded || island.dataset.michiCanvas === 'on') return hide();
     const rect = island.getBoundingClientRect();
     const x = event.clientX;
     const y = event.clientY;
@@ -70,6 +76,7 @@ export function initDropGota() {
   });
   for (const type of ['drop', 'dragleave', 'dragend']) document.addEventListener(type, (event) => {
     if (type === 'dragleave' && event.relatedTarget) return;
+    drag.over = false;
     hide();
   });
 }

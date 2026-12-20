@@ -14,17 +14,16 @@
 }
 
 :root {
-  --michi-glow-colors: #ff8a4c, #ffd36e, #5ac8fa, #6e8bff, #ff6fae, #ff8a4c;
+  --michi-glow-colors: #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c;
 }
 
-.panel::after,
 #island .panel .composer::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 40;
-  padding: 2px;
-  border-radius: var(--michi-panel-radius, 34px);
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
   background: conic-gradient(from var(--michi-glow-angle), var(--michi-glow-colors));
   pointer-events: none;
   opacity: 0;
@@ -36,21 +35,9 @@
   position: relative;
 }
 
-#island .panel .composer::after {
-  z-index: 2;
-  padding: 1.5px;
-  border-radius: inherit;
-}
-
-.panel:has(#ai[data-chat-busy="true"])[data-tab="ai"]::after,
 #island .panel #ai[data-chat-busy="true"] .composer::after {
   opacity: 1;
   animation: michi-glow-spin 4s linear infinite, michi-glow-breathe 2.4s ease-in-out infinite alternate;
-}
-
-.panel:has(#ai[data-chat-busy="true"])[data-tab="ai"] {
-  box-shadow: 0 0 22px -4px rgba(255, 138, 76, 0.45), 0 0 34px -8px rgba(90, 200, 250, 0.4);
-  transition: box-shadow 900ms ease;
 }
 
 @keyframes michi-glow-spin {
@@ -62,69 +49,67 @@
   to { opacity: 1; }
 }
 
-:root[data-reduce-motion="true"] :is(.panel, #island .panel .composer)::after,
-.stage[data-light-suspended="true"] :is(.panel, #island .panel .composer)::after {
+:root[data-reduce-motion="true"] #island .panel .composer::after,
+.stage[data-light-suspended="true"] #island .panel .composer::after {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.panel, #island .panel .composer)::after {
+  #island .panel .composer::after {
     animation: none;
   }
 }
 
-/* -- La isla con IA o voz: el mismo anillo de colores, sin luz derramada debajo -- */
-.island-bottom-spill {
-  display: none;
-}
-
-#island .island-halo > *,
-#island .island-halo::before,
-#island .island-halo::after {
-  display: none;
-}
-
+/* -- Las luces grandes (panel de IA, IA rápida, dictado) las pinta el lienzo ----
+   (michi-lienzo.js, el mismo dibujo del borrador). El anillo de HTML de antes y
+   la luz derramada debajo de la isla ya no se usan. */
+.island-bottom-spill,
 #island .island-halo {
-  position: absolute;
-  inset: 0;
-  z-index: 100;
-  padding: 1.6px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--michi-glow-angle), var(--michi-glow-colors));
-  filter: none;
-  transform: none;
-  pointer-events: none;
-  opacity: 0;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  transition: opacity 900ms ease;
+  display: none;
 }
 
 #island #voice-banner[data-state="recording"] .voice-mic-icon {
   animation: michi-glow-spin 3s linear infinite;
 }
 
-#island .island-halo[data-active="true"] {
-  opacity: 0.9;
-  animation: michi-glow-spin 5s linear infinite, michi-glow-breathe 2.6s ease-in-out infinite alternate;
-}
-
-#island .island-halo[data-active="true"][data-phase="processing"] {
-  animation-duration: 2.6s, 1.3s;
-}
-
-#island .island-halo[data-phase="error"] {
-  --michi-glow-colors: #ff6b81, #ff9fb1, #ff6b81;
-}
-
-:root[data-reduce-motion="true"] #island :is(.island-halo, #voice-banner .voice-mic-icon),
-.stage[data-light-suspended="true"] #island :is(.island-halo, #voice-banner .voice-mic-icon) {
+:root[data-reduce-motion="true"] #island #voice-banner .voice-mic-icon,
+.stage[data-light-suspended="true"] #island #voice-banner .voice-mic-icon {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #island :is(.island-halo, #voice-banner .voice-mic-icon) {
+  #island #voice-banner .voice-mic-icon {
     animation: none;
   }
+}
+
+/* -- El lienzo de la isla: encima de todo, sin recibir clics ------------------- */
+.michi-lienzo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 2147483000;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* Mientras el lienzo pinta la isla, la isla de HTML no se ve (ni se repinta),
+   pero sigue ahí recibiendo los clics y diciendo dónde está. */
+:root #stage #island[data-michi-canvas="on"] {
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+  transition: none;
+}
+
+:root #stage #island[data-michi-canvas="on"] > *,
+:root #stage #island[data-michi-canvas="on"]::before,
+:root #stage #island[data-michi-canvas="on"]::after {
+  visibility: hidden;
+  pointer-events: none;
+  animation-play-state: paused;
 }
 
 /* -- Soltar archivos como el borrador -----------------------------------------
@@ -283,4 +268,21 @@
   opacity: 1;
   scale: 1;
   translate: -50% -50%;
+}
+
+/* -- Permiso de un agente: Michi con su portátil lo pinta el lienzo (como el
+   borrador); el Michi pequeño de HTML y el velo ámbar de abajo sobran. ------- */
+#island[data-michi-draw="permiso"] :is(#face, #decision-clawd-stage) {
+  visibility: hidden;
+}
+
+#island[data-michi-draw="permiso"],
+#island[data-michi-draw="permiso"] .decision {
+  --veil: transparent;
+  --glow-near: 0%;
+  --glow-far: 0%;
+}
+
+#island[data-michi-draw="permiso"]::after {
+  content: none;
 }

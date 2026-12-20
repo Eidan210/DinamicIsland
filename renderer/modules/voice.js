@@ -536,6 +536,8 @@ function startWaveformAnimation() {
     const tau = target > smoothLevel ? .026 : .128;
     smoothLevel += (target - smoothLevel) * (1 - Math.exp(-seconds / tau));
     if (smoothLevel < .006) smoothLevel = 0;
+    // Con el dibujo del borrador encendido (michi-lienzo.js), la onda la pinta él: aquí no se toca nada más.
+    if (document.getElementById('island')?.dataset.michiCanvas === 'on') return;
     ribbons?.draw(smoothLevel, now);
     if (resting && smoothLevel === 0) return;
     levelTrail.unshift(smoothLevel);
