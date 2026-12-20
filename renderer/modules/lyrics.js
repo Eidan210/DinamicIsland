@@ -22,6 +22,9 @@ import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange } from './tabs.js';
 import { getMediaPosition, onMediaChange, seekTo } from './music.js';
 
+// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
+const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+
 const LEAD = 0.2; // s: la línea se enciende un poquito antes (así se siente a tiempo)
 const INTRO_MIN = 4; // s: si la primera línea tarda más, ponemos los puntos de la intro
 const INTERLUDE_MIN = 2.5; // s: pausas más cortas no llevan puntos
@@ -312,6 +315,7 @@ function paintFill(now) {
     stopOnBeat('lyrics');
     return;
   }
+  if (islandOnCanvas()) return; // la letra no se ve con la isla cerrada: se pinta al volver a verse
   let done = true;
   for (const word of fillWords) {
     if (word.done) continue;

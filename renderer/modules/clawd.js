@@ -40,6 +40,9 @@ import { runOnBeat, stopOnBeat } from './beat.js';
 import { initGamingScene } from './gaming-scene.js';
 import { ensureKittenPoses, initKitten } from './kitten.js';
 
+// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
+const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+
 const DONE_MS = 1600; // feliz al terminar Claude
 const ERROR_MS = 1800; // enfadado (ojos rojos) con un error
 const ACK_MS = 900; // responde un momento y vuelve al trabajo
@@ -641,6 +644,8 @@ function updateMotion(mode) {
 
 /** Un paso: el CSS mira estos números para colocar patitas, bracitos y "z". */
 function setFrame(beat) {
+  // Con la isla cerrada pintada por el lienzo, el Michi de HTML de la isla no se ve (el lienzo tiene el suyo)
+  if (islandOnCanvas() && clawdEl.closest('#island') && !clawdEl.closest('.panel')) return;
   if (motion === 'gaming') {
     if (beat % 4 === 0) refreshGamingScene(Date.now());
     setData('f2', Math.floor(beat / 2) % 2);

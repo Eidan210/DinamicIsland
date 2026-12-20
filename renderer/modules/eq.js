@@ -25,6 +25,9 @@ import { onTabChange } from './tabs.js';
 import { isPlaying, onMediaChange } from './music.js';
 import { bandTarget, liveBands } from './music-pulse-core.js';
 
+// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
+const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+
 // Cuándo está a la vista cada grupo: en la píldora con música, en el aviso de
 // canción nueva, en la página Música (con canción cargada) o en el widget 1x1.
 export const EQ_LIVE =
@@ -149,6 +152,7 @@ function resetBars() {
 
 /** Pinta la altura actual en los grupos visibles. */
 function applyBars() {
+  if (islandOnCanvas()) return; // las barras de HTML no se ven: el lienzo pinta las suyas
   for (const group of live) {
     const children = group.children;
     for (let i = 0; i < children.length; i++) {

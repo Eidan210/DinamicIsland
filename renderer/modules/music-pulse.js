@@ -26,6 +26,9 @@ import { isPlaying, onMediaChange } from './music.js';
 import { EQ_LIVE } from './eq.js';
 import { clearPulse, decayBeat, liveLevel, pulseLook, setPulseFrame, smoothLevel, songPosition } from './music-pulse-core.js';
 
+// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
+const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+
 const island = $('island');
 let rule = null;
 let wanted = false;
@@ -44,6 +47,7 @@ function ensureRule() {
 }
 
 function paint() {
+  if (islandOnCanvas() && level > 0.01) return; // nadie ve el brillo de HTML: no se recalcula la página
   const look = pulseLook(level, beat);
   const style = ensureRule().style;
   style.setProperty('--music-level', level.toFixed(3));

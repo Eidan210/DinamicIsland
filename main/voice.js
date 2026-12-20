@@ -315,6 +315,13 @@ function initVoice() {
         });
         break;
 
+      case 'partial':
+        // Dictado en vivo: lo que llevas dicho, mientras sigues hablando (la isla lo escribe al momento).
+        // «Hey Michi» no lo necesita: espera la orden completa.
+        if (voiceState !== 'recording' || commandCapture) break;
+        sendToRenderer('voice:onPartial', { text: String(msg.text || '').trim().slice(0, 2000) });
+        break;
+
       case 'transcript':
         if (!['recording', 'transcribing'].includes(voiceState)) break;
         if (commandCapture) {

@@ -309,6 +309,7 @@ export function initVoice() {
     window.notch.voice.onStatus(payload => { statusGeneration++; handleVoiceStatus(payload); });
     window.notch.voice.onLevel(handleVoiceLevel);
     window.notch.voice.onTranscript(handleVoiceTranscript);
+    window.notch.voice.onPartial?.(handleVoicePartial);
     const generation = statusGeneration;
     Promise.resolve(window.notch.voice.getStatus?.()).then(payload => {
       if (generation === statusGeneration && payload) handleVoiceStatus(payload);
@@ -389,6 +390,7 @@ function handleVoiceStatus(payload) {
       currentLevel = 0;
       recordingStartedAt = payload.recordingStartedAt || Date.now();
       syncTranscript('');
+      if (state.voice) state.voice.partial = '';
     }
     if (bannerEl) {
       bannerEl.hidden = false;
@@ -512,9 +514,16 @@ function handleVoiceLevel(payload) {
   if (state.voice) state.voice.level = currentLevel;
 }
 
+/** Dictado en vivo: lo que llevas dicho (la isla lo va escribiendo; el texto final llega al terminar). */
+function handleVoicePartial(payload) {
+  if (!payload || !isRecording || !state.voice) return;
+  state.voice.partial = String(payload.text || '');
+}
+
 /** Recepción de transcripción completada o parcial. */
 function handleVoiceTranscript(payload) {
   if (!payload) return;
+  if (state.voice) state.voice.partial = '';
   const text = payload.text || '';
   syncTranscript(text);
 }

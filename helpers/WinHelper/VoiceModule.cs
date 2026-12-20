@@ -4,6 +4,9 @@
 //  Captura audio del micrófono a 16 kHz mono 16-bit PCM en memoria, transmite
 //  niveles RMS en tiempo real a Electron y transcribe bajo demanda con Whisper.
 //  Mantiene 0 MB residuales y 0% CPU en reposo gracias a la liberación inmediata.
+//  Mientras hablas, cada ~1 s vuelve a transcribir lo que llevas dicho y manda un
+//  evento "partial" con el texto: la isla lo va escribiendo en vivo. Al terminar,
+//  la transcripción completa ("transcript") es la que vale.
 // =============================================================================
 
 using System.Diagnostics;
@@ -12,6 +15,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
+using NAudio.Utils;
 using NAudio.Wave;
 using Whisper.net;
 
@@ -31,6 +35,13 @@ internal static class VoiceModule
     private static long _recordingStartTime;
     private static long _lastLevelEmitTime;
     private static volatile string _status = "idle"; // "idle" | "recording" | "transcribing"
+
+    // Dictado en vivo: copia del audio en bruto (PCM 16 bits) y el bucle que transcribe a ratos
+    private static MemoryStream? _livePcm;
+    private static CancellationTokenSource? _liveCts;
+    private const int LiveIntervalMs = 900;       // entre una pasada y la siguiente
+    private const int LiveMinNewBytes = 16000;     // medio segundo de audio nuevo (16 kHz · 2 bytes)
+    private const int LiveWindowBytes = 28 * 32000; // Whisper mira como mucho 30 s: usamos los últimos 28
 
     public static void Start()
     {
@@ -160,6 +171,7 @@ internal static class VoiceModule
                 _waveIn = waveIn;
                 _recordingStartTime = Program.Now();
                 _lastLevelEmitTime = 0;
+                _livePcm = new MemoryStream();
 
                 // Iniciar grabación de hardware antes de emitir estado
                 _waveIn.StartRecording();
@@ -167,6 +179,7 @@ internal static class VoiceModule
                 // Solo tras éxito en hardware pasamos a recording y emitimos estado
                 _status = "recording";
                 EmitStatus();
+                StartLiveLoop(_currentModelPath, _currentLanguage);
             }
             catch (Exception ex)
             {
@@ -219,6 +232,7 @@ internal static class VoiceModule
             try
             {
                 _waveWriter.Write(e.Buffer, 0, e.BytesRecorded);
+                _livePcm?.Write(e.Buffer, 0, e.BytesRecorded);
             }
             catch { return; }
         }
@@ -265,6 +279,7 @@ internal static class VoiceModule
 
             _status = "transcribing";
             EmitStatus();
+            StopLiveLoop();
 
             durationMs = Program.Now() - _recordingStartTime;
             modelPath = _currentModelPath;
@@ -328,6 +343,97 @@ internal static class VoiceModule
         {
             await ExecuteWhisperTranscriptionAsync(wavData, durationMs, modelPath, language, cts);
         });
+    }
+
+    // ------------------------------------------------------------------
+    //  Dictado en vivo
+    // ------------------------------------------------------------------
+    private static void StartLiveLoop(string modelPath, string language)
+    {
+        var cts = new CancellationTokenSource();
+        _liveCts = cts;
+        _ = Task.Run(() => RunLiveLoopAsync(modelPath, language, cts.Token));
+    }
+
+    // Se llama con StateLock tomado
+    private static void StopLiveLoop()
+    {
+        try { _liveCts?.Cancel(); } catch { }
+        _liveCts = null;
+        try { _livePcm?.Dispose(); } catch { }
+        _livePcm = null;
+    }
+
+    private static string ResolveModelPath(string modelPath)
+    {
+        if (!string.IsNullOrWhiteSpace(modelPath) && File.Exists(modelPath)) return modelPath;
+        var fallback = Path.Combine(AppContext.BaseDirectory, "models", "ggml-base.bin");
+        return File.Exists(fallback) ? fallback : "";
+    }
+
+    private static async Task RunLiveLoopAsync(string modelPath, string language, CancellationToken token)
+    {
+        var path = ResolveModelPath(modelPath);
+        if (path.Length == 0) return; // sin modelo: el error lo avisa la transcripción final
+        try
+        {
+            using var factory = WhisperFactory.FromPath(path);
+            using var processor = factory.CreateBuilder()
+                .WithLanguage(string.IsNullOrWhiteSpace(language) ? "auto" : language)
+                .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 4))
+                .Build();
+            long lastLength = 0;
+            string lastText = "";
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(LiveIntervalMs, token);
+                byte[]? pcm = null;
+                lock (StateLock)
+                {
+                    if (_status != "recording" || _livePcm == null) return;
+                    var len = _livePcm.Length;
+                    if (len - lastLength < LiveMinNewBytes) continue;
+                    lastLength = len;
+                    var start = Math.Max(0, len - LiveWindowBytes);
+                    start -= start % 2;
+                    pcm = new byte[len - start];
+                    var buffer = _livePcm.GetBuffer();
+                    Buffer.BlockCopy(buffer, (int)start, pcm, 0, pcm.Length);
+                }
+                if (pcm == null) continue;
+                using var wav = new MemoryStream();
+                using (var writer = new WaveFileWriter(new IgnoreDisposeStream(wav), new WaveFormat(16000, 16, 1)))
+                {
+                    writer.Write(pcm, 0, pcm.Length);
+                }
+                wav.Position = 0;
+                var sb = new StringBuilder();
+                await foreach (var segment in processor.ProcessAsync(wav, token))
+                {
+                    sb.Append(segment.Text);
+                }
+                var text = sb.ToString().Trim();
+                if (token.IsCancellationRequested) return;
+                if (text.Length == 0 || text == lastText) continue;
+                lastText = text;
+                lock (StateLock)
+                {
+                    if (_status != "recording") return;
+                }
+                Program.Send(new
+                {
+                    type = "voice",
+                    @event = "partial",
+                    text
+                });
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            // El dictado en vivo es un extra: si falla, la transcripción final sigue igual
+            Program.LogError($"VoiceModule: dictado en vivo: {ex.Message}");
+        }
     }
 
     private static async Task ExecuteWhisperTranscriptionAsync(
@@ -443,6 +549,7 @@ internal static class VoiceModule
 
             _status = "idle";
             EmitStatus();
+            StopLiveLoop();
 
             CleanupAudioStreams();
             var waveIn = _waveIn;

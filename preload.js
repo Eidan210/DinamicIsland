@@ -741,6 +741,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onLevel: (callback) => subscribe('voice:onLevel', callback),
     /** Avisa de transcripción completada: callback({ text, durationMs }). */
     onTranscript: (callback) => subscribe('voice:onTranscript', callback),
+    /** Dictado en vivo: lo que llevas dicho mientras hablas: callback({ text }). */
+    onPartial: (callback) => subscribe('voice:onPartial', callback),
     /** Avisa del progreso de descarga del modelo: callback({ percent, downloadedBytes, totalBytes }). */
     onDownloadProgress: (callback) => subscribe('voice:download-progress', callback),
   },

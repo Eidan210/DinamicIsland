@@ -21,6 +21,9 @@ import { runOnBeat, runOnFrames, stopOnBeat } from './beat.js';
 import { state } from './state.js';
 import { initLightOutline } from './light-outline.js';
 
+// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
+const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+
 const PRIORITIES = {
   critical: 1,
   high: 2,
@@ -746,6 +749,8 @@ function updateListenAnimation() {
     haloLastFrame = now;
     const tau = haloTarget > haloLevel ? HALO_ATTACK_MS : HALO_RELEASE_MS;
     haloLevel += (haloTarget - haloLevel) * (1 - Math.exp(-dt / tau));
+    // El halo de HTML ya no se ve: las luces de la voz las pinta el lienzo (michi-lienzo.js)
+    if (islandOnCanvas() || (typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiDraw)) return;
     haloCoreEl.style.opacity = String(0.28 + 0.72 * haloLevel);
     haloCoreEl.style.scale = String(0.94 + 0.08 * haloLevel);
     const spillBottom = typeof document !== 'undefined' ? document.getElementById('island-bottom-spill') : null;

@@ -76,6 +76,7 @@ let clockText = '';
 let clockAt = 0;
 let artSrc = null;
 let accentSrc = '';
+let buds = null; // el último estado de los audífonos (batería de cada uno y del estuche)
 
 // -----------------------------------------------------------------------------
 //  Qué dibujar según la forma de la isla
@@ -91,6 +92,12 @@ function pick() {
     return ['html', ''];
   }
   if (shape === 'banner') return ['lienzo', 'musicaAbierta'];
+  if (shape === 'alert') {
+    // Audífonos: se conectan (tarjeta con batería) o cambias el control de ruido. Los demás avisos, en HTML.
+    const al = document.getElementById('alert');
+    if (al?.dataset.kind === 'airpods' || al?.dataset.kind === 'headphones') return ['lienzo', al.dataset.mode ? 'modoRuido' : 'audifonos'];
+    return ['html', ''];
+  }
   if (shape === 'charging') return ['lienzo', 'bateria'];
   if (shape === 'volume') return ['lienzo', 'nivel'];
   if (shape === 'keys') return ['lienzo', 'aviso'];
@@ -158,7 +165,7 @@ function syncArt(d) {
 
 function syncWords(t) {
   const v = state.voice || {};
-  const text = String(v.partial || v.transcript || '').trim();
+  const text = String(v.partial || '').trim(); // el dictado en vivo (el texto final se ve en la tarjeta de HTML)
   if (text === words.text) return words.list;
   const next = text ? text.split(/\s+/) : [];
   const old = words.list;
@@ -166,8 +173,7 @@ function syncWords(t) {
   while (same < old.length && same < next.length && old[same].w === next[same]) same++;
   const list = old.slice(0, same);
   // las palabras nuevas llegan una detrás de otra (aunque el motor las mande juntas)
-  for (let i = same; i < next.length; i++) list.push({ w: next[i], at: t + (i - same) * 0.11, i: words.n++, final: !v.partial });
-  if (!v.partial) list.forEach((it) => { it.final = true; });
+  for (let i = same; i < next.length; i++) list.push({ w: next[i], at: t + (i - same) * 0.11, i: words.n++, final: true });
   words.list = list;
   words.text = text;
   return list;
@@ -201,6 +207,20 @@ function feed(d, t, now) {
     if (proto === 'hecho' && d.checkAt == null) d.checkAt = t;
     d.checkK = d.checkAt != null ? Math.max(0, Math.min(1, (t - d.checkAt - 0.12) / 0.35)) : 1;
   } else d.checkAt = null;
+  if (proto === 'audifonos' || proto === 'modoRuido') {
+    // el aviso pone el estado arriba («Conectados») y el nombre debajo; el dibujo los quiere al revés
+    d.budsName = document.getElementById('alert-body')?.textContent || 'Tus audífonos';
+    d.budsText = document.getElementById('alert-title')?.textContent || 'Conectados';
+    const ANC = { off: 0, cancellation: 1, transparency: 2, adaptive: 3 };
+    d.anc = ANC[document.getElementById('alert')?.dataset.mode] ?? 1;
+    const bat = buds?.battery;
+    const lv = (k) => (Number.isFinite(bat?.[k]?.level) ? bat[k].level : null);
+    d.budsL = lv('left');
+    d.budsR = lv('right');
+    d.budsCase = lv('case') ?? 0;
+    d.budsCaseCharging = bat?.case?.charging === true;
+    d.budsCaseKnown = lv('case') != null;
+  }
   if (proto === 'bateria') {
     d.batLevel = battery.level;
     d.batCharging = battery.charging;
@@ -523,6 +543,8 @@ export function initMichiLienzo() {
   island.addEventListener('pointerdown', () => { if (mode === 'lienzo') { isl.tap(); wake(); } });
   onShapeChange(() => apply());
   onTrayChange?.(() => wake());
+  window.notch?.airpods?.onChange?.((next) => { buds = next; });
+  window.notch?.airpods?.getState?.().then((next) => { buds = next; }).catch(() => {});
   // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…
   const watch = new MutationObserver(() => { apply(); wake(); });
   const watchAttr = (el, attrs) => el && watch.observe(el, { attributes: true, attributeFilter: attrs });
@@ -530,6 +552,7 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('voice-banner'), ['data-state']);
   watchAttr(document.getElementById('island-greeting'), ['hidden']);
   watchAttr(document.getElementById('drop'), ['data-state']);
+  watchAttr(document.getElementById('alert'), ['data-kind', 'data-mode']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy']);
   watchAttr(document.querySelector('.panel'), ['data-tab']);
   // Pantalla completa / modo juego: el reloj de animaciones se suspende y el lienzo también

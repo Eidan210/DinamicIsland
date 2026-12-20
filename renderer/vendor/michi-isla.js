@@ -602,14 +602,15 @@
       budsPair(ctx, 0, 0, 52, t, true); ctx.restore();
       text(ctx, d.budsName || 'Tus audífonos', b.x + 98, cy - 9, 16, 600, C.text, 'left');
       ctx.save(); ctx.globalAlpha *= smooth((p - 0.2) / 0.4);
-      text(ctx, 'Conectados', b.x + 98, cy + 12, 13, 500, C.text2, 'left'); ctx.restore();
+      text(ctx, d.budsText || 'Conectados', b.x + 98, cy + 12, 13, 500, C.text2, 'left'); ctx.restore();
+      if (d.budsL == null || d.budsR == null) { kittenBuds(ctx, b.x + b.w - 44, cy + 3 + bob(t, 4.4, 1.2), 30, { tilt: Math.sin(t * 4.4) * 0.06 }); return; }
       // batería: número grande y pila; debajo, el estuche
       const lvl = Math.min(d.budsL, d.budsR) / 100, ex = b.x + b.w - 26;
       batteryCap(ctx, ex - 30, cy - 15, 30, 14, lvl, fk, t);
       text(ctx, Math.round(lvl * 100 * Math.min(1, fk)) + ' %', ex - 38, cy - 7.5, 17, 600, lvl <= 0.2 ? C.red : C.text, 'right');
       ctx.save(); ctx.globalAlpha *= smooth((p - 0.6) / 0.5);
-      text(ctx, 'Estuche ' + d.budsCase + ' %', ex, cy + 13, 11.5, 500, C.text2, 'right');
-      if (d.budsCaseCharging) { ctx.font = `500 11.5px ${FONT}`; bolt(ctx, ex - ctx.measureText('Estuche ' + d.budsCase + ' %').width - 8, cy + 13, 9); }
+      if (d.budsCaseKnown !== false) text(ctx, 'Estuche ' + d.budsCase + ' %', ex, cy + 13, 11.5, 500, C.text2, 'right');
+      if (d.budsCaseCharging && d.budsCaseKnown !== false) { ctx.font = `500 11.5px ${FONT}`; bolt(ctx, ex - ctx.measureText('Estuche ' + d.budsCase + ' %').width - 8, cy + 13, 9); }
       ctx.restore();
     },
     audifonosMini(ctx, b, t, d) {
@@ -2040,6 +2041,14 @@
     ctx.fillStyle = C.island; ctx.fill();
     ctx.restore();
 
+    // al abrirse para contarte algo, un destello fino sale del borde y se apaga (como una onda en el agua)
+    { const sinceOpen = this.t - this.changedAt;
+      if (this.opening && this.prev && sinceOpen < 0.7) {
+        const k = sinceOpen / 0.7, e = easeOut(k);
+        ctx.save(); ctx.globalAlpha *= 0.32 * (1 - k) * (1 - k);
+        squirclePath(ctx, x - 5 * e, y - 5 * e, W + 10 * e, H + 10 * e, R + 5 * e, 0.6);
+        ctx.lineWidth = 1.4; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.restore();
+      } }
     // al arrastrar un archivo cerca, una gota negra sale de la isla hacia el puntero
     { const dg = this.data.drag; if (this.state === 'soltar' && dg && !dg.gone && dg.k > 0.1) {
         const bx = clamp(dg.x, x + R, x + W - R), below = Math.max(0, dg.y - (y + H)), side = clamp(1 - Math.abs(dg.x - bx) / 50, 0, 1), reach = clamp(1 - below / 160, 0, 1) * clamp(below / 30, 0, 1) * side;

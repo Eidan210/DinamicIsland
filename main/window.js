@@ -111,7 +111,9 @@ function createWindow() {
   }
 
   protectNavigation(win.webContents);
-  win.loadFile(islandPage);
+  // npm run fps (o Michi.exe --fps): la isla muestra arriba a la izquierda sus fotogramas por segundo.
+  if (process.argv.includes('--fps')) win.loadFile(islandPage, { query: { fps: '1' } });
+  else win.loadFile(islandPage);
 
   // Empezamos en modo "atravesable": los clics pasan a las ventanas de abajo.
   // Con forward: true la página sigue recibiendo los MOVIMIENTOS del ratón, y
