@@ -64,6 +64,7 @@ const hover = { key: '', busy: false };
 const springs = new Map(); // valores que se deslizan con muelle (selecciones, interruptores)
 const clipFlash = new Map(); // id → momento en que se copió (la tarjeta late en verde)
 let lastTab = '';
+let reveal = { at: -99, from: 0, id: '' };
 let lastAnswer = { id: '', text: '' };
 let panelSince = 0;
 
@@ -250,7 +251,14 @@ function aiData(d, t, dt) {
     empty: `Pregúntale lo que quieras a ${MODELS[provider] || 'Gemini'}`,
     menuK: clamp(models.k || 0, 0, 1),
   };
-  if (answer && (answer.id !== lastAnswer.id || answer.text !== lastAnswer.text)) lastAnswer = { id: answer.id, text: answer.text };
+  if (answer && (answer.id !== lastAnswer.id || answer.text !== lastAnswer.text)) {
+    // la respuesta entra poco a poco, naciendo del color de la IA (aunque llegue de una vez)
+    const prev = answer.id === lastAnswer.id && answer.text.startsWith(lastAnswer.text || '') ? cleanAnswer(lastAnswer.text || '').length : 0;
+    reveal = { at: lastAnswer.id ? t : -99, from: prev, id: answer.id };
+    lastAnswer = { id: answer.id, text: answer.text };
+  }
+  d.ia.revealAt = answer ? reveal.at : null;
+  d.ia.revealFrom = answer ? reveal.from : 0;
 }
 
 // -----------------------------------------------------------------------------

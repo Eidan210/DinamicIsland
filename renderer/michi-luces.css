@@ -1202,3 +1202,41 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
 /* IA rápida: con el modelo activo a la vista, el selector queda en su logo y el nombre del modelo entra completo */
 :root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models:has(.ai-input-model-badge:not([hidden])) .quick-provider-trigger-name { display: none; }
 :root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-models:has(.ai-input-model-badge:not([hidden])) .ai-input-model-badge { flex: 0 0 auto; }
+
+/* -- Traductor con el mismo aspecto que las otras tarjetas de IA rápida ---------
+   Las mismas esquinas (38 px) y las cajas de texto negras suaves de «Texto copiado»,
+   para que la luz siga el mismo contorno en todas. */
+:root #stage #island[data-shape="ai-input"][data-ai-mode="translate"] {
+  border-radius: 38px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34) !important;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-mode="translate"] #ai-translate-pane {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-mode="translate"] .ai-translate-box {
+  background: #141416 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 20px !important;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-mode="translate"] .ai-translate-box:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-mode="translate"] :is(.ai-translate-source, .ai-translate-target) {
+  background: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* -- La respuesta de la IA entra palabra por palabra, naciendo del color de la IA -- */
+.mi-ink {
+  animation: mi-ink 760ms cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes mi-ink {
+  0% { opacity: 0; color: var(--ink); }
+  30% { opacity: 1; color: var(--ink); }
+  100% { opacity: 1; color: var(--ink-to); }
+}

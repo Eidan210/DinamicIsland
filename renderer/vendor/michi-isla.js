@@ -1766,7 +1766,7 @@
         ctx.fillStyle = C.button; rrect(ctx, x + w - qw, top + 44, qw, 32, 16); ctx.fill();
         text(ctx, qs, x + w - qw + 14, top + 60.5, 13.5, 500, C.text, 'left');
       }
-      let ans, shown, all, fresh = 16;
+      let ans, shown, all, fresh = 16, revealC = null;
       if (A) {
         ctx.font = `450 13.5px ${FONT}`;
         const lines = A.answer ? wrap(ctx, A.answer.replace(/\s+/g, ' '), w - 24) : [];
@@ -1774,7 +1774,11 @@
         if (lines.length > 2) { let l2 = Array.from(ans[1]); while (l2.length && ctx.measureText(l2.join('') + '…').width > w - 24) l2.pop(); ans[1] = l2.join('').trimEnd() + '…'; }
         ans = ans.map((l) => Array.from(l));
         all = ans.reduce((a, l) => a + l.length, 0); shown = all;
-        if (!A.busy) fresh = 0.0001;
+        if (A.revealAt != null) {
+          // entra poco a poco (como mucho 1,2 s) y cada letra nace del color de la IA y se asienta en blanco
+          const from = clamp(A.revealFrom || 0, 0, all), cps = Math.max(70, (all - from) / 1.2);
+          revealC = from + Math.max(0, t - A.revealAt) * cps; shown = Math.min(all, revealC);
+        } else if (!A.busy) fresh = 0.0001;
       } else {
         ans = ['Hablaron del lanzamiento de Michi y del precio de 10 €.', 'Quedó pendiente revisar la página legal antes del lunes.'].map((l) => Array.from(l));
         shown = Math.floor(clamp((((t - (d.aiAt || 0)) % 9) - 1.2) / 3, 0, 1) * (ans[0].length + ans[1].length));
@@ -1787,8 +1791,8 @@
         const off = li ? ans[0].length : 0, n = clamp(shown - off, 0, line.length);
         let cx2 = x + 24; const yy = top + 98.5 + li * 22;
         for (let j = 0; j < n; j++) {
-          const age = (shown - (off + j)) / fresh; // 0 = recién escrita
-          const m = shown >= all && (!A || !A.busy) ? 1 : clamp(age, 0, 1);
+          const age = ((revealC != null ? revealC : shown) - (off + j)) / fresh; // 0 = recién escrita
+          const m = revealC == null && shown >= all && (!A || !A.busy) ? 1 : clamp(age, 0, 1);
           const r = Math.round(lerp(mc[0], 255, m)), g = Math.round(lerp(mc[1], 255, m)), bb = Math.round(lerp(mc[2], 255, m));
           ctx.fillStyle = `rgba(${r},${g},${bb},${lerp(1, 0.9, m)})`;
           ctx.fillText(line[j], cx2, yy); cx2 += ctx.measureText(line[j]).width;
@@ -1802,7 +1806,7 @@
       let thinking, gk;
       if (A) { thinking = A.busy; gk = clamp(A.glowK == null ? (A.busy ? 1 : 0) : A.glowK, 0, 1.2); }
       else { const ph = (t - (d.aiAt || 0)) % 9; thinking = ph < 4.2; gk = clamp(Math.min(ph / 0.45, (4.2 - ph) / 0.45), 0, 1); }
-      draftGlow(ctx, b, 46, t, gk);
+      draftGlow(ctx, b, 46, t, gk * 1.15); // un 15 % más brillante (lo pidió Eidan)
       if (gk > 0.01) {
         ctx.save(); rrect(ctx, x - 1.5, iy - 1.5, w + 3, ih + 3, (ih + 3) / 2); ctx.clip();
         const a0 = t * 1.6, cxr = x + w / 2, cyr = iy + ih / 2;
@@ -2472,7 +2476,8 @@
     // la luz del borrador, tal cual: un destello al abrir y la luz completa mientras piensa
     // la luz del borrador, pero sin regarse lejos de la isla: se queda pegada al borde
     ctx.save(); squirclePath(ctx, b.x - 7, b.y - 7, b.w + 14, b.h + 14, 45, 0.6); ctx.clip();
-    draftGlow(ctx, b, 38, t, 0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1));
+    // la luz del panel de IA, un 15 % más brillante
+    draftGlow(ctx, b, 38, t, 1.15 * (0.22 * glowEnv(p, 0, 0.6) + 0.78 * clamp(Q.glowK || 0, 0, 1)));
     ctx.restore();
     const x = b.x + 18, w = b.w - 36, ty = b.y + 14;
     // una ficha elegida se llena de blanco (con un rebote) y su texto pasa a negro: se ve cuál está puesta

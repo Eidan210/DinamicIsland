@@ -498,7 +498,9 @@ function domScale() {
 // mientras la tarjeta entra: no queda ningún cuadro vacío entre las dos.
 const GHOST_HOLD = 170; // la tarjeta de HTML tarda un poco en pintar su fondo
 const GHOST_MS = 210;
+const GHOST_IN_MS = 90; // dentro de la tarjeta nueva el cuadro viejo se va mucho antes
 let ghost = null;
+const QUICK_GLOW_BOOST = 1.15; // la luz de la IA rápida, un 15 % más que la del panel
 let closeTrim = 0;
 let lastUse = performance.now(), resting = false; // modo reposo de la RAM (ver checkRest)
 function takeGhost() {
@@ -515,12 +517,26 @@ function takeGhost() {
 
 function drawGhost() {
   if (!ghost) return false;
-  const p = Math.max(0, performance.now() - ghost.at - GHOST_HOLD) / GHOST_MS;
+  const age = performance.now() - ghost.at;
+  const p = Math.max(0, age - GHOST_HOLD) / GHOST_MS;
   if (p >= 1) { ghost.c.width = 0; ghost = null; return false; }
+  // Por fuera de la tarjeta nueva el último cuadro se desvanece despacio (no queda un hueco);
+  // por dentro se va en un instante, para que no se vea encima de lo nuevo (antes los botones
+  // de «pensando» se transparentaban sobre la respuesta).
+  const r = island.getBoundingClientRect();
+  const pin = Math.min(1, age / GHOST_IN_MS);
   ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, canvas.width, canvas.height); ctx.roundRect(r.left, r.top, r.width, r.height, radiusOf(r)); ctx.clip('evenodd');
   ctx.globalAlpha = (1 - p) * (1 - p);
   ctx.drawImage(ghost.c, ghost.x, ghost.y, ghost.w, ghost.h);
   ctx.restore();
+  if (pin < 1) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(r.left, r.top, r.width, r.height, radiusOf(r)); ctx.clip();
+    ctx.globalAlpha = (1 - pin) * (1 - pin);
+    ctx.drawImage(ghost.c, ghost.x, ghost.y, ghost.w, ghost.h);
+    ctx.restore();
+  }
   return true;
 }
 
@@ -606,12 +622,14 @@ function glowTarget() {
     const ph = island.dataset.quickPhase || 'idle';
     // el traductor también brilla mientras traduce
     const translating = island.dataset.aiMode === 'translate' && document.getElementById('ai-translate-pane')?.dataset.translating === 'true';
-    return ph === 'working' || ph === 'writing' || translating ? 1 : 0.24;
+    // como la IA rápida compacta: un destello suave al abrir y la luz completa solo mientras trabaja
+    return ph === 'working' || ph === 'writing' || translating ? 1 : performance.now() - (glow.since || 0) < 600 ? 0.28 : 0;
   }
   // dictado listo: una vuelta de luz al terminar y luego queda suave en el borde
   if (proto === 'dictado') return mode === 'mixto' && performance.now() - (glow.since || 0) < 1200 ? 0.8 : 0.3;
   if (proto === 'juego') return performance.now() - (glow.since || 0) < 1300 ? 0.9 : 0.12;
-  if (proto === 'lectura') return lectura.since && performance.now() - lectura.since < 1100 ? 1 : 0.22;
+  // Texto copiado: la misma luz que «pensando» mientras la tarjeta está abierta
+  if (proto === 'lectura') return 1;
   if (proto === 'panel') {
     const panel = document.querySelector('.panel');
     const busy = state.chat?.busy || document.getElementById('ai')?.dataset.chatBusy === 'true';
@@ -660,7 +678,7 @@ function frame(ms) {
       glow.v += ((glow.target - glow.k) * 60 - glow.v * 2 * 0.9 * Math.sqrt(60)) * dt;
       glow.k += glow.v * dt;
     }
-    const needKitten = mode === 'mixto' && proto === 'permiso';
+    const needKitten = mode === 'mixto' && (proto === 'permiso' || proto === 'lectura' || proto === 'iaRapida'); // Michi y la captura se dibujan aunque la luz esté apagada
     if (glow.k > 0.004 || glow.target > 0 || needKitten || mode === 'marco') {
       const rect = island.getBoundingClientRect();
       // el radio se mide en cada cuadro: la tarjeta de HTML cambia de tamaño con su transición
@@ -918,6 +936,16 @@ function drawMixed(t) {
     const energy = proto === 'dictado' ? 0.2 : glow.target >= 1 ? 0.45 : 0;
     // el muelle puede pasarse un poco de 1: brilla un instante de más, como un latido
     const k = Math.max(0, glow.k);
+    if (proto === 'iaRapida' || proto === 'lectura') {
+      // IA rápida en todas sus formas (preguntar, pantalla, texto copiado, traductor): la misma luz
+      // del panel de IA y del borrador, un 15 % más brillante
+      // exactamente como la IA rápida compacta: allí la luz se pinta recortada a la forma de la isla
+      // (solo por dentro del borde, sin halo por fuera). Aquí se recorta igual, a la tarjeta.
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, r); ctx.clip();
+      M.H.draftGlow(ctx, b, r, t, k * 0.78 * QUICK_GLOW_BOOST); // la misma intensidad que la compacta
+      ctx.restore();
+    } else {
     // como en el borrador: la luz por dentro del borde…
     const shape = () => { ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, r); };
     ctx.save();
@@ -934,6 +962,7 @@ function drawMixed(t) {
     ctx.clip('evenodd');
     M.H.assistantGlow(ctx, b, r, t, proto === 'iaRapida' || proto === 'panel' ? k * 0.14 : k * 0.45, sc, proto === 'iaRapida' ? energy * 0.4 : energy);
     ctx.restore();
+    }
   }
   if (proto === 'iaRapida') placeQuickCat();
   if (proto === 'lectura') drawLectura(t, b);

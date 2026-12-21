@@ -14,6 +14,7 @@ import { testLight, stopLightByName, syncQuickAiLight } from './light.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
 import { showComputerOutcome, clearComputerOutcome } from './computer.js';
 import { evaluateQuickExpression } from './quick-eval.js';
+import { revealWords, INK } from './answer-reveal.js';
 import { TRANSLATE_LANGUAGES, languageLabelByCode } from './translate-langs.js';
 import { createUndoHistory } from './undo-history.js';
 import { playClipboardMotion, stopClipboardMotion } from './clipboard-motion.js';
@@ -97,6 +98,7 @@ let queryGroup = null;
 const quickReplies = new Map();
 let answerText = '';
 let answerView = '';
+let revealState = { text: '', from: 0, at: 0 }; // la entrada progresiva de la respuesta
 let stepsSignature = '';
 let queryTask = 'ask';
 let queryComputer = false;
@@ -375,9 +377,20 @@ function setAnswer(text, { label = '', rich = false } = {}) {
   if (!responseEl) return;
   const view = `${rich}|${text}`;
   if (view === answerView) return;
+  // si la respuesta sigue creciendo, solo entra lo nuevo; si es otra, entra toda; si es la misma
+  // con otro formato, la entrada sigue donde iba
+  const now = Date.now();
+  if (revealState.text && text === revealState.text) {
+    // misma respuesta: se repinta sin empezar de nuevo
+  } else if (revealState.text && text.startsWith(revealState.text)) {
+    revealState = { text, from: (responseEl.textContent || '').length, at: now };
+  } else {
+    revealState = { text, from: 0, at: now };
+  }
   answerView = view;
   if (rich && text.trim() && responseEl.replaceChildren) responseEl.replaceChildren(renderMarkdown(text));
   else setText(responseEl, text);
+  if (text.trim()) { try { revealWords(responseEl, revealState.from, INK[label] || '', now - revealState.at); } catch {} }
   if (responseEl.dataset) responseEl.dataset.formatted = String(rich);
 }
 
