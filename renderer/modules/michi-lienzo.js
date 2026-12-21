@@ -30,7 +30,7 @@ import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
 import { iaWheel, iaScrolling } from './michi-panel.js';
-import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
+import { panelProto, flushTab, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -47,11 +47,15 @@ const HITS = {
     { x: w / 2 + 57, y: 128, r: 20, fn: () => skipTrack(1) },
   ],
   // Focus abierto: Pausar/Reanudar y Terminar dentro de la isla; un clic en el resto abre el panel de Focus (panel.js)
-  focoVivo: (w, h) => [
-    // se llaman directo: un .click() en los botones del panel subiría hasta la isla y la abriría
-    { x: w - 16 - 19 - 48, y: h / 2, r: 19, fn: () => (state.pomodoro.status === 'running' ? window.notch?.pomodoro?.pause?.() : window.notch?.pomodoro?.start?.()) },
-    { x: w - 16 - 19, y: h / 2, r: 19, fn: () => window.notch?.pomodoro?.reset?.() },
-  ],
+  focoVivo: (w, h) => {
+    // las mismas medidas con que la isla los dibuja (FOCO en michi-isla.js)
+    const F = M?.FOCO || { P: 12, BR: 16, BG: 8 }, x2 = w - F.P - F.BR;
+    return [
+      // se llaman directo: un .click() en los botones del panel subiría hasta la isla y la abriría
+      { x: x2 - F.BR * 2 - F.BG, y: h / 2, r: F.BR, fn: () => (state.pomodoro.status === 'running' ? window.notch?.pomodoro?.pause?.() : window.notch?.pomodoro?.start?.()) },
+      { x: x2, y: h / 2, r: F.BR, fn: () => window.notch?.pomodoro?.reset?.() },
+    ];
+  },
   dictado: (w) => [
     { x: w - 27, y: 27, r: 16, id: 'voice-stop' },
     { x: w - 59, y: 27, r: 15, id: 'voice-cancel' },
@@ -428,6 +432,16 @@ function feedDrop(d, t) {
 // -----------------------------------------------------------------------------
 //  Cambiar de estado
 // -----------------------------------------------------------------------------
+function fitShape() {
+  if (isl.state !== proto) return;
+  const S = M.SHAPES[proto], w = M.H.fitWidth?.(ctx, proto, isl.data);
+  if (!S || !w || Math.abs(w - S.w) < 1) return;
+  S.w = w;
+  isl.w.target = w;
+  if (isMotionReduced()) isl.snap(S.w, S.h, S.r);
+  setDomSize(S);
+}
+
 function setDomSize(s) {
   const st = island.style;
   st.setProperty('width', `${s.w}px`, 'important');
@@ -667,6 +681,8 @@ function frame(ms) {
       isl.h.target = M.SHAPES.panelIA.h;
       setDomSize(M.SHAPES.panelIA);
     }
+    // los avisos chicos toman el ancho justo de lo que muestran (Focus con la hora, Claude, teclas, batería…)
+    fitShape();
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
     else hoverHits(drawnHits(), isl.data, dt);
     if (!reduced) isl.step(dt);
@@ -1097,6 +1113,8 @@ function onClick(event) {
     event.stopPropagation();
     event.preventDefault();
     const ph = panelHits(proto, ctx, isl, isl.data).find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    // otro clic que no cambia de pestaña: primero termina el cambio de pestaña pendiente
+    if (ph && !/^(tab:|in:tile:)/.test(ph.key || '')) flushTab();
     if (ph) {
       if (ph.seek) seekFromHit(ph, x);
       else ph.fn();
@@ -1219,6 +1237,12 @@ export function initMichiLienzo() {
   const budsImg = new Image();
   budsImg.onload = () => M.H.setBuds(budsImg);
   budsImg.src = '../assets/airpods-pro-2.png';
+  // cada audífono por separado (recortados de la misma foto) para los anillos de batería
+  for (const side of ['left', 'right']) {
+    const im = new Image();
+    im.onload = () => M.H.setBuds(im, side);
+    im.src = `../assets/airpods-pro-2-${side}.png`;
+  }
   window.notch?.airpods?.onChange?.((next) => { buds = next; });
   window.notch?.airpods?.getState?.().then((next) => { buds = next; }).catch(() => {});
   // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…

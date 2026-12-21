@@ -147,7 +147,8 @@ function playView(element, track, scale, outgoing = false) {
 export function showTab(name) {
   if (!TAB_ORDER.includes(name) || name === currentTab) return;
 
-  const scale = state.isExpanded ? getMotionScale() : 0;
+  // con el panel dibujado en el lienzo, las vistas de HTML no se ven: cambian sin animarse (el dibujo anima)
+  const scale = state.isExpanded && $('island')?.dataset.michiCanvas !== 'on' ? getMotionScale() : 0;
   const from = scale ? sampleTabIndicator() : null;
   const previousTab = currentTab;
   const oldView = getView(previousTab);

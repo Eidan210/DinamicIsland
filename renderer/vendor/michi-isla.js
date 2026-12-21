@@ -29,13 +29,14 @@
   const SHAPES = {
     reposo: { w: 176, h: 36, r: 18 },
     musica: { w: 176, h: 36, r: 18 }, // mismo ancho que en reposo: no se ve estirada
-    temporizador: { w: 236, h: 36, r: 18 },
-    focoVivo: { w: 380, h: 84, r: 42 },
-    claude: { w: 248, h: 36, r: 18 },
-    hecho: { w: 248, h: 36, r: 18 },
+    // los avisos chicos se ajustan a lo que muestran (FIT, más abajo); estos son sus tamaños de siempre
+    temporizador: { w: 184, h: 36, r: 18 },
+    focoVivo: { w: 264, h: 64, r: 32 },
+    claude: { w: 208, h: 36, r: 18 },
+    hecho: { w: 176, h: 36, r: 18 },
     musicaAbierta: { w: 372, h: 152, r: 44 },
     permiso: { w: 372, h: 136, r: 40 },
-    bateria: { w: 384, h: 68, r: 34 },
+    bateria: { w: 260, h: 68, r: 34 },
     panelInicio: { w: 640, h: 300, r: 46 },
     panelMusica: { w: 640, h: 300, r: 46 },
     panelFocus: { w: 640, h: 300, r: 46 },
@@ -49,11 +50,11 @@
     llamada: { w: 384, h: 84, r: 42 },
     saludo: { w: 372, h: 78, r: 39 },
     llamadaActiva: { w: 176, h: 36, r: 18 }, // mismo ancho que en reposo, como la música
-    aviso: { w: 262, h: 36, r: 18 },
-    nivel: { w: 300, h: 36, r: 18 },
+    aviso: { w: 216, h: 36, r: 18 },
+    nivel: { w: 248, h: 36, r: 18 },
     bandejaMini: { w: 236, h: 36, r: 18 },
     panelBandeja: { w: 640, h: 300, r: 46 },
-    modoRuido: { w: 296, h: 40, r: 20 },
+    modoRuido: { w: 256, h: 36, r: 18 },
     panelPortapapeles: { w: 640, h: 300, r: 46 },
     panelAgenda: { w: 640, h: 300, r: 46 },
     panelSesiones: { w: 640, h: 300, r: 46 },
@@ -669,6 +670,70 @@
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + fw, y + 2, 4.5 + 1.2 * beat, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
 
+  // ---------- Avisos chicos a la medida ----------
+  // Cada aviso mide lo que va a mostrar y la isla toma ese ancho: sin huecos vacíos.
+  // Los números se miden como «8» para que la isla no baile cuando cambia un segundo.
+  const GAP = 14;
+  const as8 = (s) => String(s).replace(/\d/g, '8');
+  const tw = (ctx, s, size, weight) => { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(s).width; };
+  // Focus abierto: medidas compartidas con los botones de la app (michi-lienzo.js)
+  const FOCO = { P: 12, R: 17, TX: 59, BR: 16, BG: 8, CAT: 22, G: GAP };
+  const focoLabel = (d) => (d.timerPaused ? 'En pausa' : d.timerBreak ? 'Descanso' : (d.blocks > 1 ? `Focus · ${d.block} de ${d.blocks}` : 'Focus'));
+  const FIT_L = {
+    temporizador(ctx, d) {
+      const clockOn = d.showClock !== false, left = clockOn ? 36 + tw(ctx, as8(d.clock || '7:11'), 15, 600) : 29;
+      const tm = tw(ctx, as8(fmt(d.timerLeft || 0)), 15, 600), w = left + GAP + 22 + GAP + tm + 15;
+      return { w, clock: clockOn, cat: (left + (w - 15 - tm)) / 2 };
+    },
+    claude(ctx, d, bw) { return laptopFit(ctx, d, d.claudeWaiting ? 'Te espera' : 'Trabajando', bw); },
+    hecho(ctx, d, bw) { return laptopFit(ctx, d, 'Listo', bw); },
+  };
+  function laptopFit(ctx, d, label, bw) {
+    const left = 36 + tw(ctx, label, 13, 500), tm = tw(ctx, as8(fmt(d.claudeElapsed || 0)), 14, 600);
+    const w = left + GAP + 30 + GAP + tm + 15, W = bw || w;
+    return { w, cat: (left + (W - 15 - tm)) / 2 };
+  }
+  const FIT = {
+    temporizador: (ctx, d) => FIT_L.temporizador(ctx, d).w,
+    claude: (ctx, d) => FIT_L.claude(ctx, d).w,
+    hecho: (ctx, d) => FIT_L.hecho(ctx, d).w,
+    focoVivo(ctx, d) {
+      const txt = Math.max(tw(ctx, as8(fmt(d.timerLeft || 0)), 26, 300), tw(ctx, focoLabel(d), 11.5, 600), tw(ctx, '88:88', 26, 300));
+      return FOCO.TX + txt + GAP + FOCO.CAT + GAP + FOCO.BR * 4 + FOCO.BG + FOCO.P;
+    },
+    aviso(ctx, d) {
+      const cu = CUE[d.cue || 'caps-on'] || CUE.copy;
+      let rw = 0;
+      if (Array.isArray(cu[1])) { ctx.font = `600 11px ${FONT}`; cu[1].forEach((k) => { rw += Math.max(20, ctx.measureText(k).width + 12) + 4; }); rw += 8; }
+      else rw = cu[1] ? tw(ctx, cu[1], 12.5, 500) + 16 : 0;
+      return Math.max(176, 44 + tw(ctx, cu[0], 13, 600) + 20 + rw);
+    },
+    modoRuido(ctx, d) {
+      const m = ANC[d.anc == null ? 1 : d.anc];
+      const label = m[0] === 'off' ? 'Control de ruido apagado' : m[1] === 'Cancelación' ? 'Cancelación de ruido' : m[1];
+      return Math.max(176, 42 + tw(ctx, label, 13, 600) + GAP + 42);
+    },
+    bateria(ctx, d) {
+      const lv = d.batLevel == null ? 0.18 : clamp(d.batLevel, 0, 1), ch = !!d.batCharging, pct = Math.round(lv * 100), low = !ch && lv <= 0.2;
+      const t1 = ch ? 'Cargando' : low ? 'Batería baja' : 'Batería';
+      const t2 = ch ? pct + ' % · Conectado' : low ? 'Queda un ' + pct + ' %. Conecta el cargador.' : 'Queda un ' + pct + ' %';
+      return clamp(66 + Math.max(tw(ctx, t1, 14, 600), tw(ctx, t2, 12.5, 450)) + GAP + 58, 220, 384);
+    },
+    audifonos(ctx, d) {
+      const txt = Math.max(tw(ctx, d.budsName || 'Tus audífonos', 16, 600), tw(ctx, d.budsText || 'Conectados', 13, 500));
+      if (d.budsL == null || d.budsR == null) return clamp(98 + txt + GAP + 60, 300, 380);
+      const pct = Math.round(Math.min(d.budsL, d.budsR)) + ' %';
+      const right = Math.max(38 + tw(ctx, pct, 17, 600), d.budsCaseKnown !== false ? tw(ctx, 'Estuche ' + d.budsCase + ' %', 11.5, 500) + (d.budsCaseCharging ? 14 : 0) : 0);
+      return clamp(98 + txt + GAP * 2 + right + 26, 300, 380);
+    },
+  };
+  // ancho justo para el aviso (null: el de SHAPES)
+  function fitWidth(ctx, state, d) {
+    const f = FIT[state]; if (!f) return null;
+    ctx.save(); const w = Math.ceil(f(ctx, d || {})); ctx.restore();
+    return Number.isFinite(w) ? w : null;
+  }
+
   // ---------- Contenido de cada estado (dibujado en su caja final) ----------
   const CONTENT = {
     reposo(ctx, b, t, d) {
@@ -700,28 +765,28 @@
       const lt = d.liveT == null ? 9 : d.liveT;
       const pop = (dl, dur) => { const x = clamp((lt - dl) / dur, 0, 1); return x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(9 * x); };
       const fade = (dl, dur) => easeOut(clamp((lt - dl) / dur, 0, 1));
-      const acc = d.timerBreak ? '#30D158' : '#FF9F0A', paused = !!d.timerPaused, cy = b.y + b.h / 2, P = 16, BR = 19;
+      const acc = d.timerBreak ? '#30D158' : '#FF9F0A', paused = !!d.timerPaused, cy = b.y + b.h / 2, L = FOCO, BR = L.BR;
       // anillo limpio
-      const kr = pop(0.12, 0.45), R = 21 * (0.8 + 0.2 * clamp(kr, 0, 1.1));
+      const kr = pop(0.12, 0.45), R = L.R * (0.8 + 0.2 * clamp(kr, 0, 1.1)), rx = b.x + L.P + L.R;
       if (kr > 0) {
         ctx.save(); ctx.globalAlpha *= clamp(kr, 0, 1);
-        stroke(ctx, 4.5, 'rgba(255,255,255,0.1)'); ctx.beginPath(); ctx.arc(b.x + P + 23, cy, R, 0, Math.PI * 2); ctx.stroke();
-        ctx.globalAlpha *= paused ? 0.5 : 1; stroke(ctx, 4.5, acc); ctx.lineCap = 'round';
+        stroke(ctx, 4, 'rgba(255,255,255,0.1)'); ctx.beginPath(); ctx.arc(rx, cy, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha *= paused ? 0.5 : 1; stroke(ctx, 4, acc); ctx.lineCap = 'round';
         const fr = clamp(d.timerFrac || 0, 0, 1) * fade(0.12, 0.5);
-        if (fr > 0.002) { ctx.beginPath(); ctx.arc(b.x + P + 23, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr); ctx.stroke(); }
+        if (fr > 0.002) { ctx.beginPath(); ctx.arc(rx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr); ctx.stroke(); }
         ctx.restore();
       }
       // etiqueta y tiempo
-      const kt = fade(0.2, 0.3), tx = b.x + P + 60, dy = (1 - kt) * 8;
+      const kt = fade(0.2, 0.3), tx = b.x + L.TX, dy = (1 - kt) * 6;
       if (kt > 0) {
         ctx.save(); ctx.globalAlpha *= kt;
-        text(ctx, paused ? 'En pausa' : d.timerBreak ? 'Descanso' : (d.blocks > 1 ? `Focus · ${d.block} de ${d.blocks}` : 'Focus'), tx, cy - 16 + dy, 12, 600, 'rgba(235,235,245,0.6)', 'left');
+        text(ctx, focoLabel(d), tx, cy - 12 + dy, 11.5, 600, 'rgba(235,235,245,0.6)', 'left');
         ctx.globalAlpha *= paused ? 0.55 : 1;
-        text(ctx, fmt(d.timerLeft || 0), tx - 1, cy + 8 + dy, 32, 300, acc, 'left');
+        text(ctx, fmt(d.timerLeft || 0), tx - 1, cy + 8 + dy, 26, 300, acc, 'left');
         ctx.restore();
       }
       // botones: Pausar/Reanudar (color) y Terminar (gris con cuadrado rojo), mismo tamaño siempre
-      const b2x = b.x + b.w - P - BR, b1x = b2x - BR * 2 - 10;
+      const b2x = b.x + b.w - L.P - BR, b1x = b2x - BR * 2 - L.BG;
       const hov = d.hov || {}, prs = d.prs || {};
       const btn = (bx, k, bg, key, glyph) => {
         if (k <= 0) return;
@@ -729,7 +794,7 @@
         ctx.save(); ctx.translate(bx, cy); ctx.scale(s, s); ctx.globalAlpha *= clamp(k * 1.4, 0, 1);
         ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI * 2); ctx.fill();
         if (h > 0) { ctx.fillStyle = `rgba(255,255,255,${0.1 * h})`; ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI * 2); ctx.fill(); }
-        glyph(); ctx.restore();
+        ctx.scale(BR / 19, BR / 19); glyph(); ctx.restore();
       };
       const sw = clamp(d.swapK == null ? (paused ? 1 : 0) : d.swapK, 0, 1);
       btn(b1x, pop(0.28, 0.45), d.timerBreak ? 'rgba(48,209,88,0.22)' : 'rgba(255,159,10,0.24)', 'c:0', () => {
@@ -739,28 +804,31 @@
         ctx.globalAlpha = ga;
       });
       btn(b2x, pop(0.36, 0.45), 'rgba(255,255,255,0.16)', 'c:1', () => { ctx.fillStyle = '#FF453A'; rrect(ctx, -4.8, -4.8, 9.6, 9.6, 2.1); ctx.fill(); });
-      // Michi pequeño junto a los botones, siempre en la misma pose
+      // Michi pequeño en el hueco entre el tiempo y los botones, siempre en la misma pose
       const km = pop(0.24, 0.45);
-      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1) * (paused ? 0.6 : 1); michiFocus(ctx, b1x - BR - 26, cy + 2, 24 * (0.85 + 0.15 * clamp(km, 0, 1.1)), t, 'focus'); ctx.restore(); }
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1) * (paused ? 0.6 : 1); michiFocus(ctx, b1x - BR - L.G - L.CAT / 2, cy + 2, L.CAT * (0.85 + 0.15 * clamp(km, 0, 1.1)), t, 'focus'); ctx.restore(); }
     },
+    // Focus cerrado: anillo, la hora, Michi y lo que falta (la isla mide lo justo, FIT.temporizador)
     temporizador(ctx, b, t, d) {
-      ring(ctx, b.x + 19, b.y + b.h / 2, 8, d.timerFrac, d.timerBreak ? C.green : C.orange, 2.6);
-      michiFocus(ctx, b.x + b.w / 2, b.y + b.h / 2 + 1, 21, t, d.timerPaused ? 'pausa' : d.timerBreak ? 'break' : 'focus');
-      text(ctx, fmt(d.timerLeft), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 15, 600, d.timerPaused ? C.text2 : d.timerBreak ? C.green : C.orange, 'right');
+      const cy = b.y + b.h / 2, L = FIT_L.temporizador(ctx, d);
+      ring(ctx, b.x + 19, cy, 8, d.timerFrac, d.timerBreak ? C.green : C.orange, 2.6);
+      if (L.clock) text(ctx, d.clock || '7:11', b.x + 36, cy + 0.5, 15, 600, C.text, 'left');
+      michiFocus(ctx, b.x + L.cat, cy + 1, 21, t, d.timerPaused ? 'pausa' : d.timerBreak ? 'break' : 'focus');
+      text(ctx, fmt(d.timerLeft), b.x + b.w - 15, cy + 0.5, 15, 600, d.timerPaused ? C.text2 : d.timerBreak ? C.green : C.orange, 'right');
     },
     claude(ctx, b, t, d) {
       const ag = agentOf(d);
       spinner(ctx, b.x + 19, b.y + b.h / 2, 7.5, t, rgbs(ag.c));
       text(ctx, d.claudeWaiting ? 'Te espera' : 'Trabajando', b.x + 36, b.y + b.h / 2 + 0.5, 13, 500, C.text2, 'left');
-      kittenLaptop(ctx, b.x + b.w / 2 + 34, b.y + b.h / 2 + 1, 30, t, ag.c, d.claudeWaiting ? 'pregunta' : 'trabaja');
+      kittenLaptop(ctx, b.x + FIT_L.claude(ctx, d, b.w).cat, b.y + b.h / 2 + 1, 30, t, ag.c, d.claudeWaiting ? 'pregunta' : 'trabaja');
       text(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
     },
     hecho(ctx, b, t, d) {
       check(ctx, b.x + 19, b.y + b.h / 2, 8, C.green, d.checkK);
       text(ctx, 'Listo', b.x + 36, b.y + b.h / 2 + 0.5, 13, 500, C.text2, 'left');
-      const hk = (t - (d.stateAt != null ? d.stateAt : -9)) / 0.7;
-      kittenLaptop(ctx, b.x + b.w / 2 + 34, b.y + b.h / 2 + 1, 30, t, agentOf(d).c, 'listo', hk);
-      burst(ctx, b.x + b.w / 2 + 34, b.y + b.h / 2 - 4, 30, (t - (d.stateAt != null ? d.stateAt : -9) - 0.25) / 0.9, C.green);
+      const hk = (t - (d.stateAt != null ? d.stateAt : -9)) / 0.7, kx = b.x + FIT_L.hecho(ctx, d, b.w).cat;
+      kittenLaptop(ctx, kx, b.y + b.h / 2 + 1, 30, t, agentOf(d).c, 'listo', hk);
+      burst(ctx, kx, b.y + b.h / 2 - 4, 30, (t - (d.stateAt != null ? d.stateAt : -9) - 0.25) / 0.9, C.green);
       text(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
     },
     musicaAbierta(ctx, b, t, d) {
@@ -842,7 +910,7 @@
       const m = ANC[d.anc == null ? 1 : d.anc], cy = b.y + b.h / 2;
       ancIcon(ctx, b.x + 22, cy, 10, m[0], t, m[0] === 'off' ? C.text2 : '#fff');
       text(ctx, m[0] === 'off' ? 'Control de ruido apagado' : m[1] === 'Cancelación' ? 'Cancelación de ruido' : m[1], b.x + 42, cy + 0.5, 13, 600, C.text, 'left');
-      budsPair(ctx, b.x + b.w - 24, cy + 2, 22, t, false);
+      budsPair(ctx, b.x + b.w - 27, cy + 1.5, 27, t, false);
     },
     // Arrastras un archivo cerca: la isla se abre poco a poco hacia él; al soltarlo se lo traga y Michi lo atrapa
     soltar(ctx, b, t, d) {
@@ -1249,33 +1317,46 @@
     ctx.restore();
   }
 
-  // Audífono dibujado a mano, de forma propia (no copia ningún modelo): cabeza redonda brillante,
-  // almohadilla gris hacia adentro, rejilla oscura y un tallo corto que baja. s = alto total.
+  // Audífono dibujado (solo si la foto no cargó), con la forma de unos AirPods Pro vistos de frente:
+  // cabeza ovalada brillante, almohadilla blanda hacia adentro, rejilla negra alargada en la cabeza,
+  // tallo recto y corto que baja con la punta plateada. s = alto total.
   function earbud(ctx, x, y, s, flip, rot) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1); ctx.rotate(rot == null ? 0.12 : rot);
-    const hr = s * 0.25;
-    // sombra suave debajo
-    // almohadilla
-    const tg = ctx.createRadialGradient(hr * 0.95, -hr * 0.15, 0, hr * 0.95, -hr * 0.15, hr * 0.7);
-    tg.addColorStop(0, '#E4E4EA'); tg.addColorStop(1, '#9C9CA4');
-    ctx.fillStyle = tg; ctx.beginPath(); ctx.ellipse(hr * 0.92, -hr * 0.12, hr * 0.52, hr * 0.46, 0.3, 0, Math.PI * 2); ctx.fill();
-    // tallo
-    const sw = s * 0.15, sx = -sw * 0.25, sy = hr * 0.35, sl = s * 0.5;
+    ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1); ctx.rotate((rot == null ? 0.08 : rot) * 0.6);
+    const hw = s * 0.34, hh = s * 0.3, hx = s * 0.02, hy = -s * 0.22;
+    // almohadilla (eartip): gris claro y mate, asoma hacia adentro
+    const tg = ctx.createRadialGradient(-hw * 0.95, hy + hh * 0.2, 0, -hw * 0.95, hy + hh * 0.2, hw * 0.62);
+    tg.addColorStop(0, '#F4F4F6'); tg.addColorStop(0.7, '#DADADF'); tg.addColorStop(1, '#B9B9C1');
+    ctx.fillStyle = tg; ctx.beginPath(); ctx.ellipse(-hw * 0.88, hy + hh * 0.18, hw * 0.5, hh * 0.62, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(70,70,80,0.55)'; ctx.beginPath(); ctx.ellipse(-hw * 1.08, hy + hh * 0.2, hw * 0.16, hh * 0.24, -0.25, 0, Math.PI * 2); ctx.fill();
+    // tallo: recto, redondeado, con la punta plateada
+    const sw = s * 0.17, sx = hx + hw * 0.18, sy = hy + hh * 0.4, sl = s * 0.62;
     const sg = ctx.createLinearGradient(sx - sw / 2, 0, sx + sw / 2, 0);
-    sg.addColorStop(0, '#D9D9DF'); sg.addColorStop(0.45, '#FFFFFF'); sg.addColorStop(1, '#C4C4CC');
-    ctx.fillStyle = sg; rrect(ctx, sx - sw / 2, sy, sw, sl, sw / 2); ctx.fill();
+    sg.addColorStop(0, '#CFCFD6'); sg.addColorStop(0.4, '#FFFFFF'); sg.addColorStop(1, '#C2C2CA');
+    ctx.fillStyle = sg; rrect(ctx, sx - sw / 2, sy, sw, sl, sw * 0.45); ctx.fill();
+    ctx.fillStyle = '#9A9AA4'; rrect(ctx, sx - sw / 2 + sw * 0.08, sy + sl - sw * 0.32, sw * 0.84, sw * 0.24, sw * 0.12); ctx.fill();
     // cabeza
-    const hg = ctx.createRadialGradient(-hr * 0.35, -hr * 0.4, hr * 0.1, 0, 0, hr * 1.15);
-    hg.addColorStop(0, '#FFFFFF'); hg.addColorStop(0.6, '#F1F1F4'); hg.addColorStop(1, '#BDBDC6');
-    ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0, hr * 1.02, hr * 0.94, -0.15, 0, Math.PI * 2); ctx.fill();
-    // rejilla y brillo
-    ctx.fillStyle = '#2B2B30'; ctx.beginPath(); ctx.ellipse(hr * 0.15, hr * 0.32, hr * 0.2, hr * 0.11, -0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.ellipse(-hr * 0.38, -hr * 0.46, hr * 0.3, hr * 0.12, -0.55, 0, Math.PI * 2); ctx.fill();
+    const hg = ctx.createRadialGradient(hx - hw * 0.3, hy - hh * 0.45, hh * 0.1, hx, hy, hw * 1.25);
+    hg.addColorStop(0, '#FFFFFF'); hg.addColorStop(0.55, '#F2F2F5'); hg.addColorStop(1, '#C6C6CE');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(hx, hy, hw, hh, -0.12, 0, Math.PI * 2); ctx.fill();
+    // rejilla negra alargada, inclinada como la del modelo real
+    ctx.save(); ctx.translate(hx + hw * 0.22, hy + hh * 0.05); ctx.rotate(-0.08);
+    ctx.fillStyle = '#1E1E22'; rrect(ctx, -hw * 0.13, -hh * 0.42, hw * 0.26, hh * 0.84, hw * 0.13); ctx.fill(); ctx.restore();
+    // brillo
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(hx - hw * 0.35, hy - hh * 0.55, hw * 0.32, hh * 0.13, -0.3, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   // En la app se usa el modelo de los audífonos que ya está en el repo (assets/airpods-pro-2.png)
   let BUDS = null;
-  function setBuds(img) { BUDS = img && img.complete && img.naturalWidth ? img : null; }
+  const BUD1 = { left: null, right: null };
+  const okImg = (img) => (img && img.complete && img.naturalWidth ? img : null);
+  // la foto del par y, aparte, cada audífono recortado de esa misma foto (assets/airpods-pro-2-left/right.png)
+  function setBuds(img, side) { if (side === 'left' || side === 'right') BUD1[side] = okImg(img); else BUDS = okImg(img); }
+  // un solo audífono (izquierdo o derecho) de la foto oficial, de alto h; si no cargó, el dibujo
+  function budOne(ctx, cx, cy, h, side, t) {
+    const im = BUD1[side === 'right' ? 'right' : 'left'];
+    if (im) { const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, cx - w / 2, cy - h / 2, w, h); return; }
+    earbud(ctx, cx, cy - h * 0.12, h, side === 'right', 0.12);
+  }
   function budsPair(ctx, cx, cy, s, t, float) {
     const f = float ? Math.sin(t * 1.5) * s * 0.035 : 0;
     if (BUDS) {
@@ -1284,8 +1365,9 @@
       ctx.save(); ctx.translate(0, f); ctx.drawImage(BUDS, sx, sy, sw, sh, cx - w / 2, cy - h / 2 - s * 0.06, w, h); ctx.restore();
       return;
     }
-    earbud(ctx, cx - s * 0.33, cy - s * 0.1 + f, s, false, 0.2);
-    earbud(ctx, cx + s * 0.33, cy - s * 0.1 - f, s, true, 0.2);
+    if (BUD1.left && BUD1.right) { budOne(ctx, cx - s * 0.2, cy + s * 0.12 + f, s * 0.82, 'left'); budOne(ctx, cx + s * 0.2, cy - s * 0.1 - f, s * 0.8, 'right'); return; }
+    earbud(ctx, cx + s * 0.24, cy - s * 0.06 - f, s * 0.82, true, 0.15);
+    earbud(ctx, cx - s * 0.22, cy + s * 0.1 + f, s * 0.86, false, 0.15);
   }
   // estuche: canto redondeado, línea de la tapa, luz de estado
   // Estuche de carga de los audífonos (dibujo propio, sin logos), como el de los AirPods Pro:
@@ -2008,7 +2090,7 @@
       bats.forEach(([l, v, ch, kind], i) => {
         const cx2 = rx + cw * i + cw / 2, cy2 = top + 36;
         batRing(ctx, cx2, cy2, 22, (v || 0) / 100, smooth((p - 0.2 - i * 0.12) / 0.9), 4);
-        if (kind === 'C') budsCase(ctx, cx2, cy2, 17, null); else earbud(ctx, cx2, cy2 - 3, 22, kind === 'R', 0.16);
+        if (kind === 'C') budsCase(ctx, cx2, cy2, 17, null); else budOne(ctx, cx2 + (kind === 'R' ? 1 : -1), cy2, 27, kind === 'R' ? 'right' : 'left', t);
         if (ch) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx2 + 16, cy2 - 16, 7, 0, Math.PI * 2); ctx.fill(); bolt(ctx, cx2 + 16, cy2 - 16, 10); }
         text(ctx, v == null ? '—' : Math.round(v * clamp(fk * 1.2, 0, 1)) + ' %', cx2, top + 72, 13, 600, v != null && v <= 20 ? C.red : C.text, 'center');
         text(ctx, l, cx2, top + 86, 10.5, 500, C.text3, 'center');
@@ -3115,7 +3197,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, setNow: (t) => { NOW = t; }, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, setNow: (t) => { NOW = t; }, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

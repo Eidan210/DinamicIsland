@@ -94,8 +94,30 @@ function spring(key, target, dt, k = 260, z = 0.78) {
 }
 
 /** ¿Qué panel del borrador toca ahora? ('' = la página de HTML de siempre) */
+// Cambio de pestaña desde el dibujo: el dibujo cambia al instante y la página de HTML de atrás
+// (que no se ve) cambia cuando termina la animación. Antes el HTML cambiaba en el mismo clic y el
+// navegador tenía que medir toda la página (60-110 ms congelado justo al empezar la animación).
+const TAB_SWAP_MS = 620;
+let pendingTab = '';
+let pendingTimer = 0;
+const curTab = () => pendingTab || getCurrentTab();
+function goTab(name) {
+  if ($('island')?.dataset.michiCanvas !== 'on' || !state.isExpanded) { flushTab(); showTab(name); return; }
+  pendingTab = name;
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(flushTab, TAB_SWAP_MS);
+}
+/** Hace ya el cambio de pestaña que estaba esperando (antes de cualquier otro clic del panel). */
+export function flushTab() {
+  clearTimeout(pendingTimer);
+  if (!pendingTab) return;
+  const name = pendingTab;
+  pendingTab = '';
+  showTab(name);
+}
+
 export function panelProto() {
-  const tab = getCurrentTab();
+  const tab = curTab();
   if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; panelSince = performance.now() / 1000; }
   if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
   if (fullView === tab) return '';
@@ -628,13 +650,14 @@ function openSection(key) {
     $('ai-mode-sessions')?.click();
     return;
   }
+  flushTab();
   if (key === 'full') {
     // otra vez «Vista completa» (o «Volver a la vista compacta») regresa al dibujo
     fullView = fullView ? '' : state.airpodsOpen ? 'airpods' : getCurrentTab();
     return;
   }
   if (state.airpodsOpen) $('airpods-close')?.click();
-  showTab(key);
+  goTab(key);
 }
 
 function tabBarHits(ctx, isl, b) {
@@ -646,7 +669,7 @@ function tabBarHits(ctx, isl, b) {
       menu.open = false;
       if (state.airpodsOpen) $('airpods-close')?.click();
       if (fullView) fullView = '';
-      showTab(TAB_OF_INDEX[i]);
+      goTab(TAB_OF_INDEX[i]);
       // la pestaña IA vuelve al chat (las sesiones se abren desde «Más»)
       if (i === 3 && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
     } : () => { menu.open = !menu.open; if (menu.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); },
@@ -691,10 +714,10 @@ export function panelHits(proto, ctx, isl, d) {
     const tw = (gw - 10) / 2;
     const th = (bh - 20) / 3;
     const pills = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].slice(0, 6);
-    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) showTab(key); else el.click(); } }));
+    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) goTab(key); else { flushTab(); el.click(); } } }));
     const ry = top + bh - 22 - 36;
     hits.push({ x: lx + lw - 22 - 22, y: ry, w: 30, h: 36, fn: () => toggleMedia() });
-    hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => showTab('music') });
+    hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => goTab('music') });
   } else if (proto === 'panelMusica') {
     const k = clamp(d.mk ?? 1, 0, 1);
     const ax = 26;
@@ -985,7 +1008,7 @@ export function drawMenu(ctx, isl, b) {
   M.H.rrect(ctx, 0, 0, g.w, H * Math.min(1, 0.6 + 0.4 * k), 18);
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  const tab = getCurrentTab();
+  const tab = curTab();
   // resaltado que se desliza a la opción bajo el puntero
   const hi = MORE_ITEMS.findIndex(([key]) => hover.key === `menu:${key}`);
   const hy = spring('menuHL', hi >= 0 ? g.pad + hi * g.row : (menu.hlY ?? g.pad), 1 / 60, 520, 0.8);
