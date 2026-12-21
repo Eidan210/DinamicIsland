@@ -17,7 +17,7 @@ function defaultDeps() {
   return {
     premium: () => { try { return require('../edition').isPremiumEdition(); } catch { return false; } },
     settings: () => require('../state').state.settings || {},
-    readClipboard: () => require('electron').clipboard.readText(),
+    readClipboard: () => require('../clip-io').readText(), // async en Electron 44
     writeClipboard: (text) => require('electron').clipboard.writeText(String(text)),
     copySelection: () => require('../helper').sendToHelper('copy-selection'),
     paste: () => require('../helper').sendToHelper('paste-to-app'),
@@ -52,13 +52,13 @@ function describe() {
 /** Lee lo seleccionado con Ctrl+C y deja el portapapeles como estaba. */
 async function grabSelection() {
   let original = '';
-  try { original = d().readClipboard() || ''; } catch { }
-  try { d().writeClipboard(''); } catch { }
+  try { original = (await d().readClipboard()) || ''; } catch { }
+  try { await d().writeClipboard(''); } catch { }
   d().copySelection();
   let selected = '';
   for (let tries = 0; tries < 4 && !selected; tries += 1) {
     await d().wait(70);
-    try { selected = d().readClipboard() || ''; } catch { }
+    try { selected = (await d().readClipboard()) || ''; } catch { }
   }
   try { d().writeClipboard(original); } catch { }
   return selected;
@@ -119,8 +119,8 @@ function copy() {
 async function replace() {
   if (current.phase !== 'done') return { ok: false, error: 'Aún no hay traducción.' };
   let original = '';
-  try { original = d().readClipboard() || ''; } catch { }
-  d().writeClipboard(current.translation);
+  try { original = (await d().readClipboard()) || ''; } catch { }
+  await d().writeClipboard(current.translation);
   d().collapse();
   await d().wait(120);
   d().paste();

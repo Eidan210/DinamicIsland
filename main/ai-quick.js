@@ -109,40 +109,32 @@ function toggleAiQuick() {
 
 /** Flujo de respuesta rápida con doble Ctrl derecho. */
 function handleRightCtrlDoubleTap() {
-  try {
-    const originalText = clipboard.readText();
+  // El portapapeles de Electron 44 se lee con promesas (antes esto leía una promesa y nunca
+  // encontraba el texto seleccionado): se espera cada lectura.
+  const clipIo = require('./clip-io');
+  (async () => {
+    const originalText = await clipIo.readText();
     sendToHelper('copy-selection');
-
-    setTimeout(() => {
-      let selectedText = '';
-      try {
-        selectedText = clipboard.readText();
-      } catch {}
-
-      // Restauramos de inmediato el portapapeles original para no ensuciar el historial
-      try {
-        clipboard.writeText(originalText);
-      } catch {}
-
-      const hasSelection = Boolean(
-        selectedText &&
-        selectedText.trim() &&
-        selectedText.trim() !== originalText.trim()
-      );
-
-      const prompt = hasSelection
-        ? `Redacta una respuesta breve y natural, en el mismo idioma, a este mensaje. Responde solo con el texto de la respuesta.\n\n> ${selectedText.trim()}`
-        : '';
-
-      openAiQuick({
-        prompt,
-        quoted: hasSelection ? selectedText.trim() : '',
-      });
-    }, 90);
-  } catch (error) {
+    await new Promise((r) => setTimeout(r, 90));
+    const selectedText = await clipIo.readText();
+    // Restauramos de inmediato el portapapeles original para no ensuciar el historial
+    await clipIo.writeText(originalText);
+    const hasSelection = Boolean(
+      selectedText &&
+      selectedText.trim() &&
+      selectedText.trim() !== originalText.trim()
+    );
+    const prompt = hasSelection
+      ? `Redacta una respuesta breve y natural, en el mismo idioma, a este mensaje. Responde solo con el texto de la respuesta.\n\n> ${selectedText.trim()}`
+      : '';
+    openAiQuick({
+      prompt,
+      quoted: hasSelection ? selectedText.trim() : '',
+    });
+  })().catch((error) => {
     console.error('[ai-quick] Error en doble Ctrl derecho:', error);
     openAiQuick();
-  }
+  });
 }
 
 /** Captura una miniatura de la pantalla principal reducida a 1280 px. */

@@ -7,8 +7,11 @@
 //  recuperan al instante (están en la memoria en espera), así que al usar la
 //  isla otra vez todo responde igual.
 //
-//  Orden:
-//    trim-memory 1234,5678,…   (los PID de los procesos de Michi)
+//  Órdenes:
+//    trim-memory 1234,5678,…      (los PID de los procesos de Michi)
+//    efficiency-on 1234,5678,…    modo eficiencia de Windows (como el botón del
+//                                 Administrador de tareas: EcoQoS + prioridad baja)
+//    efficiency-off 1234,5678,…   vuelve a lo normal en cuanto usas la isla
 // =============================================================================
 
 using System.Diagnostics;
@@ -23,13 +26,15 @@ internal static class MemoryModule
 
     public static bool TryRunCommand(string command, string? argument)
     {
-        if (command != "trim-memory") return false;
+        if (command != "trim-memory" && command != "efficiency-on" && command != "efficiency-off") return false;
         var self = Environment.ProcessId;
         foreach (var part in (argument ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (!int.TryParse(part, out var pid) || pid <= 0 || pid == self) continue;
-            Trim(pid);
+            if (command == "trim-memory") Trim(pid);
+            else Efficiency(pid, command == "efficiency-on");
         }
+        if (command != "trim-memory") return true;
         // el propio helper también se compacta
         VoiceModule.ForceWorkingSetCleanup();
         return true;
@@ -50,6 +55,56 @@ internal static class MemoryModule
         }
         catch { }
     }
+
+    // Modo eficiencia (Windows 11): EcoQoS + prioridad «inactiva», lo mismo que hace el botón
+    // «Modo de eficiencia» del Administrador de tareas (allí sale la hojita). Al salir del reposo
+    // vuelve a la prioridad normal y sin EcoQoS.
+    private static void Efficiency(int pid, bool on)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            var parent = Process.GetCurrentProcess().Parent();
+            if (parent != null && !string.Equals(proc.ProcessName, parent.ProcessName, StringComparison.OrdinalIgnoreCase)) return;
+            var handle = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (handle == IntPtr.Zero) return;
+            try
+            {
+                var state = new PROCESS_POWER_THROTTLING_STATE
+                {
+                    Version = 1,
+                    ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                    StateMask = on ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0,
+                };
+                SetProcessInformation(handle, ProcessPowerThrottling, ref state, Marshal.SizeOf(state));
+                SetPriorityClass(handle, on ? IDLE_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+            }
+            finally { CloseHandle(handle); }
+        }
+        catch { }
+    }
+
+    private const uint PROCESS_SET_INFORMATION = 0x0200;
+    private const int ProcessPowerThrottling = 4;
+    private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+    private const uint IDLE_PRIORITY_CLASS = 0x40;
+    private const uint NORMAL_PRIORITY_CLASS = 0x20;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessInformation(IntPtr hProcess, int processInformationClass, ref PROCESS_POWER_THROTTLING_STATE processInformation, int processInformationSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetPriorityClass(IntPtr hProcess, uint priorityClass);
 
     private static Process? Parent(this Process process)
     {

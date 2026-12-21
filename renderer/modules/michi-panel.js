@@ -1085,6 +1085,31 @@ export function drawFieldText(ctx, proto, b, t) {
       if (focused && caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x - 2, cy - 9, 1.6, 18); }
     }
     ctx.restore();
+  } else if (proto === 'panelPortapapeles') {
+    // el buscador del portapapeles: lo que escribes, con su cursor (antes no se veía nada)
+    const el = $('clip-search');
+    if (!el) return;
+    const x = b.x + 18 + 36;
+    const w = 140;
+    const cy = b.y + 66 + 16.5;
+    const focused = document.activeElement === el && !menuOpen();
+    if (!focused && !el.value) return; // sin escribir: el dibujo ya pone «Buscar en lo copiado»
+    ctx.save();
+    ctx.font = `450 12.5px ${F}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    if (el.value) {
+      let v = el.value;
+      while (v.length > 1 && ctx.measureText(v).width > w) v = v.slice(1);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(v, x, cy);
+      if (focused && caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x + ctx.measureText(v).width + 1, cy - 8, 1.6, 16); }
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.32)';
+      ctx.fillText('Buscar en lo copiado', x, cy);
+      if (caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x - 2, cy - 8, 1.6, 16); }
+    }
+    ctx.restore();
   } else if (proto === 'panelNotas') {
     const el = $('note-text');
     if (!el) return;

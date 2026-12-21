@@ -86,7 +86,7 @@ function defaultDeps() {
       return finder.findFiles(query, { roots: electron?.app ? finder.userRoots(electron.app) : [] });
     },
     revealFile: (file) => { try { electron?.shell?.showItemInFolder(file); return true; } catch { return false; } },
-    readClipboard: () => (electron?.clipboard?.readText ? electron.clipboard.readText() : ''),
+    readClipboard: () => require('./clip-io').readText(), // async: el portapapeles de Electron 44 da promesas
     listApps,
     openApp,
     profile: (value) => {
@@ -488,7 +488,7 @@ async function run(raw) {
       return reply;
     }
     case 'summarize': {
-      const clip = String(d().readClipboard() || '').trim();
+      const clip = String((await d().readClipboard()) || '').trim();
       if (!clip) return 'No tienes texto copiado.';
       const answer = await summarizeText(core.buildSummaryPrompt(clip));
       if (!answer?.ok) return 'No pude resumirlo: no hay una IA rápida disponible.';

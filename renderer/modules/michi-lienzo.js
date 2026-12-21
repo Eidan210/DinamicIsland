@@ -505,6 +505,7 @@ const QUICK_GLOW_BOOST = 1.15; // la luz de la IA rápida, un 15 % más que la d
 let closeTrim = 0;
 let lastUse = performance.now(), resting = false; // modo reposo de la RAM (ver checkRest)
 function takeGhost() {
+  if (ghost) { ghost.c.width = 0; ghost.c.height = 0; } // la anterior se suelta ya (no espera al recolector)
   ghost = null;
   if (!prevBox || isMotionReduced()) return;
   const x = Math.max(0, Math.floor(prevBox.x * dpr)), y = Math.max(0, Math.floor(prevBox.y * dpr));
@@ -762,9 +763,10 @@ function frame(ms) {
   if (mode !== 'lienzo') drawGhost();
   else if (ghost) { ghost.c.width = 0; ghost = null; }
   drawPrivacy(mode);
+  drawEco(mode);
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy()) || (proto === 'panelIA' && iaScrolling());
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy()) || (proto === 'panelIA' && iaScrolling()) || ecoMoving();
   if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
   // quieta un rato: suelta las máscaras de luz que guardaba (se rehacen al volver a brillar)
@@ -781,14 +783,44 @@ function frame(ms) {
 // cachés de Chrome) y en Windows recorta su memoria. Nada se apaga: Michi sigue animado y todo se
 // rehace solo en cuanto se usa.
 const REST_AFTER_MS = 30000;
-function markUse() { lastUse = performance.now(); resting = false; }
+let restTrimAt = 0;
+function markUse(e) {
+  // La ventana de Michi es más grande que la isla y transparente: Windows le pasa el puntero aunque
+  // pases lejos de la isla (por ejemplo al ir a una pestaña del navegador). Ese movimiento no cuenta
+  // como usarla; si contara, el reposo casi nunca llegaba y la memoria no bajaba.
+  if (e && (e.type === 'pointermove' || e.type === 'wheel') && !nearIsland(e)) return;
+  if (e && e.type === 'keydown' && !document.hasFocus()) return;
+  lastUse = performance.now();
+  if (resting) {
+    resting = false;
+    delete document.documentElement.dataset.michiRest;
+    window.notch?.restEnd?.();
+    wake();
+  }
+}
+function nearIsland(e) {
+  if (!island || state.isExpanded || state.aiQuickOpen) return true;
+  const r = island.getBoundingClientRect();
+  const m = 48;
+  return e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m;
+}
 function quietIsland() {
   return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && proto !== 'focoVivo';
 }
 function checkRest() {
-  if (resting || performance.now() - lastUse < REST_AFTER_MS) return;
-  if (!quietIsland()) { lastUse = performance.now(); return; }
+  const now = performance.now();
+  if (resting) {
+    // en reposo la isla sigue animada y la memoria va volviendo poco a poco: se recorta otra vez cada minuto
+    if (quietIsland() && now - restTrimAt >= 60000) { restTrimAt = now; M.H.dropCaches?.(); window.notch?.restMemory?.(); }
+    else if (!quietIsland()) markUse();
+    return;
+  }
+  if (now - lastUse < REST_AFTER_MS) return;
+  if (!quietIsland()) { lastUse = now; return; }
   resting = true;
+  restTrimAt = now;
+  document.documentElement.dataset.michiRest = 'on';
+  wake();
   M.H.dropCaches?.();
   if (ghost) { ghost.c.width = 0; ghost = null; }
   window.notch?.restMemory?.();
@@ -923,6 +955,32 @@ function privacyBox(mode) {
   // en el hueco del centro de la isla cerrada, un poco a la derecha (Michi está a la derecha)
   return { x: x + w / 2 + w * 0.13, y: y + Math.min(h, 36) / 2 };
 }
+// Modo eficiencia: una hojita azul pequeña junto a la hora mientras Michi está en reposo
+// (entra y sale con un fundido suave; con usar la isla, se va)
+const eco = { k: 0, at: 0 };
+function drawEco(mode) {
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - (eco.at || now)) / 1000); eco.at = now;
+  const target = resting && mode === 'lienzo' && proto === 'reposo' ? 1 : 0;
+  eco.k += (target - eco.k) * Math.min(1, dt * 5);
+  if (Math.abs(target - eco.k) < 0.004) eco.k = target;
+  if (eco.k < 0.01 || !isl) return;
+  const w = isl.w.x, h = Math.min(isl.h.x, 36), x0 = isl.cx - w / 2;
+  const cx = x0 + 62, cy = isl.top + h / 2 + 0.5, s = 0.85 + 0.15 * eco.k;
+  ctx.save();
+  ctx.globalAlpha = eco.k;
+  ctx.translate(cx, cy); ctx.scale(s, s); ctx.rotate(-Math.PI / 4);
+  // la hoja: dos curvas que terminan en punta, su nervio y un tallito
+  ctx.fillStyle = '#0A84FF';
+  ctx.beginPath(); ctx.moveTo(-6.5, 0); ctx.quadraticCurveTo(0, -6.2, 6.5, 0); ctx.quadraticCurveTo(0, 6.2, -6.5, 0); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-4.6, 0); ctx.lineTo(4.4, 0); ctx.stroke();
+  ctx.strokeStyle = '#0A84FF'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(-6.5, 0); ctx.lineTo(-8.8, 0.6); ctx.stroke();
+  ctx.restore();
+}
+function ecoMoving() { const target = resting && proto === 'reposo' ? 1 : 0; return Math.abs(target - eco.k) > 0.004; }
+
 function drawPrivacy(mode) {
   const pb = privacyBox(mode);
   if (!pb) return;

@@ -31,6 +31,7 @@ const { sendToRenderer } = require('./bridge');
 const { getHelperStatus, onHelperMessage, onHelperStatus, sendToHelper } = require('./helper');
 const { createHistory, isScreenshotSource, baseName } = require('./clipboard-history');
 const { findLogos } = require('./link-logos');
+const clipIo = require('./clip-io');
 
 // Un helper antiguo (sin recompilar) no conoce la orden "clipboard on" y no
 // contesta: si en 5 s no dice nada, la página te pide recompilarlo.
@@ -46,6 +47,7 @@ const watch = {
   // helper no pudo) | 'old-helper' (hay que recompilarlo) | 'no-helper' (no hay helper)
   status: 'starting',
   message: '',
+  since: Date.now(),
   timer: null,
 };
 
@@ -73,7 +75,67 @@ function setStatus(status, message = '') {
   watch.timer = null;
   watch.status = status;
   watch.message = message;
+  watch.since = Date.now();
+  syncFallback();
   sendState();
+}
+
+// -----------------------------------------------------------------------------
+// Respaldo: si el helper no está mirando el portapapeles (no está, es de una
+// versión vieja, falló o no termina de arrancar), Michi lee el texto copiado
+// por su cuenta cada poco, para que la página Portapapeles nunca se quede vacía.
+// Se respetan las mismas marcas de privacidad que el helper (gestores de
+// contraseñas): eso no se guarda.
+// -----------------------------------------------------------------------------
+const FALLBACK_MS = 900;
+const STUCK_STARTING_MS = 6000;
+const fallback = { timer: null, last: null, busy: false };
+
+function fallbackWanted() {
+  if (!isWanted()) return false;
+  if (['no-helper', 'old-helper', 'error'].includes(watch.status)) return true;
+  return watch.status === 'starting' && Date.now() - (watch.since || Date.now()) >= STUCK_STARTING_MS;
+}
+
+/** ¿El programa que copió pidió que nadie lo guarde? (las mismas marcas que mira el helper) */
+async function isPrivateCopy(deps = { clipboard, platform: process.platform }) {
+  if (deps.platform !== 'win32') return false;
+  if (await clipIo.hasFormat('ExcludeClipboardContentFromMonitorProcessing', deps.clipboard)) return true;
+  if (await clipIo.hasFormat('Clipboard Viewer Ignore', deps.clipboard)) return true;
+  const flag = await clipIo.readFormat('CanIncludeInClipboardHistory', deps.clipboard);
+  return flag.length >= 4 && flag.readUInt32LE(0) === 0;
+}
+
+async function tickFallback() {
+  if (fallback.busy) return;
+  if (!fallbackWanted()) { syncFallback(); return; }
+  fallback.busy = true;
+  try {
+    const text = await clipIo.readText(clipboard); // async y con su límite de tiempo (Electron 44)
+    // la primera lectura solo marca lo que ya estaba copiado (igual que el helper: se guarda lo nuevo)
+    if (fallback.last === null || text === fallback.last) { fallback.last = text; return; }
+    fallback.last = text;
+    if (!text.trim() || !fallbackWanted() || (await isPrivateCopy())) return;
+    const result = history.add(text, '');
+    if (!result) return;
+    if (result.isNew && result.item.kind === 'link') result.item.logo = logoFor(result.item);
+    sendState();
+  } finally {
+    fallback.busy = false;
+  }
+}
+
+function syncFallback() {
+  const want = isWanted() && watch.status !== 'on' && watch.status !== 'off' && watch.status !== 'paused';
+  if (want && !fallback.timer) {
+    fallback.last = null;
+    fallback.timer = setInterval(tickFallback, FALLBACK_MS);
+    fallback.timer.unref?.();
+    tickFallback();
+  } else if (!want && fallback.timer) {
+    clearInterval(fallback.timer);
+    fallback.timer = null;
+  }
 }
 
 /** Le dice al helper si debe mirar el portapapeles o no (al arrancar, al pausar...). */
@@ -139,17 +201,29 @@ const THUMB_HEIGHT = 140;
 function addMediaFromHelper(message, deps = { clipboard }) {
   const source = typeof message?.source === 'string' ? message.source : '';
   if (message?.kind === 'image') {
+    // Electron 44 ya no tiene readImage(): la imagen se lee con la API nueva (async)
+    if (typeof deps.clipboard?.readImage !== 'function') {
+      return clipIo.readImage(deps.clipboard).then((image) => (image ? addImage(image, source) : null));
+    }
     const image = deps.clipboard.readImage();
     if (!image || image.isEmpty()) return null;
-    const { width, height } = image.getSize();
-    if (!width || !height || width * height > MAX_IMAGE_PIXELS) return null;
-    const key = `img:${crypto.createHash('sha1').update(image.toBitmap()).digest('hex')}`;
-    const small = height > THUMB_HEIGHT ? image.resize({ height: THUMB_HEIGHT, quality: 'good' }) : image;
-    const thumb = `data:image/jpeg;base64,${small.toJPEG(78).toString('base64')}`;
-    const kind = isScreenshotSource(source) ? 'screenshot' : 'image';
-    const label = `${kind === 'screenshot' ? 'Captura' : 'Imagen'} ${width}×${height}`;
-    return history.addMedia({ kind, key, source, label, thumb, width, height, image });
+    return addImage(image, source);
   }
+  return addFiles(message, source);
+}
+
+function addImage(image, source) {
+  const { width, height } = image.getSize();
+  if (!width || !height || width * height > MAX_IMAGE_PIXELS) return null;
+  const key = `img:${crypto.createHash('sha1').update(image.toBitmap()).digest('hex')}`;
+  const small = height > THUMB_HEIGHT ? image.resize({ height: THUMB_HEIGHT, quality: 'good' }) : image;
+  const thumb = `data:image/jpeg;base64,${small.toJPEG(78).toString('base64')}`;
+  const kind = isScreenshotSource(source) ? 'screenshot' : 'image';
+  const label = `${kind === 'screenshot' ? 'Captura' : 'Imagen'} ${width}×${height}`;
+  return history.addMedia({ kind, key, source, label, thumb, width, height, image });
+}
+
+function addFiles(message, source) {
   if (message?.kind === 'files' && Array.isArray(message.files)) {
     const files = message.files.filter((file) => typeof file === 'string' && file.length < 32_000 && /^([a-z]:\\|\\\\)/i.test(file)).slice(0, 20);
     if (!files.length) return null;
@@ -164,7 +238,7 @@ onHelperMessage('clipboard-media', (message) => {
   if (!isWanted()) return;
   let result = null;
   try { result = addMediaFromHelper(message); } catch { result = null; }
-  if (result) sendState();
+  Promise.resolve(result).then((r) => { if (r && isWanted()) sendState(); }, () => {});
 });
 
 onHelperMessage('clipboard-status', (message) => {
@@ -186,7 +260,7 @@ function copyClip(id) {
   if (!item) return false;
   if (item.media) {
     // Una imagen vuelve al portapapeles; unos archivos se enseñan en el Explorador.
-    if (item.media.image) clipboard.writeImage(item.media.image);
+    if (item.media.image) clipIo.writeImage(item.media.image, clipboard);
     else if (item.media.files[0]) shell.showItemInFolder(item.media.files[0]);
     sendState();
     return true;
@@ -255,8 +329,12 @@ function onSettingsChanged(previous) {
   applyWatching();
 }
 
+// por si el helper nunca llega a contestar: el respaldo arranca solo
+setTimeout(() => syncFallback(), 1000).unref?.();
+
 module.exports = {
   getClipboardState,
+  isPrivateCopy,
   addMediaFromHelper,
   copyClip,
   readClip,

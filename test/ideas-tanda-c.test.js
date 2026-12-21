@@ -81,6 +81,7 @@ function clipboardModule() {
     if (name === './helper') return { getHelperStatus: () => 'ok', onHelperMessage: (type, cb) => { handlers[type] = cb; }, onHelperStatus() {}, sendToHelper() {} };
     if (name === './clipboard-history') return history;
     if (name === './link-logos') return { findLogos: () => [] };
+    if (name === './clip-io') return require('../main/clip-io');
     return require(name);
   };
   vm.runInNewContext(`(function(require,module,exports){${read('main/clipboard.js')}\n})`, { console, Buffer, setTimeout, clearTimeout })(fake, mod, mod.exports);

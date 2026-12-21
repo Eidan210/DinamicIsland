@@ -1490,7 +1490,10 @@
       g.lineWidth = lw; g.strokeStyle = '#fff'; g.stroke(); g.restore();
     });
     m = { cv, pad, w, h };
-    while (glowMasks.size >= 8) glowMasks.delete(glowMasks.keys().next().value);
+    // al sacar una máscara vieja se suelta su memoria YA (ancho 0): si no, en Windows la GPU la
+    // guarda hasta que el recolector de JS pase, y con el panel cambiando de tamaño se juntaban
+    // cientos de máscaras (más de 1 GB en el proceso de la GPU)
+    while (glowMasks.size >= 8) { const k0 = glowMasks.keys().next().value; freeCanvas(glowMasks.get(k0)?.cv); glowMasks.delete(k0); }
     glowMasks.set(key, m);
     return m;
   }
@@ -1513,7 +1516,9 @@
     ctx.restore();
   }
   /** Suelta las máscaras de luz guardadas (la isla lleva rato quieta): menos RAM. */
+  function freeCanvas(cv) { if (cv) { cv.width = 0; cv.height = 0; } }
   function dropCaches() {
+    for (const m of glowMasks.values()) freeCanvas(m.cv);
     glowMasks.clear();
     if (blurLayer) { blurLayer.width = 1; blurLayer.height = 1; }
     if (glowTmp) { glowTmp.width = 1; glowTmp.height = 1; }
@@ -2660,10 +2665,17 @@
         const mono = it.kind === 'code';
         ctx.font = `${it.kind === 'link' ? 600 : 450} ${mono ? 12 : 13}px ${mono ? MONO : FONT}`;
         const lines = wrap(ctx, it.title.replace(/\s+/g, ' '), tw).slice(0, 2);
-        lines.forEach((ln, li) => text(ctx, li === 1 && it.title.length > 60 ? fit(ctx, ln + '…', tw, mono ? 12 : 13, 450, mono) : ln, cx + 14, cy + 40 + li * 18, mono ? 12 : 13, it.kind === 'link' ? 600 : 450, mono ? 'rgba(255,255,255,0.85)' : C.text, 'left', mono ? MONO : undefined));
+        lines.forEach((ln, li) => text(ctx, li === 1 && it.title.length > 60 ? fit(ctx, ln + '…', tw, mono ? 12 : 13, 450, mono) : fit(ctx, ln, tw, mono ? 12 : 13, it.kind === 'link' ? 600 : 450, mono ? MONO : undefined), cx + 14, cy + 40 + li * 18, mono ? 12 : 13, it.kind === 'link' ? 600 : 450, mono ? 'rgba(255,255,255,0.85)' : C.text, 'left', mono ? MONO : undefined));
         if (lines.length < 2) text(ctx, fit(ctx, it.meta, tw, 11, 500), cx + 14, cy + 62, 11, 500, C.text3, 'left');
       }
-      if (flash > 0) { ctx.fillStyle = `rgba(52,210,123,${0.85 * flash})`; rrect(ctx, cx, cy, cw, ch, 18); ctx.fill(); text(ctx, '¡Copiado!', cx + cw / 2, cy + ch / 2 + 0.5, 14, 700, `rgba(0,0,0,${flash})`, 'center'); }
+      if (flash > 0) {
+        // «¡Copiado!» tapa la tarjeta entera (antes se transparentaba y se mezclaba con el texto)
+        const fa = Math.min(1, flash * 1.8);
+        ctx.fillStyle = `rgba(48,209,88,${fa})`; rrect(ctx, cx, cy, cw, ch, 18); ctx.fill();
+        ctx.font = `700 14px ${FONT}`; const lw = ctx.measureText('¡Copiado!').width, lx = cx + cw / 2 - (lw + 22) / 2;
+        stroke(ctx, 2, `rgba(0,0,0,${fa})`); ctx.beginPath(); ctx.moveTo(lx + 1, cy + ch / 2); ctx.lineTo(lx + 5.5, cy + ch / 2 + 4.5); ctx.lineTo(lx + 13, cy + ch / 2 - 4.5); ctx.stroke();
+        text(ctx, '¡Copiado!', lx + 22, cy + ch / 2 + 0.5, 14, 700, `rgba(0,0,0,${fa})`, 'left');
+      }
       ctx.restore(); ctx.restore();
     });
   }

@@ -16,7 +16,7 @@ const defaultDeps = {
   premium: () => { try { return require('../edition').isPremiumEdition(); } catch { return false; } },
   settings: () => require('../state').state.settings || {},
   localAi: () => require('../local-ai').getLocalAi(),
-  readClipboard: () => require('electron').clipboard.readText(),
+  readClipboard: () => require('../clip-io').readText(), // async en Electron 44
   writeClipboard: text => require('electron').clipboard.writeText(String(text)),
 };
 let deps = { ...defaultDeps };
@@ -83,8 +83,10 @@ function cancel() {
 /** Lo último que copiaste, para mejorarlo. */
 function fromClipboard() {
   if (!d().premium()) return { ok: false };
-  const text = String(d().readClipboard() || '').trim().slice(0, core.MAX_TEXT);
-  return { ok: true, text };
+  const finish = (raw) => ({ ok: true, text: String(raw || '').trim().slice(0, core.MAX_TEXT) });
+  const raw = d().readClipboard();
+  // el portapapeles de Electron 44 contesta con una promesa
+  return raw && typeof raw.then === 'function' ? raw.then(finish, () => finish('')) : finish(raw);
 }
 
 /** «Copiar»: el texto va a tu portapapeles; tú decides dónde pegarlo. */

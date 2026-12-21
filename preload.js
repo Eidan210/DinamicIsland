@@ -217,6 +217,9 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   /** Modo reposo (30 s sin usar la isla): suelta cachés y, en Windows, recorta la RAM de Michi. */
   restMemory: () => { try { webFrame.clearCache(); } catch {} ipcRenderer.send('app:rest-memory'); },
 
+  /** Se usó la isla otra vez: sale del modo eficiencia. */
+  restEnd: () => ipcRenderer.send('app:rest-end'),
+
   /** Avisa cuando Notch se pausa desde la bandeja: callback(isPaused). */
   onPausedChange: (callback) => subscribe('notch:paused', (isPaused) => callback(isPaused === true)),
 
