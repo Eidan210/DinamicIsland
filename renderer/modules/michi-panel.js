@@ -69,7 +69,8 @@ let reveal = { at: -99, from: 0, id: '' };
 const IA_LINE = 22, IA_MAX_EXTRA = 4;
 const iaScroll = { y: 0, target: 0, max: 0, id: '' };
 let iaMeasure = null;
-export function iaGrow() { return M?.SHAPES?.panelIA ? M.SHAPES.panelIA.h - 300 : 0; }
+const IA_BASE_H = 362; // con la fila de atajos (antes 300)
+export function iaGrow() { return M?.SHAPES?.panelIA ? M.SHAPES.panelIA.h - IA_BASE_H : 0; }
 export function iaScrolling() { return Math.abs(iaScroll.target - iaScroll.y) > 0.3; }
 /** La rueda sobre la respuesta del panel de IA: baja o sube el texto. Devuelve si la usó. */
 export function iaWheel(dy) {
@@ -278,7 +279,7 @@ function aiData(d, t, dt) {
     lines = M.H.wrap(iaMeasure, ansText, 640 - 44 - 24).length;
   }
   const extra = clamp(lines - 2, 0, IA_MAX_EXTRA);
-  if (M?.SHAPES?.panelIA) M.SHAPES.panelIA.h = 300 + extra * IA_LINE;
+  if (M?.SHAPES?.panelIA) M.SHAPES.panelIA.h = IA_BASE_H + extra * IA_LINE;
   if (answer?.id !== iaScroll.id) { iaScroll.id = answer?.id || ''; iaScroll.y = iaScroll.target = 0; }
   iaScroll.max = Math.max(0, (lines - 2 - IA_MAX_EXTRA) * IA_LINE);
   iaScroll.target = clamp(iaScroll.target, 0, iaScroll.max);
@@ -287,6 +288,7 @@ function aiData(d, t, dt) {
   d.ia.lines = lines;
   d.ia.scroll = iaScroll.y;
   d.ia.scrollMax = iaScroll.max;
+  d.ia.tools = iaTools();
   d.ia.revealAt = answer ? reveal.at : null;
   d.ia.revealFrom = answer ? reveal.from : 0;
 }
@@ -390,6 +392,26 @@ function sessionsData(d, dt) {
     },
     rects: d.ss?.rects || [],
   };
+}
+
+// Atajos de IA: su nombre y las teclas que tienes puestas en Ajustes
+function prettyKeys(acc) {
+  return String(acc || '').replace(/CommandOrControl|CmdOrCtrl|Control/gi, 'Ctrl').replace(/\bSpace\b/i, 'Espacio').replace(/\bEscape\b/i, 'Esc').split('+').join(' ');
+}
+function iaTools() {
+  const s = state.settings || {};
+  return [
+    ['quick', 'IA rápida', prettyKeys(s.aiShortcut || 'Control+Alt+I')],
+    ['ocr', 'Leer pantalla', prettyKeys(s.ocrShortcut || 'Control+Alt+O')],
+    ['voice', 'Dictar', prettyKeys(s.voiceShortcut || 'Control+Alt+D')],
+    ['translate', 'Traducir', prettyKeys(s.translateShortcut || 'Control+Alt+R')],
+  ];
+}
+function runTool(key) {
+  const n = window.notch;
+  if (key === 'quick' || key === 'translate') n?.aiQuick?.open?.();
+  else if (key === 'ocr') n?.ocr?.start?.();
+  else if (key === 'voice') n?.voice?.start?.();
 }
 
 async function copyAgentSetup(kind) {
@@ -716,6 +738,9 @@ export function panelHits(proto, ctx, isl, d) {
       cx += cw + 8;
     });
     hits.push({ x: x + w - 34, y: top + 182 + 4 + g, w: 30, h: 30, key: 'ia:send', hl: 'circle', fn: sendOrStop });
+    // los atajos de IA como botones (debajo de la caja de escribir)
+    const tools = iaTools(), tgap = 8, tw = (w - tgap * (tools.length - 1)) / tools.length;
+    tools.forEach(([key], i) => hits.push({ x: x + i * (tw + tgap), y: top + 182 + g + 38 + 12, w: tw, h: 44, key: `ia:tool:${i}`, fn: () => runTool(key) }));
     // la respuesta: abre la conversación completa
     hits.push({ x, y: top + 84, w, h: 52 + g, fn: () => { fullView = 'ai'; } });
   } else if (proto === 'panelGaming') {

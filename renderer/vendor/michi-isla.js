@@ -39,7 +39,7 @@
     panelInicio: { w: 640, h: 300, r: 46 },
     panelMusica: { w: 640, h: 300, r: 46 },
     panelFocus: { w: 640, h: 300, r: 46 },
-    panelIA: { w: 640, h: 300, r: 46 },
+    panelIA: { w: 640, h: 362, r: 46 },
     panelGaming: { w: 640, h: 300, r: 46 },
     panelNotas: { w: 640, h: 300, r: 46 },
     panelAudifonos: { w: 640, h: 300, r: 46 },
@@ -675,6 +675,13 @@
       // la hora a la izquierda, como en los teléfonos; el gatito duerme a la derecha
       const sc0 = d.showClock !== false;
       if (sc0) text(ctx, d.clock || '7:11', b.x + 18, b.y + b.h / 2 + 0.5, 15, 600, C.text, 'left');
+      // modo eficiencia: la hojita azul justo después de la hora, con el mismo centro que los números
+      const ek = clamp(d.eco || 0, 0, 1);
+      if (ek > 0.01) {
+        ctx.font = `600 15px ${FONT}`;
+        const lx = sc0 ? b.x + 18 + ctx.measureText(d.clock || '7:11').width + 16 : b.x + 24, ly = b.y + b.h / 2 - 1; // centrada con los números (que se ven un poco más arriba del centro)
+        ecoLeaf(ctx, lx, ly, (0.85 + 0.15 * ek) * 1.12, ek);
+      }
       michiIdle(ctx, sc0 ? b.x + b.w - 38 : b.x + b.w / 2, b.y + b.h / 2 + 1, 22, t);
     },
     musica(ctx, b, t, d) {
@@ -1516,6 +1523,40 @@
     ctx.restore();
   }
   /** Suelta las máscaras de luz guardadas (la isla lleva rato quieta): menos RAM. */
+  // iconos pequeños de los atajos de IA (líneas finas, como los de sistema)
+  function toolIcon(ctx, key, cx, cy, col) {
+    ctx.save(); stroke(ctx, 1.6, col); ctx.fillStyle = col;
+    if (key === 'quick') {
+      // destello de cuatro puntas
+      ctx.beginPath(); ctx.moveTo(cx, cy - 7.5); ctx.quadraticCurveTo(cx + 1, cy - 1, cx + 7.5, cy); ctx.quadraticCurveTo(cx + 1, cy + 1, cx, cy + 7.5); ctx.quadraticCurveTo(cx - 1, cy + 1, cx - 7.5, cy); ctx.quadraticCurveTo(cx - 1, cy - 1, cx, cy - 7.5); ctx.fill();
+    } else if (key === 'ocr') {
+      // esquinas de recorte y dos líneas de texto
+      for (const [qx, qy, sx, sy] of [[cx - 7, cy - 7, 1, 1], [cx + 7, cy - 7, -1, 1], [cx - 7, cy + 7, 1, -1], [cx + 7, cy + 7, -1, -1]]) { ctx.beginPath(); ctx.moveTo(qx + sx * 4, qy); ctx.lineTo(qx, qy); ctx.lineTo(qx, qy + sy * 4); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(cx - 3.5, cy - 1.8); ctx.lineTo(cx + 3.5, cy - 1.8); ctx.moveTo(cx - 3.5, cy + 1.8); ctx.lineTo(cx + 1.5, cy + 1.8); ctx.stroke();
+    } else if (key === 'voice') {
+      // micrófono
+      rrect(ctx, cx - 3, cy - 8, 6, 10.5, 3); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy - 1.5, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy + 4.5); ctx.lineTo(cx, cy + 8); ctx.stroke();
+    } else {
+      // traducir: «A» y un carácter
+      text(ctx, '文', cx - 3.5, cy - 1, 10, 600, col, 'center');
+      text(ctx, 'A', cx + 4, cy + 3.5, 10, 700, col, 'center');
+    }
+    ctx.restore();
+  }
+  // la hojita del modo eficiencia (azul del sistema), centrada en (cx, cy)
+  function ecoLeaf(ctx, cx, cy, s, a) {
+    ctx.save(); ctx.globalAlpha *= a;
+    ctx.translate(cx, cy); ctx.scale(s, s); ctx.rotate(-Math.PI / 4);
+    ctx.fillStyle = '#0A84FF';
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(0, -5.6, 6, 0); ctx.quadraticCurveTo(0, 5.6, -6, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-4.2, 0); ctx.lineTo(4, 0); ctx.stroke();
+    ctx.strokeStyle = '#0A84FF'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-8, 0.5); ctx.stroke();
+    ctx.restore();
+  }
   function freeCanvas(cv) { if (cv) { cv.width = 0; cv.height = 0; } }
   function dropCaches() {
     for (const m of glowMasks.values()) freeCanvas(m.cv);
@@ -1843,6 +1884,28 @@
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w - 19, iy + ih / 2, 13, 0, Math.PI * 2); ctx.fill();
       if (thinking) { ctx.fillStyle = '#000'; rrect(ctx, x + w - 23.5, iy + ih / 2 - 4.5, 9, 9, 2.2); ctx.fill(); }
       else { stroke(ctx, 1.9, '#000'); ctx.beginPath(); ctx.moveTo(x + w - 19, iy + ih / 2 + 5); ctx.lineTo(x + w - 19, iy + ih / 2 - 5); ctx.moveTo(x + w - 23.5, iy + ih / 2 - 1); ctx.lineTo(x + w - 19, iy + ih / 2 - 5.5); ctx.lineTo(x + w - 14.5, iy + ih / 2 - 1); ctx.stroke(); }
+      // atajos de IA como botones: cada uno con su icono, su nombre y su combinación de teclas
+      const TOOLS = (A && A.tools) || [['quick', 'IA rápida', 'Ctrl Alt I'], ['ocr', 'Leer pantalla', 'Ctrl Alt O'], ['voice', 'Dictar', 'Ctrl Alt D'], ['translate', 'Traducir selección', 'Ctrl Alt R']];
+      const HVt = d.hov || {}, PRt = d.prs || {}, ty = iy + ih + 12, tgap = 8, tw = (w - tgap * (TOOLS.length - 1)) / TOOLS.length, th = 44;
+      TOOLS.forEach(([key, label, keys], i) => {
+        const tx = x + i * (tw + tgap), hk = clamp(HVt['ia:tool:' + i] || 0, 0, 1), pk = clamp(PRt['ia:tool:' + i] || 0, 0, 1);
+        ctx.save();
+        if (pk > 0) { ctx.translate(tx + tw / 2, ty + th / 2); ctx.scale(1 - 0.04 * pk, 1 - 0.04 * pk); ctx.translate(-(tx + tw / 2), -(ty + th / 2)); }
+        ctx.fillStyle = `rgba(255,255,255,${0.07 + 0.07 * hk})`; rrect(ctx, tx, ty, tw, th, 16); ctx.fill();
+        const ix = tx + 22, icy = ty + th / 2, col = hk > 0.01 ? `rgba(255,255,255,${0.75 + 0.25 * hk})` : 'rgba(255,255,255,0.75)';
+        toolIcon(ctx, key, ix, icy, col);
+        ctx.font = `600 12.5px ${FONT}`;
+        text(ctx, fit(ctx, label, tw - 52, 12.5, 600), tx + 40, ty + 16.5, 12.5, 600, C.text, 'left');
+        // las teclas como pequeñas teclas grises
+        let kx = tx + 40;
+        String(keys || '').split(' ').filter(Boolean).forEach((k) => {
+          ctx.font = `600 10px ${FONT}`; const kw = ctx.measureText(k).width + 8;
+          if (kx + kw > tx + tw - 6) return;
+          ctx.fillStyle = 'rgba(255,255,255,0.1)'; rrect(ctx, kx, ty + 25, kw, 14, 4); ctx.fill();
+          text(ctx, k, kx + kw / 2, ty + 32.5, 10, 600, 'rgba(255,255,255,0.6)', 'center'); kx += kw + 3;
+        });
+        ctx.restore();
+      });
     },
     panelGaming(ctx, b, t, d) {
       const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 222, G = C.green, Gd = d.g || null;

@@ -735,6 +735,7 @@ function frame(ms) {
       ctx.fillStyle = '#000';
       ctx.fillRect(isl.cx - W / 2, 0, W, isl.top + Math.min(isl.r.x, isl.h.x / 2, W / 2));
     }
+    drawEco(mode);
     isl.draw(ctx);
     if (!proto.startsWith('panel') && isl.data.hits?.length && M.SHAPES[proto] && isl.t - isl.changedAt > 0.2) {
       const S = M.SHAPES[proto];
@@ -763,7 +764,6 @@ function frame(ms) {
   if (mode !== 'lienzo') drawGhost();
   else if (ghost) { ghost.c.width = 0; ghost = null; }
   drawPrivacy(mode);
-  drawEco(mode);
 
   if (showFps) drawFps();
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy()) || (proto === 'panelIA' && iaScrolling()) || ecoMoving();
@@ -955,31 +955,20 @@ function privacyBox(mode) {
   // en el hueco del centro de la isla cerrada, un poco a la derecha (Michi está a la derecha)
   return { x: x + w / 2 + w * 0.13, y: y + Math.min(h, 36) / 2 };
 }
-// Modo eficiencia: una hojita azul pequeña junto a la hora mientras Michi está en reposo
-// (entra y sale con un fundido suave; con usar la isla, se va)
+// Modo eficiencia: una hojita azul pequeña junto a la hora mientras Michi está en reposo.
+// La dibuja la propia isla cerrada (vendor «reposo»), pegada a la hora con su mismo centro, así
+// nunca queda suelta ni encima de otra cosa: en cualquier otra forma de la isla no se dibuja.
 const eco = { k: 0, at: 0 };
 function drawEco(mode) {
   const now = performance.now();
   const dt = Math.min(0.05, (now - (eco.at || now)) / 1000); eco.at = now;
-  const target = resting && mode === 'lienzo' && proto === 'reposo' ? 1 : 0;
-  eco.k += (target - eco.k) * Math.min(1, dt * 5);
-  if (Math.abs(target - eco.k) < 0.004) eco.k = target;
-  if (eco.k < 0.01 || !isl) return;
-  const w = isl.w.x, h = Math.min(isl.h.x, 36), x0 = isl.cx - w / 2;
-  const cx = x0 + 62, cy = isl.top + h / 2 + 0.5, s = 0.85 + 0.15 * eco.k;
-  ctx.save();
-  ctx.globalAlpha = eco.k;
-  ctx.translate(cx, cy); ctx.scale(s, s); ctx.rotate(-Math.PI / 4);
-  // la hoja: dos curvas que terminan en punta, su nervio y un tallito
-  ctx.fillStyle = '#0A84FF';
-  ctx.beginPath(); ctx.moveTo(-6.5, 0); ctx.quadraticCurveTo(0, -6.2, 6.5, 0); ctx.quadraticCurveTo(0, 6.2, -6.5, 0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-4.6, 0); ctx.lineTo(4.4, 0); ctx.stroke();
-  ctx.strokeStyle = '#0A84FF'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(-6.5, 0); ctx.lineTo(-8.8, 0.6); ctx.stroke();
-  ctx.restore();
+  const show = resting && mode === 'lienzo' && proto === 'reposo';
+  if (!show) eco.k = 0; // fuera del reposo cerrado se quita al instante (antes se desvanecía encima de lo nuevo)
+  else eco.k += (1 - eco.k) * Math.min(1, dt * 5);
+  if (show && eco.k > 0.996) eco.k = 1;
+  if (isl?.data) isl.data.eco = eco.k;
 }
-function ecoMoving() { const target = resting && proto === 'reposo' ? 1 : 0; return Math.abs(target - eco.k) > 0.004; }
+function ecoMoving() { return resting && mode === 'lienzo' && proto === 'reposo' && eco.k < 1; }
 
 function drawPrivacy(mode) {
   const pb = privacyBox(mode);
