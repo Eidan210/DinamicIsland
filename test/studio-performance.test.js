@@ -311,6 +311,8 @@ test('lyrics.js avoids synchronous offsetWidth reflow and skips completed/zero-s
     getMediaPosition: () => 0,
     onMediaChange: () => {},
     seekTo: () => {},
+    islandOnCanvas: () => false,
+    onIslandCanvasChange: () => {},
     performance: { now: () => clock },
     document: { hidden: false, createElement: () => lineEl, addEventListener() {} },
     window: { notch: { lyrics: { onChange: () => {}, retry: () => {} } } },

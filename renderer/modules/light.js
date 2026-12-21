@@ -20,9 +20,7 @@ import { $, animate, cssEasing, getMotionScale, isMotionReduced } from './utils.
 import { runOnBeat, runOnFrames, stopOnBeat } from './beat.js';
 import { state } from './state.js';
 import { initLightOutline } from './light-outline.js';
-
-// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
-const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+import { islandOnCanvas } from './island-canvas.js';
 
 const PRIORITIES = {
   critical: 1,

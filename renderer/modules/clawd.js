@@ -39,9 +39,10 @@ import { state } from './state.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
 import { initGamingScene } from './gaming-scene.js';
 import { ensureKittenPoses, initKitten } from './kitten.js';
+import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 
-// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
-const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+// Con la isla cerrada pintada por el lienzo, el Michi de HTML de la isla no se ve (el lienzo tiene el suyo)
+const drawnByCanvas = () => islandOnCanvas() && clawdEl.closest('#island') && !clawdEl.closest('.panel');
 
 const DONE_MS = 1600; // feliz al terminar Claude
 const ERROR_MS = 1800; // enfadado (ojos rojos) con un error
@@ -201,7 +202,7 @@ export function isClawdOn() {
 }
 
 function isVisible() {
-  return isClawdOn() && !document.hidden && !fullscreenHidden && !appPaused &&
+  return isClawdOn() && !document.hidden && !fullscreenHidden && !appPaused && !drawnByCanvas() &&
     !(state.shape === 'mini' && document.documentElement.dataset.closedContent === 'clock') &&
     (state.isExpanded || ['mini', 'pill', 'activity', 'call', 'decision', 'voice', 'ai-input'].includes(state.shape));
 }
@@ -644,8 +645,7 @@ function updateMotion(mode) {
 
 /** Un paso: el CSS mira estos números para colocar patitas, bracitos y "z". */
 function setFrame(beat) {
-  // Con la isla cerrada pintada por el lienzo, el Michi de HTML de la isla no se ve (el lienzo tiene el suyo)
-  if (islandOnCanvas() && clawdEl.closest('#island') && !clawdEl.closest('.panel')) return;
+  if (drawnByCanvas()) return;
   if (motion === 'gaming') {
     if (beat % 4 === 0) refreshGamingScene(Date.now());
     setData('f2', Math.floor(beat / 2) % 2);
@@ -1416,6 +1416,7 @@ export function initClawd(options = {}) {
   window.notch.clawd.onSleepChange(setClawdSleeping);
   window.notch.plus?.onMood?.((reaction) => { personalityClawd(reaction?.kind); });
   document.addEventListener('visibilitychange', updateClawd);
+  onIslandCanvasChange(() => updateClawd());
   window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; updateClawd(); });
   window.notch.onPausedChange?.(paused => { appPaused = paused; updateClawd(); });
   options.onChatBusyChange?.(updateClawd);

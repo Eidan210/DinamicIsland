@@ -263,6 +263,41 @@
     ctx.fillText(s, x, y);
   }
 
+  // Números que cambian solos (cronómetros): cada cifra va centrada en una casilla del mismo ancho.
+  // En Inter el 1 es bastante más estrecho que el 0, y al pasar los segundos el texto cambiaba de
+  // ancho y empujaba los dos puntos de un lado a otro. Así se quedan clavados en su sitio.
+  const DIGITS = new Map();
+  function digitCell(ctx, size, weight, font) {
+    ctx.font = `${weight} ${size}px ${font || FONT}`;
+    // el ancho del 0 va en la clave: si la letra termina de cargar después, se vuelve a medir
+    const key = `${ctx.font}|${ctx.measureText('0').width}`;
+    let m = DIGITS.get(key);
+    if (!m) {
+      const w = Array.from('0123456789', (c) => ctx.measureText(c).width);
+      m = { w, cell: Math.max(...w) };
+      if (DIGITS.size > 60) DIGITS.clear();
+      DIGITS.set(key, m);
+    }
+    return m;
+  }
+  const isDigit = (c) => c >= '0' && c <= '9';
+  function numWidth(ctx, s, size, weight, font) {
+    const m = digitCell(ctx, size, weight, font);
+    let w = 0;
+    for (const c of String(s)) w += isDigit(c) ? m.cell : ctx.measureText(c).width;
+    return w;
+  }
+  function num(ctx, s, x, y, size, weight, color, align, font) {
+    const m = digitCell(ctx, size, weight, font), total = numWidth(ctx, s, size, weight, font);
+    let at = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x;
+    ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const c of String(s)) {
+      const w = isDigit(c) ? m.cell : ctx.measureText(c).width;
+      ctx.fillText(c, isDigit(c) ? at + (m.cell - m.w[+c]) / 2 : at, y);
+      at += w;
+    }
+  }
+
   // ---------- Gatito (el dibujo de Michi, en píxeles) ----------
   let KIT = null;
   function kit() {
@@ -386,6 +421,8 @@
     if (p < L - 2.5) { kitten(ctx, 'acostado', cx, cy + 1, h * 0.92, 0, { squash: 0.08 * Math.sin((p - 20) / 1.5 * Math.PI) }); return; }
     sleep();
   }
+  // ¿Michi está despierto haciendo algo en el reposo? Dormido basta con pintarlo pocas veces por segundo.
+  const idleAwake = (t) => { const p = t % 24; return p > 8.9 && p < 21.6; };
   // Saltito de alegría: sube, se estira y cae aplastándose un poco
   function michiHop(ctx, pose, cx, cy, h, k) {
     k = clamp(k, 0, 1);
@@ -682,14 +719,14 @@
   const FIT_L = {
     temporizador(ctx, d) {
       const clockOn = d.showClock !== false, left = clockOn ? 36 + tw(ctx, as8(d.clock || '7:11'), 15, 600) : 29;
-      const tm = tw(ctx, as8(fmt(d.timerLeft || 0)), 15, 600), w = left + GAP + 22 + GAP + tm + 15;
+      const tm = numWidth(ctx, fmt(Math.max(600, d.timerLeft || 0)), 15, 600), w = left + GAP + 22 + GAP + tm + 15;
       return { w, clock: clockOn, cat: (left + (w - 15 - tm)) / 2 };
     },
     claude(ctx, d, bw) { return laptopFit(ctx, d, d.claudeWaiting ? 'Te espera' : 'Trabajando', bw); },
     hecho(ctx, d, bw) { return laptopFit(ctx, d, 'Listo', bw); },
   };
   function laptopFit(ctx, d, label, bw) {
-    const left = 36 + tw(ctx, label, 13, 500), tm = tw(ctx, as8(fmt(d.claudeElapsed || 0)), 14, 600);
+    const left = 36 + tw(ctx, label, 13, 500), tm = numWidth(ctx, fmt(d.claudeElapsed || 0), 14, 600);
     const w = left + GAP + 30 + GAP + tm + 15, W = bw || w;
     return { w, cat: (left + (W - 15 - tm)) / 2 };
   }
@@ -698,7 +735,7 @@
     claude: (ctx, d) => FIT_L.claude(ctx, d).w,
     hecho: (ctx, d) => FIT_L.hecho(ctx, d).w,
     focoVivo(ctx, d) {
-      const txt = Math.max(tw(ctx, as8(fmt(d.timerLeft || 0)), 26, 300), tw(ctx, focoLabel(d), 11.5, 600), tw(ctx, '88:88', 26, 300));
+      const txt = Math.max(numWidth(ctx, fmt(d.timerLeft || 0), 26, 300), tw(ctx, focoLabel(d), 11.5, 600), numWidth(ctx, '88:88', 26, 300));
       return FOCO.TX + txt + GAP + FOCO.CAT + GAP + FOCO.BR * 4 + FOCO.BG + FOCO.P;
     },
     aviso(ctx, d) {
@@ -782,7 +819,7 @@
         ctx.save(); ctx.globalAlpha *= kt;
         text(ctx, focoLabel(d), tx, cy - 12 + dy, 11.5, 600, 'rgba(235,235,245,0.6)', 'left');
         ctx.globalAlpha *= paused ? 0.55 : 1;
-        text(ctx, fmt(d.timerLeft || 0), tx - 1, cy + 8 + dy, 26, 300, acc, 'left');
+        num(ctx, fmt(d.timerLeft || 0).padStart(5, '0'), tx - 1, cy + 8 + dy, 26, 300, acc, 'left');
         ctx.restore();
       }
       // botones: Pausar/Reanudar (color) y Terminar (gris con cuadrado rojo), mismo tamaño siempre
@@ -814,14 +851,14 @@
       ring(ctx, b.x + 19, cy, 8, d.timerFrac, d.timerBreak ? C.green : C.orange, 2.6);
       if (L.clock) text(ctx, d.clock || '7:11', b.x + 36, cy + 0.5, 15, 600, C.text, 'left');
       michiFocus(ctx, b.x + L.cat, cy + 1, 21, t, d.timerPaused ? 'pausa' : d.timerBreak ? 'break' : 'focus');
-      text(ctx, fmt(d.timerLeft), b.x + b.w - 15, cy + 0.5, 15, 600, d.timerPaused ? C.text2 : d.timerBreak ? C.green : C.orange, 'right');
+      num(ctx, fmt(d.timerLeft), b.x + b.w - 15, cy + 0.5, 15, 600, d.timerPaused ? C.text2 : d.timerBreak ? C.green : C.orange, 'right');
     },
     claude(ctx, b, t, d) {
       const ag = agentOf(d);
       spinner(ctx, b.x + 19, b.y + b.h / 2, 7.5, t, rgbs(ag.c));
       text(ctx, d.claudeWaiting ? 'Te espera' : 'Trabajando', b.x + 36, b.y + b.h / 2 + 0.5, 13, 500, C.text2, 'left');
       kittenLaptop(ctx, b.x + FIT_L.claude(ctx, d, b.w).cat, b.y + b.h / 2 + 1, 30, t, ag.c, d.claudeWaiting ? 'pregunta' : 'trabaja');
-      text(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
+      num(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
     },
     hecho(ctx, b, t, d) {
       check(ctx, b.x + 19, b.y + b.h / 2, 8, C.green, d.checkK);
@@ -829,7 +866,7 @@
       const hk = (t - (d.stateAt != null ? d.stateAt : -9)) / 0.7, kx = b.x + FIT_L.hecho(ctx, d, b.w).cat;
       kittenLaptop(ctx, kx, b.y + b.h / 2 + 1, 30, t, agentOf(d).c, 'listo', hk);
       burst(ctx, kx, b.y + b.h / 2 - 4, 30, (t - (d.stateAt != null ? d.stateAt : -9) - 0.25) / 0.9, C.green);
-      text(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
+      num(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
     },
     musicaAbierta(ctx, b, t, d) {
       const x = b.x + 22, y = b.y + 22;
@@ -841,8 +878,8 @@
       kitten(ctx, 'sentado', b.x + b.w - 42, y + 22 + (d.paused ? 0 : bob(t, 4.4, 2)), 30);
       if (!d.title) waveBars(ctx, x + 72 + 118, y + 18, t, C.music, 4, 2.5, 2.5, 12);
       const py = b.y + 101, px = b.x + 64, pw = b.w - 128;
-      text(ctx, fmt(d.songPos), b.x + 22, py, 11, 500, C.text3, 'left');
-      text(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), b.x + b.w - 22, py, 11, 500, C.text3, 'right');
+      num(ctx, fmt(d.songPos), b.x + 22, py, 11, 500, C.text3, 'left');
+      (d.live ? text : num)(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), b.x + b.w - 22, py, 11, 500, C.text3, 'right');
       progressBar(ctx, px, py - 2, pw, d.live ? 1 : d.songPos / d.songLen, t);
       playerIcons(ctx, b.x + b.w / 2, b.y + 128, !d.paused);
     },
@@ -991,10 +1028,10 @@
       const cy = b.y + b.h / 2, p = d.callAt != null ? t - d.callAt : t - (d.stateAt != null ? d.stateAt : 0) + (d.real ? 0 : 134);
       const label = fmt(p);
       ctx.font = `600 13px ${FONT}`;
-      const pw = Math.ceil(ctx.measureText(label).width) + 38;
+      const pw = Math.ceil(numWidth(ctx, label, 13, 600)) + 38;
       ctx.fillStyle = 'rgba(52,199,89,0.22)'; rrect(ctx, b.x + 7, b.y + 6, pw, 24, 12); ctx.fill();
       phoneIcon(ctx, b.x + 20, cy, 13, C.green);
-      text(ctx, label, b.x + 31, cy + 0.5, 13, 600, C.green, 'left');
+      num(ctx, label, b.x + 31, cy + 0.5, 13, 600, C.green, 'left');
       // Michi en el hueco entre el tiempo y las barras, con espacios parejos
       const bx = b.x + b.w - 42, kx = Math.max(b.x + 7 + pw + 16, (b.x + 7 + pw + bx) / 2);
       kitten(ctx, 'sentado', kx, cy + 1, 22, 0, { tilt: Math.sin(t * 1.3) * 0.06 });
@@ -1851,8 +1888,8 @@
       // barra y controles: a lo ancho en «portada», en columna con la letra
       const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k), py = lerp(top + 104, top + 96, k);
       progressBar(ctx, px, py, pw, d.live ? 1 : d.songPos / d.songLen, t);
-      text(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
-      text(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
+      num(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
+      (d.live ? text : num)(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
       playerIcons(ctx, px + pw / 2, py + lerp(46, 52, k), !d.paused);
       // en «portada», el gatito baila al lado del título
       djBooth(ctx, b.x + b.w - 100, top + 60, 120, d.paused ? 0 : t, 1 - clamp(k * 1.6, 0, 1), d.pal);
@@ -2434,7 +2471,7 @@
       }
       kitten(ctx, 'sentado', kx, ky - 1.5 * lvl, 28, 0, busy ? { look: 1, tilt: Math.sin(t * 1.8) * 0.08 } : { tilt: -0.05 - 0.14 * lvl + Math.sin(t * 2.6) * 0.04, squash: -0.07 * lvl, look: -1 });
       if (busy) for (let i = 0; i < 3; i++) { const k = Math.max(0, Math.sin(t * 4 - i * 0.8)); ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * k})`; ctx.beginPath(); ctx.arc(kx + 13 + i * 4.5, ky - 10 - i * 3 - k * 1.5, 1.4 + i * 0.5, 0, Math.PI * 2); ctx.fill(); }
-      text(ctx, fmt(d.voiceSecs != null ? d.voiceSecs : p), (cancel ? cxl - 19 : b.x + b.w - 52), cy + 0.5, 13, 600, C.text2, 'right');
+      num(ctx, fmt(d.voiceSecs != null ? d.voiceSecs : p), (cancel ? cxl - 19 : b.x + b.w - 52), cy + 0.5, 13, 600, C.text2, 'right');
       if (cancel) {
         ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.arc(cxl, cy, 13, 0, Math.PI * 2); ctx.fill();
         stroke(ctx, 1.6, '#fff'); ctx.beginPath(); ctx.moveTo(cxl - 4, cy - 4); ctx.lineTo(cxl + 4, cy + 4); ctx.moveTo(cxl + 4, cy - 4); ctx.lineTo(cxl - 4, cy + 4); ctx.stroke();
@@ -2583,7 +2620,7 @@
       ctx.save(); ctx.shadowColor = brk ? 'rgba(124,242,168,0.9)' : 'rgba(255,170,90,0.9)'; ctx.shadowBlur = run ? 10 + 6 * Math.sin(t * 2.4) : 6; ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(cx + Math.cos(ae) * r, cy + Math.sin(ae) * r, run ? 5.5 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       const left = F ? F.left : (run ? 25 * 60 - (t - d.focusAt) : 25 * 60);
-      text(ctx, fmt(left).padStart(5, '0'), cx, cy - 6, 44, 300, C.text, 'center');
+      num(ctx, fmt(left).padStart(5, '0'), cx, cy - 6, 44, 300, C.text, 'center');
       const sub = F ? F.sub : (run ? 'Enfocado' : 'Bloque 1 de 2');
       text(ctx, sub, cx, cy + 24, 12.5, 500, run ? ac : C.text2, 'center');
       // controles
@@ -3197,7 +3234,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, setNow: (t) => { NOW = t; }, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, setNow: (t) => { NOW = t; }, idleAwake, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

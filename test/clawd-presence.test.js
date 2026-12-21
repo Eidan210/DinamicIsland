@@ -36,6 +36,7 @@ function setup() {
     animate: (node, frames, options) => { const effect = { node, frames, options, cancelled: false, cancel() { this.cancelled = true; }, finished: new Promise(() => {}) }; animations.push(effect); return effect; },
     runOnBeat: (name, fn, options) => jobs.set(name, { fn, options }), stopOnBeat: name => { const job = jobs.get(name); jobs.delete(name); job?.options.onStop?.(); },
     setTimeout: (fn, ms) => { timers.set(++nextTimer, { fn, ms }); return nextTimer; }, clearTimeout: id => timers.delete(id),
+    islandOnCanvas: () => false, onIslandCanvasChange: () => {},
     MutationObserver: class { constructor(fn) { motionObserver = fn; } observe() {} },
     window: { notch: { clawd: { onSleepChange() {} }, onFullscreenChange: fn => { callbacks.fullscreen = fn; }, onPausedChange: fn => { callbacks.paused = fn; } } },
   });

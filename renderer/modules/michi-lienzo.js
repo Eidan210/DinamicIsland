@@ -19,6 +19,10 @@
 //  Fluidez: un solo bucle con requestAnimationFrame (sigue el refresco de la
 //  pantalla), solo borra y pinta el recuadro de la isla, y se duerme del todo
 //  cuando no hay nada que mover. Con el modo juego (pantalla completa) se para.
+//  Consumo: con la isla cerrada y en calma (Michi durmiendo, la música de fondo)
+//  no hace falta pintar 60 o 144 veces por segundo: lienzo-ritmo.js dice a qué
+//  ritmo basta, y entre cuadro y cuadro no se hace nada. En cuanto algo cambia o
+//  acercas el puntero vuelve al ritmo completo de la pantalla.
 //  Medidor: arranca Michi con --fps (npm run fps) y arriba a la izquierda verás
 //  los fotogramas por segundo, el peor fotograma y los tirones.
 // =============================================================================
@@ -30,6 +34,7 @@ import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
 import { iaWheel, iaScrolling } from './michi-panel.js';
+import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, waitFor } from './lienzo-ritmo.js';
 import { panelProto, flushTab, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
@@ -71,7 +76,15 @@ let isl = null;
 let dpr = 1;
 let idleDrop = 0;
 let raf = 0;
+let rest = 0; // temporizador hasta el siguiente cuadro cuando la isla está en calma
+let refreshMs = 1000 / 60; // lo que tarda la pantalla en refrescar (se aprende sola: 60, 144, 240 Hz…)
+let lastRaf = 0;
+let pace = 0; // cuadros por segundo pedidos (0 = al ritmo de la pantalla)
+let due = 0; // cuándo toca el siguiente cuadro
+let livelyAt = 0; // la última vez que algo cambió (hasta FULL_AFTER_MS después, ritmo completo)
 let lastT = 0;
+// el trozo de la ventana que cubre el lienzo: entero en movimiento, solo la isla cuando está en calma
+const area = { x: 0, y: 0, w: 0, h: 0, calm: false };
 let mode = 'html';
 let proto = '';
 let prevBox = null;
@@ -522,13 +535,13 @@ function takeGhost() {
   if (ghost) { ghost.c.width = 0; ghost.c.height = 0; } // la anterior se suelta ya (no espera al recolector)
   ghost = null;
   if (!prevBox || isMotionReduced()) return;
-  const x = Math.max(0, Math.floor(prevBox.x * dpr)), y = Math.max(0, Math.floor(prevBox.y * dpr));
+  const x = Math.max(0, Math.floor((prevBox.x - area.x) * dpr)), y = Math.max(0, Math.floor((prevBox.y - area.y) * dpr));
   const w = Math.min(canvas.width - x, Math.ceil(prevBox.w * dpr)), h = Math.min(canvas.height - y, Math.ceil(prevBox.h * dpr));
   if (w < 4 || h < 4) return;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   c.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
-  ghost = { c, x: x / dpr, y: y / dpr, w: w / dpr, h: h / dpr, at: performance.now() };
+  ghost = { c, x: x / dpr + area.x, y: y / dpr + area.y, w: w / dpr, h: h / dpr, at: performance.now() };
 }
 
 function drawGhost() {
@@ -608,21 +621,55 @@ function apply() {
 //  El bucle
 // -----------------------------------------------------------------------------
 function wake() {
+  livelyAt = performance.now();
   if (raf || suspended || !canvas) return;
+  clearTimeout(rest);
+  rest = pace = due = lastRaf = 0;
   lastT = 0;
   raf = requestAnimationFrame(frame);
 }
 
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.round(window.innerWidth * dpr);
-  const h = Math.round(window.innerHeight * dpr);
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-    prevBox = null;
-  }
+  setArea(null);
   wake();
+}
+
+/** El lienzo cubre toda la ventana (null) o solo un recuadro (la isla en calma): menos píxeles que mover. */
+function setArea(box) {
+  const x = box ? box.x : 0, y = box ? box.y : 0;
+  const cw = box ? box.w : window.innerWidth, ch = box ? box.h : window.innerHeight;
+  const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+  if (canvas.width === w && canvas.height === h && area.x === x && area.y === y) return;
+  canvas.width = w;
+  canvas.height = h;
+  Object.assign(area, { x, y, w: cw, h: ch, calm: Boolean(box) });
+  const st = canvas.style;
+  st.left = `${x}px`;
+  st.top = `${y}px`;
+  st.width = box ? `${cw}px` : '';
+  st.height = box ? `${ch}px` : '';
+  prevBox = null; // cambiar el tamaño ya lo deja en blanco
+}
+
+/** Coordenadas de la ventana → píxeles del lienzo (k: la isla achicada hacia ox). */
+function baseTransform(k = 1, ox = 0) {
+  ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (ox * (1 - k) - area.x), -dpr * area.y);
+}
+
+/** Pide el siguiente cuadro: enseguida, o tras una espera si hace rato que nada cambia. */
+function nextFrame(fps, ms) {
+  clearTimeout(rest);
+  rest = 0;
+  due = fps ? nextDue(pace === fps ? due : 0, ms, fps) : 0;
+  pace = fps;
+  askFrame();
+}
+
+function askFrame() {
+  const wait = pace ? waitFor(due, performance.now(), refreshMs) : 0;
+  if (!wait) { raf = requestAnimationFrame(frame); return; }
+  rest = setTimeout(() => { rest = lastRaf = 0; if (!raf && !suspended) raf = requestAnimationFrame(frame); }, wait);
 }
 
 function union(a, b) {
@@ -657,13 +704,17 @@ function glowTarget() {
 
 function frame(ms) {
   raf = 0;
+  if (lastRaf) refreshMs = learnRefresh(refreshMs, ms - lastRaf);
+  lastRaf = ms;
+  // aún no toca (lienzo-ritmo.js): se deja pasar este refresco. Si algo acaba de cambiar, se pinta ya
+  if (pace && lastT && !isDue(ms, due, refreshMs) && performance.now() - livelyAt > FULL_AFTER_MS) { askFrame(); return; }
   const now = Date.now();
-  const dt = lastT ? Math.min(0.05, (ms - lastT) / 1000) : 1 / 60;
+  // en calma los cuadros van más separados: el tiempo del dibujo sigue siendo el real
+  const dt = lastT ? Math.min(area.calm ? 0.2 : 0.05, (ms - lastT) / 1000) : 1 / 60;
   if (showFps && lastT) trackFps(ms - lastT, ms);
   lastT = ms;
   const reduced = isMotionReduced();
   const t = isl.t;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   let box = null;
   let moving = false;
 
@@ -685,7 +736,8 @@ function frame(ms) {
     fitShape();
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
     else hoverHits(drawnHits(), isl.data, dt);
-    if (!reduced) isl.step(dt);
+    // en pasos cortos: los muelles son estables aunque el cuadro llegue tarde
+    if (!reduced) for (let left = dt; left > 1e-4; left -= 1 / 20) isl.step(Math.min(left, 1 / 20));
     else isl.t += dt;
     const W = isl.w.x;
     const H = isl.h.x;
@@ -736,12 +788,15 @@ function frame(ms) {
     const pb = privacyBox(mode);
     if (pb && mode !== 'lienzo') box = union(box, { x: pb.x - 12, y: pb.y - 12, w: 24, h: 24 });
   }
+  const calm = calmRate(ks, reduced);
+  setArea(calm && ks === 1 && !showFps && canShrink(proto) ? calmBox(box, window.innerWidth, window.innerHeight) : null);
+  baseTransform();
   const clearBox = union(prevBox, box);
-  if (ks !== 1 || smart.wasScaled) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (ks !== 1 || smart.wasScaled) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   else if (clearBox) ctx.clearRect(clearBox.x - 2, clearBox.y - 2, clearBox.w + 4, clearBox.h + 4);
   smart.wasScaled = ks !== 1;
   prevBox = box;
-  if (ks !== 1) ctx.setTransform(dpr * ks, 0, 0, dpr * ks, dpr * ox * (1 - ks), 0);
+  if (ks !== 1) baseTransform(ks, ox);
   if (smart.easing) moving = true;
 
   if (mode === 'lienzo') {
@@ -783,23 +838,31 @@ function frame(ms) {
 
   if (showFps) drawFps();
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy()) || (proto === 'panelIA' && iaScrolling()) || ecoMoving();
-  if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
+  if (keepGoing && !suspended) nextFrame(calm, ms);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
   // quieta un rato: suelta las máscaras de luz que guardaba (se rehacen al volver a brillar)
   clearTimeout(idleDrop);
-  if (!raf) idleDrop = setTimeout(() => {
-    if (raf) return;
+  if (!raf && !rest) idleDrop = setTimeout(() => {
+    if (raf || rest) return;
     M.H.dropCaches?.();
     if (!state.isExpanded && !state.aiQuickOpen) window.notch?.trimMemory?.();
   }, 15000);
 }
 
+/** A qué ritmo basta pintar ahora (cuadros por segundo), o 0 para ir al ritmo de la pantalla. */
+function calmRate(ks, reduced) {
+  if (mode !== 'lienzo' || reduced || smart.easing || ghost) return 0;
+  if (performance.now() - livelyAt < FULL_AFTER_MS || !isl.settled() || hoverBusy() || ecoMoving() || isl.data.drag) return 0;
+  if ([privacy.m, privacy.c].some((d) => d.k !== d.want)) return 0;
+  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: M.H.idleAwake?.(isl.t), resting });
+}
+
 // Modo reposo de la RAM: 30 s sin usar la isla (sin puntero, teclas ni cambios) y con la isla
 // cerrada, Michi suelta lo que guardaba (máscaras de luz, la última imagen de transición y las
-// cachés de Chrome) y en Windows recorta su memoria. Nada se apaga: Michi sigue animado y todo se
-// rehace solo en cuanto se usa.
+// cachés de Chrome), pinta a un ritmo más bajo (lienzo-ritmo.js) y en Windows pasa a modo eficiencia y
+// recorta su memoria una vez (main/memory-rest.js decide si hace falta otra). Nada se apaga: Michi sigue
+// animado y todo se rehace solo en cuanto se usa.
 const REST_AFTER_MS = 30000;
-let restTrimAt = 0;
 function markUse(e) {
   // La ventana de Michi es más grande que la isla y transparente: Windows le pasa el puntero aunque
   // pases lejos de la isla (por ejemplo al ir a una pestaña del navegador). Ese movimiento no cuenta
@@ -826,17 +889,13 @@ function quietIsland() {
 function checkRest() {
   const now = performance.now();
   if (resting) {
-    // en reposo la isla sigue animada y la memoria va volviendo poco a poco: se recorta otra vez cada minuto
-    if (quietIsland() && now - restTrimAt >= 60000) { restTrimAt = now; M.H.dropCaches?.(); window.notch?.restMemory?.(); }
-    else if (!quietIsland()) markUse();
+    if (!quietIsland()) markUse();
     return;
   }
   if (now - lastUse < REST_AFTER_MS) return;
   if (!quietIsland()) { lastUse = now; return; }
   resting = true;
-  restTrimAt = now;
   document.documentElement.dataset.michiRest = 'on';
-  wake();
   M.H.dropCaches?.();
   if (ghost) { ghost.c.width = 0; ghost = null; }
   window.notch?.restMemory?.();
@@ -990,7 +1049,7 @@ function drawPrivacy(mode) {
   const pb = privacyBox(mode);
   if (!pb) return;
   ctx.save();
-  if (mode !== 'lienzo') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (mode !== 'lienzo') baseTransform();
   const dots = [[privacy.c, '#30D158', -1], [privacy.m, '#FF9F0A', 1]];
   for (const [d, col, side] of dots) {
     const k = d.k;
@@ -1057,7 +1116,7 @@ function drawMixed(t) {
 function trackFps(delta, ms) {
   fps.frames += 1;
   fps.worst = Math.max(fps.worst, delta);
-  if (delta > 25) fps.jank += 1;
+  if (delta > Math.max(25, pace ? 1600 / pace : 0)) fps.jank += 1; // en calma los cuadros van más separados a propósito
   if (!fps.since) fps.since = ms;
   if (ms - fps.since >= 1000) {
     const n = Math.round((fps.frames * 1000) / (ms - fps.since));
@@ -1265,7 +1324,7 @@ export function initMichiLienzo() {
   const root = document.documentElement;
   new MutationObserver(() => {
     suspended = root.dataset.animationSuspended === 'true';
-    if (suspended && raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (suspended) { cancelAnimationFrame(raf); clearTimeout(rest); raf = rest = 0; }
     wake();
   }).observe(root, { attributes: true, attributeFilter: ['data-animation-suspended'] });
   document.addEventListener('visibilitychange', () => wake());
@@ -1279,7 +1338,7 @@ export function getLienzoState() {
   // los botones dibujados (con su sitio en la ventana), para las pruebas de puntero
   const box = isl && S ? { x: isl.cx - S.w / 2, y: isl.top } : null;
   const hits = box ? (isl.data.hits || []).filter((h) => h.key).map((h) => ({ key: h.key, x: box.x + h.x, y: box.y + h.y, w: h.w, h: h.h })) : [];
-  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf), hits, privacy: privacyBox(mode), privacyK: [privacy.m.k, privacy.c.k], quickCat: { ...quickCat } };
+  return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf || rest), calm: area.calm, hits, privacy: privacyBox(mode), privacyK: [privacy.m.k, privacy.c.k], quickCat: { ...quickCat } };
 }
 
 /** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */

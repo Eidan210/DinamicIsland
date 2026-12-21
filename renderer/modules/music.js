@@ -24,6 +24,7 @@ import { getCurrentTab, onTabChange } from './tabs.js';
 import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
 import { createGlide } from './glide.js';
+import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 import { createWave } from './wave.js';
 import { createProgressWave, WAVE_BACK } from './progress-wave.js';
 import {
@@ -130,7 +131,7 @@ function canAnimateMusic() {
   return !document.hidden && !fullscreenHidden && !appPaused && getMotionScale() > 0;
 }
 
-function isPlayerVisible() { return state.isExpanded && getCurrentTab() === 'music'; }
+function isPlayerVisible() { return state.isExpanded && getCurrentTab() === 'music' && !islandOnCanvas(); }
 
 function animateMediaElement(effects, element, frames, options) {
   if (!canAnimateMusic()) return;
@@ -289,7 +290,7 @@ function syncMusicMotion() {
 
 function syncSongProgress() {
   songProgress.sync(state.media, {
-    visible: state.shape === 'activity' && getActivity() === 'music',
+    visible: state.shape === 'activity' && getActivity() === 'music' && !islandOnCanvas(),
     suspended: document.hidden || fullscreenHidden || appPaused,
   });
 }
@@ -592,7 +593,8 @@ function updateTitleMarquee() {
 
 /** La barra avanza una vez por segundo, solo con el panel abierto y mientras suena. */
 function updateMediaTicker() {
-  if (!isPlaying() || (!state.isExpanded && !(state.shape === 'activity' && getActivity() === 'music')) || document.hidden || fullscreenHidden || appPaused) {
+  const closedAndSeen = state.shape === 'activity' && getActivity() === 'music' && !islandOnCanvas();
+  if (!isPlaying() || (!state.isExpanded && !closedAndSeen) || document.hidden || fullscreenHidden || appPaused) {
     clearTimeout(mediaTicker);
     mediaTicker = null;
     return;
@@ -924,6 +926,7 @@ export function initMusic() {
   });
   // Cada vez que la isla cambia de forma, la barra se enciende o se apaga.
   onShapeChange(() => { updateMediaTicker(); syncMusicMotion(); refreshProgressGlides(); });
+  onIslandCanvasChange(() => { syncMusicMotion(); refreshProgressGlides(); });
   document.addEventListener('visibilitychange', () => { syncMusicMotion(); refreshProgressGlides(); });
   new MutationObserver(() => { syncMusicMotion(); refreshProgressGlides(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] });
   window.notch.onFullscreenChange?.(hidden => { fullscreenHidden = hidden; syncMusicMotion(); refreshProgressGlides(); });

@@ -24,9 +24,7 @@ import { onPanelChange } from './panel.js';
 import { onTabChange } from './tabs.js';
 import { isPlaying, onMediaChange } from './music.js';
 import { bandTarget, liveBands } from './music-pulse-core.js';
-
-// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
-const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 
 // Cuándo está a la vista cada grupo: en la píldora con música, en el aviso de
 // canción nueva, en la página Música (con canción cargada) o en el widget 1x1.
@@ -152,7 +150,6 @@ function resetBars() {
 
 /** Pinta la altura actual en los grupos visibles. */
 function applyBars() {
-  if (islandOnCanvas()) return; // las barras de HTML no se ven: el lienzo pinta las suyas
   for (const group of live) {
     const children = group.children;
     for (let i = 0; i < children.length; i++) {
@@ -211,7 +208,7 @@ function stopLoop() {
 /** ¿Qué grupos se ven ahora? Arranca, mantiene la bajada suave o para el reloj. */
 function updateEq() {
   const active = isMusicActive();
-  const still = isMotionReduced();
+  const still = isMotionReduced() || islandOnCanvas(); // el lienzo pinta sus propias barras: las de HTML, quietas
   const next = still ? [] : groups.filter((group) => group.matches(EQ_LIVE));
   rest(live.filter((group) => !next.includes(group)));
   live = next;
@@ -247,6 +244,7 @@ function scheduleUpdate() {
 }
 
 export function initEq() {
+  onIslandCanvasChange(scheduleUpdate);
   onShapeChange(scheduleUpdate);
   onPanelChange(scheduleUpdate);
   onTabChange(scheduleUpdate);

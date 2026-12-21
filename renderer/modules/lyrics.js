@@ -21,9 +21,7 @@ import { runOnFrames, stopOnBeat } from './beat.js';
 import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange } from './tabs.js';
 import { getMediaPosition, onMediaChange, seekTo } from './music.js';
-
-// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
-const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
+import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 
 const LEAD = 0.2; // s: la línea se enciende un poquito antes (así se siente a tiempo)
 const INTRO_MIN = 4; // s: si la primera línea tarda más, ponemos los puntos de la intro
@@ -303,7 +301,7 @@ function startLineFill(index) {
   });
   paintFill(now);
   // En pausa se queda como está (al seguir, syncLyrics vuelve a cuadrarla)
-  if (state.media.status === 'playing') runOnFrames('lyrics', paintFill);
+  if (state.media.status === 'playing' && !islandOnCanvas()) runOnFrames('lyrics', paintFill);
 }
 
 /**
@@ -315,7 +313,7 @@ function paintFill(now) {
     stopOnBeat('lyrics');
     return;
   }
-  if (islandOnCanvas()) return; // la letra no se ve con la isla cerrada: se pinta al volver a verse
+  if (islandOnCanvas()) { stopOnBeat('lyrics'); return; } // esta letra no se ve: se retoma cuando vuelva a verse
   let done = true;
   for (const word of fillWords) {
     if (word.done) continue;
@@ -381,6 +379,7 @@ export function initLyrics() {
   retryButton.addEventListener('click', () => window.notch.lyrics.retry());
 
   window.notch.lyrics.onChange(setLyrics);
+  onIslandCanvasChange((drawn) => { if (!drawn && isVisible()) syncLyrics({ animate: false, resync: true }); });
   onMediaChange(() => syncLyrics({ resync: true })); // pausa, salto, canción nueva...
   onPanelChange(onVisibilityChange);
   onTabChange(onVisibilityChange);

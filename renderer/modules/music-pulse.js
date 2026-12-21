@@ -24,10 +24,8 @@ import { onPanelChange } from './panel.js';
 import { onTabChange } from './tabs.js';
 import { isPlaying, onMediaChange } from './music.js';
 import { EQ_LIVE } from './eq.js';
+import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 import { clearPulse, decayBeat, liveLevel, pulseLook, setPulseFrame, smoothLevel, songPosition } from './music-pulse-core.js';
-
-// ¿La isla cerrada la pinta el lienzo del borrador (michi-lienzo.js)? Entonces su HTML no se ve.
-const islandOnCanvas = () => typeof document !== 'undefined' && document.getElementById?.('island')?.dataset?.michiCanvas === 'on';
 
 const island = $('island');
 let rule = null;
@@ -107,6 +105,9 @@ function onPulse(frame) {
 }
 
 function shouldListen() {
+  // con la isla en el lienzo nadie usa estos números: escuchar y analizar lo que suena (24 veces por
+  // segundo en el helper) era gasto puro
+  if (islandOnCanvas()) return false;
   if (state.settings.musicPulse === false || isMotionReduced()) return false;
   if (!isPlaying() || !state.media.title) return false;
   if (island.dataset.glow === 'music') return true;
@@ -161,7 +162,7 @@ function renderTimes() {
   const duration = Number(media.duration) || 0;
   if (!times) return;
   times.hidden = !(duration > 0 && media.title);
-  if (times.hidden || !musicShown()) return;
+  if (times.hidden || !musicShown() || islandOnCanvas()) return;
   const position = songPosition(media);
   setText($('island-song-elapsed'), formatTime(position));
   setText($('island-song-left'), `-${formatTime(duration - position)}`);
@@ -174,9 +175,11 @@ export function initMusicPulse() {
   document.documentElement.dataset.musicRich = 'true';
   onMediaChange(renderSong);
   onShapeChange(renderTimes);
+  onIslandCanvasChange(renderTimes);
   renderSong();
   if (!window.notch.plus?.wantPulse) return;
   window.notch.plus.onPulse?.(onPulse);
+  onIslandCanvasChange(scheduleUpdate);
   onShapeChange(scheduleUpdate);
   onPanelChange(scheduleUpdate);
   onTabChange(scheduleUpdate);
