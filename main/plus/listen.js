@@ -24,7 +24,7 @@ function defaultDeps() {
     helperReady: () => helper.getHelperStatus() === 'ok',
     sendToHelper: helper.sendToHelper,
     onHelperMessage: helper.onHelperMessage,
-    modelReady: () => voice.isModelAvailable(),
+    modelReady: () => voice.isWhisperAvailable(),
     modelPath: () => voice.resolveModelPath(),
     localAi: () => { try { return require('../local-ai').getLocalAi(); } catch { return null; } },
     createNote: (title, text) => require('../memory-vault').getNotchVault().create(title, text),

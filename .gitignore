@@ -27,6 +27,9 @@ npm-debug.log*
 models/*.bin
 models/*.gguf
 models/*.onnx
+models/sherpa-onnx-*/
+models/.sherpa-onnx-*/
+models/*.part
 
 # Variables de entorno y secretos
 .env

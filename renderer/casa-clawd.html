@@ -970,20 +970,30 @@
       <section class="casa-section" id="sec-voz-acerca" role="tabpanel">
         <header class="section-head">
           <h3>Voz y acerca de</h3>
-          <p>Dictado por voz con Whisper y detalles del sistema de Michi.</p>
+          <p>Dictado por voz en tu equipo y detalles del sistema de Michi.</p>
         </header>
         <div class="voice-diagnostics" id="voice-diagnostics" data-status="checking">
           <div class="diagnostic-heading"><span class="diagnostic-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-mic"></use></svg></span><div><h4 id="voice-status-title">Comprobando dictado…</h4><p id="voice-status-detail">Revisando el modelo de voz y el micrófono.</p></div><button type="button" class="btn-secondary" id="btn-check-voice" aria-label="Volver a comprobar el dictado">Comprobar</button></div>
           <div class="diagnostic-facts"><span id="voice-model-status">Modelo —</span><span id="voice-mic-status">Micrófono —</span></div>
         </div>
+        <div class="about-card" id="voice-precise-card" data-state="missing">
+          <h4 id="voice-precise-title">Dictado preciso</h4>
+          <p id="voice-precise-detail">Un modelo mejor (Parakeet) que se equivoca mucho menos en español, sobre todo con ruido o si hablas bajito. Funciona en tu equipo, sin internet.</p>
+          <div class="setup-actions">
+            <button type="button" class="btn-secondary" id="btn-voice-precise">Descargar dictado preciso (490 MB)</button>
+            <button type="button" class="btn-secondary" id="btn-voice-whisper" hidden>Descargar Whisper (148 MB)</button>
+          </div>
+          <p class="field-hint" id="voice-precise-status" role="status" aria-live="polite"></p>
+        </div>
+        <h4 class="settings-heading">Ajustes del dictado</h4>
         <div class="form-group">
           <label for="setting-voiceLanguage">Idioma de dictado</label>
           <input type="text" id="setting-voiceLanguage" data-key="voiceLanguage" class="input-text" placeholder="es">
         </div>
         <div class="form-group">
-          <label for="setting-voiceModelPath">Modelo Whisper local</label>
-          <input type="text" id="setting-voiceModelPath" data-key="voiceModelPath" class="input-text" placeholder="Automático · ggml-base.bin" spellcheck="false">
-          <span class="field-hint" id="voice-model-path">Déjalo vacío para usar la carpeta de modelos de Michi.</span>
+          <label for="setting-voiceModelPath">Modelo de dictado propio</label>
+          <input type="text" id="setting-voiceModelPath" data-key="voiceModelPath" class="input-text" placeholder="Automático" spellcheck="false">
+          <span class="field-hint" id="voice-model-path">Déjalo vacío para que Michi use el mejor que tengas. Si prefieres otro Whisper, escribe la ruta de su archivo .bin.</span>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-voicePasteOnFinish" data-key="voicePasteOnFinish" class="toggle-cb">
@@ -1021,7 +1031,7 @@
         <div class="form-group">
           <label for="setting-heyMichiModelDir">Carpeta del modelo de activación</label>
           <input type="text" id="setting-heyMichiModelDir" data-key="heyMichiModelDir" class="input-text" placeholder="Automático" spellcheck="false">
-          <span class="field-hint">Mientras espera la palabra, el audio se queda en tu equipo y no se guarda. Solo después de «Hey Michi» se transcribe tu orden con Whisper, también en tu equipo. Se pausa en modo juego y mientras dictas.</span>
+          <span class="field-hint">Mientras espera la palabra, el audio se queda en tu equipo y no se guarda: Michi solo recuerda el último segundo, para no perder el comienzo de tu orden. Al oír «Hey Michi» la transcribe, también en tu equipo. Se pausa en modo juego y mientras dictas.</span>
         </div>
         <div class="about-card">
           <h4>Michi, isla dinámica para Windows</h4>

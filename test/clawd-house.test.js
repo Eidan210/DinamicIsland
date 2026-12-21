@@ -25,6 +25,7 @@ function surfaces() {
     win: { isDestroyed: () => false, focus: () => calls.push(['focus']), setIgnoreMouseEvents: value => calls.push(['mouse', value]) } };
   let helperReady = true;
   let modelAvailable = true;
+  const precise = { folder: '' }; // carpeta con Parakeet, si se simula que está descargado
   const helperHandlers = {};
   const mocks = {
     electron: { app: { isPackaged: false }, clipboard: {}, shell: {} },
@@ -32,6 +33,7 @@ function surfaces() {
     './bridge': { sendToRenderer: (...args) => calls.push(['renderer', ...args]) },
     './helper': { sendToHelper: command => calls.push(['helper', command]), getHelperStatus: () => helperReady ? 'ok' : 'starting', onHelperMessage: (name, callback) => { helperHandlers[name] = callback; } },
     './notices': { addNotice() {}, clearNotice() {} },
+    './speech-models': { MODELS: { parakeet: { folder: 'parakeet' } }, isComplete: (_model, folder) => folder === precise.folder, speaksLanguage: language => language !== 'ja' },
     './window': { setExpanded: (value, options) => { state.isExpanded = value; calls.push(['expanded', value, options]); }, giveFocusBack: () => calls.push(['restore-focus']) },
     'node:fs': { existsSync: () => modelAvailable, statSync: () => ({ size: 2 * 1024 * 1024 }) },
     'node:child_process': { execFileSync: () => 'Value REG_SZ Allow', execFile: (...args) => args.at(-1)(null, 'Value REG_SZ Allow') },
@@ -49,7 +51,7 @@ function surfaces() {
   mocks['./voice'] = voice;
   const quick = load('ai-quick.js');
   mocks['./ai-quick'] = quick;
-  return { state, calls, voice, quick, helperHandlers,
+  return { state, calls, voice, quick, helperHandlers, precise,
     setHelperReady: value => { helperReady = value; }, setModelAvailable: value => { modelAvailable = value; } };
 }
 
@@ -98,6 +100,40 @@ test('un fallo de preparación del dictado permite reintentar y expone su causa'
   assert.equal(calls.findLast(call => call[1] === 'voice:status')[2].error, 'model_missing');
   setModelAvailable(true);
   assert.equal(voice.startVoice(), true);
+});
+
+test('el dictado usa el modelo preciso cuando está, y respeta el idioma y lo que elija la persona', () => {
+  const { state, calls, voice, precise, setModelAvailable } = surfaces();
+  const started = () => JSON.parse(calls.findLast(call => call[0] === 'helper' && call[1].startsWith('voice start'))[1].slice('voice start '.length));
+  assert.equal(voice.dictationModel().engine, 'whisper', 'sin descargar nada sigue como siempre');
+
+  precise.folder = path.join('C:\\notch-test', 'models', 'parakeet');
+  assert.deepEqual({ ...voice.dictationModel() }, { engine: 'precise', path: precise.folder });
+  assert.match(voice.resolveModelPath(), /ggml-base\.bin$/, 'los subtítulos y las reuniones siguen con Whisper');
+  setModelAvailable(false);
+  assert.equal(voice.startVoice(), true, 'con el preciso no hace falta Whisper');
+  assert.equal(started().modelPath, precise.folder);
+  voice.cancelVoice();
+  setModelAvailable(true);
+
+  state.settings.voiceLanguage = 'ja';
+  assert.equal(voice.dictationModel().engine, 'whisper', 'Parakeet no habla japonés');
+  state.settings.voiceLanguage = 'es';
+  state.settings.voiceModelPath = 'D:\\modelos\\ggml-large.bin';
+  assert.deepEqual({ ...voice.dictationModel() }, { engine: 'whisper', path: 'D:\\modelos\\ggml-large.bin' }, 'manda el modelo que eligió la persona');
+});
+
+test('una orden de Hey Michi sigue con el micrófono que ya estaba abierto; un dictado normal, no', () => {
+  const { calls, voice, helperHandlers } = surfaces();
+  voice.initVoice();
+  const last = () => JSON.parse(calls.findLast(call => call[0] === 'helper' && call[1].startsWith('voice start'))[1].slice('voice start '.length));
+  let heard = '';
+  assert.equal(voice.captureCommand({ onTranscript: text => { heard = text; } }).ok, true);
+  assert.equal(last().afterWake, true);
+  helperHandlers.voice({ event: 'transcript', text: 'Eimichi, pon música.' });
+  assert.equal(heard, 'Eimichi, pon música.');
+  assert.equal(voice.startVoice(), true);
+  assert.equal(last().afterWake, undefined);
 });
 
 test('el reloj compacto comparte el programador y duerme cuando no se muestra', () => {

@@ -1,7 +1,8 @@
 // =============================================================================
 //  main/voice.js — Dictado por Voz Local estilo «Murmur» (Fase 15)
 // -----------------------------------------------------------------------------
-//  Controla la captura de audio por WinHelper, transcripción local con Whisper.net,
+//  Controla la captura de audio por WinHelper, la transcripción local (Parakeet si
+//  está descargado, Whisper si no; ver dictationModel),
 //  detección de permisos de privacidad del micrófono en Windows, ciclo de estados
 //  y atajo global de dictado.
 // =============================================================================
@@ -22,6 +23,7 @@ const { state, ROOT_DIR } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { sendToHelper, onHelperMessage, getHelperStatus } = require('./helper');
 const { addNotice, clearNotice } = require('./notices');
+const speechModels = require('./speech-models');
 
 const MODEL_FILENAME = 'ggml-base.bin';
 const MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
@@ -32,6 +34,7 @@ let voiceErrorMessage = null;
 let lastTranscript = '';
 let recordingStartedAt = 0;
 let downloadRequest = null;
+let preciseDownload = null; // { phase, percent, request } mientras baja el modelo preciso
 let errorTimer = null; // Temporizador para auto-recuperación de estado 'error' -> 'idle'
 // Hey Michi: mientras graba una orden, el texto va a Hey Michi y no a la tarjeta de dictado.
 let commandCapture = null; // { onLevel, onTranscript, onError }
@@ -53,42 +56,70 @@ function getModelsDirectory() {
   return path.join(ROOT_DIR, 'models');
 }
 
-/** Resuelve la ruta efectiva del archivo ggml-base.bin en el sistema. */
-function resolveModelPath() {
+/** Lo que la persona escribió en «Modelo de dictado» de la Casa, o ''. */
+function configuredModel() {
   const configured = state.settings?.voiceModelPath;
-  if (configured && typeof configured === 'string' && configured.trim()) {
-    return configured.trim();
-  }
-
-  const defaultDir = getModelsDirectory();
-  const defaultPath = path.join(defaultDir, MODEL_FILENAME);
-  if (fs.existsSync(defaultPath)) return defaultPath;
-
-  if (app && typeof app.getPath === 'function') {
-    try {
-      const userDataPath = path.join(app.getPath('userData'), 'models', MODEL_FILENAME);
-      if (fs.existsSync(userDataPath)) return userDataPath;
-    } catch {
-      // Ignorar error si no está disponible userData
-    }
-  }
-
-  if (app && app.isPackaged && process.resourcesPath) {
-    const resourcePath = path.join(process.resourcesPath, 'models', MODEL_FILENAME);
-    if (fs.existsSync(resourcePath)) return resourcePath;
-  }
-
-  return defaultPath;
+  return typeof configured === 'string' ? configured.trim() : '';
 }
 
-/** Comprueba si el modelo ggml-base.bin existe y tiene un tamaño válido (> 1 MB). */
-function isModelAvailable() {
-  const modelPath = resolveModelPath();
+/** Carpetas donde puede haber modelos, de la preferida a la última. */
+function modelFolders() {
+  const folders = [getModelsDirectory()];
+  if (app && typeof app.getPath === 'function') {
+    try { folders.push(path.join(app.getPath('userData'), 'models')); } catch { /* aún no disponible */ }
+  }
+  if (app && app.isPackaged && process.resourcesPath) folders.push(path.join(process.resourcesPath, 'models'));
+  return folders;
+}
+
+/**
+ * Ruta del archivo de Whisper (ggml-base.bin u otro .bin elegido). Lo usan los subtítulos, las
+ * notas de reunión y el dictado cuando no está el modelo preciso.
+ */
+function resolveModelPath() {
+  const configured = configuredModel();
+  if (configured && !isPreciseFolder(configured)) return configured;
+  const files = modelFolders().map(folder => path.join(folder, MODEL_FILENAME));
+  return files.find(file => fs.existsSync(file)) || files[0];
+}
+
+/** ¿Hay un Whisper utilizable (> 1 MB)? */
+function isWhisperAvailable() {
   try {
-    return fs.existsSync(modelPath) && fs.statSync(modelPath).size > 1024 * 1024;
+    const file = resolveModelPath();
+    return fs.existsSync(file) && fs.statSync(file).size > 1024 * 1024;
   } catch {
     return false;
   }
+}
+
+function isPreciseFolder(folder) {
+  return speechModels.isComplete(speechModels.MODELS.parakeet, folder);
+}
+
+/** Carpeta del modelo preciso (Parakeet) si está descargado, o ''. */
+function preciseModelPath() {
+  const configured = configuredModel();
+  if (configured && isPreciseFolder(configured)) return configured;
+  return modelFolders().map(folder => path.join(folder, speechModels.MODELS.parakeet.folder)).find(isPreciseFolder) || '';
+}
+
+/**
+ * Con qué se dicta: { engine: 'precise' | 'whisper', path }, o null si no hay nada. Manda lo que la
+ * persona haya elegido; si no eligió, el preciso cuando está y entiende el idioma.
+ */
+function dictationModel() {
+  const configured = configuredModel();
+  const chosen = configured && path.basename(configured) !== MODEL_FILENAME && !isPreciseFolder(configured);
+  if (chosen && isWhisperAvailable()) return { engine: 'whisper', path: configured };
+  const precise = preciseModelPath();
+  if (precise && speechModels.speaksLanguage(state.settings?.voiceLanguage)) return { engine: 'precise', path: precise };
+  return isWhisperAvailable() ? { engine: 'whisper', path: resolveModelPath() } : null;
+}
+
+/** ¿Se puede dictar? (con cualquiera de los dos modelos) */
+function isModelAvailable() {
+  return dictationModel() !== null;
 }
 
 /** Evalúa si la salida del comando reg.exe indica acceso denegado. */
@@ -426,16 +457,16 @@ function startVoice() {
   }
   clearNotice('voice-mic-denied');
 
-  // 2. Verificación de existencia del modelo Whisper
-  const modelPath = resolveModelPath();
-  if (!isModelAvailable()) {
-    setVoiceState('error', { error: 'model_missing', modelPath });
+  // 2. Verificación de existencia del modelo de voz
+  const model = dictationModel();
+  if (!model) {
+    setVoiceState('error', { error: 'model_missing', modelPath: resolveModelPath() });
     addNotice({
       key: 'voice-model-missing',
       kind: 'error',
       tone: 'warning',
-      title: 'Modelo Whisper no encontrado',
-      text: `Coloca ${MODEL_FILENAME} en la carpeta models/ para habilitar el dictado.`,
+      title: 'Falta el modelo de dictado',
+      text: 'Descárgalo una vez en la Casa › Voz. Después dictas sin internet.',
       alert: true,
     });
     return false;
@@ -451,7 +482,7 @@ function startVoice() {
 
   // 4. Enviar orden a WinHelper
   const options = {
-    modelPath,
+    modelPath: model.path,
     language: state.settings?.voiceLanguage || 'es',
   };
 
@@ -463,20 +494,22 @@ function startVoice() {
 }
 
 /**
- * Hey Michi: graba una orden corta con el mismo Whisper del dictado. El texto
+ * Hey Michi: graba una orden corta con el mismo modelo del dictado. El texto
  * no va a la tarjeta de dictado ni se pega: llega a handlers.onTranscript.
  */
 function captureCommand(handlers) {
   if (voiceState === 'error' || voiceState === 'done') setVoiceState('idle');
   if (voiceState !== 'idle' || commandCapture) return { ok: false, error: 'busy' };
   if (!checkMicPermission()) return { ok: false, error: 'mic_permission_denied' };
-  if (!isModelAvailable()) return { ok: false, error: 'model_missing' };
+  const model = dictationModel();
+  if (!model) return { ok: false, error: 'model_missing' };
   if (getHelperStatus() !== 'ok') return { ok: false, error: 'helper_not_ready' };
   const noop = () => {};
   commandCapture = { onLevel: handlers?.onLevel || noop, onTranscript: handlers?.onTranscript || noop, onError: handlers?.onError || noop };
   lastTranscript = '';
   recordingStartedAt = Date.now();
-  sendToHelper(`voice start ${JSON.stringify({ modelPath: resolveModelPath(), language: state.settings?.voiceLanguage || 'es' })}`);
+  // afterWake: el ayudante sigue con el micrófono que ya tenía abierto y con lo último que oyó.
+  sendToHelper(`voice start ${JSON.stringify({ modelPath: model.path, language: state.settings?.voiceLanguage || 'es', afterWake: true })}`);
   setVoiceState('recording', { language: state.settings?.voiceLanguage || 'es' });
   return { ok: true };
 }
@@ -562,13 +595,19 @@ function pasteToApp(text) {
 
 /** Devuelve el estado actual completo para el Renderer. */
 function getVoiceStatus() {
+  const model = dictationModel();
   return {
     state: voiceState,
     error: voiceError,
     message: voiceErrorMessage,
     recordingStartedAt,
-    modelAvailable: isModelAvailable(),
-    modelPath: resolveModelPath(),
+    modelAvailable: model !== null,
+    modelPath: model?.path || resolveModelPath(),
+    engine: model?.engine || null, // 'precise' (Parakeet) | 'whisper' | null
+    preciseReady: preciseModelPath() !== '',
+    whisperReady: isWhisperAvailable(),
+    downloading: preciseDownload ? { kind: 'precise', phase: preciseDownload.phase, percent: preciseDownload.percent }
+      : downloadRequest ? { kind: 'whisper', phase: 'download', percent: whisperPercent } : null,
     micAllowed: checkMicPermission(),
     helperReady: getHelperStatus() === 'ok',
     language: state.settings?.voiceLanguage || 'es',
@@ -577,9 +616,47 @@ function getVoiceStatus() {
   };
 }
 
-/** Descarga automática opcional del modelo Whisper ggml-base.bin si falta. */
-async function downloadModel() {
-  if (isModelAvailable()) {
+/**
+ * Descarga un modelo de voz. 'precise' = Parakeet; 'whisper' = ggml-base.bin (subtítulos y otros
+ * idiomas); sin decir cuál, lo que haga falta para poder dictar.
+ */
+async function downloadModel(kind) {
+  if (kind === 'whisper') return downloadWhisper();
+  if (kind === 'precise' ? preciseModelPath() !== '' : isModelAvailable()) {
+    clearNotice('voice-model-missing');
+    if (voiceState === 'error') setVoiceState('idle');
+    return { ok: true, alreadyExists: true };
+  }
+  return downloadPrecise();
+}
+
+async function downloadPrecise() {
+  if (preciseDownload) return { ok: false, error: 'download_in_progress' };
+  const mine = { phase: 'download', percent: 0, request: null };
+  preciseDownload = mine;
+  const tell = () => sendToRenderer('voice:download-progress', { kind: 'precise', phase: mine.phase, percent: mine.percent });
+  tell();
+  try {
+    await speechModels.install(speechModels.MODELS.parakeet, getModelsDirectory(), {
+      onRequest: (request) => { mine.request = request; },
+      onProgress: ({ phase, percent }) => { mine.phase = phase; mine.percent = percent; tell(); },
+    });
+    clearNotice('voice-model-missing');
+    if (voiceState === 'error') setVoiceState('idle');
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  } finally {
+    preciseDownload = null;
+    sendToRenderer('voice:download-progress', { kind: 'precise', phase: 'done', percent: 100 });
+  }
+}
+
+let whisperPercent = 0;
+
+/** Descarga de Whisper ggml-base.bin (148 MB). */
+async function downloadWhisper() {
+  if (isWhisperAvailable()) {
     clearNotice('voice-model-missing');
     if (voiceState === 'error') {
       setVoiceState('idle');
@@ -727,8 +804,13 @@ async function downloadModel() {
 
         res.on('data', (chunk) => {
           downloadedBytes += chunk.length;
+          const percent = totalBytes > 0 ? Math.round((downloadedBytes / totalBytes) * 100) : 0;
+          if (percent === whisperPercent) return;
+          whisperPercent = percent;
           sendToRenderer('voice:download-progress', {
-            percent: totalBytes > 0 ? Math.round((downloadedBytes / totalBytes) * 100) : 0,
+            kind: 'whisper',
+            phase: 'download',
+            percent,
             downloadedBytes,
             totalBytes,
           });
@@ -757,6 +839,7 @@ function stopVoiceModule() {
   if (voiceState === 'recording') {
     cancelVoice();
   }
+  try { preciseDownload?.request?.destroy(); } catch {}
   if (downloadRequest) {
     try { downloadRequest.destroy(); } catch {}
     downloadRequest = null;
@@ -779,6 +862,8 @@ module.exports = {
   onVoiceState,
   resolveModelPath,
   isModelAvailable,
+  isWhisperAvailable,
+  dictationModel,
   checkMicPermission,
   openMicPrivacySettings,
   invalidateMicPermissionCache,

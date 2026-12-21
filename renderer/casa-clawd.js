@@ -1590,8 +1590,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       symbolWrap?.replaceChildren(createSpriteIcon(ready ? 'i-mic' : 'i-warning'));
       const active = { recording: 'Escuchando', transcribing: 'Transcribiendo tu voz' };
       title.textContent = !status.micAllowed ? 'El micrófono está bloqueado' : !status.modelAvailable ? 'Falta el modelo de voz' : status.helperReady === false ? 'El dictado se está preparando' : active[status.state] || 'Listo para escucharte';
-      detail.textContent = !status.micAllowed ? 'Permite el acceso al micrófono para aplicaciones de escritorio en Windows.' : !status.modelAvailable ? 'Indica la ruta de un modelo Whisper .bin o colócalo en la carpeta de modelos.' : status.helperReady === false ? 'Espera a que se inicie el servicio de audio de la isla.' : 'Usa el botón del micrófono o tu atajo para iniciar y detener el dictado.';
-      document.getElementById('voice-model-status').textContent = status.modelAvailable ? 'Modelo disponible' : 'Modelo no encontrado';
+      detail.textContent = !status.micAllowed ? 'Permite el acceso al micrófono para aplicaciones de escritorio en Windows.' : !status.modelAvailable ? 'Descárgalo una vez con el botón de abajo.' : status.helperReady === false ? 'Espera a que se inicie el servicio de audio de la isla.' : 'Usa el botón del micrófono o tu atajo para iniciar y detener el dictado.';
+      document.getElementById('voice-model-status').textContent = !status.modelAvailable ? 'Modelo no encontrado' : status.engine === 'precise' ? 'Dictado preciso' : 'Dictado básico';
+      renderVoiceModels(status);
       document.getElementById('voice-mic-status').textContent = status.micAllowed ? 'Micrófono permitido' : 'Micrófono bloqueado';
       document.getElementById('voice-model-path').textContent = `Ruta actual: ${status.modelPath || 'Automática'}`;
       const at = new Date().toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
@@ -1608,6 +1609,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
   document.getElementById('btn-check-voice').addEventListener('click', updateVoiceStatus);
+
+  /** Tarjeta «Dictado preciso»: qué modelo hay, el botón de descarga y su progreso. */
+  function renderVoiceModels(status) {
+    if (!status) return;
+    const card = document.getElementById('voice-precise-card');
+    const precise = document.getElementById('btn-voice-precise');
+    const whisper = document.getElementById('btn-voice-whisper');
+    const busy = status.downloading;
+    card.dataset.state = busy ? 'downloading' : status.preciseReady ? 'ready' : 'missing';
+    document.getElementById('voice-precise-title').textContent = status.preciseReady ? 'Dictado preciso, listo' : 'Dictado preciso';
+    document.getElementById('voice-precise-detail').textContent = !status.preciseReady
+      ? 'Un modelo mejor (Parakeet) que se equivoca mucho menos en español, sobre todo con ruido o si hablas bajito. Funciona en tu equipo, sin internet.'
+      : status.engine === 'precise'
+        ? 'Michi dicta con Parakeet, en tu equipo. Mientras dictas usa algo más de 1 GB de RAM y la suelta unos segundos después.'
+        : 'Está descargado, pero ahora se usa Whisper por el idioma o por el modelo que elegiste abajo.';
+    precise.hidden = status.preciseReady;
+    // Los subtítulos en vivo y las notas de reunión siguen con Whisper
+    whisper.hidden = status.whisperReady;
+    precise.disabled = whisper.disabled = Boolean(busy);
+    const progress = busy ? (busy.phase === 'extract' ? 'Descomprimiendo…' : `Descargando… ${busy.percent} %`) : '';
+    precise.textContent = busy?.kind === 'precise' ? progress : 'Descargar dictado preciso (490 MB)';
+    whisper.textContent = busy?.kind === 'whisper' ? progress : 'Descargar Whisper (148 MB)';
+    if (!busy && !status.whisperReady && !document.getElementById('voice-precise-status').textContent) {
+      document.getElementById('voice-precise-status').textContent = 'Whisper solo hace falta para los subtítulos en vivo, las notas de reunión y algunos idiomas.';
+    }
+  }
+
+  async function downloadVoiceModel(kind) {
+    const note = document.getElementById('voice-precise-status');
+    note.textContent = '';
+    const result = await window.notch.voice.downloadModel(kind).catch((error) => ({ ok: false, error: error.message }));
+    note.textContent = result?.ok ? 'Modelo listo.' : result?.error === 'download_in_progress' ? 'Ya se está descargando.' : (result?.error || 'No se pudo descargar el modelo.');
+    void updateVoiceStatus();
+  }
+  document.getElementById('btn-voice-precise').addEventListener('click', () => void downloadVoiceModel('precise'));
+  document.getElementById('btn-voice-whisper').addEventListener('click', () => void downloadVoiceModel('whisper'));
+  window.notch?.voice?.onDownloadProgress?.((progress) => {
+    const button = document.getElementById(progress?.kind === 'whisper' ? 'btn-voice-whisper' : 'btn-voice-precise');
+    if (progress?.phase === 'done') return void updateVoiceStatus();
+    document.getElementById('voice-precise-card').dataset.state = 'downloading';
+    button.disabled = true;
+    button.textContent = progress?.phase === 'extract' ? 'Descomprimiendo… (tarda un minuto)' : `Descargando… ${progress?.percent ?? 0} %`;
+  });
 
   // Botón para copiar bloque de configuración de Claude Code
   const btnCopyClaude = document.getElementById('btn-copy-claude-setup');

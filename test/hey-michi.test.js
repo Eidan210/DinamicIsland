@@ -76,6 +76,49 @@ test('fin de la orden: para al callar, se rinde si nadie habla', () => {
   assert.equal(talk.push(0, 801), 'stop');
 });
 
+test('fin de la orden: funciona con el micrófono bajito y con música de fondo', () => {
+  const bajito = core.createEndpointer();
+  let at = 0;
+  const feed = (endpointer, level, ms) => { let verdict = 'listen'; for (const end = at + ms; at < end && verdict === 'listen'; at += 50) verdict = endpointer.push(level, at); return verdict; };
+  assert.equal(feed(bajito, 0.002, 500), 'listen');
+  assert.equal(feed(bajito, 0.03, 900), 'listen', 'antes 0,03 no llegaba al umbral y se rendía');
+  assert.equal(bajito.spoke, true);
+  assert.equal(feed(bajito, 0.002, 1500), 'stop');
+
+  const conMusica = core.createEndpointer();
+  at = 0;
+  feed(conMusica, 0.06, 1200);
+  assert.equal(feed(conMusica, 0.5, 1000), 'listen');
+  const stopped = at;
+  assert.equal(feed(conMusica, 0.06, 3000), 'stop', 'la música que sigue sonando no cuenta como hablar');
+  assert.ok(at - stopped <= 1400);
+});
+
+test('la orden llega entera aunque se diga de corrido: se quita «Hey Michi» como lo escriba el modelo', () => {
+  // Lo que de verdad escribió Parakeet con cinco voces en español.
+  const cases = {
+    'Eimichi, pon música.': 'pon música.', 'Hey Mittie, ¿qué hora es?': 'qué hora es?', 'Keimichi abre el navegador.': 'abre el navegador.',
+    'Kane Michi abre el navegador.': 'abre el navegador.', 'Key miksi, qué hora es.': 'qué hora es.', '¿Qué mixi que hora es?': 'que hora es?',
+    'Emitzi pausa la canción.': 'pausa la canción.', 'Em Miki pausa la canción.': 'pausa la canción.', 'ahora, Eimchi siguiente canción.': 'siguiente canción.',
+    'Estoy ocupado ahora. E Imichi pausa la canción.': 'pausa la canción.', 'Hey Michi.': '', 'Hey, abre Spotify': 'abre Spotify',
+    'crea una tarea: llamar a Mónica': 'crea una tarea: llamar a Mónica',
+  };
+  for (const [heard, order] of Object.entries(cases)) assert.equal(core.trimWake(heard).replace(/^¿/, ''), order, heard);
+  assert.deepEqual(core.parseCommand(core.trimWake('Ei mixi con música.'), { now: NOW }), { action: 'media', command: 'play' });
+});
+
+test('palabras clave con fonemas: más formas y umbral más bajo cuanto más sensible', () => {
+  const tokens = ['AH0', 'EY1', 'M', 'IY1', 'IH1', 'IY0', 'T', 'CH', 'JH', 'K', 'D', 'h', 'ēi', 'm', 'ǐ', 'q'].map((t, i) => `${t} ${i}`).join('\n');
+  assert.equal(core.isPhonetic(tokens), true);
+  assert.equal(core.isPhonetic('▁HE 1\nY 2'), false);
+  const [low, normal, high] = ['low', 'normal', 'high'].map(level => core.phoneticLines(tokens, level));
+  assert.ok(low.length < normal.length && normal.length < high.length);
+  assert.ok(normal.includes('AH0 M IY1 T IY0 :2 #0.12 @HEY_MICHI'));
+  assert.ok(normal.includes('h ēi m ǐ q ǐ :2 #0.12 @HEY_MICHI'));
+  assert.ok(!normal.some(line => line.startsWith('g ')), 'sin el fonema en el modelo no se escribe');
+  assert.deepEqual(core.phoneticLines(tokens, 'rara'), normal);
+});
+
 test('palabras clave: se escriben con los tokens del modelo', () => {
   const tokensText = ['<blk> 0', '▁HE 1', 'Y 2', '▁MI 3', 'CHI 4', '▁HI 5', 'M 6', 'I 7', 'T 8', 'E 9', '▁ 10', 'C 11', 'H 12'].join('\n');
   assert.deepEqual(core.tokenizePhrase('HEY MICHI', core.readTokens(tokensText)), ['▁HE', 'Y', '▁MI', 'CHI']);
@@ -248,6 +291,27 @@ test('sin modelo no abre el micrófono y lo dice', (t) => {
   assert.equal(fake.log.helper.length, 0);
   assert.equal(hey.describe().reason, 'model');
   assert.equal(hey.describe().modelReady, false);
+});
+
+test('quien tenía el modelo antiguo recibe el nuevo solo, una vez y con Hey Michi encendido', async (t) => {
+  const asked = [];
+  const fake = fakeDeps({ installModel: async (base) => { asked.push(base); throw new Error('sin red'); } });
+  t.after(() => { hey.configureForTests(null); fs.rmSync(fake.dir, { recursive: true, force: true }); });
+  const kws = path.join(fake.dir, 'models', 'kws');
+  const old = path.join(kws, 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01');
+  fs.rmSync(path.join(kws, hey.MODEL_NAME), { recursive: true });
+  fs.mkdirSync(old);
+  fs.writeFileSync(path.join(old, 'tokens.txt'), 'A 1');
+  hey.configureForTests(fake.deps);
+  fake.settings.heyMichi = false;
+  hey.sync();
+  assert.deepEqual(asked, []);
+  fake.settings.heyMichi = true;
+  hey.sync();
+  hey.sync();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  hey.sync();
+  assert.deepEqual(asked, [kws], 'si falla no insiste en bucle');
 });
 
 test('conexiones: ajustes, canales, ayudante y isla', () => {

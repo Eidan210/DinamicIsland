@@ -420,7 +420,7 @@ function registerIpcHandlers() {
   onRendererRequest('voice:status', () => voice.getVoiceStatus(), { casa: true });
   onRendererMessage('voice:paste', (text) => voice.pasteToApp(String(text || '')));
   onRendererMessage('voice:open-privacy', () => voice.openMicPrivacySettings());
-  onRendererRequest('voice:download-model', () => voice.downloadModel());
+  onRendererRequest('voice:download-model', (kind) => voice.downloadModel(['precise', 'whisper'].includes(kind) ? kind : undefined), { casa: true });
   // Hey Michi: la Casa lo enciende con su interruptor (ajuste heyMichi) y descarga el modelo.
   onRendererRequest('hey:status', () => require('./hey-michi').describe(), { casa: true });
   onRendererRequest('hey:download-model', () => require('./hey-michi').downloadModel(), { casa: true });

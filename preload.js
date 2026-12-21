@@ -745,14 +745,14 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     stop: () => ipcRenderer.send('voice:stop'),
     /** Cancela la grabación sin transcribir. */
     cancel: () => ipcRenderer.send('voice:cancel'),
-    /** Devuelve (Promise) el estado actual: { state, modelAvailable, micAllowed, language, shortcut }. */
+    /** Devuelve (Promise) el estado actual: { state, modelAvailable, engine, preciseReady, whisperReady, downloading, micAllowed, language, shortcut }. */
     getStatus: () => ipcRenderer.invoke('voice:status'),
     /** Pega el texto proporcionado (o el último transcrito) en la aplicación activa previa. */
     paste: (text) => ipcRenderer.send('voice:paste', String(text || '')),
     /** Abre la configuración de privacidad del micrófono de Windows 11. */
     openPrivacySettings: () => ipcRenderer.send('voice:open-privacy'),
-    /** Inicia la descarga automática del modelo ggml-base.bin si no existe. */
-    downloadModel: () => ipcRenderer.invoke('voice:download-model'),
+    /** Descarga un modelo de voz: 'precise' (Parakeet), 'whisper', o el que falte para dictar. Promise { ok, error? }. */
+    downloadModel: (kind) => ipcRenderer.invoke('voice:download-model', kind),
     /** Avisa de cambios de estado: callback({ state, error?, ... }). */
     onStatus: (callback) => subscribe('voice:status', callback),
     /** Avisa de variaciones de nivel de audio (0 a 1): callback({ level, peak, rms }). */
@@ -761,7 +761,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onTranscript: (callback) => subscribe('voice:onTranscript', callback),
     /** Dictado en vivo: lo que llevas dicho mientras hablas: callback({ text }). */
     onPartial: (callback) => subscribe('voice:onPartial', callback),
-    /** Avisa del progreso de descarga del modelo: callback({ percent, downloadedBytes, totalBytes }). */
+    /** Avisa del progreso de descarga del modelo: callback({ kind, phase: 'download' | 'extract' | 'done', percent }). */
     onDownloadProgress: (callback) => subscribe('voice:download-progress', callback),
   },
 

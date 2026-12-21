@@ -3,8 +3,8 @@
 // -----------------------------------------------------------------------------
 //  1. WinHelper escucha la frase con sherpa-onnx, en el equipo. Antes de oírla
 //     no se graba nada ni sale nada del PC.
-//  2. Al oírla, voice.js graba la orden con el Whisper del dictado y para
-//     cuando la persona calla.
+//  2. Al oírla, voice.js graba la orden con el modelo del dictado, sin soltar
+//     el micrófono, y para cuando la persona calla.
 //  3. hey-michi-core entiende la orden con reglas; si no encaja y está
 //     permitido, la IA rápida elige UNA acción de una lista cerrada.
 //  4. Michi responde en la isla (y en voz, si se pide) y vuelve a escuchar.
@@ -17,18 +17,19 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const https = require('node:https');
 const { execFile, spawn } = require('node:child_process');
 const core = require('./hey-michi-core');
+const speechModels = require('./speech-models');
 const routines = require('./plus/routines-core');
 
 let electron = null;
 try { electron = require('electron'); } catch {}
 if (typeof electron !== 'object') electron = null;
 
-const MODEL_NAME = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';
-const MODEL_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/${MODEL_NAME}.tar.bz2`;
-const MODEL_HOSTS = new Set(['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
+const MODEL_NAME = speechModels.MODELS.kws.folder;
+const MODEL_URL = speechModels.MODELS.kws.url;
+const OLD_MODEL_NAME = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';
+// Para los modelos antiguos, que escriben con trozos de palabras en inglés
 const SENSITIVITY = { low: { threshold: 0.35, score: 1.0 }, normal: { threshold: 0.25, score: 1.5 }, high: { threshold: 0.15, score: 2.0 } };
 const AUMID_PATTERN = /^[A-Za-z0-9{][A-Za-z0-9 ._\-!{}\\]{0,199}$/;
 const REPLY_MS = 7000;
@@ -46,6 +47,7 @@ let download = null;
 let appsCache = { at: 0, apps: [] };
 let generation = 0;
 let errorAt = 0;
+let upgradeTried = false;
 const ERROR_PAUSE_MS = 60_000;
 
 // ---------------------------------------------------------------------------
@@ -81,6 +83,7 @@ function defaultDeps() {
     askAi: (prompt) => require('./ai-translate').askQuickOnce(prompt),
     localAi: () => { try { return require('./local-ai').getLocalAi(); } catch { return null; } },
     windowCommand,
+    installModel: (base, handlers) => speechModels.install(speechModels.MODELS.kws, base, handlers),
     findFiles: (query) => {
       const finder = require('./plus/find-files');
       return finder.findFiles(query, { roots: electron?.app ? finder.userRoots(electron.app) : [] });
@@ -145,15 +148,19 @@ function findModel() {
 }
 
 /** Escribe el archivo de palabras clave a partir de tokens.txt (salvo que el modelo traiga uno propio). */
-function keywordsFile(model) {
-  if (model.keywords) return model.keywords;
-  const tuning = SENSITIVITY[d().settings().heyMichiSensitivity] || SENSITIVITY.normal;
-  const lines = core.keywordLines(fs.readFileSync(model.tokens, 'utf8'), tuning);
+function wakeOptions(model) {
+  const sensitivity = d().settings().heyMichiSensitivity;
+  const tokens = fs.readFileSync(model.tokens, 'utf8');
+  const phonetic = core.isPhonetic(tokens);
+  const table = phonetic ? core.PHONETIC_TUNING : SENSITIVITY;
+  const tuning = table[sensitivity] || table.normal;
+  if (model.keywords) return { keywords: model.keywords, ...tuning };
+  const lines = phonetic ? core.phoneticLines(tokens, sensitivity) : core.keywordLines(tokens, tuning);
   if (!lines.length) throw new Error('El modelo no puede escribir «Hey Michi» con sus tokens.');
   const file = path.join(d().userData(), 'hey-michi-keywords.txt');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, lines.join('\n') + '\n');
-  return file;
+  return { keywords: file, ...tuning };
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +212,7 @@ function sync() {
     startRequested = false;
     const state = reason === 'disabled' ? 'off' : 'paused';
     if (status.state !== state || status.reason !== reason) setStatus({ state, reason });
+    if (reason === 'model') upgradeOldModel();
     return;
   }
   if (helperListening || startRequested) return;
@@ -213,8 +221,7 @@ function sync() {
   let model;
   try {
     model = findModel();
-    const options = { encoder: model.encoder, decoder: model.decoder, joiner: model.joiner, tokens: model.tokens, keywords: keywordsFile(model),
-      ...(SENSITIVITY[d().settings().heyMichiSensitivity] || SENSITIVITY.normal) };
+    const options = { encoder: model.encoder, decoder: model.decoder, joiner: model.joiner, tokens: model.tokens, ...wakeOptions(model) };
     startRequested = true;
     d().sendToHelper(`wake start ${JSON.stringify(options)}`);
     setStatus({ state: 'starting' });
@@ -274,7 +281,8 @@ function startCommand() {
       if (verdict === 'stop') finishCapture(ticket);
       else if (verdict === 'timeout') cancelCapture(ticket);
     },
-    onTranscript: (text) => { if (ticket === generation) void handleHeard(text, ticket); },
+    // La grabación empieza un poco antes, con «Hey Michi» incluido: así una orden dicha de corrido llega entera.
+    onTranscript: (text) => { if (ticket === generation) void handleHeard(core.trimWake(text), ticket); },
     onError: (code) => {
       if (ticket !== generation) return;
       clearTimeout(captureTimer);
@@ -533,61 +541,43 @@ function openApp(appId) {
 }
 
 // ---------------------------------------------------------------------------
-// Descarga del modelo (unos 20 MB, desde las versiones públicas de sherpa-onnx)
+// Descarga del modelo (33 MB; ver speech-models.js)
 // ---------------------------------------------------------------------------
-
-function fetchTo(url, file, onProgress, redirects = 0) {
-  return new Promise((resolve, reject) => {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' || !MODEL_HOSTS.has(parsed.hostname)) return reject(new Error('Dirección de descarga no permitida.'));
-    const request = https.get(parsed, { timeout: 30_000 }, (res) => {
-      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 5) {
-        res.resume();
-        return fetchTo(new URL(res.headers.location, parsed).href, file, onProgress, redirects + 1).then(resolve, reject);
-      }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`La descarga respondió ${res.statusCode}.`)); }
-      const total = Number(res.headers['content-length'] || 0);
-      if (total > 200 * 1024 * 1024) { res.resume(); return reject(new Error('El archivo es demasiado grande.')); }
-      let done = 0;
-      const out = fs.createWriteStream(file);
-      res.on('data', (chunk) => { done += chunk.length; onProgress(total ? Math.round(done * 100 / total) : 0); });
-      res.pipe(out);
-      out.on('finish', () => out.close(resolve));
-      out.on('error', reject);
-      res.on('error', reject);
-    });
-    request.on('timeout', () => request.destroy(new Error('La descarga tardó demasiado.')));
-    request.on('error', reject);
-    if (download) download.request = request;
-  });
-}
 
 async function downloadModel() {
   if (findModel()) return { ok: true, status: describe() };
   if (download) return { ok: false, error: 'Ya se está descargando.' };
-  if (process.platform !== 'win32') return { ok: false, error: 'La descarga del modelo es para Windows.' };
-  const base = path.join(d().userData(), 'models', 'kws');
-  const archive = path.join(base, `${MODEL_NAME}.tar.bz2`);
+  if (d().platform !== 'win32') return { ok: false, error: 'La descarga del modelo es para Windows.' };
   download = { percent: 0, request: null };
   d().sendToRenderer('hey:state', describe());
   try {
-    fs.mkdirSync(base, { recursive: true });
-    await fetchTo(MODEL_URL, archive, (percent) => {
-      if (download && percent !== download.percent) { download.percent = percent; d().sendToRenderer('hey:state', describe()); }
+    await d().installModel(path.join(d().userData(), 'models', 'kws'), {
+      onRequest: (request) => { if (download) download.request = request; },
+      onProgress: ({ percent }) => {
+        if (!download || percent === download.percent) return;
+        download.percent = percent;
+        d().sendToRenderer('hey:state', describe());
+      },
     });
-    // tar.exe viene con Windows 10 (1803) y Windows 11, y abre .tar.bz2.
-    await new Promise((resolve, reject) => execFile('tar.exe', ['-xjf', archive, '-C', base], { windowsHide: true, timeout: 120_000 },
-      error => (error ? reject(new Error('No se pudo descomprimir el modelo.')) : resolve())));
-    if (!findModel()) throw new Error('El archivo descargado no trae el modelo esperado.');
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error.message };
   } finally {
-    try { fs.rmSync(archive, { force: true }); } catch {}
     download = null;
     d().sendToRenderer('hey:state', describe());
     sync();
   }
+}
+
+/**
+ * El modelo anterior solo sabía inglés y casi nunca oía «Hey Michi». Quien ya lo tenía recibe el
+ * nuevo (33 MB) sin tener que buscar el botón: una vez por arranque y solo con Hey Michi encendido.
+ */
+function upgradeOldModel() {
+  if (upgradeTried || d().settings().heyMichiModelDir) return;
+  if (!fs.existsSync(path.join(d().userData(), 'models', 'kws', OLD_MODEL_NAME, 'tokens.txt'))) return;
+  upgradeTried = true;
+  void downloadModel().then((result) => { if (!result.ok) console.warn('[hey-michi] modelo nuevo:', result.error); });
 }
 
 // ---------------------------------------------------------------------------
@@ -643,6 +633,7 @@ function configureForTests(fake) {
   helperListening = false;
   startRequested = false;
   download = null;
+  upgradeTried = false;
   generation = 0;
   errorAt = 0;
 }

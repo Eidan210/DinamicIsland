@@ -33,14 +33,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## sherpa-onnx (palabra de activación de Hey Michi)
+## sherpa-onnx (palabra de activación de Hey Michi y dictado)
 
 `helpers/WinHelper` usa el paquete `org.k2fsa.sherpa.onnx`
 (https://github.com/k2-fsa/sherpa-onnx), publicado con licencia Apache 2.0,
-para detectar «Hey Michi» en el equipo. El modelo de palabras clave que Michi
-descarga a la carpeta de modelos viene del mismo proyecto. Revisa la licencia
-del modelo en su página de descarga antes de distribuirlo dentro del
-instalador.
+para detectar «Hey Michi» en el equipo y para ejecutar el dictado preciso. El
+modelo de palabras clave que Michi descarga a la carpeta de modelos
+(`sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20`) viene del mismo proyecto.
+Revisa la licencia del modelo en su página de descarga antes de distribuirlo
+dentro del instalador.
+
+## Parakeet TDT 0.6B v3 (dictado preciso)
+
+El dictado preciso usa el modelo `parakeet-tdt-0.6b-v3` de NVIDIA
+(https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), publicado con licencia
+Creative Commons Atribución 4.0 (CC-BY-4.0,
+https://creativecommons.org/licenses/by/4.0/). Michi no lo incluye en el
+instalador: lo descarga cuando la persona lo pide, en la versión convertida a
+ONNX y reducida a int8 por el proyecto sherpa-onnx, sin más cambios.
 
 ## llama.cpp y modelos Qwen (IA en el equipo)
 

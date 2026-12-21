@@ -41,6 +41,23 @@ function normalize(text) {
     .trim();
 }
 
+/**
+ * La grabación de una orden empieza un poco antes, con el «Hey Michi» incluido, y el modelo lo
+ * escribe de mil maneras: «Eimichi», «Hey Mittie», «Qué mixi», «E Miki»… Esto busca la primera
+ * palabra que suene a «Michi» entre las primeras y devuelve lo que viene después, con sus tildes.
+ */
+const WAKE_WORD = /^(?:h?[aeiy]{1,2}|[hkpjq]u?[aeiy]{1,2}n?|)(?:m[iey]{1,2}(?:tch|ch|sh|tz|ts|ks|ck|zz|ss|x|c|tt|t|k|g|j|s|z)h?(?:i|y|ie|ey|e|hi)s?|mchi)$/;
+const WAKE_WINDOW = 10; // palabras
+
+function trimWake(input) {
+  const words = String(input || '').trim().split(/\s+/).filter(Boolean);
+  const plain = words.map(word => normalize(word).replace(/ /g, ''));
+  const at = plain.slice(0, WAKE_WINDOW).findIndex(word => word && WAKE_WORD.test(word));
+  // Sin la palabra, al menos se quita el saludo suelto: «hey, pon música».
+  const from = at >= 0 ? at + 1 : /^(?:hey|hei|ey|ei|oye)$/.test(plain[0] || '') ? 1 : 0;
+  return words.slice(from).join(' ').replace(/^[\s,.:;!¡?-]+/, '').trim();
+}
+
 /** Quita «hey michi» del inicio si Whisper lo dejó en la transcripción. */
 function stripWake(text) {
   return normalize(text).replace(WAKE_PREFIX, '').trim();
@@ -97,7 +114,9 @@ function cleanTaskText(text) {
  * la frase no encaja (entonces decide la IA rápida, si está permitida).
  */
 function parseCommand(input, { now = Date.now() } = {}) {
-  const text = stripWake(input);
+  const text = stripWake(input)
+    // Dicho de corrido tras «Michi», el «pon» se oye «con», «fon» o «buen»: «Michi, con música».
+    .replace(/^(?:con|fon|von|bon|buen|buon|un|pom) (?=(?:la |el |algo de )?(?:musica|cancion)$)/, 'pon ');
   if (!text) return { action: 'none' };
   if (/^(?:nada|olvidalo|cancela|cancelar|no importa|ya no)$/.test(text)) return { action: 'none' };
 
@@ -258,15 +277,24 @@ function buildSummaryPrompt(clip) {
  * Decide cuándo terminó de hablar a partir del nivel del micrófono (0 a 1).
  * push() devuelve 'listen', 'stop' (habló y calló o llegó al máximo) o
  * 'timeout' (no dijo nada).
+ *
+ * No hay un nivel fijo que valga para todos: un micrófono bajito nunca llegaba al umbral y Michi
+ * creía que nadie hablaba; con música de fondo pasaba lo contrario y nunca creía que callaste.
+ * Por eso se compara con el ruido de fondo de ese momento y con lo más fuerte que se ha oído.
  */
-function createEndpointer({ threshold = 0.05, silenceMs = 1200, maxMs = 8000, noSpeechMs = 4500 } = {}) {
+function createEndpointer({ minLevel = 0.012, silenceMs = 1200, maxMs = 8000, noSpeechMs = 4500 } = {}) {
   let started = null;
   let spoke = false;
   let lastVoice = 0;
+  let floor = 0.02; // ruido de fondo: baja enseguida y sube despacio
+  let peak = 0;
   return {
-    push(level, now = Date.now()) {
+    push(value, now = Date.now()) {
+      const level = Math.max(0, Number(value) || 0);
       if (started === null) started = now;
-      if (Number(level) >= threshold) { spoke = true; lastVoice = now; }
+      floor = level < floor ? level : floor + (level - floor) * 0.02;
+      peak = Math.max(level, peak * 0.99);
+      if (level >= Math.max(minLevel, floor * 2.2, Math.min(peak * 0.15, 0.1))) { spoke = true; lastVoice = now; }
       if (now - started >= maxMs) return spoke ? 'stop' : 'timeout';
       if (!spoke) return now - started >= noSpeechMs ? 'timeout' : 'listen';
       return now - lastVoice >= silenceMs ? 'stop' : 'listen';
@@ -317,6 +345,44 @@ function tokenizePhrase(phrase, tokens) {
 
 const DEFAULT_PHRASES = ['HEY MICHI', 'HEY MITCHIE', 'HEY MEECHEE', 'HI MICHI'];
 
+/**
+ * «Hey Michi» como suena en español, escrito con los fonemas del modelo (inglés ARPABET y pinyin).
+ * El modelo no sabe español: la «e» sale como AH0 o EY1 y la «ch» se le parece a una T, CH o JH.
+ * Cada forma se probó por separado con cinco voces en español contra frases trampa («admití que…»,
+ * «a mi tía», «omitió la mitad», «hey, míralo»); aquí están solo las que oyen «Hey Michi» sin
+ * saltar con lo demás.
+ *   factor: cuánto más estricta que el umbral elegido (1 = igual).
+ *   from:   desde qué sensibilidad se usa; las que más se confunden, solo en las altas.
+ */
+const PHONETIC = [
+  { phones: 'AH0 M IY1 T IY0' }, { phones: 'EY1 M IY1 T IY0' },
+  { phones: 'AH0 M IY1 CH IY0' }, { phones: 'EY1 M IY1 CH IY0' },
+  { phones: 'AH0 M IH1 CH IY0' }, { phones: 'EY1 M IH1 CH IY0' },
+  { phones: 'AH0 M IY1 JH IY0' }, { phones: 'EY1 M IY1 JH IY0' }, { phones: 'AH0 M IH1 JH IY0' },
+  { phones: 'h ēi m ǐ q ǐ' }, { phones: 'b èi m ì q ǐ' },
+  { phones: 'g ěi m ǐ q ǐ', factor: 1.5 }, { phones: 'g ěi m ì q ǐ', factor: 1.5 },
+  { phones: 'AH0 M IH1 K IY0', factor: 1.5, from: 'normal' }, { phones: 'EY1 M IH1 K IY0', factor: 1.5, from: 'normal' },
+  { phones: 'AH0 M IY1 D IY0', factor: 1.5, from: 'high' }, { phones: 'EY1 M IY1 D IY0', factor: 1.5, from: 'high' },
+];
+const PHONETIC_TUNING = { low: { threshold: 0.2, score: 1.8 }, normal: { threshold: 0.12, score: 2 }, high: { threshold: 0.08, score: 2.2 } };
+const LEVELS = ['low', 'normal', 'high'];
+
+/** ¿El modelo escribe con fonemas? (el que descarga Michi, sí; los antiguos en inglés, no) */
+function isPhonetic(tokensText) {
+  const tokens = readTokens(tokensText);
+  return ['AH0', 'EY1', 'IY0', 'CH'].every(token => tokens.has(token));
+}
+
+/** Líneas para un modelo de fonemas: «AH0 M IY1 T IY0 :2 #0.12 @HEY_MICHI». */
+function phoneticLines(tokensText, sensitivity = 'normal') {
+  const tokens = readTokens(tokensText);
+  const level = Math.max(0, LEVELS.indexOf(LEVELS.includes(sensitivity) ? sensitivity : 'normal'));
+  const { threshold, score } = PHONETIC_TUNING[LEVELS[level]];
+  return PHONETIC
+    .filter(({ phones, from }) => (!from || level >= LEVELS.indexOf(from)) && phones.split(' ').every(phone => tokens.has(phone)))
+    .map(({ phones, factor = 1 }) => `${phones} :${score} #${Number((threshold * factor).toFixed(3))} @HEY_MICHI`);
+}
+
 /** Líneas del archivo de palabras clave: «▁HE Y ▁MI CHI :1.5 #0.25 @HEY_MICHI». */
 function keywordLines(tokensText, { phrases = DEFAULT_PHRASES, score = 1.5, threshold = 0.25 } = {}) {
   const tokens = readTokens(tokensText);
@@ -349,7 +415,7 @@ function matchApp(spoken, apps) {
 }
 
 module.exports = {
-  ACTIONS, MEDIA, WINDOW, DEFAULT_PHRASES,
-  normalize, stripWake, parseCommand, parseWindow, validateAction, buildAiPrompt, buildAiMessages, aiSchema, parseAiAction, buildSummaryPrompt,
-  createEndpointer, readTokens, tokenizePhrase, keywordLines, matchApp,
+  ACTIONS, MEDIA, WINDOW, DEFAULT_PHRASES, PHONETIC_TUNING,
+  normalize, stripWake, trimWake, parseCommand, parseWindow, validateAction, buildAiPrompt, buildAiMessages, aiSchema, parseAiAction, buildSummaryPrompt,
+  createEndpointer, readTokens, tokenizePhrase, keywordLines, isPhonetic, phoneticLines, matchApp,
 };

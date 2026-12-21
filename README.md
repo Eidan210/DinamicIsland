@@ -106,7 +106,7 @@ Todo el detalle, plegado por temas. Haz clic en uno para abrirlo.
 | 12 | Tareas, agua y horario | ✅ Hecha |
 | 13 | Búsqueda y comandos | ✅ Hecha |
 | 14 | IA ampliada y selector de modelos | ✅ Hecha |
-| 15 | Dictado por voz local (NAudio + Whisper.net) | ✅ Hecha |
+| 15 | Dictado por voz local (NAudio + Parakeet v3, o Whisper.net si no está descargado) | ✅ Hecha |
 | 16 | Pulido y ajustes: transiciones Glance, música, bandeja, Casa de Clawd | ✅ Hecha |
 | A | Sistema de movimiento: tokens semánticos, factor global --motion-scale, curvas de muelle y monitor dev | ✅ Hecha |
 | B | Morph de la isla: apertura elástica (ancho → alto → contenido), cierre suave (contenido → encoger), intercambio compacto, cambio de pestaña y micro-respuestas | ✅ Hecha |
@@ -694,7 +694,9 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 
 **Tienda de temas y accesorios (Premium).** En Casa › Tienda puedes probar temas de color y accesorios para el gatito antes de comprarlos. El catálogo llega firmado desde el servidor de Michi y solo trae colores y figuras simples, nunca código. Para comprar, Michi envía al servidor tu licencia, el id del equipo y el correo que escribes; el pago se hace en Wompi. Cómo publicar artículos: [docs/tienda.md](docs/tienda.md).
 
-**Hey Michi (Premium).** Viene apagado. Al encenderlo en Casa › Voz, el ayudante de Windows escucha la frase «Hey Michi» en el equipo, sin guardar el audio ni enviarlo a ningún sitio. Solo después de oírla se graba la orden y Whisper la transcribe, también en el equipo. Si una orden no encaja con las reglas y tienes activada la IA, se envía solo el texto de esa orden a tu IA rápida, que únicamente puede elegir entre unas pocas acciones (música, tareas, Focus, abrir apps, resumir lo copiado). Un punto en la isla indica que el micrófono está escuchando. Detalles: [docs/hey-michi.md](docs/hey-michi.md).
+**Dictado preciso.** En Casa › Voz puedes descargar Parakeet v3 (490 MB, una sola vez). En las pruebas con voces en español se equivocó en 4 de cada 100 palabras, frente a 23 de Whisper «base», y con ruido la diferencia es mayor. Funciona sin internet; ocupa algo más de 1 GB de RAM mientras dictas y la suelta unos segundos después. Sin descargarlo, el dictado sigue con Whisper, que también usan los subtítulos en vivo y las notas de reunión.
+
+**Hey Michi (Premium).** Viene apagado. Al encenderlo en Casa › Voz, el ayudante de Windows escucha la frase «Hey Michi» en el equipo, sin guardar el audio ni enviarlo a ningún sitio. Solo después de oírla se graba la orden y el modelo de dictado la transcribe, también en el equipo. Si una orden no encaja con las reglas y tienes activada la IA, se envía solo el texto de esa orden a tu IA rápida, que únicamente puede elegir entre unas pocas acciones (música, tareas, Focus, abrir apps, resumir lo copiado). Un punto en la isla indica que el micrófono está escuchando. Detalles: [docs/hey-michi.md](docs/hey-michi.md).
 
 **Portapapeles.** Lo que copias se queda **solo en la memoria** de Notch: nunca se escribe en el disco ni sale de tu PC, y se olvida al cerrar Notch. Notch no lee lo que los gestores de contraseñas marcan como privado. Con la pausa (o `"clipboard": false`), no mira el portapapeles. De la **bandeja** solo se guarda la ruta de cada archivo, en `%APPDATA%\Notch\bandeja.json`; los archivos no se copian ni se suben a ningún sitio.
 

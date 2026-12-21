@@ -1,9 +1,12 @@
 // =============================================================================
-//  VoiceModule.cs — Dictado por voz local en memoria con NAudio y Whisper.net
+//  VoiceModule.cs — Dictado por voz local en memoria con NAudio
 // -----------------------------------------------------------------------------
 //  Captura audio del micrófono a 16 kHz mono 16-bit PCM en memoria, transmite
-//  niveles RMS en tiempo real a Electron y transcribe bajo demanda con Whisper.
-//  Mantiene 0 MB residuales y 0% CPU en reposo gracias a la liberación inmediata.
+//  niveles RMS en tiempo real a Electron y transcribe bajo demanda.
+//  Dos motores, según lo que haya en `modelPath`:
+//    • una carpeta con Parakeet → SpeechEngine (el preciso, recomendado);
+//    • un archivo .bin → Whisper.net (el de siempre, o para otros idiomas).
+//  En reposo no gasta procesador y el modelo se suelta de la memoria.
 //  Mientras hablas, cada ~1 s vuelve a transcribir lo que llevas dicho y manda un
 //  evento "partial" con el texto: la isla lo va escribiendo en vivo. Al terminar,
 //  la transcripción completa ("transcript") es la que vale.
@@ -32,8 +35,10 @@ internal static class VoiceModule
     private static CancellationTokenSource? _transcriptionCts;
     private static string _currentModelPath = "";
     private static string _currentLanguage = "es";
+    private static bool _afterWake; // la orden que sigue a «Hey Michi»
     private static long _recordingStartTime;
     private static long _lastLevelEmitTime;
+    private static DictationDraft? _draft; // el texto del dictado en curso (solo con Parakeet)
     private static volatile string _status = "idle"; // "idle" | "recording" | "transcribing"
 
     // Dictado en vivo: copia del audio en bruto (PCM 16 bits) y el bucle que transcribe a ratos
@@ -45,7 +50,8 @@ internal static class VoiceModule
 
     public static void Start()
     {
-        // En reposo no se inicializa nada de audio ni Whisper (0% CPU, 0 MB)
+        // En reposo no se inicializa nada de audio ni de voz (0% CPU, 0 MB)
+        SpeechEngine.OnUnloaded = ForceWorkingSetCleanup;
     }
 
     public static async Task<bool> TryRunCommandAsync(string command, string? argument)
@@ -153,28 +159,28 @@ internal static class VoiceModule
             try
             {
                 _audioBuffer = new MemoryStream();
-                var format = new WaveFormat(16000, 16, 1);
-                _waveWriter = new WaveFileWriter(_audioBuffer, format);
+                _waveWriter = new WaveFileWriter(_audioBuffer, new WaveFormat(16000, 16, 1));
 
                 var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _recordingStoppedTcs = tcs;
 
-                var waveIn = new WaveInEvent
-                {
-                    WaveFormat = format,
-                    BufferMilliseconds = 50
-                };
-
-                waveIn.DataAvailable += OnDataAvailable;
-                waveIn.RecordingStopped += OnRecordingStopped;
-
-                _waveIn = waveIn;
                 _recordingStartTime = Program.Now();
                 _lastLevelEmitTime = 0;
                 _livePcm = new MemoryStream();
+                _draft = SpeechEngine.IsModel(_currentModelPath) ? new DictationDraft() : null;
 
-                // Iniciar grabación de hardware antes de emitir estado
-                _waveIn.StartRecording();
+                // Grabar antes de emitir estado. Tras «Hey Michi» el micrófono ya está abierto y trae
+                // lo que se dijo de corrido: se sigue con él para no perder ni una sílaba.
+                if (_afterWake && WakeModule.TryHandOff(OnDataAvailable, OnRecordingStopped, out var wakeMic, out var head))
+                {
+                    _waveIn = wakeMic;
+                    _waveWriter.Write(head, 0, head.Length);
+                    _livePcm.Write(head, 0, head.Length);
+                }
+                else
+                {
+                    _waveIn = MicInput.Start(50, OnDataAvailable, _ => OnRecordingStopped);
+                }
 
                 // Solo tras éxito en hardware pasamos a recording y emitimos estado
                 _status = "recording";
@@ -202,6 +208,7 @@ internal static class VoiceModule
 
     private static void ParseOptions(string? optionsJson)
     {
+        _afterWake = false;
         if (string.IsNullOrWhiteSpace(optionsJson)) return;
         try
         {
@@ -215,6 +222,7 @@ internal static class VoiceModule
             {
                 _currentLanguage = lang.GetString() ?? "es";
             }
+            _afterWake = root.TryGetProperty("afterWake", out var aw) && aw.ValueKind == JsonValueKind.True;
         }
         catch
         {
@@ -270,6 +278,7 @@ internal static class VoiceModule
         long durationMs = 0;
         string modelPath = "";
         string language = "es";
+        DictationDraft? draft = null;
         WaveInEvent? waveIn = null;
         TaskCompletionSource<bool>? stoppedTcs = null;
 
@@ -284,6 +293,8 @@ internal static class VoiceModule
             durationMs = Program.Now() - _recordingStartTime;
             modelPath = _currentModelPath;
             language = _currentLanguage;
+            draft = _draft;
+            _draft = null;
 
             waveIn = _waveIn;
             stoppedTcs = _recordingStoppedTcs;
@@ -341,7 +352,8 @@ internal static class VoiceModule
 
         _ = Task.Run(async () =>
         {
-            await ExecuteWhisperTranscriptionAsync(wavData, durationMs, modelPath, language, cts);
+            if (draft != null) FinishDraft(draft, wavData, durationMs, modelPath, cts);
+            else await ExecuteWhisperTranscriptionAsync(wavData, durationMs, modelPath, language, cts);
         });
     }
 
@@ -352,7 +364,77 @@ internal static class VoiceModule
     {
         var cts = new CancellationTokenSource();
         _liveCts = cts;
-        _ = Task.Run(() => RunLiveLoopAsync(modelPath, language, cts.Token));
+        var draft = _draft;
+        _ = Task.Run(() => draft != null ? RunDraftLoopAsync(draft, modelPath, cts.Token) : RunLiveLoopAsync(modelPath, language, cts.Token));
+    }
+
+    // Parakeet: el modelo se carga mientras hablas, y cada vuelta solo pasa lo que aún no está cerrado.
+    private static async Task RunDraftLoopAsync(DictationDraft draft, string folder, CancellationToken token)
+    {
+        try
+        {
+            using var engine = SpeechEngine.Use(folder);
+            long lastLength = 0, passMs = 0;
+            var lastText = "";
+            while (!token.IsCancellationRequested)
+            {
+                // Descansa al menos el triple de lo que trabajó: en un equipo lento el texto sale
+                // más espaciado, pero no se come el procesador.
+                await Task.Delay((int)Math.Clamp(passMs * 3, LiveIntervalMs, 5000), token);
+                lock (StateLock)
+                {
+                    if (_status != "recording" || _livePcm == null) return;
+                    if (_livePcm.Length - lastLength < LiveMinNewBytes) continue;
+                    lastLength = _livePcm.Length;
+                }
+                var watch = Stopwatch.StartNew();
+                var text = draft.Update(from => ReadLive(from), SpeechEngine.Transcribe, token);
+                passMs = watch.ElapsedMilliseconds;
+                if (token.IsCancellationRequested) return;
+                if (text.Length == 0 || text == lastText) continue;
+                lastText = text;
+                lock (StateLock) { if (_status != "recording") return; }
+                Program.Send(new { type = "voice", @event = "partial", text });
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            // El dictado en vivo es un extra: si falla, la transcripción final sigue igual
+            Program.LogError($"VoiceModule: dictado en vivo: {ex.Message}");
+        }
+    }
+
+    private static float[] ReadLive(int fromSample)
+    {
+        lock (StateLock)
+        {
+            if (_livePcm == null) return Array.Empty<float>();
+            var start = Math.Min(fromSample * 2L, _livePcm.Length);
+            return SpeechAudio.ToFloat(_livePcm.GetBuffer().AsSpan((int)start, (int)(_livePcm.Length - start)));
+        }
+    }
+
+    private static void FinishDraft(DictationDraft draft, byte[] wavData, long durationMs, string folder, CancellationTokenSource cts)
+    {
+        const int header = 44; // cabecera WAV
+        try
+        {
+            using var engine = SpeechEngine.Use(folder);
+            var text = draft.Update(
+                from => SpeechAudio.ToFloat(wavData.AsSpan(Math.Min(header + from * 2, wavData.Length))),
+                SpeechEngine.Transcribe, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            Program.Send(new { type = "voice", @event = "transcript", text, durationMs });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (cts.IsCancellationRequested) return;
+            Program.LogError($"Error al transcribir con Parakeet: {ex.Message}");
+            Program.Send(new { type = "voice", @event = "error", error = "transcription_error", message = ex.Message });
+        }
+        finally { EndTranscription(cts); }
     }
 
     // Se llama con StateLock tomado
@@ -461,7 +543,7 @@ internal static class VoiceModule
                         type = "voice",
                         @event = "error",
                         error = "model_missing",
-                        message = $"No se encontró el modelo de Whisper en: '{modelPath}'."
+                        message = $"No se encontró el modelo de voz en: '{modelPath}'."
                     });
                     return;
                 }
@@ -512,22 +594,25 @@ internal static class VoiceModule
                 });
             }
         }
-        finally
+        finally { EndTranscription(cts); }
+    }
+
+    private static void EndTranscription(CancellationTokenSource cts)
+    {
+        lock (StateLock)
         {
-            lock (StateLock)
+            // Si se canceló y ya hay otro dictado en marcha, el estado es del nuevo.
+            if (_transcriptionCts == cts)
             {
+                _transcriptionCts = null;
                 if (_status == "transcribing")
                 {
                     _status = "idle";
                     EmitStatus();
                 }
-                if (_transcriptionCts == cts)
-                {
-                    _transcriptionCts = null;
-                }
             }
-            ForceWorkingSetCleanup();
         }
+        ForceWorkingSetCleanup();
     }
 
     private static void CancelRecording()
@@ -550,6 +635,7 @@ internal static class VoiceModule
             _status = "idle";
             EmitStatus();
             StopLiveLoop();
+            _draft = null;
 
             CleanupAudioStreams();
             var waveIn = _waveIn;
