@@ -1240,3 +1240,171 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
   30% { opacity: 1; color: var(--ink); }
   100% { opacity: 1; color: var(--ink-to); }
 }
+
+/* ---------- «Vista completa» del chat con el estilo de la vista compacta ----------
+   Negro puro, píldoras grises (#1C1C1E y blanco al 7 %), la activa más clara, sin bordes ni
+   resplandores de colores: la luz es solo la del borde, como en el panel compacto. */
+html[data-michi-marco="on"]:root #island .panel.panel .ai .ai-backdrop { display: none; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .ai-head {
+  flex-wrap: wrap;
+  row-gap: 10px;
+  column-gap: 8px;
+  padding: 2px 6px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+/* dos filas: «Sesiones / Chat» arriba; las IA, el modelo y los botones debajo (antes se montaban) */
+html[data-michi-marco="on"]:root #island .panel.panel .ai[data-mode="chat"] .ai-head-chat {
+  flex: 1 0 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-model-trigger { margin-left: auto; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .segmented {
+  height: 32px;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .segmented .segment {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.6);
+  font: 600 12.5px Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .segmented .segment:is(.is-active, [aria-selected="true"], [aria-checked="true"]) { color: #fff; background: transparent; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .segmented .segment:hover:not(.is-active) { color: rgba(255, 255, 255, 0.85); }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .segmented-indicator {
+  top: 3px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .segment-count { background: rgba(255, 255, 255, 0.16); color: #fff; border: 0; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai #chat-model-trigger {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #1C1C1E;
+  box-shadow: none;
+  color: #fff;
+  font: 600 12.5px Inter, "Segoe UI", sans-serif;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .ai-head .icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.8);
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai :is(#chat-model-trigger, .ai-head .icon-btn):hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+/* los mensajes: la pregunta en una píldora gris y la respuesta en una tarjeta casi negra, sin bordes */
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-user .msg-bubble {
+  border: 0;
+  border-radius: 20px;
+  background: #2C2C2E;
+  box-shadow: none;
+  color: #fff;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-ai {
+  border: 0 !important;
+  border-radius: 24px;
+  background: #141416 !important;
+  box-shadow: none !important;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-ai::before,
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-ai::after { display: none; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-body { color: rgba(255, 255, 255, 0.92); }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-copy {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+/* «Proceso»: una fila gris suave, como las píldoras de la compacta */
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-process {
+  border: 0 !important;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none !important;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-process summary { color: rgba(255, 255, 255, 0.55); }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .msg-process summary strong { color: rgba(255, 255, 255, 0.9); font-weight: 600; }
+
+/* abajo: los botones como chips y la caja de escribir igual que «Pregúntale a Michi» */
+html[data-michi-marco="on"]:root #island .panel.panel .ai :is(.chat-attach-btn, .computer-choice, .chat-chip) {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.75);
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai :is(.chat-attach-btn, .chat-chip):hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .composer {
+  border: 0 !important;
+  border-radius: 24px;
+  background: #1C1C1E !important;
+  box-shadow: none !important;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .composer-radiance { display: none; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .composer-send {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff !important;
+  color: #000 !important;
+  box-shadow: none;
+}
+html[data-michi-marco="on"]:root #island .panel.panel .ai .composer-send svg { color: #000; stroke: #000; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .composer-send:disabled { opacity: 0.35; }
+html[data-michi-marco="on"]:root #island .panel.panel .ai .composer-foot { color: rgba(255, 255, 255, 0.35); }
+
+/* ---------- IA rápida › Pantalla: la miniatura de la captura y su X, estilo Apple ----------
+   La miniatura con esquinas redondas y un filo fino; la X es un círculo gris con un aro negro
+   que la separa de la foto (como al quitar una foto en el iPhone). */
+#stage #island #ai-input-view .ai-screen-preview-wrap {
+  overflow: visible;
+  width: 66px;
+  height: 44px;
+  margin: 6px 6px 0 2px;
+  border: 0;
+  border-radius: 12px;
+}
+#stage #island #ai-input-view .ai-screen-preview-img {
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+#stage #island #ai-input-view .ai-screen-preview-remove {
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #000;
+  border-radius: 50%;
+  background: #3A3A3C;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: background-color 160ms ease, transform 200ms cubic-bezier(.2, .8, .2, 1);
+}
+#stage #island #ai-input-view .ai-screen-preview-remove svg { width: 9px; height: 9px; stroke: #fff; stroke-width: 3; color: #fff; }
+#stage #island #ai-input-view .ai-screen-preview-remove:hover { background: #545458; transform: scale(1.08); }
+#stage #island #ai-input-view .ai-screen-preview-remove:active { transform: scale(0.92); }
+/* en «Vista completa» la luz de «pensando» ya va en el borde de la isla: la caja de escribir queda limpia */
+html[data-michi-marco="on"] #island .panel .composer::after { display: none; }
+html[data-michi-marco="on"] #island .panel .composer::before { display: none; }

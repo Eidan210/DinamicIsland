@@ -65,6 +65,18 @@ const springs = new Map(); // valores que se deslizan con muelle (selecciones, i
 const clipFlash = new Map(); // id → momento en que se copió (la tarjeta late en verde)
 let lastTab = '';
 let reveal = { at: -99, from: 0, id: '' };
+// Respuesta larga en el panel de IA: el panel crece hasta 4 líneas más y lo demás se lee con la rueda
+const IA_LINE = 22, IA_MAX_EXTRA = 4;
+const iaScroll = { y: 0, target: 0, max: 0, id: '' };
+let iaMeasure = null;
+export function iaGrow() { return M?.SHAPES?.panelIA ? M.SHAPES.panelIA.h - 300 : 0; }
+export function iaScrolling() { return Math.abs(iaScroll.target - iaScroll.y) > 0.3; }
+/** La rueda sobre la respuesta del panel de IA: baja o sube el texto. Devuelve si la usó. */
+export function iaWheel(dy) {
+  if (iaScroll.max <= 0) return false;
+  iaScroll.target = clamp(iaScroll.target + dy * 0.6, 0, iaScroll.max);
+  return true;
+}
 let lastAnswer = { id: '', text: '' };
 let panelSince = 0;
 
@@ -257,6 +269,24 @@ function aiData(d, t, dt) {
     reveal = { at: lastAnswer.id ? t : -99, from: prev, id: answer.id };
     lastAnswer = { id: answer.id, text: answer.text };
   }
+  // cuántas líneas ocupa la respuesta: el panel crece con ella (hasta 4 líneas más)
+  const ansText = d.ia.answer ? d.ia.answer.replace(/\s+/g, ' ') : '';
+  let lines = 0;
+  if (ansText && M?.H?.wrap) {
+    if (!iaMeasure) iaMeasure = document.createElement('canvas').getContext('2d');
+    iaMeasure.font = '450 13.5px Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
+    lines = M.H.wrap(iaMeasure, ansText, 640 - 44 - 24).length;
+  }
+  const extra = clamp(lines - 2, 0, IA_MAX_EXTRA);
+  if (M?.SHAPES?.panelIA) M.SHAPES.panelIA.h = 300 + extra * IA_LINE;
+  if (answer?.id !== iaScroll.id) { iaScroll.id = answer?.id || ''; iaScroll.y = iaScroll.target = 0; }
+  iaScroll.max = Math.max(0, (lines - 2 - IA_MAX_EXTRA) * IA_LINE);
+  iaScroll.target = clamp(iaScroll.target, 0, iaScroll.max);
+  iaScroll.y += (iaScroll.target - iaScroll.y) * Math.min(1, dt * 14);
+  d.ia.grow = extra * IA_LINE;
+  d.ia.lines = lines;
+  d.ia.scroll = iaScroll.y;
+  d.ia.scrollMax = iaScroll.max;
   d.ia.revealAt = answer ? reveal.at : null;
   d.ia.revealFrom = answer ? reveal.from : 0;
 }
@@ -277,6 +307,18 @@ function ago(ms) {
 function shortPath(cwd) {
   const parts = String(cwd || '').split(/[\\/]+/).filter(Boolean);
   return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : parts.join('/');
+}
+
+// «Usar mi PC» trabaja en una carpeta temporal (computer-XXXXXX): se muestra con un nombre que se entienda
+function projectName(s) {
+  const raw = String(s.project || '').trim();
+  if (/^computer-[A-Za-z0-9]{4,}$/.test(raw)) return 'Usar mi PC';
+  return raw || 'Proyecto';
+}
+
+function sessionPath(s) {
+  if (/^computer-[A-Za-z0-9]{4,}$/.test(String(s.project || '').trim())) return 'Carpeta temporal';
+  return shortPath(s.cwd) || s.project || '';
 }
 
 function orderedSessions() {
@@ -331,7 +373,7 @@ function sessionsData(d, dt) {
       const live = s.status === 'working' || s.status === 'waiting';
       return {
         ag: AGENT_OF[s.source] || 'Claude',
-        proj: s.project || 'Proyecto',
+        proj: projectName(s),
         st: s.status === 'waiting' ? 'permiso' : s.status === 'working' ? 'trabaja' : s.status === 'error' ? 'error' : 'listo',
         txt: sessionLine(s, pp),
         time: ago(now - (live ? s.startedAt || s.updatedAt : s.endedAt || s.updatedAt || now)),
@@ -340,7 +382,7 @@ function sessionsData(d, dt) {
     sel,
     selK: clamp((now - ss.selAt) / 220, 0, 1),
     detail: {
-      path: shortPath(cur.cwd) || cur.project || '',
+      path: sessionPath(cur),
       steps,
       empty: cur.task ? `Le pediste: ${cur.task}` : 'Aún no hace nada',
       perm: p && p.kind === 'permission' ? { id: p.id, cmd: `$ ${p.detail || p.verb || 'comando'}` } : null,
@@ -363,7 +405,7 @@ function cleanAnswer(text) {
     .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^#+\s*/, '').trim())
     .filter(Boolean)
     .join(' ')
-    .replace(/\*\*|__|`/g, '')
+    .replace(/\*+|__|`/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -662,6 +704,7 @@ export function panelHits(proto, ctx, isl, d) {
   } else if (proto === 'panelIA') {
     const x = 22;
     const w = b.w - 44;
+    const g = iaGrow();
     hits.push({ x, y: top, w: 112, h: 30, key: 'ia:model', hl: 'pill', fn: () => { models.open = !models.open; if (models.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); } });
     hits.push({ x: x + w - 130, y: top, w: 130, h: 34, fn: click('#chat-computer') });
     let cx = x;
@@ -669,12 +712,12 @@ export function panelHits(proto, ctx, isl, d) {
     ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'].forEach((c) => {
       ctxw.font = '500 12.5px Inter, sans-serif';
       const cw = ctxw.measureText(c).width + 24;
-      hits.push({ x: cx, y: top + 146, w: cw, h: 26, key: `ia:chip:${c}`, hl: 'pill', fn: () => useChip(c) });
+      hits.push({ x: cx, y: top + 146 + g, w: cw, h: 26, key: `ia:chip:${c}`, hl: 'pill', fn: () => useChip(c) });
       cx += cw + 8;
     });
-    hits.push({ x: x + w - 34, y: top + 182 + 4, w: 30, h: 30, key: 'ia:send', hl: 'circle', fn: sendOrStop });
+    hits.push({ x: x + w - 34, y: top + 182 + 4 + g, w: 30, h: 30, key: 'ia:send', hl: 'circle', fn: sendOrStop });
     // la respuesta: abre la conversación completa
-    hits.push({ x, y: top + 84, w, h: 52, fn: () => { fullView = 'ai'; } });
+    hits.push({ x, y: top + 84, w, h: 52 + g, fn: () => { fullView = 'ai'; } });
   } else if (proto === 'panelGaming') {
     const lx = 18;
     const lw = 222;
@@ -948,7 +991,7 @@ export function drawMenu(ctx, isl, b) {
 // -----------------------------------------------------------------------------
 const OVERLAYS = {
   iaRapida: () => [{ id: 'ai-quick-input', x: 34, y: 50, w: 452 - 36 - 52, h: 36, size: 13.5 }],
-  panelIA: (b) => [{ id: 'chat-input', x: 22 + 16, y: 66 + 182 + 4, w: b.w - 44 - 60, h: 30, size: 13.5 }],
+  panelIA: (b) => [{ id: 'chat-input', x: 22 + 16, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 60, h: 30, size: 13.5 }],
   panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 20, y: 66 + 66, w: b.w - 18 - (18 + 200 + 14) - 40, h: b.h - 66 - 18 - 76, size: 13.5, area: true }],
   panelPortapapeles: () => [{ id: 'clip-search', x: 18 + 32, y: 66 + 2, w: 150, h: 28, size: 12.5 }],
 };
@@ -1023,7 +1066,7 @@ export function drawFieldText(ctx, proto, b, t) {
     if (!el) return;
     const x = b.x + 22 + 18;
     const w = b.w - 44 - 60;
-    const cy = b.y + 66 + 182 + 19.5;
+    const cy = b.y + 66 + 182 + 19.5 + iaGrow();
     const busy = state.chat.busy === true || $('ai')?.dataset.chatBusy === 'true';
     const focused = document.activeElement === el && !menuOpen();
     ctx.save();

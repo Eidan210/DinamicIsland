@@ -29,6 +29,7 @@ import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.j
 import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
+import { iaWheel, iaScrolling } from './michi-panel.js';
 import { panelProto, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
@@ -627,7 +628,8 @@ function glowTarget() {
   }
   // dictado listo: una vuelta de luz al terminar y luego queda suave en el borde
   if (proto === 'dictado') return mode === 'mixto' && performance.now() - (glow.since || 0) < 1200 ? 0.8 : 0.3;
-  if (proto === 'juego') return performance.now() - (glow.since || 0) < 1300 ? 0.9 : 0.12;
+  // aviso de juego: la misma luz que Texto copiado y Preguntar mientras se ve
+  if (proto === 'juego') return 1;
   // Texto copiado: la misma luz que «pensando» mientras la tarjeta está abierta
   if (proto === 'lectura') return 1;
   if (proto === 'panel') {
@@ -659,6 +661,11 @@ function frame(ms) {
     isl.cx = ox + (rect.left + rect.width / 2 - ox) / ks;
     isl.top = rect.top / ks;
     feed(isl.data, t, now, dt);
+    // el panel de IA crece con una respuesta larga: la isla de verdad y el dibujo siguen su alto
+    if (proto === 'panelIA' && isl.state === 'panelIA' && Math.abs(isl.h.target - M.SHAPES.panelIA.h) > 0.5) {
+      isl.h.target = M.SHAPES.panelIA.h;
+      setDomSize(M.SHAPES.panelIA);
+    }
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
     else hoverHits(drawnHits(), isl.data, dt);
     if (!reduced) isl.step(dt);
@@ -747,15 +754,17 @@ function frame(ms) {
       syncOverlays(proto, rect, isl.t - isl.changedAt > 0.25 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6 && !menuOpen());
     }
   } else if (box) {
-    drawMixed(t);
+    // «Vista completa»: primero la barra de pestañas y encima la luz, como en el panel compacto
+    // (al revés, el fondo negro de la barra tapaba la luz y la dejaba cortada en recto)
     if (mode === 'marco') drawMarco();
+    drawMixed(t);
   }
   if (mode !== 'lienzo') drawGhost();
   else if (ghost) { ghost.c.width = 0; ghost = null; }
   drawPrivacy(mode);
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy());
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy()) || (proto === 'panelIA' && iaScrolling());
   if (keepGoing && !suspended) raf = requestAnimationFrame(frame);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
   // quieta un rato: suelta las máscaras de luz que guardaba (se rehacen al volver a brillar)
@@ -785,6 +794,11 @@ function checkRest() {
   window.notch?.restMemory?.();
 }
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, markUse, { passive: true, capture: true });
+// la rueda sobre la respuesta del panel de IA baja el texto (cuando no cabe)
+window.addEventListener('wheel', (e) => {
+  if (proto !== 'panelIA' || mode !== 'lienzo') return;
+  if (iaWheel(e.deltaY)) { e.preventDefault(); wake(); }
+}, { passive: false });
 setInterval(checkRest, 5000);
 // Con el panel o la IA rápida abiertos, Chrome va guardando lo que pinta y la RAM sube sin parar.
 // Cada 6 s se le pide que suelte lo que ya no usa (lo que se ve no se toca): el uso se queda estable.
@@ -804,10 +818,13 @@ function drawMarco() {
   M.SHAPES.marco = { w, h: 600, r: 46 };
   const b = { x: isl.cx - w / 2, y: isl.top, w, h: 60 };
   ctx.save();
-  ctx.fillStyle = '#000';
+  // el fondo de la barra, recortado a la forma de la isla: sin esquinas cuadradas que se salgan
+  const ir = island.getBoundingClientRect();
   ctx.beginPath();
-  ctx.rect(b.x + 14, b.y + 8, b.w - 28, 52);
-  ctx.fill();
+  ctx.roundRect(ir.left, ir.top, ir.width, ir.height, glow.r || radiusOf(ir));
+  ctx.clip();
+  ctx.fillStyle = '#000';
+  ctx.fillRect(b.x, b.y, b.w, 62);
   M.SHAPES.panelInicio.w = w;
   try {
     M.H.drawTabBar(ctx, isl, 1);
@@ -936,14 +953,15 @@ function drawMixed(t) {
     const energy = proto === 'dictado' ? 0.2 : glow.target >= 1 ? 0.45 : 0;
     // el muelle puede pasarse un poco de 1: brilla un instante de más, como un latido
     const k = Math.max(0, glow.k);
-    if (proto === 'iaRapida' || proto === 'lectura') {
+    if (proto === 'iaRapida' || proto === 'lectura' || proto === 'juego' || proto === 'panel') {
       // IA rápida en todas sus formas (preguntar, pantalla, texto copiado, traductor): la misma luz
       // del panel de IA y del borrador, un 15 % más brillante
       // exactamente como la IA rápida compacta: allí la luz se pinta recortada a la forma de la isla
       // (solo por dentro del borde, sin halo por fuera). Aquí se recorta igual, a la tarjeta.
       ctx.save();
       ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, r); ctx.clip();
-      M.H.draftGlow(ctx, b, r, t, k * 0.78 * QUICK_GLOW_BOOST); // la misma intensidad que la compacta
+      // «Vista completa» del chat: la misma luz que el panel de IA compacto (también +15 %)
+      M.H.draftGlow(ctx, b, r, t, proto === 'panel' ? k * QUICK_GLOW_BOOST : k * 0.78 * QUICK_GLOW_BOOST); // la misma intensidad que la compacta
       ctx.restore();
     } else {
     // como en el borrador: la luz por dentro del borde…

@@ -1770,9 +1770,8 @@
       if (A) {
         ctx.font = `450 13.5px ${FONT}`;
         const lines = A.answer ? wrap(ctx, A.answer.replace(/\s+/g, ' '), w - 24) : [];
-        ans = lines.slice(0, 2);
-        if (lines.length > 2) { let l2 = Array.from(ans[1]); while (l2.length && ctx.measureText(l2.join('') + '…').width > w - 24) l2.pop(); ans[1] = l2.join('').trimEnd() + '…'; }
-        ans = ans.map((l) => Array.from(l));
+        // el panel ya creció con la respuesta (A.grow); lo que no cabe se lee con la rueda
+        ans = lines.map((l) => Array.from(l));
         all = ans.reduce((a, l) => a + l.length, 0); shown = all;
         if (A.revealAt != null) {
           // entra poco a poco (como mucho 1,2 s) y cada letra nace del color de la IA y se asienta en blanco
@@ -1784,12 +1783,17 @@
         shown = Math.floor(clamp((((t - (d.aiAt || 0)) % 9) - 1.2) / 3, 0, 1) * (ans[0].length + ans[1].length));
         all = ans[0].length + ans[1].length;
       }
-      if (ans.length && (shown > 0 || !A)) aiDot(ctx, x + 8, top + 98, 7, model, mc);
+      if (ans.length && (shown > 0 || !A) && !(A && A.scroll > 11)) aiDot(ctx, x + 8, top + 98 - ((A && A.scroll) || 0), 7, model, mc);
       if (A && !ans.length && !A.user) text(ctx, A.empty || 'Pregúntale lo que quieras a ' + model, x, top + 98.5, 13.5, 450, C.text3, 'left');
       ctx.font = `450 13.5px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const G = (A && A.grow) || 0, sy = (A && A.scroll) || 0, vis = 2 + Math.round(G / 22);
+      ctx.save(); ctx.beginPath(); ctx.rect(x, top + 86, w, vis * 22 + 2); ctx.clip();
+      let offAcc = 0;
       ans.forEach((line, li) => {
-        const off = li ? ans[0].length : 0, n = clamp(shown - off, 0, line.length);
-        let cx2 = x + 24; const yy = top + 98.5 + li * 22;
+        const off = offAcc; offAcc += line.length;
+        const n = clamp(shown - off, 0, line.length);
+        let cx2 = x + 24; const yy = top + 98.5 + li * 22 - sy;
+        if (yy < top + 76 || yy > top + 98.5 + vis * 22 + 10) return;
         for (let j = 0; j < n; j++) {
           const age = ((revealC != null ? revealC : shown) - (off + j)) / fresh; // 0 = recién escrita
           const m = revealC == null && shown >= all && (!A || !A.busy) ? 1 : clamp(age, 0, 1);
@@ -1798,11 +1802,20 @@
           ctx.fillText(line[j], cx2, yy); cx2 += ctx.measureText(line[j]).width;
         }
       });
+      ctx.restore();
+      // texto que sigue: un borde que se desvanece y una barra fina que dice dónde vas
+      if (A && A.scrollMax > 0) {
+        const ay = top + 86, ah = vis * 22 + 2;
+        if (sy > 1) { const fg = ctx.createLinearGradient(0, ay, 0, ay + 16); fg.addColorStop(0, '#000'); fg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = fg; ctx.fillRect(x + 20, ay, w - 20, 16); }
+        if (sy < A.scrollMax - 1) { const fg = ctx.createLinearGradient(0, ay + ah - 18, 0, ay + ah); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, '#000'); ctx.fillStyle = fg; ctx.fillRect(x + 20, ay + ah - 18, w - 20, 18); }
+        const th = Math.max(18, ah * ah / (ah + A.scrollMax)), tyy = ay + (ah - th) * (sy / A.scrollMax);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)'; rrect(ctx, x + w - 3, tyy, 3, th, 1.5); ctx.fill();
+      }
       // sugerencias
       const chips = (A && A.chips) || ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
-      let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; ctx.fillStyle = SURF; rrect(ctx, cx, top + 146, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5, 12.5, 500, C.text2, 'left'); cx += cwid + 8; });
+      let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; ctx.fillStyle = SURF; rrect(ctx, cx, top + 146 + G, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5 + G, 12.5, 500, C.text2, 'left'); cx += cwid + 8; });
       // caja para escribir; mientras responde, un borde de color que gira despacio
-      const iy = top + 182, ih = 38;
+      const iy = top + 182 + G, ih = 38;
       let thinking, gk;
       if (A) { thinking = A.busy; gk = clamp(A.glowK == null ? (A.busy ? 1 : 0) : A.glowK, 0, 1.2); }
       else { const ph = (t - (d.aiAt || 0)) % 9; thinking = ph < 4.2; gk = clamp(Math.min(ph / 0.45, (4.2 - ph) / 0.45), 0, 1); }
@@ -2089,7 +2102,12 @@
         : s.st === 'permiso'
           ? [['ok', 'Leyó package.json'], ['ok', 'Editó index.html  +9 −2'], ['wait', 'Espera tu permiso']]
           : [['ok', 'Leyó 4 archivos'], ['ok', 'Editó src/app.js  +12 −3'], ['run', 'Corriendo npm test']];
-      if (!steps.length) text(ctx, D && D.empty ? D.empty : 'Aún no hace nada', rx + 22, top + 58, 13, 500, C.text3, 'left');
+      if (!steps.length) {
+        // «Le pediste: …» completo, en varias líneas dentro de la tarjeta (antes se cortaba)
+        ctx.font = `500 13px ${FONT}`;
+        const ls = wrap(ctx, D && D.empty ? D.empty : 'Aún no hace nada', rw - 44 - 60);
+        ls.slice(0, 4).forEach((l, i) => text(ctx, i === 3 && ls.length > 4 ? fit(ctx, l + '…', rw - 104, 13, 500) : l, rx + 22, top + 58 + i * 19, 13, 500, C.text2, 'left'));
+      }
       steps.slice(-3).forEach(([k, label], i, arr) => {
         const y = top + 58 + i * 26, x = rx + 22;
         if (k === 'ok') { ctx.fillStyle = 'rgba(52,210,123,0.18)'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); stroke(ctx, 1.6, C.green); ctx.beginPath(); ctx.moveTo(x - 3.2, y); ctx.lineTo(x - 0.8, y + 2.4); ctx.lineTo(x + 3.4, y - 2.6); ctx.stroke(); }
