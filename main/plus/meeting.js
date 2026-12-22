@@ -46,7 +46,7 @@ function find() {
 function tick() {
   current = find();
   const next = core.view(current);
-  const key = next ? `${next.id}|${next.startMs}|${next.canJoin}|${next.title}` : '';
+  const key = next ? `${next.id}|${next.startMs}|${next.endMs}|${next.provider}|${next.title}` : '';
   if (key === lastKey) return next;
   lastKey = key;
   d().send('plus:meeting', next);

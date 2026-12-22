@@ -74,9 +74,10 @@ function pickEvent(events, now, { lead = DEFAULT_LEAD } = {}) {
     if (!event || event.allDay || event.source === 'schedule') continue;
     const start = Number(event.startMs);
     if (!Number.isFinite(start)) continue;
-    const end = Number.isFinite(Number(event.endMs)) && Number(event.endMs) > start ? Number(event.endMs) : start + 30 * MINUTE;
+    const ends = Number.isFinite(Number(event.endMs)) && Number(event.endMs) > start;
+    const end = ends ? Number(event.endMs) : start + 30 * MINUTE;
     if (now < start - leadMs || now >= Math.min(end, start + GRACE_MS)) continue;
-    if (!best || start < best.startMs) best = { ...event, startMs: start, endMs: end };
+    if (!best || start < best.startMs) best = { ...event, startMs: start, endMs: end, openEnd: !ends };
   }
   return best;
 }
@@ -106,6 +107,7 @@ function view(event) {
     endMs: event.endMs,
     provider: join ? join.provider : '',
     canJoin: Boolean(join),
+    ...(event.openEnd ? { openEnd: true } : {}),
   };
 }
 

@@ -97,6 +97,7 @@ const area = { x: 0, y: 0, w: 0, h: 0, calm: false };
 let mode = 'html';
 let proto = '';
 let hoverOpen = false; // el puntero lleva un momento sobre la isla cerrada: la actividad se ve abierta
+const pointer = { x: -1, y: -1 }; // dónde está, dentro de la isla
 let prevBox = null;
 let showFps = false;
 let suspended = false;
@@ -408,7 +409,8 @@ function drawnHits() {
   if (proto === 'iaRapida') for (const r of d.q?.rects || []) out.push({ ...r, key: `q:${r.key}`, hl: r.key === 'pc' || r.key === 'enviar' ? 'circle' : 'pill' });
   if (proto === 'permiso') for (const r of d.permRects || []) out.push({ ...r, key: `perm:${r.key}`, hl: 'pill' });
   (HITS[proto]?.(S.w, S.h) || []).forEach((c, i) => { if (c.r < 40) out.push({ x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2, key: `c:${i}`, hl: 'circle' }); });
-  M.H.actButtons(proto, S.w, S.h, d).forEach((r, i) => out.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `c:${i}`, hl: r.w > r.h ? 'pill' : 'circle' }));
+  // en la isla cerrada no cabe el halo: solo se aclara (tight)
+  M.H.actButtons(proto, S.w, S.h, d).forEach((r, i) => out.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `c:${i}`, hl: r.w > r.h ? 'pill' : 'circle', tight: S.h < 40 }));
   out.panel = false;
   return out;
 }
@@ -1317,16 +1319,26 @@ export function initMichiLienzo() {
   window.notch?.privacy?.onChange?.(onPrivacy);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (privacy.mic || privacy.cam) wake(); }).observe(island);
   island.addEventListener('click', onClick, true);
-  // Focus, descargas, comandos…: al dejar el puntero sobre la isla cerrada se abre con sus detalles; al salir, vuelve
+  // Focus, descargas, reuniones…: al dejar el puntero sobre la isla cerrada se abre con sus detalles; al salir, vuelve
   let liveOpen = 0, liveClose = 0;
-  island.addEventListener('pointerenter', () => {
-    clearTimeout(liveClose);
-    if (hoverOpen) return;
-    clearTimeout(liveOpen);
-    liveOpen = setTimeout(() => { if (canOpen(proto)) { hoverOpen = true; apply(); wake(); } }, 280);
-  });
+  // con el puntero en un botón de la isla cerrada («Unirse») no se abre: el botón se movería justo al ir a pulsarlo
+  const onButton = () => canOpen(proto) && !OPEN_SHAPES.has(proto) && M.H.actButtons(proto, isl.w.x, isl.h.x, isl.data)
+    .some((r) => pointer.x >= r.x - 3 && pointer.x <= r.x + r.w + 3 && pointer.y >= r.y - 5 && pointer.y <= r.y + r.h + 5);
+  const openLive = () => {
+    liveOpen = 0;
+    if (!canOpen(proto)) return;
+    if (onButton()) { liveOpen = setTimeout(openLive, 160); return; }
+    hoverOpen = true;
+    apply();
+    wake();
+  };
+  const armOpen = () => { if (!hoverOpen && !liveOpen && canOpen(proto)) liveOpen = setTimeout(openLive, 280); };
+  island.addEventListener('pointerenter', () => { clearTimeout(liveClose); armOpen(); });
+  // …y si la isla cambió con el puntero ya encima (se fue un aviso, llegó una reunión), al moverlo
+  island.addEventListener('pointermove', armOpen);
   island.addEventListener('pointerleave', () => {
     clearTimeout(liveOpen);
+    liveOpen = 0;
     if (!hoverOpen) return;
     clearTimeout(liveClose);
     liveClose = setTimeout(() => { hoverOpen = false; apply(); wake(); }, 700);
@@ -1339,6 +1351,7 @@ export function initMichiLienzo() {
     const rect = island.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
+    pointer.x = x; pointer.y = y;
     setPointer(x, y, true, down);
     grabbable(x, y);
     wake();

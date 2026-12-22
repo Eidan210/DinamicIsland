@@ -6,22 +6,13 @@
 
 const { describe, it, before, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const core = require('../main/plus/live-core');
 const live = require('../main/plus/live');
 const tasks = require('../main/plus/live-tasks');
 const actionsCore = require('../main/notice-actions-core');
-const M = require('../renderer/vendor/michi-isla.js');
+const { M, read, pageModule, drawn } = require('./isla-ayuda');
 
-const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const MB = 1024 * 1024;
-
-/** Un módulo de la página sin sus imports: lo que necesita llega en `given`. */
-function pageModule(file, given, out) {
-  const source = read(file).replace(/^import [^;]*;\n/gm, '').replace(/^export (?=async function|function|const)/gm, '');
-  return new Function(...Object.keys(given), `${source}\nreturn { ${out.join(', ')} };`)(...Object.values(given));
-}
 
 describe('actividades: lo que se sabe de una descarga', () => {
   it('Firefox mete letras al azar en el nombre; un nombre normal no se toca', () => {
@@ -463,44 +454,6 @@ describe('actividades: la forma que toca y lo que hace cada botón', () => {
     assert.equal(mod.isLively('actividad', { act: { kind: 'task', frac: 1, end: 'ok' } }), false);
   });
 });
-
-/** Un lienzo falso: apunta cada texto con su transparencia. */
-function fakeCtx() {
-  const st = { globalAlpha: 1, font: '10px x' };
-  const texts = [];
-  const stack = [];
-  const ctx = new Proxy({}, {
-    get: (_, k) => {
-      if (k === 'getTransform') return undefined;
-      if (k === 'measureText') return (s) => ({ width: String(s).length * (parseFloat(String(st.font).match(/([\d.]+)px/)?.[1]) || 12) * 0.55 });
-      if (/^create(Linear|Radial|Conic)Gradient$/.test(String(k))) return () => ({ addColorStop() {} });
-      if (k === 'save') return () => { stack.push({ ...st }); };
-      if (k === 'restore') return () => { Object.assign(st, stack.pop()); };
-      if (k === 'fillText') return (s) => { texts.push({ s: String(s), alpha: st.globalAlpha }); };
-      return k in st ? st[k] : () => {};
-    },
-    set: (_, k, v) => { st[k] = v; return true; },
-    has: () => true,
-  });
-  return { ctx, texts };
-}
-
-/** Dibuja un estado ya asentado y devuelve los textos que se leen. */
-function drawn(proto, data) {
-  const { ctx, texts } = fakeCtx();
-  const isl = new M.Island(700, 6);
-  Object.assign(isl.data, { clock: '10:42', showClock: true, liveFor: proto, liveT: 9, ...data });
-  const S = M.SHAPES[proto];
-  const w = M.H.fitWidth(ctx, proto, isl.data) || S.w;
-  S.w = w;
-  isl.set(proto);
-  isl.snap(w, S.h, S.r);
-  isl.prev = null;
-  for (let i = 0; i < 90; i++) isl.step(1 / 30);
-  texts.length = 0;
-  isl.draw(ctx);
-  return { w, h: S.h, words: texts.filter((t) => t.alpha > 0.5).map((t) => t.s), hits: M.H.actButtons(proto, w, S.h, isl.data) };
-}
 
 describe('actividades: el dibujo', () => {
   const act = { kind: 'copy', name: 'Copiar fotos', frac: 0.35, value: '35 %', sub: '12 de 34 archivos · quedan 20 s', canStop: true };

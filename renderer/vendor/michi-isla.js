@@ -763,6 +763,8 @@
 
   // Los botones de las actividades: el dibujo y los clics (michi-lienzo.js) usan estas mismas medidas.
   const PILL_W = { Abrir: 66, Ver: 66, Mostrar: 80, 'No se pudo': 92 };
+  // «Unirse» se estira al contar cómo va
+  const joinW = (m, w) => w + ({ 'Abriendo…': 18, 'No se pudo': 26 }[m.label] || 0);
   const ACT_BTN = {
     actividadAbierta: (w, h, d) => ((d.act || ACT_DEMO).canStop === false ? [] : [{ id: 'cancel', x: w - 45, y: h / 2 - 15, w: 30, h: 30 }]),
     actividadLista(w, h, d) {
@@ -772,8 +774,8 @@
         const r = { ...bt, x, y: h / 2 - 15, w: bw, h: 30 }; x -= 8; return r;
       });
     },
-    reunion: (w, h, d) => { const m = d.meet || MEET_DEMO; return m.phase === 'on' && m.join ? [{ id: 'join', x: w - 74, y: h / 2 - 13, w: 66, h: 26 }] : []; },
-    reunionAbierta: (w, h, d) => ((d.meet || MEET_DEMO).join ? [{ id: 'join', x: w - 92, y: h / 2 - 16, w: 78, h: 32 }] : []),
+    reunion: (w, h, d) => { const m = d.meet || MEET_DEMO, jw = joinW(m, 66); return m.phase === 'on' && m.join ? [{ id: 'join', x: w - 8 - jw, y: h / 2 - 13, w: jw, h: 26 }] : []; },
+    reunionAbierta: (w, h, d) => { const m = d.meet || MEET_DEMO, jw = joinW(m, 78); return m.join ? [{ id: 'join', x: w - 14 - jw, y: h / 2 - 16, w: jw, h: 32 }] : []; },
     // una alarma es a una hora fija: no se pausa ni se le suman minutos
     cuentaAbierta: (w, h, d) => [...((d.count || COUNT_DEMO).alarm ? [] : [{ id: 'more', x: w - 136, y: h / 2 - 13, w: 44, h: 26 }, { id: 'pause', x: w - 84, y: h / 2 - 16, w: 32, h: 32 }]), { id: 'stop', x: w - 44, y: h / 2 - 16, w: 32, h: 32 }],
     cuentaFin: (w, h) => [{ id: 'repeat', x: w - 170, y: h / 2 - 15, w: 74, h: 30 }, { id: 'done', x: w - 88, y: h / 2 - 15, w: 68, h: 30 }],
@@ -868,6 +870,14 @@
     ctx.fillStyle = col; rrect(ctx, x - 5.55 * s, y - 3.3 * s, 7.55 * s, 6.6 * s, 1.45 * s); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x + 2.45 * s, y - s); ctx.lineTo(x + 5.5 * s, y - 2.85 * s); ctx.lineTo(x + 5.5 * s, y + 2.85 * s); ctx.lineTo(x + 2.45 * s, y + s); ctx.closePath(); ctx.fill();
   }
+  // un evento sin videollamada: una hojita de calendario
+  function calGlyph(ctx, x, y, s, col) {
+    ctx.fillStyle = col; rrect(ctx, x - 4.6 * s, y - 3.6 * s, 9.2 * s, 8.2 * s, 1.9 * s); ctx.fill();
+    rrect(ctx, x - 2.95 * s, y - 5 * s, 1.3 * s, 2.6 * s, 0.6 * s); ctx.fill(); rrect(ctx, x + 1.65 * s, y - 5 * s, 1.3 * s, 2.6 * s, 0.6 * s); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(x - 3.2 * s, y - 1.3 * s, 6.4 * s, 0.95 * s);
+    ctx.beginPath(); ctx.arc(x + 1.7 * s, y + 2.1 * s, 0.95 * s, 0, Math.PI * 2); ctx.fill();
+  }
+  const meetGlyph = (ctx, x, y, s, m) => (m.icon === 'cal' ? calGlyph : camGlyph)(ctx, x, y, s, rgbs(m.c));
   // reloj de arena (s = 1: 10×14), con su montoncito abajo
   function hourglass(ctx, x, y, s, col, lw) {
     stroke(ctx, lw, col); ctx.beginPath();
@@ -1023,7 +1033,7 @@
       const m = d.meet || MEET_DEMO;
       if (m.phase === 'on' && m.join) {
         const L = rowFit(ctx, d, '', '', 22, GAP + 2, 38);
-        return { ...L, w: L.w - 15 + 74, cat: (L.w - 15) - (GAP + 2) - 11 };
+        return { ...L, w: L.w - 15 + 8 + joinW(m, 66), cat: (L.w - 15) - (GAP + 2) - 11 };
       }
       return rowFit(ctx, d, m.value, m.phase === 'last' ? '0:88' : m.phase === 'soon' ? 'en 88 min' : as8(m.value), 22, m.phase === 'last' ? 24 : 18, 38, 14);
     },
@@ -1062,7 +1072,7 @@
     },
     reunionAbierta(ctx, d) {
       const m = d.meet || MEET_DEMO, txt = Math.max(tw(ctx, m.title || '', 14, 600), tw(ctx, m.sub || '', 11.5, 500), numWidth(ctx, as8(m.status || ''), 11.5, 600));
-      return 70 + clamp(txt, 120, 210) + (m.join ? 16 + 78 + 14 : 30);
+      return 70 + clamp(txt, 120, 210) + (m.join ? 16 + joinW(m, 78) + 14 : 30);
     },
     cuentaAbierta(ctx, d) {
       const c = d.count || COUNT_DEMO;
@@ -1196,24 +1206,24 @@
     // Próxima reunión: la cámara del color de la app y cuánto falta; en el último minuto late; ya empezada, «Unirse»
     reunion(ctx, b, t, d) {
       const m = d.meet || MEET_DEMO, L = FIT_L.reunion(ctx, d), cy = b.y + b.h / 2, on = m.phase === 'on' && m.join, wave = !d.still && t % 6 < 1.8;
-      ctx.fillStyle = rgbs(m.c, 0.24); ctx.beginPath(); ctx.arc(b.x + 19, cy, 11, 0, Math.PI * 2); ctx.fill(); camGlyph(ctx, b.x + 19, cy, 1, rgbs(m.c));
+      ctx.fillStyle = rgbs(m.c, 0.24); ctx.beginPath(); ctx.arc(b.x + 19, cy, 11, 0, Math.PI * 2); ctx.fill(); meetGlyph(ctx, b.x + 19, cy, 1, m);
       if (L.clock) text(ctx, d.clock || '7:11', b.x + L.x, cy + 0.5, 15, 600, C.text, 'left');
       kitten(ctx, on ? 'saludando' : 'sentado', b.x + L.cat, cy + 1, 22, 0, on ? { tilt: wave ? Math.sin(t * 9) * 0.07 : 0 } : { look: d.still ? 0 : (t % 8) > 5 && (t % 8) < 6.4 ? 1 : 0 });
-      if (on) { pillButton(ctx, b, ACT_BTN.reunion(b.w, b.h, d)[0], 0, d, 1, 'Unirse', rgbs(m.c), '#fff', 12.5); return; }
+      if (on) { pillButton(ctx, b, ACT_BTN.reunion(b.w, b.h, d)[0], 0, d, 1, m.label || 'Unirse', rgbs(m.c), '#fff', 12.5); return; }
       const last = m.phase === 'last';
       ctx.save(); if (last && !d.still) ctx.globalAlpha *= 0.62 + 0.38 * (0.5 + 0.5 * Math.cos(t * Math.PI * 2));
       num(ctx, m.value, b.x + b.w - 15, cy + 0.5, 14, 600, last ? '#FF9F0A' : rgbs(m.t || m.c), 'right'); ctx.restore();
     },
     reunionAbierta(ctx, b, t, d) {
       const m = d.meet || MEET_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'reunionAbierta'), ki = E.pop(0.1), kt = E.fade(0.18), dy = (1 - kt) * 6, bs = ACT_BTN.reunionAbierta(b.w, b.h, d), tx = b.x + 70;
-      const tw0 = b.w - 70 - (bs.length ? 108 : 30) + 4;
+      const tw0 = b.w - 70 - (bs.length ? 30 + joinW(m, 78) : 30) + 4;
       if (m.now) sideGlow(ctx, b, b.x + 36, m.c, 0.34 * E.fade(0.05, 0.6) * (d.still ? 1 : 0.86 + 0.14 * Math.sin(t * 2.4)));
-      if (ki > 0) { ctx.save(); ctx.translate(b.x + 36, cy); ctx.scale(ki, ki); ctx.fillStyle = rgbs(m.c, m.now ? 0.3 : 0.22); rrect(ctx, -22, -22, 44, 44, 13); ctx.fill(); camGlyph(ctx, 0, 0, 1.82, rgbs(m.c)); ctx.restore(); }
+      if (ki > 0) { ctx.save(); ctx.translate(b.x + 36, cy); ctx.scale(ki, ki); ctx.fillStyle = rgbs(m.c, m.now ? 0.3 : 0.22); rrect(ctx, -22, -22, 44, 44, 13); ctx.fill(); meetGlyph(ctx, 0, 0, 1.82, m); ctx.restore(); }
       ctx.save(); ctx.globalAlpha *= kt;
       text(ctx, fit(ctx, m.title || '', tw0, 14, 600), tx, b.y + 23.7 + dy, 14, 600, C.text, 'left');
       text(ctx, fit(ctx, m.sub || '', tw0, 11.5, 500), tx, b.y + 41.8 + dy, 11.5, 500, C.text2, 'left');
       (m.phase === 'last' ? num : text)(ctx, m.status || '', tx, b.y + 59 + dy, 11.5, 600, m.phase === 'last' ? '#FF9F0A' : rgbs(m.now ? m.t2 || m.c : m.t || m.c), 'left'); ctx.restore();
-      bs.forEach((r, i) => pillButton(ctx, b, r, i, d, E.pop(0.28), 'Unirse', rgbs(m.c), '#fff', 13));
+      bs.forEach((r, i) => pillButton(ctx, b, r, i, d, E.pop(0.28), m.label || 'Unirse', rgbs(m.c), '#fff', 13));
     },
     // Temporizador o alarma: el anillo turquesa con su reloj de arena
     cuenta(ctx, b, t, d) {

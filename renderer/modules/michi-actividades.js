@@ -1,10 +1,10 @@
 // =============================================================================
 //  renderer/modules/michi-actividades.js — Las actividades de la isla dibujada
 // -----------------------------------------------------------------------------
-//  Descargas, copias y comandos: qué forma toca, con qué datos se dibuja y qué
-//  hace cada botón. El dibujo está en vendor/michi-isla.js (los estados
-//  «actividad», «actividadAbierta» y «actividadLista») y el bucle, el puntero y
-//  los clics, en michi-lienzo.js. Aquí no se pinta nada.
+//  Descargas, copias, comandos y la próxima reunión: qué forma toca, con qué
+//  datos se dibuja y qué hace cada botón. El dibujo está en vendor/michi-isla.js
+//  («actividad», «reunion»… y sus formas abiertas) y el bucle, el puntero y los
+//  clics, en michi-lienzo.js. Aquí no se pinta nada.
 //
 //  Cada actividad tiene su forma cerrada y, al dejar el puntero encima, la
 //  abierta con los detalles y sus botones.
@@ -12,27 +12,29 @@
 
 import { state } from './state.js';
 import { drawData, finishData } from './plus-live.js';
+import { meetingData } from './plus-meeting.js';
 
 /** Actividad (island.js: getActivities) → su forma cerrada. */
-const CLOSED = { pomodoro: 'temporizador', terminal: 'actividad', download: 'actividad' };
+const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', terminal: 'actividad', download: 'actividad' };
 
 /** Forma cerrada → la que se abre al dejar el puntero encima. */
-const OPENS = { temporizador: 'focoVivo', actividad: 'actividadAbierta' };
+const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', actividad: 'actividadAbierta' };
 
 /** Las formas abiertas: mientras se ven, la isla no está en reposo. */
 export const OPEN_SHAPES = new Set(Object.values(OPENS));
 
 const $ = (id) => document.getElementById(id);
 
-/** ¿Se abre al pasar el puntero? */
+/** ¿Se abre al pasar el puntero? (la que ya se abrió sola se queda abierta mientras lo tengas encima) */
 export function canOpen(proto) {
-  return Boolean(OPENS[proto]);
+  return Boolean(OPENS[proto]) || OPEN_SHAPES.has(proto);
 }
 
-/** El dibujo de una actividad: cerrada, o abierta si tienes el puntero encima. */
-export function pickActivity(kind, open) {
+/** El dibujo de una actividad: cerrada, o abierta si tienes el puntero encima (o si se abrió sola: una reunión que empieza). */
+export function pickActivity(kind, open, now = Date.now()) {
   const closed = CLOSED[kind];
-  return closed ? (open && OPENS[closed]) || closed : '';
+  const alone = kind === 'meeting' && now < state.meetingOpenUntil;
+  return closed ? ((open || alone) && OPENS[closed]) || closed : '';
 }
 
 /** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló». */
@@ -95,22 +97,39 @@ function pressLive(id) {
 }
 
 // -----------------------------------------------------------------------------
+//  La próxima reunión
+// -----------------------------------------------------------------------------
+
+function feedMeeting(d, now) {
+  // lo que dice el botón de verdad: «Unirse», «Abriendo…» o «No se pudo»
+  d.meet = meetingData(state.meeting, now, { hour12: state.settings.hour12 === true, label: $('activity-meeting-join')?.textContent }) || d.meet;
+}
+
+function pressMeeting(id) {
+  if (id === 'join') $('activity-meeting-join')?.click();
+  return id === 'join';
+}
+
+// -----------------------------------------------------------------------------
 //  Lo que usa michi-lienzo.js
 // -----------------------------------------------------------------------------
 
 /** Pasa al dibujo los datos de la actividad que toca (lo que ya no se ve conserva los suyos mientras se desvanece). */
 export function feedActivity(proto, d, now) {
   if (proto.startsWith('actividad')) feedLive(proto, d, now);
+  else if (proto.startsWith('reunion')) feedMeeting(d, now);
 }
 
 /** Un botón dibujado. Devuelve true si ya hizo su trabajo (el clic no abre el panel). */
 export function pressActivity(proto, id) {
   if (proto.startsWith('actividad')) return pressLive(id);
+  if (proto.startsWith('reunion')) return pressMeeting(id);
   return false;
 }
 
 /** ¿Tiene algo que se mueve deprisa? En reposo se pinta menos veces lo que casi no cambia (lienzo-ritmo.js). */
 export function isLively(proto, d) {
   if (proto === 'actividad') return !d.act?.end && (d.act?.kind === 'task' || d.act?.frac == null);
+  if (proto === 'reunion') return d.meet?.phase !== 'soon'; // late el último minuto; al empezar, Michi saluda
   return true;
 }

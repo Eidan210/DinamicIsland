@@ -895,7 +895,7 @@ export function drawHover(ctx, b, d) {
     ctx.strokeStyle = `rgba(255,255,255,${0.3 * hk})`;
     M.H.rrect(ctx, b.x + h.x + 0.6, b.y + h.y + 0.6, h.w - 1.2, h.h - 1.2, Math.max(0, r - 0.6));
     ctx.stroke();
-    if (h.hl !== 'card') {
+    if (h.hl !== 'card' && !h.tight) {
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = `rgba(255,255,255,${0.1 * hk})`;
       M.H.rrect(ctx, b.x + h.x - 2.5, b.y + h.y - 2.5, h.w + 5, h.h + 5, r + 2.5);
