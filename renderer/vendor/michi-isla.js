@@ -315,17 +315,35 @@
   }
   // Reloj global del dibujo: lo fija Island.draw para que el gatito parpadee y respire solo
   let NOW = 0;
+  // parpadeo: cada ~3,7 s, a veces doble
+  const blinking = (t, seed) => { const bp = (t + seed) % 3.7; return bp < 0.11 || (Math.floor((t + seed) / 3.7) % 3 === 0 && bp > 0.24 && bp < 0.34); };
+  const catSeed = (cx) => (cx * 0.0137) % 5;
+  // Cada pose como tramos horizontales del mismo color: [color, columna, largo, fila, ¿ojo?]. Se calcula una vez.
+  const kitRuns = {};
+  function runsOf(pose) {
+    if (kitRuns[pose]) return kitRuns[pose];
+    const rows = kit().poses[pose], runs = []; let lastEye = -1;
+    rows.forEach((r, y) => {
+      const eyeRow = r.indexOf('E') >= 0; if (eyeRow) lastEye = y;
+      for (let x = 0; x < r.length;) {
+        const c = r[x]; let e = x + 1;
+        while (e < r.length && r[e] === c) e++;
+        if (c !== '.') runs.push([c, x, e - x, y, eyeRow && (c === 'E' || c === 'L')]);
+        x = e;
+      }
+    });
+    return (kitRuns[pose] = { runs, lastEye });
+  }
   // Dibuja el gatito centrado en (cx, cy) con alto h. zAlpha: opacidad de las Z al dormir.
   // o: { blink: forzar ojos cerrados, look: mirar a un lado (-1..1), flip, breathe (0 = quieto), squash, tilt }
   function kitten(ctx, pose, cx, cy, h, zAlpha, o) {
     const K = kit(); if (!K) return;
     o = o || {};
-    const rows = K.poses[pose], bb = bounds(pose), px = h / bb.h;
+    const bb = bounds(pose), px = h / bb.h;
     const ox = cx - (bb.w * px) / 2, oy = cy - (bb.h * px) / 2;
     const pal = Object.assign({ E: '#2a1f1c' }, K.palette);
-    const seed = (cx * 0.0137) % 5;
-    // parpadeo: cada ~3,7 s, a veces doble
-    const bp = (NOW + seed) % 3.7, closed = o.blink != null ? o.blink : (pose !== 'durmiendo' && (bp < 0.11 || (Math.floor((NOW + seed) / 3.7) % 3 === 0 && bp > 0.24 && bp < 0.34)));
+    const seed = catSeed(cx);
+    const closed = o.blink != null ? o.blink : (pose !== 'durmiendo' && blinking(NOW, seed));
     const look = o.look || 0;
     // respirar: se hincha un poco por abajo; dormido, más lento y más hondo
     const br = o.breathe == null ? (pose.startsWith('caminando') ? 0 : 1) : o.breathe;
@@ -336,25 +354,15 @@
     if (o.tilt) ctx.rotate(o.tilt);
     ctx.scale((o.flip ? -1 : 1) * (1 - bs * 0.5 + sq * 0.5), 1 + bs - sq);
     ctx.translate(-cx, -(oy + bb.h * px));
-    const eyeRows = new Set(); rows.forEach((r, y) => { if (r.indexOf('E') >= 0) eyeRows.add(y); });
-    const lastEye = Math.max(-1, ...eyeRows);
-    // tramos horizontales del mismo color, con un leve solape para que no se vean costuras
-    rows.forEach((r, y) => {
-      let x = 0;
-      const eyeRow = eyeRows.has(y);
-      while (x < r.length) {
-        let c = r[x]; let e = x + 1;
-        while (e < r.length && r[e] === c) e++;
-        const isEye = eyeRow && (c === 'E' || c === 'L');
-        if (c !== '.' && !(c === 'Z' && !zAlpha)) {
-          ctx.fillStyle = c === 'Z' ? `rgba(200,210,230,${0.9 * zAlpha})` : (isEye && (closed || look) ? pal.B : (pal[c] || '#fff'));
-          ctx.fillRect(ox + (x - bb.x0) * px - 0.25, oy + (y - bb.y0) * px - 0.25, (e - x) * px + 0.5, px + 0.5);
-          if (isEye && !closed && look) { ctx.fillStyle = pal[c]; ctx.fillRect(ox + (x - bb.x0 + look * 0.4) * px, oy + (y - bb.y0) * px, (e - x) * px, px); }
-          if (isEye && closed && y === lastEye && c === 'E') { ctx.fillStyle = pal.E; ctx.fillRect(ox + (x - bb.x0) * px - px * 0.15, oy + (y - bb.y0) * px + px * 0.1, (e - x) * px + px * 0.3, px * 0.42); }
-        }
-        x = e;
-      }
-    });
+    // con un leve solape para que no se vean costuras
+    const { runs, lastEye } = runsOf(pose);
+    for (const [c, x, len, y, isEye] of runs) {
+      if (c === 'Z' && !zAlpha) continue;
+      ctx.fillStyle = c === 'Z' ? `rgba(200,210,230,${0.9 * zAlpha})` : (isEye && (closed || look) ? pal.B : (pal[c] || '#fff'));
+      ctx.fillRect(ox + (x - bb.x0) * px - 0.25, oy + (y - bb.y0) * px - 0.25, len * px + 0.5, px + 0.5);
+      if (isEye && !closed && look) { ctx.fillStyle = pal[c]; ctx.fillRect(ox + (x - bb.x0 + look * 0.4) * px, oy + (y - bb.y0) * px, len * px, px); }
+      if (isEye && closed && y === lastEye && c === 'E') { ctx.fillStyle = pal.E; ctx.fillRect(ox + (x - bb.x0) * px - px * 0.15, oy + (y - bb.y0) * px + px * 0.1, len * px + px * 0.3, px * 0.42); }
+    }
     ctx.restore();
   }
   // «z» que suben despacio desde la cabeza del gatito dormido
@@ -369,8 +377,9 @@
   // Michi en reposo: duerme y, cada rato, se despierta a hacer algo distinto (vuelta de 24 s):
   // da un paseíto, persigue una luciérnaga, se estira con un bostezo o se lava la patita.
   // con los puntos de micrófono o cámara a la vista, Michi no se pasea ni caza luciérnagas hacia el centro
-  let IDLE_CALM = false;
+  let IDLE_CALM = false, idleSeed = 0;
   function michiIdle(ctx, cx, cy, h, t) {
+    idleSeed = catSeed(cx);
     const L = 24, p = t % L;
     let n = Math.floor(t / L) % 4;
     if (IDLE_CALM && n < 2) n += 2;
@@ -422,7 +431,16 @@
     sleep();
   }
   // ¿Michi está despierto haciendo algo en el reposo? Dormido basta con pintarlo pocas veces por segundo.
-  const idleAwake = (t) => { const p = t % 24; return p > 8.9 && p < 21.6; };
+  // Sentado y quieto solo respira (décimas de píxel), igual que dormido; el parpadeo sí es rápido.
+  const IDLE_BUSY = [4.3, 8.1, 4.6, 7.8]; // segundos con movimiento de cada actividad (paseo, luciérnaga, estirón, baño)
+  const idleAwake = (t) => {
+    const p = t % 24;
+    if (p <= 8.9 || p >= 21.6) return false;
+    if (p < 9.6 || p > 19.9) return true; // se despierta y se vuelve a tumbar
+    let n = Math.floor(t / 24) % 4;
+    if (IDLE_CALM && n < 2) n += 2;
+    return p - 9.5 < IDLE_BUSY[n] || blinking(t + 0.08, idleSeed) || blinking(t, idleSeed);
+  };
   // Saltito de alegría: sube, se estira y cae aplastándose un poco
   function michiHop(ctx, pose, cx, cy, h, k) {
     k = clamp(k, 0, 1);
@@ -919,8 +937,16 @@
     audifonos(ctx, b, t, d) {
       const p = t - (d.stateAt != null ? d.stateAt : -9), cy = b.y + b.h / 2;
       const pop = easeSpring(clamp(p / 0.6, 0, 1)), fk = smooth((p - 0.35) / 0.9);
-      ctx.save(); ctx.translate(b.x + 50, cy + 4); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop); ctx.globalAlpha *= clamp(p / 0.25, 0, 1);
-      budsPair(ctx, 0, 0, 52, t, true); ctx.restore();
+      if (d.budsHasCase === false) {
+        ctx.save(); ctx.translate(b.x + 50, cy + 4); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop); ctx.globalAlpha *= clamp(p / 0.25, 0, 1);
+        budsPair(ctx, 0, 0, 52, t, true); ctx.restore();
+      } else {
+        // el estuche llega cerrado, abre la tapa y los audífonos salen flotando; al final se enciende su luz
+        const c = d.still ? BUDS_OPEN : budsOpening(p), y = cy + 1 + 14.5 * c.down;
+        ctx.save(); ctx.globalAlpha *= d.still ? 1 : clamp(p / 0.25, 0, 1);
+        budsCaseOpen(ctx, b.x + 50, y + (d.still ? 0 : (1 - pop) * 14), 52, { lid: c.lid, out: c.out, on: c.on, float: d.still ? 0 : Math.sin(t * 1.5) * 1.1, led: d.budsCaseCharging ? '#FFB800' : '#34C759' });
+        ctx.restore();
+      }
       text(ctx, d.budsName || 'Tus audífonos', b.x + 98, cy - 9, 16, 600, C.text, 'left');
       ctx.save(); ctx.globalAlpha *= smooth((p - 0.2) / 0.4);
       text(ctx, d.budsText || 'Conectados', b.x + 98, cy + 12, 13, 500, C.text2, 'left'); ctx.restore();
@@ -1406,51 +1432,198 @@
     earbud(ctx, cx + s * 0.24, cy - s * 0.06 - f, s * 0.82, true, 0.15);
     earbud(ctx, cx - s * 0.22, cy + s * 0.1 + f, s * 0.86, false, 0.15);
   }
-  // estuche: canto redondeado, línea de la tapa, luz de estado
-  // Estuche de carga de los audífonos (dibujo propio, sin logos), como el de los AirPods Pro:
-  // visto de frente y un poco desde arriba. Mide 4 de ancho por 3 de alto, tiene los bordes de
-  // arriba y abajo casi rectos y las esquinas redondas y continuas. Arriba asoma la cara de la tapa;
-  // la junta de la tapa va a un tercio; la luz de estado en el centro del frente; la ranura de la
-  // correa en el costado derecho.
+  // Piezas que se pintan una vez y se guardan como imagen, justo a la resolución de la pantalla. Así pueden
+  // llevar sombras suaves de verdad sin rehacerlas en cada cuadro, y se ven nítidas (caen en píxeles enteros).
+  // Mientras el tamaño va cambiando se estira la que hay; al quedarse quieto se rehace a la medida.
+  const SPRITES = new Map();
+  function stamp(ctx, key, x, y, hw, hh, paint) {
+    const m = ctx.getTransform ? ctx.getTransform() : null, k = m ? Math.hypot(m.a, m.b) : 0;
+    if (!k || typeof document === 'undefined') { ctx.save(); ctx.translate(x, y); paint(ctx, 1); ctx.restore(); return; }
+    let s = SPRITES.get(key);
+    const off = s ? Math.abs(s.k / k - 1) : 1;
+    if (off > 0.004 && s && s.want !== k && off < 0.6) s.want = k;
+    else if (off > 0.004) {
+      const cv = s ? s.cv : document.createElement('canvas');
+      cv.width = Math.ceil(hw * 2 * k); cv.height = Math.ceil(hh * 2 * k);
+      const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, hw * k, hh * k);
+      paint(c, k);
+      SPRITES.set(key, s = { cv, k, want: k });
+    }
+    const dx = m.a * (x - hw) + m.e, dy = m.d * (y - hh) + m.f;
+    ctx.drawImage(s.cv, x - hw + (Math.round(dx) - dx) / m.a, y - hh + (Math.round(dy) - dy) / m.d, s.cv.width / s.k, s.cv.height / s.k);
+  }
+
+  // Estuche de carga de los audífonos (dibujo propio, sin logos), con las proporciones del de los AirPods Pro:
+  // 60,6 mm de ancho, 45,2 de alto y 21,7 de fondo. Está hecho en piezas para poder abrirlo: la tapa gira
+  // sobre su bisagra de atrás, la boca deja ver los dos huecos y el frente tapa los tallos de los audífonos.
+  // Todo se mide sobre el ancho w, con el origen en el centro del estuche cerrado.
+  const CASE = { h: 0.746, seam: 0.225, d: 0.358, mouth: 0.052, open: 1.72 };
+  const soft = (c, k, px) => { if ('filter' in c) c.filter = px > 0 ? `blur(${(px * k).toFixed(2)}px)` : 'none'; };
+  const casePath = (c, w) => squirclePath(c, -w / 2, -w * CASE.h / 2, w, w * CASE.h, w * 0.335, 0.5);
+  const caseSeam = (w) => w * (CASE.seam - CASE.h / 2);
+  // la boca del estuche: una pastilla muy aplastada, porque se mira casi de frente
+  const mouthPath = (c, w, inset, more) => {
+    const m = w * CASE.mouth - inset * 0.42, x = w * 0.487 - inset, sy = caseSeam(w), b = x * 0.62; // casi recta en el centro, redonda en las puntas
+    if (!more) c.beginPath();
+    c.moveTo(-x, sy); c.bezierCurveTo(-x, sy - m * 0.75, -b - (x - b) * 0.35, sy - m, -b, sy - m); c.lineTo(b, sy - m);
+    c.bezierCurveTo(b + (x - b) * 0.35, sy - m, x, sy - m * 0.75, x, sy); c.bezierCurveTo(x, sy + m * 0.75, b + (x - b) * 0.35, sy + m, b, sy + m);
+    c.lineTo(-b, sy + m); c.bezierCurveTo(-b - (x - b) * 0.35, sy + m, -x, sy + m * 0.75, -x, sy); c.closePath();
+  };
+
+  /** Plástico blanco brillante: el volumen lo dan las sombras del borde y dos reflejos largos a los lados. */
+  function casePlastic(c, w, k) {
+    const H = w * CASE.h, y = -H / 2;
+    const g = c.createLinearGradient(0, y, 0, y + H);
+    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.3, '#F8F8FA'); g.addColorStop(0.72, '#EEEEF1'); g.addColorStop(1, '#D3D3D9');
+    c.fillStyle = g; c.fillRect(-w / 2, y, w, H);
+    c.save();
+    // el borde se curva hacia atrás: se oscurece por dentro del contorno, más por abajo
+    soft(c, k, w * 0.042); c.strokeStyle = 'rgba(112,113,124,0.55)'; c.lineWidth = w * 0.062; casePath(c, w); c.stroke();
+    c.save(); c.translate(0, -w * 0.03); soft(c, k, w * 0.05); c.strokeStyle = 'rgba(104,105,118,0.3)'; c.lineWidth = w * 0.05; casePath(c, w); c.stroke(); c.restore();
+    // reflejos de las dos luces de estudio, siguiendo la curva de los costados
+    soft(c, k, w * 0.011);
+    for (const [side, a] of [[-1, 0.95], [1, 0.7]]) {
+      const rg = c.createLinearGradient(0, y + H * 0.2, 0, y + H * 0.86);
+      rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.3, `rgba(255,255,255,${a})`); rg.addColorStop(0.7, `rgba(255,255,255,${a * 0.8})`); rg.addColorStop(1, 'rgba(255,255,255,0)');
+      c.strokeStyle = rg; c.lineWidth = w * 0.022; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(side * w * 0.405, y + H * 0.2); c.quadraticCurveTo(side * w * 0.452, y + H * 0.5, side * w * 0.4, y + H * 0.84); c.stroke();
+    }
+    // luz ancha de arriba
+    soft(c, k, w * 0.045); c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.ellipse(-w * 0.03, y + H * 0.2, w * 0.27, H * 0.085, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  /** Filo de luz finísimo que separa el blanco del fondo oscuro. */
+  function caseEdge(c, w) { c.lineWidth = Math.max(0.5, w * 0.005); c.strokeStyle = 'rgba(255,255,255,0.5)'; c.stroke(); }
+
+  /** Cerrado: una sola pieza con la junta de la tapa. */
+  function caseClosed(c, w, k) {
+    const sy = caseSeam(w), lw = Math.max(0.65, w * 0.0085);
+    c.save(); casePath(c, w); c.clip(); casePlastic(c, w, k);
+    // la junta: el canto de la tapa recoge luz, la ranura es oscura y el frente vuelve a empezar con un brillo
+    const jg = (a) => { const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, `rgba(58,60,74,${a * 1.25})`); g.addColorStop(0.16, `rgba(78,80,96,${a})`); g.addColorStop(0.84, `rgba(78,80,96,${a})`); g.addColorStop(1, `rgba(58,60,74,${a * 1.25})`); return g; };
+    c.save(); soft(c, k, w * 0.012); c.fillStyle = jg(0.2); c.fillRect(-w / 2, sy - w * 0.018, w, w * 0.036); c.restore();
+    c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(-w / 2, sy - lw * 1.6, w, lw);
+    c.fillStyle = jg(0.66); c.fillRect(-w / 2, sy - lw / 2, w, lw);
+    c.fillStyle = 'rgba(255,255,255,0.95)'; c.fillRect(-w / 2, sy + lw / 2, w, lw * 0.9);
+    c.restore();
+    casePath(c, w); caseEdge(c, w);
+  }
+  /** El frente, de la boca para abajo (tapa los tallos de los audífonos). */
+  function caseFront(c, w, k) {
+    const sy = caseSeam(w), rim = Math.max(0.7, w * 0.012);
+    c.save();
+    c.beginPath(); c.rect(-w, sy, w * 2, w); mouthPath(c, w, 0, true); c.clip('evenodd');
+    c.beginPath(); c.rect(-w, sy, w * 2, w); c.clip();
+    c.save(); casePath(c, w); c.clip(); casePlastic(c, w, k); c.restore();
+    casePath(c, w); caseEdge(c, w);
+    c.restore();
+    // canto pulido de la boca
+    c.save(); c.beginPath(); c.rect(-w, sy, w * 2, w); c.clip();
+    casePath(c, w); c.clip();
+    c.strokeStyle = 'rgba(120,121,132,0.32)'; c.lineWidth = rim; mouthPath(c, w, -rim * 0.9); c.stroke();
+    c.strokeStyle = '#FFFFFF'; c.lineWidth = rim; mouthPath(c, w, rim * 0.1); c.stroke();
+    c.restore();
+  }
+  /** La boca: el canto de atrás, el hueco en sombra y los dos pozos. */
+  function caseMouth(c, w, k) {
+    const sy = caseSeam(w), m = w * CASE.mouth;
+    mouthPath(c, w, 0); c.fillStyle = '#F4F4F7'; c.fill();
+    c.save(); mouthPath(c, w, w * 0.02); c.clip();
+    const g = c.createLinearGradient(0, sy - m, 0, sy + m); g.addColorStop(0, '#9C9DA8'); g.addColorStop(0.5, '#C8C8CF'); g.addColorStop(1, '#DCDCE3');
+    c.fillStyle = g; c.fillRect(-w / 2, sy - m, w, m * 2);
+    for (const side of [-1, 1]) {
+      const wx = side * w * 0.215, wg = c.createRadialGradient(wx, sy + m * 0.1, 0, wx, sy + m * 0.1, w * 0.15);
+      wg.addColorStop(0, '#24252B'); wg.addColorStop(0.62, '#4B4C55'); wg.addColorStop(1, 'rgba(122,123,134,0)');
+      c.fillStyle = wg; c.save(); c.translate(0, sy + m * 0.1); c.scale(1, 0.24); c.translate(0, -(sy + m * 0.1)); c.beginPath(); c.arc(wx, sy + m * 0.1, w * 0.15, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    c.restore();
+  }
+  /** La tapa girada a: 0 = cerrada, 1 rad = a medias, CASE.open = abierta del todo (se le ve el interior). */
+  function caseLid(c, w, k, a) {
+    const hinge = caseSeam(w) - w * CASE.mouth * 0.55 * Math.min(1, a), inH = w * CASE.d * Math.sin(a), outH = w * CASE.seam * Math.max(0, Math.cos(a));
+    const total = inH + outH, top = hinge - total, W = w * 0.985;
+    // por fuera: el mismo plástico; se oscurece al inclinarse hacia atrás
+    const r = Math.min(w * 0.335, total * 0.98), bot = Math.min(inH / 2, w * CASE.d / 2);
+    c.save();
+    c.beginPath(); c.moveTo(-W / 2, hinge - bot);
+    c.bezierCurveTo(-W / 2, hinge - bot - (total - bot) * 0.62, -W / 2 + r * 0.42, top, -W / 2 + r, top);
+    c.lineTo(W / 2 - r, top);
+    c.bezierCurveTo(W / 2 - r * 0.42, top, W / 2, hinge - bot - (total - bot) * 0.62, W / 2, hinge - bot);
+    c.bezierCurveTo(W / 2, hinge - bot * 0.4, W / 2 - bot * 0.5, hinge, W / 2 - bot, hinge);
+    c.lineTo(-W / 2 + bot, hinge);
+    c.bezierCurveTo(-W / 2 + bot * 0.5, hinge, -W / 2, hinge - bot * 0.4, -W / 2, hinge - bot);
+    c.closePath();
+    const og = c.createLinearGradient(0, top, 0, hinge); og.addColorStop(0, '#FFFFFF'); og.addColorStop(0.55, '#F3F3F6'); og.addColorStop(1, '#D9DAE1');
+    if (outH > 0.2) { c.fillStyle = og; c.fill(); caseEdge(c, w); }
+    c.restore();
+    if (inH < 0.6) return;
+    // por dentro: canto claro, cavidad en sombra por arriba y los dos huecos donde encajan las cabezas
+    const pill = (inset) => squirclePath(c, -W / 2 + inset, hinge - inH + inset * Math.sin(a), W - inset * 2, Math.max(0.2, inH - inset * 2 * Math.sin(a)), Math.max(0.1, inH / 2 - inset * Math.sin(a)), 0.3);
+    c.save();
+    pill(w * 0.004); const rg = c.createLinearGradient(0, hinge - inH, 0, hinge); rg.addColorStop(0, '#FFFFFF'); rg.addColorStop(1, '#E4E4EA'); c.fillStyle = rg; c.fill(); if (outH <= 0.2) caseEdge(c, w);
+    pill(w * 0.03); c.clip();
+    const ig = c.createLinearGradient(0, hinge - inH, 0, hinge); ig.addColorStop(0, '#A4A5AF'); ig.addColorStop(0.34, '#C6C7CE'); ig.addColorStop(0.8, '#E3E3E9'); ig.addColorStop(1, '#F1F1F4');
+    c.fillStyle = ig; c.fillRect(-w / 2, hinge - inH, w, inH);
+    for (const side of [-1, 1]) {
+      const hx = side * w * 0.215, hy = hinge - inH * 0.5, hr = w * 0.165;
+      c.save(); c.translate(hx, hy); c.scale(1, Math.max(0.05, Math.sin(a)) * 0.78);
+      const hg = c.createRadialGradient(0, -hr * 0.25, hr * 0.1, 0, 0, hr); hg.addColorStop(0, 'rgba(116,117,128,0.6)'); hg.addColorStop(0.72, 'rgba(142,143,154,0.32)'); hg.addColorStop(1, 'rgba(255,255,255,0.0)');
+      c.fillStyle = hg; c.beginPath(); c.arc(0, 0, hr, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = w * 0.007; c.beginPath(); c.arc(0, 0, hr * 0.93, Math.PI * 0.12, Math.PI * 0.88); c.stroke();
+      c.restore();
+    }
+    c.restore();
+    // bisagra metálica, en el centro
+    const bw = w * 0.3, bh = Math.max(0.8, w * 0.02), bg = c.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+    bg.addColorStop(0, '#8E909C'); bg.addColorStop(0.3, '#E8E9EE'); bg.addColorStop(0.55, '#A9ABB6'); bg.addColorStop(0.8, '#F0F0F4'); bg.addColorStop(1, '#8E909C');
+    c.save(); c.globalAlpha *= clamp((a - 0.9) / 0.5, 0, 1); c.fillStyle = bg; rrect(c, -bw / 2, hinge - bh * 0.9, bw, bh, bh / 2); c.fill(); c.restore();
+  }
+  /** Luz de estado: un puntito hundido en el plástico, con su halo cuando está encendida. on: 0 → 1. */
+  function caseLed(ctx, x, y, w, color, on) {
+    const ly = y + caseSeam(w) + w * 0.17, lr = Math.max(0.85, w * 0.0165);
+    ctx.fillStyle = 'rgba(60,62,76,0.32)'; ctx.beginPath(); ctx.arc(x, ly, lr * 1.35, 0, Math.PI * 2); ctx.fill();
+    if (!color || on <= 0) return;
+    ctx.save(); ctx.globalAlpha *= on;
+    const hr = lr * 4.2, hg = ctx.createRadialGradient(x, ly, lr * 0.5, x, ly, hr);
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, ly, lr, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha *= 0.5; hg.addColorStop(0, color); hg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, ly, hr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  const caseShadow = (c, w, k) => { c.save(); c.globalAlpha *= 0.45; soft(c, k, w * 0.03); c.fillStyle = '#000'; c.beginPath(); c.ellipse(0, w * CASE.h * 0.515, w * 0.36, w * 0.032, 0, 0, Math.PI * 2); c.fill(); c.restore(); };
+  // Estuche cerrado, centrado en (cx, cy). s: tamaño (el ancho es 1,26 s); led: color de la luz.
   function budsCase(ctx, cx, cy, s, led) {
-    const w = s * 1.26, H = w * 0.746, top = H * 0.13, h = H - top;
-    const x = cx - w / 2, y0 = cy - H / 2, y = y0 + top, r = h * 0.34;
-    const big = s >= 30, path = (yy, hh, rr) => squirclePath(ctx, x, yy, w, hh, rr, 0.85);
-    // sombra suave en el suelo
-    ctx.save(); ctx.globalAlpha *= 0.4; if (big && 'filter' in ctx) ctx.filter = `blur(${(s * 0.06).toFixed(1)}px)`;
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(cx, y + h + s * 0.025, w * 0.42, s * 0.045, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    // cara de arriba de la tapa: una superficie clara que asoma detrás del frente
-    ctx.save(); path(y0, h * 0.6, r); ctx.clip();
-    const tg = ctx.createLinearGradient(0, y0, 0, y0 + top * 2);
-    tg.addColorStop(0, '#FDFDFE'); tg.addColorStop(1, '#E9E9EE');
-    ctx.fillStyle = tg; ctx.fillRect(x, y0, w, h * 0.6);
-    ctx.restore();
-    // frente: blanco brillante, un poco abombado (más luz en el centro, sombra hacia los lados y abajo)
-    ctx.save(); path(y, h, r); ctx.clip();
-    const g = ctx.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, '#FBFBFD'); g.addColorStop(0.4, '#F3F3F6'); g.addColorStop(0.8, '#E2E2E8'); g.addColorStop(1, '#CFCFD7');
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-    const rg = ctx.createRadialGradient(cx - w * 0.08, y + h * 0.35, 0, cx, y + h * 0.45, w * 0.62);
-    rg.addColorStop(0, 'rgba(255,255,255,0.75)'); rg.addColorStop(0.55, 'rgba(255,255,255,0)'); rg.addColorStop(1, 'rgba(110,110,125,0.28)');
-    ctx.fillStyle = rg; ctx.fillRect(x, y, w, h);
-    // canto de arriba del frente: un brillo fino donde se dobla hacia la tapa
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(x, y, w, Math.max(0.8, s * 0.012));
-    // junta de la tapa: línea fina oscura con su brillo debajo
-    const sy = y + h * 0.27, lw = Math.max(0.7, s * 0.01);
-    ctx.fillStyle = 'rgba(80,80,92,0.5)'; ctx.fillRect(x, sy, w, lw);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x, sy + lw, w, lw * 0.8);
-    const ug = ctx.createLinearGradient(0, sy + lw * 2, 0, sy + h * 0.1);
-    ug.addColorStop(0, 'rgba(0,0,0,0.05)'); ug.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = ug; ctx.fillRect(x, sy + lw * 2, w, h * 0.1);
-    ctx.restore();
-    // ranura de la correa en el costado derecho
-    if (big) { ctx.fillStyle = 'rgba(90,90,102,0.6)'; rrect(ctx, x + w - s * 0.018, y + h * 0.42, s * 0.016, h * 0.18, s * 0.008); ctx.fill(); }
-    // silueta: una línea de luz finísima que la separa del fondo oscuro
-    ctx.save(); path(y0 + 0.4, H - 0.8, r); ctx.lineWidth = Math.max(0.5, s * 0.007); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke(); ctx.restore();
-    // luz de estado en el centro del frente
-    const ly = y + h * 0.56, lr = Math.max(0.9, s * 0.022);
-    ctx.fillStyle = 'rgba(40,40,48,0.3)'; ctx.beginPath(); ctx.arc(cx, ly, lr * 1.3, 0, Math.PI * 2); ctx.fill();
-    if (led) { ctx.save(); ctx.shadowColor = led; ctx.shadowBlur = s * 0.08; ctx.fillStyle = led; ctx.beginPath(); ctx.arc(cx, ly, lr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    const w = s * 1.26;
+    stamp(ctx, 'cerrado' + w.toFixed(1), cx, cy, w * 0.56, w * 0.47, (c, k) => { caseShadow(c, w, k); caseClosed(c, w, k); });
+    caseLed(ctx, cx, cy, w, led, 1);
+  }
+  // El estuche abriéndose. lid: 0 cerrado → 1 abierto; out: 0 los audífonos dentro → 1 fuera, flotando;
+  // on: la luz de estado. (cx, cy): el centro del estuche cerrado. La abertura se dibuja de atrás hacia delante.
+  function budsCaseOpen(ctx, cx, cy, w, o) {
+    if (o.lid <= 0.001) { budsCase(ctx, cx, cy, w / 1.26, null); caseLed(ctx, cx, cy, w, o.led, o.on); return; }
+    const sy0 = cy + caseSeam(w), a = CASE.open * o.lid, hw = w * 0.56, hh = w * 0.8, key = w.toFixed(1);
+    stamp(ctx, 'sombra' + key, cx, cy, hw, hh, (c, k) => caseShadow(c, w, k));
+    if (o.lid > 0.999 && o.lid < 1.001) stamp(ctx, 'tapa' + key, cx, cy, hw, hh, (c, k) => caseLid(c, w, k, CASE.open));
+    else { ctx.save(); ctx.translate(cx, cy); caseLid(ctx, w, 1, a); ctx.restore(); }
+    stamp(ctx, 'boca' + key, cx, cy, hw, hh, (c, k) => caseMouth(c, w, k));
+    // dentro, las cabezas asoman por la boca; al salir suben, crecen un poco y se separan
+    const lip = a < 1.2 ? sy0 - w * (CASE.d * Math.sin(a) - 0.03) : -1e4;
+    const e = o.out, bh = w * (0.5 + 0.2 * e), f = o.float || 0;
+    for (const [side, dir] of [['right', 1], ['left', -1]]) {
+      const y0 = sy0 + bh * 0.5 - w * 0.2, y1 = cy - w * (dir > 0 ? 0.68 : 0.57), y = y0 + (y1 - y0) * e + f * dir * e;
+      const x = cx + dir * w * (0.215 + 0.045 * e);
+      ctx.save();
+      if (e < 0.98) { const cut = sy0 + w * CASE.mouth * 0.7, top = Math.max(lip, cy - w * 3); ctx.beginPath(); ctx.rect(cx - w, top, w * 2, Math.max(0, cut - top)); ctx.clip(); }
+      budOne(ctx, x, y, bh, side, 0);
+      ctx.restore();
+    }
+    stamp(ctx, 'frente' + key, cx, cy, hw, hh, (c, k) => caseFront(c, w, k));
+    caseLed(ctx, cx, cy, w, o.led, o.on);
+  }
+  // Los tiempos del aviso: entra, se abre la tapa, salen los audífonos y se enciende la luz.
+  const BUDS_OPEN = { lid: 1, out: 1, down: 1, on: 1 };
+  function budsOpening(p) {
+    if (p >= 1.6) return BUDS_OPEN;
+    return { lid: p < 0.36 ? 0 : p >= 1.05 ? 1 : easeSpring((p - 0.36) / 0.69), down: smooth((p - 0.4) / 0.75), out: easeOut(clamp((p - 0.72) / 0.88, 0, 1)), on: smooth((p - 0.95) / 0.35) };
   }
   // anillo de batería al estilo del sistema: verde, rojo si está baja; se llena al aparecer
   function batRing(ctx, cx, cy, r, frac, k, lw) {
@@ -1682,6 +1855,8 @@
     glowMasks.clear();
     if (blurLayer) { blurLayer.width = 1; blurLayer.height = 1; }
     if (glowTmp) { glowTmp.width = 1; glowTmp.height = 1; }
+    for (const s of SPRITES.values()) freeCanvas(s.cv);
+    SPRITES.clear();
   }
   const GLOW2 = ['#36D1E6', '#B36BFF', '#FF5E8A', '#FFB86B', '#5B8CFF', '#36D1E6'];
   // La luz de IA exactamente como en el borrador (anillo de colores con desenfoque). Se usa en el panel IA
@@ -2114,7 +2289,7 @@
       ctx.fillStyle = gl; ctx.fillRect(x, top, sw, sh);
       const ent = easeSpring(clamp(p / 0.7, 0, 1));
       budsPair(ctx, scx, top + 56 + (1 - ent) * 14, 70, t, true);
-      budsCase(ctx, scx, top + 138 + (1 - ent) * 8, 66, d.budsCaseCharging ? '#FFB800' : '#34C759');
+      budsCase(ctx, scx, top + 133 + (1 - ent) * 8, 66, d.budsCaseCharging ? '#FFB800' : '#34C759');
       ctx.restore();
       text(ctx, d.budsName || 'Tus audífonos', scx, top + sh - 34, 15, 600, C.text, 'center');
       ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(scx - 36, top + sh - 15, 3.5, 0, Math.PI * 2); ctx.fill();
@@ -2127,7 +2302,7 @@
       bats.forEach(([l, v, ch, kind], i) => {
         const cx2 = rx + cw * i + cw / 2, cy2 = top + 36;
         batRing(ctx, cx2, cy2, 22, (v || 0) / 100, smooth((p - 0.2 - i * 0.12) / 0.9), 4);
-        if (kind === 'C') budsCase(ctx, cx2, cy2, 17, null); else budOne(ctx, cx2 + (kind === 'R' ? 1 : -1), cy2, 27, kind === 'R' ? 'right' : 'left', t);
+        if (kind === 'C') budsCase(ctx, cx2, cy2, 18, ch ? '#FFB800' : '#34C759'); else budOne(ctx, cx2 + (kind === 'R' ? 1 : -1), cy2, 27, kind === 'R' ? 'right' : 'left', t);
         if (ch) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx2 + 16, cy2 - 16, 7, 0, Math.PI * 2); ctx.fill(); bolt(ctx, cx2 + 16, cy2 - 16, 10); }
         text(ctx, v == null ? '—' : Math.round(v * clamp(fk * 1.2, 0, 1)) + ' %', cx2, top + 72, 13, 600, v != null && v <= 20 ? C.red : C.text, 'center');
         text(ctx, l, cx2, top + 86, 10.5, 500, C.text3, 'center');
@@ -3234,7 +3409,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, setNow: (t) => { NOW = t; }, idleAwake, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, setNow: (t) => { NOW = t; }, idleAwake, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

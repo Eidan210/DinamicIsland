@@ -33,6 +33,7 @@ import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.j
 import { getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
+import { finishHiddenAnimations } from './hidden-animations.js';
 import { iaWheel, iaScrolling } from './michi-panel.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, waitFor } from './lienzo-ritmo.js';
 import { panelProto, flushTab, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
@@ -79,6 +80,7 @@ let raf = 0;
 let rest = 0; // temporizador hasta el siguiente cuadro cuando la isla está en calma
 let refreshMs = 1000 / 60; // lo que tarda la pantalla en refrescar (se aprende sola: 60, 144, 240 Hz…)
 let lastRaf = 0;
+let waited = false; // el cuadro viene de una espera ya cumplida
 let pace = 0; // cuadros por segundo pedidos (0 = al ritmo de la pantalla)
 let due = 0; // cuándo toca el siguiente cuadro
 let livelyAt = 0; // la última vez que algo cambió (hasta FULL_AFTER_MS después, ritmo completo)
@@ -290,7 +292,7 @@ function feed(d, t, now, dt = 1 / 60) {
     }
     d.claudeWaiting = s?.status === 'waiting';
     if (s?.startedAt) d.claudeElapsed = ((s.endedAt || now) - s.startedAt) / 1000;
-    if (proto === 'hecho' && d.checkAt == null) d.checkAt = t;
+    if (proto === 'hecho' && d.checkAt == null) d.checkAt = isMotionReduced() ? t - 10 : t;
     d.checkK = d.checkAt != null ? Math.max(0, Math.min(1, (t - d.checkAt - 0.12) / 0.35)) : 1;
   } else d.checkAt = null;
   if (proto === 'iaRapida') feedQuick(d, t);
@@ -307,6 +309,9 @@ function feed(d, t, now, dt = 1 / 60) {
     d.budsCase = lv('case') ?? 0;
     d.budsCaseCharging = bat?.case?.charging === true;
     d.budsCaseKnown = lv('case') != null;
+    // unos audífonos cualquiera no traen este estuche (los AirPods Max tampoco)
+    d.budsHasCase = document.getElementById('alert')?.dataset.kind === 'airpods';
+    d.still = isMotionReduced(); // sin movimiento: el estuche aparece ya abierto
   }
   if (proto === 'bateria') {
     d.batLevel = battery.level;
@@ -579,7 +584,7 @@ function apply() {
   // se hace un momento después, cuando la isla ya se cerró, y solo si sigue cerrada
   if ((proto.startsWith('panel') || proto === 'iaRapida' || mode === 'marco') && !nextProto.startsWith('panel') && nextProto !== 'iaRapida') {
     clearTimeout(closeTrim);
-    closeTrim = setTimeout(() => { if (quietIsland()) { M.H.dropCaches?.(); window.notch?.trimMemory?.(); } }, 1600);
+    closeTrim = setTimeout(() => { if (quietIsland()) { finishHiddenAnimations(); M.H.dropCaches?.(); window.notch?.trimMemory?.(); } }, 1600);
   }
   const wasLienzo = mode === 'lienzo';
   if (nextMode === 'lienzo') {
@@ -593,7 +598,14 @@ function apply() {
     if (nextProto === 'soltar' && proto !== 'soltar') { drop.near = 0; drop.droppedAt = null; drop.k = 0; }
     isl.set(nextProto);
     if (!wasLienzo) isl.prev = null;
-    if (isMotionReduced()) isl.snap(M.SHAPES[nextProto].w, M.SHAPES[nextProto].h, M.SHAPES[nextProto].r);
+    if (isMotionReduced()) {
+      // Sin animaciones se pinta un solo cuadro: tiene que ser el último, con todo ya en su sitio.
+      // (Antes era el primero del cambio, y la isla se quedaba a medias con lo que había antes.)
+      isl.snap(M.SHAPES[nextProto].w, M.SHAPES[nextProto].h, M.SHAPES[nextProto].r);
+      isl.tab.x = isl.tab.target; // la pestaña marcada, también
+      isl.prev = null;
+      isl.changedAt = isl.data.stateAt = isl.t - 10;
+    }
     setDomSize(M.SHAPES[nextProto]);
     island.dataset.michiCanvas = 'on';
     island.dataset.michiDraw = nextProto;
@@ -669,7 +681,9 @@ function nextFrame(fps, ms) {
 function askFrame() {
   const wait = pace ? waitFor(due, performance.now(), refreshMs) : 0;
   if (!wait) { raf = requestAnimationFrame(frame); return; }
-  rest = setTimeout(() => { rest = lastRaf = 0; if (!raf && !suspended) raf = requestAnimationFrame(frame); }, wait);
+  // Tras una espera el navegador entrega el cuadro con la hora del refresco anterior: comparar esa hora
+  // decía «aún no toca» y se pedía otro (uno de cada tres cuadros en reposo se tiraba). Ya se esperó: toca.
+  rest = setTimeout(() => { rest = lastRaf = 0; waited = true; if (!raf && !suspended) raf = requestAnimationFrame(frame); }, wait);
 }
 
 function union(a, b) {
@@ -707,7 +721,9 @@ function frame(ms) {
   if (lastRaf) refreshMs = learnRefresh(refreshMs, ms - lastRaf);
   lastRaf = ms;
   // aún no toca (lienzo-ritmo.js): se deja pasar este refresco. Si algo acaba de cambiar, se pinta ya
-  if (pace && lastT && !isDue(ms, due, refreshMs) && performance.now() - livelyAt > FULL_AFTER_MS) { askFrame(); return; }
+  const onTime = waited || isDue(ms, due, refreshMs);
+  waited = false;
+  if (pace && lastT && !onTime && performance.now() - livelyAt > FULL_AFTER_MS) { askFrame(); return; }
   const now = Date.now();
   // en calma los cuadros van más separados: el tiempo del dibujo sigue siendo el real
   const dt = lastT ? Math.min(area.calm ? 0.2 : 0.05, (ms - lastT) / 1000) : 1 / 60;
@@ -890,11 +906,13 @@ function checkRest() {
   const now = performance.now();
   if (resting) {
     if (!quietIsland()) markUse();
+    else finishHiddenAnimations();
     return;
   }
   if (now - lastUse < REST_AFTER_MS) return;
   if (!quietIsland()) { lastUse = now; return; }
   resting = true;
+  finishHiddenAnimations();
   document.documentElement.dataset.michiRest = 'on';
   M.H.dropCaches?.();
   if (ghost) { ghost.c.width = 0; ghost = null; }
@@ -1302,7 +1320,7 @@ export function initMichiLienzo() {
     im.onload = () => M.H.setBuds(im, side);
     im.src = `../assets/airpods-pro-2-${side}.png`;
   }
-  window.notch?.airpods?.onChange?.((next) => { buds = next; });
+  window.notch?.airpods?.onChange?.((next) => { buds = next; if (isMotionReduced()) wake(); });
   window.notch?.airpods?.getState?.().then((next) => { buds = next; }).catch(() => {});
   // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…
   const watch = new MutationObserver(() => { apply(); wake(); });

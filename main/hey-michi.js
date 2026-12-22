@@ -338,7 +338,7 @@ async function interpret(heard) {
   if (local?.textReady?.()) {
     try {
       const raw = await local.complete(core.buildAiMessages(heard, { now }), AbortSignal.timeout(45_000),
-        { schema: core.aiSchema(), maxTokens: 220, temperature: 0 });
+        { schema: core.aiSchema(), maxTokens: 220, temperature: 0, keepWarmMs: 90_000 });
       const action = core.validateAction(raw);
       if (action) return action;
     } catch { /* si el motor local falla, prueba la IA rápida */ }
@@ -385,7 +385,7 @@ async function summarizeText(prompt) {
   const local = d().localAi?.();
   if (local?.textReady?.()) {
     try {
-      const text = await local.complete([{ role: 'user', content: prompt }], AbortSignal.timeout(60_000), { maxTokens: 300, temperature: 0.2 });
+      const text = await local.complete([{ role: 'user', content: prompt }], AbortSignal.timeout(60_000), { maxTokens: 300, temperature: 0.2, keepWarmMs: 90_000 });
       if (String(text || '').trim()) return { ok: true, text: String(text).trim() };
     } catch { /* sigue con la IA rápida */ }
   }

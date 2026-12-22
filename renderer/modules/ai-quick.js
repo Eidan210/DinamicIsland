@@ -14,6 +14,7 @@ import { testLight, stopLightByName, syncQuickAiLight } from './light.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
 import { showComputerOutcome, clearComputerOutcome } from './computer.js';
 import { evaluateQuickExpression } from './quick-eval.js';
+import { announceTyping, stopTyping } from './local-ai.js';
 import { revealWords, INK } from './answer-reveal.js';
 import { TRANSLATE_LANGUAGES, languageLabelByCode } from './translate-langs.js';
 import { createUndoHistory } from './undo-history.js';
@@ -1011,6 +1012,10 @@ export function initAiQuick() {
     else void submitQuery();
   });
   inputEl?.addEventListener('input', syncQuickInput);
+  inputEl?.addEventListener('input', () => {
+    const selection = selectedProvider();
+    if (currentMode === 'ask' && (selection === 'local' || (selection === 'auto' && state.settings.chatProvider === 'local'))) announceTyping(inputEl.value, true);
+  });
   $('ai-quick-retry')?.addEventListener('click', () => {
     if (isWorking || queryComputer || quickViewEl.dataset.phase !== 'error') return;
     inputEl?.focus({ preventScroll: true });
@@ -1653,6 +1658,7 @@ async function submitQuery(quickTask = 'ask') {
   const rawText = inputEl ? (inputEl.value || '').trim() : '';
   let text = rawText;
   if (!text && !explain) return;
+  stopTyping();
   const computer = $('quick-computer');
   const useComputer = quickTask === 'ask' && Boolean(computer?.checked && !computer.disabled)
     && (quickProvider !== 'auto' || asksToUseComputer(rawText));

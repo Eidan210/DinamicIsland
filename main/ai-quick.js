@@ -52,6 +52,7 @@ function openAiQuick(data = {}) {
     return;
   }
   state.aiQuickOpen = true;
+  require('./local-ai').syncLocalAiSection();
 
   if (state.settings && state.settings.aiActiveAppChip) {
     sendToHelper('get-foreground');
@@ -78,6 +79,7 @@ function closeAiQuick(options = { restoreFocus: true }) {
   if (!win || win.isDestroyed()) return;
 
   state.aiQuickOpen = false;
+  require('./local-ai').syncLocalAiSection();
   sendToRenderer('ai:quick-hide');
 
   if (!state.isExpanded) {

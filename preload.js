@@ -610,6 +610,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     getState: () => ipcRenderer.invoke('chat:get'),
     /** Manda un mensaje. options: { provider, claudeModel }. Devuelve (Promise) { ok, error? }. */
     send: (text, options) => ipcRenderer.invoke('chat:send', String(text), options ?? {}),
+    /** Estás escribiendo con la IA local elegida: el motor se va abriendo mientras tanto. */
+    typing: (text, quick) => ipcRenderer.send('chat:typing', String(text ?? '').slice(0, 20000), quick === true),
     /** Copia al portapapeles el texto completo de un mensaje por su id. */
     copy: (id) => ipcRenderer.invoke('chat:copy', String(id)),
     open: () => ipcRenderer.send('chat:open'),

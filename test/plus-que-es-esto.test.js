@@ -153,7 +153,7 @@ test('«¿Qué es esto?» manda la captura a Qwen3-VL y la respuesta sale en la 
   assert.deepEqual(await aiChat.sendChat('', { provider: 'auto', quickTask: 'explain' }), { ok: true });
   await nextTurn();
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].options, { vision: true, maxTokens: 600 });
+  assert.deepEqual(calls[0].options, { section: true, vision: true, maxTokens: 600 });
   assert.equal(calls[0].messages[1].content[0].image_url.url, IMAGE);
   assert.match(calls[0].messages[1].content[1].text, /Visual Studio Code/);
   const [question, answer] = aiChat.getChatState().messages.slice(-2);

@@ -209,7 +209,7 @@ async function translateLocally(prompt) {
     await getLocalAi().generate([
       { role: 'system', content: 'Traduce el texto proporcionado usando el formato solicitado.' },
       { role: 'user', content: prompt },
-    ], chunk => { rawText += chunk; }, controller.signal);
+    ], chunk => { rawText += chunk; }, controller.signal, { section: true });
     return { rawText, model: localModel.name };
   } finally { if (localTranslation === controller) localTranslation = null; }
 }

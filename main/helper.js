@@ -56,6 +56,11 @@ function onHelperStatus(listener) {
 }
 
 /** Cómo está ahora: 'starting', 'ok', 'missing', 'unsupported' o 'error'. */
+/** El proceso del ayudante, para medir lo que gasta (npm run perf). */
+function getHelperPid() {
+  return helper.process?.pid || null;
+}
+
 function getHelperStatus() {
   return helper.status;
 }
@@ -249,4 +254,4 @@ function handleHelperLine(line) {
   }
 }
 
-module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus, supportsGamingTelemetry };
+module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus, getHelperPid, supportsGamingTelemetry };

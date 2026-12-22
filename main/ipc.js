@@ -329,6 +329,7 @@ function registerIpcHandlers() {
     await aiChat.initChatMemory();
     return aiChat.sendChat(String(text), options && typeof options === 'object' ? options : {});
   });
+  onRendererMessage('chat:typing', (text, quick) => aiChat.prepareLocal(typeof text === 'string' ? text : '', quick === true));
   onRendererRequest('chat:copy', (id) => aiChat.copyMessage(String(id)));
   onRendererMessage('chat:open', () => notchWindow.openTab('ai', { chat: true }));
   onRendererMessage('chat:cancel', () => aiChat.cancelChat());

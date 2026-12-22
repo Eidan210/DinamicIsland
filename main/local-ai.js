@@ -49,6 +49,51 @@ function gpuArgs(mode) {
   return mode === 'off' ? ['--n-gpu-layers', '0'] : ['--n-gpu-layers', '999'];
 }
 
+// La memoria del motor crece con los tokens que se le reservan (unos 147 KB por token, más de 1 GB con
+// 8192). Se reserva solo lo que cabe en cada pregunta: las respuestas son idénticas, porque el modelo
+// es el mismo y lo que sobra nunca se usa.
+const CONTEXT_SIZES = [2048, 4096, 8192];
+const MAX_CONTEXT = CONTEXT_SIZES.at(-1);
+const IMAGE_TOKENS = 1200; // una captura de 1280 × 800, lo más grande que se manda
+
+/** Cuántos tokens puede ocupar un texto, contando por arriba (medido con el propio modelo). */
+function estimateTokens(text) {
+  let total = 0;
+  let run = 0; // letras seguidas sin un espacio: las claves y el base64 se parten mucho más que las palabras
+  for (const char of String(text ?? '')) {
+    const code = char.codePointAt(0);
+    if (code <= 32) { total += 0.35; run = 0; continue; }
+    run += 1;
+    if (code >= 48 && code <= 57) total += run === 1 ? 1.65 : 1; // cada cifra es un token, y el espacio de delante otro
+    else if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 0xc0 && code < 0x250)) total += run > 24 ? 0.85 : 0.42;
+    else if (code < 128) total += 0.7; // signos y código
+    else total += char.length > 1 ? 3 : 1.1; // otros alfabetos y emojis
+  }
+  return Math.ceil(total);
+}
+
+/** El contexto más pequeño en el que caben los mensajes y la respuesta más larga permitida. */
+function contextFor(messages, { maxTokens = 720, vision = false } = {}) {
+  let tokens = 0;
+  for (const { content } of messages || []) {
+    tokens += 12; // lo que añade la plantilla del chat a cada mensaje
+    for (const part of Array.isArray(content) ? content : [{ text: content }]) {
+      tokens += part?.type === 'image_url' ? IMAGE_TOKENS : estimateTokens(part?.text);
+    }
+  }
+  const needed = tokens * 1.1 + maxTokens + 64;
+  const sizes = vision ? CONTEXT_SIZES.slice(1) : CONTEXT_SIZES;
+  return sizes.find(size => needed <= size) || MAX_CONTEXT;
+}
+
+// Cuánto sigue el motor en memoria al terminar. Antes eran 90 s siempre, con más de 1 GB ocupado.
+const KEEP = Object.freeze({
+  closed: 1_000, // la sección de IA ya está cerrada
+  open: 10_000, // sigue abierta, por si preguntas otra vez
+  typing: 20_000, // estás escribiendo: cuenta desde la última tecla
+  other: 30_000, // otras funciones (mejorar un texto, resumir…); las seguidas piden más con keepWarmMs
+});
+
 function portOnLoopback() {
   return new Promise((resolve, reject) => {
     const listener = net.createServer().once('error', reject);
@@ -199,13 +244,17 @@ function createDownloader({ directory, pack, onChange }) {
   return { state, download, cancel() { controller?.abort(); }, ready };
 }
 
-function createLocalAi({ directory, executable, onState = () => {}, onVisionState = () => {}, gpu = () => 'auto' }) {
+function createLocalAi({ directory, executable, onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now }) {
   const engineMissing = () => !fs.existsSync(executable);
   const text = createDownloader({ directory, pack: model, onChange: () => onState(getState()) });
   const vision = createDownloader({ directory, pack: visionModel, onChange: () => onVisionState(getVisionState()) });
   let server;
   let idleTimer;
   let generation = Promise.resolve();
+  let jobs = 0; // respuestas en marcha o en cola
+  let warming = null;
+  let sectionOpen = false;
+  const until = { section: 0, other: 0 }; // hasta cuándo lo necesita la sección de IA y hasta cuándo las demás funciones
 
   function getState() {
     const metadata = { name: model.name };
@@ -231,31 +280,67 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
 
   function stopServer() {
     clearTimeout(idleTimer);
+    until.section = until.other = 0;
     const child = server?.child;
     server = null;
     child?.kill();
   }
 
-  function serverArgs(pack, port, alias, gpuMode) {
+  /** Suelta el motor (y su memoria) cuando vence el plazo más largo de los dos. */
+  function planRelease() {
+    clearTimeout(idleTimer);
+    if (!server || jobs) return; // al terminar la última respuesta se vuelve a contar
+    idleTimer = setTimeout(() => { stopServer(); onRelease(); }, Math.max(0, until.section - now(), until.other - now()));
+    idleTimer.unref?.();
+  }
+
+  /** La isla avisa al abrir y cerrar la IA: al cerrarla no hay por qué esperar. */
+  function setSectionOpen(open) {
+    if (sectionOpen === (open === true)) return;
+    sectionOpen = open === true;
+    if (sectionOpen) return;
+    until.section = Math.min(until.section, now() + KEEP.closed);
+    if (!jobs) warming?.abort();
+    planRelease();
+  }
+
+  /** Estás escribiendo una pregunta: el motor se va abriendo, y así soltarlo pronto no se nota. */
+  function warm(messages, options = {}) {
+    if (jobs || warming || !sectionOpen) return false;
+    const context = contextFor(messages, options);
+    until.section = Math.max(until.section, now() + KEEP.typing);
+    if (server?.pack === model.file && server.context >= context) { planRelease(); return false; }
+    if (engineMissing() || text.state().phase !== 'ready') return false;
+    const own = new AbortController();
+    warming = own;
+    clearTimeout(idleTimer);
+    generation = generation.then(() => ensureServer(model, context, own.signal))
+      .then(() => { until.section = Math.max(until.section, now() + (sectionOpen ? KEEP.typing : KEEP.closed)); }, stopServer)
+      .finally(() => { warming = null; planRelease(); });
+    return true;
+  }
+
+  function serverArgs(pack, port, alias, gpuMode, context) {
     const threads = String(Math.max(1, Math.min(6, os.availableParallelism() - 2)));
     return [
       '--model', path.join(directory, pack.file),
       ...(pack.projector ? ['--mmproj', path.join(directory, pack.projector.file)] : []),
       '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
-      '--ctx-size', '8192', '--parallel', '1', '--threads', threads, '--no-webui', '--jinja',
+      '--ctx-size', String(context), '--parallel', '1', '--threads', threads, '--no-webui', '--jinja',
+      '--cache-ram', '0', // sin copias de las conversaciones anteriores en la RAM (guardaba hasta 8 GB)
       ...gpuArgs(gpuMode),
     ];
   }
 
-  async function startServer(pack, gpuMode, signal) {
+  async function startServer(pack, gpuMode, context, signal) {
     const port = await portOnLoopback();
     signal.throwIfAborted();
     const key = randomUUID();
     const alias = `notch-${randomUUID()}`;
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
-    const child = spawn(executable, serverArgs(pack, port, alias, gpuMode),
+    const child = spawn(executable, serverArgs(pack, port, alias, gpuMode, context),
       { cwd: path.dirname(executable), windowsHide: true, stdio: 'ignore', env: { ...env, LLAMA_API_KEY: key } });
-    const instance = { child, pack: pack.file, gpu: gpuMode, url: `http://127.0.0.1:${port}`, authorization: `Bearer ${key}`, alias };
+    const instance = { child, pack: pack.file, gpu: gpuMode, context, url: `http://127.0.0.1:${port}`, authorization: `Bearer ${key}`, alias };
     server = instance;
     const lost = () => { if (server === instance) server = null; };
     child.once('error', lost);
@@ -276,16 +361,16 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     return null;
   }
 
-  async function ensureServer(pack, signal) {
+  async function ensureServer(pack, context, signal) {
     const mode = gpu() === 'off' ? 'off' : 'auto';
-    if (server?.pack === pack.file && server.requested === mode) return server;
+    if (server?.pack === pack.file && server.requested === mode && server.context >= context) return server;
     stopServer();
-    const started = await startServer(pack, mode, signal);
+    const started = await startServer(pack, mode, context, signal);
     if (started) return Object.assign(started, { requested: mode });
     // Si la tarjeta gráfica no tiene memoria suficiente, el motor se cierra al
     // cargar: se intenta una vez más solo con el procesador.
     if (mode !== 'off') {
-      const cpu = await startServer(pack, 'off', signal);
+      const cpu = await startServer(pack, 'off', context, signal);
       if (cpu) return Object.assign(cpu, { requested: mode });
     }
     throw new Error('No se pudo iniciar el motor local de Michi.');
@@ -302,25 +387,32 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     clearTimeout(idleTimer);
     const signal = AbortSignal.any([cancellation, AbortSignal.timeout(300_000)]);
     try {
-      const { url, authorization, alias } = await ensureServer(pack, signal);
-      const body = {
-        model: alias, messages, stream: true,
-        max_tokens: options.maxTokens || 720,
-        temperature: options.temperature ?? 0.4,
+      const maxTokens = options.maxTokens || 720;
+      const ask = async (context) => {
+        const { url, authorization, alias } = await ensureServer(pack, context, signal);
+        const body = {
+          model: alias, messages, stream: true,
+          max_tokens: maxTokens,
+          temperature: options.temperature ?? 0.4,
+        };
+        if (options.schema) body.response_format = { type: 'json_schema', json_schema: { name: 'respuesta', strict: true, schema: options.schema } };
+        const response = await fetch(`${url}/v1/chat/completions`, {
+          method: 'POST', redirect: 'error', signal,
+          headers: { 'Content-Type': 'application/json', Authorization: authorization },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) await response.body?.cancel();
+        return response;
       };
-      if (options.schema) body.response_format = { type: 'json_schema', json_schema: { name: 'respuesta', strict: true, schema: options.schema } };
-      const response = await fetch(`${url}/v1/chat/completions`, {
-        method: 'POST', redirect: 'error', signal,
-        headers: { 'Content-Type': 'application/json', Authorization: authorization },
-        body: JSON.stringify(body),
-      });
+      let response = await ask(contextFor(messages, { maxTokens, vision: options.vision === true }));
+      // No cupo pese al margen: se reabre con el contexto entero, el de siempre, antes de darlo por perdido.
+      if (response.status === 400 && server && server.context < MAX_CONTEXT) response = await ask(MAX_CONTEXT);
       if (!response.ok) {
-        await response.body?.cancel();
         throw new Error(response.status === 400 ? 'El mensaje supera el contexto local. Acórtalo e inténtalo de nuevo.' : 'El modelo local no pudo responder.');
       }
       await streamReply(response, onText, signal);
-      idleTimer = setTimeout(stopServer, 90_000);
-      idleTimer.unref?.();
+      if (options.section) until.section = now() + (sectionOpen ? KEEP.open : KEEP.closed);
+      else until.other = Math.max(until.other, now() + (options.keepWarmMs ?? KEEP.other));
     } catch (error) {
       stopServer();
       if (error.name === 'TimeoutError') throw new Error('El modelo local tardó demasiado en responder.');
@@ -329,7 +421,9 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
   }
 
   function generate(messages, onText, cancellation, options = {}) {
-    const job = generation.then(() => generateOnce(messages, onText, cancellation, options));
+    jobs += 1;
+    const job = generation.then(() => generateOnce(messages, onText, cancellation, options))
+      .finally(() => { jobs -= 1; planRelease(); });
     generation = job.catch(() => {});
     return job;
   }
@@ -347,7 +441,10 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     getVisionState, downloadVision, cancelVisionDownload: () => vision.cancel(),
     visionReady: () => !engineMissing() && vision.state().phase === 'ready',
     textReady: () => !engineMissing() && text.state().phase === 'ready',
-    stop() { text.cancel(); vision.cancel(); stopServer(); },
+    warm, setSectionOpen,
+    /** El proceso del motor, si está abierto (para medir cuánto gasta). */
+    pid: () => server?.child?.pid || null,
+    stop() { text.cancel(); vision.cancel(); warming?.abort(); stopServer(); },
   };
 }
 
@@ -362,6 +459,7 @@ function getLocalAi() {
     notchLocalAi = createLocalAi({ directory, executable: path.join(runtime, 'llama-server.exe'),
       onState: status => { sendToRenderer('local-ai:status', status); sendToRenderer('plus:ai', aiSnapshot()); },
       onVisionState: () => sendToRenderer('plus:ai', aiSnapshot()),
+      onRelease: () => { try { require('./memory-rest').trimAfterWork(); } catch {} },
       gpu: () => require('./state').state.settings?.localAiGpu });
   }
   return notchLocalAi;
@@ -375,4 +473,19 @@ function aiSnapshot() {
 
 function stopLocalAi() { notchLocalAi?.stop(); }
 
-module.exports = { createLocalAi, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, model, visionModel, packFiles, packBytes, gpuArgs };
+let sectionTimer = null;
+/** Se abrió o se cerró el panel o la IA rápida. Un instante después, porque pasar de uno a otro cierra y abre. */
+function syncLocalAiSection() {
+  if (!sectionTimer) {
+    sectionTimer = setTimeout(() => {
+      sectionTimer = null;
+      const { state } = require('./state');
+      const open = Boolean(state.isExpanded || state.aiQuickOpen);
+      if (open || notchLocalAi) getLocalAi().setSectionOpen(open);
+    }, 0);
+    sectionTimer.unref?.();
+  }
+}
+
+module.exports = { createLocalAi, estimateTokens, contextFor, KEEP, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, syncLocalAiSection,
+  localAiPid: () => notchLocalAi?.pid() || null, model, visionModel, packFiles, packBytes, gpuArgs };

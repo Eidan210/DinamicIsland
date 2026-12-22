@@ -11,6 +11,22 @@ function update(next) {
 
 export function localAiReady() { return status.phase === 'ready'; }
 
+const TYPING_EVERY_MS = 1500;
+let typingAt = -Infinity;
+let typingTimer = null;
+/** Escribes una pregunta para la IA local: Michi abre el motor mientras tanto (como mucho un aviso cada 1,5 s). */
+export function announceTyping(text, quick = false) {
+  clearTimeout(typingTimer);
+  if (!text.trim() || !localAiReady()) return;
+  const wait = typingAt + TYPING_EVERY_MS - performance.now();
+  const tell = () => { typingAt = performance.now(); window.notch.chat?.typing?.(text, quick); };
+  if (wait <= 0) tell();
+  else typingTimer = setTimeout(tell, wait);
+}
+
+/** Ya la mandaste: un aviso pendiente no debe volver a abrir el motor. */
+export function stopTyping() { clearTimeout(typingTimer); }
+
 export function bindLocalSetup(id, visible, onChange) {
   const panel = $(id);
   const api = window.notch.localAi;

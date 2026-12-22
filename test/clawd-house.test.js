@@ -33,6 +33,7 @@ function surfaces() {
     './bridge': { sendToRenderer: (...args) => calls.push(['renderer', ...args]) },
     './helper': { sendToHelper: command => calls.push(['helper', command]), getHelperStatus: () => helperReady ? 'ok' : 'starting', onHelperMessage: (name, callback) => { helperHandlers[name] = callback; } },
     './notices': { addNotice() {}, clearNotice() {} },
+    './local-ai': { syncLocalAiSection: () => calls.push(['ia-local', state.aiQuickOpen]) },
     './speech-models': { MODELS: { parakeet: { folder: 'parakeet' } }, isComplete: (_model, folder) => folder === precise.folder, speaksLanguage: language => language !== 'ja' },
     './window': { setExpanded: (value, options) => { state.isExpanded = value; calls.push(['expanded', value, options]); }, giveFocusBack: () => calls.push(['restore-focus']) },
     'node:fs': { existsSync: () => modelAvailable, statSync: () => ({ size: 2 * 1024 * 1024 }) },
@@ -75,6 +76,7 @@ test('los accesos rápidos alternan IA y voz sin dejar dos superficies activas',
   calls.length = 0;
   assert.equal(voice.startVoice(), true);
   assert.equal(state.aiQuickOpen, false);
+  assert.ok(calls.some(call => call[0] === 'ia-local' && call[1] === false), 'al cerrarse suelta el motor local');
   assert.equal(voice.getVoiceStatus().state, 'recording');
   assert.ok(!calls.some(call => call[0] === 'mouse' && call[1] === true), 'cambiar a voz conserva los botones interactivos');
   assert.equal(voice.startVoice(), false);

@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function createFixture(preview = false, displays = []) {
-  const events = [];
+  const events = [], localAi = [];
   const state = { settings: {}, win: null, isExpanded: false, dialogOpen: false, aiQuickOpen: false };
   class Window extends EventEmitter {
     constructor(options) {
@@ -35,12 +35,13 @@ function createFixture(preview = false, displays = []) {
     electron: { app: { commandLine: { hasSwitch: () => preview } }, BrowserWindow: Window, Menu: {}, screen: { getAllDisplays: () => displays, getPrimaryDisplay: () => ({bounds:{x:0,y:0,width:1920,height:1080},workArea:{y:0}}) } },
     './state': { IS_DEV: false, ROOT_DIR: path.join(__dirname, '..'), state },
     './bridge': { sendToRenderer: (...args) => events.push(args) }, './pomodoro': {}, './music': {},
+    './local-ai': { syncLocalAiSection: () => localAi.push(state.isExpanded) }, // abrir o cerrar decide si el motor sigue cargado
     './window-security': require('../main/window-security'),
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../main/window.js'), 'utf8'), { require: name => mocks[name] || require(name), module, exports: module.exports, console, process, setTimeout, clearTimeout, setInterval, clearInterval });
   module.exports.createWindow();
-  return { ...module.exports, state, events };
+  return { ...module.exports, state, events, localAi };
 }
 
 test('Studio abre el panel una sola vez al terminar el saludo visible', async () => {
@@ -117,6 +118,7 @@ for (const preview of [false, true]) {
     h.state.win.emit('blur');
     assert.equal(h.state.isExpanded,false);
     assert.deepEqual(h.events.at(-1), ['notch:expanded', false]);
+    assert.deepEqual(h.localAi, [true, false], 'el motor de la IA local se entera de abrir y de cerrar');
   });
 }
 

@@ -91,7 +91,7 @@ async function makeDeck(noteId) {
   making = { noteId: id, controller };
   broadcast();
   try {
-    const raw = await ai.complete(request.messages, controller.signal, { maxTokens: request.maxTokens, temperature: 0.3 });
+    const raw = await ai.complete(request.messages, controller.signal, { maxTokens: request.maxTokens, temperature: 0.3, keepWarmMs: 90_000 });
     if (controller.signal.aborted) return { ok: false, error: 'cancelled' };
     const cards = core.parseCards(raw);
     if (cards.length < 2) return { ok: false, error: 'Qwen3 no devolvió tarjetas que se puedan usar. Prueba otra vez o con una nota más larga.' };

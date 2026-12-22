@@ -319,6 +319,7 @@ function setExpanded(expanded, { restoreFocus = false } = {}) {
   if (expanded === state.isExpanded) return;
   state.isExpanded = expanded;
   sendToRenderer('notch:expanded', expanded);
+  require('./local-ai').syncLocalAiSection();
 
   if (expanded) {
     // Tomamos el foco para (1) recibir la tecla Esc y (2) enterarnos con el
@@ -401,11 +402,84 @@ function giveFocusBack() {
 function setMouseInteractive(interactive) {
   const { win } = state;
   if (!win || win.isDestroyed()) return;
+  mouseInteractive = interactive === true;
+  pointerMuted = false; // desde aquí manda la página; si sigue en reposo, la vigilancia vuelve a decidir
   if (interactive) {
     win.setIgnoreMouseEvents(false);
   } else {
     win.setIgnoreMouseEvents(true, { forward: true });
   }
+}
+
+// En reposo la página no necesita cada movimiento del ratón. La ventana es mucho más grande que la isla:
+// mover el puntero por el centro de arriba de la pantalla la hacía trabajar en cada refresco sin que nada
+// cambiara. En reposo se mira dónde está el puntero 15 veces por segundo (menos si está parado) y solo se
+// le pasan los movimientos cuando anda por la isla. La zona cubre de sobra el aviso más grande, para que
+// la página ya esté escuchando cuando llegues, también con un archivo a rastras.
+const POINTER_CHECK_MS = 66;
+const POINTER_ZONE = { x: 350, y: 250 }; // desde el centro de arriba de la ventana, con la escala al 100 %
+const POINTER_FAR_MS = 1500; // lejos este rato antes de dejar de pasarlos: la página ve cómo te vas
+let mouseInteractive = false;
+let pointerMuted = false;
+let pointerTimer = null;
+let pointerNearAt = 0;
+let pointerAt = null; // dónde estaba y desde cuándo
+
+/** ¿Está el puntero por la isla? `bounds`: la ventana; `scale`: 1 = 100 %. */
+function pointerNearIsland(point, bounds, scale = 1) {
+  return Math.abs(point.x - (bounds.x + bounds.width / 2)) <= POINTER_ZONE.x * scale
+    && point.y >= bounds.y - POINTER_ZONE.y * scale && point.y <= bounds.y + POINTER_ZONE.y * scale;
+}
+
+function checkPointer() {
+  const { win } = state;
+  if (!win || win.isDestroyed()) return;
+  // con la isla en uso, los clics y los movimientos los decide la página
+  if (mouseInteractive || state.isExpanded || state.aiQuickOpen) { pointerMuted = false; return; }
+  const point = screen.getCursorScreenPoint();
+  const moved = !pointerAt || point.x !== pointerAt.x || point.y !== pointerAt.y;
+  if (moved) pointerAt = { x: point.x, y: point.y, since: Date.now() };
+  else if (pointerMuted) return; // parado y lejos: no hay nada más que mirar
+  const scale = ((state.settings && state.settings.scale) || 100) / 100;
+  const bounds = win.getBounds();
+  const near = pointerNearIsland(point, bounds, scale);
+  const now = Date.now();
+  if (near) pointerNearAt = now;
+  const mute = !near && now - pointerNearAt >= POINTER_FAR_MS;
+  if (mute === pointerMuted) return;
+  pointerMuted = mute;
+  if (mute) {
+    win.setIgnoreMouseEvents(true);
+    win.webContents.sendInputEvent({ type: 'mouseLeave', x: 0, y: 0 }); // para la página, el ratón se fue
+    return;
+  }
+  win.setIgnoreMouseEvents(true, { forward: true });
+  // Un gesto rápido puede haber acabado ya sobre la isla: la página recibe dónde está ahora mismo
+  const x = point.x - bounds.x, y = point.y - bounds.y;
+  if (x >= 0 && y >= 0 && x < bounds.width && y < bounds.height) win.webContents.sendInputEvent({ type: 'mouseMove', x, y });
+}
+
+/** Cada despertar cuesta más que la propia pregunta: cuanto más rato lleva quieto el ratón, menos se mira. */
+function watchPointer() {
+  const still = pointerAt ? Date.now() - pointerAt.since : 0;
+  const hidden = state.win?.isVisible?.() === false; // con un juego a pantalla completa no hay isla que tocar
+  pointerTimer = setTimeout(() => { if (!hidden) checkPointer(); watchPointer(); }, hidden ? 500 : still >= 10_000 ? 250 : still >= 2000 ? 120 : POINTER_CHECK_MS);
+  pointerTimer.unref?.();
+}
+
+/** Modo reposo: true al entrar, false en cuanto usas la isla. */
+function setPointerResting(resting) {
+  clearTimeout(pointerTimer);
+  pointerTimer = null;
+  if (resting) {
+    pointerNearAt = Date.now();
+    pointerAt = null;
+    watchPointer();
+    return;
+  }
+  const { win } = state;
+  if (pointerMuted && win && !win.isDestroyed() && !mouseInteractive && !state.isExpanded && !state.aiQuickOpen) win.setIgnoreMouseEvents(true, { forward: true });
+  pointerMuted = false;
 }
 
 // -----------------------------------------------------------------------------
@@ -523,6 +597,8 @@ module.exports = {
   openTab,
   togglePage,
   setMouseInteractive,
+  setPointerResting,
+  pointerNearIsland,
   showContextMenu,
   setFullscreenHidden,
   syncSmartIsland,

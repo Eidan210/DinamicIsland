@@ -172,7 +172,7 @@ function translate(text) {
     let shown = text;
     try {
       const local = d().localAi();
-      const answer = await local.complete(core.buildTranslateMessages(text, plan.target), AbortSignal.timeout(20_000), { maxTokens: 200, temperature: 0.1 });
+      const answer = await local.complete(core.buildTranslateMessages(text, plan.target), AbortSignal.timeout(20_000), { maxTokens: 200, temperature: 0.1, keepWarmMs: 90_000 });
       shown = core.cleanSegment(answer) || text;
     } catch { /* se muestra el original */ }
     pendingTranslations--;

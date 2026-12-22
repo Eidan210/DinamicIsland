@@ -341,6 +341,13 @@ function sendChat(text, options = {}) {
   return startChat(message, options, { quick });
 }
 
+/** Escribes con «Local» elegido: el motor se va abriendo, para que la respuesta no espere a que cargue. */
+function prepareLocal(text, quick = false) {
+  if (!text.trim() || running.size || pendingQuickRoute || switchingConversation) return false;
+  const before = quick || !history.some(message => !message.quick) ? '' : withKnowMe(buildPrompt('local'), 'local');
+  return getLocalAi().warm([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${before}${text}` }]);
+}
+
 /** «¿Qué es esto?» (Premium): captura la pantalla y la explica Qwen3-VL en el equipo. */
 async function sendExplain(text) {
   if (running.size || pendingQuickRoute || switchingConversation) return { ok: false, error: 'busy' };
@@ -849,7 +856,7 @@ async function runLocal(reply, prompt, signal, { messages, vision = false } = {}
     if (!reply.text) addStep(reply, CHAT_STEPS.write);
     reply.text += text;
     emitMessage(reply);
-  }, signal, vision ? { vision: true, maxTokens: 600 } : {});
+  }, signal, { section: true, ...(vision ? { vision: true, maxTokens: 600 } : {}) });
   applyResult(reply, { ok: true });
 }
 
@@ -966,7 +973,7 @@ function stopChat() {
   return memory?.flush();
 }
 
-module.exports = { getChatDir, getChatState, sendChat, cancelChat, clearChat, copyMessage, stopChat,
+module.exports = { getChatDir, getChatState, sendChat, prepareLocal, cancelChat, clearChat, copyMessage, stopChat,
   initChatMemory, listChatMemory, resumeChat, forgetChat, refreshAvailability, sendMemoryChat, cancelMemoryChat,
   suggestChatNote, cancelChatDraft,
   buildAgyComputerSettings, CLAUDE_MODELS, GEMINI_CLI_OPTIONS };

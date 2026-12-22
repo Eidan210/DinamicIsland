@@ -51,7 +51,7 @@ async function polish(text) {
   const timer = setTimeout(() => controller.abort(), POLISH_TIMEOUT_MS);
   try {
     const request = core.buildPolishRequest(text);
-    const output = await d().localAi().complete(request.messages, controller.signal, { maxTokens: request.maxTokens, temperature: 0.1 });
+    const output = await d().localAi().complete(request.messages, controller.signal, { maxTokens: request.maxTokens, temperature: 0.1, keepWarmMs: 90_000 });
     return core.cleanPolish(output, text);
   } catch {
     return text;

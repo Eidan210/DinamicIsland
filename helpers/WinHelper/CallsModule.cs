@@ -69,23 +69,37 @@ internal static class CallsModule
         _ => null,
     };
 
+    // De qué programa es cada ventana. Casi nunca cambia entre una revisión y la siguiente, así que se
+    // recuerda en vez de preguntarlo a Windows cada vez. La clave es la ventana y su proceso: si Windows
+    // reutiliza el número de un proceso, la ventana es otra. Se olvidan las que ya no están abiertas.
+    private static Dictionary<(IntPtr Window, uint Pid), string> _names = new();
+    private static Dictionary<(IntPtr Window, uint Pid), string> _seen = new();
+    private static string ProcessOf(IntPtr hwnd, uint pid)
+    {
+        if (_seen.TryGetValue((hwnd, pid), out var name)) return name;
+        if (!_names.TryGetValue((hwnd, pid), out name))
+        {
+            using var process = Process.GetProcessById((int)pid);
+            name = process.ProcessName.ToLowerInvariant();
+        }
+        _seen[(hwnd, pid)] = name;
+        return name;
+    }
+
     private static void Scan()
     {
+        // las de la revisión anterior siguen siendo válidas; las nuevas se van apuntando
+        (_names, _seen) = (_seen, _names);
+        _seen.Clear();
         var candidates = new List<(IntPtr Window, IntPtr OpenWindow, DetectedCall Call, string App)>();
         var windows = new List<IntPtr>();
-        var pidCache = new Dictionary<uint, string>();
         EnumWindows((hwnd, _) => { if (IsWindowVisible(hwnd)) windows.Add(hwnd); return true; }, IntPtr.Zero);
         foreach (var hwnd in windows)
         {
             try
             {
                 GetWindowThreadProcessId(hwnd, out var pid);
-                if (!pidCache.TryGetValue(pid, out var processName))
-                {
-                    using var process = Process.GetProcessById((int)pid);
-                    processName = process.ProcessName.ToLowerInvariant();
-                    pidCache[pid] = processName;
-                }
+                var processName = ProcessOf(hwnd, pid);
                 var app = AppFor(processName);
                 var toast = false;
                 var title = "";

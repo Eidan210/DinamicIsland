@@ -19,6 +19,7 @@
 
 const { app } = require('electron');
 const { sendToHelper } = require('./helper');
+const { state } = require('./state');
 
 const CHECK_MS = 60 * 1000; // en reposo, cada cuánto se mira cuánto ocupa
 const SETTLE_MS = 2 * 60 * 1000; // tras un recorte, lo que tarda en volver lo que Michi sí usa
@@ -29,6 +30,7 @@ const GROWTH_MB = 80;
 let lastTrimAt = 0;
 let baseMb = 0; // lo que ocupa Michi ya asentado tras el último recorte (0 = aún no se sabe)
 let watch = null;
+let resting = false;
 let efficient = new Set(); // los procesos que ya están en modo eficiencia
 
 /**
@@ -83,8 +85,10 @@ function trimIfNeeded(now, entering) {
 }
 
 function restMemory(now = Date.now()) {
+  resting = true;
   if (process.platform !== 'win32') return false;
   goEfficient(michiPids());
+  require('./window').setPointerResting(true);
   const trimmed = trimIfNeeded(now, true);
   clearInterval(watch);
   watch = setInterval(() => { goEfficient(michiPids()); trimIfNeeded(Date.now(), false); }, CHECK_MS);
@@ -92,10 +96,18 @@ function restMemory(now = Date.now()) {
   return trimmed;
 }
 
+/** El motor local acaba de cerrarse: si la isla también lo está, se suelta lo que creció al responder. */
+function trimAfterWork(now = Date.now()) {
+  if (process.platform !== 'win32' || state.isExpanded || state.aiQuickOpen) return false;
+  return trimIfNeeded(now, true);
+}
+
 /** Usaste la isla: fuera el modo eficiencia (la memoria vuelve sola cuando hace falta). */
 function endRest() {
+  resting = false;
   clearInterval(watch);
   watch = null;
+  if (process.platform === 'win32') require('./window').setPointerResting(false);
   if (!efficient.size) return false;
   efficient = new Set();
   if (process.platform !== 'win32') return false;
@@ -104,4 +116,4 @@ function endRest() {
   return true;
 }
 
-module.exports = { restMemory, endRest, memoryLine, needsTrim };
+module.exports = { isResting: () => resting, restMemory, endRest, trimAfterWork, memoryLine, needsTrim };

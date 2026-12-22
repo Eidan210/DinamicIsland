@@ -21,7 +21,7 @@ import { initChatModels, renderChatModels, closeChatModels } from './chat-models
 import { playClipboardMotion } from './clipboard-motion.js';
 import { renderMarkdown } from './chat-markdown.js';
 import { learnedNode } from './plus-learned.js';
-import { bindLocalSetup, localAiReady } from './local-ai.js';
+import { announceTyping, stopTyping, bindLocalSetup, localAiReady } from './local-ai.js';
 import { showComputerOutcome } from './computer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -662,6 +662,7 @@ async function submit() {
   if (state.chat.provider === 'local' && !localAiReady()) return;
   const draft = input.value;
   if (!draft.trim()) return;
+  stopTyping();
   const text = draft.trim() + (attachment?.suffix || '');
   if (text.length > MAX_MESSAGE_CHARS) return;
   const computerChoice = $('chat-computer');
@@ -737,6 +738,7 @@ export function initChat() {
     }
   });
   input.addEventListener('input', () => {
+    if (state.chat.provider === 'local') announceTyping(input.value);
     composerNotice = '';
     syncComposerEmpty();
     autosize();
