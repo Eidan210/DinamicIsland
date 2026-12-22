@@ -64,6 +64,20 @@
     iaRapida: { w: 452, h: 150, r: 38 },
     leyendo: { w: 400, h: 96, r: 34 },
     controlPC: { w: 384, h: 40, r: 20 },
+    // actividades (borradores de docs/borradores/ideas-isla): todas miden lo que muestran (FIT)
+    actividad: { w: 184, h: 36, r: 18 },
+    actividadAbierta: { w: 340, h: 64, r: 32 },
+    actividadLista: { w: 320, h: 64, r: 32 },
+    reunion: { w: 212, h: 36, r: 18 },
+    reunionAbierta: { w: 352, h: 76, r: 38 },
+    cuenta: { w: 184, h: 36, r: 18 },
+    cuentaAbierta: { w: 286, h: 64, r: 32 },
+    cuentaFin: { w: 340, h: 64, r: 32 },
+    cuentaAviso: { w: 300, h: 56, r: 28 },
+    rachaAviso: { w: 286, h: 36, r: 18 },
+    rachaAbierta: { w: 320, h: 76, r: 38 },
+    rachaSalvada: { w: 236, h: 36, r: 18 },
+    climaAbierto: { w: 360, h: 64, r: 32 },
   };
 
   // ---------- Muelles ----------
@@ -221,10 +235,10 @@
     ctx.restore();
   }
 
-  function check(ctx, cx, cy, r, color, k) {
+  function check(ctx, cx, cy, r, color, k, lw) {
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 1.9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = lw || 1.9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const p0 = [cx - r * 0.42, cy + r * 0.02], p1 = [cx - r * 0.1, cy + r * 0.34], p2 = [cx + r * 0.46, cy - r * 0.32];
     k = clamp(k == null ? 1 : k, 0, 1);
     ctx.beginPath(); ctx.moveTo(p0[0], p0[1]);
@@ -725,6 +739,252 @@
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + fw, y + 2, 4.5 + 1.2 * beat, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
 
+  // ---------- Actividades: descargas, comandos, reuniones, cuentas atrás, racha y clima ----------
+  // Un color por actividad (el de los borradores): c el del anillo, t el del número, i el del icono sobre su círculo.
+  const TRACK = 'rgba(255,255,255,0.14)';
+  const ACT = {
+    download: { c: [91, 140, 255], t: '#7FA6FF', i: '#8FB0FF' },
+    copy: { c: [48, 209, 88], t: '#5BE08A', i: '#7DE8A0' },
+    task: { c: [255, 154, 60], t: '#FFB37A', i: '#FFBE8C' },
+  };
+  const TEAL = [64, 200, 224], GIT = ['#0E4429', '#006D32', '#26A641', '#39D353'];
+  // lo que se ve en el borrador (la app siempre pone lo suyo)
+  const ACT_DEMO = { kind: 'download', state: 'running', name: 'michi-setup.exe', frac: 0.62, value: '62 %', sub: '42 de 68 MB · queda 1 min' };
+  const FIN_DEMO = { ok: true, title: 'Descarga lista', sub: 'michi-setup.exe · 68 MB', buttons: [{ id: 'open', label: 'Abrir', main: true }] };
+  const MEET_DEMO = { phase: 'soon', c: [52, 168, 83], title: 'Daily del equipo', sub: '4:30 – 4:45 p. m. · Google Meet', status: 'Empieza en 8 min', value: 'en 8 min', join: true };
+  const COUNT_DEMO = { left: 347, frac: 347 / 600, label: 'Pasta · 10 min' };
+  const NOTE_DEMO = { title: 'Temporizador de 10 min', sub: 'Te aviso a las 4:28' };
+  const GIT_DEMO = { show: true, today: 3, days: 12, title: 'Racha de 12 días', sub: 'Hoy: 3 commits en DinamicIsland', week: [3, 2, 4, 1, 3, 0, 4] };
+  const SKY_DEMO = { temp: '17°', wear: 'paraguas', rain: 1, title: 'Floridablanca · Lluvia', sub: 'Máx 22° · Mín 15° · llueve hasta las 6' };
+  const daysText = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
+  // «5:47» y, a partir de una hora, «1:05:47»
+  const long = (sec) => { sec = Math.max(0, Math.floor(sec)); return sec < 3600 ? fmt(sec) : `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
+  const CLIMA_X = (ctx, w) => Math.max(76, 21 + tw(ctx, w.temp || '', 29, 300) + 18);
+
+  // Los botones de las actividades: el dibujo y los clics (michi-lienzo.js) usan estas mismas medidas.
+  const PILL_W = { Abrir: 66, Ver: 66, Mostrar: 80, 'No se pudo': 92 };
+  const ACT_BTN = {
+    actividadAbierta: (w, h, d) => ((d.act || ACT_DEMO).canStop === false ? [] : [{ id: 'cancel', x: w - 45, y: h / 2 - 15, w: 30, h: 30 }]),
+    actividadLista(w, h, d) {
+      let x = w - 24;
+      return ((d.fin || FIN_DEMO).buttons || []).map((bt) => {
+        const bw = bt.icon ? 30 : PILL_W[bt.label] || 66; x -= bw;
+        const r = { ...bt, x, y: h / 2 - 15, w: bw, h: 30 }; x -= 8; return r;
+      });
+    },
+    reunion: (w, h, d) => { const m = d.meet || MEET_DEMO; return m.phase === 'on' && m.join ? [{ id: 'join', x: w - 74, y: h / 2 - 13, w: 66, h: 26 }] : []; },
+    reunionAbierta: (w, h, d) => ((d.meet || MEET_DEMO).join ? [{ id: 'join', x: w - 92, y: h / 2 - 16, w: 78, h: 32 }] : []),
+    // una alarma es a una hora fija: no se pausa ni se le suman minutos
+    cuentaAbierta: (w, h, d) => [...((d.count || COUNT_DEMO).alarm ? [] : [{ id: 'more', x: w - 136, y: h / 2 - 13, w: 44, h: 26 }, { id: 'pause', x: w - 84, y: h / 2 - 16, w: 32, h: 32 }]), { id: 'stop', x: w - 44, y: h / 2 - 16, w: 32, h: 32 }],
+    cuentaFin: (w, h) => [{ id: 'repeat', x: w - 170, y: h / 2 - 15, w: 74, h: 30 }, { id: 'done', x: w - 88, y: h / 2 - 15, w: 68, h: 30 }],
+  };
+  const actButtons = (state, w, h, d) => (ACT_BTN[state] ? ACT_BTN[state](w, h, d || {}) : []);
+
+  // Entrada escalonada, como la de Focus abierto: cada pieza con su retraso y un pequeño rebote.
+  // Fuera de su turno (la isla ya pasó a otra cosa) todo se queda en su sitio y se desvanece entero.
+  function entrance(d, state) {
+    const lt = d.liveT == null || (d.liveFor && d.liveFor !== state) ? 9 : d.liveT;
+    return {
+      lt,
+      pop: (dl, dur) => { const x = clamp((lt - dl) / (dur || 0.45), 0, 1); return x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(9 * x); },
+      fade: (dl, dur) => easeOut(clamp((lt - dl) / (dur || 0.3), 0, 1)),
+    };
+  }
+  // un botón: se aclara al pasar el puntero y se hunde al tocarlo
+  function actButton(ctx, b, r, i, d, k, bg, paint) {
+    if (k <= 0) return;
+    const hv = clamp((d.hov || {})['c:' + i] || 0, 0, 1), pr = clamp((d.prs || {})['c:' + i] || 0, 0, 1), s = clamp(k, 0, 1.2) * (1 + 0.03 * hv - 0.07 * pr);
+    ctx.save(); ctx.translate(b.x + r.x + r.w / 2, b.y + r.y + r.h / 2); ctx.scale(s, s); ctx.globalAlpha *= clamp(k * 1.4, 0, 1);
+    ctx.fillStyle = bg; rrect(ctx, -r.w / 2, -r.h / 2, r.w, r.h, r.h / 2); ctx.fill();
+    paint(); ctx.restore();
+  }
+  // pastilla con texto: blanca (la principal), gris o del color de la app
+  function pillButton(ctx, b, r, i, d, k, label, bg, color, size) {
+    actButton(ctx, b, r, i, d, k, bg, () => text(ctx, label, 0, 0.5, size || 13, 600, color, 'center'));
+  }
+  // algo falló: círculo rojo con su signo de exclamación
+  function failMark(ctx, x, y, r) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(r / 15, r / 15);
+    ctx.fillStyle = '#FF453A'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000'; rrect(ctx, -1.1, -8, 2.2, 10.2, 1.1); ctx.fill(); ctx.beginPath(); ctx.arc(0, 6.3, 1.45, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // anillo de avance con la pista gris; sin avance conocido, un tramo que da vueltas despacio
+  function progressRing(ctx, cx, cy, r, lw, frac, color, t) {
+    stroke(ctx, lw, TRACK); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    const from = frac == null ? t * 2.8 : -Math.PI / 2, span = frac == null ? Math.PI * 0.55 : Math.PI * 2 * clamp(frac, 0, 1);
+    if (span < 0.02) return;
+    ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, from, from + span); ctx.stroke();
+  }
+  // resplandor del color de la actividad que entra por la izquierda
+  function sideGlow(ctx, b, cx, c, a) {
+    if (a <= 0.003) return;
+    const cy = b.y + b.h / 2, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 160);
+    g.addColorStop(0, rgbs(c, a)); g.addColorStop(1, rgbs(c, 0)); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+  }
+  // barrita de luz que recorre el borde de abajo mientras no se sabe cuánto falta (la isla recorta lo que sobra).
+  // Sigue el contorno: esquina izquierda, tramo recto y esquina derecha, y se apaga sola antes de subir por los lados.
+  function edgeLight(ctx, b, t, c, still) {
+    const R = b.h / 2, x0 = b.x + R, x1 = b.x + b.w - R, y = b.y + R, arc = R * Math.PI / 2, len = x1 - x0 + arc * 2, half = 42;
+    const ph = still ? 0.45 : (t / 2.8) % 1, at = lerp(-half * 0.5, len + half * 0.5, 0.65 * ph + 0.35 * smooth(ph));
+    const f = (s) => smooth(1 - Math.abs(s - at) / half) * clamp(Math.min(s, len - s) / (arc * 0.8), 0, 1);
+    const part = (g, n, from, to, end, draw) => {
+      if (Math.max(from, to) < at - half || Math.min(from, to) > at + half) return;
+      for (let i = 0; i <= n; i++) g.addColorStop(end * i / n, rgbs(c, f(lerp(from, to, i / n))));
+      ctx.strokeStyle = g; ctx.beginPath(); draw(); ctx.stroke();
+    };
+    ctx.save(); ctx.lineWidth = 5; ctx.lineCap = 'butt';
+    part(ctx.createConicGradient(Math.PI / 2, x0, y), 8, arc, 0, 0.25, () => ctx.arc(x0, y, R, Math.PI / 2, Math.PI));
+    part(ctx.createLinearGradient(x0, 0, x1, 0), 16, arc, len - arc, 1, () => { ctx.moveTo(x0, b.y + b.h); ctx.lineTo(x1, b.y + b.h); });
+    part(ctx.createConicGradient(0, x1, y), 8, len, len - arc, 0.25, () => ctx.arc(x1, y, R, 0, Math.PI / 2));
+    ctx.restore();
+  }
+  // iconos de cada actividad (s = 1: el que va dentro del anillo pequeño)
+  const ACT_ICON = {
+    download(ctx, x, y, s, col, lw) {
+      stroke(ctx, lw || 1.5, col); ctx.beginPath();
+      ctx.moveTo(x, y - 3.5 * s); ctx.lineTo(x, y + 1.9 * s);
+      ctx.moveTo(x - 2.3 * s, y - 0.4 * s); ctx.lineTo(x, y + 1.95 * s); ctx.lineTo(x + 2.3 * s, y - 0.4 * s);
+      ctx.moveTo(x - 2.85 * s, y + 3.4 * s); ctx.lineTo(x + 2.85 * s, y + 3.4 * s); ctx.stroke();
+    },
+    copy(ctx, x, y, s, col) {
+      ctx.fillStyle = col; rrect(ctx, x - 4.05 * s, y - 2 * s, 8.1 * s, 5.9 * s, 1.1 * s); ctx.fill();
+      rrect(ctx, x - 4.05 * s, y - 3.1 * s, 3.9 * s, 3 * s, 1 * s); ctx.fill();
+    },
+    task(ctx, x, y, s, col, lw) {
+      stroke(ctx, lw || 1.5, col); ctx.beginPath();
+      ctx.moveTo(x - 3.2 * s, y - 2.4 * s); ctx.lineTo(x - 0.7 * s, y); ctx.lineTo(x - 3.2 * s, y + 2.4 * s);
+      ctx.moveTo(x + 0.7 * s, y + 2.5 * s); ctx.lineTo(x + 3.4 * s, y + 2.5 * s); ctx.stroke();
+    },
+  };
+  // la ventanita de terminal del borrador: solo el contorno y su «>_»
+  function terminalOutline(ctx, x, y, col) {
+    stroke(ctx, 1.6, col); rrect(ctx, x - 7.5, y - 6, 15, 12, 3); ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 4.2, y - 2.1); ctx.lineTo(x - 1.2, y + 0.7); ctx.lineTo(x - 4.2, y + 3.5);
+    ctx.moveTo(x + 0.6, y + 3); ctx.lineTo(x + 4.1, y + 3); ctx.stroke();
+  }
+  // cámara de las reuniones (s = 1: 11 px de ancho)
+  function camGlyph(ctx, x, y, s, col) {
+    ctx.fillStyle = col; rrect(ctx, x - 5.55 * s, y - 3.3 * s, 7.55 * s, 6.6 * s, 1.45 * s); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 2.45 * s, y - s); ctx.lineTo(x + 5.5 * s, y - 2.85 * s); ctx.lineTo(x + 5.5 * s, y + 2.85 * s); ctx.lineTo(x + 2.45 * s, y + s); ctx.closePath(); ctx.fill();
+  }
+  // reloj de arena (s = 1: 10×14), con su montoncito abajo
+  function hourglass(ctx, x, y, s, col, lw) {
+    stroke(ctx, lw, col); ctx.beginPath();
+    for (const v of [-1, 1]) {
+      ctx.moveTo(x - 4.2 * s, y + v * 6 * s); ctx.lineTo(x + 4.2 * s, y + v * 6 * s);
+      ctx.moveTo(x - 3.25 * s, y + v * 5.8 * s); ctx.bezierCurveTo(x - 3.2 * s, y + v * 2.6 * s, x - 1.7 * s, y + v * 0.6 * s, x, y + v * 0.6 * s);
+      ctx.bezierCurveTo(x + 1.7 * s, y + v * 0.6 * s, x + 3.2 * s, y + v * 2.6 * s, x + 3.25 * s, y + v * 5.8 * s);
+    }
+    ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y + 2.9 * s); ctx.lineTo(x + 2.6 * s, y + 5.7 * s); ctx.lineTo(x - 2.6 * s, y + 5.7 * s); ctx.closePath(); ctx.fill();
+  }
+  // cuadrito de la racha: 0 = gris (día sin commit), 1 a 4 los cuatro verdes
+  function gitSquare(ctx, x, y, s, r, level, gray) { ctx.fillStyle = level > 0 ? GIT[level - 1] : `rgba(255,255,255,${gray})`; rrect(ctx, x, y, s, s, r); ctx.fill(); }
+
+  // luna del reposo: un círculo menos otro
+  function smallMoon(ctx, x, y) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.rect(-9, -9, 18, 18); ctx.arc(2.6, -2, 4.9, 0, Math.PI * 2); ctx.clip('evenodd');
+    ctx.fillStyle = '#E8E4FF'; ctx.beginPath(); ctx.arc(0, 0, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  // paraguas de cinco gajos con su borde de ondas; (x, y) es el centro de la base
+  function umbrella(ctx, x, y, r, tilt) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+    stroke(ctx, r * 0.11, '#C9CEDC'); ctx.beginPath(); ctx.moveTo(0, -r * 0.2); ctx.lineTo(0, r * 1.2); ctx.stroke();
+    ctx.fillStyle = '#3D5FB8'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-r + (i + 0.5) * r * 0.4, 0, r * 0.2, 0, Math.PI); ctx.fill(); }
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? '#8FB0FF' : '#5B8CFF';
+      ctx.beginPath(); ctx.moveTo(0, 0.2); ctx.arc(0, 0.2, r, Math.PI + i * Math.PI / 5, Math.PI + (i + 1) * Math.PI / 5); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // lugar y momento de cada gota o copo: siempre el mismo reparto parejo, sin azar
+  const fallX = (i) => (0.5 + i * 0.7548777) % 1, fallT = (i) => (0.5 + i * 0.5698403) % 1;
+  // gotas alrededor de Michi: caen inclinadas y no pasan por debajo del paraguas (dm: su base, radio e inclinación)
+  function rainDrops(ctx, x, cy, half, H, t, a, speed, dm) {
+    if (a <= 0.01) return;
+    const top = cy - H / 2, slant = -1 / 3;
+    ctx.save();
+    if (dm) {
+      const lx = dm.x - dm.r * Math.cos(dm.tilt), ly = dm.y - dm.r * Math.sin(dm.tilt), rx = dm.x + dm.r * Math.cos(dm.tilt), ry = dm.y + dm.r * Math.sin(dm.tilt), far = H + 20;
+      ctx.beginPath(); ctx.rect(x - half - 12, top - 2, half * 2 + 24, H + 4);
+      ctx.moveTo(lx, ly); ctx.arc(dm.x, dm.y, dm.r, Math.PI + dm.tilt, Math.PI * 2 + dm.tilt); ctx.lineTo(rx + slant * far, ry + far); ctx.lineTo(lx + slant * far, ly + far); ctx.closePath(); ctx.clip('evenodd');
+    }
+    stroke(ctx, 1.1, `rgba(143,176,255,${0.56 * a})`); ctx.beginPath();
+    const n = 13, span = H + 14;
+    for (let i = 0; i < n; i++) {
+      const k = (t * speed + fallT(i)) % 1, yy = top - 7 + k * span, xx = x - half + fallX(i) * half * 2 + slant * (k - 0.5) * span;
+      ctx.moveTo(xx, yy); ctx.lineTo(xx - 2.2, yy + 6.6);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  function snowFlakes(ctx, x, cy, half, H, t, a) {
+    if (a <= 0.01) return;
+    const top = cy - H / 2, n = 11;
+    ctx.fillStyle = `rgba(255,255,255,${0.8 * a})`; ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const k = (t * (0.13 + (i % 3) * 0.015) + fallT(i)) % 1, yy = top - 3 + k * (H + 6), xx = x - half + fallX(i) * half * 2 + Math.sin(t * 0.9 + i * 1.7) * 2.2, r = 1.1 + (i % 3) * 0.12;
+      ctx.moveTo(xx + r, yy); ctx.arc(xx, yy, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+  // la pose «sentado» en cuadritos, para vestirla a la medida: (columna, fila) → punto
+  function seatGrid(cx, cy, h) { const bb = bounds('sentado'), px = h / bb.h, ox = cx - (bb.w * px) / 2, oy = cy - (bb.h * px) / 2; return { px, at: (c, f) => [ox + (c - bb.x0) * px, oy + (f - bb.y0) * px] }; }
+  function scarf(ctx, cx, cy, h, t) {
+    const g = seatGrid(cx, cy, h), px = g.px, [x, y] = g.at(9.6, 10.5), sway = Math.sin(t * 1.5) * 0.06;
+    ctx.save(); ctx.translate(x + 7.6 * px, y + 1.2 * px); ctx.rotate(sway);
+    ctx.fillStyle = '#E2483D'; rrect(ctx, 0, 0, 2.3 * px, 4.3 * px, 0.5 * px); ctx.fill();
+    ctx.fillStyle = '#B9362E'; ctx.fillRect(0, 2.9 * px, 2.3 * px, 0.7 * px); ctx.restore();
+    ctx.fillStyle = '#E2483D'; rrect(ctx, x, y, 10.4 * px, 2 * px, 0.8 * px); ctx.fill();
+    ctx.fillStyle = '#B9362E'; for (let i = 0; i < 5; i++) ctx.fillRect(x + (1 + i * 2) * px, y, 0.7 * px, 2 * px);
+  }
+  function sunglasses(ctx, cx, cy, h, shine) {
+    const g = seatGrid(cx, cy, h), px = g.px, r = px * 1.75;
+    const eyes = [g.at(13, 8), g.at(18, 8)];
+    ctx.fillStyle = '#14141A'; for (const [x, y] of eyes) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    stroke(ctx, Math.max(0.9, px * 0.6), '#14141A'); ctx.beginPath(); ctx.moveTo(eyes[0][0] + r * 0.8, eyes[0][1] - px * 0.4); ctx.lineTo(eyes[1][0] - r * 0.8, eyes[1][1] - px * 0.4);
+    ctx.moveTo(eyes[0][0] - r * 0.8, eyes[0][1] - px * 0.5); ctx.lineTo(eyes[0][0] - r * 1.7, eyes[0][1] - px * 1); ctx.stroke();
+    // el reflejo de los cristales; de vez en cuando pasa un brillo
+    ctx.save(); ctx.beginPath(); for (const [x, y] of eyes) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); } ctx.clip();
+    stroke(ctx, px * 0.55, 'rgba(255,255,255,0.5)'); ctx.beginPath(); for (const [x, y] of eyes) { ctx.moveTo(x - r * 0.62, y + r * 0.1); ctx.lineTo(x + r * 0.1, y - r * 0.62); } ctx.stroke();
+    if (shine > 0 && shine < 1) { const sx = lerp(eyes[0][0] - r * 2, eyes[1][0] + r * 2, shine); stroke(ctx, px * 1.1, 'rgba(255,255,255,0.75)'); ctx.beginPath(); ctx.moveTo(sx - r * 0.6, eyes[0][1] + r); ctx.lineTo(sx + r * 0.6, eyes[0][1] - r); ctx.stroke(); }
+    ctx.restore();
+  }
+  // Michi según el clima. En modo eficiencia (rest = 1) la lluvia y la nieve caen un rato y escampan: así el dibujo
+  // puede ir despacio el resto del tiempo, igual que cuando duerme.
+  const SKY_LOOP = 24, SKY_BUSY = [2, 10.4];
+  const skyFalls = (sky) => !!(sky && (sky.rain || sky.snow));
+  const skyAwake = (t, sky) => { const p = t % SKY_LOOP; return (p > SKY_BUSY[0] - 0.1 && p < (skyFalls(sky) ? SKY_BUSY[1] : 5)) || blinking(t + 0.08, idleSeed) || blinking(t, idleSeed); };
+  function michiSky(ctx, cx, cy, h, t, sky, H, rest, still) {
+    idleSeed = catSeed(cx);
+    if (still) t = 4.4;
+    const p = t % SKY_LOOP, burstK = smooth((p - SKY_BUSY[0]) / 0.9) * (1 - smooth((p - SKY_BUSY[1] + 1.1) / 1)), falls = 1 - clamp(rest || 0, 0, 1) * (1 - burstK);
+    const look = still ? 0 : p > 5.2 && p < 6.4 ? -1 : p > 7 && p < 8 ? 1 : 0;
+    if (sky.wear === 'paraguas') {
+      // bajo el paraguas Michi se encoge un poco para que quepan los dos
+      const ch = h * 0.82, ky = cy + h * 0.1, tilt = still ? 0 : Math.sin(t * 1.1) * 0.05 * falls, dm = { x: cx + ch * 0.18, y: ky - ch * 0.31, r: ch * 0.515, tilt };
+      // la tormenta: más rápida y, muy de vez en cuando, un relámpago suave
+      if (sky.storm && !still) { const f = (t % 11) - 4.2, k = f > 0 && f < 0.5 ? Math.max(0, Math.sin(f / 0.5 * Math.PI * 3)) * (1 - f / 0.5) : 0;
+        if (k > 0) { const g = ctx.createRadialGradient(cx, cy - H / 2, 0, cx, cy - H / 2, H); g.addColorStop(0, `rgba(190,205,255,${0.3 * k * falls})`); g.addColorStop(1, 'rgba(190,205,255,0)'); ctx.fillStyle = g; ctx.fillRect(cx - H, cy - H / 2 - 2, H * 2, H + 4); } }
+      rainDrops(ctx, cx, cy - 1, h * 1.25, H, t, falls, sky.storm ? 1.75 : 1.2, dm);
+      umbrella(ctx, dm.x, dm.y, dm.r, tilt);
+      kitten(ctx, 'sentado', cx, ky, ch, 0, { look });
+      return;
+    }
+    if (sky.snow) snowFlakes(ctx, cx, cy - 1, h * 1.3, H, t, falls);
+    if (sky.wear === 'bufanda') {
+      // de vez en cuando le da un escalofrío y echa vaho
+      const sh = !still && p > 2.4 && p < 3.2 ? Math.sin(t * 46) * 0.35 : 0, vk = clamp((p - 3.2) / 1.5, 0, 1);
+      // sin parpadear ni respirar por su cuenta la ropa no se despega: respira muy poco
+      kitten(ctx, 'sentado', cx + sh, cy, h, 0, { look, breathe: 0.35 }); scarf(ctx, cx + sh, cy, h, still ? 0 : t);
+      if (!still && vk > 0 && vk < 1) { ctx.save(); ctx.globalAlpha *= 0.4 * Math.sin(vk * Math.PI); ctx.fillStyle = '#DCE6F5'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx - h * (0.32 + vk * 0.35 + i * 0.09), cy - h * (0.02 + vk * 0.12 + (i % 2) * 0.05), h * (0.04 + 0.03 * vk + i * 0.008), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+      return;
+    }
+    kitten(ctx, 'sentado', cx, cy, h, 0, { blink: false, breathe: 0.35 });
+    if (sky.wear === 'gafas') sunglasses(ctx, cx, cy, h, still ? 0 : (p - 2.6) / 0.9);
+  }
+
   // ---------- Avisos chicos a la medida ----------
   // Cada aviso mide lo que va a mostrar y la isla toma ese ancho: sin huecos vacíos.
   // Los números se miden como «8» para que la isla no baile cuando cambia un segundo.
@@ -748,8 +1008,72 @@
     const w = left + GAP + 30 + GAP + tm + 15, W = bw || w;
     return { w, cat: (left + (W - 15 - tm)) / 2 };
   }
+  // Cerradas: icono · hora · Michi · valor. `slot` es lo más ancho que puede llegar a ser el valor.
+  function rowFit(ctx, d, value, slot, catW, gap, x0, size) {
+    const clockOn = d.showClock !== false, x = x0 || 36, left = clockOn ? x + tw(ctx, as8(d.clock || '7:11'), 15, 600) : x - 7;
+    const now = numWidth(ctx, value, size || 15, 600), w = left + gap + catW + gap + Math.max(now, numWidth(ctx, slot, size || 15, 600)) + 15;
+    return { w, clock: clockOn, x, cat: (left + w - 15 - now) / 2 };
+  }
+  Object.assign(FIT_L, {
+    actividad(ctx, d) {
+      const a = d.act || ACT_DEMO, task = a.kind === 'task';
+      return rowFit(ctx, d, a.value || '', a.end ? '' : a.frac != null ? '100 %' : task ? '88:88' : as8(a.value || ''), task ? 28 : 22, task ? GAP + 7 : GAP);
+    },
+    reunion(ctx, d) {
+      const m = d.meet || MEET_DEMO;
+      if (m.phase === 'on' && m.join) {
+        const L = rowFit(ctx, d, '', '', 22, GAP + 2, 38);
+        return { ...L, w: L.w - 15 + 74, cat: (L.w - 15) - (GAP + 2) - 11 };
+      }
+      return rowFit(ctx, d, m.value, m.phase === 'last' ? '0:88' : m.phase === 'soon' ? 'en 88 min' : as8(m.value), 22, m.phase === 'last' ? 24 : 18, 38, 14);
+    },
+    cuenta(ctx, d) { const c = d.count || COUNT_DEMO; return rowFit(ctx, d, long(c.left), long(Math.max(600, c.left)), 22, GAP + 2); },
+    // Reposo: la hora y, si los hay, el cuadrito de la racha, la hojita del modo eficiencia, la temperatura y la luna.
+    reposo(ctx, d) {
+      const clockOn = d.showClock !== false, sky = d.sky, git = d.streak && d.streak.show, ek = clamp(d.eco || 0, 0, 1);
+      const L = { w: 176, clock: clockOn, square: null, temp: null, moon: null };
+      let x = clockOn ? 18 + tw(ctx, d.clock || '7:11', 15, 600) : 10;
+      L.leaf = clockOn ? x + 16 : 24;
+      if (!git && !(sky && sky.temp)) return L;
+      // `end` mide lo mismo con los números como «8»: la isla no cambia de ancho cada minuto
+      let end = clockOn ? 18 + tw(ctx, as8(d.clock || '7:11'), 15, 600) : 10;
+      if (git) { L.square = x + 8; x += 17; end += 17; }
+      // la hojita entra empujando lo que va detrás
+      L.leaf = x + 16; x += 27 * ek; if (ek > 0) end += 27;
+      if (sky && sky.temp) { L.temp = x + 11.4; x += 11.4 + tw(ctx, sky.temp, 13, 600); end += 11.4 + tw(ctx, as8(sky.temp), 13, 600); }
+      L.w = Math.max(sky && sky.temp ? 196 : 176, end + 78);
+      if (sky && sky.moon && !d.dots) { L.moon = x + 25; L.w = Math.max(L.w, end + 25 + 6 + 84); }
+      return L;
+    },
+  });
   const FIT = {
     temporizador: (ctx, d) => FIT_L.temporizador(ctx, d).w,
+    actividad: (ctx, d) => FIT_L.actividad(ctx, d).w,
+    reunion: (ctx, d) => FIT_L.reunion(ctx, d).w,
+    cuenta: (ctx, d) => FIT_L.cuenta(ctx, d).w,
+    reposo: (ctx, d) => FIT_L.reposo(ctx, d).w,
+    actividadAbierta(ctx, d) {
+      const a = d.act || ACT_DEMO;
+      return 148 + clamp(Math.max(tw(ctx, a.name || '', 13.5, 600), numWidth(ctx, as8(a.sub || ''), 11.5, 500)) + 8, 192, 236);
+    },
+    actividadLista(ctx, d) {
+      const f = d.fin || FIN_DEMO, bs = ACT_BTN.actividadLista(0, 64, d), right = bs.length ? -bs[bs.length - 1].x : 24;
+      return 60 + clamp(Math.max(tw(ctx, f.title || '', 14, 600), tw(ctx, f.sub || '', 11.5, 500)), 102, 200) + 12 + 28 + 14 + right;
+    },
+    reunionAbierta(ctx, d) {
+      const m = d.meet || MEET_DEMO, txt = Math.max(tw(ctx, m.title || '', 14, 600), tw(ctx, m.sub || '', 11.5, 500), numWidth(ctx, as8(m.status || ''), 11.5, 600));
+      return 70 + clamp(txt, 120, 210) + (m.join ? 16 + 78 + 14 : 30);
+    },
+    cuentaAbierta(ctx, d) {
+      const c = d.count || COUNT_DEMO;
+      return 59 + clamp(Math.max(tw(ctx, c.label || '', 11.5, 500), numWidth(ctx, long(Math.max(600, c.left)), 26, 300)), 76, 170) + GAP + (c.alarm ? 52 : 136);
+    },
+    cuentaFin(ctx, d) { const c = d.count || COUNT_DEMO; return Math.max(336, 58 + clamp(Math.max(tw(ctx, c.title || '¡Tiempo!', 15, 700), tw(ctx, c.label || '', 11.5, 500)), 70, 170) + 24 + 170); },
+    cuentaAviso(ctx, d) { const n = d.note || NOTE_DEMO; return clamp(52 + Math.max(tw(ctx, n.title, 13.5, 600), tw(ctx, n.sub, 11.5, 500)) + 54 + 37, 240, 400); },
+    rachaAviso(ctx, d) { const g = d.streak || GIT_DEMO; return 42 + tw(ctx, 'Aún no hay commit hoy', 13, 600) + (g.days > 0 ? 40 + tw(ctx, daysText(g.days), 12.5, 600) : 6) + 16; },
+    rachaSalvada(ctx, d) { const g = d.streak || GIT_DEMO; return 34 + tw(ctx, 'Racha: ' + daysText(g.days), 13, 600) + 68 + 45; },
+    rachaAbierta(ctx, d) { const g = d.streak || GIT_DEMO; return clamp(20 + Math.max(tw(ctx, g.title, 14, 600), tw(ctx, g.sub, 11.5, 500), 134) + 57 + 60, 300, 390); },
+    climaAbierto(ctx, d) { const w = d.sky || SKY_DEMO; return clamp(CLIMA_X(ctx, w) + Math.max(tw(ctx, w.title, 13, 600), tw(ctx, w.sub, 11.5, 500)) + 84, 290, 460); },
     claude: (ctx, d) => FIT_L.claude(ctx, d).w,
     hecho: (ctx, d) => FIT_L.hecho(ctx, d).w,
     focoVivo(ctx, d) {
@@ -803,16 +1127,180 @@
   const CONTENT = {
     reposo(ctx, b, t, d) {
       // la hora a la izquierda, como en los teléfonos; el gatito duerme a la derecha
-      const sc0 = d.showClock !== false;
-      if (sc0) text(ctx, d.clock || '7:11', b.x + 18, b.y + b.h / 2 + 0.5, 15, 600, C.text, 'left');
-      // modo eficiencia: la hojita verde justo después de la hora, con el mismo centro que los números
-      const ek = clamp(d.eco || 0, 0, 1);
-      if (ek > 0.01) {
-        ctx.font = `600 15px ${FONT}`;
-        const lx = sc0 ? b.x + 18 + ctx.measureText(d.clock || '7:11').width + 16 : b.x + 24, ly = b.y + b.h / 2 - 1; // centrada con los números (que se ven un poco más arriba del centro)
-        ecoLeaf(ctx, lx, ly, (0.85 + 0.15 * ek) * 1.12, ek);
+      const L = FIT_L.reposo(ctx, d), cy = b.y + b.h / 2, sky = d.sky, ek = clamp(d.eco || 0, 0, 1);
+      if (L.clock) text(ctx, d.clock || '7:11', b.x + 18, cy + 0.5, 15, 600, C.text, 'left');
+      // la racha de GitHub: un cuadrito, verde si hoy ya hubo commit
+      if (L.square != null) gitSquare(ctx, b.x + L.square, cy - 4.5, 9, 2.4, d.streak.today > 0 ? 4 : 0, 0.18);
+      // modo eficiencia: la hojita verde justo después de la hora, centrada con los números (que se ven un poco más arriba del centro)
+      if (ek > 0.01) ecoLeaf(ctx, b.x + L.leaf, cy - 1, (0.85 + 0.15 * ek) * 1.12, ek);
+      if (L.temp != null) text(ctx, sky.temp, b.x + L.temp, cy + 0.5, 13, 600, C.text2, 'left');
+      if (L.moon != null) smallMoon(ctx, b.x + L.moon, cy);
+      const mx = !L.clock && L.square == null && L.temp == null ? b.x + b.w / 2 : b.x + b.w - (L.temp != null ? 40 : 38);
+      if (sky && (sky.wear || sky.snow)) michiSky(ctx, mx, cy + 1, 22, t, sky, b.h, ek, d.still);
+      else michiIdle(ctx, mx, cy + 1, 22, t);
+    },
+    // Una descarga, una copia o un comando en marcha: anillo (o la terminal), la hora, Michi y cuánto va
+    actividad(ctx, b, t, d) {
+      const a = d.act || ACT_DEMO, K = ACT[a.kind] || ACT.task, L = FIT_L.actividad(ctx, d), cy = b.y + b.h / 2, task = a.kind === 'task';
+      // terminó y no salió su aviso (No molestar): se queda aquí unos segundos con el check o el signo rojo
+      if (a.end === 'ok') check(ctx, b.x + 19, cy, 9, '#30D158', 1, 1.7);
+      else if (a.end) failMark(ctx, b.x + 19, cy, 9);
+      else if (task && a.frac == null) { edgeLight(ctx, b, t, K.c, d.still); terminalOutline(ctx, b.x + 20, cy, C.text); }
+      else { progressRing(ctx, b.x + 19, cy, 8, 2.6, a.frac, rgbs(K.c), d.still ? 0 : t); (ACT_ICON[a.kind] || ACT_ICON.task)(ctx, b.x + 19, cy, task ? 0.95 : 1, C.text, 1.5); }
+      if (L.clock) text(ctx, d.clock || '7:11', b.x + L.x, cy + 0.5, 15, 600, C.text, 'left');
+      const lk = d.still ? 0 : t % 9;
+      if (a.end === 'fail') kitten(ctx, 'acostado', b.x + L.cat, cy + 2, 17, 0, {});
+      else if (task && !a.end) kittenLaptop(ctx, b.x + L.cat, cy + 1, 26, d.still ? 0 : t, K.c, 'trabaja');
+      else kitten(ctx, 'sentado', b.x + L.cat, cy + 1, 22, 0, { look: lk > 4 && lk < 5.4 ? 1 : lk > 6.2 && lk < 7 ? -1 : 0 });
+      num(ctx, a.value || '', b.x + b.w - 15, cy + 0.5, 15, 600, a.end === 'ok' ? '#5BE08A' : a.end ? '#FF6961' : K.t, 'right');
+    },
+    // La misma al pasar el puntero: qué es, cuánto va, cuánto falta y la ✕
+    actividadAbierta(ctx, b, t, d) {
+      const a = d.act || ACT_DEMO, K = ACT[a.kind] || ACT.task, cy = b.y + b.h / 2, E = entrance(d, 'actividadAbierta'), task = a.kind === 'task';
+      const ki = E.pop(0.1), kt = E.fade(0.18), dy = (1 - kt) * 6, ix = b.x + 34, tx = b.x + 64, bw = b.w - 148;
+      if (ki > 0) { ctx.save(); ctx.translate(ix, cy); ctx.scale(ki, ki); ctx.fillStyle = rgbs(K.c, 0.2); ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill(); (ACT_ICON[a.kind] || ACT_ICON.task)(ctx, 0, 0, a.kind === 'copy' ? 2.1 : 2, K.i, 2); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, a.name || '', bw + 6, 13.5, 600), tx, b.y + 19.5 + dy, 13.5, 600, C.text, 'left');
+      text(ctx, fit(ctx, a.sub || '', bw + 8, 11.5, 500), tx, b.y + 35 + dy, 11.5, 500, C.text2, 'left');
+      // barra: lo que va; si no se sabe cuánto falta, una luz que la recorre
+      const by = b.y + 47, frac = a.frac == null ? null : clamp(a.frac, 0, 1) * E.fade(0.22, 0.5);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, tx, by, bw, 4, 2); ctx.fill();
+      ctx.beginPath(); ctx.save(); rrect(ctx, tx, by, bw, 4, 2); ctx.clip(); ctx.fillStyle = rgbs(K.c);
+      if (frac != null) { if (frac > 0) { rrect(ctx, tx, by, Math.max(4, bw * frac), 4, 2); ctx.fill(); } }
+      else { const sw = bw * 0.34, sx = tx - sw + (bw + sw) * (d.still ? 0.45 : (t / 1.9) % 1), g = ctx.createLinearGradient(sx, 0, sx + sw, 0); g.addColorStop(0, rgbs(K.c, 0)); g.addColorStop(0.5, rgbs(K.c)); g.addColorStop(1, rgbs(K.c, 0)); ctx.fillStyle = g; ctx.fillRect(sx, by, sw, 4); }
+      ctx.restore(); ctx.restore();
+      const km = E.pop(0.24), bs = ACT_BTN.actividadAbierta(b.w, b.h, d), mx = b.x + b.w - (bs.length ? 66 : 42);
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); if (task) kittenLaptop(ctx, mx, cy + 1, 28, d.still ? 0 : t, K.c, 'trabaja'); else kitten(ctx, 'sentado', mx, cy + 1, 22 * (0.85 + 0.15 * clamp(km, 0, 1.1)), 0, { look: d.still ? 0 : (t % 7) > 5 ? -1 : 0 }); ctx.restore(); }
+      bs.forEach((r, i) => actButton(ctx, b, r, i, d, E.pop(0.3), 'rgba(255,255,255,0.14)', () => { stroke(ctx, 2.1, C.text); ctx.beginPath(); ctx.moveTo(-4.3, -4.3); ctx.lineTo(4.3, 4.3); ctx.moveTo(4.3, -4.3); ctx.lineTo(-4.3, 4.3); ctx.stroke(); }));
+    },
+    // Terminó (Michi salta) o falló (se tumba): qué fue y el botón que lo abre
+    actividadLista(ctx, b, t, d) {
+      const f = d.fin || FIN_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'actividadLista'), bs = ACT_BTN.actividadLista(b.w, b.h, d), end = bs.length ? bs[bs.length - 1].x : b.w - 24;
+      const ki = E.pop(0.08), kt = E.fade(0.18), dy = (1 - kt) * 6, mx = b.x + end - 14 - 14, tw0 = end - 14 - 28 - 12 - 60 + 4;
+      if (ki > 0) { ctx.save(); ctx.translate(b.x + 34, cy); ctx.scale(ki, ki); if (f.ok) check(ctx, 0, 0, 15, '#30D158', E.fade(0.24, 0.35), 2.3);
+        else failMark(ctx, 0, 0, 15); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, f.title || '', tw0, 14, 600), b.x + 60, b.y + 24 + dy, 14, 600, C.text, 'left');
+      text(ctx, fit(ctx, f.sub || '', tw0, 11.5, 500), b.x + 60, b.y + 43 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
+      const km = E.pop(0.2);
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1);
+        if (f.ok) { michiHop(ctx, 'sentado', mx, cy + 3, 24, clamp((E.lt - 0.35) / 0.7, 0, 1) < 1 ? (E.lt - 0.35) / 0.7 : (E.lt - 1.25) / 0.7); burst(ctx, mx, cy - 2, 26, (E.lt - 0.5) / 0.9, '#30D158'); }
+        else kitten(ctx, 'acostado', mx, cy + 5, 17, 0, { look: d.still ? 0 : (t % 6) > 4.6 ? 1 : 0 });
+        ctx.restore(); }
+      bs.forEach((r, i) => {
+        const k = E.pop(0.3 + i * 0.06);
+        if (r.icon) actButton(ctx, b, r, i, d, k, 'rgba(255,255,255,0.14)', () => ACT_ICON.copy(ctx, 0, 0, 1.55, 'rgba(255,255,255,0.86)'));
+        else pillButton(ctx, b, r, i, d, k, r.label, r.main ? '#fff' : '#2A2A2D', r.main ? '#000' : C.text);
+      });
+    },
+    // Próxima reunión: la cámara del color de la app y cuánto falta; en el último minuto late; ya empezada, «Unirse»
+    reunion(ctx, b, t, d) {
+      const m = d.meet || MEET_DEMO, L = FIT_L.reunion(ctx, d), cy = b.y + b.h / 2, on = m.phase === 'on' && m.join, wave = !d.still && t % 6 < 1.8;
+      ctx.fillStyle = rgbs(m.c, 0.24); ctx.beginPath(); ctx.arc(b.x + 19, cy, 11, 0, Math.PI * 2); ctx.fill(); camGlyph(ctx, b.x + 19, cy, 1, rgbs(m.c));
+      if (L.clock) text(ctx, d.clock || '7:11', b.x + L.x, cy + 0.5, 15, 600, C.text, 'left');
+      kitten(ctx, on ? 'saludando' : 'sentado', b.x + L.cat, cy + 1, 22, 0, on ? { tilt: wave ? Math.sin(t * 9) * 0.07 : 0 } : { look: d.still ? 0 : (t % 8) > 5 && (t % 8) < 6.4 ? 1 : 0 });
+      if (on) { pillButton(ctx, b, ACT_BTN.reunion(b.w, b.h, d)[0], 0, d, 1, 'Unirse', rgbs(m.c), '#fff', 12.5); return; }
+      const last = m.phase === 'last';
+      ctx.save(); if (last && !d.still) ctx.globalAlpha *= 0.62 + 0.38 * (0.5 + 0.5 * Math.cos(t * Math.PI * 2));
+      num(ctx, m.value, b.x + b.w - 15, cy + 0.5, 14, 600, last ? '#FF9F0A' : rgbs(m.t || m.c), 'right'); ctx.restore();
+    },
+    reunionAbierta(ctx, b, t, d) {
+      const m = d.meet || MEET_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'reunionAbierta'), ki = E.pop(0.1), kt = E.fade(0.18), dy = (1 - kt) * 6, bs = ACT_BTN.reunionAbierta(b.w, b.h, d), tx = b.x + 70;
+      const tw0 = b.w - 70 - (bs.length ? 108 : 30) + 4;
+      if (m.now) sideGlow(ctx, b, b.x + 36, m.c, 0.34 * E.fade(0.05, 0.6) * (d.still ? 1 : 0.86 + 0.14 * Math.sin(t * 2.4)));
+      if (ki > 0) { ctx.save(); ctx.translate(b.x + 36, cy); ctx.scale(ki, ki); ctx.fillStyle = rgbs(m.c, m.now ? 0.3 : 0.22); rrect(ctx, -22, -22, 44, 44, 13); ctx.fill(); camGlyph(ctx, 0, 0, 1.82, rgbs(m.c)); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, m.title || '', tw0, 14, 600), tx, b.y + 23.7 + dy, 14, 600, C.text, 'left');
+      text(ctx, fit(ctx, m.sub || '', tw0, 11.5, 500), tx, b.y + 41.8 + dy, 11.5, 500, C.text2, 'left');
+      (m.phase === 'last' ? num : text)(ctx, m.status || '', tx, b.y + 59 + dy, 11.5, 600, m.phase === 'last' ? '#FF9F0A' : rgbs(m.now ? m.t2 || m.c : m.t || m.c), 'left'); ctx.restore();
+      bs.forEach((r, i) => pillButton(ctx, b, r, i, d, E.pop(0.28), 'Unirse', rgbs(m.c), '#fff', 13));
+    },
+    // Temporizador o alarma: el anillo turquesa con su reloj de arena
+    cuenta(ctx, b, t, d) {
+      const c = d.count || COUNT_DEMO, L = FIT_L.cuenta(ctx, d), cy = b.y + b.h / 2, tl = t % 10;
+      progressRing(ctx, b.x + 19, cy, 8, 2.6, c.frac, rgbs(TEAL, c.paused ? 0.5 : 1), 0); hourglass(ctx, b.x + 19, cy, 0.64, C.text, 1.45);
+      if (L.clock) text(ctx, d.clock || '7:11', b.x + L.x, cy + 0.5, 15, 600, C.text, 'left');
+      if (c.paused) kitten(ctx, 'acostado', b.x + L.cat, cy + 2, 18, 0, { flip: true }); else kitten(ctx, 'sentado', b.x + L.cat, cy + 1, 22, 0, { look: d.still ? 0 : tl > 6 && tl < 7.4 ? 1 : tl > 8.2 && tl < 9 ? -1 : 0 });
+      const hot = !c.paused && c.left <= 10 && !d.still ? 0.62 + 0.38 * (0.5 + 0.5 * Math.cos(t * Math.PI * 2)) : 1;
+      num(ctx, long(c.left), b.x + b.w - 15, cy + 0.5, 15, 600, c.paused ? C.text2 : rgbs(TEAL, hot), 'right');
+    },
+    cuentaAbierta(ctx, b, t, d) {
+      const c = d.count || COUNT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'cuentaAbierta'), kr = E.pop(0.12), kt = E.fade(0.2), dy = (1 - kt) * 6, bs = ACT_BTN.cuentaAbierta(b.w, b.h, d);
+      if (kr > 0) { ctx.save(); ctx.globalAlpha *= clamp(kr, 0, 1); progressRing(ctx, b.x + 30, cy, 17 * (0.8 + 0.2 * clamp(kr, 0, 1.1)), 4, c.frac * E.fade(0.12, 0.5), rgbs(TEAL, c.paused ? 0.5 : 1), 0); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, c.label || '', b.w - 59 - (bs.length > 1 ? 144 : 60), 11.5, 500), b.x + 59, b.y + 20 + dy, 11.5, 500, C.text2, 'left');
+      num(ctx, long(c.left), b.x + 58, b.y + 40 + dy, 26, 300, rgbs(TEAL, c.paused ? 0.55 : 1), 'left'); ctx.restore();
+      bs.forEach((r, i) => {
+        const k = E.pop(0.24 + i * 0.06);
+        if (r.id === 'more') pillButton(ctx, b, r, i, d, k, '+1', 'rgba(255,255,255,0.14)', C.text, 13);
+        else if (r.id === 'pause') actButton(ctx, b, r, i, d, k, rgbs(TEAL, 0.22), () => {
+          ctx.fillStyle = rgbs(TEAL);
+          if (c.paused) { ctx.beginPath(); ctx.moveTo(-3.6, -6.4); ctx.lineTo(6.6, 0); ctx.lineTo(-3.6, 6.4); ctx.closePath(); ctx.fill(); }
+          else { rrect(ctx, -5.1, -6.4, 3.6, 12.8, 1.6); ctx.fill(); rrect(ctx, 1.5, -6.4, 3.6, 12.8, 1.6); ctx.fill(); }
+        });
+        else actButton(ctx, b, r, i, d, k, 'rgba(255,255,255,0.16)', () => { ctx.fillStyle = '#FF453A'; rrect(ctx, -4.5, -4.5, 9, 9, 2); ctx.fill(); });
+      });
+    },
+    // Llegó a cero: brillo turquesa y la isla vibra (michi-lienzo.js) hasta que la tocas
+    cuentaFin(ctx, b, t, d) {
+      const c = d.count || COUNT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'cuentaFin'), kr = E.pop(0.08), kt = E.fade(0.16), dy = (1 - kt) * 6, bs = ACT_BTN.cuentaFin(b.w, b.h, d);
+      sideGlow(ctx, b, b.x + 30, TEAL, 0.32 * E.fade(0.02, 0.5) * (d.still ? 1 : 0.8 + 0.2 * Math.cos(t * 3.4)));
+      if (kr > 0) { ctx.save(); ctx.translate(b.x + 30, cy); ctx.scale(kr, kr); progressRing(ctx, 0, 0, 17, 4, 1, rgbs(TEAL), 0); if (!d.still) ctx.rotate(Math.sin(t * 9) * 0.12 * (t % 1.6 < 0.7 ? 1 : 0)); hourglass(ctx, 0, 0, 1.12, C.text, 1.8); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, c.title || '¡Tiempo!', b.x + 58, b.y + 23.5 + dy, 15, 700, C.text, 'left');
+      text(ctx, fit(ctx, c.label || '', b.w - 58 - 178, 11.5, 500), b.x + 58, b.y + 42.8 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
+      bs.forEach((r, i) => pillButton(ctx, b, r, i, d, E.pop(0.26 + i * 0.07), i ? 'Listo' : c.again || 'Repetir', i ? '#fff' : '#2A2A2D', i ? '#000' : C.text, 13));
+    },
+    // Al pedirlo: qué entendió y a qué hora avisa
+    cuentaAviso(ctx, b, t, d) {
+      const n = d.note || NOTE_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'cuentaAviso'), ki = E.pop(0.08), kt = E.fade(0.16), dy = (1 - kt) * 5, kc = E.pop(0.34);
+      if (ki > 0) { ctx.save(); ctx.translate(b.x + 28, cy); ctx.scale(ki, ki); ctx.fillStyle = rgbs(TEAL, 0.2); ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.rotate((1 - E.fade(0.2, 0.7)) * -Math.PI); hourglass(ctx, 0, 0, 1, rgbs(TEAL), 1.55); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, n.title, b.w - 52 - 46, 13.5, 600), b.x + 52, b.y + 21 + dy, 13.5, 600, C.text, 'left');
+      text(ctx, fit(ctx, n.sub, b.w - 52 - 46, 11.5, 500), b.x + 52, b.y + 38 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
+      if (kc > 0) { ctx.save(); ctx.translate(b.x + b.w - 26, cy); ctx.scale(kc, kc); check(ctx, 0, 0, 11, '#30D158', E.fade(0.44, 0.3), 2.2); ctx.restore(); }
+    },
+    // De noche, si hoy todavía no hubo commit
+    rachaAviso(ctx, b, t, d) {
+      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaAviso'), kt = E.fade(0.2), dx = (1 - kt) * 6, grid = [2, 4, 3, 3, 2, 1, 1, 0, 0];
+      grid.forEach((lv, i) => { const k = E.pop(0.06 + i * 0.035); if (k <= 0) return; const x = b.x + 12 + (i % 3) * 6 + 2.4, y = cy - 8.4 + Math.floor(i / 3) * 6 + 2.4; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); gitSquare(ctx, -2.4, -2.4, 4.8, 1.3, lv, 0.1); ctx.restore(); });
+      ctx.save(); ctx.globalAlpha *= kt; text(ctx, 'Aún no hay commit hoy', b.x + 42 + dx, cy + 0.5, 13, 600, C.text, 'left'); ctx.restore();
+      if (g.days > 0) { ctx.save(); ctx.globalAlpha *= E.fade(0.32); text(ctx, daysText(g.days), b.x + b.w - 16, cy + 0.5, 12.5, 600, GIT[3], 'right'); ctx.restore(); }
+    },
+    // El puntero sobre el cuadrito: la racha, lo de hoy y la semana
+    rachaAbierta(ctx, b, t, d) {
+      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaAbierta'), kt = E.fade(0.14), dy = (1 - kt) * 6, week = g.week || [], top = Math.max(1, ...week), km = E.pop(0.24), wave = !d.still && t % 5 < 1.8;
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, g.title, b.w - 100, 14, 600), b.x + 20, b.y + 21.5 + dy, 14, 600, C.text, 'left');
+      text(ctx, fit(ctx, g.sub, b.w - 96, 11.5, 500), b.x + 20, b.y + 40 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
+      week.forEach((n, i) => {
+        const k = E.pop(0.2 + i * 0.035); if (k <= 0) return; const x = b.x + 20 + i * 20 + 7, y = b.y + 59;
+        ctx.save(); ctx.translate(x, y); ctx.scale(k, k); gitSquare(ctx, -7, -7, 14, 4, n > 0 ? Math.ceil(4 * n / top) : 0, 0.12);
+        if (i === week.length - 1 && !n) { stroke(ctx, 1.2, 'rgba(255,255,255,0.3)'); rrect(ctx, -6.4, -6.4, 12.8, 12.8, 3.5); ctx.stroke(); }
+        ctx.restore();
+      });
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); kitten(ctx, g.today > 0 ? 'saludando' : 'sentado', b.x + b.w - 44, cy, 32 * (0.85 + 0.15 * clamp(km, 0, 1.1)), 0, { tilt: g.today > 0 && wave ? Math.sin(t * 9) * 0.06 : 0 }); ctx.restore(); }
+    },
+    // El commit que salva el día
+    rachaSalvada(ctx, b, t, d) {
+      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaSalvada'), ki = E.pop(0.08, 0.6), kt = E.fade(0.18), mx = b.x + b.w - 34;
+      if (ki > 0) { ctx.save(); ctx.translate(b.x + 20, cy); ctx.scale(ki, ki); gitSquare(ctx, -6, -6, 12, 3.2, 4); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt; text(ctx, 'Racha: ' + daysText(g.days), b.x + 34 + (1 - kt) * 6, cy + 0.5, 13, 600, C.text, 'left'); ctx.restore();
+      // destellos verdes dentro de la isla
+      if (E.lt > 0.3 && E.lt < 9 && !d.still) for (let i = 0; i < 7; i++) {
+        const k = ((E.lt - 0.3) * 0.75 + i * 0.29) % 1, live = E.lt < 2.6 ? 1 : clamp(1 - (E.lt - 2.6) / 0.4, 0, 1), x = mx + ((i * 23) % 47) - 25, y = cy - 13 + ((i * 11) % 27), r = 2.6 * Math.sin(k * Math.PI) * live;
+        if (r > 0.2) { ctx.fillStyle = i % 3 ? GIT[3] : '#A6F5B4'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill(); }
       }
-      michiIdle(ctx, sc0 ? b.x + b.w - 38 : b.x + b.w / 2, b.y + b.h / 2 + 1, 22, t);
+      const km = E.pop(0.16); if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); michiHop(ctx, 'sentado', mx, cy + 1, 22, E.lt < 1.2 ? (E.lt - 0.35) / 0.7 : (E.lt - 1.35) / 0.7); ctx.restore(); }
+    },
+    // El puntero sobre la isla en reposo: el tiempo que hace en una línea
+    climaAbierto(ctx, b, t, d) {
+      const w = d.sky || SKY_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'climaAbierto'), kt = E.fade(0.12), k2 = E.fade(0.2), km = E.pop(0.22), x = CLIMA_X(ctx, w), mx = b.x + b.w - 43;
+      ctx.save(); ctx.globalAlpha *= kt; text(ctx, w.temp || '', b.x + 20, cy + 1.3 + (1 - kt) * 6, 29, 300, C.text, 'left'); ctx.restore();
+      ctx.save(); ctx.globalAlpha *= k2;
+      text(ctx, fit(ctx, w.title || '', b.w - x - 78, 13, 600), b.x + x, b.y + 24 + (1 - k2) * 6, 13, 600, C.text, 'left');
+      text(ctx, fit(ctx, w.sub || '', b.w - x - 76, 11.5, 500), b.x + x, b.y + 42 + (1 - k2) * 6, 11.5, 500, C.text2, 'left'); ctx.restore();
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); if (w.moon && !w.wear) smallMoon(ctx, mx - 25, cy - 13); if (w.wear || w.snow) michiSky(ctx, mx, cy + 3, 24, t, w, b.h, 0, d.still); else kitten(ctx, 'sentado', mx, cy + 1, 24, 0, { look: d.still ? 0 : (t % 6) > 4 ? -1 : 0 }); ctx.restore(); }
     },
     musica(ctx, b, t, d) {
       compactWash(ctx, b, d.tint);
@@ -827,7 +1315,7 @@
     // Focus abierto como Actividad en vivo: anillo a la izquierda, etiqueta y tiempo, Michi y los botones a la derecha.
     // Las partes entran escalonadas con un pequeño rebote (d.liveT: segundos desde que se abrió).
     focoVivo(ctx, b, t, d) {
-      const lt = d.liveT == null ? 9 : d.liveT;
+      const lt = d.liveT == null || (d.liveFor && d.liveFor !== 'focoVivo') ? 9 : d.liveT;
       const pop = (dl, dur) => { const x = clamp((lt - dl) / dur, 0, 1); return x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(9 * x); };
       const fade = (dl, dur) => easeOut(clamp((lt - dl) / dur, 0, 1));
       const acc = d.timerBreak ? '#30D158' : '#FF9F0A', paused = !!d.timerPaused, cy = b.y + b.h / 2, L = FOCO, BR = L.BR;
@@ -3411,7 +3899,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, actButtons, ACT, long, daysText, progressRing, hourglass, camGlyph, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

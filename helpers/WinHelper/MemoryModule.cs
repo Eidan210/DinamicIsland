@@ -106,7 +106,7 @@ internal static class MemoryModule
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetPriorityClass(IntPtr hProcess, uint priorityClass);
 
-    private static Process? Parent(this Process process)
+    internal static Process? Parent(this Process process)
     {
         try
         {

@@ -424,6 +424,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     setBluetooth: on => ipcRenderer.invoke('plus:bluetooth', on === true),
     setBrightness: value => ipcRenderer.invoke('plus:brightness', Number(value)),
     liveList: () => ipcRenderer.invoke('plus:live-get'),
+    liveCancel: id => ipcRenderer.invoke('plus:live-cancel', String(id || '').slice(0, 320)),
     onLive: callback => subscribe('plus:live', callback),
     xp: () => ipcRenderer.invoke('plus:xp-get'),
     onXp: callback => subscribe('plus:xp', callback),

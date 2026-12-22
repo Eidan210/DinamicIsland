@@ -94,6 +94,10 @@ export const state = {
   musicGraceUntil: 0, // la actividad de música aguanta un momento al dejar de sonar
   meeting: null, // Premium · calendario en la isla: el evento que se ve ahora (plus-meeting.js)
   terminal: null, // Premium · terminal en la isla: el comando de michi-actividad que se ve (plus-terminal.js)
+  download: null, // Premium · la descarga que se ve en la isla (plus-live.js)
+  liveItems: [], // Premium · todo lo que está en marcha: descargas, copias y comandos (plus-live.js)
+  alertKey: '', // la clave del aviso que está en la isla (notices.js)
+  liveAlerted: '', // la última actividad que ya se anunció al terminar: no se repite cerrada
 
   // Volumen de Windows (lo actualiza volume.js), de 0 a 1
   volume: { level: 0, muted: false },

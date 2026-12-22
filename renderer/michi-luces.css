@@ -812,6 +812,10 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
 @media (prefers-reduced-motion: reduce) {
   #stage :is(button, [role="button"], [role="tab"], [role="radio"], .chip):not(:disabled):is(:hover, .mi-hov, :active, .mi-press) { scale: 1; }
 }
+/* Las burbujas son trocitos de isla: negro puro con su misma sombra, a su misma altura y sin aro alrededor */
+:root #stage:has(> #island[data-michi-canvas="on"]) > .bubbles { top: 0; }
+:root #stage > .bubbles .bubble,
+:root #stage > .bubbles .bubble:is(:hover, .mi-hov, :active, .mi-press):not(:disabled) { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.38); }
 
 /* Dictado listo: el texto es lo importante; el Michi pequeño de HTML no va encima */
 :root #stage #island[data-shape="voice"] .face:is(:has(#clawd), #face) { opacity: 0 !important; pointer-events: none; }

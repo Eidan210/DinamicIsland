@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  La lógica y la lista de lo permitido están en notice-actions-core.js.
 //  Aquí solo se cumplen: abrir la página de Energía de Windows, abrir un
-//  archivo seguro o enseñarlo en el Explorador.
+//  archivo seguro, enseñarlo en el Explorador o traer una terminal al frente.
 // =============================================================================
 
 'use strict';
@@ -30,6 +30,10 @@ function handlers() {
       if (!fs.existsSync(file)) return { ok: false, error: 'El archivo ya no está.' };
       shell.showItemInFolder(file);
       return { ok: true };
+    },
+    async showWindow(window) {
+      const shown = await require('./plus/live-tasks').show(window);
+      return shown ? { ok: true } : { ok: false, error: 'Esa ventana ya no está.' };
     },
   };
 }

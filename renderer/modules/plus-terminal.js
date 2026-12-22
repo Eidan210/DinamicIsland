@@ -26,7 +26,7 @@ export function elapsedText(ms) {
 }
 
 /** «12 s», «2 min 05 s», «1 h 03 min». */
-function durationText(ms) {
+export function durationText(ms) {
   const secs = Math.max(0, Math.round(Number(ms) / 1000) || 0);
   if (secs < 60) return `${secs} s`;
   const mins = Math.floor(secs / 60);
@@ -57,9 +57,9 @@ export function meterOf(term, now = Date.now()) {
   return { text: elapsedText(ms), fill: (Math.floor(ms / 1000) % 60) / 60, mode: 'clock' };
 }
 
-/** De la lista de actividades en vivo, la tarea de terminal que toca enseñar. */
+/** De la lista de actividades en vivo, la tarea de terminal que toca enseñar (las que quitaste con la ✕, no). */
 export function pickTerminal(items, previous = null, now = Date.now()) {
-  const tasks = (Array.isArray(items) ? items : []).filter(item => item && item.kind === 'task');
+  const tasks = (Array.isArray(items) ? items : []).filter(item => item && item.kind === 'task' && !item.hidden);
   const running = tasks.filter(item => item.state === 'running').sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
   if (running.length) return { ...running[0], others: running.length - 1, until: 0 };
   const finished = tasks.find(item => item.state === 'done' || item.state === 'error');

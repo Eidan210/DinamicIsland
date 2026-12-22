@@ -9,13 +9,15 @@
 //    • open-file: abre un archivo descargado, solo si es de un tipo que no se
 //      ejecuta (imágenes, PDF, documentos, audio, vídeo, ZIP…).
 //    • show-file: lo enseña en el Explorador sin abrirlo.
+//    • show-window: trae al frente la terminal donde lanzaste un comando.
 //  Sin Electron: lo prueba test/ideas-tanda-a.test.js.
 // =============================================================================
 
 'use strict';
 
-const TYPES = Object.freeze(['battery-saver', 'open-file', 'show-file']);
+const TYPES = Object.freeze(['battery-saver', 'open-file', 'show-file', 'show-window']);
 const NEEDS_FILE = new Set(['open-file', 'show-file']);
+const NEEDS_TOKEN = new Set([...NEEDS_FILE, 'show-window']);
 const MAX_TOKENS = 40;
 const MAX_LABEL = 24;
 
@@ -48,7 +50,7 @@ function cleanLabel(label) {
  * { type, label, token }. run() recibe lo que vuelve y lo cumple con handlers.
  */
 function createActionRegistry({ randomToken, now = () => Date.now(), ttlMs = 6 * 60 * 60 * 1000 } = {}) {
-  const tokens = new Map(); // token → { type, file, at }
+  const tokens = new Map(); // token → { type, file o window, at }
 
   function prune() {
     const limit = now() - ttlMs;
@@ -56,20 +58,21 @@ function createActionRegistry({ randomToken, now = () => Date.now(), ttlMs = 6 *
     while (tokens.size > MAX_TOKENS) tokens.delete(tokens.keys().next().value);
   }
 
-  function register({ type, label, file = '' }) {
+  function register({ type, label, file = '', window = null }) {
     if (!TYPES.includes(type)) return null;
     const text = cleanLabel(label);
     if (!text) return null;
-    if (!NEEDS_FILE.has(type)) return { type, label: text };
-    if (typeof file !== 'string' || !file) return null;
+    if (!NEEDS_TOKEN.has(type)) return { type, label: text };
+    if (NEEDS_FILE.has(type) && (typeof file !== 'string' || !file)) return null;
     if (type === 'open-file' && !canOpenSafely(file)) return null;
+    if (type === 'show-window' && !(Number.isSafeInteger(window?.hwnd) && window.hwnd > 0 && Number.isSafeInteger(window.pid) && window.pid > 0)) return null;
     const token = randomToken();
-    tokens.set(token, { type, file, at: now() });
+    tokens.set(token, type === 'show-window' ? { type, window: { hwnd: window.hwnd, pid: window.pid }, at: now() } : { type, file, at: now() });
     prune();
     return { type, label: text, token };
   }
 
-  /** handlers: { batterySaver(), openFile(path), showFile(path) } → resultado */
+  /** handlers: { batterySaver(), openFile(path), showFile(path), showWindow({ hwnd, pid }) } → resultado */
   async function run({ type, token } = {}, handlers) {
     if (!TYPES.includes(type)) return { ok: false, error: 'Acción no válida.' };
     if (type === 'battery-saver') return handlers.batterySaver();
@@ -79,6 +82,7 @@ function createActionRegistry({ randomToken, now = () => Date.now(), ttlMs = 6 *
       if (!canOpenSafely(entry.file)) return { ok: false, error: 'Ese archivo no se abre desde un aviso.' };
       return handlers.openFile(entry.file);
     }
+    if (type === 'show-window') return handlers.showWindow(entry.window);
     return handlers.showFile(entry.file);
   }
 
@@ -93,8 +97,8 @@ function cleanActions(list) {
     if (!action || !TYPES.includes(action.type)) continue;
     const label = cleanLabel(action.label);
     if (!label) continue;
-    if (NEEDS_FILE.has(action.type) && !(typeof action.token === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(action.token))) continue;
-    out.push(NEEDS_FILE.has(action.type) ? { type: action.type, label, token: action.token } : { type: action.type, label });
+    if (NEEDS_TOKEN.has(action.type) && !(typeof action.token === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(action.token))) continue;
+    out.push(NEEDS_TOKEN.has(action.type) ? { type: action.type, label, token: action.token } : { type: action.type, label });
     if (out.length === 2) break;
   }
   return out;

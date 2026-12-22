@@ -47,6 +47,7 @@ function registerPlusIpc() {
   onRendererRequest('plus:bluetooth', on => require('./controls').setBluetooth(on === true));
   onRendererRequest('plus:brightness', value => require('./controls').setBrightness(Number(value)));
   onRendererRequest('plus:live-get', () => require('./live').list());
+  onRendererRequest('plus:live-cancel', id => require('./live').cancel(String(id || '').slice(0, 320)));
 
   // Tanda 4: niveles, GitHub, automatizaciones (también la Casa) y grabador (solo la isla).
   onRendererRequest('plus:xp-get', () => require('./xp').getXp(), { casa: true });

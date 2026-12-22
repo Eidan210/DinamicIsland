@@ -227,15 +227,20 @@ export function getActivities(now = Date.now()) {
   );
   if (aiLive) activities.push('ai');
 
-  // Premium · terminal en la isla: un comando de «michi-actividad» en marcha
-  // (o «Listo» / «Falló» unos segundos al terminar).
-  const term = state.terminal;
-  if (term && settings.terminalIsland !== false && (term.state === 'running' || now < term.until)) activities.push('terminal');
-
+  // Focus se queda en la isla: lo que empieza después sale a su lado, en una burbuja.
   const celebrating = now < state.celebrateUntil;
   if (settings.focusActivity !== false && (celebrating || pomodoro.status === 'running' || pomodoro.status === 'paused')) {
     activities.push('pomodoro');
   }
+
+  // Premium · terminal en la isla: un comando de «michi-actividad» en marcha
+  // (o «Listo» / «Falló» unos segundos al terminar, si no salió ya su aviso).
+  const term = state.terminal;
+  const told = term && state.liveAlerted === `live:${term.id}`;
+  if (term && settings.terminalIsland !== false && (term.state === 'running' || (now < term.until && !told))) activities.push('terminal');
+
+  // Premium · la descarga que está bajando.
+  if (state.download && settings.liveActivities !== false) activities.push('download');
 
   // Al cambiar de canción, algunas apps pasan un instante por "changing": la
   // actividad aguanta 1,5 s para no parpadear.

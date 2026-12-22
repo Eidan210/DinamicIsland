@@ -3093,6 +3093,50 @@ img {
   color: var(--warning);
 }
 
+/* Descargas, comandos, reuniones y temporizadores: el mismo dibujo que tienen en la isla cerrada, a tamaño real. */
+.bubble-live {
+  grid-area: 1 / 1;
+  width: 36px;
+  height: 36px;
+}
+
+.bubble-live .ring-track,
+.bubble-live .ring-progress {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.bubble .bubble-live .ring-track { stroke: rgba(255, 255, 255, 0.14); }
+
+.bubble .bubble-live .ring-progress {
+  stroke: var(--bubble-tint, #fff);
+  stroke-dashoffset: calc(100 - 100 * var(--bubble-fill, 0));
+  rotate: -90deg;
+  transform-origin: 18px 18px;
+  transition: stroke-dashoffset 420ms var(--ease-departure, ease), stroke 240ms ease;
+}
+
+.bubble-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bubble-fill {
+  fill: #fff;
+  stroke: none;
+}
+
+.bubble[data-kind="download"] { --bubble-tint: #5b8cff; }
+.bubble[data-kind="terminal"] { --bubble-tint: #ff9a3c; }
+.bubble[data-kind="terminal"][data-look="copy"] { --bubble-tint: #30d158; }
+.bubble[data-kind="terminal"][data-state="done"] { --bubble-tint: #30d158; }
+.bubble[data-kind="terminal"][data-state="error"] { --bubble-tint: #ff453a; }
+.bubble[data-kind="terminal"]:not([data-look="copy"]) [data-look="copy"],
+.bubble[data-kind="terminal"][data-look="copy"] [data-look="task"] { display: none; }
+
 .bubble-ai-icon {
   width: 20px;
   height: 20px;

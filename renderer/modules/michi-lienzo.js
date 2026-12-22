@@ -39,7 +39,8 @@ import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
-import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, waitFor } from './lienzo-ritmo.js';
+import { OPEN_SHAPES, canOpen, feedActivity, isLively, pickActivity, pickAlert, pressActivity } from './michi-actividades.js';
+import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
@@ -82,6 +83,8 @@ let dpr = 1;
 let idleDrop = 0;
 let raf = 0;
 let rest = 0; // temporizador hasta el siguiente cuadro cuando la isla está en calma
+let tick = 0; // sin animaciones: hasta que cambie el segundo o el minuto que se lee
+let ticked = false; // este cuadro es solo por eso: Michi y lo demás no se mueven
 let refreshMs = 1000 / 60; // lo que tarda la pantalla en refrescar (se aprende sola: 60, 144, 240 Hz…)
 let lastRaf = 0;
 let waited = false; // el cuadro viene de una espera ya cumplida
@@ -93,6 +96,7 @@ let lastT = 0;
 const area = { x: 0, y: 0, w: 0, h: 0, calm: false };
 let mode = 'html';
 let proto = '';
+let hoverOpen = false; // el puntero lleva un momento sobre la isla cerrada: la actividad se ve abierta
 let prevBox = null;
 let showFps = false;
 let suspended = false;
@@ -119,16 +123,19 @@ function pick() {
   if (shape === 'pill' || shape === 'mini') return greetingVisible() ? ['lienzo', 'saludo'] : ['lienzo', 'reposo'];
   if (shape === 'activity') {
     const kind = island.dataset.activity;
-    if (kind !== 'pomodoro' && island.dataset.focusLive) delete island.dataset.focusLive;
     if (kind === 'music') return ['lienzo', 'musica'];
-    if (kind === 'pomodoro') return ['lienzo', island.dataset.focusLive === 'on' ? 'focoVivo' : 'temporizador'];
     if (kind === 'ai') return ['lienzo', aiSession() ? 'claude' : 'hecho'];
-    return ['html', ''];
+    // Focus, descargas, comandos…: cerrada y, con el puntero encima, abierta con sus botones
+    const drawn = pickActivity(kind, hoverOpen);
+    return drawn ? ['lienzo', drawn] : ['html', ''];
   }
   if (shape === 'banner') return ['lienzo', 'musicaAbierta'];
   if (shape === 'alert') {
-    // Audífonos: se conectan (tarjeta con batería) o cambias el control de ruido. Los demás avisos, en HTML.
+    // Audífonos: se conectan (tarjeta con batería) o cambias el control de ruido. Descargas y comandos: su tarjeta.
+    // Los demás avisos, en HTML.
     const al = document.getElementById('alert');
+    const live = pickAlert(al);
+    if (live) return ['lienzo', live];
     if (al?.dataset.kind === 'airpods' || al?.dataset.kind === 'headphones') return ['lienzo', al.dataset.mode ? 'modoRuido' : 'audifonos'];
     return ['html', ''];
   }
@@ -254,6 +261,10 @@ function feed(d, t, now, dt = 1 / 60) {
   }
   d.clock = clock(now);
   d.showClock = state.settings.islandClock !== false;
+  // desde cuándo se ve este estado: sus piezas entran una detrás de otra (las del anterior ya no)
+  d.liveFor = proto;
+  if (OPEN_SHAPES.has(proto) || proto === 'actividadLista') d.liveT = d.still ? 9 : isl.t - isl.changedAt;
+  feedActivity(proto, d, now);
   const { media, pomodoro, battery } = state;
   if (proto === 'musica' || proto === 'musicaAbierta') {
     d.title = media.title;
@@ -273,7 +284,6 @@ function feed(d, t, now, dt = 1 / 60) {
     d.block = pomodoro.blockIndex || 1;
     d.blocks = pomodoro.blocksTotal || 1;
     if (proto === 'focoVivo') {
-      d.liveT = isl.t - isl.changedAt;
       // Pausar se vuelve ▶ con un fundido corto
       const want = d.timerPaused ? 1 : 0;
       d.swapK = d.swapK == null ? want : d.swapK + (want - d.swapK) * Math.min(1, dt * 14);
@@ -398,6 +408,7 @@ function drawnHits() {
   if (proto === 'iaRapida') for (const r of d.q?.rects || []) out.push({ ...r, key: `q:${r.key}`, hl: r.key === 'pc' || r.key === 'enviar' ? 'circle' : 'pill' });
   if (proto === 'permiso') for (const r of d.permRects || []) out.push({ ...r, key: `perm:${r.key}`, hl: 'pill' });
   (HITS[proto]?.(S.w, S.h) || []).forEach((c, i) => { if (c.r < 40) out.push({ x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2, key: `c:${i}`, hl: 'circle' }); });
+  M.H.actButtons(proto, S.w, S.h, d).forEach((r, i) => out.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `c:${i}`, hl: r.w > r.h ? 'pill' : 'circle' }));
   out.panel = false;
   return out;
 }
@@ -754,7 +765,8 @@ function frame(ms) {
   if (pace && lastT && !onTime && performance.now() - livelyAt > FULL_AFTER_MS) { askFrame(); return; }
   const now = Date.now();
   // en calma los cuadros van más separados: el tiempo del dibujo sigue siendo el real
-  const dt = lastT ? Math.min(area.calm ? 0.2 : 0.05, (ms - lastT) / 1000) : 1 / 60;
+  const dt = ticked ? 0 : lastT ? Math.min(area.calm ? 0.2 : 0.05, (ms - lastT) / 1000) : 1 / 60;
+  ticked = false;
   if (showFps && lastT) trackFps(ms - lastT, ms);
   lastT = ms;
   const reduced = isMotionReduced();
@@ -882,9 +894,11 @@ function frame(ms) {
   drawPrivacy(mode);
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy()) || (proto === 'panelIA' && iaScrolling()) || ecoMoving();
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy(reduced)) || (proto === 'panelIA' && iaScrolling()) || ecoMoving();
   if (keepGoing && !suspended) nextFrame(calm, ms);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
+  clearTimeout(tick);
+  if (reduced && mode === 'lienzo' && !raf && !rest && !suspended) tick = setTimeout(() => { ticked = true; wake(); }, untilTick(proto, now));
   // quieta un rato: suelta las máscaras de luz que guardaba (se rehacen al volver a brillar)
   clearTimeout(idleDrop);
   if (!raf && !rest) idleDrop = setTimeout(() => {
@@ -899,7 +913,7 @@ function calmRate(ks, reduced) {
   if (mode !== 'lienzo' || reduced || smart.easing || ghost) return 0;
   if (performance.now() - livelyAt < FULL_AFTER_MS || !isl.settled() || hoverBusy() || ecoMoving() || isl.data.drag) return 0;
   if ([privacy.m, privacy.c].some((d) => d.k !== d.want)) return 0;
-  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: M.H.idleAwake?.(isl.t), resting });
+  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: M.H.idleAwake?.(isl.t), lively: isLively(proto, isl.data), resting });
 }
 
 // Modo reposo de la RAM: 30 s sin usar la isla (sin puntero, teclas ni cambios) y con la isla
@@ -929,7 +943,7 @@ function nearIsland(e) {
   return e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m;
 }
 function quietIsland() {
-  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && proto !== 'focoVivo';
+  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && !OPEN_SHAPES.has(proto);
 }
 function checkRest() {
   const now = performance.now();
@@ -1245,6 +1259,14 @@ function onClick(event) {
     wake();
     return;
   }
+  // los botones de las actividades (✕, Abrir, Ver…), con un poco de margen: son pequeños
+  const act = M.H.actButtons(proto, rect.width / ks, rect.height / ks, isl.data).find((r) => x >= r.x - 3 && x <= r.x + r.w + 3 && y >= r.y - 5 && y <= r.y + r.h + 5);
+  if (act && pressActivity(proto, act.id)) {
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    wake();
+    return;
+  }
   const hits = HITS[proto]?.(rect.width / ks, rect.height / ks) || [];
   const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
   if (hit) {
@@ -1295,19 +1317,19 @@ export function initMichiLienzo() {
   window.notch?.privacy?.onChange?.(onPrivacy);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (privacy.mic || privacy.cam) wake(); }).observe(island);
   island.addEventListener('click', onClick, true);
-  // Focus: al dejar el puntero sobre la isla cerrada se abre como Actividad en vivo; al salir, vuelve
+  // Focus, descargas, comandos…: al dejar el puntero sobre la isla cerrada se abre con sus detalles; al salir, vuelve
   let liveOpen = 0, liveClose = 0;
   island.addEventListener('pointerenter', () => {
     clearTimeout(liveClose);
-    if (proto !== 'temporizador' || island.dataset.focusLive === 'on') return;
+    if (hoverOpen) return;
     clearTimeout(liveOpen);
-    liveOpen = setTimeout(() => { if (proto === 'temporizador') { island.dataset.focusLive = 'on'; apply(); wake(); } }, 280);
+    liveOpen = setTimeout(() => { if (canOpen(proto)) { hoverOpen = true; apply(); wake(); } }, 280);
   });
   island.addEventListener('pointerleave', () => {
     clearTimeout(liveOpen);
-    if (island.dataset.focusLive !== 'on') return;
+    if (!hoverOpen) return;
     clearTimeout(liveClose);
-    liveClose = setTimeout(() => { delete island.dataset.focusLive; apply(); wake(); }, 700);
+    liveClose = setTimeout(() => { hoverOpen = false; apply(); wake(); }, 700);
   });
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar
@@ -1388,7 +1410,7 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('voice-banner'), ['data-state']);
   watchAttr(document.getElementById('island-greeting'), ['hidden']);
   watchAttr(document.getElementById('drop'), ['data-state']);
-  watchAttr(document.getElementById('alert'), ['data-kind', 'data-mode']);
+  watchAttr(document.getElementById('alert'), ['data-kind', 'data-mode', 'data-tone']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy']);
   watchAttr(document.querySelector('.panel'), ['data-tab']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy', 'data-mode']);

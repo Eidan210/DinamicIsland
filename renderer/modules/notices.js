@@ -21,6 +21,7 @@ import { onTabChange } from './tabs.js';
 
 const MAX_NOTICES = 50;
 const ALERT_MS = 4500; // lo que dura un aviso importante en la isla
+const LIVE_ALERT_MS = 4000; // «Descarga lista», «Compilar falló»: lo que dura su tarjeta
 const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -49,6 +50,7 @@ const alertActions = $('alert-actions');
 let notices = []; // del más antiguo al más nuevo
 let localCount = 0;
 let openOnExpand = false; // pulsaste un aviso de la isla: al abrirse el panel, enseñamos la lista
+let openOnExpandTimer = null;
 let alertSwapGeneration = 0;
 let alertTextEffect = null;
 let bellMotion = null;
@@ -65,7 +67,7 @@ function iconFor(notice) {
 }
 
 /** Revisa lo que llega (de main.js o de esta página) para no fiarnos de nada raro. */
-const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file'];
+const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file', 'show-window'];
 
 /** Botones del aviso (main/notice-actions-core.js decide qué hacen): hasta 2. */
 export function cleanNoticeActions(list) {
@@ -199,7 +201,8 @@ export function getAlertVariant(notice) {
   return 'pill';
 }
 
-export function getAlertDuration(variant) {
+export function getAlertDuration(variant, notice = null) {
+  if (notice?.kind === 'live' && notice.tone !== 'info') return LIVE_ALERT_MS;
   if (variant === 'accessory') return 4500;
   if (variant === 'notification') return 4200;
   return variant === 'notch-drop' ? 5000 : 2500;
@@ -214,6 +217,9 @@ function renderAlert(notice) {
   alertEl.dataset.tone = notice.tone;
   alertEl.dataset.kind = notice.kind;
   alertEl.dataset.mode = notice.mode || '';
+  // qué actividad anuncia: la isla dibuja su tarjeta con los datos de esa (michi-actividades.js)
+  state.alertKey = notice.key;
+  if (notice.kind === 'live' && notice.tone !== 'info') state.liveAlerted = notice.key;
   if (notice.appColor) {
     alertEl.style?.setProperty?.('--app-color', notice.appColor);
   } else {
@@ -291,7 +297,7 @@ function animateAlertSwap(notice, duration, variant) {
 /** El aviso grande de la isla (Fase C: pastilla corta C1 o aviso que baja C2). */
 function presentAlert(notice) {
   const variant = getAlertVariant(notice);
-  const duration = getAlertDuration(variant);
+  const duration = getAlertDuration(variant, notice);
 
   if (state.shape === 'alert') {
     // Si ya hay un aviso en pantalla, animación B3 sin cerrar y reabrir
@@ -1017,6 +1023,9 @@ export function initNotices() {
     'click',
     () => {
       openOnExpand = !state.isExpanded && state.shape === 'alert';
+      // si el clic era de un botón del aviso, el panel no se abre: la marca no puede quedarse para la próxima vez
+      clearTimeout(openOnExpandTimer);
+      openOnExpandTimer = setTimeout(() => { openOnExpand = false; }, 1500);
     },
     { capture: true }
   );

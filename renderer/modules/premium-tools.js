@@ -17,6 +17,7 @@ import { initPlusMemory } from './plus-memory.js';
 import { initSpringFeel } from './spring-feel.js';
 import { initPlusMeeting } from './plus-meeting.js';
 import { initPlusTerminal } from './plus-terminal.js';
+import { initPlusLive } from './plus-live.js';
 import { initPlusWeatherScene } from './plus-weather-scene.js';
 import { initPlusGestures } from './plus-gestures.js';
 
@@ -484,6 +485,7 @@ export function initPremiumTools() {
   initSpringFeel(() => state.settings, callback => window.notch.onSettingsChange?.(callback));
   initPlusMeeting();
   initPlusTerminal();
+  initPlusLive();
   initPlusWeatherScene();
   const palette = initActionPalette();
   initPlusGestures({ openPalette: palette.open });

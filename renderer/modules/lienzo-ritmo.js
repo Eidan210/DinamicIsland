@@ -25,20 +25,33 @@ const LIVELY = 45; // en reposo: barritas, paseos, el ruedo de «Trabajando»
 const BREATHING = 15; // en reposo: Michi dormido o quieto
 
 // Las formas cerradas que pueden quedarse horas en pantalla. En ellas el lienzo además se encoge a la isla.
-const LASTING = new Set(['reposo', 'musica', 'temporizador', 'claude', 'hecho', 'llamadaActiva']);
+const LASTING = new Set(['reposo', 'musica', 'temporizador', 'claude', 'hecho', 'llamadaActiva', 'actividad']);
 
 export function canShrink(proto) {
   return LASTING.has(proto);
 }
 
-/** Cuadros por segundo que bastan cuando hace rato que nada cambia. */
-export function calmFps(proto, { paused = false, onBreak = false, awake = false, resting = false } = {}) {
+/** Cuadros por segundo que bastan cuando hace rato que nada cambia. `lively`: la actividad tiene algo que se mueve deprisa. */
+export function calmFps(proto, { paused = false, onBreak = false, awake = false, lively = true, resting = false } = {}) {
   if (!resting || !LASTING.has(proto)) return SMOOTH;
   if (proto === 'hecho') return BREATHING;
   if (proto === 'reposo') return awake ? LIVELY : BREATHING;
   if (proto === 'musica') return paused ? BREATHING : LIVELY;
   if (proto === 'temporizador') return onBreak ? LIVELY : BREATHING;
+  if (proto === 'actividad') return lively ? LIVELY : BREATHING;
   return LIVELY;
+}
+
+// Lo que se lee aquí cambia cada segundo (lo que queda, lo que lleva, por dónde va la canción)
+const COUNTING = new Set(['temporizador', 'focoVivo', 'musicaAbierta', 'claude', 'llamadaActiva', 'dictado', 'actividad', 'actividadAbierta']);
+
+/**
+ * Con «reducir movimiento» no hay bucle: solo se pinta cuando algo cambia, y los tiempos se quedaban
+ * parados. Cuánto falta (ms) para que cambie lo que se lee: el segundo siguiente o, si no, el minuto.
+ */
+export function untilTick(proto, now = Date.now()) {
+  const every = COUNTING.has(proto) || proto.startsWith('panel') ? 1000 : 60000;
+  return every - (now % every) + 15;
 }
 
 /** Cada cuánto refresca la pantalla (ms), contando el hueco entre cuadros seguidos. */

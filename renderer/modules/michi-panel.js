@@ -157,9 +157,12 @@ export function setPointer(x, y, inside, down) {
   if (down != null) ptr.down = down;
 }
 
-/** ¿Hay alguna animación de botón a medias? (para seguir pintando) */
-export function hoverBusy() {
-  return hover.busy || ptr.in;
+/**
+ * ¿Hay alguna animación de botón a medias? (para seguir pintando). Con «reducir movimiento» tener el
+ * puntero encima no basta: cada vez que lo mueves ya se pinta, y lo demás se queda quieto.
+ */
+export function hoverBusy(still = false) {
+  return hover.busy || (ptr.in && !still);
 }
 
 export function menuOpen() {
