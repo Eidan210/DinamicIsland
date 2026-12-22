@@ -1,10 +1,10 @@
 // =============================================================================
 //  renderer/modules/michi-actividades.js — Las actividades de la isla dibujada
 // -----------------------------------------------------------------------------
-//  Descargas, copias, comandos y la próxima reunión: qué forma toca, con qué
-//  datos se dibuja y qué hace cada botón. El dibujo está en vendor/michi-isla.js
-//  («actividad», «reunion»… y sus formas abiertas) y el bucle, el puntero y los
-//  clics, en michi-lienzo.js. Aquí no se pinta nada.
+//  Descargas, copias, comandos, la próxima reunión y los temporizadores: qué
+//  forma toca, con qué datos se dibuja y qué hace cada botón. El dibujo está en
+//  vendor/michi-isla.js («actividad», «reunion», «cuenta»… y sus formas abiertas)
+//  y el bucle, el puntero y los clics, en michi-lienzo.js. Aquí no se pinta nada.
 //
 //  Cada actividad tiene su forma cerrada y, al dejar el puntero encima, la
 //  abierta con los detalles y sus botones.
@@ -13,15 +13,21 @@
 import { state } from './state.js';
 import { drawData, finishData } from './plus-live.js';
 import { meetingData } from './plus-meeting.js';
+import { countData, timerAction } from './timers.js';
+import { BEAT } from './timbre.js';
 
 /** Actividad (island.js: getActivities) → su forma cerrada. */
-const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', terminal: 'actividad', download: 'actividad' };
+const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', timer: 'cuenta', terminal: 'actividad', download: 'actividad' };
 
 /** Forma cerrada → la que se abre al dejar el puntero encima. */
-const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', actividad: 'actividadAbierta' };
+const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', cuenta: 'cuentaAbierta', actividad: 'actividadAbierta' };
 
 /** Las formas abiertas: mientras se ven, la isla no está en reposo. */
 export const OPEN_SHAPES = new Set(Object.values(OPENS));
+
+/** Las que entran pieza a pieza: el dibujo necesita saber cuánto llevan en pantalla. */
+const ENTERING = new Set([...OPEN_SHAPES, 'actividadLista', 'cuentaFin', 'cuentaAviso']);
+export const enters = (proto) => ENTERING.has(proto);
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,8 +43,10 @@ export function pickActivity(kind, open, now = Date.now()) {
   return closed ? ((open || alone) && OPENS[closed]) || closed : '';
 }
 
-/** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló». */
+/** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló», «Temporizador de 10 min». */
 export function pickAlert(alertEl) {
+  // la confirmación; «el equipo estaba dormido» es un aviso normal
+  if (alertEl?.dataset.kind === 'timer') return alertEl.dataset.mode === 'note' ? 'cuentaAviso' : '';
   if (alertEl?.dataset.kind !== 'live') return '';
   if (alertEl.dataset.tone === 'info') return 'actividadAbierta';
   return alertEl.dataset.tone === 'success' || alertEl.dataset.tone === 'danger' ? 'actividadLista' : '';
@@ -111,6 +119,34 @@ function pressMeeting(id) {
 }
 
 // -----------------------------------------------------------------------------
+//  Temporizadores y alarmas
+// -----------------------------------------------------------------------------
+
+const TIMER_ACTIONS = { more: 'add', pause: 'toggle', stop: 'stop', done: 'done', repeat: 'repeat' };
+
+function feedCount(proto, d, now) {
+  if (proto === 'cuentaAviso') {
+    d.note = { title: $('alert-title')?.textContent || '', sub: $('alert-body')?.textContent || '', done: $('alert')?.dataset.tone === 'success' };
+    return;
+  }
+  d.count = countData(proto === 'cuentaFin' ? state.ringing : state.timer, now) || d.count;
+}
+
+function pressCount(proto, id) {
+  const timer = proto === 'cuentaFin' ? state.ringing : proto === 'cuentaAbierta' ? state.timer : null;
+  if (!timer || !TIMER_ACTIONS[id]) return false;
+  timerAction(timer.id, TIMER_ACTIONS[id]);
+  return true;
+}
+
+/** La isla vibra al compás del timbre (px): una ráfaga corta por compás. Con el puntero encima no, para que los botones no se muevan. */
+export function shake(proto, seconds, d) {
+  if (proto !== 'cuentaFin' || d.still || state.mouseInteractive || !state.ringing || state.ringing.quiet) return 0;
+  const p = seconds % BEAT;
+  return p < 0.56 ? 2.4 * Math.sin((Math.PI * p) / 0.56) * Math.sin(p * Math.PI * 2 * 14) : 0;
+}
+
+// -----------------------------------------------------------------------------
 //  Lo que usa michi-lienzo.js
 // -----------------------------------------------------------------------------
 
@@ -118,12 +154,14 @@ function pressMeeting(id) {
 export function feedActivity(proto, d, now) {
   if (proto.startsWith('actividad')) feedLive(proto, d, now);
   else if (proto.startsWith('reunion')) feedMeeting(d, now);
+  else if (proto.startsWith('cuenta')) feedCount(proto, d, now);
 }
 
 /** Un botón dibujado. Devuelve true si ya hizo su trabajo (el clic no abre el panel). */
 export function pressActivity(proto, id) {
   if (proto.startsWith('actividad')) return pressLive(id);
   if (proto.startsWith('reunion')) return pressMeeting(id);
+  if (proto.startsWith('cuenta')) return pressCount(proto, id);
   return false;
 }
 
@@ -131,5 +169,7 @@ export function pressActivity(proto, id) {
 export function isLively(proto, d) {
   if (proto === 'actividad') return !d.act?.end && (d.act?.kind === 'task' || d.act?.frac == null);
   if (proto === 'reunion') return d.meet?.phase !== 'soon'; // late el último minuto; al empezar, Michi saluda
+  if (proto === 'cuenta') return !d.count?.paused && d.count?.left <= 10; // los últimos segundos laten
+  if (proto === 'cuentaFin') return !state.ringing?.quiet;
   return true;
 }

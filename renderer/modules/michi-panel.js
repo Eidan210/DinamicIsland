@@ -26,6 +26,7 @@ import { trayData, trayHits, trayWheel } from './michi-bandeja.js';
 import { getSegment, showSegment } from './clip-page.js';
 import { dropPictures } from './michi-fotos.js';
 import { getAgendaView, selectAgendaDay, moveAgendaMonth } from './agenda.js';
+import { countData, rowText, timerAction } from './timers.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -238,6 +239,28 @@ function lyricsData(d, t, dt) {
   d.mkT = lyricsOn ? 1 : 0;
 }
 
+// Los temporizadores, en una fila que hace crecer el panel de Focus: hasta tres y, si hay más, «+3 más» (la lista entera)
+const FOCUS_BASE_H = 300;
+const MAX_CHIPS = 3;
+let chips = [];
+
+function timerRow(dt) {
+  const list = state.timers || [];
+  if (list.length) {
+    const shown = list.length > MAX_CHIPS ? list.slice(0, MAX_CHIPS - 1) : list;
+    chips = shown.map((timer) => {
+      const { frac, paused } = countData(timer);
+      // en la tarjetita: «Pasta · 10 min», «Pasta» si no cabe y «10 min» si no tiene nombre
+      const name = timer.label ? timer.name : timer.name.replace(/^Temporizador · /, '');
+      return { id: timer.id, name, short: timer.label, text: rowText(timer), frac, paused, pause: timer.kind === 'timer' && timer.status !== 'ringing' };
+    });
+    if (shown.length < list.length) chips.push({ more: `+${list.length - shown.length} más` });
+  }
+  if (M?.SHAPES?.panelFocus) M.SHAPES.panelFocus.h = FOCUS_BASE_H + (list.length ? M.H.CHIPS_H : 0);
+  // al quitar la última, la fila se desvanece mientras el panel vuelve a su alto
+  return { chips, chipsK: spring('timers', list.length ? 1 : 0, dt, 260, 0.9) };
+}
+
 function focusData(d, dt) {
   const p = state.pomodoro;
   const now = Date.now();
@@ -268,6 +291,7 @@ function focusData(d, dt) {
     week: weekBars(),
     todayIdx: (new Date().getDay() + 6) % 7,
     today: textOf($('michi-focus-today')) || '0 min hoy',
+    ...timerRow(dt),
   };
 }
 
@@ -731,6 +755,12 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: rx, y: top + 104, w: ending ? rw - 112 : rw, h: 40, key: 'fo:go', hl: 'pill', fn: click('#pomo-toggle') });
     // terminar la sesión antes de tiempo (vuelve a cero, como «Reiniciar»)
     if (ending) hits.push({ x: rx + rw - 104, y: top + 104, w: 104, h: 40, key: 'fo:end', hl: 'pill', fn: click('#pomo-reset') });
+    if (state.timers?.length) M.H.timerChips(b.w, chips.length).forEach((r, i) => {
+      const q = chips[i], x2 = r.x + r.w - 22, cy = r.y + r.h / 2;
+      if (q.more) { hits.push({ ...r, key: 'fo:timers', hl: 'pill', fn: () => { fullView = 'focus'; } }); return; }
+      if (q.pause) hits.push({ x: x2 - 29 - 13, y: cy - 13, w: 26, h: 26, key: `fo:pause:${q.id}`, hl: 'circle', fn: () => timerAction(q.id, 'toggle') });
+      hits.push({ x: x2 - 13, y: cy - 13, w: 26, h: 26, key: `fo:stop:${q.id}`, hl: 'circle', fn: () => timerAction(q.id, 'stop') });
+    });
   } else if (proto === 'panelIA') {
     const x = 22;
     const w = b.w - 44;

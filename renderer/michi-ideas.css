@@ -8,6 +8,7 @@
    • La regla de minutos del Focus.
    • El widget «Carpetas y apps» de Inicio.
    • Imágenes, capturas y archivos en el portapapeles.
+   • Temporizador y alarmas: la pastilla de «¡Tiempo!» y la lista de Focus.
    ============================================================================= */
 
 /* ── La isla cerrada siempre es negra ───────────────────────────────────── */
@@ -406,3 +407,83 @@
 :root[data-theme="light"] .action-palette-results li[aria-selected="true"] {
   background: color-mix(in srgb, var(--pro-accent, #007aff) 13%, transparent);
 }
+
+/* ── Temporizador: «¡Tiempo!» con la isla ocupada ────────────────────────── */
+/* Un trocito de isla justo debajo (panel abierto, IA rápida, dictado, una llamada), con sus dos botones.
+   Si no cabe en la ventana, sobre el borde de abajo del panel (data-inside, timers.js). */
+.timer-pill {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 2147483001; /* por encima del lienzo, por si va dentro del panel */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 440px;
+  height: 48px;
+  padding: 0 9px 0 8px;
+  border-radius: 24px;
+  background: #000;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.38);
+  color: #fff;
+  font-family: var(--pro-font, Inter, system-ui, sans-serif);
+  translate: -50% 0;
+  pointer-events: auto;
+  animation: timer-pill-in calc(380ms * var(--motion-scale, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.12) both;
+}
+.timer-pill[hidden] { display: none; }
+.timer-pill[data-inside="true"] { top: auto; bottom: 14px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 24px rgba(0, 0, 0, 0.5); }
+
+@keyframes timer-pill-in {
+  from { opacity: 0; transform: translateY(-14px) scale(0.92); }
+}
+
+.timer-pill-icon { flex: none; width: 34px; height: 34px; }
+.timer-pill-icon circle { fill: none; stroke: #40c8e0; stroke-width: 3; }
+.timer-pill[data-mode="note"] .timer-pill-icon circle { fill: rgba(64, 200, 224, 0.2); stroke: none; }
+.timer-pill[data-mode="note"] .bubble-line { stroke: #40c8e0; }
+.timer-pill[data-mode="note"] .bubble-fill { fill: #40c8e0; }
+.timer-pill-text { display: grid; gap: 3px; min-width: 0; }
+.timer-pill-text strong { overflow: hidden; font-size: 13.5px; font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.timer-pill-text span { overflow: hidden; color: rgba(235, 235, 245, 0.62); font-size: 11.5px; font-weight: 500; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.timer-pill-check { display: none; flex: none; width: 18px; height: 18px; margin: 0 8px 0 6px; fill: none; stroke: #30d158; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.timer-pill[data-mode="note"][data-done="true"] .timer-pill-check { display: block; }
+.timer-pill[data-mode="note"] { padding-right: 16px; }
+.timer-pill[data-mode="note"][data-done="true"] { padding-right: 9px; }
+.timer-pill-actions { display: flex; gap: 6px; margin-left: 10px; }
+.timer-pill[data-mode="note"] .timer-pill-actions { display: none; }
+.timer-pill-actions button {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #2a2a2d;
+  color: #fff;
+  font: 600 13px/1 var(--pro-font, Inter, system-ui, sans-serif);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.timer-pill-actions .is-main { background: #fff; color: #000; }
+.timer-pill-actions button:focus-visible { outline: 2px solid #40c8e0; outline-offset: 2px; }
+
+:root[data-reduce-motion="true"] .timer-pill, .stage[data-light-suspended="true"] .timer-pill { animation: none; }
+@media (prefers-reduced-motion: reduce) { .timer-pill { animation: none; } }
+
+/* ── Temporizador: todas las cuentas en la página de Focus ───────────────── */
+#island .panel .focus .focus-timers { grid-column: 1 / -1; grid-row: 6; min-width: 0; }
+.focus-timers[hidden] { display: none; }
+.focus-timers h3 { margin: 4px 0 8px; color: var(--michi-panel-text-2, rgba(235, 235, 245, 0.62)); font: 500 12px/1 var(--pro-font, Inter, system-ui, sans-serif); }
+.focus-timers ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.focus-timer { display: flex; align-items: center; gap: 6px; min-width: 0; height: 44px; padding: 0 8px 0 16px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); }
+.focus-timer-text { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.focus-timer-text strong { overflow: hidden; color: #fff; font: 600 12.5px/1.15 var(--pro-font, Inter, system-ui, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
+.focus-timer-time { color: #40c8e0; font: 600 12px/1.15 var(--pro-font, Inter, system-ui, sans-serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.focus-timer[data-state="paused"] .focus-timer-time { color: rgba(235, 235, 245, 0.62); }
+.focus-timer-btn { display: grid; flex: none; place-items: center; min-width: 28px; height: 28px; padding: 0 7px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.12); color: #fff; font: 600 12px/1 var(--pro-font, Inter, system-ui, sans-serif); cursor: pointer; }
+.focus-timer-btn[hidden] { display: none; }
+.focus-timer-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.focus-timer-btn[data-timer-action="toggle"] { background: rgba(64, 200, 224, 0.2); color: #40c8e0; }
+.focus-timer-btn[data-timer-action="toggle"] svg { fill: currentColor; }
+.focus-timer-btn:focus-visible { outline: 2px solid #40c8e0; outline-offset: 2px; }

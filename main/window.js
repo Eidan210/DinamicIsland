@@ -487,6 +487,25 @@ function setPointerResting(resting) {
 // -----------------------------------------------------------------------------
 // Como no hay icono en la barra de tareas, este menú es la forma de salir.
 
+/** «Temporizador»: poner una cuenta rápida o quitar las que hay (por voz: «Hey Michi, 10 minutos»). */
+function timersMenu() {
+  const timers = require('./timers');
+  const running = timers.runningTimers();
+  return {
+    label: 'Temporizador',
+    submenu: [
+      ...[5, 10, 15, 30, 60].map((minutes) => ({
+        label: minutes === 60 ? '1 hora' : `${minutes} minutos`,
+        click: () => timers.startTimer({ seconds: minutes * 60 }),
+      })),
+      ...(running.length ? [{ type: 'separator' }, ...running.slice(0, 8).map((timer) => ({
+        label: `Quitar «${timer.name}»`,
+        click: () => timers.timerAction(timer.id, 'stop'),
+      }))] : []),
+    ],
+  };
+}
+
 function showContextMenu() {
   const { win } = state;
   const musicPlaying = music.isMusicPlaying();
@@ -510,6 +529,7 @@ function showContextMenu() {
         })),
       ],
     },
+    timersMenu(),
     {
       label: musicPlaying ? 'Pausar música' : 'Reanudar música',
       enabled: music.canToggleMusic(),

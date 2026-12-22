@@ -50,6 +50,7 @@ const { applyTheme } = require('./main/theme');
 const notchWindow = require('./main/window');
 const shortcuts = require('./main/shortcuts');
 const pomodoro = require('./main/pomodoro');
+const timers = require('./main/timers');
 const links = require('./main/links');
 const helper = require('./main/helper');
 const lyrics = require('./main/lyrics');
@@ -114,6 +115,7 @@ function onConfigChanged(changedFiles) {
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
     pomodoro.onSettingsChanged();
+    timers.onSettingsChanged(); // "timerSound" / "doNotDisturb" / "hour12"
     notchWindow.applyScreenPlacement(previous);
     notchWindow.syncSmartIsland(previous); // "smartIsland": Barra inteligente
     systemTray.updateTrayMenu();
@@ -146,6 +148,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   schedule.stopSchedule?.();
   idle.stopIdleWatch?.();
   pomodoro.stopPomodoro?.();
+  try { timers.stopTimers(); } catch {}
   try { require('./main/brightness-watch').stopBrightnessWatch(); } catch {}
   try { require('./main/hey-michi').stopHeyMichi(); } catch {}
   try { require('./main/plus/listen').stopListening(); } catch {}
@@ -170,6 +173,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
     screen?.removeListener?.('display-added', onDisplaysChanged);
     screen?.removeListener?.('display-removed', onDisplaysChanged);
     powerMonitor?.removeListener?.('suspend', pomodoro.pausePomodoro);
+    powerMonitor?.removeListener?.('resume', timers.onResume);
   } catch {}
   return chatWrites || vaultWrites ? Promise.allSettled([chatWrites, vaultWrites]) : null;
 }
@@ -246,6 +250,7 @@ if (!hasSingleInstanceLock) {
     try { require('./main/brightness-watch').startBrightnessWatch(); } catch (error) { console.warn(`[brillo] ${error.message}`); }
     try { require('./main/floating-player').sync(); } catch (error) { console.warn(`[reproductor] ${error.message}`); }
     tasks.initTasks();
+    try { timers.initTimers(); } catch (error) { console.warn(`[timers] ${error.message}`); }
     water.initWater();
     // Premium · tanda 3 (cada uno comprueba la edición y su ajuste antes de actuar).
     for (const [file, start] of [['wellbeing', 'startWellbeing'], ['monitor', 'startMonitor'], ['summary', 'startSummary'], ['focus-block', 'startFocusBlock'], ['live', 'startLive'],
@@ -307,6 +312,8 @@ if (!hasSingleInstanceLock) {
 
     // Si el portátil se suspende, pausamos el Pomodoro: no estabas trabajando.
     powerMonitor.on('suspend', pomodoro.pausePomodoro);
+    // Un temporizador o una alarma no se pausan: al despertar se mira si alguno terminó.
+    powerMonitor.on('resume', timers.onResume);
 
     // En reinicios/apagados de Windows (incluyendo Windows Update) no bloqueamos el cierre.
     let shutdownHandled = false;

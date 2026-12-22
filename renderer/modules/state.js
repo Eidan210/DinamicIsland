@@ -50,7 +50,7 @@ export const state = {
   lastPointer: { x: 0, y: 0 }, // última posición conocida
 
   // Forma actual de la isla:
-  // 'mini' | 'pill' | 'activity' | 'volume' | 'banner' | 'alert' | 'drop' | 'decision' | 'expanded'
+  // 'mini' | 'pill' | 'activity' | 'volume' | 'banner' | 'alert' | 'timer' | 'drop' | 'decision' | 'expanded'
   shape: 'mini',
   aiQuickOpen: false, // ¿está abierta la caja de IA rápida? (Fase 14)
   fileDrag: false, // ¿estás arrastrando archivos sobre la isla? (tray.js)
@@ -73,6 +73,11 @@ export const state = {
     completedToday: 0,
   },
   celebrateUntil: 0, // hasta cuándo dura la celebración de "Pomodoro terminado"
+
+  // Temporizadores y alarmas (timers.js, con lo que manda main/timers.js)
+  timers: [], // todas las cuentas: la que suena, las que corren (la más próxima antes) y las que están en pausa
+  timer: null, // la que se ve en la isla
+  ringing: null, // la que llegó a cero y aún no has tocado
 
   // Música (la actualiza music.js con lo que manda el helper)
   media: {

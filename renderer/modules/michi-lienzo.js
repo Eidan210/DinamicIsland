@@ -39,7 +39,7 @@ import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
-import { OPEN_SHAPES, canOpen, feedActivity, isLively, pickActivity, pickAlert, pressActivity } from './michi-actividades.js';
+import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pressActivity, shake } from './michi-actividades.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
@@ -131,6 +131,7 @@ function pick() {
     return drawn ? ['lienzo', drawn] : ['html', ''];
   }
   if (shape === 'banner') return ['lienzo', 'musicaAbierta'];
+  if (shape === 'timer') return ['lienzo', 'cuentaFin'];
   if (shape === 'alert') {
     // Audífonos: se conectan (tarjeta con batería) o cambias el control de ruido. Descargas y comandos: su tarjeta.
     // Los demás avisos, en HTML.
@@ -264,7 +265,7 @@ function feed(d, t, now, dt = 1 / 60) {
   d.showClock = state.settings.islandClock !== false;
   // desde cuándo se ve este estado: sus piezas entran una detrás de otra (las del anterior ya no)
   d.liveFor = proto;
-  if (OPEN_SHAPES.has(proto) || proto === 'actividadLista') d.liveT = d.still ? 9 : isl.t - isl.changedAt;
+  if (enters(proto)) d.liveT = d.still ? 9 : isl.t - isl.changedAt;
   feedActivity(proto, d, now);
   const { media, pomodoro, battery } = state;
   if (proto === 'musica' || proto === 'musicaAbierta') {
@@ -538,7 +539,7 @@ function syncSmart() {
   const stage = document.getElementById('stage');
   if (!stage || !island) return;
   const want = state.settings?.smartIsland === true && !state.isExpanded && !state.aiQuickOpen
-    && state.shape !== 'voice' && state.shape !== 'decision' && state.shape !== 'call'
+    && !['voice', 'decision', 'call', 'timer'].includes(state.shape)
     && (smart.fullscreen || state.gaming?.phase === 'active' || smart.idle);
   // con un juego o pantalla completa un poco más chiquita que tras un rato sin usarla
   const scale = smart.fullscreen || state.gaming?.phase === 'active' ? SMART_SCALE : 0.84;
@@ -782,13 +783,15 @@ function frame(ms) {
   const ox = smart.ox || 0;
   if (mode === 'lienzo') {
     const rect = island.getBoundingClientRect();
-    isl.cx = ox + (rect.left + rect.width / 2 - ox) / ks;
+    const middle = ox + (rect.left + rect.width / 2 - ox) / ks;
+    isl.cx = middle + shake(proto, t - isl.changedAt, isl.data);
     isl.top = rect.top / ks;
     feed(isl.data, t, now, dt);
-    // el panel de IA crece con una respuesta larga: la isla de verdad y el dibujo siguen su alto
-    if (proto === 'panelIA' && isl.state === 'panelIA' && Math.abs(isl.h.target - M.SHAPES.panelIA.h) > 0.5) {
-      isl.h.target = M.SHAPES.panelIA.h;
-      setDomSize(M.SHAPES.panelIA);
+    // el panel de IA crece con una respuesta larga y el de Focus con los temporizadores: la isla de verdad y el dibujo siguen su alto
+    if ((proto === 'panelIA' || proto === 'panelFocus') && isl.state === proto && Math.abs(isl.h.target - M.SHAPES[proto].h) > 0.5) {
+      isl.h.target = M.SHAPES[proto].h;
+      if (reduced) isl.snap(M.SHAPES[proto].w, M.SHAPES[proto].h, M.SHAPES[proto].r);
+      setDomSize(M.SHAPES[proto]);
     }
     // los avisos chicos toman el ancho justo de lo que muestran (Focus con la hora, Claude, teclas, batería…)
     fitShape();
@@ -799,7 +802,7 @@ function frame(ms) {
     else isl.t += dt;
     const W = isl.w.x;
     const H = isl.h.x;
-    box = { x: isl.cx - W / 2 - 70, y: isl.top - 40, w: W + 140, h: H + 110 };
+    box = { x: middle - W / 2 - 70, y: isl.top - 40, w: W + 140, h: H + 110 };
     if (isl.data.drag) box = union(box, { x: isl.data.drag.x - 60, y: isl.top, w: 120, h: isl.data.drag.y - isl.top + 60 });
     moving = true;
   } else {
@@ -945,7 +948,8 @@ function nearIsland(e) {
   return e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m;
 }
 function quietIsland() {
-  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && !OPEN_SHAPES.has(proto);
+  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && !OPEN_SHAPES.has(proto)
+    && !(proto === 'cuentaFin' && isLively(proto, isl.data));
 }
 function checkRest() {
   const now = performance.now();
@@ -1263,7 +1267,9 @@ function onClick(event) {
   }
   // los botones de las actividades (✕, Abrir, Ver…), con un poco de margen: son pequeños
   const act = M.H.actButtons(proto, rect.width / ks, rect.height / ks, isl.data).find((r) => x >= r.x - 3 && x <= r.x + r.w + 3 && y >= r.y - 5 && y <= r.y + r.h + 5);
-  if (act && pressActivity(proto, act.id)) {
+  // «¡Tiempo!»: tocarla en cualquier sitio la calla
+  const pressed = act?.id || (proto === 'cuentaFin' ? 'done' : '');
+  if (pressed && pressActivity(proto, pressed)) {
     event.stopImmediatePropagation();
     event.preventDefault();
     wake();

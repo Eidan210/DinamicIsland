@@ -12,6 +12,7 @@ const { PAGES, state } = require('./state');
 const { onRendererMessage, onRendererRequest, sendToRenderer } = require('./bridge');
 const notchWindow = require('./window');
 const pomodoro = require('./pomodoro');
+const timers = require('./timers');
 const links = require('./links');
 const music = require('./music');
 const lyrics = require('./lyrics');
@@ -85,6 +86,7 @@ function registerIpcHandlers() {
         try { require('./calendar').onSettingsChanged(previous); } catch {}
       }
       if (cleanKey === 'pomodoroMinutes' || cleanKey === 'focusPreset') pomodoro.onSettingsChanged();
+      if (['timerSound', 'doNotDisturb', 'hour12'].includes(cleanKey)) timers.onSettingsChanged();
       if (cleanKey.startsWith('heyMichi')) {
         try { require('./hey-michi').onSettingsChanged(previous); } catch {}
       }
@@ -153,6 +155,11 @@ function registerIpcHandlers() {
   onRendererMessage('pomodoro:reset', () => pomodoro.resetPomodoro());
   onRendererMessage('pomodoro:set-minutes', (minutes) => pomodoro.setPomodoroMinutes(minutes));
   onRendererMessage('pomodoro:set-preset', (preset) => pomodoro.setFocusPreset(preset));
+
+  // Temporizador y alarmas rápidas (aparte del Focus)
+  onRendererRequest('timers:get', () => timers.getTimers());
+  onRendererRequest('timers:start', (seconds, label) => timers.startTimer({ seconds: Number(seconds), label: typeof label === 'string' ? label : '' }));
+  onRendererMessage('timers:action', (id, action) => timers.timerAction(id, action));
 
   // Links
   onRendererRequest('links:get', () => links.getLinksForRenderer());

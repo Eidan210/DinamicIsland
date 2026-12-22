@@ -155,7 +155,7 @@ export function initPanel() {
     if (event.target instanceof Element && event.target.closest('.activity-meeting-join')) return;
     const activity = getActivity();
     if (state.shape === 'banner' || (state.shape === 'activity' && activity === 'music')) showTab('music');
-    else if (state.shape === 'activity' && activity === 'pomodoro') showTab('focus');
+    else if (state.shape === 'activity' && (activity === 'pomodoro' || activity === 'timer')) showTab('focus');
     else if (state.shape === 'activity' && activity === 'ai') showTab('ai');
     else if (state.shape === 'activity' && activity === 'meeting') showTab('agenda');
     window.notch.expand();

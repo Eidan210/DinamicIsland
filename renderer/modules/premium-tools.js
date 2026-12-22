@@ -4,6 +4,7 @@ import { claimPanelPopover, releasePanelPopover } from './panel.js';
 import { getVisibleTabs, showTab } from './tabs.js';
 import { openMemoryWorkspace } from './note.js';
 import { togglePomodoro } from './pomodoro.js';
+import { asksTimer } from './timers.js';
 import { bindLocalSetup, localAiReady } from './local-ai.js';
 import { enableClipboardAi } from './clipboard.js';
 import { initMusicPulse } from './music-pulse.js';
@@ -280,8 +281,11 @@ function initActionPalette() {
     }
     if (value.length >= 3 && window.notch.plus?.askMichi) {
       const order = value.slice(0, 300);
-      actions.push(['Pedírselo a Michi', `«${order.length > 60 ? `${order.slice(0, 60)}…` : order}»`, 'i-w-ai',
-        () => window.notch.plus.askMichi(order)]);
+      const detail = `«${order.length > 60 ? `${order.slice(0, 60)}…` : order}»`;
+      const ask = () => window.notch.plus.askMichi(order);
+      // «10 minutos» o «alarma a las 7», lo primero: Intro lo pone
+      if (asksTimer(order)) actions.unshift(['Poner temporizador o alarma', detail, 'i-timer', ask]);
+      else actions.push(['Pedírselo a Michi', detail, 'i-w-ai', ask]);
     }
     const findNotes = notesAllowed && Boolean(value);
     const findSystem = Boolean(window.notch.search?.query) && value.length >= 2;

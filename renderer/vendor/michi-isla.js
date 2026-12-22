@@ -780,6 +780,32 @@
     cuentaAbierta: (w, h, d) => [...((d.count || COUNT_DEMO).alarm ? [] : [{ id: 'more', x: w - 136, y: h / 2 - 13, w: 44, h: 26 }, { id: 'pause', x: w - 84, y: h / 2 - 16, w: 32, h: 32 }]), { id: 'stop', x: w - 44, y: h / 2 - 16, w: 32, h: 32 }],
     cuentaFin: (w, h) => [{ id: 'repeat', x: w - 170, y: h / 2 - 15, w: 74, h: 30 }, { id: 'done', x: w - 88, y: h / 2 - 15, w: 68, h: 30 }],
   };
+  // El panel de Focus crece con una fila de temporizadores: el dibujo y los clics (michi-panel.js) usan estas medidas.
+  const CHIPS_H = 58;
+  function timerChips(w, n) {
+    const x = 22, gap = 8, cw = (w - x * 2 - gap * (n - 1)) / n;
+    return Array.from({ length: n }, (_, i) => ({ x: x + i * (cw + gap), y: 290, w: cw, h: 42 }));
+  }
+  function drawTimerChips(ctx, b, chips, k) {
+    ctx.save(); ctx.globalAlpha *= clamp(k * 1.4 - 0.4, 0, 1);
+    timerChips(b.w, chips.length).forEach((r, i) => {
+      const q = chips[i], x = b.x + r.x, y = b.y + r.y + (1 - clamp(k, 0, 1)) * 8, my = y + r.h / 2, x2 = x + r.w - 22;
+      ctx.fillStyle = 'rgba(255,255,255,0.07)'; rrect(ctx, x, y, r.w, r.h, r.h / 2); ctx.fill();
+      if (q.more) { text(ctx, q.more, x + r.w / 2, my + 0.5, 12.5, 600, C.text, 'center'); return; }
+      progressRing(ctx, x + 22, my, 9, 2.6, q.frac, rgbs(TEAL, q.paused ? 0.5 : 1), 0); hourglass(ctx, x + 22, my, 0.68, C.text, 1.45);
+      const room = r.w - 40 - (q.pause ? 70 : 42), name = fit(ctx, q.name, room, 12, 600);
+      text(ctx, name === q.name ? name : fit(ctx, q.short || q.name, room, 12, 600), x + 40, my - 7, 12, 600, C.text, 'left');
+      num(ctx, q.text, x + 40, my + 8.5, 12, 600, q.paused ? C.text2 : rgbs(TEAL), 'left');
+      if (q.pause) {
+        ctx.fillStyle = rgbs(TEAL, 0.2); ctx.beginPath(); ctx.arc(x2 - 29, my, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = rgbs(TEAL);
+        if (q.paused) { ctx.beginPath(); ctx.moveTo(x2 - 31.6, my - 4.6); ctx.lineTo(x2 - 24.2, my); ctx.lineTo(x2 - 31.6, my + 4.6); ctx.closePath(); ctx.fill(); }
+        else { rrect(ctx, x2 - 32.8, my - 4.6, 2.6, 9.2, 1.2); ctx.fill(); rrect(ctx, x2 - 27.8, my - 4.6, 2.6, 9.2, 1.2); ctx.fill(); }
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(x2, my, 12, 0, Math.PI * 2); ctx.fill();
+      stroke(ctx, 1.7, C.text); ctx.beginPath(); ctx.moveTo(x2 - 3.2, my - 3.2); ctx.lineTo(x2 + 3.2, my + 3.2); ctx.moveTo(x2 + 3.2, my - 3.2); ctx.lineTo(x2 - 3.2, my + 3.2); ctx.stroke();
+    });
+    ctx.restore();
+  }
   const actButtons = (state, w, h, d) => (ACT_BTN[state] ? ACT_BTN[state](w, h, d || {}) : []);
 
   // Entrada escalonada, como la de Focus abierto: cada pieza con su retraso y un pequeño rebote.
@@ -1079,7 +1105,7 @@
       return 59 + clamp(Math.max(tw(ctx, c.label || '', 11.5, 500), numWidth(ctx, long(Math.max(600, c.left)), 26, 300)), 76, 170) + GAP + (c.alarm ? 52 : 136);
     },
     cuentaFin(ctx, d) { const c = d.count || COUNT_DEMO; return Math.max(336, 58 + clamp(Math.max(tw(ctx, c.title || '¡Tiempo!', 15, 700), tw(ctx, c.label || '', 11.5, 500)), 70, 170) + 24 + 170); },
-    cuentaAviso(ctx, d) { const n = d.note || NOTE_DEMO; return clamp(52 + Math.max(tw(ctx, n.title, 13.5, 600), tw(ctx, n.sub, 11.5, 500)) + 54 + 37, 240, 400); },
+    cuentaAviso(ctx, d) { const n = d.note || NOTE_DEMO; return clamp(52 + Math.max(tw(ctx, n.title, 13.5, 600), tw(ctx, n.sub, 11.5, 500)) + (n.done === false ? 28 : 91), 240, 400); },
     rachaAviso(ctx, d) { const g = d.streak || GIT_DEMO; return 42 + tw(ctx, 'Aún no hay commit hoy', 13, 600) + (g.days > 0 ? 40 + tw(ctx, daysText(g.days), 12.5, 600) : 6) + 16; },
     rachaSalvada(ctx, d) { const g = d.streak || GIT_DEMO; return 34 + tw(ctx, 'Racha: ' + daysText(g.days), 13, 600) + 68 + 45; },
     rachaAbierta(ctx, d) { const g = d.streak || GIT_DEMO; return clamp(20 + Math.max(tw(ctx, g.title, 14, 600), tw(ctx, g.sub, 11.5, 500), 134) + 57 + 60, 300, 390); },
@@ -1255,7 +1281,9 @@
     cuentaFin(ctx, b, t, d) {
       const c = d.count || COUNT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'cuentaFin'), kr = E.pop(0.08), kt = E.fade(0.16), dy = (1 - kt) * 6, bs = ACT_BTN.cuentaFin(b.w, b.h, d);
       sideGlow(ctx, b, b.x + 30, TEAL, 0.32 * E.fade(0.02, 0.5) * (d.still ? 1 : 0.8 + 0.2 * Math.cos(t * 3.4)));
-      if (kr > 0) { ctx.save(); ctx.translate(b.x + 30, cy); ctx.scale(kr, kr); progressRing(ctx, 0, 0, 17, 4, 1, rgbs(TEAL), 0); if (!d.still) ctx.rotate(Math.sin(t * 9) * 0.12 * (t % 1.6 < 0.7 ? 1 : 0)); hourglass(ctx, 0, 0, 1.12, C.text, 1.8); ctx.restore(); }
+      // el reloj de arena se sacude al compás del timbre y de la vibración (cada 1,6 s)
+      const beat = d.liveT == null ? t : E.lt;
+      if (kr > 0) { ctx.save(); ctx.translate(b.x + 30, cy); ctx.scale(kr, kr); progressRing(ctx, 0, 0, 17, 4, 1, rgbs(TEAL), 0); if (!d.still && !c.quiet) ctx.rotate(Math.sin(beat * 9) * 0.12 * (beat % 1.6 < 0.7 ? 1 : 0)); hourglass(ctx, 0, 0, 1.12, C.text, 1.8); ctx.restore(); }
       ctx.save(); ctx.globalAlpha *= kt;
       text(ctx, c.title || '¡Tiempo!', b.x + 58, b.y + 23.5 + dy, 15, 700, C.text, 'left');
       text(ctx, fit(ctx, c.label || '', b.w - 58 - 178, 11.5, 500), b.x + 58, b.y + 42.8 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
@@ -1263,12 +1291,13 @@
     },
     // Al pedirlo: qué entendió y a qué hora avisa
     cuentaAviso(ctx, b, t, d) {
-      const n = d.note || NOTE_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'cuentaAviso'), ki = E.pop(0.08), kt = E.fade(0.16), dy = (1 - kt) * 5, kc = E.pop(0.34);
+      const n = d.note || NOTE_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'cuentaAviso'), ki = E.pop(0.08), kt = E.fade(0.16), dy = (1 - kt) * 5, kc = E.pop(0.34), room = b.w - 52 - (n.done === false ? 20 : 46);
       if (ki > 0) { ctx.save(); ctx.translate(b.x + 28, cy); ctx.scale(ki, ki); ctx.fillStyle = rgbs(TEAL, 0.2); ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.rotate((1 - E.fade(0.2, 0.7)) * -Math.PI); hourglass(ctx, 0, 0, 1, rgbs(TEAL), 1.55); ctx.restore(); }
       ctx.save(); ctx.globalAlpha *= kt;
-      text(ctx, fit(ctx, n.title, b.w - 52 - 46, 13.5, 600), b.x + 52, b.y + 21 + dy, 13.5, 600, C.text, 'left');
-      text(ctx, fit(ctx, n.sub, b.w - 52 - 46, 11.5, 500), b.x + 52, b.y + 38 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
-      if (kc > 0) { ctx.save(); ctx.translate(b.x + b.w - 26, cy); ctx.scale(kc, kc); check(ctx, 0, 0, 11, '#30D158', E.fade(0.44, 0.3), 2.2); ctx.restore(); }
+      text(ctx, fit(ctx, n.title, room, 13.5, 600), b.x + 52, b.y + 21 + dy, 13.5, 600, C.text, 'left');
+      text(ctx, fit(ctx, n.sub, room, 11.5, 500), b.x + 52, b.y + 38 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
+      // sin check si lo que contesta es que no se pudo
+      if (kc > 0 && n.done !== false) { ctx.save(); ctx.translate(b.x + b.w - 26, cy); ctx.scale(kc, kc); check(ctx, 0, 0, 11, '#30D158', E.fade(0.44, 0.3), 2.2); ctx.restore(); }
     },
     // De noche, si hoy todavía no hubo commit
     rachaAviso(ctx, b, t, d) {
@@ -3401,6 +3430,7 @@
         const bx = rx + i * cw2 + cw2 / 2 - 4, hh = Math.max(4, v / mx * 30);
         ctx.fillStyle = i === ti ? C.orange : 'rgba(255,255,255,0.2)'; rrect(ctx, bx, top + 208 - hh, 8, hh, 4); ctx.fill();
       });
+      if (F && F.chipsK > 0.01) drawTimerChips(ctx, b, F.chips, F.chipsK);
     },
   });
 
@@ -3909,7 +3939,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, actButtons, ACT, long, daysText, progressRing, hourglass, camGlyph, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

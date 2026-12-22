@@ -2568,6 +2568,8 @@
                 <div class="focus-session-plan"><div class="focus-timeline" id="focus-timeline" aria-hidden="true"></div><p class="pomo-plan" id="pomo-plan">1 bloque de foco · 1 descanso de 5 min</p></div>
                 <div class="michi-focus-week" id="michi-focus-week" hidden><div class="michi-focus-week-head"><span>Esta semana</span><strong id="michi-focus-today">0 min hoy</strong></div><div class="michi-focus-bars" id="michi-focus-bars" aria-hidden="true"></div></div>
                 <div class="focus-goal" id="focus-goal" hidden><div><span>Concentración de hoy</span><strong id="focus-goal-label"></strong></div><div class="focus-goal-track" id="focus-goal-progress" role="progressbar" aria-label="Objetivo diario de concentración" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>
+                <!-- Temporizadores y alarmas en marcha (timers.js), aparte de la sesión de Focus -->
+                <section class="focus-timers" id="focus-timers" aria-labelledby="focus-timers-title" hidden><h3 id="focus-timers-title">Temporizadores y alarmas</h3><ul id="focus-timers-list"></ul></section>
               </div>
 
               <div class="divider" aria-hidden="true"></div>
@@ -3170,6 +3172,12 @@
         <svg class="bubble-focus-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-timer"></use></svg>
       </button>
       <!-- Mismas medidas que su dibujo en la isla cerrada (vendor/michi-isla.js): anillo de 8 px con el icono dentro -->
+      <button type="button" class="bubble" id="bubble-timer" data-kind="timer" data-goto="focus" aria-label="Abrir Focus: temporizador en marcha" title="Temporizador" tabindex="-1" aria-hidden="true">
+        <svg class="bubble-live" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="ring-track" cx="18" cy="18" r="8" /><circle class="ring-progress" cx="18" cy="18" r="8" pathLength="100" />
+          <path class="bubble-line" d="M15.31 14.16h5.38M15.92 14.29C15.95 16.34 16.91 17.62 18 17.62S20.05 16.34 20.08 14.29M15.31 21.84h5.38M15.92 21.71C15.95 19.66 16.91 18.38 18 18.38S20.05 19.66 20.08 21.71" /><path class="bubble-fill" d="M18 19.86 19.66 21.65H16.34z" />
+        </svg>
+      </button>
       <button type="button" class="bubble" id="bubble-terminal" data-kind="terminal" data-goto="home" aria-label="Abrir Michi: comando en marcha" title="Comando en marcha" tabindex="-1" aria-hidden="true">
         <svg class="bubble-live" viewBox="0 0 36 36" aria-hidden="true">
           <circle class="ring-track" cx="18" cy="18" r="8" /><circle class="ring-progress" cx="18" cy="18" r="8" pathLength="100" />
@@ -3183,6 +3191,19 @@
           <path class="bubble-line" d="M18 14.5v5.4M15.7 17.6l2.3 2.35 2.3-2.35M15.15 21.4h5.7" />
         </svg>
       </button>
+    </div>
+
+    <!-- «¡Tiempo!» (o la confirmación de un temporizador) cuando la isla está ocupada con otra cosa: justo debajo (timers.js) -->
+    <div class="timer-pill" id="timer-pill" role="group" aria-label="Temporizador" data-mode="ring" hidden>
+      <svg class="timer-pill-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="12.5" /><g transform="translate(18 18) scale(1.35) translate(-18 -18)"><path class="bubble-line" d="M15.31 14.16h5.38M15.92 14.29C15.95 16.34 16.91 17.62 18 17.62S20.05 16.34 20.08 14.29M15.31 21.84h5.38M15.92 21.71C15.95 19.66 16.91 18.38 18 18.38S20.05 19.66 20.08 21.71" /><path class="bubble-fill" d="M18 19.86 19.66 21.65H16.34z" /></g>
+      </svg>
+      <span class="timer-pill-text" role="status"><strong id="timer-pill-title"></strong><span id="timer-pill-sub"></span></span>
+      <svg class="timer-pill-check" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check-mark"></use></svg>
+      <span class="timer-pill-actions">
+        <button type="button" id="timer-pill-again" data-timer-action="repeat">Repetir</button>
+        <button type="button" class="is-main" data-timer-action="done">Listo</button>
+      </span>
     </div>
 
   </div>

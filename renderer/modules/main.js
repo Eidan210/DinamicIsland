@@ -13,6 +13,7 @@
 //    clock.js     fecha y hora
 //    eyes.js      los ojos
 //    pomodoro.js  el Pomodoro (página, isla y burbuja)
+//    timers.js    temporizador y alarmas rápidas (isla, burbuja, timbre y página Focus)
 //    music.js     la música (página, isla, burbuja y aviso)
 //    colors.js    los colores de la carátula (k-means)
 //    swipe.js     deslizar para cambiar de canción
@@ -58,6 +59,7 @@ import { initFx } from './fx.js';
 import { initClock, applyClockSettings } from './clock.js';
 import { startEyes } from './eyes.js';
 import { initPomodoro, renderPomodoro } from './pomodoro.js';
+import { initTimers } from './timers.js';
 import { initMusic, loadInitialMedia, renderMedia, renderIslandToggle, renderLyricsToggle } from './music.js';
 import { initEq } from './eq.js';
 import { initBackdrop } from './backdrop.js';
@@ -148,6 +150,7 @@ async function init() {
   const renderLiveActivities = initLiveActivities();
   initClock();
   initPomodoro();
+  initTimers();
   initMusic();
   initEq();
   initBackdrop();

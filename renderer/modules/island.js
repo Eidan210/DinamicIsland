@@ -33,9 +33,10 @@ const bottomSpill = $('island-bottom-spill');
 const activityEl = $('activity');
 const bubbleEls = [...document.querySelectorAll('.bubble')];
 const bubblePomodoro = $('bubble-pomodoro');
+const timerPill = $('timer-pill'); // «¡Tiempo!» debajo de la isla cuando está ocupada (timers.js)
 
 // De menor a mayor, para elegir el ritmo al cambiar de forma.
-const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'game-prompt', 'alert', 'drop', 'decision', 'call', 'ai-input', 'voice', 'expanded'];
+const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'game-prompt', 'alert', 'timer', 'drop', 'decision', 'call', 'ai-input', 'voice', 'expanded'];
 let lastInteractionTime = Date.now();
 let hoverOpenTimer = null;
 let hoverCloseTimer = null;
@@ -193,6 +194,7 @@ function isPointerOnIsland() {
   if (steps && !steps.hidden && steps.matches(':hover')) return true;
   if (state.shape === 'mini') return false; // la mini-muesca nunca "atrapa" el ratón
   if (state.shape === 'ai-input' || state.shape === 'voice') return true;
+  if (timerPill && !timerPill.hidden && timerPill.matches(':hover')) return true;
   return island.matches(':hover') || bubbleEls.some((bubble) => isBubbleVisible(bubble) && bubble.matches(':hover'));
 }
 
@@ -233,6 +235,9 @@ export function getActivities(now = Date.now()) {
     activities.push('pomodoro');
   }
 
+  // Temporizador o alarma: la que antes termina.
+  if (state.timer) activities.push('timer');
+
   // Premium · terminal en la isla: un comando de «michi-actividad» en marcha
   // (o «Listo» / «Falló» unos segundos al terminar, si no salió ya su aviso).
   const term = state.terminal;
@@ -259,9 +264,13 @@ function computeShape(activities, now) {
   if (state.isExpanded) return 'expanded';
   if (state.voice && state.voice.status && state.voice.status !== 'idle') return 'voice';
   if (state.aiQuickOpen) return 'ai-input';
-  if (['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed) return 'call';
+  const calling = ['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed;
+  // (una llamada en curso le deja el sitio a «¡Tiempo!»; una que está entrando, no)
+  if (calling && (state.call.status === 'ringing' || !state.ringing)) return 'call';
   // Arrastrando archivos encima (o recién soltados): eso es lo que estás haciendo ahora
   if (state.fileDrag || now < dropUntil) return 'drop';
+  // Un temporizador llegó a cero: se queda hasta que lo tocas. Si ya calló solo, un permiso va antes.
+  if (state.ringing && !(state.ringing.quiet && state.ai.pending.length)) return 'timer';
   if (state.ai.pending.length) return 'decision';
   if (now < chargingUntil) return 'charging';
   if (now < volumeUntil) return 'volume';
@@ -562,7 +571,7 @@ export function initIsland() {
   // El ratón entra o sale de la isla (o de una burbuja) → la ventana acepta o
   // deja pasar los clics. (La mini-muesca tiene pointer-events: none, así que
   // nunca "atrapa" el ratón.)
-  for (const element of [island, ...bubbleEls]) {
+  for (const element of [island, ...bubbleEls, timerPill].filter(Boolean)) {
     element.addEventListener('mouseenter', () => {
       setMouseInteractive(true);
       cancelSleep();
@@ -576,7 +585,8 @@ export function initIsland() {
         alertUntil = Infinity;
       }
 
-      if (state.settings.hoverToOpen && !state.isExpanded && state.shape !== 'mini' && state.shape !== 'bar' && state.shape !== 'game-prompt') {
+      // con «¡Tiempo!» en la isla, acercar el puntero es para tocar sus botones
+      if (state.settings.hoverToOpen && element !== timerPill && !state.isExpanded && !['mini', 'bar', 'game-prompt', 'timer'].includes(state.shape)) {
         clearTimeout(hoverOpenTimer);
         hoverOpenTimer = setTimeout(() => {
           if (!state.isExpanded && isPointerOnIsland() && !state.fileDrag) {

@@ -264,6 +264,20 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onChange: (callback) => subscribe('pomodoro:state', callback),
   },
 
+  // ---------- Temporizador y alarmas rápidas (aparte del Focus) ----------
+  timers: {
+    /** Devuelve (Promise) { timers } con las cuentas en marcha. */
+    get: () => ipcRenderer.invoke('timers:get'),
+    /** Pone una cuenta de `seconds` segundos. Devuelve (Promise) { ok, error? }. */
+    start: (seconds, label = '') => ipcRenderer.invoke('timers:start', Number(seconds), String(label)),
+    /** toggle (pausar o seguir) | add (+1 min) | stop | done (Listo) | repeat (Repetir o +5 min). */
+    action: (id, action) => ipcRenderer.send('timers:action', String(id), String(action)),
+    /** Avisa de cada cambio: callback({ timers }). */
+    onChange: (callback) => subscribe('timers:state', callback),
+    /** Lo que Michi confirma un momento en la isla: callback({ title, sub, done }). */
+    onNote: (callback) => subscribe('timers:note', callback),
+  },
+
   // ---------- Links ----------
   links: {
     /** Devuelve (Promise) la lista de links (nombre, inicial, color y logo). */

@@ -3129,6 +3129,9 @@ img {
   stroke: none;
 }
 
+.bubble[data-kind="timer"] { --bubble-tint: #40c8e0; }
+.bubble[data-kind="timer"] .bubble-line { stroke-width: 1.45; }
+.bubble[data-kind="timer"][data-state="paused"] { --bubble-tint: rgba(64, 200, 224, 0.5); }
 .bubble[data-kind="download"] { --bubble-tint: #5b8cff; }
 .bubble[data-kind="terminal"] { --bubble-tint: #ff9a3c; }
 .bubble[data-kind="terminal"][data-look="copy"] { --bubble-tint: #30d158; }

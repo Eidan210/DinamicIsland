@@ -60,6 +60,7 @@ const DEFAULT_SETTINGS = {
   focusPreset: 'custom',
   musicActivity: true, // mostrar la música en la isla mientras suena (y avisar al cambiar de canción)
   focusActivity: true, // mostrar las sesiones de Focus en la isla
+  timerSound: true, // temporizadores y alarmas: que suenen al terminar (con «No molestar» nunca suenan)
   aiActivity: true, // mostrar la actividad de los agentes, además de las decisiones pendientes
   lyrics: true, // buscar las letras en LRCLIB (la única conexión a internet de Notch)
   volumeIndicator: true, // al cambiar el volumen, la isla enseña una barra 1,5 s
@@ -658,6 +659,7 @@ function validateSettings(data) {
   result.focusCalendarEvents = result.focusCalendarEvents === true;
   result.autoUpdate = result.autoUpdate !== false;
   result.doNotDisturb = result.doNotDisturb === true;
+  result.timerSound = result.timerSound !== false;
   result.respectSystemDnd = result.respectSystemDnd !== false;
 
   // Hito 3: Gestión de Páginas (reordenar y ocultar) y Agenda (Google Calendar iCal)

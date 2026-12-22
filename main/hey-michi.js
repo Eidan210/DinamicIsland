@@ -80,6 +80,8 @@ function defaultDeps() {
       if (command === 'start') pomodoro.startPomodoro();
       else pomodoro.pausePomodoro();
     },
+    timers: (action) => require('./timers').command(action),
+    timerRinging: () => require('./timers').isRinging(),
     askAi: (prompt) => require('./ai-translate').askQuickOnce(prompt),
     localAi: () => { try { return require('./local-ai').getLocalAi(); } catch { return null; } },
     windowCommand,
@@ -332,6 +334,11 @@ function cancelCapture(ticket) {
  */
 async function interpret(heard) {
   const now = d().now();
+  // Si un temporizador está sonando, «para», «ya» o «repite» van para él.
+  if (d().timerRinging?.()) {
+    const ringing = require('./timers-core').parseRinging(core.stripWake(heard));
+    if (ringing) return ringing;
+  }
   const ruled = core.parseCommand(heard, { now });
   if (ruled || d().settings().heyMichiAi === false) return ruled;
   const local = d().localAi?.();
@@ -474,6 +481,7 @@ async function run(raw) {
     case 'focus':
       d().focus(action.command);
       return action.command === 'start' ? 'Focus en marcha.' : 'Focus en pausa.';
+    case 'timer': return d().timers ? d().timers(action) : 'Eso no lo puedo hacer por voz.';
     case 'task': {
       const result = d().addTask({ text: action.text, date: action.date, dueTime: action.time });
       if (!result?.ok) return 'No pude crear la tarea.';
