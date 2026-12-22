@@ -315,6 +315,12 @@ function initActionPalette() {
   }
 
   trigger.addEventListener('click', open);
+  // un clic fuera del buscador lo cierra (el fondo de un modal cuenta como el propio diálogo)
+  dialog.addEventListener('pointerdown', event => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) modal.close();
+  });
   query.addEventListener('input', search);
   query.addEventListener('keydown', event => {
     if (event.isComposing || !['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;

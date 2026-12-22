@@ -106,9 +106,30 @@
 
 /* Ninguna pieza de adentro se asoma, aunque su propia regla diga visibility: visible
    (la vista activa del panel lo hacía: al abrir se veía el inicio de HTML por fuera del dibujo).
-   Solo los campos que el lienzo coloca encima (estilo en línea) siguen visibles. */
-:root #stage #island[data-michi-canvas="on"] *:not([data-michi-overlay="on"]) {
+   Solo siguen visibles los campos que el lienzo coloca encima (estilo en línea) y las ventanas que se
+   abren sobre el panel: el buscador de la lupa (Ctrl+K), Control rápido, GitHub, tu día… El navegador
+   las pone por encima del lienzo. Antes también se escondían: la lupa abría su buscador, pero no se veía
+   y, como es modal, el panel dejaba de responder hasta pulsar Esc. */
+:root #stage #island[data-michi-canvas="on"] *:not([data-michi-overlay="on"], .michi-dialog[open], .michi-dialog[open] *) {
   visibility: hidden !important;
+}
+
+:root #stage #island[data-michi-canvas="on"] .michi-dialog[open] {
+  visibility: visible;
+  pointer-events: auto;
+  /* el tamaño del panel dibujado (michi-lienzo.js), para no salirse de él */
+  --michi-dialog-width: var(--michi-lienzo-w, 640px);
+  --michi-dialog-height: var(--michi-lienzo-h, 300px);
+}
+
+/* El panel de detrás se oscurece, solo por dentro de su contorno */
+:root #stage #island[data-michi-canvas="on"] .michi-dialog[open]::backdrop {
+  inset: var(--island-gap) auto auto 50%;
+  width: var(--michi-lienzo-w, 640px);
+  height: var(--michi-lienzo-h, 300px);
+  margin-left: calc(var(--michi-lienzo-w, 640px) / -2);
+  border-radius: var(--michi-lienzo-r, 46px);
+  background: var(--finish-underlay);
 }
 
 :root #stage #island[data-michi-canvas="on"] > *,
@@ -1030,6 +1051,23 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
 :root .michi-dialog.action-palette .action-palette-labels strong { font: 600 14px/1.25 Inter, "Segoe UI", sans-serif; color: #fff; letter-spacing: -0.01em; }
 :root .michi-dialog.action-palette .action-palette-labels small { font: 450 12px/1.3 Inter, "Segoe UI", sans-serif; color: rgba(255, 255, 255, 0.5); }
 :root .michi-dialog.action-palette .action-palette-keys { padding: 10px 8px 0; color: rgba(255, 255, 255, 0.45); font: 500 11.5px Inter, "Segoe UI", sans-serif; border-top: 0.5px solid rgba(255, 255, 255, 0.08); margin-top: 6px; }
+
+/* Sobre el panel dibujado (300 px de alto) el campo y la X van en la misma fila, como en Spotlight:
+   así caben varios resultados. El título queda para los lectores de pantalla. */
+:root #island[data-michi-canvas="on"] .michi-dialog.action-palette[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 12px;
+}
+#island[data-michi-canvas="on"] .action-palette > :is(.action-palette-results, .michi-dialog-status, .action-palette-keys) { grid-column: 1 / -1; }
+#island[data-michi-canvas="on"] .action-palette > .action-palette-search { grid-area: 1 / 1; }
+#island[data-michi-canvas="on"] .action-palette > .michi-dialog-head { display: contents; }
+#island[data-michi-canvas="on"] .action-palette > .michi-dialog-head > .michi-dialog-icon { display: none; }
+#island[data-michi-canvas="on"] .action-palette > .michi-dialog-head > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#island[data-michi-canvas="on"] .action-palette > .michi-dialog-head > .michi-dialog-close { grid-area: 1 / 2; align-self: center; }
+:root #island[data-michi-canvas="on"] .action-palette > .action-palette-search > input { height: 40px; min-height: 0; }
+:root #island[data-michi-canvas="on"] .action-palette > .action-palette-keys { padding-top: 6px; }
 @media (prefers-reduced-motion: reduce) { :root .michi-dialog[open] { animation: none; } }
 
 /* Botón principal de cada ventana: píldora blanca con texto negro (como en la isla), sin azul */

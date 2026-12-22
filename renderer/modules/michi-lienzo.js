@@ -468,11 +468,18 @@ function setDomSize(s) {
   st.setProperty('min-width', '0', 'important');
   st.setProperty('max-width', 'none', 'important');
   st.setProperty('border-radius', `${s.r}px`, 'important');
+  // para las ventanas que se abren sobre el panel (michi-luces.css): caben en lo que está dibujado
+  st.setProperty('--michi-lienzo-w', `${s.w}px`);
+  st.setProperty('--michi-lienzo-h', `${s.h}px`);
+  st.setProperty('--michi-lienzo-r', `${s.r}px`);
 }
 
 function clearDomSize() {
-  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius']) island.style.removeProperty(p);
+  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius', '--michi-lienzo-w', '--michi-lienzo-h', '--michi-lienzo-r']) island.style.removeProperty(p);
 }
+
+/** ¿Este gesto es de una ventana abierta sobre el panel (el buscador, Control rápido…)? */
+const onDialog = (event) => event.target instanceof Element && Boolean(event.target.closest('dialog[open]'));
 
 function radiusOf(rect) {
   const r = parseFloat(getComputedStyle(island).borderTopLeftRadius);
@@ -922,7 +929,7 @@ function checkRest() {
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, markUse, { passive: true, capture: true });
 // la rueda sobre la respuesta del panel de IA baja el texto (cuando no cabe)
 window.addEventListener('wheel', (e) => {
-  if (proto !== 'panelIA' || mode !== 'lienzo') return;
+  if (proto !== 'panelIA' || mode !== 'lienzo' || onDialog(e)) return;
   if (iaWheel(e.deltaY)) { e.preventDefault(); wake(); }
 }, { passive: false });
 setInterval(checkRest, 5000);
@@ -1280,6 +1287,8 @@ export function initMichiLienzo() {
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar
   const track = (event, down) => {
+    // con el buscador u otra ventana encima, los botones de detrás no se iluminan
+    if (onDialog(event)) { setPointer(-1, -1, false, false); wake(); return; }
     const rect = island.getBoundingClientRect();
     setPointer(event.clientX - rect.left, event.clientY - rect.top, true, down);
     wake();
