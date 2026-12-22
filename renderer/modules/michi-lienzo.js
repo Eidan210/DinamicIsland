@@ -239,9 +239,11 @@ function syncWords(t) {
 }
 
 function feed(d, t, now, dt = 1 / 60) {
+  d.still = isMotionReduced(); // sin movimiento: todo aparece ya en su sitio y nada flota
   if (proto.startsWith('panel')) {
     // la pestaña de antes se sigue dibujando un instante al cambiar: conserva sus datos reales
     feedPanel(proto, d, t, dt, { buds, prev: isl.t - isl.changedAt < 0.6 ? isl.prev : '' });
+    if (d.still) d.ancK = d.anc; // el modo de ruido salta al elegido (su resorte está parado)
     if (proto === 'panelInicio' || proto === 'panelMusica') syncArt(d);
     return;
   }
@@ -311,7 +313,6 @@ function feed(d, t, now, dt = 1 / 60) {
     d.budsCaseKnown = lv('case') != null;
     // unos audífonos cualquiera no traen este estuche (los AirPods Max tampoco)
     d.budsHasCase = document.getElementById('alert')?.dataset.kind === 'airpods';
-    d.still = isMotionReduced(); // sin movimiento: el estuche aparece ya abierto
   }
   if (proto === 'bateria') {
     d.batLevel = battery.level;
@@ -1048,7 +1049,7 @@ function privacyBox(mode) {
   // en el hueco del centro de la isla cerrada, un poco a la derecha (Michi está a la derecha)
   return { x: x + w / 2 + w * 0.13, y: y + Math.min(h, 36) / 2 };
 }
-// Modo eficiencia: una hojita azul pequeña junto a la hora mientras Michi está en reposo.
+// Modo eficiencia: una hojita verde pequeña junto a la hora mientras Michi está en reposo.
 // La dibuja la propia isla cerrada (vendor «reposo»), pegada a la hora con su mismo centro, así
 // nunca queda suelta ni encima de otra cosa: en cualquier otra forma de la isla no se dibuja.
 const eco = { k: 0, at: 0 };
