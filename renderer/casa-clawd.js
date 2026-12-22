@@ -981,6 +981,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const lyricsOffset = Number(data.lyricsOffset ?? 0);
     setText(document.getElementById('val-lyricsOffset'), `${lyricsOffset > 0 ? '+' : ''}${lyricsOffset.toFixed(1)} s`);
 
+    const cityField = document.getElementById('setting-weatherCity');
+    if (cityField && document.activeElement !== cityField && cityField.value !== (data.weatherCity || '')) cityField.value = data.weatherCity || '';
+
     // Ciudades de reloj mundial (array a string)
     const worldClockInput = document.getElementById('setting-worldClockCities');
     if (worldClockInput && document.activeElement !== worldClockInput && Array.isArray(data.worldClockCities)) {
@@ -1492,6 +1495,62 @@ document.addEventListener('DOMContentLoaded', async () => {
       await saveSetting('worldClockCities', cities);
     });
   }
+
+  // La ciudad del clima: se busca dónde queda y, si hay varias con ese nombre, se puede cambiar
+  const cityInput = document.getElementById('setting-weatherCity');
+  const cityStatus = document.getElementById('weather-city-status');
+  const cityOptions = document.getElementById('weather-city-options');
+  if (cityInput && cityStatus && cityOptions && window.notch.weather?.setCity) {
+    const cityHint = cityStatus.textContent;
+    let search = 0;
+    const showPlaces = (place, places) => {
+      setText(cityStatus, `${place.name}${place.where ? ` · ${place.where}` : ''}`);
+      const others = places.filter((other) => other.where !== place.where || other.name !== place.name);
+      cityOptions.hidden = !others.length;
+      cityOptions.replaceChildren(...others.map((other) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'city-option';
+        option.textContent = `${other.name}${other.where ? ` · ${other.where}` : ''}`;
+        option.addEventListener('click', async () => {
+          const result = await window.notch.weather.setPlace(other).catch(() => null);
+          if (!result?.ok) { setText(cityStatus, 'No se pudo guardar. Prueba otra vez.'); return; }
+          cityInput.value = other.name;
+          showPlaces(other, places);
+        });
+        return option;
+      }));
+    };
+    cityInput.addEventListener('change', async () => {
+      const text = cityInput.value.trim();
+      cityOptions.hidden = true;
+      if (!text) { cityInput.value = currentSettings().weatherCity || ''; setText(cityStatus, cityHint); return; }
+      const mine = ++search;
+      setText(cityStatus, 'Buscando…');
+      const result = await window.notch.weather.setCity(text).catch(() => null);
+      if (mine !== search) return;
+      if (result?.ok) { cityInput.value = result.place.name; showPlaces(result.place, result.places || []); return; }
+      setText(cityStatus, result?.reason === 'unknown' ? `No encuentro «${text}». Prueba con el país: «Cúcuta, Colombia».` : 'Sin conexión: no se pudo buscar. Tu ciudad sigue siendo la de antes.');
+    });
+    cityInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      cityInput.blur();
+    });
+    // al encender el clima por primera vez, lo siguiente es la ciudad
+    document.getElementById('setting-weather')?.addEventListener('change', (event) => {
+      if (event.target.checked && !currentSettings().weatherPlace) { cityInput.focus({ preventScroll: true }); cityInput.select(); }
+    });
+  }
+
+  // Un aviso de la isla puede abrir la Casa en una sección («¿En qué ciudad estás?»)
+  const openAt = (section) => {
+    if (!sections.has(section)) return;
+    showSection(section);
+    if (section === 'sec-widgets') cityInput?.scrollIntoView({ block: 'center' });
+  };
+  window.notch.onCasaSection?.(openAt);
+  if (location.hash.length > 1) openAt(location.hash.slice(1));
 
   // Restablecer desfase de letras a 0 s
   const btnResetOffset = document.getElementById('btn-reset-offset');

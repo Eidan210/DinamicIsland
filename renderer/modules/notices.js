@@ -26,7 +26,7 @@ const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Icono de cada tipo de aviso (están en index.html, al principio)
-const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github' };
+const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github', weather: 'i-w-weather' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
 const TONES = ['info', 'success', 'warning', 'danger'];
 
@@ -67,7 +67,7 @@ function iconFor(notice) {
 }
 
 /** Revisa lo que llega (de main.js o de esta página) para no fiarnos de nada raro. */
-const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file', 'show-window'];
+const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file', 'show-window', 'weather-city'];
 
 /** Botones del aviso (main/notice-actions-core.js decide qué hacen): hasta 2. */
 export function cleanNoticeActions(list) {

@@ -694,6 +694,24 @@ body {
   white-space: nowrap;
 }
 
+/* Ciudad del clima: las otras que se llaman igual */
+.city-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.form-group:has(> .city-options) > .city-options { grid-column: 1 / -1; }
+.city-options[hidden] { display: none; }
+.city-option {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.city-option:hover { background: color-mix(in srgb, currentColor 17%, transparent); }
+.city-option:focus-visible { outline: 2px solid var(--accent, #0a84ff); outline-offset: 2px; }
+
 .form-group > .field-hint {
   grid-column: 1 / -1;
 }

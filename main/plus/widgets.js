@@ -60,6 +60,14 @@ async function refreshWeather(force = false) {
   try { weather = await d().weather(); } catch { weather = null; }
 }
 
+/** El clima cambió (otra ciudad, o uno más nuevo): se pinta ya. */
+function onWeather(next) {
+  if (!win) return;
+  weather = next;
+  weatherAt = Date.now();
+  push();
+}
+
 // Lo último que se pintó: el temporizador pasa cada 5 s, pero casi siempre nada cambió
 // (la hora va por minutos). Así la ventana no vuelve a pintar lo mismo 12 veces por minuto.
 let lastSent = '';
@@ -127,4 +135,4 @@ function configureForTests(overrides) {
   deps = overrides ? { ...defaultDeps, ...overrides } : { ...defaultDeps };
 }
 
-module.exports = { startWidgets: sync, stopWidgets: stop, syncWidgets: sync, describe, configureForTests, _internal: { view, bounds } };
+module.exports = { startWidgets: sync, stopWidgets: stop, syncWidgets: sync, onWeather, describe, configureForTests, _internal: { view, bounds } };

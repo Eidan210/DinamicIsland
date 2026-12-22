@@ -123,6 +123,9 @@ const DEFAULT_SETTINGS = {
   weatherCity: 'Bucaramanga',
   weatherLat: 7.1193,
   weatherLon: -73.1227,
+  weatherPlace: '', // la ciudad de esas coordenadas (la pone Michi al buscarla)
+  weatherMichi: true, // Michi se viste según el clima y la isla enseña la temperatura (con «weather» encendido)
+  weatherAsked: false, // ya se preguntó una vez en qué ciudad estás
   // Fase 14: IA rápida (estilo Sentient OS)
   aiShortcut: 'Control+Alt+I',
   aiActiveAppChip: false,
@@ -531,6 +534,9 @@ function validateSettings(data) {
   } else {
     result.weatherCity = DEFAULT_SETTINGS.weatherCity;
   }
+  result.weatherPlace = typeof result.weatherPlace === 'string' ? result.weatherPlace.trim().slice(0, 80) : '';
+  result.weatherMichi = result.weatherMichi !== false;
+  result.weatherAsked = result.weatherAsked === true;
   const lat = Number(result.weatherLat);
   result.weatherLat = Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : DEFAULT_SETTINGS.weatherLat;
   const lon = Number(result.weatherLon);

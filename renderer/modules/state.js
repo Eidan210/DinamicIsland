@@ -104,6 +104,7 @@ export const state = {
   liveItems: [], // Premium · todo lo que está en marcha: descargas, copias y comandos (plus-live.js)
   commits: null, // Premium · racha de GitHub: lo que dibuja la isla (plus-commits.js)
   commitCard: null, // …y el commit que se acaba de hacer, tal como estaba la cuenta
+  sky: null, // el clima de tu ciudad, listo para dibujar (michi-clima.js)
   alertKey: '', // la clave del aviso que está en la isla (notices.js)
   liveAlerted: '', // la última actividad que ya se anunció al terminar: no se repite cerrada
 

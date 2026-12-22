@@ -10,12 +10,13 @@
 //      ejecuta (imágenes, PDF, documentos, audio, vídeo, ZIP…).
 //    • show-file: lo enseña en el Explorador sin abrirlo.
 //    • show-window: trae al frente la terminal donde lanzaste un comando.
+//    • weather-city: abre Ajustes en la ciudad del clima.
 //  Sin Electron: lo prueba test/ideas-tanda-a.test.js.
 // =============================================================================
 
 'use strict';
 
-const TYPES = Object.freeze(['battery-saver', 'open-file', 'show-file', 'show-window']);
+const TYPES = Object.freeze(['battery-saver', 'open-file', 'show-file', 'show-window', 'weather-city']);
 const NEEDS_FILE = new Set(['open-file', 'show-file']);
 const NEEDS_TOKEN = new Set([...NEEDS_FILE, 'show-window']);
 const MAX_TOKENS = 40;
@@ -76,6 +77,7 @@ function createActionRegistry({ randomToken, now = () => Date.now(), ttlMs = 6 *
   async function run({ type, token } = {}, handlers) {
     if (!TYPES.includes(type)) return { ok: false, error: 'Acción no válida.' };
     if (type === 'battery-saver') return handlers.batterySaver();
+    if (type === 'weather-city') return handlers.weatherCity();
     const entry = typeof token === 'string' ? tokens.get(token) : null;
     if (!entry || entry.type !== type) return { ok: false, error: 'Este aviso ya no tiene esa acción.' };
     if (type === 'open-file') {

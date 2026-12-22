@@ -39,7 +39,7 @@ import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
-import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pickRest, pressActivity, restSpot, shake, streakFeed } from './michi-actividades.js';
+import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
@@ -266,6 +266,8 @@ function feed(d, t, now, dt = 1 / 60) {
   d.clock = clock(now);
   d.showClock = state.settings.islandClock !== false;
   d.streak = streakFeed(now);
+  d.sky = state.sky;
+  d.dots = privacy.m.want > 0 || privacy.c.want > 0 || privacy.m.k > 0.01 || privacy.c.k > 0.01; // los puntos ocupan el sitio de la luna
   d.commit = state.commitCard;
   // desde cuándo se ve este estado: sus piezas entran una detrás de otra (las del anterior ya no)
   d.liveFor = proto;
@@ -929,7 +931,7 @@ function calmRate(ks, reduced) {
   if (mode !== 'lienzo' || reduced || smart.easing || ghost) return 0;
   if (performance.now() - livelyAt < FULL_AFTER_MS || !isl.settled() || hoverBusy() || ecoMoving() || isl.data.drag) return 0;
   if ([privacy.m, privacy.c].some((d) => d.k !== d.want)) return 0;
-  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: M.H.idleAwake?.(isl.t), lively: isLively(proto, isl.data), resting });
+  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: isl.data.sky && (isl.data.sky.wear || isl.data.sky.snow) ? M.H.skyAwake(isl.t, isl.data.sky) : M.H.idleAwake?.(isl.t), lively: isLively(proto, isl.data), resting });
 }
 
 // Modo reposo de la RAM: 30 s sin usar la isla (sin puntero, teclas ni cambios) y con la isla
@@ -1107,7 +1109,9 @@ function privacyBox(mode) {
   if (mode === 'lienzo' && isl) { w = isl.w.x; h = isl.h.x; x = isl.cx - w / 2; y = isl.top; }
   else { const r = island.getBoundingClientRect(); x = r.left; y = r.top; w = r.width; h = r.height; }
   // en el hueco del centro de la isla cerrada, un poco a la derecha (Michi está a la derecha)
-  return { x: x + w / 2 + w * 0.13, y: y + Math.min(h, 36) / 2 };
+  // con la temperatura, en medio de lo que queda libre
+  const free = mode === 'lienzo' && isl?.data.sky ? M.H.restLayout(ctx, isl.data).free : null;
+  return { x: x + (free ?? w / 2 + w * 0.13), y: y + Math.min(h, 36) / 2 };
 }
 // Modo eficiencia: una hojita verde pequeña junto a la hora mientras Michi está en reposo.
 // La dibuja la propia isla cerrada (vendor «reposo»), pegada a la hora con su mismo centro, así
@@ -1355,7 +1359,7 @@ export function initMichiLienzo() {
     wake();
   };
   const armOpen = () => {
-    if (!liveOpen && (proto === 'reposo' ? state.commits : !hoverOpen && canOpen(proto))) liveOpen = setTimeout(openLive, 280);
+    if (!liveOpen && (proto === 'reposo' ? restHolds() : !hoverOpen && canOpen(proto))) liveOpen = setTimeout(openLive, 280);
   };
   const stayOpen = () => { clearTimeout(liveClose); liveClose = 0; };
   const closeSoon = () => {

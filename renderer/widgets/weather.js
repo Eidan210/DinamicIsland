@@ -66,7 +66,7 @@ function render() {
   if (cachedData.error && cachedData.temp === '--') {
     setText(tempEl, '--°');
     setText(cityEl, cachedData.city || 'Bucaramanga');
-    setText(descEl, 'Sin conexión');
+    setText(descEl, cachedData.label || 'Sin conexión');
     return;
   }
 
@@ -85,6 +85,8 @@ export const weatherWidget = {
   goto: null,
   init(context) {
     homeContext = context || null;
+    // cambió la ciudad o llegó un clima más nuevo: se enseña ya
+    window.notch?.weather?.onChange?.((res) => { if (!res || res.enabled === false) return; cachedData = res; lastUpdate = Date.now(); render(); });
     // Solo consultar cuando Home es visible
     if (context?.isVisible?.()) {
       fetchWeather();

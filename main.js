@@ -111,6 +111,7 @@ function onConfigChanged(changedFiles) {
     if (previous?.screenMode !== state.settings.screenMode) { try { require('./main/plus/screens').syncScreens(); } catch {} } // "screenMode"
     if (['studyStreak', 'streakGoalMinutes', 'streakReminderHour'].some(key => previous?.[key] !== state.settings[key])) { try { require('./main/plus/streak').syncStreak(); } catch {} } // racha de estudio
     if (['desktopWidgets', 'desktopWidgetItems', 'desktopWidgetCorner'].some(key => JSON.stringify(previous?.[key]) !== JSON.stringify(state.settings[key]))) { try { require('./main/plus/widgets').syncWidgets(); } catch {} } // widgets del escritorio
+    try { require('./main/weather').onSettingsChanged(previous, state.settings); } catch {} // "weather" / "weatherCity" / "weatherMichi"
     calendar.onSettingsChanged(previous); // "calendarIcsUrl" / "calendarSyncMinutes" / "calendarReminderMinutes"
     // Si el Pomodoro está parado, la nueva duración se aplica ya; si está en
     // marcha, se aplicará al reiniciarlo.
@@ -142,6 +143,7 @@ function cleanupMainResources({ forShutdown = false } = {}) {
   config.stopConfigWatcher?.();
   notchWindow.stopDevMetricsLogger?.();
   calendar.stopCalendar?.();
+  try { require('./main/weather').stopWeather(); } catch {}
   try { require('./main/calendar-accounts').stopCalendarAccounts(); } catch {}
   water.stopWater?.();
   tasks.stopTasks?.();
@@ -258,6 +260,24 @@ if (!hasSingleInstanceLock) {
       ['day', 'startDay'], ['study', 'startStudyMode'], ['meeting', 'startMeeting'], ['screens', 'startScreens'], ['widgets', 'startWidgets'], ['streak', 'startStreak']]) {
       try { require(`./main/plus/${file}`)[start](); } catch (error) { console.warn(`[plus] ${file}: ${error.message}`); }
     }
+    // El clima en la isla (con «weather» encendido): Michi se viste según el de tu ciudad. No es Premium.
+    try {
+      void require('./main/weather').startWeather({
+        send: (channel, weather) => {
+          sendToRenderer(channel, weather);
+          try { require('./main/plus/widgets').onWeather(weather); } catch {}
+        },
+        power: powerMonitor,
+        ask: (city) => {
+          if (require('./main/casa-clawd').getCasaWindow()) return false; // está en Ajustes, delante de la pregunta
+          require('./main/notices').addNotice({
+            key: 'weather:city', kind: 'weather', tone: 'info', alert: true, title: '¿En qué ciudad estás?', text: `Ahora Michi te enseña el clima de ${city}.`,
+            actions: [{ type: 'weather-city', label: 'Elegir ciudad' }],
+          });
+          return true;
+        },
+      });
+    } catch (error) { console.warn(`[clima] ${error.message}`); }
     schedule.initSchedule();
     calendar.initCalendar();
     focusStats.initFocusStats();

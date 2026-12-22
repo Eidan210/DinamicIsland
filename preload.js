@@ -163,6 +163,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   getDisplayOptions: () => ipcRenderer.invoke('settings:displays:get'),
   saveSetting: (key, value) => ipcRenderer.invoke('settings:save-key', String(key), value),
   openCasaDeClawd: () => ipcRenderer.send('casa:open'),
+  onCasaSection: (callback) => subscribe('casa:section', callback),
   /** Fondo del panel abierto: tu foto (Casa › Apariencia). */
   islandBackground: {
     get: () => ipcRenderer.invoke('island:background-get'),
@@ -736,6 +737,10 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   // ---------- Clima (Fase 13) ----------
   weather: {
     get: () => ipcRenderer.invoke('weather:get'),
+    onChange: (callback) => subscribe('weather:changed', callback),
+    // Ajustes: la ciudad que escribiste, o una de las que se llaman igual
+    setCity: (text) => ipcRenderer.invoke('weather:set-city', String(text ?? '')),
+    setPlace: (place) => ipcRenderer.invoke('weather:set-place', { name: String(place?.name ?? ''), where: String(place?.where ?? ''), lat: Number(place?.lat), lon: Number(place?.lon) }),
   },
 
   // ---------- IA Rápida (Fase 14 + Hito 1) ----------

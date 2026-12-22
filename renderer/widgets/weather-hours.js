@@ -92,6 +92,7 @@ export const weatherHoursWidget = {
   goto: null,
   init(ctx) {
     context = ctx || null;
+    window.notch?.weather?.onChange?.((res) => { if (!res || res.enabled === false) return; data = res; loadedAt = Date.now(); render(); });
     if (context?.isVisible?.()) void load();
   },
   render() {

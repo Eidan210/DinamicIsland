@@ -16,10 +16,12 @@ let casaWindow = null;
  * Abre los Ajustes o los enfoca si ya está abierta.
  * @returns {BrowserWindow}
  */
-function openCasaClawd() {
+/** @param {string} [section] la sección en la que se abre («sec-widgets»…) */
+function openCasaClawd(section = '') {
   if (casaWindow && !casaWindow.isDestroyed()) {
     if (casaWindow.isMinimized()) casaWindow.restore();
     casaWindow.focus();
+    if (section) casaWindow.webContents.send('casa:section', section);
     return casaWindow;
   }
 
@@ -41,7 +43,7 @@ function openCasaClawd() {
   });
 
   protectNavigation(casaWindow.webContents);
-  casaWindow.loadFile(settingsPage);
+  casaWindow.loadFile(settingsPage, section ? { hash: section } : undefined);
 
   casaWindow.once('ready-to-show', () => {
     if (casaWindow && !casaWindow.isDestroyed()) {

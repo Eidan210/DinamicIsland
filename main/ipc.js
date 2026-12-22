@@ -82,6 +82,7 @@ function registerIpcHandlers() {
       if (cleanKey.startsWith('meeting')) {
         try { require('./plus/meeting').tick(); } catch {}
       }
+      if (cleanKey.startsWith('weather')) weather.onSettingsChanged(previous, state.settings);
       if (cleanKey.startsWith('calendar')) {
         try { require('./calendar').onSettingsChanged(previous); } catch {}
       }
@@ -124,6 +125,7 @@ function registerIpcHandlers() {
   onRendererMessage('app:rest-end', () => {
     require('./memory-rest').endRest();
     try { require('./plus/commits').onWake(); } catch {} // racha de GitHub: ¿hubo commits mientras tanto?
+    weather.onWake();
   });
   onRendererMessage('app:open-data-folder', () => {
     try {
@@ -414,6 +416,8 @@ function registerIpcHandlers() {
 
   // Clima (Fase 13)
   onRendererRequest('weather:get', () => weather.getWeather());
+  onRendererRequest('weather:set-city', (text) => weather.setCity(String(text ?? '').slice(0, 80)), { casa: true });
+  onRendererRequest('weather:set-place', (place) => weather.setPlace(place), { casa: true });
 
   // IA Rápida (Fase 14 + Hito 1: Divisas y Traductor paralelo)
   const aiQuick = require('./ai-quick');

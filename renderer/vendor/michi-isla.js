@@ -757,11 +757,16 @@
   // `heat`: el nivel de cada día (0 a 4), de domingo a sábado y hasta hoy, como los cuadritos de tu perfil
   const GIT_HEAT = Array.from({ length: 13 * 7 + 3 }, (_, i) => (i * 7 + (i >> 2) * 5) % 11 < 4 && i < 80 ? 0 : 1 + (i * 5 + (i >> 1)) % 4);
   const GIT_DEMO = { show: true, today: 3, days: 12, heat: GIT_HEAT, sub: 'Hoy: 3 commits en DinamicIsland', last: { title: 'La isla enseña la racha de commits', repo: 'DinamicIsland', added: 124, removed: 18 }, left: '2 h 45 min', leftFrac: 0.115, first: true };
-  const SKY_DEMO = { temp: '17°', wear: 'paraguas', rain: 1, title: 'Floridablanca · Lluvia', sub: 'Máx 22° · Mín 15° · llueve hasta las 6' };
+  const SKY_DEMO = { temp: '17°', wear: 'paraguas', rain: 1, tone: 'lluvia', title: 'Floridablanca · Lluvia', sub: 'Máx 22° · Mín 15° · llueve hasta las 6' };
   const daysText = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
   // «5:47» y, a partir de una hora, «1:05:47»
   const long = (sec) => { sec = Math.max(0, Math.floor(sec)); return sec < 3600 ? fmt(sec) : `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
-  const CLIMA_X = (ctx, w) => Math.max(76, 21 + tw(ctx, w.temp || '', 29, 300) + 18);
+  const CLIMA_X = (ctx, w) => Math.max(78, 21 + tw(ctx, w.temp || '', 30, 300) + 18);
+  // la luz de cada cielo: su color, su fuerza y si sale del lado de la temperatura o del de Michi
+  const SKY_LIGHT = {
+    lluvia: { c: [64, 122, 255], a: 0.42 }, tormenta: { c: [120, 92, 255], a: 0.42 }, nieve: { c: [150, 190, 255], a: 0.3 }, frio: { c: [84, 160, 255], a: 0.3 },
+    calor: { c: [255, 138, 36], a: 0.42, left: true }, sol: { c: [255, 184, 60], a: 0.3, left: true }, noche: { c: [112, 92, 255], a: 0.34 }, nubes: { c: [130, 150, 185], a: 0.24 },
+  };
 
   // Los botones de las actividades: el dibujo y los clics (michi-lienzo.js) usan estas mismas medidas.
   const PILL_W = { Abrir: 66, Ver: 66, Mostrar: 80, 'No se pudo': 92 };
@@ -850,7 +855,7 @@
   function sideGlow(ctx, b, cx, c, a) {
     if (a <= 0.003) return;
     const cy = b.y + b.h / 2, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 160);
-    g.addColorStop(0, rgbs(c, a)); g.addColorStop(1, rgbs(c, 0)); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+    g.addColorStop(0, rgbs(c, a)); g.addColorStop(1, rgbs(c, 0)); ctx.fillStyle = g; ctx.fillRect(b.x - 24, b.y - 24, b.w + 48, b.h + 48); // más allá de su caja: la isla rebota
   }
   // barrita de luz que recorre el borde de abajo mientras no se sabe cuánto falta (la isla recorta lo que sobra).
   // Sigue el contorno: esquina izquierda, tramo recto y esquina derecha, y se apaga sola antes de subir por los lados.
@@ -925,7 +930,9 @@
     if (a <= 0.004) return;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     for (const [at, k] of [[0, 1], [0.25, 0.66], [0.5, 0.31], [0.75, 0.09], [1, 0]]) g.addColorStop(at, rgbs(c, a * k));
-    ctx.fillStyle = g; ctx.fillRect(Math.max(b.x, x - r), b.y, Math.min(b.x + b.w, x + r) - Math.max(b.x, x - r), b.h);
+    // un poco más allá de su caja: al rebotar la isla se pasa de su tamaño (lo de fuera lo recorta su contorno)
+    const m = 24, x0 = Math.max(b.x - m, x - r), x1 = Math.min(b.x + b.w + m, x + r);
+    ctx.fillStyle = g; ctx.fillRect(x0, b.y - m, x1 - x0, b.h + 2 * m);
   }
   // Un texto que aparece de izquierda a derecha, con el borde suave
   function wipeText(ctx, str, x, y, size, weight, rgb, alpha, k) {
@@ -1011,6 +1018,13 @@
   const diffWidth = (ctx, m) => diffParts(m).reduce((w, [p]) => w + 7 + tw(ctx, p, 12.5, 500), 0);
   const nightText = (g) => ({ title: 'Aún no hay commit hoy', sub: g.days > 0 ? `Tu racha acaba en ${g.left}` : `Quedan ${g.left} para empezar una racha` });
 
+  // la luna y unas pocas estrellas que titilan despacio, por encima de Michi dormido
+  const STARS = [[-36, -12, 0.8], [-1, -20, 0.9], [23, -17, 0.75], [30, -2, 0.7], [-46, 5, 0.65], [-32, 16, 0.6]]; // a la derecha de la luna, las «z» de Michi
+  function nightStars(ctx, x, cy, t, a, still) {
+    ctx.save(); ctx.globalAlpha *= a; smallMoon(ctx, x - 17, cy - 15);
+    STARS.forEach(([dx, dy, r], i) => { ctx.fillStyle = `rgba(232,228,255,${still ? 0.6 : 0.5 + 0.35 * Math.sin(t * 0.9 + i * 2.1)})`; ctx.beginPath(); ctx.arc(x + dx, cy + dy, r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.restore();
+  }
   // luna del reposo: un círculo menos otro
   function smallMoon(ctx, x, y) {
     ctx.save(); ctx.translate(x, y);
@@ -1160,7 +1174,8 @@
     // Reposo: la hora y, si los hay, el cuadrito de la racha, la hojita del modo eficiencia, la temperatura y la luna.
     reposo(ctx, d) {
       const clockOn = d.showClock !== false, sky = d.sky, git = d.streak && d.streak.show, ek = clamp(d.eco || 0, 0, 1);
-      const L = { w: 176, clock: clockOn, square: null, temp: null, moon: null };
+      // `free`: el centro del hueco que queda antes de Michi (ahí van los puntos de micrófono y cámara)
+      const L = { w: 176, clock: clockOn, square: null, temp: null, moon: null, free: null };
       let x = clockOn ? 18 + tw(ctx, d.clock || '7:11', 15, 600) : 10;
       L.leaf = clockOn ? x + 16 : 24;
       if (!git && !(sky && sky.temp)) return L;
@@ -1168,9 +1183,10 @@
       let end = clockOn ? 18 + tw(ctx, as8(d.clock || '7:11'), 15, 600) : 10;
       if (git) { L.square = x + 8; x += 17; end += 17; }
       // la hojita entra empujando lo que va detrás
-      L.leaf = x + 16; x += 27 * ek; if (ek > 0) end += 27;
+      L.leaf = x + 16; x += 24 * ek; if (ek > 0) end += 24;
       if (sky && sky.temp) { L.temp = x + 11.4; x += 11.4 + tw(ctx, sky.temp, 13, 600); end += 11.4 + tw(ctx, as8(sky.temp), 13, 600); }
-      L.w = Math.max(sky && sky.temp ? 196 : 176, end + 78);
+      L.w = Math.max(sky && sky.temp ? 196 : 176, end + 78 + (d.dots && L.temp != null ? 6 : 0));
+      if (L.temp != null) L.free = Math.max(L.w * 0.63, (x + L.w - 40 - 14) / 2);
       if (sky && sky.moon && !d.dots) { L.moon = x + 25; L.w = Math.max(L.w, end + 25 + 6 + 84); }
       return L;
     },
@@ -1202,7 +1218,7 @@
     rachaAviso(ctx, d) { const g = d.streak || GIT_DEMO, L = nightText(g); return clamp(74 + Math.max(tw(ctx, L.title, 15.5, 600), tw(ctx, L.sub, 12.5, 500)) + (g.days > 0 ? 84 : 36), 280, 420); },
     rachaAbierta(ctx, d) { const g = d.streak || GIT_DEMO; return clamp(28 + Math.max(32 + tw(ctx, String(g.days), 34, 600) + 8 + tw(ctx, dayWord(g.days), 16, 600), tw(ctx, g.sub, 13, 500), tw(ctx, g.last?.title || '', 12.5, 500)) + 26 + heatWidth(g) + 28, 350, 450); },
     commitNuevo(ctx, d) { const m = (d.commit || GIT_DEMO).last || {}; return clamp(74 + Math.max(tw(ctx, m.title || 'Commit guardado', 15.5, 600), tw(ctx, m.repo || '', 12.5, 500) + diffWidth(ctx, m)) + 84, 280, 430); },
-    climaAbierto(ctx, d) { const w = d.sky || SKY_DEMO; return clamp(CLIMA_X(ctx, w) + Math.max(tw(ctx, w.title, 13, 600), tw(ctx, w.sub, 11.5, 500)) + 84, 290, 460); },
+    climaAbierto(ctx, d) { const w = d.sky || SKY_DEMO; return clamp(CLIMA_X(ctx, w) + Math.max(tw(ctx, w.title, 14, 600), tw(ctx, w.sub, 12, 500)) + 90, 300, 480); },
     claude: (ctx, d) => FIT_L.claude(ctx, d).w,
     hecho: (ctx, d) => FIT_L.hecho(ctx, d).w,
     focoVivo(ctx, d) {
@@ -1432,12 +1448,16 @@
     },
     // El puntero sobre la isla en reposo: el tiempo que hace en una línea
     climaAbierto(ctx, b, t, d) {
-      const w = d.sky || SKY_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'climaAbierto'), kt = E.fade(0.12), k2 = E.fade(0.2), km = E.pop(0.22), x = CLIMA_X(ctx, w), mx = b.x + b.w - 43;
-      ctx.save(); ctx.globalAlpha *= kt; text(ctx, w.temp || '', b.x + 20, cy + 1.3 + (1 - kt) * 6, 29, 300, C.text, 'left'); ctx.restore();
-      ctx.save(); ctx.globalAlpha *= k2;
-      text(ctx, fit(ctx, w.title || '', b.w - x - 78, 13, 600), b.x + x, b.y + 24 + (1 - k2) * 6, 13, 600, C.text, 'left');
-      text(ctx, fit(ctx, w.sub || '', b.w - x - 76, 11.5, 500), b.x + x, b.y + 42 + (1 - k2) * 6, 11.5, 500, C.text2, 'left'); ctx.restore();
-      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); if (w.moon && !w.wear) smallMoon(ctx, mx - 25, cy - 13); if (w.wear || w.snow) michiSky(ctx, mx, cy + 3, 24, t, w, b.h, 0, d.still); else kitten(ctx, 'sentado', mx, cy + 1, 24, 0, { look: d.still ? 0 : (t % 6) > 4 ? -1 : 0 }); ctx.restore(); }
+      const w = d.sky || SKY_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'climaAbierto'), km = E.pop(0.1, 0.6), x = CLIMA_X(ctx, w), mx = b.x + b.w - 44, room = b.w - x - 82, L = SKY_LIGHT[w.tone] || SKY_LIGHT.nubes;
+      // la luz del cielo de ahora: azul si llueve, cálida con sol, violeta de noche
+      const lx = L.left ? b.x + 46 : mx, on = E.fade(0.04, 0.7);
+      ambient(ctx, b, lx, cy + (L.left ? 0 : 6), 170, L.c, L.a * on * (d.still ? 0.9 : 0.9 + 0.1 * Math.sin(t * 1.3)));
+      if (w.moon) nightStars(ctx, mx, cy, t, on, d.still);
+      wipeText(ctx, w.temp || '', b.x + 21, cy + 1.3, 30, 300, [255, 255, 255], 1, d.still ? 1 : (E.lt - 0.06) / 0.5);
+      wipeText(ctx, fit(ctx, w.title || '', room, 14, 600), b.x + x, cy - 9, 14, 600, [255, 255, 255], 1, d.still ? 1 : (E.lt - 0.14) / 0.5);
+      wipeText(ctx, fit(ctx, w.sub || '', room, 12, 500), b.x + x, cy + 10.5, 12, 500, [255, 255, 255], 0.6, d.still ? 1 : (E.lt - 0.22) / 0.5);
+      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); ctx.translate(mx, cy); ctx.scale(0.8 + 0.2 * km, 0.8 + 0.2 * km); ctx.translate(-mx, -cy);
+        if (w.wear || w.snow) michiSky(ctx, mx, cy + 3, 27, t, w, b.h, 0, d.still); else if (w.moon) { kitten(ctx, 'durmiendo', mx, cy + 5, 24, 0); if (!d.still) sleepZ(ctx, mx + 9, cy, 12, t); } else kitten(ctx, 'sentado', mx, cy + 1, 27, 0, { look: d.still ? 0 : (t % 6) > 4 ? -1 : 0 }); ctx.restore(); }
     },
     musica(ctx, b, t, d) {
       compactWash(ctx, b, d.tint);

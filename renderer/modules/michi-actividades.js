@@ -24,7 +24,7 @@ const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', timer: 'cuenta', 
 const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', cuenta: 'cuentaAbierta', actividad: 'actividadAbierta' };
 
 /** Lo que abre la isla en reposo, según dónde esté el puntero (restSpot). */
-const REST_OPENS = { racha: 'rachaAbierta' };
+const REST_OPENS = { racha: 'rachaAbierta', clima: 'climaAbierto' };
 
 /** Las formas abiertas: mientras se ven, la isla no está en reposo. */
 export const OPEN_SHAPES = new Set([...Object.values(OPENS), ...Object.values(REST_OPENS)]);
@@ -49,11 +49,16 @@ export function pickActivity(kind, open, now = Date.now()) {
 
 /**
  * Con la isla en reposo, qué hay bajo el puntero que se pueda abrir. El cuadrito de la racha mide 9 px:
- * vale también un poco a los lados y toda la altura de la isla. `square`: dónde está dibujado.
+ * vale también un poco a los lados y toda la altura de la isla. `square`: dónde está dibujado. En el resto
+ * de la isla, el clima (si lo hay).
  */
 export function restSpot(x, square) {
-  return state.commits && square != null && x >= square - 9 && x <= square + 18 ? 'racha' : '';
+  if (state.commits && square != null && x >= square - 9 && x <= square + 18) return 'racha';
+  return state.sky ? 'clima' : '';
 }
+
+/** ¿Hay algo que abrir en la isla en reposo? */
+export const restHolds = () => Boolean(state.commits || state.sky);
 
 /** Lo que queda de hoy: «2 h 45 min» y qué parte del día es (el anillo del aviso de la noche). */
 export function dayLeft(now) {
@@ -72,7 +77,7 @@ export function streakFeed(now) {
 
 /** El dibujo de la isla en reposo: cerrada o con lo que se abrió al dejar el puntero encima. */
 export function pickRest(spot) {
-  return spot === 'racha' && state.commits ? REST_OPENS.racha : 'reposo';
+  return (spot === 'racha' && state.commits) || (spot === 'clima' && state.sky) ? REST_OPENS[spot] : 'reposo';
 }
 
 /** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló», «Temporizador de 10 min», «Aún no hay commit hoy». */

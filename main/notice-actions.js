@@ -21,6 +21,10 @@ function handlers() {
       if (process.platform !== 'win32') return { ok: false, error: 'Solo en Windows.' };
       try { await shell.openExternal('ms-settings:batterysaver'); return { ok: true }; } catch { return { ok: false, error: 'No se pudo abrir Configuración.' }; }
     },
+    async weatherCity() {
+      require('./casa-clawd').openCasaClawd('sec-widgets');
+      return { ok: true };
+    },
     async openFile(file) {
       if (!fs.existsSync(file)) return { ok: false, error: 'El archivo ya no está.' };
       const error = await shell.openPath(file);

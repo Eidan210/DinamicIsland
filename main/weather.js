@@ -2,20 +2,31 @@
 //  main/weather.js — Consulta de clima con Open-Meteo (opcional)
 // -----------------------------------------------------------------------------
 //  Solo se activa si el usuario pone "weather": true en settings.json.
-//  No envía ningún dato personal ni clave de API, únicamente coordenadas.
+//  No envía ningún dato personal ni clave de API: las coordenadas de la ciudad
+//  y, al elegirla, su nombre (para saber dónde queda). Nunca usa la ubicación
+//  de Windows.
 //  Dispone de caché de 15 minutos, timeout de 10 s y 1 reintento.
+//  Para que Michi se vista según el clima, se mira cada 30 minutos y al despertar
+//  el equipo o la isla (startWeather); la página recibe «weather:changed».
 // =============================================================================
 
 'use strict';
 
 const https = require('node:https');
-const { loadSettings } = require('./config');
+const config = require('./config');
+const core = require('./weather-core');
 
 const CACHE_MS = 15 * 60 * 1000; // 15 minutos
 const TIMEOUT_MS = 10000; // 10 segundos
+const EVERY_MS = 30 * 60 * 1000; // con la isla en reposo
+const RETRY_MS = [60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000]; // sin conexión: cada vez se espera más
+const ASK_MS = 9000;
+const WAKE_MS = 5000; // al despertar, la red tarda unos segundos en volver
 
 let cachedWeather = null;
 let lastFetchTime = 0;
+let cachedFor = ''; // la ciudad y las coordenadas de lo guardado
+let pending = null; // la consulta en marcha ({ key, promise }): quien pregunte mientras tanto espera a la misma
 
 // Códigos WMO de Open-Meteo traducidos al español y asociados a icono local
 const WEATHER_CODES = {
@@ -119,25 +130,96 @@ function parseHours(data, count = 6) {
   return hours;
 }
 
+// ---------- La ciudad ----------
+
+const DEFAULTS = config.DEFAULT_SETTINGS || {};
+const isDefaultSpot = (settings) => Number(settings.weatherLat ?? DEFAULTS.weatherLat) === DEFAULTS.weatherLat && Number(settings.weatherLon ?? DEFAULTS.weatherLon) === DEFAULTS.weatherLon;
+const cityOf = (settings) => settings.weatherCity || DEFAULTS.weatherCity || 'Bucaramanga';
+
+/** ¿Las coordenadas guardadas son las de otra ciudad? (se cambió el nombre y todavía no se ha buscado dónde queda) */
+function needsPlace(settings) {
+  const city = cityOf(settings);
+  if (settings.weatherPlace) return settings.weatherPlace !== city;
+  return city !== DEFAULTS.weatherCity && isDefaultSpot(settings); // coordenadas escritas a mano en settings.json: valen
+}
+
+/** Las ciudades que se llaman así, primero la más probable. Lanza si no hay conexión. */
+async function searchPlaces(text) {
+  const { name, hints } = core.splitQuery(text);
+  if (name.length < 2) return [];
+  const data = await fetchWithRetry(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${hints.length ? 20 : 8}&language=es&format=json`, 1);
+  return core.rankPlaces(core.parsePlaces(data, 20), hints).slice(0, 5);
+}
+
+function saveValues(values) {
+  const ok = config.saveSettings(values) !== false;
+  // ya, sin esperar a que se relea el archivo
+  try { const { state } = require('./state'); if (ok && state.settings) state.settings = config.validateSettings({ ...state.settings, ...values }); } catch {}
+  return ok;
+}
+
+/** Elige una de las ciudades encontradas. */
+function setPlace(item) {
+  const place = core.cleanPlace(item);
+  if (!place) return { ok: false };
+  const ok = saveValues({ weatherCity: place.name, weatherLat: place.lat, weatherLon: place.lon, weatherPlace: place.name, weatherAsked: true });
+  if (ok) { forget(); void tick(true); }
+  return { ok, place };
+}
+
+/**
+ * La ciudad que se escribió en Ajustes: busca dónde queda y guarda la primera.
+ * @returns {Promise<{ok:boolean, reason?:'offline'|'unknown', place?:object, places?:object[]}>}
+ */
+async function setCity(text) {
+  let places;
+  try { places = await searchPlaces(text); } catch { return { ok: false, reason: 'offline' }; }
+  if (!places.length) return { ok: false, reason: 'unknown' };
+  return { ...setPlace(places[0]), places };
+}
+
+// ---------- El clima ----------
+
 /**
  * Obtiene el clima actual y del día.
  * Devuelve { enabled: false } si está desactivado en ajustes.
  */
 async function getWeather() {
-  const settings = loadSettings();
+  const settings = config.loadSettings();
   if (!settings.weather) {
     return { enabled: false };
   }
+  const key = [cityOf(settings), settings.weatherLat, settings.weatherLon, settings.weatherPlace].join('|');
+  if (pending?.key === key) return pending.promise;
+  const mine = { key, promise: readWeather(settings).finally(() => { if (pending === mine) pending = null; }) };
+  pending = mine;
+  return mine.promise;
+}
 
+const noData = (city, label, error) => ({ enabled: true, error, city, temp: '--', min: '--', max: '--', label, icon: 'cloud', updatedAt: 0 });
+
+async function readWeather(settings) {
   const now = Date.now();
+  const city = cityOf(settings);
+  let lat = settings.weatherLat ?? DEFAULTS.weatherLat ?? 7.1193;
+  let lon = settings.weatherLon ?? DEFAULTS.weatherLon ?? -73.1227;
+
+  if (needsPlace(settings)) {
+    // nunca se enseña el clima de otra ciudad con el nombre de la tuya
+    let places;
+    try { places = await searchPlaces(city); } catch (error) { return noData(city, 'Sin conexión', error.message); }
+    if (!places.length) return noData(city, 'No encuentro esa ciudad', 'unknown-city');
+    ({ lat, lon } = places[0]);
+    saveValues({ weatherLat: lat, weatherLon: lon, weatherPlace: city, weatherAsked: true });
+  }
+
+  const key = `${city}|${lat}|${lon}`;
+  if (key !== cachedFor) { cachedWeather = null; cachedFor = key; }
   if (cachedWeather && now - lastFetchTime < CACHE_MS) {
     return { enabled: true, ...cachedWeather, cached: true };
   }
 
-  const lat = settings.weatherLat ?? 7.1193;
-  const lon = settings.weatherLon ?? -73.1227;
-  const city = settings.weatherCity || 'Bucaramanga';
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
 
   try {
     const data = await fetchWithRetry(url, 1);
@@ -155,6 +237,8 @@ async function getWeather() {
       code,
       label,
       icon,
+      night: data?.current?.is_day === 0,
+      falls: core.outlook(data),
       hours: parseHours(data),
       updatedAt: now,
     };
@@ -169,22 +253,106 @@ async function getWeather() {
         error: error.message,
       };
     }
-    return {
-      enabled: true,
-      error: error.message,
-      city,
-      temp: '--',
-      min: '--',
-      max: '--',
-      label: 'Sin conexión',
-      icon: 'cloud',
-      updatedAt: 0,
-    };
+    return noData(city, 'Sin conexión', error.message);
   }
+}
+
+function forget() {
+  cachedWeather = null;
+  cachedFor = '';
+  lastFetchTime = 0;
+}
+
+// ---------- Michi se viste según el clima ----------
+
+let deps = null;
+let timer = null;
+let fails = 0;
+let lastTick = 0;
+let asking = null;
+
+const wanted = (settings) => settings.weather === true && settings.weatherMichi !== false;
+
+/** Mira el clima, se lo pasa a la página y programa la próxima vez. */
+async function tick(always = false) {
+  clearTimeout(timer);
+  timer = null;
+  if (!deps) return;
+  const settings = config.loadSettings();
+  if (!settings.weather) { deps.send('weather:changed', { enabled: false }); return; }
+  if (!always && !wanted(settings)) return;
+  lastTick = Date.now();
+  const weather = await getWeather();
+  if (!deps) return;
+  deps.send('weather:changed', weather);
+  if (!wanted(config.loadSettings())) return;
+  fails = weather.error ? fails + 1 : 0;
+  clearTimeout(timer);
+  timer = setTimeout(() => tick(), fails ? RETRY_MS[Math.min(fails, RETRY_MS.length) - 1] : EVERY_MS);
+  timer.unref?.();
+  if (!weather.error) askCity();
+}
+
+/** ¿Falta preguntar en qué ciudad está? Solo si sigue la que Michi trae puesta y nunca se le preguntó. */
+const mustAsk = (settings) => wanted(settings) && !settings.weatherAsked && !settings.weatherPlace && cityOf(settings) === DEFAULTS.weatherCity && isDefaultSpot(settings);
+
+/** La primera vez se pregunta, una sola vez y pasado el saludo de la isla. `ask` devuelve false si ahora no puede. */
+function askCity() {
+  if (asking || !mustAsk(config.loadSettings())) return;
+  asking = setTimeout(() => {
+    asking = null;
+    const settings = config.loadSettings();
+    if (deps && mustAsk(settings) && deps.ask?.(cityOf(settings)) !== false) saveValues({ weatherAsked: true });
+  }, ASK_MS);
+  asking.unref?.();
+}
+
+/** Al volver a usar la isla o al despertar el equipo, si lo que hay ya es viejo. */
+function onWake(delay = 0) {
+  if (!deps || !wanted(config.loadSettings()) || Date.now() - lastTick < EVERY_MS) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => tick(), delay);
+  timer.unref?.();
+}
+
+const KEYS = ['weather', 'weatherMichi', 'weatherCity', 'weatherLat', 'weatherLon'];
+function onSettingsChanged(previous, next = config.loadSettings()) {
+  if (!deps || !KEYS.some((key) => previous?.[key] !== next[key])) return;
+  fails = 0;
+  void tick(true);
+}
+
+const onResume = () => onWake(WAKE_MS);
+
+/** @param {{send:(channel:string,data:object)=>void, ask?:(city:string)=>boolean|void, power?:object}} options */
+function startWeather(options) {
+  stopWeather();
+  deps = options;
+  deps.power?.on?.('resume', onResume);
+  return tick();
+}
+
+function stopWeather() {
+  clearTimeout(timer);
+  timer = null;
+  deps?.power?.removeListener?.('resume', onResume);
+  deps = null;
+  fails = 0;
+  lastTick = 0;
+  clearTimeout(asking);
+  asking = null;
 }
 
 module.exports = {
   getWeather,
+  searchPlaces,
+  setCity,
+  setPlace,
+  startWeather,
+  stopWeather,
+  onSettingsChanged,
+  onWake,
+  forget,
   parseHours,
   describeWeatherCode,
   WEATHER_CODES,

@@ -89,6 +89,7 @@ import { initClipboard, loadClipboard } from './clipboard.js';
 import { initTray, loadTray } from './tray.js';
 import { initDropGota } from './drop-gota.js';
 import { initMichiLienzo } from './michi-lienzo.js';
+import { initMichiClima } from './michi-clima.js';
 import { initHome, loadHome, startHome } from './home.js';
 import { initCoucouHome } from './coucou-home.js';
 import { initLight, applyLightSettings, syncBottomLightState, playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName } from './light.js';
@@ -224,6 +225,7 @@ async function init() {
   applyMotionSetting();
   if (theme) setTheme(theme);
   applyIslandStyle();
+  initMichiClima(); // con los ajustes ya cargados: Michi se viste según el clima de tu ciudad
   // La ventana puede estar oculta aunque Chromium ya haya cargado la página.
   // El saludo no depende de que terminen de cargar los datos del panel.
   void window.notch.waitForLaunchWindow().then((visible) => {
