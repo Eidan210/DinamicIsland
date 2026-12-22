@@ -947,13 +947,18 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
   border-radius: 28px !important;
   background: rgba(24, 24, 27, 0.86) !important;
   backdrop-filter: blur(34px) saturate(1.7);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  /* solo su filo: sobre el panel negro la sombra no se veía, y por fuera de la isla manchaba el escritorio */
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
   color: #fff;
   font-family: Inter, "Segoe UI", sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 :root .michi-dialog[open] { animation: mi-dialog-in 340ms cubic-bezier(.2, .9, .3, 1.12) both; }
 @keyframes mi-dialog-in { from { opacity: 0; scale: 0.94; translate: 0 -8px; } to { opacity: 1; scale: 1; translate: 0 0; } }
-:root .michi-dialog::backdrop { background: rgba(0, 0, 0, 0.22); }
+/* El panel ya se oscurece él mismo por detrás (.panel:has(…)::after en island-finish.css). Si lo hace este
+   fondo, que cubre la ventana entera, sale un recuadro gris en el escritorio alrededor de la isla. */
+:root .michi-dialog::backdrop { background: transparent; }
 :root .michi-dialog .michi-dialog-head { gap: 10px; }
 :root .michi-dialog .michi-dialog-icon {
   width: 30px;

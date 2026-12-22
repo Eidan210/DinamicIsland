@@ -496,6 +496,9 @@ function clearDomSize() {
 /** ¿Este gesto es de una ventana abierta sobre el panel (el buscador, Control rápido…)? */
 const onDialog = (event) => event.target instanceof Element && Boolean(event.target.closest('dialog[open]'));
 
+/** ¿Es un clic del puntero? Un .click() nuestro sobre un botón de verdad, o Intro con el teclado, no traen posición. */
+const byPointer = (event) => event.isTrusted && event.detail > 0;
+
 function radiusOf(rect) {
   const r = parseFloat(getComputedStyle(island).borderTopLeftRadius);
   return Number.isFinite(r) ? Math.min(r, rect.height / 2, rect.width / 2) : rect.height / 2;
@@ -1192,7 +1195,10 @@ function drawFps() {
 // -----------------------------------------------------------------------------
 function onClick(event) {
   if (mode === 'marco') {
-    // la barra de arriba y el menú «Más» son del dibujo; el resto es la página de siempre
+    // la barra de arriba y el menú «Más» son del dibujo; el resto es la página de siempre. Los clics que esa
+    // barra manda a los botones de verdad vuelven a pasar por aquí: sin esto se tomaban por otro clic en la
+    // barra y se perdían (ni la lupa, ni los ajustes, ni la flecha de cerrar, ni Audífonos respondían)
+    if (!byPointer(event) || onDialog(event)) return;
     const rect = island.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;

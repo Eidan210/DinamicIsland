@@ -415,6 +415,14 @@ function showOverlayLanding() {
   }, ms);
 }
 
+/** Cuántos entraron y, si ya había otros, cuántos van: el número que se ve al lado es el total. */
+export function savedText(added, total, full = 0) {
+  const count = plural(added, 'archivo', 'archivos');
+  const left = full ? ` · ${full === 1 ? '1 no cabía' : `${full} no cabían`}` : '';
+  if (total <= added) return `${count} en la bandeja${left}`;
+  return `${count} más${left || ` · ya son ${total}`}`;
+}
+
 /** Cuenta cómo fue: en la isla (cerrada) o llevándote a la bandeja (abierta). */
 function showDropFeedback(result, files) {
   const added = result?.added || 0;
@@ -423,8 +431,7 @@ function showDropFeedback(result, files) {
   let sub;
   if (added > 0) {
     title = '¡Guardado!';
-    sub = `${added === 1 ? '1 archivo' : plural(added, 'archivo', 'archivos')} en la bandeja`;
-    if (result.full) sub += ` · ${result.full} no cabían`;
+    sub = savedText(added, tray.items.length, result.full);
   } else if (result?.full) {
     tone = 'full';
     title = 'La bandeja está llena';

@@ -42,6 +42,59 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
     assert.match(read('renderer/modules/premium-tools.js'), /const trigger = \$\('action-palette-open'\);[\s\S]+?trigger\.addEventListener\('click', open\);/);
   });
 
+  it('en «Vista completa» los botones de la barra dibujada pulsan los de verdad, y el teclado sigue valiendo', () => {
+    const lienzo = read('renderer/modules/michi-lienzo.js');
+    const cut = (from, to) => lienzo.slice(lienzo.indexOf(from), lienzo.indexOf(to, lienzo.indexOf(from)) + to.length);
+    const code = `${cut('const onDialog =', ';\n')}${cut('const byPointer =', ';\n')}${cut('function onClick(event) {', '\n}\n')}return onClick;`;
+    class Element { constructor(dialog = false) { this.dialog = dialog; } closest() { return this.dialog ? this : null; } }
+    const pressed = [];
+    const given = {
+      mode: 'marco', island: { getBoundingClientRect: () => ({ left: 64, top: 22 }) }, menuOpen: () => false, ctx: null, isl: { data: {} }, apply() {}, wake() {}, Element,
+      panelHits: () => [{ x: 620, y: 14, w: 36, h: 36, fn: () => pressed.push('lupa') }],
+    };
+    const onClick = new Function(...Object.keys(given), code)(...Object.values(given));
+    /** ¿Se queda el clic la barra dibujada? */
+    const taken = (over) => {
+      let stopped = false;
+      onClick({ isTrusted: true, detail: 1, clientX: 64 + 638, clientY: 22 + 32, target: new Element(), stopPropagation: () => { stopped = true; }, preventDefault() {}, ...over });
+      return stopped;
+    };
+    assert.equal(taken(), true);
+    assert.equal(taken({ isTrusted: false, detail: 0, clientX: 0, clientY: 0 }), false, 'el .click() que abre el buscador tiene que llegar a su botón');
+    assert.equal(taken({ detail: 0, clientX: 0, clientY: 0 }), false, 'Intro sobre un botón de la página');
+    assert.equal(taken({ target: new Element(true) }), false, 'la X de una ventana abierta queda encima de la barra');
+    assert.equal(taken({ clientY: 22 + 200 }), false, 'más abajo es la página de siempre');
+    assert.deepEqual(pressed, ['lupa']);
+  });
+
+  it('ni su sombra ni su fondo se salen de la isla: se veían en el escritorio', () => {
+    const rule = css.slice(css.indexOf('\n:root .michi-dialog {')).split('}')[0];
+    assert.match(rule, /box-shadow: 0 0 0 0\.5px [^;]+, inset 0 1px 0 [^;]+ !important;/);
+    const backs = css.match(/[^{}]*\.michi-dialog[^{}]*::backdrop \{[^}]*\}/g);
+    assert.equal(backs.length, 2);
+    for (const back of backs) assert.ok(/background: transparent;/.test(back) || (/inset: var\(--island-gap\)/.test(back) && /border-radius: var\(--michi-lienzo-r/.test(back)), back);
+    assert.match(read('renderer/island-finish.css'), /\.panel:has\(\.michi-dialog\[open\]\)::after \{[^}]*background: var\(--finish-underlay\)/);
+  });
+
+  it('un clic fuera del buscador solo lo cierra: no pulsa lo de detrás', () => {
+    const source = read('renderer/modules/premium-tools.js');
+    const from = source.indexOf('  const outside = event => {');
+    const code = source.slice(from, source.indexOf("modal.close(); });\n", from) + "modal.close(); });\n".length);
+    const on = {};
+    const dialog = { addEventListener: (type, fn) => { on[type] = fn; }, getBoundingClientRect: () => ({ left: 160, top: 35, right: 720, bottom: 309 }) };
+    let closed = 0;
+    new Function('dialog', 'modal', code)(dialog, { close: () => { closed++; } });
+    const at = (x, y, target = dialog) => ({ target, clientX: x, clientY: y });
+    on.pointerdown(at(130, 60));
+    assert.equal(closed, 0, 'al pulsar todavía no: el clic caería en la isla');
+    on.click(at(130, 60));
+    assert.equal(closed, 1);
+    on.pointerdown(at(300, 50, {})); on.click(at(130, 60));
+    assert.equal(closed, 1, 'soltar fuera al seleccionar texto no lo cierra');
+    on.pointerdown(at(300, 200)); on.click(at(300, 200));
+    assert.equal(closed, 1, 'dentro tampoco');
+  });
+
   it('con una ventana encima, ni la rueda mueve el chat ni se iluminan los botones de detrás', () => {
     const lienzo = read('renderer/modules/michi-lienzo.js');
     assert.match(lienzo, /mode !== 'lienzo' \|\| onDialog\(e\)\) return;\s*if \(panelWheel/);

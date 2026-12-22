@@ -461,6 +461,16 @@ describe('la isla cerrada cuenta lo que pasó de verdad al soltar', () => {
     assert.ok(full.includes('La bandeja está llena'));
     assert.equal(full.includes('¡Guardado!'), false);
   });
+
+  it('lo que dice cuadra con el número de al lado, que es el total', () => {
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const savedText = pick('renderer/modules/tray.js', 'savedText', { plural });
+    assert.equal(savedText(1, 1), '1 archivo en la bandeja');
+    assert.equal(savedText(3, 3), '3 archivos en la bandeja');
+    assert.equal(savedText(1, 4), '1 archivo más · ya son 4');
+    assert.equal(savedText(2, 24, 1), '2 archivos más · 1 no cabía');
+    assert.equal(savedText(24, 24, 6), '24 archivos en la bandeja · 6 no cabían');
+  });
 });
 
 describe('elegir archivos de la bandeja', () => {
