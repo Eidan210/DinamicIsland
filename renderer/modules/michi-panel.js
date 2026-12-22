@@ -811,14 +811,10 @@ export function panelHits(proto, ctx, isl, d) {
       if (fn) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `ss:${r.key}`, fn });
     }
   } else if (proto === 'panelAudifonos') {
-    const x = 22;
-    const sw = 222;
-    const rx = x + sw + 22;
-    const rw = b.w - 22 - rx;
-    const sy = top + 104;
-    const segW = rw / 4;
-    ANC_MODES.forEach((mode, i) => hits.push({ x: rx + segW * i, y: sy, w: segW, h: 62, fn: click(`[data-airpods-mode="${mode}"]`) }));
-    hits.push({ x: rx + rw - 170, y: sy + 62 + 6, w: 170, h: 32, fn: click('#airpods-bluetooth') });
+    // las mismas medidas con que se dibuja (audLayout en michi-isla.js)
+    const L = M.H.audLayout(b.w, isl.data.ancK ?? isl.data.anc ?? 1);
+    L.segs.forEach((r, i) => hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `aud:mode:${i}`, fn: click(`[data-airpods-mode="${ANC_MODES[i]}"]`) }));
+    hits.push({ ...L.bt, key: 'aud:bt', fn: click('#airpods-bluetooth') });
   }
   return hits;
 }

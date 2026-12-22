@@ -734,6 +734,16 @@
     return Number.isFinite(w) ? w : null;
   }
 
+  // Medidas de la sección Audífonos (las comparte michi-panel.js para los clics). k: el modo elegido con su resorte.
+  function audLayout(W, k) {
+    const x = 22, w = W - 44, head = 64, btLabel = 'Bluetooth de Windows';
+    const btW = 160, cw = (w - 20) / 3, cy = head + 32, ch = 100, sy = cy + ch + 10, sh = 46, wide = 2.2;
+    const grow = [0, 1, 2, 3].map((i) => 1 + (wide - 1) * Math.max(0, 1 - Math.abs(k - i)));
+    const unit = w / grow.reduce((a, g) => a + g, 0);
+    let px = x; const segs = grow.map((g, i) => { const r = { x: px, y: sy, w: unit * g, h: sh, on: Math.max(0, 1 - Math.abs(k - i)) }; px += r.w; return r; });
+    return { x, w, head, btLabel, bt: { x: x + w - btW, y: head - 2, w: btW, h: 28 }, cards: [0, 1, 2].map((i) => ({ x: x + i * (cw + 10), y: cy, w: cw, h: ch })), seg: { x, y: sy, w, h: sh }, segs };
+  }
+
   // ---------- Contenido de cada estado (dibujado en su caja final) ----------
   const CONTENT = {
     reposo(ctx, b, t, d) {
@@ -2065,53 +2075,67 @@
         text(ctx, fit(ctx, lab, qw - 24, 11.5, 600), qx + 12, qy + qh - 14, 11.5, 600, on ? '#000' : C.text, 'left');
       });
     },
+    // Audífonos (opción B que eligió Eidan): nombre arriba con Bluetooth, tres tarjetas con la foto
+    // (izquierdo, derecho, estuche) y los modos de ruido: el elegido se ensancha y dice su nombre.
     panelAudifonos(ctx, b, t, d) {
-      const top = b.y + 66, x = b.x + 22, p = t - (d.stateAt != null ? d.stateAt : -9);
-      // vitrina: el estuche al frente, los audífonos flotando detrás, sobre una luz suave
-      const sw = 222, sh = b.h - 66 - 20, scx = x + sw / 2;
-      const bg = ctx.createLinearGradient(0, top, 0, top + sh); bg.addColorStop(0, '#1A1A1E'); bg.addColorStop(1, '#0E0E10');
-      ctx.fillStyle = bg; rrect(ctx, x, top, sw, sh, 24); ctx.fill();
-      ctx.save(); rrect(ctx, x, top, sw, sh, 24); ctx.clip();
-      const gl = ctx.createRadialGradient(scx, top + sh * 0.5, 0, scx, top + sh * 0.5, sw * 0.62);
-      gl.addColorStop(0, 'rgba(255,255,255,0.10)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = gl; ctx.fillRect(x, top, sw, sh);
-      const ent = easeSpring(clamp(p / 0.7, 0, 1));
-      budsPair(ctx, scx, top + 56 + (1 - ent) * 14, 70, t, true);
-      budsCase(ctx, scx, top + 138 + (1 - ent) * 8, 66, d.budsCaseCharging ? '#FFB800' : '#34C759');
+      const L = audLayout(b.w, d.ancK == null ? (d.anc == null ? 1 : d.anc) : d.ancK), p = t - (d.stateAt != null ? d.stateAt : -9);
+      const ox = b.x, oy = b.y, rise = (k) => (1 - k) * 10;
+      // cabecera: nombre, conectado y el botón de Bluetooth
+      const kh = easeOut(clamp(p / 0.35, 0, 1));
+      ctx.save(); ctx.globalAlpha *= kh; ctx.translate(0, rise(kh));
+      text(ctx, d.budsName || 'Tus audífonos', ox + L.x + 4, oy + L.head + 12, 17, 700, C.text, 'left');
+      ctx.font = `700 17px ${FONT}`; const nw = ctx.measureText(d.budsName || 'Tus audífonos').width;
+      const on = (d.budsText || 'Conectados') !== 'Sin conexión';
+      ctx.fillStyle = on ? C.green : C.text3; ctx.beginPath(); ctx.arc(ox + L.x + 4 + nw + 12, oy + L.head + 12.5, 3.5, 0, Math.PI * 2); ctx.fill();
+      text(ctx, d.budsText || 'Conectados', ox + L.x + 4 + nw + 20, oy + L.head + 13, 12, 500, C.text2, 'left');
+      { const r = L.bt, hv = clamp((d.hov || {})['aud:bt'] || 0, 0, 1);
+        ctx.fillStyle = C.button; rrect(ctx, ox + r.x, oy + r.y, r.w, r.h, r.h / 2); ctx.fill();
+        if (hv > 0) { ctx.fillStyle = `rgba(255,255,255,${0.08 * hv})`; rrect(ctx, ox + r.x, oy + r.y, r.w, r.h, r.h / 2); ctx.fill(); }
+        stroke(ctx, 1.5, '#8FB0FF'); const bx = ox + r.x + 14, by = oy + r.y + r.h / 2;
+        ctx.beginPath(); ctx.moveTo(bx - 3.5, by - 3); ctx.lineTo(bx + 3.5, by + 3); ctx.lineTo(bx, by + 6); ctx.lineTo(bx, by - 6); ctx.lineTo(bx + 3.5, by - 3); ctx.lineTo(bx - 3.5, by + 3); ctx.stroke();
+        text(ctx, L.btLabel, ox + r.x + 25, by + 0.5, 12, 600, C.text, 'left'); }
       ctx.restore();
-      text(ctx, d.budsName || 'Tus audífonos', scx, top + sh - 34, 15, 600, C.text, 'center');
-      ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(scx - 36, top + sh - 15, 3.5, 0, Math.PI * 2); ctx.fill();
-      text(ctx, d.budsText || 'Conectados', scx - 28, top + sh - 14.5, 12, 500, C.text2, 'left');
-      // derecha: batería con anillos
-      const rx = x + sw + 22, rw = b.x + b.w - 22 - rx;
-      const bats = [['Izquierdo', d.budsL, false, 'L'], ['Derecho', d.budsR, false, 'R'], ['Estuche', d.budsCase, d.budsCaseCharging, 'C']];
-      const cw = rw / 3, fk = smooth((p - 0.2) / 1.0);
-      ctx.fillStyle = SURF; rrect(ctx, rx, top, rw, 92, 22); ctx.fill();
-      bats.forEach(([l, v, ch, kind], i) => {
-        const cx2 = rx + cw * i + cw / 2, cy2 = top + 36;
-        batRing(ctx, cx2, cy2, 22, (v || 0) / 100, smooth((p - 0.2 - i * 0.12) / 0.9), 4);
-        if (kind === 'C') budsCase(ctx, cx2, cy2, 17, null); else budOne(ctx, cx2 + (kind === 'R' ? 1 : -1), cy2, 27, kind === 'R' ? 'right' : 'left', t);
-        if (ch) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx2 + 16, cy2 - 16, 7, 0, Math.PI * 2); ctx.fill(); bolt(ctx, cx2 + 16, cy2 - 16, 10); }
-        text(ctx, v == null ? '—' : Math.round(v * clamp(fk * 1.2, 0, 1)) + ' %', cx2, top + 72, 13, 600, v != null && v <= 20 ? C.red : C.text, 'center');
-        text(ctx, l, cx2, top + 86, 10.5, 500, C.text3, 'center');
+      // tres tarjetas: entran una detrás de otra con un pequeño rebote; los números suben desde cero
+      const cards = [['Izquierdo', d.budsL, 'left'], ['Derecho', d.budsR, 'right'], ['Estuche', d.budsCase, 'case']];
+      cards.forEach(([label, v, kind], i) => {
+        const r = L.cards[i], k = easeSpring(clamp((p - 0.08 - i * 0.07) / 0.55, 0, 1)), fk = smooth((p - 0.25 - i * 0.07) / 0.8);
+        if (k <= 0) return;
+        const cx = ox + r.x, cy = oy + r.y;
+        ctx.save(); ctx.globalAlpha *= clamp(k * 1.5, 0, 1); ctx.translate(cx + r.w / 2, cy + r.h / 2); ctx.scale(0.94 + 0.06 * k, 0.94 + 0.06 * k); ctx.translate(-(cx + r.w / 2), -(cy + r.h / 2) - rise(clamp(k, 0, 1)));
+        const bg = ctx.createLinearGradient(0, cy, 0, cy + r.h); bg.addColorStop(0, '#1B1B1F'); bg.addColorStop(1, '#0D0D0F');
+        ctx.fillStyle = bg; rrect(ctx, cx, cy, r.w, r.h, 22); ctx.fill();
+        ctx.save(); rrect(ctx, cx, cy, r.w, r.h, 22); ctx.clip();
+        const gl = ctx.createRadialGradient(cx + 56, cy + r.h / 2, 0, cx + 56, cy + r.h / 2, r.w * 0.6); gl.addColorStop(0, 'rgba(255,255,255,0.11)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(cx, cy, r.w, r.h);
+        const fl = Math.sin(t * 1.4 + i * 1.3) * 1.6;
+        if (kind === 'case') budsCase(ctx, cx + 56, cy + r.h / 2 + fl * 0.5, 54, d.budsCaseCharging ? '#FFB800' : '#34C759'); else budOne(ctx, cx + 52, cy + r.h / 2 + 2 + fl, 78, kind, t);
+        ctx.restore();
+        const low = v != null && v <= 20, val = v == null ? '—' : Math.round(v * clamp(fk, 0, 1)) + ' %';
+        text(ctx, val, cx + r.w - 18, cy + 38, 24, 600, low ? C.red : C.text, 'right');
+        text(ctx, label, cx + r.w - 18, cy + 61, 12, 500, C.text2, 'right');
+        const bw = 54, bx = cx + r.w - 18 - bw, by = cy + 74;
+        ctx.fillStyle = 'rgba(255,255,255,0.10)'; rrect(ctx, bx, by, bw, 6, 3); ctx.fill();
+        if (v != null) { ctx.fillStyle = low ? C.red : '#2BC653'; rrect(ctx, bx, by, Math.max(6, bw * (v / 100) * clamp(fk, 0, 1)), 6, 3); ctx.fill(); }
+        if (kind === 'case' && d.budsCaseCharging) bolt(ctx, bx - 10, by + 3, 11);
+        ctx.restore();
       });
-      // control de ruido
-      const sy = top + 104, sh2 = 62, segW = rw / 4;
-      ctx.fillStyle = SURF; rrect(ctx, rx, sy, rw, sh2, 22); ctx.fill();
-      const k = d.ancK == null ? (d.anc == null ? 1 : d.anc) : d.ancK;
-      ctx.fillStyle = 'rgba(255,255,255,0.14)'; rrect(ctx, rx + 4 + k * segW, sy + 4, segW - 8, sh2 - 8, 18); ctx.fill();
-      ANC.forEach((m, i) => {
-        const on = 1 - clamp(Math.abs(k - i), 0, 1), cx2 = rx + segW * i + segW / 2;
-        const col = `rgba(255,255,255,${0.5 + 0.5 * on})`;
-        ancIcon(ctx, cx2, sy + 23, 9, m[0], on > 0.5 ? t : 0, col);
-        text(ctx, m[1], cx2, sy + 46, 11.5, on > 0.5 ? 600 : 500, col, 'center');
+      // modos de ruido: el elegido se ensancha (con resorte) y muestra su nombre
+      const ks = easeOut(clamp((p - 0.3) / 0.4, 0, 1));
+      ctx.save(); ctx.globalAlpha *= ks; ctx.translate(0, rise(ks));
+      const S = L.seg; ctx.fillStyle = SURF; rrect(ctx, ox + S.x, oy + S.y, S.w, S.h, 22); ctx.fill();
+      const HV = d.hov || {}, PR = d.prs || {};
+      L.segs.forEach((r, i) => {
+        const m = ANC[i], on = r.on, hv = clamp(HV['aud:mode:' + i] || 0, 0, 1) * (1 - on), pr = clamp(PR['aud:mode:' + i] || 0, 0, 1);
+        if (hv > 0.01 || pr > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.07 * hv + 0.05 * pr})`; rrect(ctx, ox + r.x + 4, oy + r.y + 4, r.w - 8, r.h - 8, 18); ctx.fill(); }
+        if (on > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.15 * on})`; rrect(ctx, ox + r.x + 4, oy + r.y + 4, r.w - 8, r.h - 8, 18); ctx.fill(); }
+        // el nombre aparece solo cuando el botón ya casi tiene su ancho: nunca se ven letras cortadas
+        ctx.font = `600 12.5px ${FONT}`; const la = smooth((on - 0.55) / 0.45), lw = (ctx.measureText(m[1]).width + 8) * smooth(on), gw = 18 + lw, gx = ox + r.x + r.w / 2 - gw / 2, cy = oy + r.y + r.h / 2;
+        const col = `rgba(255,255,255,${0.55 + 0.45 * Math.max(on, hv * 0.6)})`;
+        ancIcon(ctx, gx + 9, cy, 9, m[0], on > 0.5 ? t : 0, col);
+        if (la > 0.01) { ctx.save(); ctx.globalAlpha *= la; ctx.beginPath(); ctx.rect(ox + r.x + 4, oy + r.y, r.w - 8, r.h); ctx.clip(); text(ctx, m[1], gx + 26, cy + 0.5, 12.5, 600, '#fff', 'left'); ctx.restore(); }
       });
-      const cur = ANC[Math.round(clamp(k, 0, 3))];
-      text(ctx, cur[2], rx + 4, sy + sh2 + 22, 12, 500, C.text2, 'left');
-      ctx.font = `600 12px ${FONT}`;
-      const l1 = 'Bluetooth de Windows', w1 = ctx.measureText(l1).width + 26;
-      ctx.fillStyle = C.button; rrect(ctx, rx + rw - w1, sy + sh2 + 9, w1, 26, 13); ctx.fill();
-      text(ctx, l1, rx + rw - w1 / 2, sy + sh2 + 22.5, 12, 600, C.text, 'center');
+      const cur = ANC[Math.round(clamp(d.ancK == null ? d.anc || 0 : d.ancK, 0, 3))];
+      text(ctx, cur[2], ox + S.x + S.w / 2, oy + S.y + S.h + 16, 11.5, 500, C.text2, 'center');
+      ctx.restore();
     },
     panelBandeja(ctx, b, t, d) {
       const top = b.y + 66, x = b.x + 22, p = t - (d.stateAt != null ? d.stateAt : -9);
@@ -3197,7 +3221,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, setNow: (t) => { NOW = t; }, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);
