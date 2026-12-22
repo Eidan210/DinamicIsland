@@ -249,12 +249,13 @@ function registerIpcHandlers() {
   onRendererRequest('clipboard:read', (id) => clipboardHistory.readClip(String(id)));
   onRendererRequest('clipboard:pin', (id, pinned) => clipboardHistory.pinClip(String(id), pinned === true));
   onRendererMessage('clipboard:remove', (id) => clipboardHistory.removeClip(String(id)));
+  onRendererMessage('clipboard:show', (id) => clipboardHistory.showClipInFolder(String(id)));
   onRendererMessage('clipboard:clear', () => clipboardHistory.clearClips());
   onRendererMessage('clipboard:pause', (paused) => clipboardHistory.setClipboardPaused(paused === true));
 
   // Bandeja de archivos (la página nunca ve las rutas: las saca preload.js al soltar)
   onRendererRequest('tray:get', () => tray.getTrayState());
-  onRendererRequest('tray:add', (paths) => tray.addPaths(stringList(paths, 200)));
+  onRendererRequest('tray:add', (files) => tray.addDropped(files));
   onRendererRequest('tray:pick', () => tray.pickFiles());
   onRendererMessage('tray:remove', (id) => tray.removeItem(String(id)));
   onRendererMessage('tray:clear', () => tray.clearTray());

@@ -3,8 +3,10 @@
 // -----------------------------------------------------------------------------
 //  michi-lienzo.js pinta la isla con el dibujo del borrador; este módulo hace lo
 //  mismo con el panel abierto (Inicio, Música, Focus, IA, Gaming, Notas,
-//  Portapapeles, Agenda y Audífonos): le pasa al dibujo tus datos de verdad y
-//  convierte cada clic sobre el dibujo en el botón de verdad que ya existía.
+//  Portapapeles, Bandeja, Agenda y Audífonos): le pasa al dibujo tus datos de
+//  verdad y convierte cada clic sobre el dibujo en el botón de verdad que ya
+//  existía. El Portapapeles y la Bandeja tienen su propio módulo
+//  (michi-portapapeles.js y michi-bandeja.js).
 //
 //  Lo que se escribe (la caja de la IA, tu nota y el buscador del
 //  portapapeles) son los campos de texto de siempre, colocados encima del
@@ -19,7 +21,10 @@ import { state } from './state.js';
 import { getCurrentTab, showTab } from './tabs.js';
 import { getMediaPosition, getMediaArt, toggleMedia, skipTrack, seekTo } from './music.js';
 import { getLyricsView } from './lyrics.js';
-import { getClips } from './clipboard.js';
+import { clipboardData, clipboardField, clipboardHits, clipboardWheel } from './michi-portapapeles.js';
+import { trayData, trayHits, trayWheel } from './michi-bandeja.js';
+import { getSegment, showSegment } from './clip-page.js';
+import { dropPictures } from './michi-fotos.js';
 import { getAgendaView, selectAgendaDay, moveAgendaMonth } from './agenda.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
@@ -41,6 +46,7 @@ const MORE_ITEMS = [
   ['gaming', 'Gaming'],
   ['note', 'Notas'],
   ['clipboard', 'Portapapeles'],
+  ['tray', 'Bandeja'],
   ['agenda', 'Agenda'],
   ['airpods', 'Audífonos'],
   ['sessions', 'Sesiones de Claude Code'],
@@ -62,7 +68,6 @@ const MODEL_ROWS = [
 const ptr = { x: -1, y: -1, in: false, down: false };
 const hover = { key: '', busy: false };
 const springs = new Map(); // valores que se deslizan con muelle (selecciones, interruptores)
-const clipFlash = new Map(); // id → momento en que se copió (la tarjeta late en verde)
 let lastTab = '';
 let reveal = { at: -99, from: 0, id: '' };
 // Respuesta larga en el panel de IA: el panel crece hasta 4 líneas más y lo demás se lee con la rueda
@@ -73,13 +78,21 @@ const IA_BASE_H = 362; // con la fila de atajos (antes 300)
 export function iaGrow() { return M?.SHAPES?.panelIA ? M.SHAPES.panelIA.h - IA_BASE_H : 0; }
 export function iaScrolling() { return Math.abs(iaScroll.target - iaScroll.y) > 0.3; }
 /** La rueda sobre la respuesta del panel de IA: baja o sube el texto. Devuelve si la usó. */
-export function iaWheel(dy) {
+function iaWheel(dy) {
   if (iaScroll.max <= 0) return false;
   iaScroll.target = clamp(iaScroll.target + dy * 0.6, 0, iaScroll.max);
   return true;
 }
 let lastAnswer = { id: '', text: '' };
-let panelSince = 0;
+
+/** La rueda sobre el panel dibujado. Devuelve si la usó. */
+export function panelWheel(proto, event) {
+  if (menuOpen()) return false;
+  if (proto === 'panelIA') return iaWheel(event.deltaY);
+  if (proto === 'panelPortapapeles') return clipboardWheel(event.deltaY);
+  if (proto === 'panelBandeja') return trayWheel(event);
+  return false;
+}
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -118,12 +131,13 @@ export function flushTab() {
 
 export function panelProto() {
   const tab = curTab();
-  if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; panelSince = performance.now() / 1000; }
+  if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; }
   if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
   if (fullView === tab) return '';
   // Formularios y detalles que el borrador no dibuja: se ven con su página de siempre
   if (tab === 'agenda' && [...document.querySelectorAll('#agenda-task-drawer, #agenda-event-drawer, #agenda-ical-drawer')].some((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.dataset.open !== 'false')) return '';
   if (tab === 'clipboard' && $('clip-detail') && !$('clip-detail').hidden) return '';
+  if (tab === 'clipboard' && getSegment() === 'files') return 'panelBandeja';
   // Sesiones de Claude Code: dibujadas como el borrador («Ver detalles» abre la página completa)
   if (tab === 'ai' && $('ai')?.dataset.mode === 'sessions') return state.ai.sessions.length ? 'panelSesiones' : 'panelSesionesVacio';
   return PANEL_OF[tab] || '';
@@ -525,67 +539,15 @@ function notesData(d, dt) {
   };
 }
 
-const clipImages = new Map();
-function clipImage(id, src) {
-  let img = clipImages.get(id);
-  if (!img) {
-    img = new Image();
-    img.src = src;
-    clipImages.set(id, img);
-    // las capturas del portapapeles pesan: solo las últimas 16 se guardan ya decodificadas
-    while (clipImages.size > 16) clipImages.delete(clipImages.keys().next().value);
-  }
-  return img.complete && img.naturalWidth ? img : null;
-}
-
-function clipsData(d, t) {
-  const KIND = { link: 'Enlace', email: 'Correo', color: 'Color', path: 'Ruta', code: 'Código', text: 'Texto', image: 'Imagen', screenshot: 'Captura', files: 'Archivos' };
-  const FILTERS = [['all', 'Todo'], ['text', 'Texto'], ['link', 'Enlaces'], ['image', 'Imágenes'], ['code', 'Código']];
-  const activeKey = document.querySelector('[data-clip-filter][aria-pressed="true"]')?.dataset.clipFilter || 'all';
-  const query = ($('clip-search')?.value || '').trim().toLowerCase();
-  const items = (getClips()?.items || []).filter((it) => {
-    if (activeKey !== 'all') {
-      const kinds = activeKey === 'image' ? ['image', 'screenshot'] : [activeKey];
-      if (!kinds.includes(it.kind)) return false;
-    }
-    return !query || `${it.preview} ${it.source}`.toLowerCase().includes(query);
-  });
-  const ago = (time) => {
-    const s = Math.max(0, (Date.now() - (time || Date.now())) / 1000);
-    return s < 60 ? 'hace un momento' : s < 3600 ? `hace ${Math.floor(s / 60)} min` : s < 86400 ? `hace ${Math.floor(s / 3600)} h` : `hace ${Math.floor(s / 86400)} d`;
-  };
-  d.c = {
-    query: $('clip-search')?.value || '',
-    typing: document.activeElement === $('clip-search') || Boolean($('clip-search')?.value),
-    filters: FILTERS.map(([key, label]) => ({ key, label })),
-    active: Math.max(0, FILTERS.findIndex(([k]) => k === activeKey)),
-    since: panelSince,
-    empty: query ? 'Nada coincide con tu búsqueda' : 'Copia algo y aparecerá aquí',
-    cards: items.slice(0, 6).map((it) => {
-      const kind = KIND[it.kind] ? it.kind : 'text';
-      const names = Array.isArray(it.names) ? it.names : [];
-      return {
-        id: it.id,
-        kind,
-        label: `${KIND[kind]}${it.source ? ' · ' + it.source : ''}`,
-        title: kind === 'files' ? names[0] || it.preview || 'Archivo' : String(it.preview || ''),
-        meta: kind === 'files' ? `${names.length > 1 ? names.length + ' archivos · ' : ''}${ago(it.time)}` : ago(it.time),
-        color: it.color,
-        ext: kind === 'files' ? String((names[0] || '').split('.').pop() || 'DOC').slice(0, 4).toUpperCase() : '',
-        img: (kind === 'image' || kind === 'screenshot') && typeof it.thumb === 'string' && it.thumb.startsWith('data:image/') ? clipImage(it.id, it.thumb) : null,
-        copiedAt: clipFlash.get(it.id) ?? null,
-      };
-    }),
-  };
-}
-
 let agendaSel = 0;
 let agendaSelAt = 0;
 function agendaData(d, t) {
   const A = getAgendaView();
   if (A.selectedDay !== agendaSel) { agendaSel = A.selectedDay; agendaSelAt = t; }
-  A.selAt = agendaSelAt;
-  A.since = Math.max(panelSince, agendaSelAt);
+  // siempre con el reloj del dibujo (d.stateAt: cuándo se abrió la sección). Antes se mezclaba con el del
+  // sistema, que va por delante: los eventos no aparecían hasta que el dibujo lo alcanzaba, o nunca.
+  A.selAt = d.still ? -Infinity : agendaSelAt;
+  A.since = d.still ? -Infinity : Math.max(d.stateAt || 0, agendaSelAt);
   d.a = A;
 }
 
@@ -626,7 +588,8 @@ export function feedPanel(proto, d, t, dt, extra = {}) {
   if (proto === 'panelIA') aiData(d, t, dt); else if (!keep('panelIA')) d.ia = null;
   if (proto === 'panelGaming') gamingData(d, dt); else if (!keep('panelGaming')) d.g = null;
   if (proto === 'panelNotas') notesData(d, dt); else if (!keep('panelNotas')) d.n = null;
-  if (proto === 'panelPortapapeles') clipsData(d, t); else if (!keep('panelPortapapeles')) d.c = null;
+  if (proto === 'panelPortapapeles') clipboardData(d, t, dt, extra.ctx); else if (!keep('panelPortapapeles')) d.c = null;
+  if (proto === 'panelBandeja') trayData(d, t, dt, extra.ctx); else if (!keep('panelBandeja')) d.tr = null;
   if (proto === 'panelAgenda') agendaData(d, t); else if (!keep('panelAgenda')) d.a = null;
   if (proto === 'panelAudifonos') budsData(d, extra.buds, dt);
   if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else if (!keep('panelSesiones') && !keep('panelSesionesVacio')) d.ss = null;
@@ -657,7 +620,13 @@ function openSection(key) {
     return;
   }
   if (state.airpodsOpen) $('airpods-close')?.click();
-  goTab(key);
+  openTab(key);
+}
+
+/** El Portapapeles y la Bandeja son dos partes de la misma página. */
+function openTab(key) {
+  if (key === 'clipboard' || key === 'tray') showSegment(key === 'tray' ? 'files' : 'clips');
+  goTab(key === 'tray' ? 'clipboard' : key);
 }
 
 function tabBarHits(ctx, isl, b) {
@@ -685,7 +654,7 @@ function tabBarHits(ctx, isl, b) {
 }
 
 function menuGeometry(more) {
-  return { x: more.x - 6, y: 58, w: 236, row: 32, pad: 6 };
+  return { x: more.x - 6, y: 58, w: 236, row: 28, pad: 6 };
 }
 
 /** Los botones dibujados del panel, en coordenadas de la isla. */
@@ -714,7 +683,7 @@ export function panelHits(proto, ctx, isl, d) {
     const tw = (gw - 10) / 2;
     const th = (bh - 20) / 3;
     const pills = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].slice(0, 6);
-    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) goTab(key); else { flushTab(); el.click(); } } }));
+    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) openTab(key); else { flushTab(); el.click(); } } }));
     const ry = top + bh - 22 - 36;
     hits.push({ x: lx + lw - 22 - 22, y: ry, w: 30, h: 36, fn: () => toggleMedia() });
     hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => goTab('music') });
@@ -783,15 +752,9 @@ export function panelHits(proto, ctx, isl, d) {
     ['note', 'tasks', 'memory'].forEach((key, i) => hits.push({ x: lx, y: top + i * 62, w: lw, h: 56, key: `no:${key}`, hl: 'card', fn: () => { $(`note-tab-${key}`)?.click(); if (key !== 'note') fullView = 'note'; } }));
     hits.push({ x: lx, y: top + bh - 36, w: lw, h: 36, key: 'no:copy', hl: 'pill', fn: click('#note-copy') });
   } else if (proto === 'panelPortapapeles') {
-    const c = d.c;
-    for (const r of c?.filterRects || []) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, fn: click(`[data-clip-filter="${r.key}"]`) });
-    for (const r of c?.cardRects || []) {
-      hits.push({
-        x: r.x, y: r.y, w: r.w, h: r.h,
-        fn: () => { clipFlash.set(r.id, isl.t); document.querySelector(`#clips .clip[data-id="${CSS.escape(String(r.id))}"]`)?.click(); },
-      });
-    }
-    hits.push({ x: 18, y: top, w: 190, h: 32, fn: () => $('clip-search')?.focus() });
+    hits.push(...clipboardHits(d.c));
+  } else if (proto === 'panelBandeja') {
+    hits.push(...trayHits(d.tr));
   } else if (proto === 'panelAgenda') {
     const A = d.a;
     const lx = 18;
@@ -898,7 +861,7 @@ export function drawHover(ctx, b, d) {
     const hk = clamp(d.hov?.[h.key] || 0, 0, 1);
     const pk = clamp(d.prs?.[h.key] || 0, 0, 1);
     if (hk < 0.01 && pk < 0.01) continue;
-    const r = h.hl === 'pill' ? h.h / 2 : h.hl === 'circle' ? Math.min(h.w, h.h) / 2 : h.hl === 'card' ? 20 : 12;
+    const r = h.r ?? (h.hl === 'pill' ? h.h / 2 : h.hl === 'circle' ? Math.min(h.w, h.h) / 2 : h.hl === 'card' ? 20 : 12);
     const s = 1 + 0.03 * hk - 0.07 * pk;
     const cx = b.x + h.x + h.w / 2;
     const cy = b.y + h.y + h.h / 2;
@@ -1004,7 +967,7 @@ export function drawMenu(ctx, isl, b) {
   M.H.rrect(ctx, 0, 0, g.w, H * Math.min(1, 0.6 + 0.4 * k), 18);
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  const tab = curTab();
+  const tab = curTab() === 'clipboard' && getSegment() === 'files' ? 'tray' : curTab();
   // resaltado que se desliza a la opción bajo el puntero
   const hi = MORE_ITEMS.findIndex(([key]) => hover.key === `menu:${key}`);
   const hy = spring('menuHL', hi >= 0 ? g.pad + hi * g.row : (menu.hlY ?? g.pad), 1 / 60, 520, 0.8);
@@ -1037,7 +1000,7 @@ const OVERLAYS = {
   iaRapida: () => [{ id: 'ai-quick-input', x: 34, y: 50, w: 452 - 36 - 52, h: 36, size: 13.5 }],
   panelIA: (b) => [{ id: 'chat-input', x: 22 + 16, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 60, h: 30, size: 13.5 }],
   panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 20, y: 66 + 66, w: b.w - 18 - (18 + 200 + 14) - 40, h: b.h - 66 - 18 - 76, size: 13.5, area: true }],
-  panelPortapapeles: () => [{ id: 'clip-search', x: 18 + 32, y: 66 + 2, w: 150, h: 28, size: 12.5 }],
+  panelPortapapeles: () => [clipboardField()],
 };
 let placed = [];
 
@@ -1129,31 +1092,6 @@ export function drawFieldText(ctx, proto, b, t) {
       if (focused && caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x - 2, cy - 9, 1.6, 18); }
     }
     ctx.restore();
-  } else if (proto === 'panelPortapapeles') {
-    // el buscador del portapapeles: lo que escribes, con su cursor (antes no se veía nada)
-    const el = $('clip-search');
-    if (!el) return;
-    const x = b.x + 18 + 36;
-    const w = 140;
-    const cy = b.y + 66 + 16.5;
-    const focused = document.activeElement === el && !menuOpen();
-    if (!focused && !el.value) return; // sin escribir: el dibujo ya pone «Buscar en lo copiado»
-    ctx.save();
-    ctx.font = `450 12.5px ${F}`;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    if (el.value) {
-      let v = el.value;
-      while (v.length > 1 && ctx.measureText(v).width > w) v = v.slice(1);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(v, x, cy);
-      if (focused && caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x + ctx.measureText(v).width + 1, cy - 8, 1.6, 16); }
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.32)';
-      ctx.fillText('Buscar en lo copiado', x, cy);
-      if (caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x - 2, cy - 8, 1.6, 16); }
-    }
-    ctx.restore();
   } else if (proto === 'panelNotas') {
     const el = $('note-text');
     if (!el) return;
@@ -1223,5 +1161,11 @@ export function openPanelSection(key) {
 /** En «Vista completa», qué pestaña muestra la barra dibujada encima. */
 export function marcoState() {
   if (state.airpodsOpen) return 'panelAudifonos';
+  if (getCurrentTab() === 'clipboard' && getSegment() === 'files') return 'panelBandeja';
   return PANEL_OF[getCurrentTab()] || 'panelInicio';
+}
+
+/** La isla lleva un rato sin usarse: suelta las fotos que tenía abiertas (se vuelven a abrir al verlas). */
+export function dropPanelCaches() {
+  dropPictures();
 }

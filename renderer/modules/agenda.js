@@ -1082,7 +1082,8 @@ export function getAgendaView(now = new Date()) {
   const minutesOf = (value) => (value && /^\d{1,2}:\d{2}$/.test(value) ? value.split(':').map(Number).reduce((h, m) => h * 60 + m) : null);
   const items = [
     ...getEventsForDate(selectedDateStr).map((ev) => ({ kind: 'event', title: ev.title || 'Evento', time: ev.allDay ? 'Todo el día' : [ev.time, ev.endTime].filter(Boolean).join(' – '), at: ev.allDay ? -1 : minutesOf(ev.time) ?? 24 * 60, color: ev.color || '' })),
-    ...getTasksForDate(selectedDateStr, todayStr).map((task) => ({ kind: 'task', title: task.title || 'Tarea', time: task.time || 'Tarea', at: minutesOf(task.time) ?? 24 * 60 + (task.completed ? 200 : 50), done: Boolean(task.completed), urgent: task.priority === 'urgent' })),
+    // las que no tienen hora, al final y en el orden de la página: urgentes, pendientes y hechas
+    ...getTasksForDate(selectedDateStr, todayStr).map((task) => ({ kind: 'task', title: task.text || 'Tarea', time: task.dueTime || '', at: minutesOf(task.dueTime) ?? 24 * 60 + (task.completed ? 200 : task.priority === 'urgent' ? 40 : 50), done: Boolean(task.completed), urgent: task.priority === 'urgent' })),
   ].sort((a, b) => a.at - b.at);
   const selected = parseLocalDate(selectedDateStr);
   return {

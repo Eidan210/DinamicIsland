@@ -13,15 +13,16 @@
 
 const OS_FORMAT = (name) => `electron application/osclipboard;format="${name}"`;
 const READ_TIMEOUT = 2000;
+const IMAGE_TIMEOUT = 8000; // una captura de varias pantallas tarda más en llegar
 
 function electronClipboard() {
   try { return require('electron').clipboard; } catch { return null; }
 }
 
 /** Espera una lectura del portapapeles, sin quedarse colgado si el sistema no contesta. */
-function settle(value, fallback) {
+function settle(value, fallback, ms = READ_TIMEOUT) {
   return new Promise((resolve) => {
-    const id = setTimeout(() => resolve(fallback), READ_TIMEOUT);
+    const id = setTimeout(() => resolve(fallback), ms);
     id.unref?.();
     Promise.resolve(value).then((v) => { clearTimeout(id); resolve(v); }, () => { clearTimeout(id); resolve(fallback); });
   });
@@ -65,38 +66,69 @@ async function hasFormat(name, cb = electronClipboard()) {
   return false;
 }
 
-/** La imagen copiada como nativeImage, o null. */
-async function readImage(cb = electronClipboard(), native = require('electron').nativeImage) {
+/** ¿Hay una imagen copiada? (barato: no la lee) */
+async function hasImage(cb = electronClipboard()) {
+  if (!cb) return false;
+  try {
+    if (typeof cb.has === 'function') return Boolean(await settle(cb.has('image/png'), false));
+    return Boolean(cb.availableFormats?.().some((type) => /^image\//.test(type)));
+  } catch { return false; }
+}
+
+/** La imagen copiada: { image: nativeImage, png: sus bytes o null }, o null si no hay. */
+async function readPicture(cb = electronClipboard(), native = require('electron').nativeImage) {
   if (!cb) return null;
   try {
     if (typeof cb.readImage === 'function') {
-      const img = cb.readImage();
-      return img && !img.isEmpty() ? img : null;
+      const image = cb.readImage();
+      return image && !image.isEmpty() ? { image, png: null } : null;
     }
     if (typeof cb.read !== 'function') return null;
-    const items = (await settle(cb.read(), [])) || [];
+    const items = (await settle(cb.read(), [], IMAGE_TIMEOUT)) || [];
     for (const item of items) {
-      const type = (item?.types || []).find((t) => /^image\//.test(t));
-      if (!type) continue;
-      const blob = await settle(item.getType(type), null);
-      if (!blob?.arrayBuffer) continue;
-      const img = native.createFromBuffer(Buffer.from(await blob.arrayBuffer()));
-      if (img && !img.isEmpty()) return img;
+      // un dibujo puede venir también como SVG, que no se puede abrir aquí: primero el PNG
+      const types = (item?.types || []).filter((type) => /^image\//.test(type)).sort((a, b) => (b === 'image/png') - (a === 'image/png'));
+      for (const type of types) {
+        const blob = await settle(item.getType(type), null, IMAGE_TIMEOUT);
+        if (!blob?.arrayBuffer) continue;
+        const bytes = Buffer.from(await blob.arrayBuffer());
+        const image = native.createFromBuffer(bytes);
+        if (image && !image.isEmpty()) return { image, png: type === 'image/png' ? bytes : null };
+      }
     }
   } catch { /* sin imagen */ }
   return null;
 }
 
-/** Vuelve a poner una imagen (nativeImage) en el portapapeles. */
+/** La imagen copiada como nativeImage, o null. */
+async function readImage(cb = electronClipboard(), native = require('electron').nativeImage) {
+  return (await readPicture(cb, native))?.image || null;
+}
+
+/** Vuelve a poner una imagen (nativeImage, o los bytes de un PNG) en el portapapeles. */
 async function writeImage(image, cb = electronClipboard()) {
   if (!cb || !image) return false;
+  const isPng = Buffer.isBuffer(image);
   try {
-    if (typeof cb.writeImage === 'function') { cb.writeImage(image); return true; }
+    if (typeof cb.writeImage === 'function') { cb.writeImage(isPng ? require('electron').nativeImage.createFromBuffer(image) : image); return true; }
     const { ClipboardItem } = require('electron');
-    const png = image.toPNG();
-    await settle(cb.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]), undefined);
-    return true;
+    const png = isPng ? image : image.toPNG();
+    const done = Promise.resolve(cb.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })])).then(() => true);
+    return await settle(done, false, IMAGE_TIMEOUT);
   } catch { return false; }
 }
 
-module.exports = { readText, writeText, readFormat, hasFormat, readImage, writeImage };
+/** Lo copiado ahora, sea texto o imagen, para reponerlo luego con restore(). */
+async function snapshot(cb = electronClipboard()) {
+  const text = await readText(cb);
+  if (text || !(await hasImage(cb))) return { text, image: null };
+  const picture = await readPicture(cb);
+  return { text: '', image: picture?.png || picture?.image || null };
+}
+
+/** Deja el portapapeles como estaba en snapshot(). */
+async function restore(saved, cb = electronClipboard()) {
+  return saved?.image ? writeImage(saved.image, cb) : writeText(saved?.text || '', cb);
+}
+
+module.exports = { snapshot, restore, readText, writeText, readFormat, hasFormat, hasImage, readPicture, readImage, writeImage };

@@ -14,6 +14,8 @@
 //     clic lo enseña en su carpeta; ✕ lo quita de la bandeja.
 //  main/tray.js guarda la lista (solo las rutas). La página nunca ve las
 //  rutas: preload.js las saca de lo que sueltas y se las pasa a main.js.
+//  La isla dibujada enseña esta misma bandeja con michi-bandeja.js: lee
+//  getTrayView() y llama a las funciones del final de este archivo.
 // =============================================================================
 
 import { $, animate, getMotionScale, plural, setText, trackScrollEdges } from './utils.js';
@@ -23,6 +25,7 @@ import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange, showTab } from './tabs.js';
 import { isSegmentVisible, moveSegmentIndicator, onSegmentChange, setSegmentCount, showSegment } from './clip-page.js';
 import { initFileTools, setFileToolsSelection } from './file-tools.js';
+import { askRepaint } from './michi-fotos.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RESULT_MS = 1900; // lo que se ve el "Guardado en la bandeja" en la isla
@@ -56,6 +59,9 @@ let hintTimer = null;
 let confirmTimer = null;
 let freshIds = new Set(); // los recién llegados (entran con una animación)
 let selectedIds = [];
+let chosen = []; // los que están elegidos de verdad (si no eliges ninguno, el primero)
+let anchorId = ''; // el último que elegiste: con Mayús se elige desde él
+const arrivals = new Map(); // id → cuándo llegó
 let dropRequest = 0;
 let openTimer = null;
 let landedTimer = null;
@@ -84,7 +90,8 @@ export function setTray(next) {
     items: Array.isArray(next.items) ? next.items.filter((item) => item && typeof item.id === 'string') : [],
     max: Number(next.max) || 24,
   };
-  if (state.initialized) for (const item of tray.items) if (!known.has(item.id)) freshIds.add(item.id);
+  if (state.initialized) for (const item of tray.items) if (!known.has(item.id)) { freshIds.add(item.id); arrivals.set(item.id, performance.now()); }
+  for (const id of arrivals.keys()) if (!tray.items.some((item) => item.id === id)) arrivals.delete(id);
   setSegmentCount('files', tray.items.length);
   render();
   changeListeners.forEach((listener) => listener());
@@ -135,6 +142,8 @@ function renderSelection() {
   const first = tray.items.find((item) => !item.isDir && !item.missing) || tray.items[0];
   const items = matching.length ? matching : first ? [first] : [];
   const current = new Set(items.map(({ id }) => id));
+  chosen = items;
+  askRepaint();
   for (const [id, tile] of tiles) {
     const selected = String(current.has(id));
     if (tile.dataset.selected === selected) continue;
@@ -217,7 +226,7 @@ function fillIcon(element, item) {
 }
 
 /** 2481512 → "2,4 MB" */
-function formatSize(bytes) {
+export function formatSize(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
@@ -261,7 +270,8 @@ function showHint(text) {
   setText(hintEl, text);
   hintEl.classList.add('is-visible');
   clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => hintEl.classList.remove('is-visible'), HINT_MS);
+  hintTimer = setTimeout(() => { hintEl.classList.remove('is-visible'); askRepaint(); }, HINT_MS);
+  askRepaint();
 }
 
 // -----------------------------------------------------------------------------
@@ -365,6 +375,7 @@ async function onDrop(event) {
   // cae dentro de la bandeja ("landing") diciendo "Guardando…". Así no se
   // encoge para volver a crecer enseguida.
   const expanded = state.isExpanded;
+  dropEl.dataset.ext = files.length === 1 && /\.[^.]{1,5}$/.test(files[0].name) ? files[0].name.split('.').pop().toLowerCase() : '';
   if (!expanded) {
     dropEl.dataset.state = 'landing';
     setText(dropTitle, 'Guardando…');
@@ -486,6 +497,7 @@ function resetClearButton() {
   clearTimeout(confirmTimer);
   clearButton.dataset.confirm = 'false';
   setText(clearButton, 'Vaciar');
+  askRepaint();
 }
 
 function removeTile(tile) {
@@ -500,6 +512,44 @@ function checkFiles() {
   moveSegmentIndicator(false);
   updateEdges();
   if (isSegmentVisible('files') && tray.items.length) window.notch.tray.refresh();
+}
+
+// -----------------------------------------------------------------------------
+// La bandeja dibujada en la isla (michi-bandeja.js)
+// -----------------------------------------------------------------------------
+
+/** Todo lo que se dibuja: los archivos, los elegidos, los recién llegados y los avisos cortos. */
+export function getTrayView() {
+  return {
+    items: tray.items,
+    max: tray.max,
+    chosen,
+    arrivals,
+    hint: hintEl.classList.contains('is-visible') ? hintEl.textContent : '',
+    confirmClear: clearButton.dataset.confirm === 'true',
+  };
+}
+
+/** Un clic en un archivo: lo elige. Con Ctrl lo suma o lo quita; con Mayús, todos hasta él. */
+export function chooseFile(id, { add = false, range = false } = {}) {
+  const order = tray.items.map((item) => item.id);
+  const current = chosen.map((item) => item.id);
+  const start = order.includes(anchorId) ? anchorId : current[0];
+  if (range && start) {
+    const [from, to] = [order.indexOf(start), order.indexOf(id)].sort((a, b) => a - b);
+    selectFiles(order.slice(from, to + 1));
+    return;
+  }
+  anchorId = id;
+  if (!add) selectFiles([id]);
+  else if (!current.includes(id)) selectFiles(order.filter((one) => one === id || current.includes(one)));
+  else if (current.length > 1) selectFiles(current.filter((one) => one !== id));
+}
+
+/** Sacar un archivo arrastrándolo; si es uno de los elegidos, salen todos juntos. */
+export function dragFileOut(event, id) {
+  const together = chosen.some((item) => item.id === id) ? chosen : tray.items.filter((item) => item.id === id);
+  dragOut(event, together.filter((item) => !item.missing).map((item) => item.id));
 }
 
 export function initTray() {

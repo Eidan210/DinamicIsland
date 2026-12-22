@@ -87,5 +87,7 @@ export function initClipPage() {
   syncSegmentTabs(buttons, segment);
   bindSegmentKeys(buttons, (button) => showSegment(button.dataset.segment));
   buttons.forEach((button) => button.addEventListener('click', () => showSegment(button.dataset.segment)));
+  // su atajo o su aviso piden el Portapapeles: que no se abra en la Bandeja porque la dejaste ahí
+  window.notch.onShowTab?.((name) => { if (name === 'clipboard') showSegment('clips'); });
   moveSegmentIndicator(false);
 }

@@ -11,6 +11,8 @@
 //    • También imágenes, capturas y archivos copiados (addMedia): la página
 //      recibe una miniatura o los nombres; la imagen y las rutas se quedan
 //      aquí. Como mucho 8 imágenes sin fijar, para no gastar memoria.
+//    • Las fotos copiadas desde una carpeta son archivos, pero se enseñan y se
+//      filtran como imágenes (picture).
 // =============================================================================
 
 'use strict';
@@ -29,6 +31,12 @@ const SCREENSHOT_SOURCES = /recortes|snipping|screen ?clip|screen ?sketch|captur
 /** ¿Lo copió una herramienta de capturas? */
 function isScreenshotSource(source) {
   return SCREENSHOT_SOURCES.test(String(source || ''));
+}
+
+/** Al pulsarlo, ¿se vuelve a copiar? Los archivos se enseñan en su carpeta, menos una foto suelta. */
+function copiesAgain(item) {
+  if (!item?.media || item.media.image) return true;
+  return item.media.picture && item.media.files.length === 1 && /\.(png|jpe?g|jfif)$/i.test(item.media.files[0]);
 }
 
 /** Solo el nombre del archivo (rutas de Windows o de cualquier sistema). */
@@ -134,8 +142,9 @@ function createHistory({ now = Date.now } = {}) {
 
     /**
      * Copiaste una imagen, una captura o archivos. media: { kind, key, source,
-     * label, thumb?, width?, height?, image? (la de verdad), files? (rutas) }.
-     * key evita repetirlo (el mismo contenido sube arriba).
+     * label, thumb?, width?, height?, image? (la de verdad), files? (rutas),
+     * picture? (los archivos son fotos) }. key evita repetirlo (el mismo
+     * contenido sube arriba).
      */
     addMedia(media) {
       if (!media || !MEDIA_KINDS.includes(media.kind) || typeof media.key !== 'string' || !media.key) return null;
@@ -162,6 +171,7 @@ function createHistory({ now = Date.now } = {}) {
           height: Number(media.height) || 0,
           image: media.kind === 'files' ? null : media.image,
           files,
+          picture: media.kind !== 'files' || media.picture === true,
         },
       };
       items.unshift(item);
@@ -229,6 +239,8 @@ function createHistory({ now = Date.now } = {}) {
         height: item.media.height,
         names: item.media.files.slice(0, 5).map(baseName),
         count: item.media.files.length,
+        picture: item.media.picture,
+        copies: copiesAgain(item),
         ...extra(item),
       } : ({
         id: item.id,
@@ -247,4 +259,4 @@ function createHistory({ now = Date.now } = {}) {
   };
 }
 
-module.exports = { createHistory, kindOf, colorOf, hostOf, isScreenshotSource, baseName, MAX_IMAGES, MAX_ITEMS, MAX_PINNED, MAX_TEXT_CHARS, PREVIEW_CHARS };
+module.exports = { createHistory, kindOf, colorOf, hostOf, isScreenshotSource, copiesAgain, baseName, MAX_IMAGES, MAX_ITEMS, MAX_PINNED, MAX_TEXT_CHARS, PREVIEW_CHARS };

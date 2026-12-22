@@ -19,6 +19,8 @@ function defaultDeps() {
     settings: () => require('../state').state.settings || {},
     readClipboard: () => require('../clip-io').readText(), // async en Electron 44
     writeClipboard: (text) => require('electron').clipboard.writeText(String(text)),
+    readPicture: async () => (await require('../clip-io').snapshot()).image, // una captura copiada también se repone
+    writePicture: (image) => require('../clip-io').writeImage(image),
     copySelection: () => require('../helper').sendToHelper('copy-selection'),
     paste: () => require('../helper').sendToHelper('paste-to-app'),
     translate: (payload) => require('../ai-translate').translateText(payload),
@@ -49,10 +51,24 @@ function describe() {
   return { premium: d().premium(), shortcut: d().settings().translateShortcut || '', target: core.cleanTarget(d().settings().translateTarget), ...current };
 }
 
+/** Lo que hay copiado, sea texto o imagen, para dejarlo igual al terminar. */
+async function keepClipboard() {
+  const saved = { text: '', image: null };
+  try { saved.text = (await d().readClipboard()) || ''; } catch { }
+  if (!saved.text) { try { saved.image = await d().readPicture(); } catch { } }
+  return saved;
+}
+
+function putBack(saved) {
+  try {
+    if (saved.image) d().writePicture(saved.image);
+    else d().writeClipboard(saved.text);
+  } catch { }
+}
+
 /** Lee lo seleccionado con Ctrl+C y deja el portapapeles como estaba. */
 async function grabSelection() {
-  let original = '';
-  try { original = (await d().readClipboard()) || ''; } catch { }
+  const original = await keepClipboard();
   try { await d().writeClipboard(''); } catch { }
   d().copySelection();
   let selected = '';
@@ -60,7 +76,7 @@ async function grabSelection() {
     await d().wait(70);
     try { selected = (await d().readClipboard()) || ''; } catch { }
   }
-  try { d().writeClipboard(original); } catch { }
+  putBack(original);
   return selected;
 }
 
@@ -118,14 +134,13 @@ function copy() {
 /** Pega la traducción donde estaba la selección y restaura tu portapapeles. */
 async function replace() {
   if (current.phase !== 'done') return { ok: false, error: 'Aún no hay traducción.' };
-  let original = '';
-  try { original = (await d().readClipboard()) || ''; } catch { }
+  const original = await keepClipboard();
   await d().writeClipboard(current.translation);
   d().collapse();
   await d().wait(120);
   d().paste();
   await d().wait(700);
-  try { d().writeClipboard(original); } catch { }
+  putBack(original);
   return { ok: true };
 }
 

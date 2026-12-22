@@ -11,6 +11,10 @@
 //    • La página nunca recibe las rutas: solo el nombre, el tamaño y el icono.
 //      Para arrastrar uno pide su número y aquí empieza el arrastre de verdad
 //      (webContents.startDrag).
+//    • Lo que no es un archivo tuyo (una imagen arrastrada desde el navegador, un
+//      adjunto de un correo) llega en la carpeta temporal de Windows, con otro
+//      nombre, y desaparece solo. De eso, y solo de eso, se guarda una copia
+//      (carpeta «bandeja» de los datos de Michi) hasta que lo quites.
 // =============================================================================
 
 'use strict';
@@ -18,15 +22,17 @@
 const { app, dialog, nativeImage, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { ROOT_DIR, state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { stripBom } = require('./config');
 const { conversionFormats } = require('./file-conversion');
+const thumbs = require('./thumbs');
 
 const MAX_ITEMS = 24;
 const MAX_PATH_CHARS = 4096;
 const MAX_FILE_BYTES = 256 * 1024; // bandeja.json: solo rutas, nunca debería pesar tanto
-const THUMB_SIZE = 96; // miniaturas de 96 px (se ven a 48: nítidas en pantallas con zoom)
+const MAX_COPY_BYTES = 200 * 1024 * 1024; // lo más grande que se copia de la carpeta temporal
 const DRAG_ICON_SIZE = 64;
 const ICON_BATCH = 3;
 const iconQueue = new Map();
@@ -75,6 +81,7 @@ const KNOWN_FOLDERS = [
 
 /** "C:\Users\Eidan\Downloads" → "Descargas"; cualquier otra, su nombre. */
 function folderName(dir) {
+  if (keyOf(dir) === keyOf(copiesDir())) return 'Copia de Michi';
   for (const [name, label] of KNOWN_FOLDERS) {
     try {
       if (keyOf(app.getPath(name)) === keyOf(dir)) return label;
@@ -119,19 +126,14 @@ async function describe(filePath, addedAt) {
  * dibuja la página.
  */
 async function loadIcon(item) {
+  const photo = item.isDir ? null : await thumbs.openPicture(item.path, nativeImage);
+  const thumb = photo ? thumbs.thumbOf(photo, nativeImage) : '';
+  // aquí se queda pequeña (solo la usa el arrastre); la página recibe la grande, en JPG
+  if (thumb) return { icon: fitIcon(photo), iconUrl: thumb, thumbnail: true };
   let image = null;
-  let thumbnail = false;
-  if (process.platform === 'win32' || process.platform === 'darwin') {
-    try {
-      image = await nativeImage.createThumbnailFromPath(item.path, { width: THUMB_SIZE, height: THUMB_SIZE });
-      thumbnail = !image.isEmpty();
-    } catch {
-      image = null; // no tiene miniatura (un .zip, un .txt...)
-    }
-  }
   // El icono del tipo de archivo (Windows lo elige por la extensión: con
   // las carpetas saldría el de un archivo cualquiera, así que ahí no).
-  if ((!image || image.isEmpty()) && !item.isDir) {
+  if (!item.isDir) {
     try {
       image = await app.getFileIcon(item.path, { size: 'large' });
     } catch {
@@ -139,7 +141,14 @@ async function loadIcon(item) {
     }
   }
   const icon = image && !image.isEmpty() ? image : null;
-  return { icon, iconUrl: icon ? icon.toDataURL() : '', thumbnail };
+  return { icon, iconUrl: icon ? icon.toDataURL() : '', thumbnail: false };
+}
+
+/** La imagen, como mucho del tamaño que se ve bajo el cursor. */
+function fitIcon(image) {
+  const { width, height } = image.getSize();
+  const scale = DRAG_ICON_SIZE / Math.max(width, height);
+  return scale < 1 ? image.resize({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }) : image;
 }
 
 function queueIcons(items) {
@@ -330,6 +339,134 @@ async function addToTray(paths) {
   return result;
 }
 
+// -----------------------------------------------------------------------------
+// Lo que sueltas sin ser un archivo tuyo: se guarda una copia
+// -----------------------------------------------------------------------------
+
+function copiesDir() {
+  return path.join(path.dirname(getTrayPath()), 'bandeja');
+}
+
+/** ¿Está dentro de esa carpeta? */
+function isInside(filePath, dir) {
+  const relative = path.relative(keyOf(dir), keyOf(filePath));
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+/** ¿Está en la carpeta temporal? Windows la puede dar con el nombre corto («EIDANC~1»): se comparan las de verdad. */
+async function isTemporary(filePath) {
+  const real = (one) => fs.promises.realpath(one).catch(() => one);
+  return isInside(filePath, os.tmpdir()) || isInside(await real(filePath), await real(os.tmpdir()));
+}
+
+/** De qué es por lo que hay dentro (los primeros bytes): su extensión, o '' si no es una foto ni un PDF. */
+function typeOf(head) {
+  const text = Buffer.from(head.subarray(0, 12)).toString('latin1');
+  if (text.startsWith('\x89PNG')) return '.png';
+  if (text.startsWith('\xff\xd8\xff')) return '.jpg';
+  if (text.startsWith('GIF8')) return '.gif';
+  if (text.startsWith('%PDF')) return '.pdf';
+  if (text.startsWith('RIFF') && text.endsWith('WEBP')) return '.webp';
+  if (text.endsWith('ftypavif')) return '.avif';
+  return '';
+}
+
+/** Un nombre que Windows acepta; si no trae extensión, la de lo que hay dentro. */
+function safeName(name, head = Buffer.alloc(0)) {
+  // eslint-disable-next-line no-control-regex
+  let clean = path.basename(String(name || '').replace(/\\/g, '/')).replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
+  const known = typeOf(head);
+  let ext = path.extname(clean);
+  if (!ext || ext === '.' || ext.toLowerCase() === '.tmp') {
+    clean = ext ? clean.slice(0, -ext.length) : clean;
+    ext = known;
+  } else {
+    clean = clean.slice(0, -ext.length);
+  }
+  if (!clean || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean)) clean = known && known !== '.pdf' ? 'imagen' : 'archivo';
+  return clean.slice(0, 100).trim() + ext;
+}
+
+/** El nombre de lo que llega sin ruta: su extensión es la de lo que hay dentro, diga lo que diga el suyo. */
+function nameOfBytes(name, data) {
+  const known = typeOf(data);
+  const clean = safeName(name, data);
+  const ext = path.extname(clean);
+  const same = known === '.jpg' ? /^\.(jpe?g|jfif)$/i.test(ext) : ext.toLowerCase() === known;
+  return same ? clean : clean.slice(0, clean.length - ext.length) + known;
+}
+
+/** Guarda la copia sin pisar otra: "foto.png", "foto (2).png"… */
+async function saveCopy(name, write) {
+  const dir = copiesDir();
+  await fs.promises.mkdir(dir, { recursive: true });
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  for (let n = 1; n < 1000; n++) {
+    const target = path.join(dir, n === 1 ? name : `${base} (${n})${ext}`);
+    try {
+      await write(target);
+      return target;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+  return '';
+}
+
+/** Lo que se apunta en la bandeja por cada cosa soltada: su ruta o la de su copia ('' si no se puede). */
+async function settleDropped({ path: value, name, bytes }) {
+  const filePath = cleanPath(value);
+  if (filePath && !(await isTemporary(filePath))) return { path: filePath };
+  try {
+    if (filePath) {
+      const stat = await fs.promises.stat(filePath);
+      if (!stat.isFile() || stat.size > MAX_COPY_BYTES) return { path: filePath };
+      const file = await fs.promises.open(filePath, 'r');
+      const head = Buffer.alloc(12);
+      await file.read(head, 0, head.length, 0).finally(() => file.close());
+      const target = safeName(name || path.basename(filePath), head);
+      return { path: await saveCopy(target, (to) => fs.promises.copyFile(filePath, to, fs.constants.COPYFILE_EXCL)), copy: true };
+    }
+    // sin ruta solo hay lo que diga la página: se guardan fotos y PDF, y nada que se pueda ejecutar
+    if (!bytes?.length || bytes.length > MAX_COPY_BYTES || !typeOf(bytes)) return { path: '' };
+    const data = Buffer.from(bytes);
+    return { path: await saveCopy(nameOfBytes(name, data), (to) => fs.promises.writeFile(to, data, { flag: 'wx' })), copy: true };
+  } catch (error) {
+    console.warn(`[bandeja] No se pudo guardar la copia: ${error.message}`);
+    return { path: filePath };
+  }
+}
+
+/**
+ * Lo que sueltas sobre la isla: [{ path, name, bytes? }]. Los archivos tuyos se
+ * apuntan donde están; lo que vive en la carpeta temporal se copia antes.
+ */
+function addDropped(files) {
+  const list = (Array.isArray(files) ? files : []).slice(0, 200).map((file) => (typeof file === 'string' ? { path: file } : {
+    path: typeof file?.path === 'string' ? file.path : '',
+    name: typeof file?.name === 'string' ? file.name.slice(0, 260) : '',
+    bytes: file?.bytes instanceof Uint8Array ? file.bytes : null,
+  }));
+  return changeTray(async () => {
+    await ensureLoaded();
+    const room = MAX_ITEMS - tray.items.length;
+    const settled = [];
+    // sin sitio no se copia nada: se cuenta como lo demás que no cabe
+    for (const file of list) settled.push(settled.filter((one) => one.copy).length < room ? await settleDropped(file) : { path: file.path || path.join(copiesDir(), 'lleno') });
+    const result = await addToTray(settled.map((one) => one.path));
+    // una copia que al final no entró no se queda ocupando sitio
+    const kept = new Set(tray.items.map((item) => keyOf(item.path)));
+    for (const one of settled) if (one.copy && one.path && !kept.has(keyOf(one.path))) fs.promises.rm(one.path, { force: true }).catch(() => {});
+    return result;
+  });
+}
+
+/** Al quitar algo de la bandeja: si era una copia de Michi, a la papelera (se puede recuperar). */
+function dropCopies(items) {
+  for (const item of items) if (!item.missing && isInside(item.path, copiesDir())) Promise.resolve(shell.trashItem?.(item.path)).catch(() => {});
+}
+
 /** El botón "Añadir…": elegir archivos con la ventana de Windows. */
 async function pickFiles() {
   const { win } = state;
@@ -357,6 +494,7 @@ function removeItem(id) {
     if (!item) return;
     tray.items = tray.items.filter((entry) => entry !== item);
     iconQueue.delete(item);
+    dropCopies([item]);
     saveTray();
     await sendState();
   });
@@ -367,6 +505,7 @@ function clearTray() {
   return changeTray(async () => {
     await ensureLoaded();
     if (!tray.items.length) return;
+    dropCopies(tray.items);
     tray.items = [];
     iconQueue.clear();
     saveTray();
@@ -410,10 +549,7 @@ async function getFiles(ids) {
 function dragIconFor(item) {
   let icon = item?.icon;
   if (!icon || icon.isEmpty()) icon = nativeImage.createFromPath(path.join(ROOT_DIR, 'assets', 'icon.png'));
-  if (icon.isEmpty()) return null;
-  const { width, height } = icon.getSize();
-  const scale = DRAG_ICON_SIZE / Math.max(width, height);
-  return scale < 1 ? icon.resize({ width: Math.round(width * scale), height: Math.round(height * scale) }) : icon;
+  return icon.isEmpty() ? null : fitIcon(icon);
 }
 
 /**
@@ -468,6 +604,8 @@ async function openFile(id) {
 module.exports = {
   getTrayState,
   addPaths,
+  addDropped,
+  safeName,
   pickFiles,
   removeItem,
   clearTray,

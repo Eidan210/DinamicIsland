@@ -30,13 +30,17 @@
 import { state } from './state.js';
 import { onShapeChange } from './island.js';
 import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.js';
-import { getTray, onTrayChange } from './tray.js';
+import { dragFileOut, getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
 import { finishHiddenAnimations } from './hidden-animations.js';
-import { iaWheel, iaScrolling } from './michi-panel.js';
+import { iaScrolling } from './michi-panel.js';
+import { onClipsChange } from './clipboard.js';
+import { setRepaint } from './michi-fotos.js';
+import { onSegmentChange } from './clip-page.js';
+import { drawDropOver } from './michi-bandeja.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, waitFor } from './lienzo-ritmo.js';
-import { panelProto, flushTab, feedPanel, panelHits, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
+import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -97,7 +101,7 @@ const fps = { frames: 0, since: 0, worst: 0, jank: 0, text: '' };
 // Mixto: cuánto brillan las luces de IA (con muelle, para que entren y salgan suaves)
 const glow = { k: 0, v: 0, target: 0, r: 30, kind: '' };
 const words = { list: [], text: '', n: 0 };
-const drop = { near: 0, droppedAt: null, last: '', from: null, k: 0 };
+const drop = { near: 0, droppedAt: null, toldAt: null, from: null, k: 0 };
 let voiceLevel = 0;
 let voiceStart = 0;
 let clockText = '';
@@ -241,8 +245,9 @@ function syncWords(t) {
 function feed(d, t, now, dt = 1 / 60) {
   d.still = isMotionReduced(); // sin movimiento: todo aparece ya en su sitio y nada flota
   if (proto.startsWith('panel')) {
+    d.drag = null;
     // la pestaña de antes se sigue dibujando un instante al cambiar: conserva sus datos reales
-    feedPanel(proto, d, t, dt, { buds, prev: isl.t - isl.changedAt < 0.6 ? isl.prev : '' });
+    feedPanel(proto, d, t, dt, { ctx, buds, prev: isl.t - isl.changedAt < 0.6 ? isl.prev : '' });
     if (d.still) d.ancK = d.anc; // el modo de ruido salta al elegido (su resorte está parado)
     if (proto === 'panelInicio' || proto === 'panelMusica') syncArt(d);
     return;
@@ -436,15 +441,25 @@ function feedDrop(d, t) {
     drop.near += (near - drop.near) * 0.25;
     drop.from = { x: pt.x, y: pt.y };
   } else if (st === 'over') drop.near += (1 - drop.near) * 0.15;
-  const landed = st === 'landing' || st === 'done';
-  if (landed && drop.droppedAt == null) drop.droppedAt = t;
-  if (!landed && st === 'over') drop.droppedAt = null;
+  // cae dentro («landing») y, cuando la bandeja contesta, se cuenta cómo fue («done» o «full»)
+  const landed = st !== 'over';
+  const told = st === 'done' || st === 'full';
+  if (!landed) drop.droppedAt = drop.toldAt = null;
+  else if (drop.droppedAt == null) drop.droppedAt = d.still ? -Infinity : t;
+  if (told && drop.toldAt == null) drop.toldAt = d.still ? -Infinity : t;
   drop.k += ((fresh && !landed ? 1 : 0) - drop.k) * 0.3;
-  d.dropNear = drop.near;
+  const { items, max } = getTray();
+  d.dropNear = d.still ? 1 : drop.near;
   d.droppedAt = drop.droppedAt;
-  d.dropFull = st === 'full' || st === 'error';
+  d.dropFull = landed ? st === 'full' : items.length >= max;
   d.dropFrom = drop.from;
-  d.trayCount = Math.max(1, (getTray() || []).length);
+  d.drop = {
+    toldAt: drop.toldAt,
+    title: landed ? document.getElementById('drop-title')?.textContent || '' : '',
+    sub: landed ? document.getElementById('drop-sub')?.textContent || '' : '',
+    ext: el?.dataset.ext || '',
+  };
+  d.trayCount = items.length;
   d.drag = fresh || drop.k > 0.02 ? { x: pt.x, y: pt.y, k: drop.k, gone: landed } : null;
 }
 
@@ -603,8 +618,10 @@ function apply() {
       isl.state = 'controlPC';
     }
     if (nextProto === 'dictado' && proto !== 'dictado') { voiceStart = Date.now(); words.list = []; words.text = ''; }
-    if (nextProto === 'soltar' && proto !== 'soltar') { drop.near = 0; drop.droppedAt = null; drop.k = 0; }
+    if (nextProto === 'soltar' && proto !== 'soltar') { drop.near = 0; drop.droppedAt = drop.toldAt = null; drop.k = 0; }
     isl.set(nextProto);
+    // de la Bandeja al Portapapeles se vuelve hacia atrás (los dos están en la misma pestaña)
+    if (proto === 'panelBandeja' && nextProto === 'panelPortapapeles') isl.tabDir = -1;
     if (!wasLienzo) isl.prev = null;
     if (isMotionReduced()) {
       // Sin animaciones se pinta un solo cuadro: tiene que ser el último, con todo ya en su sitio.
@@ -847,6 +864,7 @@ function frame(ms) {
       drawHover(ctx, b, isl.data);
       drawModelMenu(ctx, isl, b);
       drawMenu(ctx, isl, b);
+      drawDropOver(ctx, isl, dt, reduced);
       // los campos de texto aparecen cuando el panel ya se abrió del todo
       syncOverlays(proto, rect, isl.t - isl.changedAt > 0.25 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6 && !menuOpen());
     }
@@ -923,14 +941,15 @@ function checkRest() {
   finishHiddenAnimations();
   document.documentElement.dataset.michiRest = 'on';
   M.H.dropCaches?.();
+  dropPanelCaches();
   if (ghost) { ghost.c.width = 0; ghost = null; }
   window.notch?.restMemory?.();
 }
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, markUse, { passive: true, capture: true });
-// la rueda sobre la respuesta del panel de IA baja el texto (cuando no cabe)
+// la rueda sobre el panel dibujado: la respuesta de la IA, lo copiado y la bandeja (cuando no caben)
 window.addEventListener('wheel', (e) => {
-  if (proto !== 'panelIA' || mode !== 'lienzo' || onDialog(e)) return;
-  if (iaWheel(e.deltaY)) { e.preventDefault(); wake(); }
+  if (!proto.startsWith('panel') || mode !== 'lienzo' || onDialog(e)) return;
+  if (panelWheel(proto, e)) { e.preventDefault(); wake(); }
 }, { passive: false });
 setInterval(checkRest, 5000);
 // Con el panel o la IA rápida abiertos, Chrome va guardando lo que pinta y la RAM sube sin parar.
@@ -1202,7 +1221,7 @@ function onClick(event) {
     if (ph && !/^(tab:|in:tile:)/.test(ph.key || '')) flushTab();
     if (ph) {
       if (ph.seek) seekFromHit(ph, x);
-      else ph.fn();
+      else ph.fn(event);
     }
     apply();
     wake();
@@ -1290,9 +1309,26 @@ export function initMichiLienzo() {
     // con el buscador u otra ventana encima, los botones de detrás no se iluminan
     if (onDialog(event)) { setPointer(-1, -1, false, false); wake(); return; }
     const rect = island.getBoundingClientRect();
-    setPointer(event.clientX - rect.left, event.clientY - rect.top, true, down);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    setPointer(x, y, true, down);
+    grabbable(x, y);
     wake();
   };
+  // un archivo de la Bandeja dibujada se saca arrastrándolo: la isla solo se deja arrastrar encima de uno
+  let grabbed = '';
+  const grabbable = (x, y) => {
+    const hit = proto === 'panelBandeja' && mode === 'lienzo' && !menuOpen() ? (isl.data.hits || []).find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) : null;
+    grabbed = hit?.drag || '';
+    if (island.draggable !== Boolean(grabbed)) island.draggable = Boolean(grabbed);
+  };
+  island.addEventListener('dragstart', (event) => {
+    if (event.target !== island) return;
+    if (!grabbed) { event.preventDefault(); return; }
+    dragFileOut(event, grabbed);
+    setPointer(-1, -1, false, false); // al arrastrar no llega «pointerup»: que el archivo no se quede hundido
+    wake();
+  });
   island.addEventListener('pointermove', (event) => { track(event); smartActive(); });
   island.addEventListener('pointerdown', (event) => track(event, true));
   window.addEventListener('pointerup', (event) => track(event, false));
@@ -1319,7 +1355,14 @@ export function initMichiLienzo() {
   window.addEventListener('pointerup', () => hovered?.classList.remove('mi-press'), { passive: true });
   document.addEventListener('pointerleave', () => markHover(null));
   onShapeChange(() => apply());
+  // lo copiado, la bandeja, sus fotos y lo que escribes en «Buscar»: con «reducir movimiento» la isla
+  // no pinta sola, así que cada cambio pide su cuadro
   onTrayChange?.(() => wake());
+  onClipsChange(() => wake());
+  onSegmentChange(() => { apply(); wake(); });
+  setRepaint(() => wake());
+  island.addEventListener('input', () => wake());
+  for (const ev of ['focusin', 'focusout']) island.addEventListener(ev, () => wake());
   // el modelo de los audífonos del repo (el mismo que usa el panel)
   const budsImg = new Image();
   budsImg.onload = () => M.H.setBuds(budsImg);
@@ -1335,7 +1378,7 @@ export function initMichiLienzo() {
   // Cosas que cambian sin cambiar la forma: el estado del dictado, la fase de la IA rápida, el saludo…
   const watch = new MutationObserver(() => { apply(); wake(); });
   const watchAttr = (el, attrs) => el && watch.observe(el, { attributes: true, attributeFilter: attrs });
-  watchAttr(island, ['data-activity', 'data-quick-phase', 'data-cue', 'data-ai-expanded', 'data-ai-mode', 'data-calc-active', 'data-quick-provider']);
+  watchAttr(island, ['data-activity', 'data-quick-phase', 'data-cue', 'data-ai-expanded', 'data-ai-mode', 'data-calc-active', 'data-quick-provider', 'data-drop']);
   watchAttr(document.getElementById('voice-banner'), ['data-state']);
   watchAttr(document.getElementById('island-greeting'), ['hidden']);
   watchAttr(document.getElementById('drop'), ['data-state']);

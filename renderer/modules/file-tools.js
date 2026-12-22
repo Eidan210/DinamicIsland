@@ -2,6 +2,7 @@ import { $, plural, setText } from './utils.js';
 import { playClipboardMotion } from './clipboard-motion.js';
 import { compressionOptions, LOSSY } from './compression-options.js';
 import { attachChoicePills } from './choice-pills.js';
+import { askRepaint } from './michi-fotos.js';
 
 const LABELS = { png: 'PNG', jpg: 'JPG', webp: 'WebP', pdf: 'PDF' };
 const ERROR_TEXT = {
@@ -48,11 +49,14 @@ let mode = '';
 let busy = false;
 let share = null;
 let expiryTimer;
+let statusAt = 0; // cuándo salió el último aviso (la isla dibujada lo quita al rato)
 
 function feedback(message = '', error = false) {
   setText(status, message);
   status.dataset.error = String(error);
   status.hidden = !message;
+  statusAt = performance.now();
+  askRepaint();
 }
 
 function report(result) {
@@ -68,6 +72,7 @@ function sameShare() {
 }
 
 function render() {
+  askRepaint();
   panel.hidden = !selection.length && !share && !busy;
   if (panel.hidden) return;
   const canSend = shareable(selection).length > 0;
@@ -227,6 +232,49 @@ async function sendFiles() {
   }
 }
 
+// -----------------------------------------------------------------------------
+//  Para la bandeja dibujada en la isla (michi-bandeja.js)
+// -----------------------------------------------------------------------------
+
+const optionsOf = (select) => Array.from(select.options, (option) => ({ value: option.value, label: option.textContent.trim(), on: option.value === select.value }));
+
+/** Lo que se ve ahora: qué se puede hacer con lo elegido y por dónde va. */
+export function getFileToolsView() {
+  const mine = Boolean(share) && sameShare();
+  const convertible = targets.length > 0;
+  return {
+    mode: mode === 'convert' && convertible ? 'convert' : mode === 'share' && mine ? 'share' : '',
+    busy,
+    status: status.hidden ? '' : status.textContent,
+    error: status.dataset.error === 'true',
+    statusAt,
+    canSend: shareable(selection).length > 0,
+    canConvert: convertible,
+    sharing: mine,
+    link: mine ? networkLink() : null,
+    networks: mine ? share.links.length : 0,
+    formats: convertible ? optionsOf(formatField) : [],
+    qualities: optionsOf(qualityField),
+    sizes: optionsOf(sizeField),
+    lossy: LOSSY.has(formatField.value),
+  };
+}
+
+/** Elige formato, calidad o tamaño de la copia, como en su control de siempre. */
+export function setFileOption(name, value) {
+  const field = { format: formatField, quality: qualityField, size: sizeField }[name];
+  if (!field || field.value === value) return;
+  field.value = value;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** El PC está en varias redes: el QR pasa a la siguiente. */
+export function nextNetwork() {
+  if (!share || share.links.length < 2) return;
+  networkField.value = String((Number(networkField.value) + 1) % share.links.length);
+  networkField.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 export function initFileTools() {
   convert.addEventListener('click', () => {
     mode = mode === 'convert' ? (share ? 'share' : '') : 'convert';
@@ -238,7 +286,7 @@ export function initFileTools() {
   zip.addEventListener('click', zipFiles);
   formatField.addEventListener('change', render);
   send.addEventListener('click', sendFiles);
-  networkField.addEventListener('change', showQr);
+  networkField.addEventListener('change', () => { showQr(); askRepaint(); });
   $('file-tools-copy').addEventListener('click', async (event) => {
     const button = event.currentTarget;
     const link = networkLink();

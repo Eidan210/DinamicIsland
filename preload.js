@@ -48,6 +48,7 @@ function subscribe(channel, callback) {
 const BLINK_LIMIT_KB = 64 * 1024;
 const MEMORY_CHECK_MS = 30 * 1000;
 const MEMORY_IDLE_MS = 60 * 1000;
+const DROP_BYTES_MAX = 64 * 1024 * 1024; // lo que sueltas sin ser un archivo del disco (ver tray.addFiles)
 const canMonitorMemory = Boolean(
   webFrame
   && typeof setInterval === 'function'
@@ -526,7 +527,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     onStatus: callback => subscribe('local-ai:status', callback),
   },
 
-  // ---------- Portapapeles: lo que copias (solo texto, solo en memoria) ----------
+  // ---------- Portapapeles: lo que copias (solo en memoria) ----------
   clipboard: {
     /** Devuelve (Promise) { status, message, paused, items }. Cada item trae solo el principio del texto. */
     getState: () => ipcRenderer.invoke('clipboard:get'),
@@ -538,6 +539,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     /** Fijar (true) o soltar (false). Devuelve (Promise) { ok, error? }. */
     pin: (id, pinned) => ipcRenderer.invoke('clipboard:pin', String(id), pinned === true),
     remove: (id) => ipcRenderer.send('clipboard:remove', String(id)),
+    /** Abre el Explorador con el archivo copiado marcado. */
+    showInFolder: (id) => ipcRenderer.send('clipboard:show', String(id)),
     /** "Borrar": todo menos lo fijado. */
     clear: () => ipcRenderer.send('clipboard:clear'),
     /** Pausar (true) o volver a guardar lo que copias (false). */
@@ -556,15 +559,25 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
      * Las rutas las saca este puente y van directas a main.js: la página no las ve.
      * Devuelve (Promise) { ok, added, duplicate, missing, full }.
      */
-    addFiles: (files) => {
-      const paths = (Array.isArray(files) ? files : []).slice(0, 200).map((file) => {
+    addFiles: async (files) => {
+      const dropped = [];
+      for (const file of (Array.isArray(files) ? files : []).slice(0, 200)) {
+        let path = '';
         try {
-          return webUtils.getPathForFile(file);
+          path = webUtils.getPathForFile(file);
         } catch {
-          return ''; // no es un archivo de verdad
+          path = ''; // no es un archivo de verdad
         }
-      }).filter(Boolean);
-      return ipcRenderer.invoke('tray:add', paths);
+        // El nombre también: lo que arrastras desde el navegador llega como un temporal de Windows
+        // ("6f3a.tmp") y el suyo solo lo sabe la página. Y si no tiene ruta, sus bytes.
+        const name = typeof file?.name === 'string' ? file.name : '';
+        let bytes = null;
+        if (!path && file?.size > 0 && file.size <= DROP_BYTES_MAX && typeof file.arrayBuffer === 'function') {
+          bytes = await file.arrayBuffer().then((data) => new Uint8Array(data), () => null);
+        }
+        if (path || bytes) dropped.push({ path, name, bytes });
+      }
+      return ipcRenderer.invoke('tray:add', dropped);
     },
     /** "Añadir…": elegir archivos con la ventana de Windows. Devuelve (Promise) lo mismo que addFiles. */
     pick: () => ipcRenderer.invoke('tray:pick'),

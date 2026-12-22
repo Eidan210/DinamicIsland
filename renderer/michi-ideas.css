@@ -212,6 +212,7 @@
 .clip:is([data-kind="image"], [data-kind="screenshot"]) .clip-text { display: none; }
 .clip:is([data-kind="image"], [data-kind="screenshot"], [data-kind="files"]) .clip-preview { display: none; }
 .clip[data-kind="files"] .clip-text { -webkit-line-clamp: 2; }
+.clip:not([data-folder="true"]) .clip-folder { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .alert-action, .shortcut-badge, .choice-pills-thumb, .pomo-ruler-input::-webkit-slider-thumb, .volume[data-device="brightness"] .volume-device-image { transition: none; }

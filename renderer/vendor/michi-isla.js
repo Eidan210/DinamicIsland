@@ -1007,28 +1007,41 @@
       } else {
         // el archivo vuela en curva hacia la bandeja, se encoge y desaparece dentro
         const fk = clamp(dropped / 0.42, 0, 1), e = fk < 0.5 ? 4 * fk * fk * fk : 1 - Math.pow(-2 * fk + 2, 3) / 2;
+        // en la app (d.drop) se cuenta lo que pasó de verdad: se guardó, ya estaba o no cupo; en el borrador, siempre se guarda
+        const real = d.drop || null, told = real ? (real.toldAt != null ? t - real.toldAt : -1) : dropped - 0.4;
+        const bad = Boolean(real && told >= 0 && d.dropFull), tone = bad ? C.red : C.green, rgb = bad ? '255,90,79' : '52,199,89';
         const from = d.dropFrom || { x: b.x + b.w - 120, y: b.y - 40 };
         if (fk < 1) {
           const mx = (from.x + tx) / 2, my = Math.min(from.y, cy) - 40;
           const fx = (1 - e) * (1 - e) * from.x + 2 * (1 - e) * e * mx + e * e * tx, fy = (1 - e) * (1 - e) * from.y + 2 * (1 - e) * e * my + e * e * cy;
-          const sc = 1 - 0.7 * e; ctx.save(); ctx.globalAlpha *= 1 - smooth((fk - 0.75) / 0.25); ctx.translate(fx, fy); ctx.rotate(-0.12 + e * 0.5); ctx.scale(sc, sc); fileTile(ctx, -17, -20, 34, 'img'); ctx.restore();
+          const sc = 1 - 0.7 * e; ctx.save(); ctx.globalAlpha *= 1 - smooth((fk - 0.75) / 0.25); ctx.translate(fx, fy); ctx.rotate(-0.12 + e * 0.5); ctx.scale(sc, sc);
+          if (real) docTile(ctx, -17, -20, 34, real.ext); else fileTile(ctx, -17, -20, 34, 'img'); ctx.restore();
         }
         // onda que sale de la bandeja cuando entra
-        const rk = clamp((dropped - 0.4) / 0.7, 0, 1);
-        if (rk > 0 && rk < 1) { stroke(ctx, 2, `rgba(52,199,89,${1 - rk})`); ctx.beginPath(); ctx.arc(tx, cy, 20 + easeOut(rk) * 30, 0, 7); ctx.stroke(); }
-        const bump = dropped > 0.4 ? Math.sin(clamp((dropped - 0.4) / 0.3, 0, 1) * Math.PI) : 0;
-        ctx.fillStyle = `rgba(52,199,89,${0.18 * smooth((dropped - 0.4) / 0.3)})`; ctx.beginPath(); ctx.arc(tx, cy, 22 + bump * 3, 0, 7); ctx.fill();
-        trayIcon(ctx, tx, cy - 3 + bump * 3, 26, dropped > 0.4 ? C.green : '#fff');
+        const rk = clamp(told / 0.7, 0, 1);
+        if (rk > 0 && rk < 1) { stroke(ctx, 2, `rgba(${rgb},${1 - rk})`); ctx.beginPath(); ctx.arc(tx, cy, 20 + easeOut(rk) * 17, 0, 7); ctx.stroke(); }
+        const bump = dropped > 0.4 && !bad ? Math.sin(clamp((dropped - 0.4) / 0.3, 0, 1) * Math.PI) : 0;
+        // no cupo o no se pudo: la bandeja dice que no con la cabeza
+        const no = bad && told < 0.5 ? Math.sin(told * 38) * 4 * (1 - told / 0.5) : 0;
+        if (real && told < 0) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(tx, cy, 22 + bump * 3, 0, 7); ctx.fill(); }
+        ctx.fillStyle = `rgba(${rgb},${0.18 * smooth(told / 0.3)})`; ctx.beginPath(); ctx.arc(tx, cy, 22 + bump * 3, 0, 7); ctx.fill();
+        trayIcon(ctx, tx + no, cy - 3 + bump * 3, 26, told > 0 ? tone : '#fff');
         // número de archivos que salta
-        if (dropped > 0.45) { const pk = easeSpring(clamp((dropped - 0.45) / 0.5, 0, 1)); ctx.save(); ctx.translate(tx + 15, cy - 15); ctx.scale(pk, pk); ctx.fillStyle = '#0A84FF'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 7); ctx.fill(); text(ctx, String(d.trayCount || 1), 0, 0.5, 10, 800, '#fff', 'center'); ctx.restore(); }
+        if (told > 0.05 && !bad) { const pk = easeSpring(clamp((told - 0.05) / 0.5, 0, 1)); ctx.save(); ctx.translate(tx + 15, cy - 15); ctx.scale(pk, pk); ctx.fillStyle = '#0A84FF'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 7); ctx.fill(); text(ctx, String(d.trayCount || 1), 0, 0.5, 10, 800, '#fff', 'center'); ctx.restore(); }
         // el texto cambia con un pequeño desliz
-        const tk = smooth((dropped - 0.4) / 0.35);
-        ctx.save(); ctx.globalAlpha *= tk; ctx.translate(0, (1 - tk) * 8);
-        text(ctx, '¡Guardado!', b.x + 92, cy - 9, 16, 600, C.text, 'left');
-        text(ctx, (d.trayCount || 1) + ((d.trayCount || 1) > 1 ? ' archivos' : ' archivo') + ' en la bandeja', b.x + 92, cy + 12, 12.5, 500, C.text2, 'left'); ctx.restore();
-        const hk = clamp((dropped - 0.42) / 0.55, 0, 1);
-        if (hk > 0 && hk < 1) michiHop(ctx, 'sentado', kx, cy + 6, 40, hk); else kitten(ctx, 'sentado', kx, cy + 6, 40, 0, { look: -1 });
-        burst(ctx, tx, cy, 34, (dropped - 0.42) / 0.8, C.green);
+        const n = d.trayCount || 1, tw = kx - 34 - (b.x + 92);
+        const say = (title, sub, k) => {
+          if (k <= 0) return;
+          ctx.save(); ctx.globalAlpha *= k; ctx.translate(0, (1 - k) * 8);
+          text(ctx, fit(ctx, title, tw, 16, 600), b.x + 92, cy - 9, 16, 600, bad ? C.red : C.text, 'left');
+          text(ctx, fit(ctx, sub, tw, 12.5, 500), b.x + 92, cy + 12, 12.5, 500, C.text2, 'left'); ctx.restore();
+        };
+        if (!real) say('¡Guardado!', n + (n > 1 ? ' archivos' : ' archivo') + ' en la bandeja', smooth(told / 0.35));
+        else if (told < 0) say('Guardando…', real.sub, smooth(dropped / 0.25));
+        else say(real.title, real.sub, smooth(told / 0.3));
+        const hk = clamp((told - 0.02) / 0.55, 0, 1);
+        if (!bad && hk > 0 && hk < 1) michiHop(ctx, 'sentado', kx, cy + 6, 40, hk); else kitten(ctx, 'sentado', kx, cy + 6, 40, 0, { look: -1 });
+        if (!bad) burst(ctx, tx, cy, 34, (told - 0.02) / 0.8, C.green);
       }
     },
     bandejaMini(ctx, b, t, d) {
@@ -1678,12 +1691,39 @@
   }
   // archivos de muestra: imagen, PDF y comprimido, con la esquina doblada
   const FILES = [['foto-playa.jpg', 'img'], ['informe.pdf', 'pdf'], ['proyecto.zip', 'zip']];
-  function fileTile(ctx, x, y, w, kind) {
+  function sheet(ctx, x, y, w) {
     const h = w * 1.22, f = w * 0.26;
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = w * 0.18; ctx.shadowOffsetY = w * 0.06;
     ctx.fillStyle = '#F4F4F7'; ctx.beginPath(); ctx.moveTo(x + w * 0.12, y); ctx.lineTo(x + w - f, y); ctx.lineTo(x + w, y + f); ctx.lineTo(x + w, y + h - w * 0.12);
     ctx.quadraticCurveTo(x + w, y + h, x + w - w * 0.12, y + h); ctx.lineTo(x + w * 0.12, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - w * 0.12); ctx.lineTo(x, y + w * 0.12); ctx.quadraticCurveTo(x, y, x + w * 0.12, y); ctx.fill(); ctx.restore();
     ctx.fillStyle = '#D2D2D8'; ctx.beginPath(); ctx.moveTo(x + w - f, y); ctx.lineTo(x + w - f, y + f); ctx.lineTo(x + w, y + f); ctx.fill();
+  }
+  // un archivo de verdad: la hoja con su extensión, del color de cada familia
+  const EXT_COLORS = [
+    [/^pdf$/, '#FF453A'], [/^(docx?|odt|rtf|pages)$/, '#2F7BE0'], [/^(xlsx?|csv|ods|numbers)$/, '#1FA463'], [/^(pptx?|odp|key)$/, '#EE7A35'],
+    [/^(zip|rar|7z|gz|tar)$/, '#6A6A72'], [/^(mp3|wav|flac|m4a|ogg|opus)$/, '#FF2D6F'], [/^(mp4|mkv|mov|avi|webm)$/, '#6E5BF2'],
+    [/^(png|jpe?g|jfif|gif|webp|svg|bmp|avif|heic|heif|tiff?|ico|psd|ai|fig)$/, '#12A5C4'], [/^(js|ts|jsx|tsx|py|java|cs|cpp|c|h|html?|css|json|xml|ya?ml|sql|php|go|rs|sh|ps1|bat)$/, '#1D9A8A'],
+  ];
+  function docTile(ctx, x, y, w, ext) {
+    const h = w * 1.22, tag = String(ext || '').toLowerCase().slice(0, 5);
+    sheet(ctx, x, y, w);
+    ctx.fillStyle = '#C9C9D0';
+    for (let i = 0; i < 3; i++) { rrect(ctx, x + w * 0.16, y + h * (0.32 + i * 0.12), w * (i === 2 ? 0.42 : 0.66), Math.max(1.4, h * 0.04), 1); ctx.fill(); }
+    if (!tag) return;
+    const hit = EXT_COLORS.find(([re]) => re.test(tag)), size = Math.min(w * 0.23, (w * 0.86) / (tag.length * 0.72));
+    ctx.fillStyle = hit ? hit[1] : '#7B7B84'; rrect(ctx, x + w * 0.09, y + h * 0.69, w * 0.82, h * 0.21, w * 0.08); ctx.fill();
+    text(ctx, tag.toUpperCase(), x + w / 2, y + h * 0.797, size, 800, '#fff', 'center');
+  }
+  function folderTile(ctx, x, y, w) {
+    const h = w * 0.8;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = w * 0.16; ctx.shadowOffsetY = w * 0.05;
+    ctx.fillStyle = '#3C93E8'; rrect(ctx, x, y, w * 0.46, h * 0.4, w * 0.09); ctx.fill(); rrect(ctx, x, y + h * 0.11, w, h * 0.8, w * 0.1); ctx.fill(); ctx.restore();
+    const g = ctx.createLinearGradient(0, y + h * 0.24, 0, y + h); g.addColorStop(0, '#7CC4FF'); g.addColorStop(1, '#52A6F5');
+    ctx.fillStyle = g; rrect(ctx, x, y + h * 0.24, w, h * 0.76, w * 0.1); ctx.fill();
+  }
+  function fileTile(ctx, x, y, w, kind) {
+    const h = w * 1.22;
+    sheet(ctx, x, y, w);
     if (kind === 'img') { const g = ctx.createLinearGradient(0, y + h * 0.3, 0, y + h * 0.85); g.addColorStop(0, '#F7A35C'); g.addColorStop(1, '#5B8CFF'); ctx.fillStyle = g; rrect(ctx, x + w * 0.14, y + h * 0.3, w * 0.72, h * 0.5, w * 0.08); ctx.fill(); ctx.fillStyle = '#FFE3B0'; ctx.beginPath(); ctx.arc(x + w * 0.62, y + h * 0.45, w * 0.09, 0, 7); ctx.fill(); ctx.fillStyle = '#3B2A5C'; ctx.beginPath(); ctx.moveTo(x + w * 0.14, y + h * 0.8); ctx.lineTo(x + w * 0.4, y + h * 0.55); ctx.lineTo(x + w * 0.62, y + h * 0.8); ctx.fill(); }
     if (kind === 'pdf') { ctx.fillStyle = '#C9C9D0'; for (let i = 0; i < 4; i++) ctx.fillRect(x + w * 0.16, y + h * (0.32 + i * 0.1), w * (i === 3 ? 0.4 : 0.66), Math.max(1, h * 0.035)); ctx.fillStyle = '#FF453A'; rrect(ctx, x + w * 0.14, y + h * 0.74, w * 0.5, h * 0.14, w * 0.05); ctx.fill(); text(ctx, 'PDF', x + w * 0.39, y + h * 0.81 + 0.5, w * 0.17, 800, '#fff', 'center'); }
     if (kind === 'zip') { ctx.fillStyle = '#8E8E96'; for (let i = 0; i < 6; i++) ctx.fillRect(x + w * 0.46 + (i % 2) * w * 0.08, y + h * (0.08 + i * 0.08), w * 0.08, h * 0.05); ctx.fillStyle = '#6A6A72'; rrect(ctx, x + w * 0.4, y + h * 0.58, w * 0.2, h * 0.16, w * 0.04); ctx.fill(); }
@@ -2347,6 +2387,7 @@
       ctx.restore();
     },
     panelBandeja(ctx, b, t, d) {
+      if (d.tr) return d.tr.draw(ctx, b, t, d.tr); // con lo que soltaste de verdad: michi-bandeja.js
       const top = b.y + 66, x = b.x + 22, p = t - (d.stateAt != null ? d.stateAt : -9);
       // izquierda: tus archivos en una cuadrícula; entran en cascada
       const gw = 360, cw = 108;
@@ -2411,7 +2452,7 @@
       if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#FFC94D'; ctx.fillRect(ex + 50 + cwid, top + 84 + 3 * 28 - 9, 1.6, 18); }
     },
     panelPortapapeles(ctx, b, t, d) {
-      if (d.c) return clipsReal(ctx, b, t, d.c);
+      if (d.c) return d.c.draw(ctx, b, t, d.c); // con lo que copiaste de verdad: michi-portapapeles.js
       const x = b.x + 18, w = b.w - 36, top = b.y + 66;
       // buscar + filtros
       ctx.fillStyle = SURF; rrect(ctx, x, top, 190, 32, 16); ctx.fill();
@@ -2998,66 +3039,6 @@
     }
   }
 
-  // Portapapeles con lo que copiaste de verdad (mismo dibujo que el borrador)
-  function clipsReal(ctx, b, t, c) {
-    const x = b.x + 18, w = b.w - 36, top = b.y + 66;
-    ctx.fillStyle = SURF; rrect(ctx, x, top, 190, 32, 16); ctx.fill();
-    ICON.buscar(ctx, x + 20, top + 16, C.text2);
-    if (!c.typing) text(ctx, c.query ? fit(ctx, c.query, 140, 12.5, 450) : 'Buscar en lo copiado', x + 36, top + 16.5, 12.5, 450, c.query ? C.text : C.text3, 'left');
-    let fx = x + 202; c.filterRects = [];
-    c.filters.forEach((f, i) => {
-      ctx.font = `500 12.5px ${FONT}`; const fw = ctx.measureText(f.label).width + 22;
-      if (i === c.active) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, fx, top + 2, fw, 28, 14); ctx.fill(); }
-      text(ctx, f.label, fx + fw / 2, top + 16.5, 12.5, 500, i === c.active ? C.text : C.text2, 'center');
-      c.filterRects.push({ x: fx - b.x, y: top + 2 - b.y, w: fw, h: 28, key: f.key }); fx += fw + 4;
-    });
-    const cw = (w - 20) / 3, ch = 82, gy = top + 44;
-    if (!c.cards.length) {
-      text(ctx, c.empty || 'Copia algo y aparecerá aquí', x + w / 2, gy + 86, 14, 600, C.text2, 'center');
-      kitten(ctx, 'durmiendo', x + w / 2, gy + 50, 28, 0); sleepZ(ctx, x + w / 2 + 10, gy + 42, 15, t);
-      return;
-    }
-    c.cardRects = [];
-    c.cards.slice(0, 6).forEach((it, i) => {
-      const cx = x + (i % 3) * (cw + 10), cy = gy + Math.floor(i / 3) * (ch + 10);
-      c.cardRects.push({ x: cx - b.x, y: cy - b.y, w: cw, h: ch, id: it.id });
-      // cada tarjeta entra con su muelle, una detrás de otra; la recién copiada late
-      const k = easeSpring(clamp((t - (c.since || 0) - i * 0.05) / 0.5, 0, 1)), flash = it.copiedAt != null ? clamp(1 - (t - it.copiedAt) / 0.9, 0, 1) : 0;
-      ctx.save(); ctx.translate(cx + cw / 2, cy + ch / 2); const sc = (0.9 + 0.1 * k) * (1 + 0.04 * Math.sin(flash * Math.PI)); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(k * 1.4, 0, 1); ctx.translate(-(cx + cw / 2), -(cy + ch / 2));
-      ctx.fillStyle = SURF; rrect(ctx, cx, cy, cw, ch, 18); ctx.fill();
-      ctx.save(); rrect(ctx, cx, cy, cw, ch, 18); ctx.clip();
-      const tw = cw - 28;
-      if ((it.kind === 'image' || it.kind === 'screenshot') && it.img) {
-        const im = it.img, r = Math.max((cw - 16) / im.naturalWidth, (ch - 16) / im.naturalHeight);
-        ctx.save(); rrect(ctx, cx + 8, cy + 8, cw - 16, ch - 16, 12); ctx.clip(); ctx.drawImage(im, cx + cw / 2 - im.naturalWidth * r / 2, cy + ch / 2 - im.naturalHeight * r / 2, im.naturalWidth * r, im.naturalHeight * r); ctx.restore();
-      } else if (it.kind === 'color' && it.color) {
-        ctx.fillStyle = it.color; rrect(ctx, cx + 12, cy + 14, 34, 34, 10); ctx.fill();
-        text(ctx, fit(ctx, it.title, tw - 44, 13.5, 600), cx + 56, cy + 31, 13.5, 600, C.text, 'left');
-        text(ctx, fit(ctx, it.meta, tw - 44, 11.5, 500), cx + 56, cy + 50, 11.5, 500, C.text3, 'left');
-      } else if (it.kind === 'files') {
-        ctx.fillStyle = C.button; rrect(ctx, cx + 12, cy + 14, 28, 34, 6); ctx.fill(); text(ctx, it.ext || 'DOC', cx + 26, cy + 31, 9, 700, C.text2, 'center');
-        text(ctx, fit(ctx, it.title, tw - 40, 13, 600), cx + 50, cy + 26, 13, 600, C.text, 'left');
-        text(ctx, fit(ctx, it.meta, tw - 40, 11.5, 500), cx + 50, cy + 44, 11.5, 500, C.text3, 'left');
-      } else {
-        text(ctx, fit(ctx, it.label, tw, 11.5, 500), cx + 14, cy + 18, 11.5, 500, C.text3, 'left');
-        const mono = it.kind === 'code';
-        ctx.font = `${it.kind === 'link' ? 600 : 450} ${mono ? 12 : 13}px ${mono ? MONO : FONT}`;
-        const lines = wrap(ctx, it.title.replace(/\s+/g, ' '), tw).slice(0, 2);
-        lines.forEach((ln, li) => text(ctx, li === 1 && it.title.length > 60 ? fit(ctx, ln + '…', tw, mono ? 12 : 13, 450, mono) : fit(ctx, ln, tw, mono ? 12 : 13, it.kind === 'link' ? 600 : 450, mono ? MONO : undefined), cx + 14, cy + 40 + li * 18, mono ? 12 : 13, it.kind === 'link' ? 600 : 450, mono ? 'rgba(255,255,255,0.85)' : C.text, 'left', mono ? MONO : undefined));
-        if (lines.length < 2) text(ctx, fit(ctx, it.meta, tw, 11, 500), cx + 14, cy + 62, 11, 500, C.text3, 'left');
-      }
-      if (flash > 0) {
-        // «¡Copiado!» tapa la tarjeta entera (antes se transparentaba y se mezclaba con el texto)
-        const fa = Math.min(1, flash * 1.8);
-        ctx.fillStyle = `rgba(48,209,88,${fa})`; rrect(ctx, cx, cy, cw, ch, 18); ctx.fill();
-        ctx.font = `700 14px ${FONT}`; const lw = ctx.measureText('¡Copiado!').width, lx = cx + cw / 2 - (lw + 22) / 2;
-        stroke(ctx, 2, `rgba(0,0,0,${fa})`); ctx.beginPath(); ctx.moveTo(lx + 1, cy + ch / 2); ctx.lineTo(lx + 5.5, cy + ch / 2 + 4.5); ctx.lineTo(lx + 13, cy + ch / 2 - 4.5); ctx.stroke();
-        text(ctx, '¡Copiado!', lx + 22, cy + ch / 2 + 0.5, 14, 700, `rgba(0,0,0,${fa})`, 'left');
-      }
-      ctx.restore(); ctx.restore();
-    });
-  }
-
   // ---------- La isla ----------
   function Island(opts) {
     opts = opts || {};
@@ -3430,7 +3411,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, text, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

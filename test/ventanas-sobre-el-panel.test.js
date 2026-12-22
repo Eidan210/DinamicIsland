@@ -44,7 +44,7 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
 
   it('con una ventana encima, ni la rueda mueve el chat ni se iluminan los botones de detrás', () => {
     const lienzo = read('renderer/modules/michi-lienzo.js');
-    assert.match(lienzo, /mode !== 'lienzo' \|\| onDialog\(e\)\) return;\s*if \(iaWheel/);
+    assert.match(lienzo, /mode !== 'lienzo' \|\| onDialog\(e\)\) return;\s*if \(panelWheel/);
     assert.match(lienzo, /if \(onDialog\(event\)\) \{ setPointer\(-1, -1, false, false\); wake\(\); return; \}/);
   });
 });

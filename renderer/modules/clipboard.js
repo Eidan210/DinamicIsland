@@ -1,8 +1,9 @@
 // =============================================================================
 //  renderer/modules/clipboard.js — Lo que copiaste (página Portapapeles)
 // -----------------------------------------------------------------------------
-//  Tarjetas en fila con los últimos 30 textos que copiaste, los fijados
-//  primero. Pulsa una para copiarla otra vez (sube al principio).
+//  Tarjetas en fila con lo último que copiaste (textos, imágenes, capturas y
+//  archivos; hasta 30), los fijados primero. Pulsa una para copiarla otra vez
+//  (sube al principio). El dibujo de la isla (michi-panel.js) enseña lo mismo.
 //    • Cada tarjeta dice de qué programa vino y cuándo, y se dibuja según lo
 //      que parece: un link (con el logo de la web si lo hay), un color, un
 //      correo, una ruta, código o texto.
@@ -33,10 +34,11 @@ const MEDIA_KINDS = ['image', 'screenshot', 'files'];
 // Los filtros de arriba: qué tipos entran en cada uno.
 const FILTER_KINDS = { image: ['image', 'screenshot'], other: ['email', 'path'] };
 
-/** ¿Entra este elemento con este filtro? */
+/** ¿Entra este elemento con este filtro? (una foto copiada desde una carpeta también es una imagen) */
 export function matchesClipFilter(item, filter) {
   if (filter === 'all') return true;
   if (filter === 'pinned') return item.pinned === true;
+  if (filter === 'image' && item.picture === true) return true;
   return (FILTER_KINDS[filter] || [filter]).includes(item.kind);
 }
 
@@ -48,6 +50,11 @@ const STATUS_TEXT = {
   'no-helper': { chip: 'Sin conexión', title: 'El historial no está disponible', text: 'Comprueba la instalación del servicio de Michi para Windows.' },
   error: { chip: 'Error', title: 'No se pudo vigilar el portapapeles', text: '' },
 };
+
+/** El aviso que toca ahora (o null). La pausa manda aunque falte el servicio de Windows. */
+function statusInfo() {
+  return STATUS_TEXT[clips.paused && clips.status !== 'off' ? 'paused' : clips.status] || null;
+}
 
 const listEl = $('clips');
 const emptyEl = $('clips-empty');
@@ -72,6 +79,7 @@ const AI_WORKING = { summary: 'Michi está resumiendo…', translate: 'Michi est
 
 let clips = { status: 'starting', message: '', paused: false, items: [] };
 let query = '';
+let view = { from: null, filter: '', query: '', items: [] }; // lo que se ve (se calcula solo cuando algo cambia)
 let dirty = true; // hay cambios sin dibujar (no dibujamos con la página oculta)
 let lastMinute = -1;
 let confirmTimer = null;
@@ -118,12 +126,56 @@ export function setClips(next) {
   changeListeners.forEach((listener) => listener());
 }
 
-/** Lo que se ve con el filtro de "Buscar": los fijados primero. */
-function visibleItems() {
-  const needle = normalize(query.trim());
-  const typed = clips.items.filter(item => matchesClipFilter(item, filter));
-  const matches = needle ? typed.filter((item) => normalize(`${item.preview} ${item.source}`).includes(needle)) : typed;
+/** Lo que se ve con el filtro elegido y lo escrito en "Buscar". Lo usan esta página y el dibujo de la isla. */
+export function visibleClips() {
+  if (view.from !== clips.items || view.filter !== filter || view.query !== query) {
+    view = { from: clips.items, filter, query, items: filterClips(clips.items, filter, query) };
+  }
+  return view.items;
+}
+
+/** Los que entran con ese filtro y tienen todas las palabras: los fijados primero. */
+export function filterClips(items, kind, text) {
+  const words = normalize(String(text || '')).split(/\s+/).filter(Boolean);
+  const matches = items.filter((item) => {
+    if (!matchesClipFilter(item, kind)) return false;
+    if (!words.length) return true;
+    const where = normalize([item.preview, ...(item.names || []), item.source, KIND_NAMES[item.kind], item.picture ? 'Imagen foto' : ''].join(' '));
+    return words.every((word) => where.includes(word));
+  });
   return [...matches.filter((item) => item.pinned), ...matches.filter((item) => !item.pinned)];
+}
+
+/** El filtro elegido ('all', 'image', 'link'…). */
+export function getClipFilter() {
+  return filter;
+}
+
+/** Elige un filtro, como al pulsar su botón. */
+export function setClipFilter(name) {
+  const buttons = [...document.querySelectorAll('[data-clip-filter]')];
+  if (name === filter || !buttons.some((button) => button.dataset.clipFilter === name)) return;
+  filter = name;
+  buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.clipFilter === name)));
+  render();
+  listEl.scrollTop = 0;
+}
+
+/** Escribe en "Buscar" (o lo borra). */
+export function setClipSearch(text) {
+  if (searchInput.value !== text) searchInput.value = text;
+  if (query === text) return;
+  query = text;
+  render();
+}
+
+/** Lo que se dice cuando no hay ninguna tarjeta: { title, text }. */
+export function emptyClipsText() {
+  const info = statusInfo();
+  const typed = query.trim();
+  if (clips.items.length) return { title: 'Nada coincide', text: typed ? `No hay nada copiado con "${typed}".` : 'Prueba otro filtro o copia algo para empezar.' };
+  if (info) return { title: info.title, text: info === STATUS_TEXT.error ? clips.message || 'Windows no dejó escuchar el portapapeles.' : info.text };
+  return { title: 'Aún no has copiado nada', text: 'Copia un texto o una imagen con Ctrl+C. Lo tendrás a mano durante esta sesión.' };
 }
 
 /** Sin mayúsculas ni tildes ("Canción" = "cancion"), para buscar. */
@@ -138,7 +190,7 @@ function normalize(text) {
 function render({ flip = false, scrollToStart = false } = {}) {
   dirty = false;
   const before = flip ? measure() : null;
-  const items = visibleItems();
+  const items = visibleClips();
   const keep = new Set(items.map((item) => item.id));
   for (const [id, card] of cards) {
     if (keep.has(id)) continue;
@@ -187,7 +239,7 @@ function reveal(card) {
 /** Lo de alrededor: el estado (pausa, sin helper...), "Buscar", vacío. */
 function renderStatus(visibleCount) {
   if ($('clip-results')) setText($('clip-results'), plural(visibleCount, 'elemento', 'elementos'));
-  const info = STATUS_TEXT[clips.status] || null;
+  const info = statusInfo();
   const total = clips.items.length;
   pauseButton.setAttribute('aria-pressed', String(clips.paused));
   pauseButton.title = clips.paused ? 'Seguir guardando lo que copio' : 'Pausar: no guardar lo que copie';
@@ -206,16 +258,9 @@ function renderStatus(visibleCount) {
   listEl.hidden = visibleCount === 0;
   if (visibleCount > 0) return;
   emptyEl.dataset.status = info ? clips.status : '';
-  if (total > 0) {
-    setText(emptyTitle, 'Nada coincide');
-    setText(emptyText, query.trim() ? `No hay nada copiado con "${query.trim()}".` : 'Prueba otro filtro o copia un texto para empezar.');
-  } else if (info) {
-    setText(emptyTitle, info.title);
-    setText(emptyText, clips.status === 'error' ? clips.message || 'Windows no dejó escuchar el portapapeles.' : info.text);
-  } else {
-    setText(emptyTitle, 'Aún no has copiado nada');
-    setText(emptyText, 'Copia un texto con Ctrl+C. Lo tendrás a mano durante esta sesión.');
-  }
+  const empty = emptyClipsText();
+  setText(emptyTitle, empty.title);
+  setText(emptyText, empty.text);
 }
 
 function createDivider() {
@@ -247,7 +292,7 @@ function createCard(id) {
 
   // La chincheta, a la derecha del todo: en los fijados se ve siempre
   const actions = el('span', 'clip-actions');
-  actions.append(iconButton('clip-preview', 'i-resize', 'Ver texto completo'), iconButton('clip-remove', 'i-close', 'Quitar'), iconButton('clip-pin', 'i-pin', 'Fijar'));
+  actions.append(iconButton('clip-preview', 'i-resize', 'Ver texto completo'), iconButton('clip-folder', 'i-folder', 'Ver en su carpeta'), iconButton('clip-remove', 'i-close', 'Quitar'), iconButton('clip-pin', 'i-pin', 'Fijar'));
 
   const copied = el('span', 'clip-copied');
   copied.append(svgIcon('i-check-mark'), document.createTextNode('Copiado'));
@@ -264,6 +309,8 @@ function updateCard(card, item, now) {
   const kind = KIND_NAMES[item.kind] ? item.kind : 'text';
   card.dataset.kind = kind;
   card.dataset.pinned = String(item.pinned);
+  // una foto copiada desde una carpeta se vuelve a copiar al pulsarla: su carpeta tiene su propio botón
+  card.dataset.folder = String(kind === 'files' && item.copies !== false);
 
   const [top, color, text, foot, actions] = card.children;
   const [kindEl, sourceEl, timeEl] = top.children;
@@ -288,7 +335,7 @@ function updateCard(card, item, now) {
     card.style.setProperty('--swatch-accent', swatch);
   }
   const copiedLabel = card.querySelector('.clip-copied')?.lastChild;
-  if (copiedLabel) copiedLabel.textContent = kind === 'files' ? 'En el Explorador' : 'Copiado';
+  if (copiedLabel) copiedLabel.textContent = item.copies === false ? 'En el Explorador' : 'Copiado';
 
   setText(text, previewText(item, kind));
   setText(foot, footText(item, kind));
@@ -351,7 +398,10 @@ function footText(item, kind) {
   if (kind === 'color') return 'Color';
   if (kind === 'path') return 'Ruta';
   if (kind === 'image' || kind === 'screenshot') return item.width && item.height ? `${item.width}×${item.height}` : KIND_NAMES[kind];
-  if (kind === 'files') return `${plural(item.count || 1, 'archivo', 'archivos')} · Toca para verlos`;
+  if (kind === 'files') {
+    const what = item.picture ? plural(item.count || 1, 'foto', 'fotos') : plural(item.count || 1, 'archivo', 'archivos');
+    return `${what} · ${item.copies === false ? 'Toca para ver la carpeta' : 'Toca para copiarla'}`;
+  }
   if (item.lines > 1) return plural(item.lines, 'línea', 'líneas');
   return plural(item.length, 'carácter', 'caracteres').replace(/^\d+/, (n) => Number(n).toLocaleString('es-ES'));
 }
@@ -440,9 +490,15 @@ async function copyClip(id) {
   }
   if (stateChip.dataset.status === 'hint' && stateChip.textContent === COPY_ERROR) {
     clearTimeout(hintTimer);
-    renderStatus(visibleItems().length);
+    renderStatus(visibleClips().length);
   }
   return true;
+}
+
+/** Vuelve a copiar un elemento desde el dibujo de la isla. Devuelve (Promise) si se pudo. */
+export function copyClipAgain(id) {
+  focusId = String(id);
+  return copyClip(focusId);
 }
 
 async function copyCard(card) {
@@ -593,7 +649,7 @@ function showHint(text) {
   stateChip.dataset.status = 'hint';
   setText(stateChip, text);
   clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => renderStatus(visibleItems().length), HINT_MS);
+  hintTimer = setTimeout(() => renderStatus(visibleClips().length), HINT_MS);
 }
 
 /** Las horas ("5 min") se ponen al día una vez por minuto mientras se ven. */
@@ -619,6 +675,7 @@ export function initClipboard() {
     if (!card || card.classList.contains('is-leaving')) return;
     if (event.target.closest('.clip-pin')) togglePin(card);
     else if (event.target.closest('.clip-preview')) openDetail(card.dataset.id);
+    else if (event.target.closest('.clip-folder')) window.notch.clipboard.showInFolder(card.dataset.id);
     else if (event.target.closest('.clip-remove')) removeCard(card);
     else copyCard(card);
   });
@@ -639,11 +696,7 @@ export function initClipboard() {
       next?.focus({preventScroll:true});if(next)reveal(next);
     }
   });
-  document.querySelectorAll('[data-clip-filter]').forEach(button=>button.addEventListener('click',()=>{
-    filter=button.dataset.clipFilter;
-    document.querySelectorAll('[data-clip-filter]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));
-    render();listEl.scrollTop=0;
-  }));
+  document.querySelectorAll('[data-clip-filter]').forEach((button) => button.addEventListener('click', () => setClipFilter(button.dataset.clipFilter)));
   $('clip-detail-close')?.addEventListener('click',closeDetail);
   $('clip-detail-pin')?.addEventListener('click',async()=>{
     const item=clips.items.find(item=>item.id===detailId);if(!item)return;

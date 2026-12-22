@@ -115,12 +115,16 @@ function handleRightCtrlDoubleTap() {
   // encontraba el texto seleccionado): se espera cada lectura.
   const clipIo = require('./clip-io');
   (async () => {
-    const originalText = await clipIo.readText();
+    const copied = await clipIo.snapshot(); // texto o imagen: una captura copiada no se puede perder
+    const originalText = copied.text;
     sendToHelper('copy-selection');
     await new Promise((r) => setTimeout(r, 90));
     const selectedText = await clipIo.readText();
-    // Restauramos de inmediato el portapapeles original para no ensuciar el historial
-    await clipIo.writeText(originalText);
+    // Restauramos de inmediato el portapapeles original para no ensuciar el historial (si no había
+    // nada seleccionado sigue como estaba: no hace falta tocarlo). Lo seleccionado puede no tener texto,
+    // como un archivo: si había una imagen y ya no está, también se repone.
+    const replaced = selectedText !== originalText || (copied.image && !(await clipIo.hasImage()));
+    if (replaced) await clipIo.restore(copied);
     const hasSelection = Boolean(
       selectedText &&
       selectedText.trim() &&
