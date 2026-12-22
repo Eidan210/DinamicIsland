@@ -568,6 +568,7 @@ function budsData(d, buds, dt) {
 export function feedPanel(proto, d, t, dt, extra = {}) {
   // la pestaña que se está yendo conserva sus datos (si no, se vería el ejemplo del borrador un instante)
   const keep = (p) => p === proto || p === extra.prev;
+  d.barTools = barTools();
   if (proto === 'panelInicio') {
     const tiles = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].map((el) => ({
       key: el.dataset.coucouPill,
@@ -629,6 +630,18 @@ function openTab(key) {
   goTab(key === 'tray' ? 'clipboard' : key);
 }
 
+const BAR_TOOLS = ['buscar', 'ajustes', 'cerrar'];
+const BAR_TOOLS_BETA = BAR_TOOLS.slice(1);
+
+/**
+ * Los botones de la derecha de la barra. La lupa abre la paleta, que es de Premium: en la beta su botón de
+ * verdad está oculto, así que tampoco se dibuja (era una lupa que no hacía nada). Al activar Premium vuelve sola.
+ */
+function barTools() {
+  const search = $('action-palette-open');
+  return search && !search.hidden ? BAR_TOOLS : BAR_TOOLS_BETA;
+}
+
 function tabBarHits(ctx, isl, b) {
   const labels = M.H.tabLabels(isl.state);
   const rs = M.H.tabRects(ctx, { x: 0, y: 0, w: b.w, h: b.h }, labels);
@@ -643,8 +656,8 @@ function tabBarHits(ctx, isl, b) {
       if (i === 3 && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
     } : () => { menu.open = !menu.open; if (menu.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); },
   }));
-  ['buscar', 'ajustes', 'cerrar'].forEach((n, i) => {
-    const cx = b.w - 22 - 16 - (2 - i) * 38;
+  barTools().forEach((n, i, tools) => {
+    const cx = b.w - 22 - 16 - (tools.length - 1 - i) * 38;
     hits.push({
       x: cx - 18, y: 16, w: 36, h: 36, key: `tool:${n}`,
       fn: n === 'buscar' ? click('#action-palette-open') : n === 'ajustes' ? click('#topbar-casa') : () => { menu.open = false; $('panel-collapse')?.click(); },

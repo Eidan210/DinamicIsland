@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const M = require('../renderer/vendor/michi-isla.js');
+
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const css = read('renderer/michi-luces.css');
 const CANVAS = ':root #stage #island[data-michi-canvas="on"]';
@@ -65,6 +67,33 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
     assert.equal(taken({ target: new Element(true) }), false, 'la X de una ventana abierta queda encima de la barra');
     assert.equal(taken({ clientY: 22 + 200 }), false, 'más abajo es la página de siempre');
     assert.deepEqual(pressed, ['lupa']);
+  });
+
+  it('sin el buscador, que es de Premium, no se dibuja una lupa que no hace nada', () => {
+    const panel = read('renderer/modules/michi-panel.js');
+    const cut = (from, to) => panel.slice(panel.indexOf(from), panel.indexOf(to, panel.indexOf(from)) + to.length);
+    const code = `${cut('const BAR_TOOLS = ', ';\n')}${cut('const BAR_TOOLS_BETA = ', ';\n')}${cut('function barTools() {', '\n}\n')}${cut('function tabBarHits(', '\n}\n')}return { barTools, tabBarHits };`;
+    const search = { hidden: true };
+    const H = { tabLabels: () => [], tabRects: () => [0, 1, 2, 3, 4].map((i) => ({ x: i * 60, w: 50 })) };
+    const api = new Function('$', 'M', 'click', 'TAB_OF_INDEX', code)((id) => (id === 'action-palette-open' ? search : null), { H }, () => () => {}, []);
+    const keys = () => api.tabBarHits(null, { state: 'panelInicio' }, { w: 640, h: 300 }).hits.filter((h) => h.key.startsWith('tool:')).map((h) => [h.key, h.x]);
+    /** Los redondeles que pinta la barra, de izquierda a derecha. */
+    const drawn = (data) => {
+      const isl = new M.Island(700, 6), { w, h, r } = M.SHAPES.panelAgenda, circles = [], st = {};
+      isl.set('panelAgenda'); isl.snap(w, h, r); isl.prev = null; isl.t = 40; isl.changedAt = 0; Object.assign(isl.data, data);
+      isl.draw(new Proxy({}, {
+        get: (_, k) => (k === 'arc' ? (x, y, radius) => { if (radius === 16 && y === isl.top + 34) circles.push(x - (isl.cx - w / 2) - 18); }
+          : k === 'measureText' ? (text) => ({ width: String(text).length * 7 }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : k in st ? st[k] : () => {}),
+        set: (_, k, v) => { st[k] = v; return true; }, has: () => true,
+      }));
+      return circles;
+    };
+    assert.deepEqual(keys(), [['tool:ajustes', 546], ['tool:cerrar', 584]]);
+    assert.deepEqual(drawn({ barTools: api.barTools() }), [546, 584], 'cada dibujo con su botón debajo');
+    search.hidden = false; // al activar Premium con la isla abierta
+    assert.deepEqual(keys(), [['tool:buscar', 508], ['tool:ajustes', 546], ['tool:cerrar', 584]]);
+    assert.deepEqual(drawn({ barTools: api.barTools() }), [508, 546, 584]);
+    assert.match(panel.slice(panel.indexOf('export function feedPanel(')), /^[\s\S]{0,400}d\.barTools = barTools\(\);/);
   });
 
   it('ni su sombra ni su fondo se salen de la isla: se veían en el escritorio', () => {

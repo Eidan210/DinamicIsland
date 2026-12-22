@@ -1249,8 +1249,8 @@
     else if (isl.t - isl.changedAt < 0.55 && isPanel(isl.prev)) michiHop(ctx, pose, kxx, y + h / 2 + 1, 24, (isl.t - isl.changedAt) / 0.55);
     else if (FF && FF.running) michiFocus(ctx, kxx, y + h / 2 + 1, 22, isl.t, FF.isBreak ? 'break' : 'focus');
     else kitten(ctx, pose, kxx, y + h / 2 + 1, pose === 'acostado' ? 18 : 24);
-    // herramientas: solo cuatro, grises
-    const names = ['buscar', 'ajustes', 'cerrar'];
+    // herramientas, grises (sin la lupa donde no hay buscador)
+    const names = isl.data.barTools || ['buscar', 'ajustes', 'cerrar'];
     names.forEach((n, i) => {
       const cx = b.x + b.w - 22 - 16 - (names.length - 1 - i) * 38, cy = y + h / 2;
       const hk = clamp(HV['tool:' + n] || 0, 0, 1.2), pk = clamp(PR['tool:' + n] || 0, 0, 1.2);
