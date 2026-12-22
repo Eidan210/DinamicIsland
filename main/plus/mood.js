@@ -6,6 +6,8 @@
 //    • App de delante: el aviso «foreground» del WinHelper (solo el proceso).
 //    • Commits: vigila .git/logs/HEAD de las carpetas elegidas en la Casa. Solo
 //      lee las líneas nuevas que añade git; nunca el código ni otros archivos.
+//      Las mismas carpetas valen para la racha de GitHub (commits.js): aquí se
+//      vigilan una sola vez y se le avisa.
 //    • Noche: revisa la hora cada 5 min.
 //  Cada commit también suma experiencia al Michi (niveles).
 // =============================================================================
@@ -57,6 +59,7 @@ function defaultDeps() {
     applySettings: (values) => { state.settings = require('../config').validateSettings({ ...state.settings, ...values }); },
     award: (reason, amount, key) => { try { require('./xp').award(reason, amount, key); } catch { } },
     addNotice: require('../notices').addNotice,
+    streak: { sync: () => require('./commits').syncCommits(), changed: () => require('./commits').onCommit(), lines: (repo, hash) => require('./commits').linesText(repo, hash) },
     send: (channel, value) => { try { require('../bridge').sendToRenderer(channel, value); } catch { } },
     setInterval, clearInterval,
   };
@@ -78,6 +81,11 @@ function enabled() {
 
 function repos() {
   return core.cleanRepos(d().settings().personalityRepos);
+}
+
+/** ¿Hay que vigilar las carpetas? Para celebrar los commits o para la racha. */
+function watching() {
+  return enabled() || (d().premium() && d().settings().githubStreak !== false);
 }
 
 function onForeground(message) {
@@ -106,13 +114,17 @@ function checkRepo(repo) {
   // Si llegó a medias, solo hasta el último salto de línea.
   const complete = text.slice(0, text.lastIndexOf('\n') + 1);
   entry.offset += Buffer.byteLength(complete, 'utf8');
+  d().streak?.changed();
   if (!enabled()) return [];
   const found = core.newCommits(complete, 0);
   for (const commit of found) {
     commits += 1;
-    const notice = core.commitNotice(d().basename(repo), commit, commits);
-    d().send('plus:mood', { kind: 'commit', text: notice.title });
-    d().addNotice({ key: `mood:commit:${commit.hash.slice(0, 12)}`, kind: 'mood', variant: 'notch-drop', tone: 'success', ...notice });
+    const nth = commits;
+    const add = (lines) => d().addNotice({ key: `mood:commit:${commit.hash.slice(0, 12)}`, kind: 'commits', variant: 'notch-drop', tone: 'success', ...core.commitNotice(d().basename(repo), commit, nth, lines) });
+    d().send('plus:mood', { kind: 'commit', text: commit.message });
+    // con las líneas que añade y quita, en cuanto git las cuente
+    const lines = d().streak?.lines?.(repo, commit.hash);
+    if (lines) lines.then(add, () => add('')); else add('');
     d().award('commit', 1, commit.hash.slice(0, 12));
   }
   return found;
@@ -125,7 +137,7 @@ function unwatchAll() {
 
 /** Vuelve a mirar la lista de carpetas (al cambiar los ajustes). */
 function syncRepos() {
-  const want = enabled() ? repos() : [];
+  const want = watching() ? repos() : [];
   for (const [repo, entry] of watched) {
     if (!want.includes(repo)) { try { entry.watcher?.close(); } catch { } watched.delete(repo); }
   }
@@ -137,6 +149,7 @@ function syncRepos() {
     watched.set(repo, entry);
     try { entry.watcher = d().watch(file, () => checkRepo(repo)); } catch { }
   }
+  d().streak?.sync();
 }
 
 function startMood() {

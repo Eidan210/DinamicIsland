@@ -19,6 +19,7 @@ import { initSpringFeel } from './spring-feel.js';
 import { initPlusMeeting } from './plus-meeting.js';
 import { initPlusTerminal } from './plus-terminal.js';
 import { initPlusLive } from './plus-live.js';
+import { initPlusCommits } from './plus-commits.js';
 import { initPlusWeatherScene } from './plus-weather-scene.js';
 import { initPlusGestures } from './plus-gestures.js';
 
@@ -490,6 +491,7 @@ export function initPremiumTools() {
   initPlusMeeting();
   initPlusTerminal();
   initPlusLive();
+  initPlusCommits();
   initPlusWeatherScene();
   const palette = initActionPalette();
   initPlusGestures({ openPalette: palette.open });

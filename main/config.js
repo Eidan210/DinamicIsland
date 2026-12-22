@@ -156,6 +156,9 @@ const DEFAULT_SETTINGS = {
   gamerMode: true, // mientras juegas, los avisos esperan en el centro de avisos
   gamerLimitMinutes: 0, // avisar tras jugar tantos minutos al día (0 = nunca)
   githubAlerts: true, // avisar de revisiones pedidas y pruebas que fallan
+  githubStreak: true, // racha de commits: el cuadrito junto a la hora (carpetas: personalityRepos)
+  githubStreakEach: true, // una tarjeta con cada commit (si no, solo con el primero del día)
+  githubStreakHour: 21, // si a esa hora no hay commit, un aviso en la isla (-1 = sin aviso)
   recorderAudio: true, // el grabador también guarda el sonido del equipo
   automations: [], // reglas «cuando pase X, haz Y» (main/plus/automations-core.js)
   // Premium · tanda 5
@@ -582,7 +585,8 @@ function validateSettings(data) {
   result.musicPulse = result.musicPulse !== false;
   for (const key of ['wellbeingEyes', 'wellbeingPosture', 'pcMonitorAlerts', 'startupSummary', 'liveActivities']) result[key] = result[key] !== false;
   result.focusBlock = result.focusBlock === true;
-  for (const key of ['michiLevels', 'gamerMode', 'githubAlerts', 'recorderAudio']) result[key] = result[key] !== false;
+  for (const key of ['michiLevels', 'gamerMode', 'githubAlerts', 'githubStreak', 'githubStreakEach', 'recorderAudio']) result[key] = result[key] !== false;
+  result.githubStreakHour = require('./plus/commits-core').cleanHour(result.githubStreakHour);
   result.gamerLimitMinutes = [0, 60, 90, 120, 180, 240].includes(Number(result.gamerLimitMinutes)) ? Number(result.gamerLimitMinutes) : 0;
   result.automations = require('./plus/automations-core').normalizeRules(result.automations);
   result.plugins = require('./plus/plugins-core').cleanEnabled(result.plugins);

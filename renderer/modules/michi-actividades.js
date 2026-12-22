@@ -1,10 +1,11 @@
 // =============================================================================
 //  renderer/modules/michi-actividades.js — Las actividades de la isla dibujada
 // -----------------------------------------------------------------------------
-//  Descargas, copias, comandos, la próxima reunión y los temporizadores: qué
-//  forma toca, con qué datos se dibuja y qué hace cada botón. El dibujo está en
-//  vendor/michi-isla.js («actividad», «reunion», «cuenta»… y sus formas abiertas)
-//  y el bucle, el puntero y los clics, en michi-lienzo.js. Aquí no se pinta nada.
+//  Descargas, copias, comandos, la próxima reunión, los temporizadores y la racha
+//  de commits: qué forma toca, con qué datos se dibuja y qué hace cada botón. El
+//  dibujo está en vendor/michi-isla.js («actividad», «reunion», «cuenta»… y sus
+//  formas abiertas) y el bucle, el puntero y los clics, en michi-lienzo.js. Aquí no
+//  se pinta nada.
 //
 //  Cada actividad tiene su forma cerrada y, al dejar el puntero encima, la
 //  abierta con los detalles y sus botones.
@@ -22,11 +23,14 @@ const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', timer: 'cuenta', 
 /** Forma cerrada → la que se abre al dejar el puntero encima. */
 const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', cuenta: 'cuentaAbierta', actividad: 'actividadAbierta' };
 
+/** Lo que abre la isla en reposo, según dónde esté el puntero (restSpot). */
+const REST_OPENS = { racha: 'rachaAbierta' };
+
 /** Las formas abiertas: mientras se ven, la isla no está en reposo. */
-export const OPEN_SHAPES = new Set(Object.values(OPENS));
+export const OPEN_SHAPES = new Set([...Object.values(OPENS), ...Object.values(REST_OPENS)]);
 
 /** Las que entran pieza a pieza: el dibujo necesita saber cuánto llevan en pantalla. */
-const ENTERING = new Set([...OPEN_SHAPES, 'actividadLista', 'cuentaFin', 'cuentaAviso']);
+const ENTERING = new Set([...OPEN_SHAPES, 'actividadLista', 'cuentaFin', 'cuentaAviso', 'rachaAviso', 'commitNuevo']);
 export const enters = (proto) => ENTERING.has(proto);
 
 const $ = (id) => document.getElementById(id);
@@ -43,8 +47,37 @@ export function pickActivity(kind, open, now = Date.now()) {
   return closed ? ((open || alone) && OPENS[closed]) || closed : '';
 }
 
-/** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló», «Temporizador de 10 min». */
+/**
+ * Con la isla en reposo, qué hay bajo el puntero que se pueda abrir. El cuadrito de la racha mide 9 px:
+ * vale también un poco a los lados y toda la altura de la isla. `square`: dónde está dibujado.
+ */
+export function restSpot(x, square) {
+  return state.commits && square != null && x >= square - 9 && x <= square + 18 ? 'racha' : '';
+}
+
+/** Lo que queda de hoy: «2 h 45 min» y qué parte del día es (el anillo del aviso de la noche). */
+export function dayLeft(now) {
+  const d = new Date(now), end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  const minutes = Math.max(1, Math.ceil((end - now) / 60000)), h = Math.floor(minutes / 60), m = minutes % 60;
+  return { left: [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' '), leftFrac: Math.min(1, minutes / 1440) };
+}
+
+/** La racha con lo que cambia al pasar el rato («acaba en 2 h 45 min»). Se escribe una vez por minuto. */
+let fed = { of: null, minute: 0, data: null };
+export function streakFeed(now) {
+  const minute = Math.floor(now / 60000);
+  if (fed.of !== state.commits || fed.minute !== minute) fed = { of: state.commits, minute, data: state.commits && { ...state.commits, ...dayLeft(now) } };
+  return fed.data;
+}
+
+/** El dibujo de la isla en reposo: cerrada o con lo que se abrió al dejar el puntero encima. */
+export function pickRest(spot) {
+  return spot === 'racha' && state.commits ? REST_OPENS.racha : 'reposo';
+}
+
+/** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló», «Temporizador de 10 min», «Aún no hay commit hoy». */
 export function pickAlert(alertEl) {
+  if (alertEl?.dataset.kind === 'commits') return alertEl.dataset.tone === 'success' ? (state.commitCard ? 'commitNuevo' : '') : state.commits ? 'rachaAviso' : '';
   // la confirmación; «el equipo estaba dormido» es un aviso normal
   if (alertEl?.dataset.kind === 'timer') return alertEl.dataset.mode === 'note' ? 'cuentaAviso' : '';
   if (alertEl?.dataset.kind !== 'live') return '';

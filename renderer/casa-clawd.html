@@ -1197,6 +1197,37 @@
         </div>
         <p class="field-hint">Crea el token en GitHub, en Settings, Developer settings, Personal access tokens, con acceso de solo lectura a Pull requests. Michi lo guarda cifrado en este PC y mira GitHub cada 5 minutos. Para ver también las notificaciones hace falta un token clásico con el permiso <code>notifications</code>.</p>
 
+        <h4 class="settings-heading">Racha de GitHub</h4>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-githubStreak" data-key="githubStreak" class="toggle-cb">
+          <label for="setting-githubStreak">Un cuadrito junto a la hora: verde si hoy ya hice un commit</label>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-githubStreakEach" data-key="githubStreakEach" class="toggle-cb">
+          <label for="setting-githubStreakEach">Enseñar cada commit en la isla (si no, solo el primero del día)</label>
+        </div>
+        <div class="form-group">
+          <label for="setting-githubStreakHour">Avisarme si aún no hay commit</label>
+          <span class="select-wrap">
+            <select id="setting-githubStreakHour" data-key="githubStreakHour" class="select-field">
+              <option value="-1">Nunca</option>
+              <option value="19">A las 7 p. m.</option>
+              <option value="20">A las 8 p. m.</option>
+              <option value="21">A las 9 p. m.</option>
+              <option value="22">A las 10 p. m.</option>
+              <option value="23">A las 11 p. m.</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <ul class="plus-repo-list" data-repos></ul>
+        <p class="field-hint" data-repos-empty>Aún no hay carpetas de proyecto. Añade una para ver tu racha.</p>
+        <div class="setup-actions">
+          <button type="button" class="btn-secondary" data-repos-add>Añadir carpeta de proyecto</button>
+        </div>
+        <p class="field-hint" data-repos-status role="status" aria-live="polite"></p>
+        <p class="field-hint">Cuenta los commits que haces tú, mirando git en este PC: funciona sin internet y también con proyectos privados. No hace falta el token. Deja el puntero sobre el cuadrito para ver la racha y tus últimas semanas. Son las mismas carpetas de «Michi con personalidad».</p>
+
         <h4 class="settings-heading">Automatizaciones</h4>
         <ul class="plus-auto-list" id="plus-auto-list"></ul>
         <p class="field-hint" id="plus-auto-empty">Todavía no tienes reglas.</p>
@@ -1274,12 +1305,12 @@
           <input type="checkbox" id="setting-michiLateNight" data-key="michiLateNight" class="toggle-cb">
           <label for="setting-michiLateNight">De noche, bostezar y recordarme descansar</label>
         </div>
-        <ul class="plus-repo-list" id="plus-mood-repos"></ul>
-        <p class="field-hint" id="plus-mood-empty">Aún no hay carpetas de proyecto. Añade una para que Michi celebre tus commits.</p>
+        <ul class="plus-repo-list" id="plus-mood-repos" data-repos></ul>
+        <p class="field-hint" id="plus-mood-empty" data-repos-empty>Aún no hay carpetas de proyecto. Añade una para que Michi celebre tus commits.</p>
         <div class="setup-actions">
-          <button type="button" class="btn-secondary" id="btn-plus-mood-add">Añadir carpeta de proyecto</button>
+          <button type="button" class="btn-secondary" id="btn-plus-mood-add" data-repos-add>Añadir carpeta de proyecto</button>
         </div>
-        <p class="field-hint" id="plus-mood-status" role="status" aria-live="polite"></p>
+        <p class="field-hint" id="plus-mood-status" data-repos-status role="status" aria-live="polite"></p>
         <p class="field-hint">Michi mira solo el nombre de la app que tienes delante (programar, estudiar, jugar, diseñar o chatear) y hace un gesto, como mucho uno cada 20 minutos por tipo. De tus carpetas de proyecto solo lee el registro de commits de git; nunca abre tu código. Cada commit suma 5 puntos al nivel del Michi. Si no usas el PC un rato, se duerme.</p>
 
         <h4 class="settings-heading">Historial de tu día</h4>

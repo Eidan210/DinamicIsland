@@ -428,6 +428,9 @@
    Acabado sobrio: una tarjeta, un solo botón lleno y lo demás como texto. */
 
 /* Fila del aviso */
+/* un commit: el logo de GitHub va en blanco o en negro, sin teñirlo */
+.panel .notice[data-kind="commits"] .notice-icon { background: rgba(var(--ink), 0.1); color: rgb(var(--ink)); }
+.panel .notice[data-kind="commits"] .notice-icon svg { width: 18px; height: 18px; }
 .panel .notice-phone { display: inline-flex; align-items: center; gap: 4px; }
 .panel .notice-phone svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .panel .notice-icon[data-from-phone="true"] svg { fill: none; stroke: currentColor; stroke-width: 1.7; }

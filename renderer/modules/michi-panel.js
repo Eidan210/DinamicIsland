@@ -133,6 +133,8 @@ export function flushTab() {
 export function panelProto() {
   const tab = curTab();
   if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; }
+  // la lista de avisos (al pulsar un aviso o con la campana) está en la página: dibujado encima, el panel la tapaba
+  if ($('notices')?.classList.contains('is-open')) return '';
   if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
   if (fullView === tab) return '';
   // Formularios y detalles que el borrador no dibuja: se ven con su página de siempre

@@ -100,10 +100,10 @@ function newCommits(text, fromBytes) {
   return fresh.split('\n').map(parseReflogLine).filter(Boolean);
 }
 
-function commitNotice(repoName, commit, count = 0) {
+function commitNotice(repoName, commit, count = 0, lines = '') {
   return {
-    title: `${LINES.commit[count % LINES.commit.length]} · ${clean(repoName, 40) || 'tu proyecto'}`,
-    text: commit.message || 'Commit sin mensaje.',
+    title: commit.message || 'Commit sin mensaje',
+    text: [`${clean(repoName, 40) || 'tu proyecto'}${lines ? `  ${lines}` : ''}`, LINES.commit[count % LINES.commit.length]].join(' · '),
   };
 }
 

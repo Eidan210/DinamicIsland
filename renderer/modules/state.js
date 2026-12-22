@@ -102,6 +102,8 @@ export const state = {
   terminal: null, // Premium · terminal en la isla: el comando de michi-actividad que se ve (plus-terminal.js)
   download: null, // Premium · la descarga que se ve en la isla (plus-live.js)
   liveItems: [], // Premium · todo lo que está en marcha: descargas, copias y comandos (plus-live.js)
+  commits: null, // Premium · racha de GitHub: lo que dibuja la isla (plus-commits.js)
+  commitCard: null, // …y el commit que se acaba de hacer, tal como estaba la cuenta
   alertKey: '', // la clave del aviso que está en la isla (notices.js)
   liveAlerted: '', // la última actividad que ya se anunció al terminar: no se repite cerrada
 

@@ -207,17 +207,26 @@ test('celebra un commit nuevo en tus carpetas, no los de antes', () => {
   env.files.set('/r/michi/.git/logs/HEAD', env.files.get('/r/michi/.git/logs/HEAD') + reflog(HASH_B, 'commit: feat: temas de la isla'));
   env.watchers.get('/r/michi/.git/logs/HEAD')();
   assert.equal(env.notices.length, 1);
-  assert.match(env.notices[0].title, /michi$/);
-  assert.equal(env.notices[0].text, 'feat: temas de la isla');
+  assert.equal(env.notices[0].title, 'feat: temas de la isla');
+  assert.match(env.notices[0].text, /^michi · ./, 'el proyecto y lo que dice Michi');
+  assert.equal(moodCore.commitNotice('michi', { message: '' }, 0, '+9 −1').text, `michi  +9 −1 · ${moodCore.LINES.commit[0]}`);
   assert.deepEqual(env.sent.at(-1)[1].kind, 'commit');
   assert.deepEqual(env.awards, [['commit', 1, HASH_B.slice(0, 12)]]);
 
   env.watchers.get('/r/michi/.git/logs/HEAD')();
   assert.equal(env.notices.length, 1, 'no se celebra dos veces');
 
+  // sin personalidad se siguen vigilando para la racha de GitHub, pero ya no celebra
+  let told = 0;
+  env.deps.streak = { sync() {}, changed: () => { told += 1; } };
   env.settings.michiPersonality = false;
   mood.syncRepos();
-  assert.equal(env.watchers.size, 0, 'apagado deja de vigilar');
+  env.files.set('/r/michi/.git/logs/HEAD', env.files.get('/r/michi/.git/logs/HEAD') + reflog(HASH_A, 'commit: otro'));
+  env.watchers.get('/r/michi/.git/logs/HEAD')();
+  assert.deepEqual([env.notices.length, env.awards.length, told], [1, 1, 1]);
+  env.settings.githubStreak = false;
+  mood.syncRepos();
+  assert.equal(env.watchers.size, 0, 'con las dos apagadas deja de vigilar');
   mood.configureForTests(null);
 });
 

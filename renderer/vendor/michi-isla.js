@@ -74,9 +74,9 @@
     cuentaAbierta: { w: 286, h: 64, r: 32 },
     cuentaFin: { w: 340, h: 64, r: 32 },
     cuentaAviso: { w: 300, h: 56, r: 28 },
-    rachaAviso: { w: 286, h: 36, r: 18 },
-    rachaAbierta: { w: 320, h: 76, r: 38 },
-    rachaSalvada: { w: 236, h: 36, r: 18 },
+    rachaAviso: { w: 340, h: 72, r: 36 },
+    rachaAbierta: { w: 400, h: 116, r: 46 },
+    commitNuevo: { w: 360, h: 72, r: 36 },
     climaAbierto: { w: 360, h: 64, r: 32 },
   };
 
@@ -754,7 +754,9 @@
   const MEET_DEMO = { phase: 'soon', c: [52, 168, 83], title: 'Daily del equipo', sub: '4:30 – 4:45 p. m. · Google Meet', status: 'Empieza en 8 min', value: 'en 8 min', join: true };
   const COUNT_DEMO = { left: 347, frac: 347 / 600, label: 'Pasta · 10 min' };
   const NOTE_DEMO = { title: 'Temporizador de 10 min', sub: 'Te aviso a las 4:28' };
-  const GIT_DEMO = { show: true, today: 3, days: 12, title: 'Racha de 12 días', sub: 'Hoy: 3 commits en DinamicIsland', week: [3, 2, 4, 1, 3, 0, 4] };
+  // `heat`: el nivel de cada día (0 a 4), de domingo a sábado y hasta hoy, como los cuadritos de tu perfil
+  const GIT_HEAT = Array.from({ length: 13 * 7 + 3 }, (_, i) => (i * 7 + (i >> 2) * 5) % 11 < 4 && i < 80 ? 0 : 1 + (i * 5 + (i >> 1)) % 4);
+  const GIT_DEMO = { show: true, today: 3, days: 12, heat: GIT_HEAT, sub: 'Hoy: 3 commits en DinamicIsland', last: { title: 'La isla enseña la racha de commits', repo: 'DinamicIsland', added: 124, removed: 18 }, left: '2 h 45 min', leftFrac: 0.115, first: true };
   const SKY_DEMO = { temp: '17°', wear: 'paraguas', rain: 1, title: 'Floridablanca · Lluvia', sub: 'Máx 22° · Mín 15° · llueve hasta las 6' };
   const daysText = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
   // «5:47» y, a partir de una hora, «1:05:47»
@@ -917,6 +919,97 @@
   }
   // cuadrito de la racha: 0 = gris (día sin commit), 1 a 4 los cuatro verdes
   function gitSquare(ctx, x, y, s, r, level, gray) { ctx.fillStyle = level > 0 ? GIT[level - 1] : `rgba(255,255,255,${gray})`; rrect(ctx, x, y, s, s, r); ctx.fill(); }
+
+  // La luz de una tarjeta, desde su icono. Se apaga antes de llegar al borde.
+  function ambient(ctx, b, x, y, r, c, a) {
+    if (a <= 0.004) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    for (const [at, k] of [[0, 1], [0.25, 0.66], [0.5, 0.31], [0.75, 0.09], [1, 0]]) g.addColorStop(at, rgbs(c, a * k));
+    ctx.fillStyle = g; ctx.fillRect(Math.max(b.x, x - r), b.y, Math.min(b.x + b.w, x + r) - Math.max(b.x, x - r), b.h);
+  }
+  // Un texto que aparece de izquierda a derecha, con el borde suave
+  function wipeText(ctx, str, x, y, size, weight, rgb, alpha, k) {
+    if (k <= 0) return;
+    if (k >= 1) { text(ctx, str, x, y, size, weight, rgbs(rgb, alpha), 'left'); return; }
+    const w = tw(ctx, str, size, weight), soft = 70, edge = x + (w + soft) * k, g = ctx.createLinearGradient(edge - soft, 0, edge, 0);
+    g.addColorStop(0, rgbs(rgb, alpha)); g.addColorStop(0.5, rgbs(rgb, alpha * 0.45)); g.addColorStop(1, rgbs(rgb, 0));
+    text(ctx, str, x, y + (1 - easeOut(k)) * 3, size, weight, g, 'left');
+  }
+  // La cuadrícula de las semanas, como la de tu perfil: una ola la enciende y lo más viejo queda más apagado
+  const HEAT_S = 9, HEAT_G = 2.6;
+  const heatWidth = (g) => Math.ceil((g.heat || []).length / 7) * (HEAT_S + HEAT_G) - HEAT_G;
+  function heatGrid(ctx, x, y, g, lt, t, still) {
+    const heat = g.heat || [], step = HEAT_S + HEAT_G, cols = Math.ceil(heat.length / 7);
+    heat.forEach((lv, i) => {
+      const c = Math.floor(i / 7), r = i % 7, today = i === heat.length - 1, e = (lt - 0.12 - c * 0.032 - r * 0.018) / 0.42, k = easeOut(clamp(e, 0, 1)), cx = x + c * step + HEAT_S / 2, cy = y + r * step + HEAT_S / 2;
+      if (k <= 0) return;
+      const old = 0.42 + 0.58 * smooth((c + 1) / (cols * 0.6)), flash = lv && e < 1.6 ? Math.sin(clamp(e / 1.6, 0, 1) * Math.PI) : 0, q = HEAT_S * (0.4 + 0.6 * k) * (1 + 0.1 * flash);
+      ctx.save(); ctx.globalAlpha *= k * Math.max(old, flash * 0.95);
+      if (today && lv) { // hoy: con su luz
+        const glow = 0.5 + (still ? 0.25 : 0.25 * (1 + Math.sin(t * 2.2))), G = ctx.createRadialGradient(cx, cy, 3, cx, cy, 11); G.addColorStop(0, `rgba(57,211,83,${0.6 * glow})`); G.addColorStop(1, 'rgba(57,211,83,0)'); ctx.fillStyle = G; ctx.fillRect(cx - 11, cy - 11, 22, 22);
+      }
+      if (today && !lv) { stroke(ctx, 1.2, 'rgba(255,255,255,0.5)'); rrect(ctx, cx - q / 2 + 0.6, cy - q / 2 + 0.6, q - 1.2, q - 1.2, 2.2); ctx.stroke(); } else gitSquare(ctx, cx - q / 2, cy - q / 2, q, 2.6, lv, 0.085);
+      if (flash > 0.02) { ctx.fillStyle = `rgba(98,246,128,${0.62 * flash})`; rrect(ctx, cx - q / 2, cy - q / 2, q, q, 2.6); ctx.fill(); }
+      ctx.restore();
+    });
+  }
+  // La onda de un commit: los cuadritos de toda la isla se encienden al pasar y se apagan detrás
+  function commitWave(ctx, b, x, y, lt, words) {
+    const k = lt / 1.25; if (k <= 0 || k >= 1) return;
+    const step = 9, s0 = 6.4, R = (1 - Math.pow(1 - k, 2.1)) * (b.w + 40), life = Math.pow(1 - k, 0.75), cols = Math.floor((b.w - 6) / step), rows = Math.floor((b.h - 4) / step), ox = b.x + (b.w - (cols - 1) * step) / 2, oy = b.y + (b.h - (rows - 1) * step) / 2;
+    ctx.save();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cx = ox + i * step, cy = oy + j * step, D = Math.hypot(cx - x, (cy - y) * 1.15), q = D - R;
+      // el frente es nítido y la cola, larga
+      const v = (q > 0 ? Math.exp(-q * q / 170) : Math.exp(-q * q / 2600)) * life * (0.55 + 0.45 * Math.abs(Math.sin(i * 12.9898 + j * 78.233)));
+      if (v < 0.03) continue;
+      const s = s0 * (0.55 + 0.45 * Math.min(1, v * 1.5)), behind = words.some((w) => cx > w[0] - 5 && cx < w[1] + 5 && Math.abs(cy - w[2]) < w[3]);
+      ctx.globalAlpha = Math.min(1, v * (behind ? 0.4 : 0.95)); ctx.fillStyle = v > 0.62 ? '#7CF09A' : v > 0.4 ? GIT[3] : v > 0.2 ? GIT[2] : GIT[1];
+      rrect(ctx, cx - s / 2, cy - s / 2, s, s, 1.9); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // El logo de GitHub, tal cual es el suyo (Octicons): blanco y sin adornos
+  let githubPath = null;
+  function githubMark(ctx, cx, cy, h) {
+    githubPath = githubPath || new Path2D('M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943');
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(h / 23, h / 23); ctx.translate(-12, -12.2); ctx.fillStyle = '#fff'; ctx.fill(githubPath); ctx.restore();
+  }
+  // La llama de la racha: por fuera de rojo a naranja, por dentro amarilla, y se mueve despacio. `lit` 0: apagada, en gris.
+  let flamePaths = null;
+  function flame(ctx, cx, cy, h, t, lit) {
+    flamePaths = flamePaths || [new Path2D('M12.9 2.2C13.4 5.5 16.1 7.2 17.7 9.9c1 1.7 1.5 3.4 1.5 5.1 0 3.9-3.1 6.8-7.2 6.8s-7.2-2.8-7.2-6.6c0-2.6 1.3-4.6 2.9-6.1.2 1.5.8 2.5 1.8 3.1-.3-3.8.8-7.6 3.4-10Z'), new Path2D('M12.1 11.4c2.1 1.5 3.7 3.2 3.7 5.4 0 2.3-1.6 3.9-3.8 3.9s-3.8-1.6-3.8-3.7c0-1.6.8-2.8 1.8-3.8.3.8.7 1.3 1.3 1.6.1-1.2.3-2.3.8-3.4Z')];
+    const s = h / 19.6, sway = (f, p) => 0.05 * Math.sin(t * f + p) + 0.025 * Math.sin(t * f * 1.9 + p * 2), lick = (f, p) => 1 + 0.028 * Math.sin(t * f + p);
+    const paint = (path, sk, sy, fill) => { ctx.save(); ctx.translate(cx, cy + h / 2); ctx.transform(1, 0, -sk, sy, 0, 0); ctx.scale(s, s); ctx.translate(-12, -21.8); ctx.fillStyle = fill; ctx.fill(path); ctx.restore(); };
+    if (!lit) { paint(flamePaths[0], 0, 1, 'rgba(255,255,255,0.24)'); return; }
+    const o = ctx.createLinearGradient(0, 2, 0, 22); o.addColorStop(0, '#FF453A'); o.addColorStop(0.42, '#FF7A1A'); o.addColorStop(1, '#FFB21E');
+    const i = ctx.createLinearGradient(0, 11, 0, 21); i.addColorStop(0, '#FFC53A'); i.addColorStop(1, '#FFF1B0');
+    paint(flamePaths[0], sway(3.1, 0), lick(5.3, 0), o); paint(flamePaths[1], sway(3.7, 1.4), lick(6.1, 1), i);
+  }
+  // Un número que cambia cifra a cifra: solo se mueven las que son distintas
+  function rollNumber(ctx, from, to, x, y, size, k, align) {
+    const b = String(to), a = String(from).padStart(b.length, ' '), w = tw(ctx, b, size, 600); let at = align === 'center' ? x - w / 2 : x;
+    for (let i = 0; i < b.length; i++) {
+      const cw = tw(ctx, b[i], size, 600), cx = at + cw / 2, move = size * 0.62;
+      if (k >= 1 || a[i] === b[i]) text(ctx, b[i], cx, y, size, 600, C.text, 'center');
+      else {
+        const q = clamp(k, 0, 1), e = 1 - Math.pow(1 - q, 3);
+        ctx.save(); ctx.globalAlpha *= 1 - smooth(q * 1.7); text(ctx, a[i], cx, y - move * e, size * (1 - 0.2 * e), 600, C.text, 'center'); ctx.restore();
+        ctx.save(); ctx.globalAlpha *= smooth(q * 1.7 - 0.35); text(ctx, b[i], cx, y + move * (1 - e), size * (0.8 + 0.2 * e), 600, C.text, 'center'); ctx.restore();
+      }
+      at += cw;
+    }
+    return w;
+  }
+  // Una cifra con su palabra debajo, centrada en el arco de la derecha
+  function countBlock(ctx, cx, cy, n, word, k, from) {
+    rollNumber(ctx, from == null ? n : from, n, cx, cy - 7, n > 999 ? 17 : n > 99 ? 20 : 25, k, 'center');
+    text(ctx, word, cx, cy + 13, 11, 500, C.text2, 'center');
+  }
+  const dayWord = (n) => (n === 1 ? 'día' : 'días');
+  const diffParts = (m) => [m.added && ['+' + m.added, '#30D158'], m.removed && ['−' + m.removed, '#FF6961']].filter(Boolean);
+  const diffWidth = (ctx, m) => diffParts(m).reduce((w, [p]) => w + 7 + tw(ctx, p, 12.5, 500), 0);
+  const nightText = (g) => ({ title: 'Aún no hay commit hoy', sub: g.days > 0 ? `Tu racha acaba en ${g.left}` : `Quedan ${g.left} para empezar una racha` });
 
   // luna del reposo: un círculo menos otro
   function smallMoon(ctx, x, y) {
@@ -1106,9 +1199,9 @@
     },
     cuentaFin(ctx, d) { const c = d.count || COUNT_DEMO; return Math.max(336, 58 + clamp(Math.max(tw(ctx, c.title || '¡Tiempo!', 15, 700), tw(ctx, c.label || '', 11.5, 500)), 70, 170) + 24 + 170); },
     cuentaAviso(ctx, d) { const n = d.note || NOTE_DEMO; return clamp(52 + Math.max(tw(ctx, n.title, 13.5, 600), tw(ctx, n.sub, 11.5, 500)) + (n.done === false ? 28 : 91), 240, 400); },
-    rachaAviso(ctx, d) { const g = d.streak || GIT_DEMO; return 42 + tw(ctx, 'Aún no hay commit hoy', 13, 600) + (g.days > 0 ? 40 + tw(ctx, daysText(g.days), 12.5, 600) : 6) + 16; },
-    rachaSalvada(ctx, d) { const g = d.streak || GIT_DEMO; return 34 + tw(ctx, 'Racha: ' + daysText(g.days), 13, 600) + 68 + 45; },
-    rachaAbierta(ctx, d) { const g = d.streak || GIT_DEMO; return clamp(20 + Math.max(tw(ctx, g.title, 14, 600), tw(ctx, g.sub, 11.5, 500), 134) + 57 + 60, 300, 390); },
+    rachaAviso(ctx, d) { const g = d.streak || GIT_DEMO, L = nightText(g); return clamp(74 + Math.max(tw(ctx, L.title, 15.5, 600), tw(ctx, L.sub, 12.5, 500)) + (g.days > 0 ? 84 : 36), 280, 420); },
+    rachaAbierta(ctx, d) { const g = d.streak || GIT_DEMO; return clamp(28 + Math.max(32 + tw(ctx, String(g.days), 34, 600) + 8 + tw(ctx, dayWord(g.days), 16, 600), tw(ctx, g.sub, 13, 500), tw(ctx, g.last?.title || '', 12.5, 500)) + 26 + heatWidth(g) + 28, 350, 450); },
+    commitNuevo(ctx, d) { const m = (d.commit || GIT_DEMO).last || {}; return clamp(74 + Math.max(tw(ctx, m.title || 'Commit guardado', 15.5, 600), tw(ctx, m.repo || '', 12.5, 500) + diffWidth(ctx, m)) + 84, 280, 430); },
     climaAbierto(ctx, d) { const w = d.sky || SKY_DEMO; return clamp(CLIMA_X(ctx, w) + Math.max(tw(ctx, w.title, 13, 600), tw(ctx, w.sub, 11.5, 500)) + 84, 290, 460); },
     claude: (ctx, d) => FIT_L.claude(ctx, d).w,
     hecho: (ctx, d) => FIT_L.hecho(ctx, d).w,
@@ -1299,38 +1392,43 @@
       // sin check si lo que contesta es que no se pudo
       if (kc > 0 && n.done !== false) { ctx.save(); ctx.translate(b.x + b.w - 26, cy); ctx.scale(kc, kc); check(ctx, 0, 0, 11, '#30D158', E.fade(0.44, 0.3), 2.2); ctx.restore(); }
     },
-    // De noche, si hoy todavía no hubo commit
+    // De noche, si hoy todavía no hubo commit: la llama dentro de lo que queda de día
     rachaAviso(ctx, b, t, d) {
-      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaAviso'), kt = E.fade(0.2), dx = (1 - kt) * 6, grid = [2, 4, 3, 3, 2, 1, 1, 0, 0];
-      grid.forEach((lv, i) => { const k = E.pop(0.06 + i * 0.035); if (k <= 0) return; const x = b.x + 12 + (i % 3) * 6 + 2.4, y = cy - 8.4 + Math.floor(i / 3) * 6 + 2.4; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); gitSquare(ctx, -2.4, -2.4, 4.8, 1.3, lv, 0.1); ctx.restore(); });
-      ctx.save(); ctx.globalAlpha *= kt; text(ctx, 'Aún no hay commit hoy', b.x + 42 + dx, cy + 0.5, 13, 600, C.text, 'left'); ctx.restore();
-      if (g.days > 0) { ctx.save(); ctx.globalAlpha *= E.fade(0.32); text(ctx, daysText(g.days), b.x + b.w - 16, cy + 0.5, 12.5, 600, GIT[3], 'right'); ctx.restore(); }
-    },
-    // El puntero sobre el cuadrito: la racha, lo de hoy y la semana
-    rachaAbierta(ctx, b, t, d) {
-      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaAbierta'), kt = E.fade(0.14), dy = (1 - kt) * 6, week = g.week || [], top = Math.max(1, ...week), km = E.pop(0.24), wave = !d.still && t % 5 < 1.8;
-      ctx.save(); ctx.globalAlpha *= kt;
-      text(ctx, fit(ctx, g.title, b.w - 100, 14, 600), b.x + 20, b.y + 21.5 + dy, 14, 600, C.text, 'left');
-      text(ctx, fit(ctx, g.sub, b.w - 96, 11.5, 500), b.x + 20, b.y + 40 + dy, 11.5, 500, C.text2, 'left'); ctx.restore();
-      week.forEach((n, i) => {
-        const k = E.pop(0.2 + i * 0.035); if (k <= 0) return; const x = b.x + 20 + i * 20 + 7, y = b.y + 59;
-        ctx.save(); ctx.translate(x, y); ctx.scale(k, k); gitSquare(ctx, -7, -7, 14, 4, n > 0 ? Math.ceil(4 * n / top) : 0, 0.12);
-        if (i === week.length - 1 && !n) { stroke(ctx, 1.2, 'rgba(255,255,255,0.3)'); rrect(ctx, -6.4, -6.4, 12.8, 12.8, 3.5); ctx.stroke(); }
-        ctx.restore();
-      });
-      if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); kitten(ctx, g.today > 0 ? 'saludando' : 'sentado', b.x + b.w - 44, cy, 32 * (0.85 + 0.15 * clamp(km, 0, 1.1)), 0, { tilt: g.today > 0 && wave ? Math.sin(t * 9) * 0.06 : 0 }); ctx.restore(); }
-    },
-    // El commit que salva el día
-    rachaSalvada(ctx, b, t, d) {
-      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaSalvada'), ki = E.pop(0.08, 0.6), kt = E.fade(0.18), mx = b.x + b.w - 34;
-      if (ki > 0) { ctx.save(); ctx.translate(b.x + 20, cy); ctx.scale(ki, ki); gitSquare(ctx, -6, -6, 12, 3.2, 4); ctx.restore(); }
-      ctx.save(); ctx.globalAlpha *= kt; text(ctx, 'Racha: ' + daysText(g.days), b.x + 34 + (1 - kt) * 6, cy + 0.5, 13, 600, C.text, 'left'); ctx.restore();
-      // destellos verdes dentro de la isla
-      if (E.lt > 0.3 && E.lt < 9 && !d.still) for (let i = 0; i < 7; i++) {
-        const k = ((E.lt - 0.3) * 0.75 + i * 0.29) % 1, live = E.lt < 2.6 ? 1 : clamp(1 - (E.lt - 2.6) / 0.4, 0, 1), x = mx + ((i * 23) % 47) - 25, y = cy - 13 + ((i * 11) % 27), r = 2.6 * Math.sin(k * Math.PI) * live;
-        if (r > 0.2) { ctx.fillStyle = i % 3 ? GIT[3] : '#A6F5B4'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill(); }
+      const g = d.streak || GIT_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'rachaAviso'), T = nightText(g), ki = E.pop(0.06, 0.6), kn = E.fade(0.42), x = b.x + 36, R = 22, breath = d.still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.1);
+      ambient(ctx, b, x, cy + 4, 150, [255, 122, 26], (0.24 + 0.08 * breath) * E.fade(0.1, 0.7));
+      if (ki > 0) {
+        ctx.save(); ctx.globalAlpha *= clamp(ki, 0, 1); ctx.translate(x, cy); ctx.scale(0.7 + 0.3 * ki, 0.7 + 0.3 * ki);
+        const span = Math.PI * 2 * clamp(g.leftFrac * E.fade(0.2, 1), 0.012, 1), c = ctx.createConicGradient(-Math.PI / 2 - 0.12, 0, 0); c.addColorStop(0, '#FFB21E'); c.addColorStop(clamp(span / 6.283 + 0.04, 0.05, 0.98), '#FF453A'); c.addColorStop(1, '#FFB21E');
+        stroke(ctx, 3.2, 'rgba(255,255,255,0.13)'); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + span); ctx.stroke();
+        flame(ctx, 0, -0.5, 24, d.still ? 0 : t, true); ctx.restore();
       }
-      const km = E.pop(0.16); if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); michiHop(ctx, 'sentado', mx, cy + 1, 22, E.lt < 1.2 ? (E.lt - 0.35) / 0.7 : (E.lt - 1.35) / 0.7); ctx.restore(); }
+      wipeText(ctx, T.title, b.x + 74, b.y + 27, 15.5, 600, [255, 255, 255], 1, d.still ? 1 : (E.lt - 0.16) / 0.55); wipeText(ctx, T.sub, b.x + 74, b.y + 47.5, 12.5, 500, [255, 255, 255], 0.6, d.still ? 1 : (E.lt - 0.26) / 0.55);
+      if (g.days > 0) { ctx.save(); ctx.globalAlpha *= kn; countBlock(ctx, b.x + b.w - 40, cy, g.days, dayWord(g.days), 1); ctx.restore(); }
+    },
+    // El puntero sobre el cuadrito: la racha, lo último que hiciste y tus últimas semanas
+    rachaAbierta(ctx, b, t, d) {
+      const g = d.streak || GIT_DEMO, E = entrance(d, 'rachaAbierta'), kf = E.pop(0.06, 0.55), kt = E.fade(0.1), x = b.x + 28, gx = b.x + b.w - 28 - heatWidth(g), room = gx - 26 - x, lit = g.today > 0, y = b.y + 35;
+      if (lit) ambient(ctx, b, x + 10, y, 130, [255, 122, 26], 0.22 * E.fade(0.1, 0.7) * (d.still ? 0.85 : 0.85 + 0.15 * Math.sin(t * 2.1)));
+      if (kf > 0) { ctx.save(); ctx.globalAlpha *= clamp(kf, 0, 1); flame(ctx, x + 10.5, y - 0.5, 27 * (0.7 + 0.3 * kf), d.still ? 0 : t, lit); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha *= kt; const up = d.still ? 1 : E.fade(0.08, 0.8), n = Math.round(g.days * up), w = tw(ctx, String(g.days), 34, 600); text(ctx, String(n), x + 31, y + 0.5, 34, 600, C.text, 'left'); text(ctx, dayWord(g.days), x + 31 + w + 7, y + 6.6, 16, 600, C.text2, 'left'); ctx.restore();
+      wipeText(ctx, fit(ctx, g.sub, room, 13, 500), x, b.y + 69, 13, 500, [255, 255, 255], 0.95, d.still ? 1 : (E.lt - 0.18) / 0.5);
+      if (g.last?.title) wipeText(ctx, fit(ctx, g.last.title, room, 12.5, 500), x, b.y + 88.5, 12.5, 500, [255, 255, 255], 0.56, d.still ? 1 : (E.lt - 0.26) / 0.5);
+      heatGrid(ctx, gx, b.y + (b.h - 7 * HEAT_S - 6 * HEAT_G) / 2, g, E.lt, t, d.still);
+    },
+    // Acabas de hacer un commit: una onda recorre la isla y queda su mensaje, dónde y cuántas líneas; a la derecha, la racha
+    // (el primero del día) o los de hoy
+    commitNuevo(ctx, b, t, d) {
+      const g = d.commit || GIT_DEMO, m = g.last || {}, cy = b.y + b.h / 2, E = entrance(d, 'commitNuevo'), ki = E.pop(0.04, 0.6), kn = E.fade(0.36), x = b.x + 74, room = b.w - 74 - 78, ix = b.x + 36, beat = clamp(1 - Math.abs(E.lt - 0.75) / 0.45, 0, 1);
+      ambient(ctx, b, ix, cy, 170, [48, 209, 88], (0.2 + 0.22 * smooth(beat)) * E.fade(0.15, 0.5));
+      if (!d.still && E.lt < 1.8) commitWave(ctx, b, ix, cy, E.lt - 0.5, [[x, x + Math.min(room, tw(ctx, m.title || '', 15.5, 600)), b.y + 27, 10], [x, x + Math.min(room, tw(ctx, m.repo || '', 12.5, 500) + diffWidth(ctx, m)), b.y + 47.5, 8], [b.x + b.w - 58, b.x + b.w - 22, cy, 22]]);
+      // el logo llega a media luz y se enciende al salir la onda
+      if (ki > 0) { ctx.save(); ctx.globalAlpha *= clamp(ki * 1.4, 0, 1) * (d.still ? 1 : 0.62 + 0.38 * smooth((E.lt - 0.38) / 0.24)); githubMark(ctx, ix, cy, 46 * (0.6 + 0.4 * ki) * (1 + 0.06 * Math.sin(beat * Math.PI / 2))); ctx.restore(); }
+      wipeText(ctx, fit(ctx, m.title || 'Commit guardado', room, 15.5, 600), x, b.y + 27, 15.5, 600, [255, 255, 255], 1, d.still ? 1 : (E.lt - 0.18) / 0.55);
+      const repo = fit(ctx, m.repo || '', room - diffWidth(ctx, m), 12.5, 500), k2 = d.still ? 1 : (E.lt - 0.28) / 0.55; let at = x + tw(ctx, repo, 12.5, 500);
+      wipeText(ctx, repo, x, b.y + 47.5, 12.5, 500, [255, 255, 255], 0.6, k2);
+      ctx.save(); ctx.globalAlpha *= clamp(k2 * 1.6 - 0.6, 0, 1); for (const [part, col] of diffParts(m)) { text(ctx, part, at + 7, b.y + 47.5, 12.5, 500, col, 'left'); at += 7 + tw(ctx, part, 12.5, 500); } ctx.restore();
+      const n = g.first ? g.days : g.today;
+      ctx.save(); ctx.globalAlpha *= kn; countBlock(ctx, b.x + b.w - 40, cy, n, g.first ? dayWord(n) : 'hoy', d.still ? 1 : clamp((E.lt - 0.72) / 0.5, 0, 1), n > 1 ? n - 1 : null); ctx.restore();
     },
     // El puntero sobre la isla en reposo: el tiempo que hace en una línea
     climaAbierto(ctx, b, t, d) {
@@ -3939,7 +4037,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

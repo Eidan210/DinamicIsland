@@ -324,10 +324,12 @@ function initTanda5() {
 }
 
 // ---------- 12 funciones más · tanda A: personalidad y copia de seguridad ----------
+// Las carpetas de proyecto valen para celebrar tus commits y para la racha de GitHub: la misma lista en los dos sitios.
+const reposParts = (part) => document.querySelectorAll(`[data-repos${part}]`);
 function renderMood(view) {
   if (!view || !$('plus-mood-repos')) return;
   const repos = Array.isArray(view.repos) ? view.repos : [];
-  $('plus-mood-repos').replaceChildren(...repos.map((repo) => {
+  for (const list of reposParts('')) list.replaceChildren(...repos.map((repo) => {
     const li = el('li');
     const info = el('div', 'plus-repo-info');
     info.append(el('strong', '', repo.name), el('small', '', repo.ok ? repo.path : `${repo.path} · ya no tiene git`));
@@ -337,9 +339,9 @@ function renderMood(view) {
     li.append(info, remove);
     return li;
   }));
-  $('plus-mood-empty').hidden = repos.length > 0;
-  $('btn-plus-mood-add').disabled = !view.premium;
-  $('plus-mood-status').textContent = view.error || '';
+  for (const empty of reposParts('-empty')) empty.hidden = repos.length > 0;
+  for (const add of reposParts('-add')) add.disabled = !view.premium;
+  for (const status of reposParts('-status')) status.textContent = view.error || '';
 }
 
 const dateLabel = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : 'fecha desconocida');
@@ -375,10 +377,10 @@ function reviewBackup(result) {
 
 function initTandaA() {
   if (!$('plus-mood-repos') || !notch.plus.mood) return;
-  $('btn-plus-mood-add').addEventListener('click', async () => {
-    $('btn-plus-mood-add').disabled = true;
+  for (const add of reposParts('-add')) add.addEventListener('click', async () => {
+    add.disabled = true;
     renderMood(await notch.plus.moodAddRepo().catch(() => null));
-    $('btn-plus-mood-add').disabled = false;
+    add.disabled = false;
   });
   $('btn-plus-backup-export').addEventListener('click', async () => {
     const result = await notch.plus.backupExport().catch(() => null);

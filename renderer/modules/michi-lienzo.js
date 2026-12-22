@@ -39,7 +39,7 @@ import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
-import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pressActivity, shake } from './michi-actividades.js';
+import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pickRest, pressActivity, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
@@ -97,7 +97,9 @@ const area = { x: 0, y: 0, w: 0, h: 0, calm: false };
 let mode = 'html';
 let proto = '';
 let hoverOpen = false; // el puntero lleva un momento sobre la isla cerrada: la actividad se ve abierta
+let restOpen = ''; // …o, con la isla en reposo, lo que hay debajo (el cuadrito de la racha)
 const pointer = { x: -1, y: -1 }; // dónde está, dentro de la isla
+let commitSeen = null, commitAt = 0; // el commit de la tarjeta y desde cuándo
 let prevBox = null;
 let showFps = false;
 let suspended = false;
@@ -121,7 +123,7 @@ let buds = null; // el último estado de los audífonos (batería de cada uno y 
 function pick() {
   const shape = state.shape;
   // La mini-muesca (ocultar en reposo) se ve igual que el reposo del borrador; sigue dejando pasar los clics.
-  if (shape === 'pill' || shape === 'mini') return greetingVisible() ? ['lienzo', 'saludo'] : ['lienzo', 'reposo'];
+  if (shape === 'pill' || shape === 'mini') return ['lienzo', greetingVisible() ? 'saludo' : pickRest(restOpen)];
   if (shape === 'activity') {
     const kind = island.dataset.activity;
     if (kind === 'music') return ['lienzo', 'musica'];
@@ -263,9 +265,14 @@ function feed(d, t, now, dt = 1 / 60) {
   }
   d.clock = clock(now);
   d.showClock = state.settings.islandClock !== false;
+  d.streak = streakFeed(now);
+  d.commit = state.commitCard;
   // desde cuándo se ve este estado: sus piezas entran una detrás de otra (las del anterior ya no)
   d.liveFor = proto;
   if (enters(proto)) d.liveT = d.still ? 9 : isl.t - isl.changedAt;
+  // otro commit con la tarjeta del anterior aún a la vista: el número vuelve a subir, sin entrar otra vez desde cero
+  if (commitSeen !== d.commit) { commitSeen = d.commit; commitAt = isl.t; }
+  if (proto === 'commitNuevo' && !d.still && commitAt > isl.changedAt + 0.5) d.liveT = isl.t - commitAt + 0.6;
   feedActivity(proto, d, now);
   const { media, pomodoro, battery } = state;
   if (proto === 'musica' || proto === 'musicaAbierta') {
@@ -799,7 +806,11 @@ function frame(ms) {
     else hoverHits(drawnHits(), isl.data, dt);
     // en pasos cortos: los muelles son estables aunque el cuadro llegue tarde
     if (!reduced) for (let left = dt; left > 1e-4; left -= 1 / 20) isl.step(Math.min(left, 1 / 20));
-    else isl.t += dt;
+    else {
+      isl.t += dt;
+      // las animaciones se apagaron a mitad de un cambio de tamaño: llega de una vez a su sitio, que los muelles ya no andan
+      if (!isl.settled()) { isl.snap(isl.w.target, isl.h.target, isl.r.target); isl.press.x = isl.press.target; isl.press.v = 0; }
+    }
     const W = isl.w.x;
     const H = isl.h.x;
     box = { x: middle - W / 2 - 70, y: isl.top - 40, w: W + 140, h: H + 110 };
@@ -1332,23 +1343,38 @@ export function initMichiLienzo() {
     .some((r) => pointer.x >= r.x - 3 && pointer.x <= r.x + r.w + 3 && pointer.y >= r.y - 5 && pointer.y <= r.y + r.h + 5);
   const openLive = () => {
     liveOpen = 0;
-    if (!canOpen(proto)) return;
-    if (onButton()) { liveOpen = setTimeout(openLive, 160); return; }
-    hoverOpen = true;
+    if (proto === 'reposo') {
+      restOpen = restSpot(pointer.x / domScale(), M.H.restLayout(ctx, isl.data).square);
+      if (!restOpen) return;
+    } else {
+      if (!canOpen(proto)) return;
+      if (onButton()) { liveOpen = setTimeout(openLive, 160); return; }
+      hoverOpen = true;
+    }
     apply();
     wake();
   };
-  const armOpen = () => { if (!hoverOpen && !liveOpen && canOpen(proto)) liveOpen = setTimeout(openLive, 280); };
-  island.addEventListener('pointerenter', () => { clearTimeout(liveClose); armOpen(); });
-  // …y si la isla cambió con el puntero ya encima (se fue un aviso, llegó una reunión), al moverlo
-  island.addEventListener('pointermove', armOpen);
-  island.addEventListener('pointerleave', () => {
+  const armOpen = () => {
+    if (!liveOpen && (proto === 'reposo' ? state.commits : !hoverOpen && canOpen(proto))) liveOpen = setTimeout(openLive, 280);
+  };
+  const stayOpen = () => { clearTimeout(liveClose); liveClose = 0; };
+  const closeSoon = () => {
     clearTimeout(liveOpen);
     liveOpen = 0;
-    if (!hoverOpen) return;
-    clearTimeout(liveClose);
-    liveClose = setTimeout(() => { hoverOpen = false; apply(); wake(); }, 700);
-  });
+    if ((hoverOpen || restOpen) && !liveClose) liveClose = setTimeout(() => { liveClose = 0; hoverOpen = false; restOpen = ''; apply(); wake(); }, 700);
+  };
+  // la isla en reposo deja pasar el ratón: si despierta con el puntero ya encima y quieto, nadie avisa de que entró
+  const alreadyIn = () => {
+    if (state.shape !== 'pill' || !state.pointerInside || liveOpen || restOpen) return;
+    const r = island.getBoundingClientRect(), x = state.lastPointer.x - r.left, y = state.lastPointer.y - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) return;
+    pointer.x = x; pointer.y = y;
+    armOpen();
+  };
+  island.addEventListener('pointerenter', () => { stayOpen(); armOpen(); });
+  // …y si la isla cambió con el puntero ya encima (se fue un aviso, llegó una reunión), al moverlo
+  island.addEventListener('pointermove', armOpen);
+  island.addEventListener('pointerleave', closeSoon);
   island.addEventListener('pointerdown', (event) => { if (mode === 'lienzo' && event.target === island && !proto.startsWith('panel')) { isl.tap(); wake(); } });
   // el puntero sobre la isla: los botones dibujados se aclaran al pasar y se hunden al presionar
   const track = (event, down) => {
@@ -1392,6 +1418,7 @@ export function initMichiLienzo() {
   document.addEventListener('pointermove', (event) => {
     const el = event.target instanceof Element ? event.target.closest('#stage :is(button, [role="button"], [role="tab"], [role="radio"], a, label.toggle, .chip):not(:disabled)') : null;
     markHover(el);
+    if (restOpen && !island.contains(event.target)) closeSoon(); // …y si nadie avisó de que entró, tampoco de que salió
     // Barra inteligente: con el puntero acercándose ya vuelve a su tamaño (no espera a tocarla)
     if (smart.on && smart.idle) {
       const r = island.getBoundingClientRect();
@@ -1400,8 +1427,8 @@ export function initMichiLienzo() {
   }, { passive: true });
   document.addEventListener('pointerdown', () => hovered?.classList.add('mi-press'), { passive: true });
   window.addEventListener('pointerup', () => hovered?.classList.remove('mi-press'), { passive: true });
-  document.addEventListener('pointerleave', () => markHover(null));
-  onShapeChange(() => apply());
+  document.addEventListener('pointerleave', () => { markHover(null); closeSoon(); });
+  onShapeChange(() => { apply(); alreadyIn(); });
   // lo copiado, la bandeja, sus fotos y lo que escribes en «Buscar»: con «reducir movimiento» la isla
   // no pinta sola, así que cada cambio pide su cuadro
   onTrayChange?.(() => wake());
@@ -1436,7 +1463,7 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('decision'), ['data-compact', 'data-kind']);
   watchAttr(document.getElementById('ai-translate-pane'), ['data-translating']);
   for (const id of ['ai-ocr-pane', 'ai-screen-preview-wrap', 'ai-input-app-chip', 'ai-input-response-wrap']) watchAttr(document.getElementById(id), ['hidden']);
-  for (const id of ['clip-detail', 'agenda-task-drawer', 'agenda-event-drawer', 'agenda-ical-drawer', 'airpods-panel']) watchAttr(document.getElementById(id), ['hidden', 'data-open', 'aria-hidden']);
+  for (const id of ['clip-detail', 'agenda-task-drawer', 'agenda-event-drawer', 'agenda-ical-drawer', 'airpods-panel', 'notices']) watchAttr(document.getElementById(id), ['hidden', 'data-open', 'aria-hidden']);
   window.addEventListener('michi:airpods-open', () => { apply(); wake(); });
   // Pantalla completa / modo juego: el reloj de animaciones se suspende y el lienzo también
   const root = document.documentElement;

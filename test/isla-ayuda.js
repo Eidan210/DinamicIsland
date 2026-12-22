@@ -15,6 +15,9 @@ function pageModule(file, given, out) {
   return new Function(...Object.keys(given), `${source}\nreturn { ${out.join(', ')} };`)(...Object.values(given));
 }
 
+// los trazados (el logo de GitHub, la llama) solo existen en el navegador
+globalThis.Path2D ||= class {};
+
 /** Un lienzo falso: apunta cada texto con su transparencia. */
 function fakeCtx() {
   const st = { globalAlpha: 1, font: '10px x' };

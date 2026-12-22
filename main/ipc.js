@@ -93,6 +93,12 @@ function registerIpcHandlers() {
       if (cleanKey === 'screenMode') {
         try { require('./plus/screens').syncScreens(); } catch {}
       }
+      if (cleanKey === 'githubStreak' || cleanKey === 'michiPersonality') {
+        try { require('./plus/mood').syncRepos(); } catch {}
+      }
+      if (cleanKey === 'githubStreakHour') {
+        try { require('./plus/commits').syncCommits(); } catch {}
+      }
       if (cleanKey === 'studyStreak' || cleanKey.startsWith('streak')) {
         try { require('./plus/streak').syncStreak(); } catch {}
       }
@@ -115,7 +121,10 @@ function registerIpcHandlers() {
   onRendererMessage('casa:open-tray', () => notchWindow.openTab('clipboard', { files: true }), { casa: true });
   // la isla lleva 30 s sin usarse: Michi suelta la RAM que no está tocando
   onRendererMessage('app:rest-memory', () => require('./memory-rest').restMemory());
-  onRendererMessage('app:rest-end', () => require('./memory-rest').endRest());
+  onRendererMessage('app:rest-end', () => {
+    require('./memory-rest').endRest();
+    try { require('./plus/commits').onWake(); } catch {} // racha de GitHub: ¿hubo commits mientras tanto?
+  });
   onRendererMessage('app:open-data-folder', () => {
     try {
       const dir = typeof app?.getPath === 'function' ? app.getPath('userData') : '';

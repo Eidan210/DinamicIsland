@@ -26,7 +26,7 @@ const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Icono de cada tipo de aviso (están en index.html, al principio)
-const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync' };
+const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
 const TONES = ['info', 'success', 'warning', 'danger'];
 
@@ -178,6 +178,11 @@ export function showTimerNote({ title, sub = '', done = true }, duration) {
   presentAlert({ kind: 'timer', mode: 'note', tone: done ? 'success' : 'info', key: '', title, text: sub, variant: 'pill', duration });
 }
 
+/** Acabas de hacer un commit. No se guarda en la lista: allí ya lo deja mood.js. */
+export function showCommitNote({ title, text = '' }, duration) {
+  presentAlert({ kind: 'commits', mode: '', tone: 'success', key: '', title, text, variant: 'pill', duration });
+}
+
 function removeByKey(key) {
   const before = notices.length;
   notices = notices.filter((notice) => notice.key !== key);
@@ -212,6 +217,7 @@ export function getAlertVariant(notice) {
 export function getAlertDuration(variant, notice = null) {
   if (notice?.duration) return notice.duration;
   if (notice?.kind === 'live' && notice.tone !== 'info') return LIVE_ALERT_MS;
+  if (notice?.kind === 'commits') return 5200; // «Aún no hay commit hoy»
   if (variant === 'accessory') return 4500;
   if (variant === 'notification') return 4200;
   return variant === 'notch-drop' ? 5000 : 2500;
@@ -434,6 +440,7 @@ function createNoticeItem(group) {
   const item = document.createElement('li');
   item.className = 'notice';
   item.dataset.tone = notice.tone;
+  item.dataset.kind = notice.kind;
   if (count > 1) item.dataset.count = String(count);
 
   const icon = document.createElement('span');

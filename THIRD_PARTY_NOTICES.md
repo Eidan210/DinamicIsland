@@ -61,3 +61,16 @@ instalador: los descarga cuando la persona lo pide desde Hugging Face.
 Qwen3-4B-Instruct-2507 y Qwen3-VL-4B-Instruct (con su proyector de visión) son
 de Qwen (Alibaba Cloud) y se publican con licencia Apache 2.0, que permite
 usarlos en una app que se vende.
+
+## Octicons (el logo de GitHub en los avisos de commits)
+
+El logo de GitHub (`mark-github`) viene de Octicons
+(https://github.com/primer/octicons), publicado con licencia MIT, y se usa sin
+modificarlo para señalar los commits. GitHub y su logo son marcas de GitHub,
+Inc.; Michi no está afiliado a GitHub.
+
+```
+MIT License
+
+Copyright (c) 2026 GitHub Inc.
+```
