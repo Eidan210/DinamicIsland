@@ -1698,8 +1698,9 @@
       artWash(ctx, b, 1, d.tint);
       albumArt(ctx, x, y, 58, 14);
       const tw = b.w - (x - b.x) - 72 - 64;
-      text(ctx, fit(ctx, d.title || 'Luz de la tarde', tw, 16, 600), x + 72, y + 18, 16, 600, C.text, 'left');
-      text(ctx, fit(ctx, d.artist || 'Michi Band', tw, 14, 450), x + 72, y + 40, 14, 450, C.text2, 'left');
+      const demo = !(typeof window !== 'undefined' && window.MICHI_REAL); // la canción de ejemplo, solo en el borrador
+      text(ctx, fit(ctx, d.title || (demo ? 'Luz de la tarde' : ''), tw, 16, 600), x + 72, y + 18, 16, 600, C.text, 'left');
+      text(ctx, fit(ctx, d.artist || (demo ? 'Michi Band' : ''), tw, 14, 450), x + 72, y + 40, 14, 450, C.text2, 'left');
       kitten(ctx, 'sentado', b.x + b.w - 42, y + 22 + (d.paused ? 0 : bob(t, 4.4, 2)), 30);
       if (!d.title) waveBars(ctx, x + 72 + 118, y + 18, t, C.music, 4, 2.5, 2.5, 12);
       const py = b.y + 101, px = b.x + 64, pw = b.w - 128;
@@ -3040,14 +3041,22 @@
       else { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = lerp(28, 18, k); ctx.shadowOffsetY = lerp(10, 6, k); albumArt(ctx, ax, top, as, lerp(24, 14, k)); ctx.restore(); }
       // sin la cabina, el título usa todo el ancho (los títulos largos caben mejor)
       const tmax = lerp(b.x + b.w - 26, b.x + 270, k) - tx;
-      text(ctx, fit(ctx, d.title || 'Luz de la tarde', tmax, lerp(24, 16, k), 700), tx, ty, lerp(24, 16, k), 700, C.text, 'left');
-      text(ctx, fit(ctx, d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, ay, lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
+      // en la app, sin canción no se inventa una: «Nada sonando» (la de ejemplo es solo del borrador)
+      const empty = d.empty || (!d.title && typeof window !== 'undefined' && window.MICHI_REAL);
+      text(ctx, fit(ctx, empty ? 'Nada sonando' : d.title || 'Luz de la tarde', tmax, lerp(24, 16, k), 700), tx, ty, lerp(24, 16, k), 700, C.text, 'left');
+      text(ctx, fit(ctx, empty ? 'Pon música en cualquier app' : d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, ay, lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
       // barra y controles: a lo ancho en «portada», en columna con la letra
       const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k);
-      progressBar(ctx, px, py, pw, d.live ? 1 : d.songPos / d.songLen, t);
-      num(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
-      (d.live ? text : num)(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
-      playerIcons(ctx, px + pw / 2, py + cd, !d.paused);
+      if (empty) {
+        // sin canción: la barra vacía y sin tiempos, y los botones apagados (Michi ya duerme sobre la portada)
+        ctx.fillStyle = 'rgba(255,255,255,0.14)'; rrect(ctx, px, py, pw, 4, 2); ctx.fill();
+        ctx.save(); ctx.globalAlpha *= 0.35; playerIcons(ctx, px + pw / 2, py + cd, false); ctx.restore();
+      } else {
+        progressBar(ctx, px, py, pw, d.live ? 1 : d.songPos / d.songLen, t);
+        num(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
+        (d.live ? text : num)(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
+        playerIcons(ctx, px + pw / 2, py + cd, !d.paused);
+      }
       // la letra entra desde la derecha
       if (k > 0.02) {
         ctx.save(); ctx.globalAlpha *= clamp(k, 0, 1); ctx.translate(30 * (1 - k), 0);

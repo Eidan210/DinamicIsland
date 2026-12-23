@@ -212,12 +212,14 @@ function textOf(el) { return (el?.textContent || '').replace(/\s+/g, ' ').trim()
 
 function musicData(d) {
   const { media } = state;
+  // sin nada sonando (Windows no informa de ninguna canción): «Nada sonando» y Michi dormido, no la canción de ejemplo
+  d.empty = !media.title;
   d.title = media.title;
   d.artist = [media.artist, media.album].filter(Boolean).join(' — ') || media.artist;
   d.paused = media.status !== 'playing';
-  d.songPos = getMediaPosition();
+  d.songPos = d.empty ? 0 : getMediaPosition();
   d.songLen = media.duration || 1;
-  d.live = !(media.duration > 0); // sin duración (radio, directo): «En vivo»
+  d.live = !d.empty && !(media.duration > 0); // sin duración (radio, directo): «En vivo»
   d.pal = getMediaArt() ? artPalette() : null;
 }
 
