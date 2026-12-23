@@ -8,7 +8,7 @@
 
 'use strict';
 
-const { clipboard, desktopCapturer } = require('electron');
+const { clipboard } = require('electron');
 const { state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { sendToHelper, onHelperMessage } = require('./helper');
@@ -143,15 +143,10 @@ function handleRightCtrlDoubleTap() {
   });
 }
 
-/** Captura una miniatura de la pantalla principal reducida a 1280 px. */
+/** Captura el monitor donde está el ratón, sin la isla (tapaba parte de la pantalla), para mandarlo con la pregunta. */
 async function captureScreen() {
   try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: 1280, height: 720 },
-    });
-    if (!sources || sources.length === 0) return null;
-    return sources[0].thumbnail.toDataURL();
+    return await require('./plus/explain').captureForExplain({ maxWidth: 1568, maxHeight: 1568 });
   } catch (err) {
     console.error('[ai-quick] Error capturando pantalla:', err);
     return null;

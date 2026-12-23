@@ -10,7 +10,7 @@
 //  de main/plus/gestures-core.js (las pruebas comprueban que coinciden).
 // =============================================================================
 
-import { state } from './state.js';
+import { hasOwnControls, state } from './state.js';
 import { onPanelChange } from './panel.js';
 
 const WHEEL_THRESHOLD = 60;
@@ -42,14 +42,15 @@ export function initPlusGestures({ openPalette } = {}) {
   const settings = () => state.settings || {};
   const downAction = () => settings().gestureDown || 'palette';
   const holdAction = () => settings().gestureHold || 'off';
-  // Solo con la isla cerrada y sin una tarjeta que tenga sus propios botones.
-  const ready = () => !state.isExpanded && !['voice', 'decision'].includes(state.shape);
+  // Solo con la isla cerrada y sin una tarjeta que tenga sus propios botones o texto que leer (la IA rápida).
+  const ready = () => !state.isExpanded && !hasOwnControls();
 
   let paletteAfterExpand = false;
   let paletteTimer = null;
   onPanelChange((expanded) => {
     if (!expanded) {
       paletteAfterExpand = false;
+      clearTimeout(paletteTimer); // se cerró antes de llegar a enseñar Ctrl+K
       return;
     }
     if (!paletteAfterExpand) return;
@@ -75,8 +76,14 @@ export function initPlusGestures({ openPalette } = {}) {
   let wheelDone = false;
   island.addEventListener('wheel', (event) => {
     const action = downAction();
-    if (action === 'off' || !ready()) return;
+    if (action === 'off') return;
     const now = performance.now();
+    if (!ready()) {
+      // Leyendo la respuesta de la IA: si la tarjeta se cierra a media rueda, lo que queda de ese gesto tampoco cuenta.
+      lastWheel = now;
+      wheelDone = true;
+      return;
+    }
     if (now - lastWheel > WHEEL_GAP_MS) {
       wheelTotal = 0;
       wheelDone = false;

@@ -127,3 +127,8 @@ export const state = {
   // Dictado por voz (Fase 15, voice.js)
   voice: { status: 'idle', level: 0, transcript: '', error: null },
 };
+
+// Tarjetas con texto y botones propios: el dictado, una decisión y la IA rápida. Ahí la rueda, el clic y el
+// puntero son para leer y pulsar, nunca para abrir el panel (que las taparía).
+const OWN_CONTROLS = ['voice', 'decision', 'ai-input'];
+export const hasOwnControls = () => OWN_CONTROLS.includes(state.shape) || state.aiQuickOpen === true;

@@ -240,7 +240,8 @@ test('la isla, la Casa y los canales de la tanda D', () => {
   const gesturesJs = read('renderer/modules/plus-gestures.js');
   assert.match(gesturesJs, /window\.notch\.voice\?\.start\?\.\(\)/);
   assert.match(gesturesJs, /window\.notch\.voice\?\.stop\?\.\(\)/);
-  assert.match(gesturesJs, /\['voice', 'decision'\]\.includes\(state\.shape\)/);
+  // con el dictado, una decisión o la IA rápida no hay gestos (test/ia-pantalla.test.js)
+  assert.match(gesturesJs, /!state\.isExpanded && !hasOwnControls\(\)/);
   const tools = read('renderer/modules/premium-tools.js');
   assert.match(tools, /initPlusGestures\(\{ openPalette: palette\.open \}\)/);
 

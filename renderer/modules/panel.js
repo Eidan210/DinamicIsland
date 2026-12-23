@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { $ } from './utils.js';
-import { state } from './state.js';
+import { hasOwnControls, state } from './state.js';
 import { getActivity, handlePanelToggle, updateShape } from './island.js';
 import { showTab, showTabByOffset, paintTabIndicator } from './tabs.js';
 import { popEyes } from './eyes.js';
@@ -146,8 +146,8 @@ export function initPanel() {
   });
   // Clic en la isla → abrir. Si muestra una actividad, se abre en su página.
   island.addEventListener('click', (event) => {
-    // Con una decisión pendiente, los clics son para sus botones (ai.js).
-    if (state.isExpanded || state.shape === 'decision') return;
+    // Con una decisión pendiente, el dictado o la IA rápida, los clics son para sus botones.
+    if (state.isExpanded || hasOwnControls()) return;
     // La tarjeta del dictado y la caja de IA rápida tienen sus propios botones y texto: un clic ahí no abre el panel
     // (antes Copiar, IA y Pegar lo abrían por encima y la caja de IA quedaba tapada).
     if (event.target instanceof Element && event.target.closest('.voice-banner, .ai-input-view')) return;

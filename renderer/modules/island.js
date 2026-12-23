@@ -23,7 +23,7 @@
 // =============================================================================
 
 import { $, getMotionScale, isMotionReduced } from './utils.js';
-import { state } from './state.js';
+import { hasOwnControls, state } from './state.js';
 import { wakeEyes, lookAt, resetLook, updateMood } from './eyes.js';
 import { initIslandMorph } from './island-motion.js';
 
@@ -586,10 +586,11 @@ export function initIsland() {
       }
 
       // con «¡Tiempo!» en la isla, acercar el puntero es para tocar sus botones
-      if (state.settings.hoverToOpen && element !== timerPill && !state.isExpanded && !['mini', 'bar', 'game-prompt', 'timer'].includes(state.shape)) {
+      // y con el dictado, una decisión o la IA rápida, para leer y pulsar: abrir el panel las taparía
+      if (state.settings.hoverToOpen && element !== timerPill && !state.isExpanded && !hasOwnControls() && !['mini', 'bar', 'game-prompt', 'timer'].includes(state.shape)) {
         clearTimeout(hoverOpenTimer);
         hoverOpenTimer = setTimeout(() => {
-          if (!state.isExpanded && isPointerOnIsland() && !state.fileDrag) {
+          if (!state.isExpanded && !hasOwnControls() && isPointerOnIsland() && !state.fileDrag) {
             window.notch.expand();
           }
         }, 250);

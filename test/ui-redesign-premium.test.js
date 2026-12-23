@@ -721,7 +721,7 @@ test('M3 Iteration 2 — panel.js mutual exclusion via MutationObserver under ma
     getMotionScale: utils.getMotionScale, isMotionReduced: utils.isMotionReduced, state: stateMod.state,
   });
   const panelMod = loadModule('renderer/modules/panel.js', {
-    $: utils.$, state: stateMod.state,
+    $: utils.$, state: stateMod.state, hasOwnControls: stateMod.hasOwnControls,
     getActivity: islandMod.getActivity, handlePanelToggle: islandMod.handlePanelToggle, updateShape: islandMod.updateShape,
     showTab: tabsMod.showTab, showTabByOffset: tabsMod.showTabByOffset, paintTabIndicator: tabsMod.paintTabIndicator, popEyes() {},
   });
@@ -836,7 +836,7 @@ test('M3 Iteration 2 — panel.js mutual exclusion via MutationObserver under ma
   const noMoContext = vm.createContext({
     console, Math, Number, String, Boolean, Array, Object, Map, Set, Promise,
     document: noMoMockDoc, window: noMoWindow, Element: FakeEl, HTMLElement: FakeEl,
-    $: utils.$, state: stateMod.state,
+    $: utils.$, state: stateMod.state, hasOwnControls: stateMod.hasOwnControls,
     getActivity: islandMod.getActivity, handlePanelToggle: islandMod.handlePanelToggle, updateShape: islandMod.updateShape,
     showTab: tabsMod.showTab, showTabByOffset: tabsMod.showTabByOffset, paintTabIndicator: tabsMod.paintTabIndicator, popEyes() {},
   });
@@ -1403,7 +1403,7 @@ test('M3 Iteration 3 — panel.js prevents focus theft to triggers & hardens [no
       getMotionScale: utils.getMotionScale, isMotionReduced: utils.isMotionReduced, state: stateMod.state,
     });
     const panelMod = loadMod('renderer/modules/panel.js', {
-      $: utils.$, state: stateMod.state,
+      $: utils.$, state: stateMod.state, hasOwnControls: stateMod.hasOwnControls,
       getActivity: islandMod.getActivity, handlePanelToggle: islandMod.handlePanelToggle, updateShape: islandMod.updateShape,
       showTab: tabsMod.showTab, showTabByOffset: tabsMod.showTabByOffset, paintTabIndicator: tabsMod.paintTabIndicator, popEyes() {},
     }, useMO);

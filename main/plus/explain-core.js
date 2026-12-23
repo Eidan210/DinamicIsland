@@ -28,11 +28,11 @@ function cleanQuestion(text) {
   return question || DEFAULT_QUESTION;
 }
 
-/** Tamaño de la captura que cabe en MAX_WIDTH x MAX_HEIGHT sin deformarla. */
-function fitSize(width, height) {
+/** Tamaño de la captura que cabe en el máximo (MAX_WIDTH x MAX_HEIGHT para el motor local) sin deformarla. */
+function fitSize(width, height, { maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT } = {}) {
   const w = Math.max(1, Math.round(Number(width) || 1));
   const h = Math.max(1, Math.round(Number(height) || 1));
-  const scale = Math.min(1, MAX_WIDTH / w, MAX_HEIGHT / h);
+  const scale = Math.min(1, maxWidth / w, maxHeight / h);
   return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
 }
 

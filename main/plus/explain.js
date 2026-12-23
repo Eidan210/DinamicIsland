@@ -17,7 +17,7 @@ async function captureForExplain(deps = {}) {
   const exclusion = excludeIslandFromCapture(state.win);
   try {
     if (exclusion) await exclusion.ready;
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: core.fitSize(pixels.width, pixels.height) });
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: core.fitSize(pixels.width, pixels.height, deps) });
     const source = sources.find(entry => entry.display_id === String(display.id)) || sources[0];
     if (!source || source.thumbnail.isEmpty()) throw new Error('Windows no permitió capturar la pantalla.');
     return `data:image/jpeg;base64,${source.thumbnail.toJPEG(82).toString('base64')}`;

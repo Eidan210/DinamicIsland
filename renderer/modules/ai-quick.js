@@ -83,6 +83,7 @@ let ocrCopyTipEl;
 let ocrCloseBtnEl;
 
 let attachedScreenData = null;
+const CAPTURE_ERROR = 'No se pudo capturar la pantalla. Prueba otra vez.';
 let currentActiveApp = null;
 let includeApp = true;
 let isWorking = false;
@@ -350,11 +351,12 @@ function syncProviderSelect() {
   select.value = selectedProvider();
 }
 
-function asksToUseComputer(text) {
+/** ¿Pide manejar el equipo? Con una captura adjunta, «mi pantalla» es esa captura: solo cuenta pedir una acción. */
+function asksToUseComputer(text, attached = false) {
   const [request] = text.split(/\r?\n|:\s/, 1);
   const instruction = request.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/^[¿¡\s]+/, '');
   return /^(?:(?:por favor|puedes|podrias|please|can you|could you)\s+)*(?:abre|abrir|cierra|lanzar|inicia|haz clic|pulsa|presiona|desplazate|captura|mueve el (?:raton|cursor)|open|launch|close|click|press|scroll|take a screenshot)\b/.test(instruction)
-    || /\b(?:mi (?:pc|computador[ao]?|pantalla|escritorio|portapapeles)|el navegador|en windows|my (?:computer|pc|screen|desktop|clipboard))\b/.test(instruction);
+    || !attached && /\b(?:mi (?:pc|computador[ao]?|pantalla|escritorio|portapapeles)|el navegador|en windows|my (?:computer|pc|screen|desktop|clipboard))\b/.test(instruction);
 }
 
 function modelLabel(provider, model) {
@@ -1309,6 +1311,10 @@ export function initAiQuick() {
           attachedScreenData = dataUrl;
           if (screenPreviewImgEl) screenPreviewImgEl.src = dataUrl;
           if (screenPreviewWrapEl) screenPreviewWrapEl.hidden = false;
+          if (!isWorking && statusEl && statusTextEl?.textContent === CAPTURE_ERROR) statusEl.hidden = true;
+          syncAskContainerHeight();
+        } else if (!isWorking) {
+          showQuickError(CAPTURE_ERROR);
           syncAskContainerHeight();
         }
       } catch (err) {
@@ -1521,8 +1527,9 @@ function updateModelBadge() {
   const provider = activeQuickProvider();
   state.quickProvider = provider;
   const textOnly = selectedProvider() === 'chatgpt' || provider === 'local';
-  if (attachBtnEl) attachBtnEl.hidden = textOnly;
-  if (screenPreviewWrapEl && attachedScreenData) screenPreviewWrapEl.hidden = textOnly;
+  // la captura la reciben Gemini, Claude y ChatGPT; la IA del equipo mira la pantalla con «¿Qué es esto?»
+  if (attachBtnEl) attachBtnEl.hidden = provider === 'local';
+  if (screenPreviewWrapEl && attachedScreenData) screenPreviewWrapEl.hidden = provider === 'local';
   const computer = $('quick-computer');
   if (computer) {
     const supported = provider !== 'local' && (quickProvider === 'auto' || provider === 'claude' || (provider === 'gemini' && state.settings.geminiCli !== 'gemini'));
@@ -1660,9 +1667,11 @@ async function submitQuery(quickTask = 'ask') {
   if (!text && !explain) return;
   stopTyping();
   const computer = $('quick-computer');
+  const attached = quickTask === 'ask' && activeQuickProvider() !== 'local' ? attachedScreenData : null;
   const useComputer = quickTask === 'ask' && Boolean(computer?.checked && !computer.disabled)
-    && (quickProvider !== 'auto' || asksToUseComputer(rawText));
+    && ((quickProvider !== 'auto' && !attached) || asksToUseComputer(rawText, Boolean(attached)));
   queryComputer = useComputer;
+  const image = useComputer ? null : attached; // «Pantalla»: la captura de la miniatura va con la pregunta
   queryTask = quickTask;
   queryPrompt = explain ? rawText || '¿Qué es esto?' : rawText;
   queryRoute = null;
@@ -1689,7 +1698,7 @@ async function submitQuery(quickTask = 'ask') {
   if (cancelBtnEl) cancelBtnEl.hidden = false;
   const retry = $('ai-quick-retry');
   if (retry) retry.hidden = true;
-  if (statusTextEl) setText(statusTextEl, explain ? 'Mirando tu pantalla…'
+  if (statusTextEl) setText(statusTextEl, explain || image ? 'Mirando tu pantalla…'
     : quickProvider === 'auto' ? 'Eligiendo modelo…' : `Conectando con ${PROVIDER_LABELS[quickProvider]}…`);
   updateModelBadge();
   setQuickPhase('working');
@@ -1704,6 +1713,7 @@ async function submitQuery(quickTask = 'ask') {
       geminiCli: state.settings.geminiCli,
       computer: useComputer,
       quickTask,
+      ...(image ? { image } : {}),
     });
     if (generation !== queryGeneration || !state.aiQuickOpen) return;
     if (!res || !res.ok) {

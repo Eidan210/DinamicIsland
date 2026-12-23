@@ -25,8 +25,15 @@ function quickModel(backend, tier) {
   return MODELS[backend]?.[tier] || '';
 }
 
-function quickBackendOrder(tier, { chatProvider, geminiCli, computer = false } = {}) {
+function quickBackendOrder(tier, { chatProvider, geminiCli, computer = false, image = false } = {}) {
   if (computer) return chatProvider === 'claude' ? ['claude', 'agy'] : ['agy', 'claude'];
+  // Con la captura de «Pantalla»: tu proveedor primero y después los que mejor reciben imágenes.
+  if (image) {
+    const order = ['gemini', 'claude', 'codex', 'agy'];
+    const own = geminiCli === 'agy' ? 'agy' : 'gemini';
+    const first = { claude: 'claude', chatgpt: 'codex' }[chatProvider] || own;
+    return [first, ...order.filter(name => name !== first)];
+  }
   const google = geminiCli === 'gemini' ? ['gemini', 'agy'] : ['agy', 'gemini'];
   const order = tier === 'fast' ? ['gemini', 'claude', 'agy']
     : chatProvider === 'claude' ? ['claude', ...google] : [...google, 'claude'];
