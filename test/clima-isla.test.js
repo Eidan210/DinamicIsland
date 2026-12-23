@@ -208,17 +208,29 @@ describe('clima: Michi y la tarjeta', () => {
     assert.ok(sky({ updatedAt: NOW - 2 * 3_600_000 }));
   });
 
-  it('en reposo la temperatura va detrás de la hora, el cuadrito y la hojita, sin pisar nada', () => {
+  it('en reposo los grados van pegados a Michi; la hora, el cuadrito y la hojita a la izquierda, sin pisar nada', () => {
     const { ctx } = fakeCtx();
     const base = { clock: '10:42', showClock: true };
     const S = sky({ code: 61, falls: { kind: 'lluvia', until: '18' } });
     const plain = M.H.restLayout(ctx, base), rain = M.H.restLayout(ctx, { ...base, sky: S }), all = M.H.restLayout(ctx, { ...base, sky: S, eco: 1, streak: { show: true, today: 1 } });
-    assert.deepEqual([plain.w, plain.temp, plain.moon], [176, null, null], 'sin clima, igual que siempre');
-    assert.ok(rain.w >= 196 && rain.temp > 0);
-    assert.ok(all.square < all.leaf && all.leaf < all.temp && all.temp + 20 < all.free && all.free < all.w - 54);
+    assert.deepEqual([plain.temp, plain.moon], [null, null], 'sin clima, sin grados ni luna');
+    // a la medida de lo que lleva, sin huecos: y no cambia de ancho cada minuto (los números se miden como «8»)
+    assert.ok(plain.w < 176 && plain.w === M.H.restLayout(ctx, { ...base, clock: '11:11' }).w);
+    assert.ok(plain.free > plain.left + 6 && plain.free < plain.cat - 17.5 - 6, 'los puntos de micrófono y cámara caben en el hueco del medio');
+    assert.ok(rain.temp > 0 && rain.free > rain.left && rain.free < rain.temp, 'con clima la isla queda a la medida, con el hueco del medio para los puntos');
+    assert.ok(all.square < all.leaf && all.leaf < all.free && all.free + 9.9 < all.temp && all.temp < all.tempR, 'el hueco queda entre lo de la izquierda y los grados');
+    assert.ok(all.cat - all.tempR <= 24 && all.cat - all.tempR >= 14, 'los grados, a unos 6 px de Michi');
+    // el mismo margen a los dos lados: de la orilla a la hora y del borde de Michi (con lo que lleva) a la otra orilla
+    assert.equal(+(rain.w - rain.cat).toFixed(2), 31, 'con el paraguas: 18,5 de margen + 12,5 de paraguas');
+    assert.equal(+(plain.w - plain.cat).toFixed(2), 35.7, 'dormido sin clima: 18,5 de margen + 17,2 de Michi');
+    for (const temp of ['7°', '23°', '−12°']) for (const streak of [undefined, { show: true, today: 0 }]) {
+      const L = M.H.restLayout(ctx, { ...base, streak, sky: { ...S, temp } });
+      assert.ok(L.free > L.left && L.temp > L.left + 20, `${temp} cabe sin pisar la hora`);
+    }
     const night = sky({ code: 0, night: true });
     assert.ok(M.H.restLayout(ctx, { ...base, sky: night }).moon > 0);
-    assert.equal(M.H.restLayout(ctx, { ...base, sky: night, dots: true }).moon, null, 'los puntos de micrófono y cámara mandan');
+    const withDots = M.H.restLayout(ctx, { ...base, sky: night, dots: true }), noDots = M.H.restLayout(ctx, { ...base, sky: night });
+    assert.deepEqual([withDots.w, withDots.moon], [noDots.w, noDots.moon], 'los puntos de micrófono y cámara van en el hueco: la isla no cambia de tamaño y la luna se queda');
     assert.ok(drawn('reposo', { sky: S }).words.includes('17°'));
   });
 

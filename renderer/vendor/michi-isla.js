@@ -1044,38 +1044,76 @@
   }
   // lugar y momento de cada gota o copo: siempre el mismo reparto parejo, sin azar
   const fallX = (i) => (0.5 + i * 0.7548777) % 1, fallT = (i) => (0.5 + i * 0.5698403) % 1;
-  // gotas alrededor de Michi: caen inclinadas y no pasan por debajo del paraguas (dm: su base, radio e inclinación)
-  function rainDrops(ctx, x, cy, half, H, t, a, speed, dm) {
+  // El viento: ráfagas lentas que inclinan la lluvia, mecen el paraguas y la bufanda (−1…1)
+  const gust = (t) => Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.91 + 1.3) * 0.4;
+  // Gotas solo alrededor de Michi (zone: de x0 a x1), en dos capas: las de atrás más finas, tenues y lentas.
+  // No pasan por debajo del paraguas (dm: su base, radio e inclinación): chocan contra la tela y salpican,
+  // y las que llegan abajo dejan un circulito en el suelo. A la izquierda se desvanecen antes de los grados.
+  function rainDrops(ctx, zone, cy, H, t, a, speed, dm, wind) {
     if (a <= 0.01) return;
-    const top = cy - H / 2, slant = -1 / 3;
-    ctx.save();
-    if (dm) {
-      const lx = dm.x - dm.r * Math.cos(dm.tilt), ly = dm.y - dm.r * Math.sin(dm.tilt), rx = dm.x + dm.r * Math.cos(dm.tilt), ry = dm.y + dm.r * Math.sin(dm.tilt), far = H + 20;
-      ctx.beginPath(); ctx.rect(x - half - 12, top - 2, half * 2 + 24, H + 4);
-      ctx.moveTo(lx, ly); ctx.arc(dm.x, dm.y, dm.r, Math.PI + dm.tilt, Math.PI * 2 + dm.tilt); ctx.lineTo(rx + slant * far, ry + far); ctx.lineTo(lx + slant * far, ly + far); ctx.closePath(); ctx.clip('evenodd');
+    const top = cy - H / 2, floor = cy + H * 0.36, span = floor - top + 8, slant = -0.26 - 0.1 * wind, zw = zone.x1 - zone.x0;
+    const edge = (x) => smooth((x - zone.x0) / 9) * (1 - smooth((x - zone.x1 + 4) / 6));
+    const surf = (x) => { const u = (x - dm.x) / dm.r; return Math.abs(u) < 1 ? dm.y - dm.r * Math.sqrt(1 - u * u) + Math.tan(dm.tilt) * (x - dm.x) : null; };
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.rect(zone.x0, top - 2, zw, H + 4); ctx.clip();
+    const layers = [[8, 0.72, 4.2, 0.85, 0.3], [9, 1, 6.6, 1.2, 0.62]]; // cuántas, velocidad, largo, grosor, opacidad
+    let n0 = 0;
+    for (const [n, sp, len, lw, op] of layers) {
+      for (let i = n0; i < n0 + n; i++) {
+        const k = (t * speed * sp + fallT(i)) % 1, yy = top - 8 + k * span, bx = zone.x0 + fallX(i) * (zw + 14), xx = bx + slant * (yy - top);
+        // dónde se para: la tela del paraguas o el suelo (solo las de delante salpican)
+        const sx = bx + slant * (dm.y - dm.r * 0.6 - top), hit = sp === 1 && dm ? surf(sx) : null, stop = hit != null ? hit : floor;
+        const ea = edge(xx) * a;
+        if (yy < stop && ea > 0.01) {
+          const y0 = Math.max(top - 8, yy - len), x0 = bx + slant * (y0 - top);
+          if (!(hit == null && dm && surf(xx) != null && yy > dm.y - dm.r)) { stroke(ctx, lw, `rgba(160,190,255,${op * ea})`); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xx, Math.min(yy, stop)); ctx.stroke(); }
+        } else if (sp === 1) {
+          // salpicadura: dos gotitas que saltan, o un circulito en el suelo
+          const after = (yy - stop) / span, q = after / 0.07;
+          if (q >= 0 && q < 1) {
+            const px = bx + slant * (stop - top), sa = (1 - q) * 0.7 * edge(px) * a;
+            if (hit != null) { ctx.fillStyle = `rgba(190,210,255,${sa})`; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(px + s * (1 + 3 * q), stop - 2.6 * Math.sin(q * Math.PI) - 0.5, 0.65, 0, Math.PI * 2); ctx.fill(); } }
+            else { stroke(ctx, 0.8, `rgba(160,190,255,${sa * 0.8})`); ctx.beginPath(); ctx.ellipse(px, stop + 1, 0.8 + 3.2 * q, 0.5 + 0.8 * q, 0, 0, Math.PI * 2); ctx.stroke(); }
+          }
+        }
+      }
+      n0 += n;
     }
-    stroke(ctx, 1.1, `rgba(143,176,255,${0.56 * a})`); ctx.beginPath();
-    const n = 13, span = H + 14;
-    for (let i = 0; i < n; i++) {
-      const k = (t * speed + fallT(i)) % 1, yy = top - 7 + k * span, xx = x - half + fallX(i) * half * 2 + slant * (k - 0.5) * span;
-      ctx.moveTo(xx, yy); ctx.lineTo(xx - 2.2, yy + 6.6);
-    }
-    ctx.stroke(); ctx.restore();
+    ctx.restore();
   }
-  function snowFlakes(ctx, x, cy, half, H, t, a) {
+  // gotas que se forman en las puntas del paraguas y caen
+  function umbrellaDrips(ctx, dm, floor, t, a) {
     if (a <= 0.01) return;
-    const top = cy - H / 2, n = 11;
-    ctx.fillStyle = `rgba(255,255,255,${0.8 * a})`; ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const k = (t * (0.13 + (i % 3) * 0.015) + fallT(i)) % 1, yy = top - 3 + k * (H + 6), xx = x - half + fallX(i) * half * 2 + Math.sin(t * 0.9 + i * 1.7) * 2.2, r = 1.1 + (i % 3) * 0.12;
-      ctx.moveTo(xx + r, yy); ctx.arc(xx, yy, r, 0, Math.PI * 2);
+    ctx.save();
+    [[-1, 0], [1, 0.55]].forEach(([s, off]) => {
+      const ph = (t / 1.8 + off) % 1, tx = dm.x + s * dm.r * Math.cos(dm.tilt), ty = dm.y + s * dm.r * Math.sin(dm.tilt) + 0.6;
+      ctx.fillStyle = `rgba(170,198,255,${0.75 * a})`;
+      if (ph < 0.75) { const r = 0.4 + 0.75 * (ph / 0.75); ctx.beginPath(); ctx.arc(tx, ty + r * 0.6, r, 0, Math.PI * 2); ctx.fill(); }
+      else { const q = (ph - 0.75) / 0.25, y = ty + (floor - ty) * q * q; ctx.globalAlpha *= 1 - smooth((q - 0.8) / 0.2); ctx.beginPath(); ctx.ellipse(tx, y, 0.85, 1.4, 0, 0, Math.PI * 2); ctx.fill(); }
+    });
+    ctx.restore();
+  }
+  // Nieve en tres capas (cerca: copos más grandes y rápidos), meciéndose con el viento
+  function snowFlakes(ctx, zone, cy, H, t, a, wind) {
+    if (a <= 0.01) return;
+    const top = cy - H / 2, zw = zone.x1 - zone.x0, edge = (x) => smooth((x - zone.x0) / 9) * (1 - smooth((x - zone.x1 + 4) / 6));
+    ctx.save(); ctx.beginPath(); ctx.rect(zone.x0, top - 2, zw, H + 4); ctx.clip();
+    const layers = [[5, 0.1, 0.75, 0.42], [5, 0.14, 1.05, 0.7], [4, 0.19, 1.45, 0.92]];
+    let n0 = 0;
+    for (const [n, sp, r, op] of layers) {
+      for (let i = n0; i < n0 + n; i++) {
+        const k = (t * sp + fallT(i)) % 1, yy = top - 3 + k * (H + 6), xx = zone.x0 + fallX(i) * zw + Math.sin(t * 0.9 + i * 1.7) * 2.4 + wind * 3 * k;
+        const ea = edge(xx) * a; if (ea < 0.01) continue;
+        ctx.fillStyle = `rgba(255,255,255,${op * ea})`; ctx.beginPath(); ctx.arc(xx, yy, r, 0, Math.PI * 2); ctx.fill();
+      }
+      n0 += n;
     }
-    ctx.fill();
+    ctx.restore();
   }
   // la pose «sentado» en cuadritos, para vestirla a la medida: (columna, fila) → punto
   function seatGrid(cx, cy, h) { const bb = bounds('sentado'), px = h / bb.h, ox = cx - (bb.w * px) / 2, oy = cy - (bb.h * px) / 2; return { px, at: (c, f) => [ox + (c - bb.x0) * px, oy + (f - bb.y0) * px] }; }
-  function scarf(ctx, cx, cy, h, t) {
-    const g = seatGrid(cx, cy, h), px = g.px, [x, y] = g.at(9.6, 10.5), sway = Math.sin(t * 1.5) * 0.06;
+  function scarf(ctx, cx, cy, h, t, wind) {
+    const g = seatGrid(cx, cy, h), px = g.px, [x, y] = g.at(9.6, 10.5), sway = Math.sin(t * 1.5) * 0.06 + (wind || 0) * 0.14;
     ctx.save(); ctx.translate(x + 7.6 * px, y + 1.2 * px); ctx.rotate(sway);
     ctx.fillStyle = '#E2483D'; rrect(ctx, 0, 0, 2.3 * px, 4.3 * px, 0.5 * px); ctx.fill();
     ctx.fillStyle = '#B9362E'; ctx.fillRect(0, 2.9 * px, 2.3 * px, 0.7 * px); ctx.restore();
@@ -1099,35 +1137,212 @@
   const SKY_LOOP = 24, SKY_BUSY = [2, 10.4];
   const skyFalls = (sky) => !!(sky && (sky.rain || sky.snow));
   const skyAwake = (t, sky) => { const p = t % SKY_LOOP; return (p > SKY_BUSY[0] - 0.1 && p < (skyFalls(sky) ? SKY_BUSY[1] : 5)) || blinking(t + 0.08, idleSeed) || blinking(t, idleSeed); };
-  function michiSky(ctx, cx, cy, h, t, sky, H, rest, still) {
+  // nieve que se le va juntando en la cabeza; al tiritar se la sacude (u: segundos desde la sacudida anterior)
+  function snowCap(ctx, cx, cy, h, u, still) {
+    const g = seatGrid(cx, cy, h), px = g.px, c = still ? 0.6 : clamp((u - 1) / 16, 0, 1);
+    if (c > 0.02) {
+      const [x, y] = g.at(15, 2.2), w = (4 + 6 * c) * px, hh = (0.5 + 0.9 * c) * px;
+      ctx.fillStyle = 'rgba(250,252,255,0.95)'; rrect(ctx, x - w / 2, y - hh, w, hh + px * 0.4, hh); ctx.fill();
+      for (const col of [11.5, 18.5]) { const [ex, ey] = g.at(col, 0.4); ctx.beginPath(); ctx.arc(ex, ey, px * (0.3 + 0.45 * c), 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  function capBurst(ctx, cx, cy, h, q) {
+    if (q <= 0 || q >= 1) return;
+    const g = seatGrid(cx, cy, h), [x, y] = g.at(15, 1.6);
+    ctx.save(); ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - q)})`;
+    for (let i = 0; i < 6; i++) { const a = -Math.PI * (0.15 + 0.7 * (i / 5)), d = h * 0.42 * q; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d + h * 0.6 * q * q, 0.75, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  // vaho que sale y sube despacio
+  function breath(ctx, cx, cy, h, vk) {
+    if (vk <= 0 || vk >= 1) return;
+    ctx.save(); ctx.globalAlpha *= 0.42 * Math.sin(vk * Math.PI); ctx.fillStyle = '#DCE6F5';
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx - h * (0.14 + vk * 0.14 + i * 0.05), cy - h * (0.04 + vk * 0.3 + i * 0.07), h * (0.035 + 0.03 * vk + i * 0.008), 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  // un soplo de aire frío que cruza de derecha a izquierda
+  function coldGust(ctx, zone, cy, h, q, a) {
+    if (q <= 0 || q >= 1 || a <= 0.01) return;
+    ctx.save(); ctx.lineCap = 'round';
+    [[-0.28, 0], [0.12, 0.12]].forEach(([dy, d]) => {
+      const len = h * 0.5, k = clamp((q - d) / 0.85, 0, 1), x = zone.x1 - 6 - (zone.x1 - 6 - zone.x0 - len) * k;
+      stroke(ctx, 0.9, `rgba(210,225,255,${0.45 * a * Math.sin(k * Math.PI)})`);
+      ctx.beginPath(); ctx.moveTo(x, cy + dy * h); ctx.quadraticCurveTo(x + len * 0.5, cy + dy * h - 1.4, x + len, cy + dy * h); ctx.stroke();
+    });
+    ctx.restore();
+  }
+  // calor: una luz cálida muy suave que respira detrás de Michi y dos ondas de aire que suben sobre su cabeza
+  function heatHaze(ctx, cx, cy, h, t, a) {
+    if (a <= 0.01) return;
+    const r = h * 0.85, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, `rgba(255,186,92,${(0.11 + 0.035 * Math.sin(t * 1.2)) * a})`); g.addColorStop(1, 'rgba(255,186,92,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.lineCap = 'round';
+    [[-0.2, 0], [0.24, 0.5]].forEach(([dx, off]) => {
+      const ph = (t * 0.55 + off) % 1, x = cx + dx * h, y = cy - h * 0.5 - ph * h * 0.32;
+      stroke(ctx, 0.8, `rgba(255,214,150,${0.5 * a * Math.sin(ph * Math.PI)})`);
+      ctx.beginPath(); for (let s = 0; s <= 5; s++) { const yy = y - s * 0.9, xx = x + Math.sin(t * 6 + s * 1.1 + off * 6) * 0.7; s ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke();
+    });
+    ctx.restore();
+  }
+  // relámpago: un rayo pequeño y finito al fondo, a la derecha de Michi
+  function skyBolt(ctx, x, top, h, k) {
+    if (k <= 0.02) return;
+    ctx.save(); ctx.lineJoin = 'round'; stroke(ctx, 1.1, `rgba(235,240,255,${0.85 * k})`);
+    ctx.beginPath(); ctx.moveTo(x, top + 2); ctx.lineTo(x - 2.4, top + h * 0.32); ctx.lineTo(x + 0.6, top + h * 0.34); ctx.lineTo(x - 2.2, top + h * 0.62); ctx.stroke();
+    ctx.restore();
+  }
+  // zone: dónde puede caer la lluvia o la nieve (en la isla cerrada, solo desde los grados hasta el borde)
+  function michiSky(ctx, cx, cy, h, t, sky, H, rest, still, zone) {
     idleSeed = catSeed(cx);
     if (still) t = 4.4;
-    const p = t % SKY_LOOP, burstK = smooth((p - SKY_BUSY[0]) / 0.9) * (1 - smooth((p - SKY_BUSY[1] + 1.1) / 1)), falls = 1 - clamp(rest || 0, 0, 1) * (1 - burstK);
-    const look = still ? 0 : p > 5.2 && p < 6.4 ? -1 : p > 7 && p < 8 ? 1 : 0;
+    zone = zone || { x0: cx - h * 1.25 - 12, x1: cx + h * 1.25 + 12 };
+    const end = skyFalls(sky) ? SKY_BUSY[1] : 5, p = t % SKY_LOOP, burstK = smooth((p - SKY_BUSY[0]) / 0.9) * (1 - smooth((p - end + 1.1) / 1)), falls = still ? 1 : 1 - clamp(rest || 0, 0, 1) * (1 - burstK);
+    const wind = still ? 0 : gust(t) * falls, look = still ? 0 : p > 5.2 && p < 6.4 ? -1 : p > 7 && p < 8 ? 1 : 0;
     if (sky.wear === 'paraguas') {
-      // bajo el paraguas Michi se encoge un poco para que quepan los dos
-      const ch = h * 0.82, ky = cy + h * 0.1, tilt = still ? 0 : Math.sin(t * 1.1) * 0.05 * falls, dm = { x: cx + ch * 0.18, y: ky - ch * 0.31, r: ch * 0.515, tilt };
-      // la tormenta: más rápida y, muy de vez en cuando, un relámpago suave
-      if (sky.storm && !still) { const f = (t % 11) - 4.2, k = f > 0 && f < 0.5 ? Math.max(0, Math.sin(f / 0.5 * Math.PI * 3)) * (1 - f / 0.5) : 0;
-        if (k > 0) { const g = ctx.createRadialGradient(cx, cy - H / 2, 0, cx, cy - H / 2, H); g.addColorStop(0, `rgba(190,205,255,${0.3 * k * falls})`); g.addColorStop(1, 'rgba(190,205,255,0)'); ctx.fillStyle = g; ctx.fillRect(cx - H, cy - H / 2 - 2, H * 2, H + 4); } }
-      rainDrops(ctx, cx, cy - 1, h * 1.25, H, t, falls, sky.storm ? 1.75 : 1.2, dm);
-      umbrella(ctx, dm.x, dm.y, dm.r, tilt);
-      kitten(ctx, 'sentado', cx, ky, ch, 0, { look });
+      // bajo el paraguas Michi se encoge un poco para que quepan los dos; el viento lo mece
+      const ch = h * 0.82, ky = cy + h * 0.1, tilt = still ? 0 : (Math.sin(t * 1.1) * 0.04 + wind * (sky.storm ? 0.09 : 0.06)) * falls, dm = { x: cx + ch * 0.18, y: ky - ch * 0.31, r: ch * 0.515, tilt };
+      // la tormenta: más rápida y, muy de vez en cuando, un relámpago (Michi se asusta y cierra los ojos)
+      let fk = 0;
+      if (sky.storm && !still) { const f = (t % 11) - 4.2; fk = f > 0 && f < 0.5 ? Math.max(0, Math.sin(f / 0.5 * Math.PI * 3)) * (1 - f / 0.5) : 0;
+        if (fk > 0) { const g = ctx.createRadialGradient(cx, cy - H / 2, 0, cx, cy - H / 2, H); g.addColorStop(0, `rgba(190,205,255,${0.3 * fk * falls})`); g.addColorStop(1, 'rgba(190,205,255,0)'); ctx.fillStyle = g; ctx.fillRect(cx - H, cy - H / 2 - 2, H * 2, H + 4); }
+        skyBolt(ctx, cx + h * 0.95, cy - H / 2, H, f > 0 && f < 0.28 ? fk * falls : 0); }
+      const startle = sky.storm && !still ? (() => { const f = (t % 11) - 4.2; return f > 0 && f < 0.7 ? Math.sin(f / 0.7 * Math.PI) : 0; })() : 0;
+      rainDrops(ctx, zone, cy - 1, H, t, falls, sky.storm ? 1.75 : 1.2, dm, sky.storm ? wind * 1.6 : wind);
+      umbrella(ctx, dm.x, dm.y - startle * 1.2, dm.r, tilt);
+      if (!still) umbrellaDrips(ctx, { ...dm, y: dm.y - startle * 1.2 }, cy - 1 + H * 0.36, t, falls);
+      kitten(ctx, 'sentado', cx, ky - startle * 1.2, ch, 0, { look, blink: startle > 0.15 ? true : undefined, squash: -0.08 * startle });
       return;
     }
-    if (sky.snow) snowFlakes(ctx, cx, cy - 1, h * 1.3, H, t, falls);
+    if (sky.snow) snowFlakes(ctx, zone, cy - 1, H, t, falls, wind);
     if (sky.wear === 'bufanda') {
-      // de vez en cuando le da un escalofrío y echa vaho
+      // un soplo de aire frío, un escalofrío y vaho; con nieve, se le junta en la cabeza y se la sacude al tiritar
       const sh = !still && p > 2.4 && p < 3.2 ? Math.sin(t * 46) * 0.35 : 0, vk = clamp((p - 3.2) / 1.5, 0, 1);
+      if (!still && !sky.snow) coldGust(ctx, zone, cy, h, (p - 1.6) / 1.1, falls);
       // sin parpadear ni respirar por su cuenta la ropa no se despega: respira muy poco
-      kitten(ctx, 'sentado', cx + sh, cy, h, 0, { look, breathe: 0.35 }); scarf(ctx, cx + sh, cy, h, still ? 0 : t);
-      if (!still && vk > 0 && vk < 1) { ctx.save(); ctx.globalAlpha *= 0.4 * Math.sin(vk * Math.PI); ctx.fillStyle = '#DCE6F5'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx - h * (0.32 + vk * 0.35 + i * 0.09), cy - h * (0.02 + vk * 0.12 + (i % 2) * 0.05), h * (0.04 + 0.03 * vk + i * 0.008), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+      kitten(ctx, 'sentado', cx + sh, cy, h, 0, { look, breathe: 0.35 }); scarf(ctx, cx + sh, cy, h, still ? 0 : t, wind);
+      if (sky.snow) { const u = (p - 2.4 + SKY_LOOP) % SKY_LOOP; if (u > 0.15 || still) snowCap(ctx, cx + sh, cy, h, u, still); if (!still) capBurst(ctx, cx, cy, h, (p - 2.45) / 0.8); }
+      if (!still) breath(ctx, cx, cy, h, vk);
       return;
     }
-    kitten(ctx, 'sentado', cx, cy, h, 0, { blink: false, breathe: 0.35 });
-    if (sky.wear === 'gafas') sunglasses(ctx, cx, cy, h, still ? 0 : (p - 2.6) / 0.9);
+    if (sky.wear === 'gafas') heatHaze(ctx, cx, cy, h, t, still ? 0.6 : falls);
+    // las gafas: un brillo que cruza y, al rato, se las acomoda con un saltito
+    const nudge = !still && p > 4.0 && p < 4.6 ? Math.sin((p - 4.0) / 0.6 * Math.PI) : 0;
+    kitten(ctx, 'sentado', cx, cy - nudge * 0.6, h, 0, { blink: false, breathe: 0.35 });
+    if (sky.wear === 'gafas') { ctx.save(); ctx.translate(0, -nudge * 1.6); sunglasses(ctx, cx, cy - nudge * 0.6, h, still ? 0 : (p - 2.6) / 0.9); ctx.restore(); }
   }
-
+  // Reposo con clima: los grados van pegados a Michi. Cuánto ocupa Michi a la izquierda de su centro:
+  // sentado (paraguas, bufanda, gafas) o dormido (sin ropa: duerme casi siempre).
+  // El mismo margen a los dos lados: de la orilla al primer trazo de la hora y del borde visible de Michi
+  // (con lo que lleva puesto) a la otra orilla.
+  // REST_SEP: entre la hora y el cuadrito de la racha; REST_MID: el hueco del medio (los dos puntos de privacidad miden 12,4 px)
+  const REST_EDGE = 18.5, TEMP_GAP = 6, MOON_W = 12, REST_SEP = 10, REST_MID = 21;
+  // la hora se mide con sus horas de verdad y los minutos como «88»: la isla solo puede cambiar de ancho al cambiar la hora, no cada minuto
+  const clockRef = (c) => { const i = c.lastIndexOf(':'); return i < 0 ? as8(c) : c.slice(0, i + 1) + as8(c.slice(i + 1)); };
+  const skyCatLeft = (sky) => (!sky ? 17.5 : sky.wear === 'paraguas' ? 8.8 : sky.wear || sky.snow ? 10.5 : 17.5);
+  // hasta dónde llega Michi a la derecha de su centro: dormido, sentado o con el paraguas abierto
+  const skyCatRight = (sky) => (!sky ? 17.2 : sky.wear === 'paraguas' ? 12.5 : sky.wear || sky.snow ? 10.8 : 17.2);
+  // dónde se escribe la hora para que su primer trazo quede justo en el margen, sea cual sea el primer número
+  // (medido siempre alineado a la izquierda: con otra alineación el lienzo da otra medida)
+  const inkLeft = (ctx, s, size, weight) => { ctx.save(); ctx.textAlign = 'left'; ctx.font = `${weight} ${size}px ${FONT}`; const m = ctx.measureText(s); ctx.restore(); return Number.isFinite(m.actualBoundingBoxLeft) ? m.actualBoundingBoxLeft : 0; };
+  // Cuando Michi se despierta a pasear o a cazar la luciérnaga, los grados (y la luna) le hacen sitio
+  function idleRoom(t) {
+    const p = t % 24; if (p < 9.5 || p > 20) return 0;
+    let n = Math.floor(t / 24) % 4; if (IDLE_CALM && n < 2) n += 2;
+    const q = p - 9.5, w = n === 0 ? [1.55, 4.25, 19] : n === 1 ? [0, 6.9, 19] : null;
+    return w ? w[2] * smooth((q - w[0]) / 0.35) * (1 - smooth((q - w[1] + 0.35) / 0.35)) : 0;
+  }
+  // ---------- La noche despejada: la luna, sus estrellas y su luz sobre Michi, como una sola escena ----------
+  // MOON_LOOK: «A» la luna de esta noche (su fase real, con volumen y mares muy suaves), «B» una media luna
+  // de símbolo con dos destellos y una sola luz que envuelve a la luna y a Michi.
+  const MOON_LOOK = 'B';
+  // Edad de la luna (0 nueva · 0,5 llena · 1 nueva otra vez), contada desde una luna nueva conocida.
+  const moonAge = (ms) => ((((ms - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.530588853) + 29.530588853) % 29.530588853 / 29.530588853;
+  // la parte iluminada: medio disco del lado del sol y el borde de la sombra (una elipse)
+  function litPath(ctx, x, y, r, f) {
+    const c = Math.cos(f * Math.PI * 2), right = f < 0.5;
+    ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, !right);
+    ctx.ellipse(x, y, Math.max(0.01, r * Math.abs(c)), r, 0, Math.PI / 2, -Math.PI / 2, right ? c > 0 : c <= 0);
+    ctx.closePath();
+  }
+  // A · la luna de esta noche: esfera con luz de arriba a la izquierda, mares muy tenues, la parte oscura apenas
+  // se adivina (luz de la Tierra) y un halo que respira
+  function moonReal(ctx, x, y, r, t, f, still) {
+    const br = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.75);
+    const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.6);
+    g.addColorStop(0, `rgba(214,220,255,${0.16 + 0.06 * br})`); g.addColorStop(1, 'rgba(214,220,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(150,158,200,0.2)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); litPath(ctx, x, y, r, f); ctx.clip();
+    const s = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.05);
+    s.addColorStop(0, '#FFFDF6'); s.addColorStop(0.65, '#ECE9F7'); s.addColorStop(1, '#C9C7DE');
+    ctx.fillStyle = s; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = 'rgba(150,148,182,0.17)';
+    for (const [dx, dy, rx, ry] of [[-0.28, -0.32, 0.26, 0.2], [0.2, -0.16, 0.22, 0.16], [0.02, 0.3, 0.18, 0.13]]) { ctx.beginPath(); ctx.ellipse(x + dx * r, y + dy * r, rx * r, ry * r, 0.3, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+  }
+  // B · media luna de símbolo, limpia, con su degradado
+  function moonGlyph(ctx, x, y, r, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+    ctx.beginPath(); ctx.rect(-r - 1, -r - 1, r * 2 + 2, r * 2 + 2); ctx.arc(r * 0.5, -r * 0.32, r * 0.84, 0, Math.PI * 2); ctx.clip('evenodd');
+    const g = ctx.createLinearGradient(-r, -r, r, r); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#C8BEFF');
+    ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+  }
+  // destello de cuatro puntas (lados curvos), como los de los símbolos de Apple
+  function sparkle(ctx, x, y, s, rot, col) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = col; ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s); ctx.quadraticCurveTo(Math.cos(a + Math.PI / 4) * s * 0.18, Math.sin(a + Math.PI / 4) * s * 0.18, Math.cos(a + Math.PI / 2) * s, Math.sin(a + Math.PI / 2) * s); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  // La escena entera, antes de dibujar a Michi (su luz queda detrás de él). (mx, my): Michi. k: entrada (0 → 1).
+  function nightSky(ctx, x, y, mx, my, t, still, k, now) {
+    if (k <= 0) return;
+    const e = still ? 1 : easeSpring(clamp(k, 0, 1)), ek = clamp(k, 0, 1), tw = (ph) => (still ? 0.7 : 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.05 + ph)));
+    const pop = (delay) => (still ? 1 : easeSpring(clamp((k * 1.6 - delay) / 0.6, 0, 1)));
+    ctx.save();
+    if (MOON_LOOK === 'B') {
+      // una sola luz lila que abraza a la luna y a Michi
+      const cx = (x + mx) / 2, rx = (mx - x) / 2 + 20, br = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.7);
+      ctx.save(); ctx.translate(cx, my - 1); ctx.scale(rx / 16, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 16); g.addColorStop(0, `rgba(176,160,255,${(0.16 + 0.05 * br) * ek})`); g.addColorStop(1, 'rgba(176,160,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      // la media luna entra girando y se mece muy despacio
+      const rot = -0.35 - (1 - e) * 0.9 + (still ? 0 : Math.sin(t * 0.5) * 0.05);
+      ctx.globalAlpha *= clamp(k * 2, 0, 1); moonGlyph(ctx, x, y, 5.9 * (0.65 + 0.35 * e), rot); ctx.globalAlpha = 1;
+      // dos destellos: junto a la luna y sobre Michi
+      const s1 = pop(0.5), s2 = pop(0.8);
+      if (s1 > 0) sparkle(ctx, x + 7.5, y - 7.5, 2.6 * s1 * (0.6 + 0.4 * tw(0)), still ? 0 : t * 0.2, `rgba(236,230,255,${0.95 * ek})`);
+      // el de Michi cambia de lado sin cruzarse con nada: dormido, arriba a la izquierda (las «z» suben por la derecha);
+      // despierto, arriba a la derecha (lejos de las orejas cuando pasea o caza la luciérnaga). Se apaga en un lado y se enciende en el otro.
+      if (s2 > 0) {
+        const p = t % 24, aw = still ? 0 : smooth((p - 8.7) / 0.5) * (1 - smooth((p - 21.2) / 0.5)), sz = 2.1 * s2 * (0.6 + 0.4 * tw(2.2)), col = (a) => `rgba(236,230,255,${0.85 * ek * a})`;
+        const side = (a) => clamp(a * 2 - 1, 0, 1);
+        // cuando se lava, las chispitas de la patita salen justo ahí: el destello se aparta un momento
+        let n = Math.floor(t / 24) % 4; if (IDLE_CALM && n < 2) n += 2;
+        const q = p - 9.5, wash = !still && n === 3 ? smooth((q - 5.6) / 0.3) * (1 - smooth((q - 7.7) / 0.3)) : 0;
+        if (aw < 0.999) sparkle(ctx, mx - 11, my - 14.5, sz, still ? 0 : -t * 0.18, col(side(1 - aw)));
+        if (aw > 0.001 && wash < 0.999) sparkle(ctx, mx + 14.5, my - 14.5, sz * (1 - 0.5 * wash), still ? 0 : -t * 0.18, col(side(aw) * (1 - wash)));
+      }
+    } else {
+      // la luz de la luna llega a Michi: un brillo frío que lo baña desde el lado de la luna y un charquito de luz a sus pies
+      const lg = ctx.createRadialGradient(mx - 4, my - 2, 0, mx - 4, my - 2, 22);
+      lg.addColorStop(0, `rgba(190,205,255,${0.12 * ek})`); lg.addColorStop(1, 'rgba(190,205,255,0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(mx - 4, my - 2, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(mx, my + 10.5); ctx.scale(1, 0.18);
+      const fg = ctx.createRadialGradient(0, 0, 0, 0, 0, 16); fg.addColorStop(0, `rgba(205,215,255,${0.22 * ek})`); fg.addColorStop(1, 'rgba(205,215,255,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      // la luna sale: sube un poco y se enciende
+      ctx.globalAlpha *= clamp(k * 1.5, 0, 1); moonReal(ctx, x, y + (1 - e) * 4, 5.8, t, moonAge(now), still); ctx.globalAlpha = 1;
+      // tres estrellas pequeñas, una a una: junto a la luna y sobre Michi
+      [[x - 7, y - 9.5, 0.7, 0, 0.4], [mx - 4, my - 14.5, 0.75, 2.1, 0.7], [mx + 13, my - 10.5, 0.6, 4.2, 1]].forEach(([sx, sy, r, ph, dl]) => {
+        const p = pop(dl); if (p <= 0) return;
+        ctx.fillStyle = `rgba(236,234,255,${tw(ph) * p})`; ctx.beginPath(); ctx.arc(sx, sy, r * (0.7 + 0.3 * p), 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
   // ---------- Avisos chicos a la medida ----------
   // Cada aviso mide lo que va a mostrar y la isla toma ese ancho: sin huecos vacíos.
   // Los números se miden como «8» para que la isla no baile cuando cambia un segundo.
@@ -1173,21 +1388,36 @@
     cuenta(ctx, d) { const c = d.count || COUNT_DEMO; return rowFit(ctx, d, long(c.left), long(Math.max(600, c.left)), 22, GAP + 2); },
     // Reposo: la hora y, si los hay, el cuadrito de la racha, la hojita del modo eficiencia, la temperatura y la luna.
     reposo(ctx, d) {
-      const clockOn = d.showClock !== false, sky = d.sky, git = d.streak && d.streak.show, ek = clamp(d.eco || 0, 0, 1);
-      // `free`: el centro del hueco que queda antes de Michi (ahí van los puntos de micrófono y cámara)
-      const L = { w: 176, clock: clockOn, square: null, temp: null, moon: null, free: null };
-      let x = clockOn ? 18 + tw(ctx, d.clock || '7:11', 15, 600) : 10;
-      L.leaf = clockOn ? x + 16 : 24;
-      if (!git && !(sky && sky.temp)) return L;
+      // La isla mide lo que lleva: hora · cuadrito de la racha · hojita · (hueco) · grados · luna · Michi,
+      // con el mismo margen en las dos orillas. El hueco del medio es fijo (REST_MID): ahí caben los puntos
+      // de micrófono y cámara sin que la isla cambie de tamaño, y ahí da sus pasos Michi cuando se despierta.
+      // `free`: el centro de ese hueco; `temp`/`tempR`: dónde empiezan y acaban los grados; `cat`: el centro de Michi;
+      // `left`: dónde acaba lo de la izquierda; `clockX`: dónde se escribe la hora.
+      const clockOn = d.showClock !== false, sky = d.sky && d.sky.temp ? d.sky : null, git = d.streak && d.streak.show, ek = clamp(d.eco || 0, 0, 1);
+      const L = { w: 176, clock: clockOn, clockX: 18, square: null, temp: null, tempR: null, moon: null, free: null, cat: null, left: 0 };
+      if (clockOn) L.clockX = REST_EDGE - 0.7 + inkLeft(ctx, d.clock || '7:11', 15, 600);
+      // sin hora ni nada a la izquierda: Michi solo, en el centro, como siempre
+      if (!clockOn && !git && !sky) { L.leaf = 24; return L; }
+      let x = clockOn ? L.clockX + tw(ctx, d.clock || '7:11', 15, 600) : REST_EDGE - REST_SEP;
       // `end` mide lo mismo con los números como «8»: la isla no cambia de ancho cada minuto
-      let end = clockOn ? 18 + tw(ctx, as8(d.clock || '7:11'), 15, 600) : 10;
-      if (git) { L.square = x + 8; x += 17; end += 17; }
+      let end = clockOn ? REST_EDGE + tw(ctx, clockRef(d.clock || '7:11'), 15, 600) : x;
+      if (git) { L.square = x + REST_SEP; x += REST_SEP + 9; end += REST_SEP + 9; }
       // la hojita entra empujando lo que va detrás
       L.leaf = x + 16; x += 24 * ek; if (ek > 0) end += 24;
-      if (sky && sky.temp) { L.temp = x + 11.4; x += 11.4 + tw(ctx, sky.temp, 13, 600); end += 11.4 + tw(ctx, as8(sky.temp), 13, 600); }
-      L.w = Math.max(sky && sky.temp ? 196 : 176, end + 78 + (d.dots && L.temp != null ? 6 : 0));
-      if (L.temp != null) L.free = Math.max(L.w * 0.63, (x + L.w - 40 - 14) / 2);
-      if (sky && sky.moon && !d.dots) { L.moon = x + 25; L.w = Math.max(L.w, end + 25 + 6 + 84); }
+      L.left = x;
+      const catL = skyCatLeft(sky), catR = REST_EDGE + skyCatRight(sky);
+      if (!sky) {
+        L.w = Math.round(end + REST_MID + catL + catR); L.cat = L.w - catR;
+        L.free = (x + L.cat - catL) / 2;
+        return L;
+      }
+      // los grados van pegados a Michi, a su izquierda, como un solo grupo (y la luna entre los dos)
+      // (los grados cambian pocas veces al día: se miden tal cual). La luna, en medio, con la misma separación a cada lado
+      const right = catR + catL + TEMP_GAP + (sky.moon ? MOON_W + TEMP_GAP : 0);
+      L.w = Math.round(end + REST_MID + tw(ctx, sky.temp, 13, 600) + right);
+      L.cat = L.w - catR; L.tempR = L.w - right; L.temp = L.tempR - tw(ctx, sky.temp, 13, 600);
+      if (sky.moon) L.moon = L.tempR + TEMP_GAP + MOON_W / 2;
+      L.free = (x + L.temp) / 2;
       return L;
     },
   });
@@ -1273,15 +1503,22 @@
     reposo(ctx, b, t, d) {
       // la hora a la izquierda, como en los teléfonos; el gatito duerme a la derecha
       const L = FIT_L.reposo(ctx, d), cy = b.y + b.h / 2, sky = d.sky, ek = clamp(d.eco || 0, 0, 1);
-      if (L.clock) text(ctx, d.clock || '7:11', b.x + 18, cy + 0.5, 15, 600, C.text, 'left');
+      if (L.clock) text(ctx, d.clock || '7:11', b.x + L.clockX, cy + 0.5, 15, 600, C.text, 'left');
       // la racha de GitHub: un cuadrito, verde si hoy ya hubo commit
       if (L.square != null) gitSquare(ctx, b.x + L.square, cy - 4.5, 9, 2.4, d.streak.today > 0 ? 4 : 0, 0.18);
       // modo eficiencia: la hojita verde justo después de la hora, centrada con los números (que se ven un poco más arriba del centro)
       if (ek > 0.01) ecoLeaf(ctx, b.x + L.leaf, cy - 1, (0.85 + 0.15 * ek) * 1.12, ek);
-      if (L.temp != null) text(ctx, sky.temp, b.x + L.temp, cy + 0.5, 13, 600, C.text2, 'left');
-      if (L.moon != null) smallMoon(ctx, b.x + L.moon, cy);
-      const mx = !L.clock && L.square == null && L.temp == null ? b.x + b.w / 2 : b.x + b.w - (L.temp != null ? 40 : 38);
-      if (sky && (sky.wear || sky.snow)) michiSky(ctx, mx, cy + 1, 22, t, sky, b.h, ek, d.still);
+      const dressed = sky && (sky.wear || sky.snow);
+      // Michi despierto paseando o cazando la luciérnaga: los grados se corren a un lado sin pisar lo de la izquierda
+      // si no hay sitio para correrse del todo (la racha o la hojita están al lado), se atenúan un momento
+      const want = L.temp != null && !dressed && !d.still ? idleRoom(t) : 0, room = Math.min(want, Math.max(0, L.temp - L.left - 6)), dim = clamp((want - room) / 6, 0, 1);
+      // los grados: a la derecha, pegados a Michi, con el centro de los números en la misma línea que los de la hora
+      if (L.temp != null) { ctx.save(); ctx.globalAlpha *= 1 - 0.8 * dim; text(ctx, sky.temp, b.x + L.tempR - room, cy + 0.5, 13, 600, C.text2, 'right'); ctx.restore(); }
+      const mx = L.cat != null ? b.x + L.cat : b.x + b.w / 2;
+      // la noche despejada: la luna sale (k va de 0 a 1 en 1,4 s) y su luz llega a Michi
+      if (L.moon != null) { if (d.moonAt == null || d.moonAt > t) d.moonAt = t; nightSky(ctx, b.x + L.moon - room, cy - 0.5, mx, cy + 1, t, d.still || ek > 0.5, (t - d.moonAt) / 1.4, d.moonNow || Date.now()); }
+      else d.moonAt = null;
+      if (dressed) michiSky(ctx, mx, cy + 1, 22, t, sky, b.h, ek, d.still, { x0: mx - skyCatLeft(sky) + 1, x1: b.x + b.w });
       else michiIdle(ctx, mx, cy + 1, 22, t);
     },
     // Una descarga, una copia o un comando en marcha: anillo (o la terminal), la hora, Michi y cuánto va

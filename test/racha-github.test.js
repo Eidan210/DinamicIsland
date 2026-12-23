@@ -367,8 +367,9 @@ describe('racha de GitHub: en la isla', () => {
 
   it('cada momento dice lo suyo, cabe en la isla y el reposo no cambia de ancho', () => {
     const see = (proto, extra, card) => { state.commits = page.streakData(view(extra)); return drawn(proto, { streak: act.streakFeed(at(0, 21, 15)), commit: { ...state.commits, first: true, ...card } }); };
-    assert.equal(see('reposo').w, 176);
-    assert.equal(drawn('reposo', {}).w, 176);
+    // la isla mide lo que lleva: el cuadrito suma su sitio (9 px y 10 de separación), y que haya o no commit hoy no la cambia
+    assert.equal(+(see('reposo').w - drawn('reposo', {}).w).toFixed(2), 19);
+    assert.equal(see('reposo').w, see('reposo', { today: 0 }).w);
     const has = (seen, ...parts) => { for (const part of parts) assert.ok(seen.words.join('|').includes(part), `${part} en ${seen.words.join('|')}`); };
     has(see('rachaAbierta'), '12', 'días', 'Hoy: 3 commits en Dinam', 'La isla enseña la racha');
     has(see('rachaAviso', { today: 0 }), 'Aún no hay commit hoy', 'Tu racha acaba en 2 h 45 min', 'días');

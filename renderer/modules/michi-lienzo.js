@@ -267,7 +267,7 @@ function feed(d, t, now, dt = 1 / 60) {
   d.showClock = state.settings.islandClock !== false;
   d.streak = streakFeed(now);
   d.sky = state.sky;
-  d.dots = privacy.m.want > 0 || privacy.c.want > 0 || privacy.m.k > 0.01 || privacy.c.k > 0.01; // los puntos ocupan el sitio de la luna
+  d.dots = privacy.m.want > 0 || privacy.c.want > 0 || privacy.m.k > 0.01 || privacy.c.k > 0.01; // los puntos van en el hueco del medio
   d.commit = state.commitCard;
   // desde cuándo se ve este estado: sus piezas entran una detrás de otra (las del anterior ya no)
   d.liveFor = proto;
@@ -1108,9 +1108,9 @@ function privacyBox(mode) {
   let x, y, w, h;
   if (mode === 'lienzo' && isl) { w = isl.w.x; h = isl.h.x; x = isl.cx - w / 2; y = isl.top; }
   else { const r = island.getBoundingClientRect(); x = r.left; y = r.top; w = r.width; h = r.height; }
-  // en el hueco del centro de la isla cerrada, un poco a la derecha (Michi está a la derecha)
-  // con la temperatura, en medio de lo que queda libre
-  const free = mode === 'lienzo' && isl?.data.sky ? M.H.restLayout(ctx, isl.data).free : null;
+  // en el hueco del medio de la isla cerrada (entre la hora o la racha y los grados o Michi): la isla
+  // le guarda siempre ese sitio, así no cambia de tamaño cuando salen
+  const free = mode === 'lienzo' && isl ? M.H.restLayout(ctx, isl.data).free : null;
   return { x: x + (free ?? w / 2 + w * 0.13), y: y + Math.min(h, 36) / 2 };
 }
 // Modo eficiencia: una hojita verde pequeña junto a la hora mientras Michi está en reposo.
