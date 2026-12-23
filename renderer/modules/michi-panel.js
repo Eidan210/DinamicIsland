@@ -731,13 +731,13 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => goTab('music') });
   } else if (proto === 'panelMusica') {
     const k = clamp(d.mk ?? 1, 0, 1);
+    // el mismo orden que dibuja panelMusica (la portada es el escenario)
     const ax = 26;
-    const t0 = lerp(72, 76, k);
-    const as = lerp(150, 64, k);
-    const tx = ax + as + lerp(26, 14, k);
+    const as = lerp(126, 64, k);
+    const tx = ax + as + lerp(28, 14, k);
     const px = lerp(tx, ax, k);
     const pw = lerp(b.w - 26 - tx, 212, k);
-    const py = lerp(t0 + 104, t0 + 96, k);
+    const py = lerp(178, 172, k);
     const cy = py + lerp(46, 52, k);
     const cx = px + pw / 2;
     hits.push({ x: cx - 75, y: cy - 18, w: 36, h: 36, key: 'mu:prev', hl: 'circle', fn: () => skipTrack(-1) });

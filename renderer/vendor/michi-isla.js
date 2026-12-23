@@ -639,91 +639,6 @@
     ctx.beginPath(); ctx.moveTo(ox + (14.45 - bb.x0) * px, oy + (7.7 - bb.y0) * px); ctx.lineTo(ox + (16.55 - bb.x0) * px, oy + (7.7 - bb.y0) * px); ctx.stroke();
   }
 
-  // Cabina de DJ: Michi con audífonos detrás de una controladora con dos platos, el mezclador y luces al ritmo.
-  // pal: colores de la carátula ([r,g,b]); sin ellos, los tonos cálidos del borrador
-  function djBooth(ctx, cx, cy, s, t, alpha, pal) {
-    if (alpha != null && alpha <= 0.01) return;
-    ctx.save(); if (alpha != null) ctx.globalAlpha *= alpha;
-    const P = (pal && pal.length >= 2 ? pal : [[247, 163, 92], [201, 167, 255], [242, 121, 90]]).map((c) => {
-      // los colores de la carátula, un poco más vivos para que se vean sobre negro
-      const m = Math.max(c[0], c[1], c[2]) || 1, k = Math.min(1.6, 235 / m);
-      return [Math.round(Math.min(255, c[0] * k)), Math.round(Math.min(255, c[1] * k)), Math.round(Math.min(255, c[2] * k))];
-    });
-    const col = (i, a) => rgbs(P[i % P.length], a);
-    const beat = Math.pow(Math.abs(Math.sin(t * 4.4)), 2.2), beat2 = Math.pow(Math.abs(Math.sin(t * 4.4 + 1.3)), 2);
-    const dw = s * 1.34, dh = s * 0.3, dx = cx - dw / 2, dy = cy;
-    // focos detrás: dos haces de luz que se cruzan y respiran con el ritmo
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    [[-1, 0], [1, 1]].forEach(([side, ci]) => {
-      const ox = cx + side * dw * 0.62, oy = dy - s * 0.72, ang = Math.sin(t * 0.9 + ci * 2) * 0.18;
-      const tx = cx - side * s * 0.1 + Math.sin(ang) * s * 0.6, ty = dy;
-      const g = ctx.createLinearGradient(ox, oy, tx, ty);
-      g.addColorStop(0, col(ci, 0.0)); g.addColorStop(0.35, col(ci, 0.10 + 0.08 * beat)); g.addColorStop(1, col(ci, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx - s * 0.34, ty); ctx.lineTo(tx + s * 0.34, ty); ctx.closePath(); ctx.fill();
-    });
-    const halo = ctx.createRadialGradient(cx, dy - s * 0.18, 0, cx, dy - s * 0.18, s * 0.62);
-    halo.addColorStop(0, col(0, 0.16 + 0.12 * beat)); halo.addColorStop(1, col(0, 0));
-    ctx.fillStyle = halo; ctx.fillRect(cx - s, dy - s * 0.9, s * 2, s * 1.1);
-    ctx.restore();
-    // notas que salen de los platos
-    for (let i = 0; i < 4; i++) {
-      const ph = ((t * 0.38 + i / 4) % 1), side = i % 2 ? 1 : -1;
-      const nx = cx + side * dw * (0.3 + 0.06 * Math.sin(ph * 5 + i)) + side * ph * s * 0.12, ny = dy - s * 0.02 - ph * s * 0.6;
-      ctx.save(); ctx.globalAlpha *= Math.sin(ph * Math.PI) * 0.95; note(ctx, nx, ny, s * 0.05, col(i)); ctx.restore();
-    }
-    // Michi: mueve la cabeza al ritmo; solo asoma de la cintura para arriba
-    const kh = s * 0.66, bobY = beat * s * 0.025, kcy = dy - kh * 0.3 - bobY;
-    ctx.save(); ctx.translate(cx, dy); ctx.rotate(Math.sin(t * 2.2) * 0.06); ctx.translate(-cx, -dy);
-    kitten(ctx, 'sentado', cx, kcy, kh);
-    headphones(ctx, cx, kcy, kh, col(0, 0.55 + 0.45 * beat));
-    ctx.restore();
-    // la controladora: cuerpo con luz arriba y un borde frontal más oscuro
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
-    const bodyG = ctx.createLinearGradient(0, dy, 0, dy + dh);
-    bodyG.addColorStop(0, '#34343B'); bodyG.addColorStop(0.62, '#202025'); bodyG.addColorStop(1, '#141417');
-    ctx.fillStyle = bodyG; rrect(ctx, dx, dy, dw, dh, s * 0.07); ctx.fill(); ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(dx + s * 0.07, dy + 0.6, dw - s * 0.14, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; rrect(ctx, dx + 1, dy + dh * 0.72, dw - 2, dh * 0.28 - 1, s * 0.05); ctx.fill();
-    // dos platos en perspectiva, con el disco girando y un aro de luz del color de la carátula
-    const plat = (px, ci, spin) => {
-      const pr = dh * 0.78, py = dy + dh * 0.36;
-      ctx.save(); ctx.translate(px, py); ctx.scale(1, 0.42);
-      ctx.save(); ctx.shadowColor = col(ci, 0.9); ctx.shadowBlur = 8 + 10 * beat; ctx.strokeStyle = col(ci, 0.55 + 0.45 * beat); ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(0, 0, pr + 2.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-      ctx.fillStyle = '#0B0B0D'; ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.fill();
-      ctx.rotate(spin);
-      stroke(ctx, 0.8, 'rgba(255,255,255,0.09)'); [0.86, 0.72, 0.58].forEach((k) => { ctx.beginPath(); ctx.arc(0, 0, pr * k, 0, Math.PI * 2); ctx.stroke(); });
-      // brillo del vinilo que gira
-      ctx.save(); ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.clip();
-      const sh = ctx.createLinearGradient(-pr, -pr, pr, pr); sh.addColorStop(0.4, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,0.10)'); sh.addColorStop(0.6, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sh; ctx.fillRect(-pr, -pr, pr * 2, pr * 2); ctx.restore();
-      ctx.save(); ctx.beginPath(); ctx.arc(0, 0, pr * 0.42, 0, Math.PI * 2); ctx.clip(); albumArt(ctx, -pr * 0.42, -pr * 0.42, pr * 0.84, 0); ctx.restore();
-      ctx.fillStyle = '#e9e9ee'; ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      return { x: px, y: py, r: pr };
-    };
-    const L = plat(dx + dw * 0.21, 0, t * 3.4 + Math.sin(t * 6) * 0.5), R = plat(dx + dw * 0.79, 1, t * 3.4);
-    // mezclador: tres medidores que saltan con la música y el crossfader que va y viene
-    const mx = cx, mw = dw * 0.2, segs = 5;
-    for (let c = 0; c < 3; c++) {
-      const lv = clamp(0.25 + 0.75 * Math.abs(Math.sin(t * (4.4 + c * 0.7) + c * 1.7)) * (0.6 + 0.4 * beat), 0, 1);
-      const x0 = mx - mw / 2 + (c + 0.5) * (mw / 3) - 1.6;
-      for (let k2 = 0; k2 < segs; k2++) {
-        const on = k2 / segs < lv, yy = dy + dh * 0.56 - k2 * dh * 0.1;
-        ctx.fillStyle = on ? (k2 >= 4 ? '#FF6B5A' : k2 >= 3 ? '#F7C04A' : '#34D27B') : 'rgba(255,255,255,0.08)';
-        ctx.fillRect(x0, yy, 3.2, dh * 0.065);
-      }
-    }
-    const xf = Math.sin(t * 1.3) * mw * 0.32;
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(ctx, mx - mw / 2, dy + dh * 0.8, mw, 2, 1); ctx.fill();
-    ctx.fillStyle = '#E8E8EE'; rrect(ctx, mx + xf - 4, dy + dh * 0.74, 8, dh * 0.16, 1.5); ctx.fill();
-    // patitas: la izquierda raya el disco y la derecha marca el ritmo
-    const paw = (x, y) => { ctx.fillStyle = '#f6f2ec'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.045, s * 0.03, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x - s * 0.02, y + s * 0.012, s * 0.04, 1); };
-    paw(L.x + Math.sin(t * 6) * L.r * 0.4, L.y - L.r * 0.2);
-    paw(R.x - R.r * 0.2, R.y - R.r * 0.24 - beat2 * s * 0.035);
-    ctx.restore();
-  }
-
   // Barra de progreso: brillo que la recorre despacio y una bolita que late con la música
   function progressBar(ctx, x, y, w, frac, t) {
     frac = Number.isFinite(frac) ? clamp(frac, 0, 1) : 0; // nunca se sale de su carril (en vivo, sin duración, etc.)
@@ -2784,6 +2699,9 @@
     if (glowTmp) { glowTmp.width = 1; glowTmp.height = 1; }
     for (const s of SPRITES.values()) freeCanvas(s.cv);
     SPRITES.clear();
+    // la luz de la portada en Música (se rehace sola al volver a abrirla)
+    if (coverAmbient.cv) { freeCanvas(coverAmbient.cv); coverAmbient.cv = null; coverAmbient.key = null; }
+    if (musicOnCover3.cv) { freeCanvas(musicOnCover3.cv); musicOnCover3.cv = null; }
   }
   const GLOW2 = ['#36D1E6', '#B36BFF', '#FF5E8A', '#FFB86B', '#5B8CFF', '#36D1E6'];
   // La luz de IA exactamente como en el borrador (anillo de colores con desenfoque). Se usa en el panel IA
@@ -2929,6 +2847,139 @@
     assistantGlow(ctx, b, 14, t, k, 0.9);
   }
 
+  // ---------- Música: la portada es el escenario ----------
+  // Su luz llena toda la sección (fondo con la portada difuminada y rayos que salen de ella), Michi baila
+  // entero encima de la portada y, al pausar, la portada se encoge con rebote y Michi se duerme encima.
+  // Sonando o en pausa, con un fundido de 0,6 s (1 = sonando)
+  function playK(d, t) {
+    const on = d.paused || d.empty ? 0 : 1;
+    if (d._pOn !== on) { d._pFrom = d._pK == null ? on : d._pK; d._pOn = on; d._pAt = d._pK == null ? -99 : t; }
+    d._pK = lerp(d._pFrom, on, smooth((t - d._pAt) / 0.6));
+    return d._pK;
+  }
+  // el reloj de la música: solo avanza mientras suena (en pausa todo se queda quieto)
+  function musicClock(d, t, pk) {
+    const dt = d._mLast == null ? 0 : clamp(t - d._mLast, 0, 0.1); d._mLast = t;
+    d._mt = (d._mt || 0) + dt * pk; return d._mt;
+  }
+  // los colores de la carátula, más vivos para que se vean sobre el fondo
+  function musicCols(pal) {
+    const P = (pal && pal.length >= 2 ? pal : [[247, 163, 92], [201, 167, 255], [242, 121, 90]]).map((c) => {
+      const m = Math.max(c[0], c[1], c[2]) || 1, k = Math.min(1.6, 235 / m);
+      return [Math.round(Math.min(255, c[0] * k)), Math.round(Math.min(255, c[1] * k)), Math.round(Math.min(255, c[2] * k))];
+    });
+    return (i, a) => rgbs(P[i % P.length], a);
+  }
+  // Michi en pausa: se tumba y, al rato, se duerme
+  function michiRest(ctx, cx, bottom, h, since, t, still) {
+    if (since < 1.4 && !still) { kitten(ctx, 'acostado', cx, bottom - h * 0.46, h * 0.92, 0, { squash: 0.1 * Math.sin(clamp(since / 0.5, 0, 1) * Math.PI), breathe: 0 }); return; }
+    kitten(ctx, 'durmiendo', cx, bottom - h * 0.46, h * 0.92, 0);
+    if (!still) sleepZ(ctx, cx + h * 0.33, bottom - h * 0.62, h * 0.5, t);
+  }
+
+  // la portada difuminada que llena la sección, como el fondo de Música en el iPhone; se hace una vez por portada
+  function coverAmbient() {
+    if (typeof document === 'undefined' || !ART) return null;
+    if (coverAmbient.key === ART && coverAmbient.cv) return coverAmbient.cv;
+    const S = 128, cv = coverAmbient.cv || document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d'); c.clearRect(0, 0, S, S);
+    c.filter = 'blur(14px) saturate(1.4)'; c.drawImage(ART, -16, -16, S + 32, S + 32); c.filter = 'none';
+    coverAmbient.key = ART; coverAmbient.cv = cv; return cv;
+  }
+  // la portada es el escenario: su luz llena toda la sección (fondo difuminado de la
+  // portada y rayos que salen de ella), Michi baila entero encima, la portada se inclina un poco al ritmo,
+  // brilla y se refleja; al pausar se encoge con rebote y Michi se acurruca encima a dormir.
+  function musicOnCover3(ctx, b, d, M) {
+    const { ax, top, as, pk, mt, col, t, eco, still, ma } = M;
+    const beatT = mt * 4.4 / Math.PI, beat = Math.pow(Math.abs(Math.sin(mt * 4.4)), 2.2) * pk;
+    // rebote con peso al cambiar entre sonando y pausa
+    const on = d._pOn == null ? 1 : d._pOn, u = still ? 1 : (t - (d._pAt == null ? -99 : d._pAt)) / 0.9;
+    const s0 = on ? 0.84 : 1, s1 = on ? 1 : 0.84, base = lerp(s0, s1, easeSpring(u));
+    const sc = base * (1 + 0.016 * beat), cx = ax + as / 2, cyc = top + as / 2, s = as * sc;
+    const x0 = cx - s / 2, y0 = cyc - s / 2, r = 24 * sc * (as / 128);
+    if (!eco) {
+      // 1) la portada difuminada, enorme y girando despacio: llena la sección con sus colores
+      const amb = coverAmbient();
+      if (amb) {
+        ctx.save(); ctx.globalAlpha *= (0.5 + 0.12 * beat) * lerp(0.55, 1, pk);
+        const W = b.w * 1.25; ctx.translate(b.x + b.w * 0.42, b.y + b.h * 0.5); ctx.rotate(mt * 0.035); ctx.scale(1 + 0.03 * beat, 1 + 0.03 * beat);
+        ctx.drawImage(amb, -W / 2, -W / 2, W, W); ctx.restore();
+        // velo para que el texto se lea siempre
+        ctx.fillStyle = 'rgba(8,8,12,0.34)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      }
+      // 2) rayos de luz que salen de la portada hacia la derecha y respiran con el ritmo (bajos, para no cruzar las pestañas)
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        const a = -0.36 + i * 0.19 + Math.sin(mt * 0.32 + i * 1.7) * 0.05, w = 0.05 + 0.02 * Math.sin(mt * 0.5 + i);
+        const L = 440, al = (0.08 + 0.08 * beat) * pk * (0.6 + 0.4 * Math.sin(mt * 0.6 + i * 2));
+        const g = ctx.createRadialGradient(cx, cyc, s * 0.3, cx, cyc, L);
+        g.addColorStop(0, col(i % 2, al)); g.addColorStop(1, col(i % 2, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx, cyc); ctx.arc(cx, cyc, L, a - w, a + w); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      // 4) reflejo de la portada debajo, que se desvanece
+      const ry = y0 + s + 5, rh = Math.min(36, b.y + b.h - 10 - ry);
+      if (rh > 4 && typeof document !== 'undefined') {
+        const cw = Math.ceil(s + 4), chh = Math.ceil(rh);
+        if (!musicOnCover3.cv) musicOnCover3.cv = document.createElement('canvas');
+        const cv = musicOnCover3.cv; if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
+        const c2 = cv.getContext('2d'); c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, cw, chh);
+        c2.save(); c2.translate(2, 0); c2.scale(1, -1); albumArt(c2, 0, -s, s, r); c2.restore();
+        c2.globalCompositeOperation = 'destination-in';
+        const fg = c2.createLinearGradient(0, 0, 0, chh); fg.addColorStop(0, 'rgba(0,0,0,1)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+        c2.fillStyle = fg; c2.fillRect(0, 0, cw, chh); c2.globalCompositeOperation = 'source-over';
+        ctx.save(); ctx.globalAlpha *= (0.3 + 0.06 * beat) * lerp(0.5, 1, pk); ctx.drawImage(cv, x0 - 2, ry); ctx.restore();
+      }
+    }
+    // la portada y Michi se inclinan un poco juntos, como una tarjeta con profundidad
+    const sk = still ? 0 : 0.03 * Math.sin(mt * 0.9) * pk;
+    ctx.save(); ctx.translate(cx, cyc); ctx.transform(1, sk, 0, 1, 0, 0); ctx.translate(-cx, -cyc);
+    ctx.save();
+    if (!eco) { ctx.shadowColor = col(0, 0.45 + 0.3 * beat); ctx.shadowBlur = lerp(18, 36 + 14 * beat, pk); ctx.shadowOffsetY = lerp(6, 12, pk); }
+    else { ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8; }
+    albumArt(ctx, x0, y0, s, r); ctx.restore();
+    // un brillo cruza la portada en cada compás
+    if (!eco && pk > 0.05) {
+      const ph = (beatT % 4) / 4, gx = x0 - s * 0.6 + ph * s * 2.2;
+      ctx.save(); rrect(ctx, x0, y0, s, s, r); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+      const sg = ctx.createLinearGradient(gx - 34, y0, gx + 34, y0 + s); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,255,255,${0.17 * pk})`); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sg; ctx.fillRect(x0, y0, s, s); ctx.restore();
+    }
+    // Michi entero, de pie sobre la portada: baila, salta cada 4 pulsos y saluda cada 16
+    const kh = 54, kx = x0 + s * 0.6, feet = y0 + 2;
+    if ((still ? pk > 0.5 : pk > 0.3) && ma > 0.01) {
+      const b4 = beatT % 4, hop = still ? 0 : b4 > 3.2 ? Math.sin((b4 - 3.2) / 0.8 * Math.PI) * 6 * pk : 0;
+      const b16 = beatT % 16, wave = !still && b16 > 14.5 && b16 < 15.6;
+      const cy = Math.max(feet - kh / 2 - hop - beat * 1.2, b.y + 64 + kh / 2); // nunca a menos de 11 px de las pestañas
+      ctx.save(); ctx.globalAlpha *= (still ? 1 : smooth((pk - 0.3) / 0.4)) * ma;
+      // su sombra en la portada
+      ctx.fillStyle = `rgba(0,0,0,${0.32 * (1 - hop / 10)})`; ctx.beginPath(); ctx.ellipse(kx, y0 + 2, kh * 0.36 * (1 - hop / 20), 3.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(kx, feet); ctx.rotate(Math.sin(mt * 2.2) * 0.06 * pk); ctx.scale(1 + 0.035 * beat, 1 - 0.045 * beat); ctx.translate(-kx, -feet);
+      kitten(ctx, wave ? 'saludando' : 'sentado', kx, cy, kh);
+      headphones(ctx, kx, cy, kh, col(0, 0.6 + 0.4 * beat));
+      ctx.restore();
+    }
+    // en pausa: se acurruca encima de la portada y se duerme
+    const restA = still ? (pk > 0.5 ? 0 : 1) : 1 - smooth((pk - 0.3) / 0.4);
+    if (restA > 0.01 && ma > 0.01) {
+      const since = still ? 9 : (on ? 9 : t - (d._pAt || 0)), up = still ? 1 : smooth((since - 0.25) / 0.35);
+      if (up > 0.01) {
+        ctx.save(); ctx.globalAlpha *= up * restA * ma; const h2 = 46;
+        michiRest(ctx, kx, feet - 1, h2, since - 0.25, t, still); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function musicSwitch(ctx, b, k, syy) {
+    // botón para cambiar de vista: portada | letra
+    const sx = b.x + b.w - 26 - 76, sy = syy == null ? b.y + b.h - 44 : syy, sw = 76, sh = 28;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(ctx, sx, sy, sw, sh, sh / 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; rrect(ctx, sx + 2 + lerp(0, sw / 2 - 2, clamp(k, 0, 1)), sy + 2, sw / 2 - 2, sh - 4, (sh - 4) / 2); ctx.fill();
+    stroke(ctx, 1.5, '#fff'); rrect(ctx, sx + sw / 4 - 6, sy + sh / 2 - 6, 12, 12, 3); ctx.stroke();
+    ctx.fillStyle = '#fff'; [-4, 0, 4].forEach((o, i) => rrect(ctx, sx + sw * 0.75 - 6, sy + sh / 2 + o - 0.8, i === 2 ? 8 : 12, 1.8, 0.9) || ctx.fill());
+  }
+
   Object.assign(CONTENT, {
     panelInicio(ctx, b, t, d) {
       const top = b.y + 66, bh = b.h - 66 - 18;
@@ -2980,21 +3031,23 @@
     panelMusica(ctx, b, t, d) {
       artMesh(ctx, b, t, 1, d.pal);
       const k = clamp(d.mk == null ? 1 : d.mk, -0.1, 1.1); // 0 = solo portada, 1 = portada y letra
-      const ax = b.x + 26, top = lerp(b.y + 72, b.y + 76, k), as = lerp(150, 64, k);
-      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = lerp(28, 18, k); ctx.shadowOffsetY = lerp(10, 6, k);
-      albumArt(ctx, ax, top, as, lerp(26, 14, k)); ctx.restore();
-      const tx = ax + as + lerp(26, 14, k);
-      const tmax = lerp(b.x + b.w - 26 - 190, b.x + 270, k) - tx;
-      text(ctx, fit(ctx, d.title || 'Luz de la tarde', tmax, lerp(24, 16, k), 700), tx, top + lerp(28, 22, k), lerp(24, 16, k), 700, C.text, 'left');
-      text(ctx, fit(ctx, d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, top + lerp(58, 43, k), lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
+      const eco = !!d.eco, still = !!d.still, pk = still ? (d.paused ? 0 : 1) : playK(d, t), mt = musicClock(d, t, pk), col = musicCols(d.pal);
+      const ma = 1 - clamp(k * 1.6, 0, 1); // Michi y sus luces se van al abrir la letra
+      const ax = b.x + 26, top = lerp(b.y + 120, b.y + 76, k), as = lerp(126, 64, k);
+      const ty = lerp(b.y + 112, b.y + 98, k), ay = lerp(b.y + 143, b.y + 119, k), py = lerp(b.y + 178, b.y + 172, k), cd = lerp(46, 52, k);
+      const tx = ax + as + lerp(28, 14, k);
+      if (k < 0.98) musicOnCover3(ctx, b, d, { ax, top, as, pk, mt, col, t, eco, still, ma });
+      else { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = lerp(28, 18, k); ctx.shadowOffsetY = lerp(10, 6, k); albumArt(ctx, ax, top, as, lerp(24, 14, k)); ctx.restore(); }
+      // sin la cabina, el título usa todo el ancho (los títulos largos caben mejor)
+      const tmax = lerp(b.x + b.w - 26, b.x + 270, k) - tx;
+      text(ctx, fit(ctx, d.title || 'Luz de la tarde', tmax, lerp(24, 16, k), 700), tx, ty, lerp(24, 16, k), 700, C.text, 'left');
+      text(ctx, fit(ctx, d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, ay, lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
       // barra y controles: a lo ancho en «portada», en columna con la letra
-      const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k), py = lerp(top + 104, top + 96, k);
+      const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k);
       progressBar(ctx, px, py, pw, d.live ? 1 : d.songPos / d.songLen, t);
       num(ctx, fmt(d.songPos), px, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'left');
       (d.live ? text : num)(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), px + pw, py + 16, 11, 500, 'rgba(255,255,255,0.55)', 'right');
-      playerIcons(ctx, px + pw / 2, py + lerp(46, 52, k), !d.paused);
-      // en «portada», el gatito baila al lado del título
-      djBooth(ctx, b.x + b.w - 100, top + 60, 120, d.paused ? 0 : t, 1 - clamp(k * 1.6, 0, 1), d.pal);
+      playerIcons(ctx, px + pw / 2, py + cd, !d.paused);
       // la letra entra desde la derecha
       if (k > 0.02) {
         ctx.save(); ctx.globalAlpha *= clamp(k, 0, 1); ctx.translate(30 * (1 - k), 0);
@@ -3004,12 +3057,7 @@
         } else drawLyrics(ctx, b.x + 282, b.y + 66, b.x + b.w - 30 - (b.x + 282), b.h - 66 - 50, t, d.lyr);
         ctx.restore();
       }
-      // botón para cambiar de vista: portada | letra
-      const sx = b.x + b.w - 26 - 76, sy = b.y + b.h - 44, sw = 76, sh = 28;
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(ctx, sx, sy, sw, sh, sh / 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.28)'; rrect(ctx, sx + 2 + lerp(0, sw / 2 - 2, clamp(k, 0, 1)), sy + 2, sw / 2 - 2, sh - 4, (sh - 4) / 2); ctx.fill();
-      stroke(ctx, 1.5, '#fff'); rrect(ctx, sx + sw / 4 - 6, sy + sh / 2 - 6, 12, 12, 3); ctx.stroke();
-      ctx.fillStyle = '#fff'; [-4, 0, 4].forEach((o, i) => rrect(ctx, sx + sw * 0.75 - 6, sy + sh / 2 + o - 0.8, i === 2 ? 8 : 12, 1.8, 0.9) || ctx.fill());
+      musicSwitch(ctx, b, k);
     },
     panelIA(ctx, b, t, d) {
       const A = d.ia || null;
