@@ -99,6 +99,10 @@
    pero sigue ahí recibiendo los clics y diciendo dónde está. */
 :root #stage #island[data-michi-canvas="on"] {
   background: transparent;
+  /* La luz de Claude (y de las otras IA) trabajando se pinta como fondo de la isla de HTML
+     (island-coucou.css, «Luz pegada al borde»). Esa regla pesa más que esta, así que el naranja
+     seguía debajo del lienzo y se asomaba por el borde suavizado de las esquinas de abajo del panel. */
+  background-image: none !important;
   box-shadow: none;
   filter: none;
   transition: none;
