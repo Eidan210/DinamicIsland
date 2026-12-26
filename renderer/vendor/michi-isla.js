@@ -1867,11 +1867,14 @@
       for (let i = 0; i < 2; i++) { const ph = (t * 0.9 + i / 2) % 1; stroke(ctx, 1.4, `rgba(52,199,89,${(1 - ph) * 0.6})`); ctx.beginPath(); ctx.arc(ax, cy, 24 + ph * 12, 0, 7); ctx.stroke(); }
       const ag = ctx.createLinearGradient(ax - 24, cy - 24, ax + 24, cy + 24); ag.addColorStop(0, '#A0A6B4'); ag.addColorStop(1, '#5E6270');
       ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(ax, cy, 24, 0, 7); ctx.fill();
-      const ini = c.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+      const ini = c.name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] || '').join('').toUpperCase();
       text(ctx, ini, ax, cy + 1, 18, 600, '#fff', 'center');
       ctx.save(); ctx.globalAlpha *= smooth((p - 0.1) / 0.35);
-      text(ctx, c.name, b.x + 84, cy - 9, 16, 600, C.text, 'left');
-      text(ctx, c.app + ' · Llamada entrante', b.x + 84, cy + 12, 12, 500, C.text2, 'left'); ctx.restore();
+      // el sitio que queda antes de los botones: un nombre largo se corta con «…» y no se mete debajo
+      const nw = b.w - 40 - 56 - 22 - 12 - 84;
+      text(ctx, fit(ctx, c.name, nw, 16, 600), b.x + 84, cy - 9, 16, 600, C.text, 'left');
+      ctx.font = `500 12px ${FONT}`; const sub = c.app + ' · Llamada entrante';
+      text(ctx, ctx.measureText(sub).width <= nw ? sub : fit(ctx, 'Te llaman · ' + c.app, nw, 12, 500), b.x + 84, cy + 12, 12, 500, C.text2, 'left'); ctx.restore();
       // botones redondos: el verde vibra como un teléfono que suena
       const bx2 = b.x + b.w - 40, bx1 = bx2 - 56, sh = Math.sin(t * 40) * 0.18 * (Math.sin(t * 3) > 0.3 ? 1 : 0);
       ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.arc(bx1, cy, 22, 0, 7); ctx.fill();
@@ -2008,7 +2011,9 @@
   const SURF = '#141416';
 
   function stroke(ctx, w, color) { ctx.lineWidth = w; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; }
+  const NOTE_ROW = { step: 57, h: 52 }; // las tres partes de Notas, con aire antes de «Copiar nota»
   const ICON = {
+    copiar(ctx, x, y, c) { stroke(ctx, 1.6, c); rrect(ctx, x - 6, y - 7, 9, 10, 2.6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 5.5, y - 3.4); ctx.quadraticCurveTo(x + 6.6, y - 3, x + 6.6, y - 1.6); ctx.lineTo(x + 6.6, y + 4.4); ctx.quadraticCurveTo(x + 6.6, y + 7, x + 4, y + 7); ctx.lineTo(x, y + 7); ctx.quadraticCurveTo(x - 1.8, y + 7, x - 2.2, y + 5.8); ctx.stroke(); },
     buscar(ctx, x, y, c) { stroke(ctx, 1.7, c); ctx.beginPath(); ctx.arc(x - 1.5, y - 1.5, 5.2, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 2.4, y + 2.4); ctx.lineTo(x + 6, y + 6); ctx.stroke(); },
     chispa(ctx, x, y, c, s) { s = s || 7; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x + 1, y - 1, x + s, y); ctx.quadraticCurveTo(x + 1, y + 1, x, y + s); ctx.quadraticCurveTo(x - 1, y + 1, x - s, y); ctx.quadraticCurveTo(x - 1, y - 1, x, y - s); ctx.fill(); },
     ajustes(ctx, x, y, c) { stroke(ctx, 1.7, c); for (let i = 0; i < 3; i++) { const yy = y - 5 + i * 5, k = [3, -3, 1][i]; ctx.beginPath(); ctx.moveTo(x - 7, yy); ctx.lineTo(x + 7, yy); ctx.stroke(); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + k, yy, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } },
@@ -3450,17 +3455,17 @@
       const S = L.seg; ctx.fillStyle = SURF; rrect(ctx, ox + S.x, oy + S.y, S.w, S.h, 22); ctx.fill();
       const HV = d.hov || {}, PR = d.prs || {};
       L.segs.forEach((r, i) => {
-        const m = ANC[i], on = r.on, hv = clamp(HV['aud:mode:' + i] || 0, 0, 1) * (1 - on), pr = clamp(PR['aud:mode:' + i] || 0, 0, 1);
+        const m = ANC[i], on = r.on, none = clamp(-(d.ancK == null ? d.anc || 0 : d.ancK), 0, 1), hv = clamp(HV['aud:mode:' + i] || 0, 0, 1) * (1 - on), pr = clamp(PR['aud:mode:' + i] || 0, 0, 1);
         if (hv > 0.01 || pr > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.07 * hv + 0.05 * pr})`; rrect(ctx, ox + r.x + 4, oy + r.y + 4, r.w - 8, r.h - 8, 18); ctx.fill(); }
         if (on > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.15 * on})`; rrect(ctx, ox + r.x + 4, oy + r.y + 4, r.w - 8, r.h - 8, 18); ctx.fill(); }
         // el nombre aparece solo cuando el botón ya casi tiene su ancho: nunca se ven letras cortadas
         ctx.font = `600 12.5px ${FONT}`; const la = smooth((on - 0.55) / 0.45), lw = (ctx.measureText(m[1]).width + 8) * smooth(on), gw = 18 + lw, gx = ox + r.x + r.w / 2 - gw / 2, cy = oy + r.y + r.h / 2;
-        const col = `rgba(255,255,255,${0.55 + 0.45 * Math.max(on, hv * 0.6)})`;
+        const col = `rgba(255,255,255,${0.55 + 0.45 * Math.max(on, hv * 0.6) - 0.27 * none})`;
         ancIcon(ctx, gx + 9, cy, 9, m[0], on > 0.5 && !d.still ? t : 0, col);
         if (la > 0.01) { ctx.save(); ctx.globalAlpha *= la; ctx.beginPath(); ctx.rect(ox + r.x + 4, oy + r.y, r.w - 8, r.h); ctx.clip(); text(ctx, m[1], gx + 26, cy + 0.5, 12.5, 600, '#fff', 'left'); ctx.restore(); }
       });
       const cur = ANC[Math.round(clamp(d.ancK == null ? d.anc || 0 : d.ancK, 0, 3))];
-      text(ctx, cur[2], ox + S.x + S.w / 2, oy + S.y + S.h + 16, 11.5, 500, C.text2, 'center');
+      text(ctx, d.anc < 0 ? d.ancHint || '' : cur[2], ox + S.x + S.w / 2, oy + S.y + S.h + 16, 11.5, 500, C.text2, 'center');
       ctx.restore();
     },
     panelBandeja(ctx, b, t, d) {
@@ -3503,14 +3508,14 @@
       const N = Nd ? Nd.items.map((it) => [it.title, it.sub, it.tag || '']) : [['Ideas para Michi', 'Gatito en la isla, letra…', 'Hoy'], ['Compras', 'Leche, café, pan', 'Ayer'], ['Clase de Java', 'Records y validación', 'Mié']];
       const sel = Nd ? Nd.active : 0, selK = Nd && Nd.activeK != null ? Nd.activeK : sel;
       // la selección se desliza entre notas con su muelle
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; rrect(ctx, lx, top + selK * 62, lw, 56, 16); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; rrect(ctx, lx, top + selK * NOTE_ROW.step, lw, NOTE_ROW.h, 16); ctx.fill();
       N.forEach((n, i) => {
-        const y = top + i * 62;
+        const y = top + i * NOTE_ROW.step - 1.5;
         text(ctx, fit(ctx, n[0], lw - 28, 13.5, 600), lx + 14, y + 19, 13.5, 600, C.text, 'left');
         text(ctx, fit(ctx, (n[2] ? n[2] + '  ' : '') + n[1], lw - 28, 12, 450), lx + 14, y + 38, 12, 450, C.text2, 'left');
       });
       ctx.fillStyle = SURF; rrect(ctx, lx, top + bh - 36, lw, 36, 18); ctx.fill();
-      ICON.lapiz(ctx, lx + 22, top + bh - 18, '#fff'); text(ctx, Nd ? Nd.action || 'Copiar nota' : 'Nueva nota', lx + 38, top + bh - 17.5, 13, 500, C.text, 'left');
+      (Nd ? ICON.copiar : ICON.lapiz)(ctx, lx + 22, top + bh - 18, '#fff'); text(ctx, Nd ? Nd.action || 'Copiar nota' : 'Nueva nota', lx + 38, top + bh - 17.5, 13, 500, C.text, 'left');
       // la nota abierta
       const ex = lx + lw + 14, ew = b.x + b.w - 18 - ex;
       ctx.fillStyle = SURF; rrect(ctx, ex, top, ew, bh, 24); ctx.fill();
@@ -4518,7 +4523,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

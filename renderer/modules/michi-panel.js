@@ -139,12 +139,24 @@ export function flushTab() {
   showTab(name);
 }
 
+// En Notas se dibuja solo la nota rápida. Tareas y Memoria son páginas de verdad: si te quedaste en una,
+// al volver a abrir se ve esa (antes salía «Memoria» elegida con la nota rápida al lado)
+const NOTE_PARTS = ['note', 'tasks', 'memory'];
+function notePart() {
+  return NOTE_PARTS.find((k) => $(`note-tab-${k}`)?.getAttribute('aria-selected') === 'true') || 'note';
+}
+function leaveFull(tab) {
+  if (tab === 'note' && notePart() !== 'note') $('note-tab-note')?.click();
+  fullView = '';
+}
+
 export function panelProto() {
   const tab = curTab();
   if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; }
   // la lista de avisos (al pulsar un aviso o con la campana) está en la página: dibujado encima, el panel la tapaba
   if ($('notices')?.classList.contains('is-open')) return '';
   if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
+  if (tab === 'note' && notePart() !== 'note') fullView = 'note';
   if (fullView === tab) return '';
   // Formularios y detalles que el borrador no dibuja: se ven con su página de siempre
   if (tab === 'agenda' && [...document.querySelectorAll('#agenda-task-drawer, #agenda-event-drawer, #agenda-ical-drawer')].some((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.dataset.open !== 'false')) return '';
@@ -611,7 +623,7 @@ function notesData(d, dt) {
     ['tasks', 'Tareas', textOf($('note-tab-tasks')?.querySelector('small')) || 'Tus pendientes'],
     ['memory', 'Memoria', 'Lo que Michi recuerda'],
   ];
-  const activeKey = ['note', 'tasks', 'memory'].find((k) => $(`note-tab-${k}`)?.getAttribute('aria-selected') === 'true') || 'note';
+  const activeKey = notePart();
   const idx = Math.max(0, tabs.findIndex(([k]) => k === activeKey));
   d.n = {
     items: tabs.map(([, title, sub]) => ({ title, sub })),
@@ -637,6 +649,7 @@ function agendaData(d, t) {
 }
 
 function budsData(d, buds, dt) {
+  const pane = $('airpods-panel');
   const bat = buds?.battery;
   const lv = (k) => (Number.isFinite(bat?.[k]?.level) ? bat[k].level : null);
   d.budsName = buds?.name || textOf($('airpods-title')) || 'Tus audífonos';
@@ -645,8 +658,11 @@ function budsData(d, buds, dt) {
   d.budsR = lv('right');
   d.budsCase = lv('case');
   d.budsCaseCharging = bat?.case?.charging === true;
-  const mode = buds?.mode || document.querySelector('[data-airpods-mode][aria-pressed="true"], [data-airpods-mode].is-active')?.dataset.airpodsMode || 'cancellation';
-  d.anc = Math.max(0, ANC_MODES.indexOf(mode));
+  const mode = buds?.mode || document.querySelector('[data-airpods-mode][aria-pressed="true"], [data-airpods-mode].is-active')?.dataset.airpodsMode || '';
+  // sin el modo leído de los audífonos no se marca ninguno (antes salía «Cancelación» aunque no hubiera nada conectado)
+  const known = ANC_MODES.indexOf(mode);
+  d.anc = pane?.dataset.controllable === 'false' ? -1 : known;
+  d.ancHint = d.anc >= 0 ? '' : pane?.dataset.connected === 'true' ? 'Toca aquí para activar el control de ruido' : 'Conecta tus audífonos para cambiar el modo';
 }
 
 /** Le pasa al dibujo los datos del panel que se ve. */
@@ -702,7 +718,9 @@ function openSection(key) {
   flushTab();
   if (key === 'full') {
     // otra vez «Vista completa» (o «Volver a la vista compacta») regresa al dibujo
-    fullView = fullView ? '' : state.airpodsOpen ? 'airpods' : getCurrentTab();
+    const tab = state.airpodsOpen ? 'airpods' : getCurrentTab();
+    if (fullView === tab) leaveFull(tab);
+    else fullView = tab;
     return;
   }
   if (state.airpodsOpen) $('airpods-close')?.click();
@@ -853,7 +871,7 @@ export function panelHits(proto, ctx, isl, d) {
   } else if (proto === 'panelNotas') {
     const lx = 18;
     const lw = 200;
-    ['note', 'tasks', 'memory'].forEach((key, i) => hits.push({ x: lx, y: top + i * 62, w: lw, h: 56, key: `no:${key}`, hl: 'card', fn: () => { $(`note-tab-${key}`)?.click(); if (key !== 'note') fullView = 'note'; } }));
+    ['note', 'tasks', 'memory'].forEach((key, i) => hits.push({ x: lx, y: top + i * M.H.NOTE_ROW.step, w: lw, h: M.H.NOTE_ROW.h, key: `no:${key}`, hl: 'card', fn: click(`#note-tab-${key}`) }));
     hits.push({ x: lx, y: top + bh - 36, w: lw, h: 36, key: 'no:copy', hl: 'pill', fn: click('#note-copy') });
   } else if (proto === 'panelPortapapeles') {
     hits.push(...clipboardHits(d.c));
@@ -880,7 +898,9 @@ export function panelHits(proto, ctx, isl, d) {
   } else if (proto === 'panelAudifonos') {
     // las mismas medidas con que se dibuja (audLayout en michi-isla.js)
     const L = M.H.audLayout(b.w, isl.data.ancK ?? isl.data.anc ?? 1);
-    L.segs.forEach((r, i) => hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `aud:mode:${i}`, fn: click(`[data-airpods-mode="${ANC_MODES[i]}"]`) }));
+    if (isl.data.anc >= 0) L.segs.forEach((r, i) => hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `aud:mode:${i}`, fn: click(`[data-airpods-mode="${ANC_MODES[i]}"]`) }));
+    // sin control de ruido: la página completa dice qué falta y tiene «Configurar» y «Reconectar»
+    else hits.push({ ...L.seg, h: L.seg.h + 26, key: 'aud:setup', fn: () => { fullView = 'airpods'; } });
     hits.push({ ...L.bt, key: 'aud:bt', fn: click('#airpods-bluetooth') });
   }
   return hits;
