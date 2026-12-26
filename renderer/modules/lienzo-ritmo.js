@@ -43,7 +43,7 @@ export function calmFps(proto, { paused = false, onBreak = false, awake = false,
 }
 
 // Lo que se lee aquí cambia cada segundo (lo que queda, lo que lleva, por dónde va la canción)
-const COUNTING = new Set(['temporizador', 'focoVivo', 'musicaAbierta', 'claude', 'llamadaActiva', 'dictado', 'actividad', 'actividadAbierta', 'reunion', 'reunionAbierta', 'cuenta', 'cuentaAbierta']);
+const COUNTING = new Set(['temporizador', 'focoVivo', 'musicaAbierta', 'claude', 'llamadaActiva', 'dictado', 'heyEscucha', 'heyRespuesta', 'actividad', 'actividadAbierta', 'reunion', 'reunionAbierta', 'cuenta', 'cuentaAbierta']);
 
 /**
  * Con «reducir movimiento» no hay bucle: solo se pinta cuando algo cambia, y los tiempos se quedaban

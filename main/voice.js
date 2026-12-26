@@ -353,7 +353,10 @@ function initVoice() {
         // Dictado en vivo: lo que llevas dicho, mientras sigues hablando (la isla lo escribe al momento).
         // Con «Hey Michi» también: así ves tu orden mientras la dices.
         if (voiceState !== 'recording') break;
-        sendToRenderer('voice:onPartial', { text: String(msg.text || '').trim().slice(0, 2000) });
+        { // en una orden de Hey Michi, sin el «Hey Michi» del principio
+          const said = String(msg.text || '').trim();
+          sendToRenderer('voice:onPartial', { text: (commandCapture ? require('./hey-michi-core').trimWake(said) : said).slice(0, 2000) });
+        }
         break;
 
       case 'transcript':

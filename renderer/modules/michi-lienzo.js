@@ -72,10 +72,12 @@ const HITS = {
     { x: w - 59, y: 27, r: 15, id: 'voice-cancel' },
   ],
   // lo que hizo Hey Michi: solo la × (cerrar ya); se cierra sola a los pocos segundos
-  heyRespuesta: (w, h) => [{ x: w - 28, y: state.voice?.partial ? 32 : h / 2, r: 16, id: 'voice-cancel' }],
+  // Hey Michi: × arriba a la izquierda; terminar arriba a la derecha o tocando a Michi
+  heyEscucha: (w) => [{ x: w - 26, y: 24, r: 16, id: 'voice-stop' }, { x: 26, y: 24, r: 16, id: 'voice-cancel' }, { x: w / 2, y: 38, r: 24, id: 'voice-stop' }],
+  heyRespuesta: (w) => [{ x: w - 26, y: 24, r: 16, id: 'voice-cancel' }],
 };
 // Estados en los que un clic fuera de los botones no abre el panel
-const NO_OPEN = new Set(['llamada', 'dictado', 'heyRespuesta']);
+const NO_OPEN = new Set(['llamada', 'dictado', 'heyEscucha', 'heyRespuesta']);
 
 let canvas = null;
 let ctx = null;
@@ -155,6 +157,8 @@ function pick() {
   if (shape === 'voice') {
     const vs = document.getElementById('voice-banner')?.dataset.state || 'recording';
     if (vs === 'answer') return ['lienzo', 'heyRespuesta']; // Hey Michi: lo que hizo y lo que dijiste
+    // Hey Michi te escucha: su propia tarjeta (el dictado normal no cambia)
+    if (state.voice?.mode === 'command' && (vs === 'recording' || vs === 'transcribing')) return ['lienzo', 'heyEscucha'];
     return vs === 'recording' || vs === 'transcribing' || vs === 'idle' ? ['lienzo', 'dictado'] : ['mixto', 'dictado'];
   }
   // permiso de un comando de una línea: la tarjeta del borrador; los demás (cambios en archivos, preguntas, planes) en HTML
@@ -372,7 +376,7 @@ function feed(d, t, now, dt = 1 / 60) {
     d.greetTitle = document.getElementById('island-greeting-title')?.textContent || '';
     d.greetSub = document.getElementById('island-greeting-sub')?.textContent || '';
   }
-  if (proto === 'dictado') {
+  if (proto === 'dictado' || proto === 'heyEscucha') {
     const raw = state.voice?.level || 0;
     const target = Math.min(1, (Math.max(0, raw - 0.014) / 0.66) ** 0.68);
     voiceLevel += (target - voiceLevel) * 0.35;
@@ -652,7 +656,7 @@ function apply() {
       if (rect.width > 4) isl.snap(rect.width, rect.height, radiusOf(rect));
       isl.state = 'controlPC';
     }
-    if (nextProto === 'dictado' && proto !== 'dictado') { voiceStart = Date.now(); words.list = []; words.text = ''; }
+    if ((nextProto === 'dictado' || nextProto === 'heyEscucha') && proto !== nextProto && proto !== 'dictado' && proto !== 'heyEscucha') { voiceStart = Date.now(); words.list = []; words.text = ''; }
     if (nextProto === 'soltar' && proto !== 'soltar') { drop.near = 0; drop.droppedAt = drop.toldAt = null; drop.k = 0; }
     isl.set(nextProto);
     // de la Bandeja al Portapapeles se vuelve hacia atrás (los dos están en la misma pestaña)
@@ -970,7 +974,7 @@ function nearIsland(e) {
   return e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m;
 }
 function quietIsland() {
-  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && !OPEN_SHAPES.has(proto)
+  return !state.isExpanded && !state.aiQuickOpen && mode === 'lienzo' && !proto.startsWith('panel') && proto !== 'iaRapida' && proto !== 'dictado' && proto !== 'heyEscucha' && proto !== 'heyRespuesta' && !OPEN_SHAPES.has(proto)
     && !(proto === 'cuentaFin' && isLively(proto, isl.data));
 }
 function checkRest() {
