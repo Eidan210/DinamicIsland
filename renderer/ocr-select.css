@@ -1,0 +1,68 @@
+/* Pantalla de «Copiar texto»: la pantalla congelada, un velo suave y los controles. */
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000;
+  user-select: none; -webkit-user-select: none; cursor: crosshair;
+  font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+body.over-word { cursor: text; }
+body.zone-mode { cursor: crosshair; }
+#shot, #fx, #veil { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+/* brillo que recorre la pantalla mientras se lee: solo se mueve, no se repinta (no le quita procesador al lector) */
+#sweep {
+  position: fixed; left: 0; top: 0; width: 100vw; height: 440px; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.16) 50%, rgba(255,255,255,0) 100%);
+  transform: translateY(-460px); opacity: 0; will-change: transform;
+}
+body.ready[data-phase="reading"] #sweep { opacity: 1; animation: sweep 1500ms linear infinite; }
+/* en cuanto llegan los primeros renglones, ellos marcan el avance y el brillo se apaga (deja el procesador al lector) */
+body.ready.lit #sweep, body.ready[data-phase="ready"] #sweep { opacity: 0; transition: opacity 360ms ease; }
+body.swept #sweep { display: none; }
+@keyframes sweep { from { transform: translateY(-460px); } to { transform: translateY(calc(100vh + 20px)); } }
+/* el velo va aparte: el lienzo solo pinta renglones y selección (menos trabajo mientras lee) */
+#veil { background: rgba(112, 114, 124, 0.34); pointer-events: none; }
+body.zone-on #veil { display: none; }
+#shot { object-fit: fill; opacity: 0; }
+body.ready #shot { opacity: 1; }
+
+.pill {
+  position: fixed; z-index: 3; display: flex; align-items: center; gap: 10px;
+  background: rgba(22, 22, 24, 0.9); color: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+#hint {
+  top: 52px; left: 50%; transform: translate(-50%, -8px); opacity: 0;
+  padding: 10px 22px; font-size: 15px; font-weight: 600; letter-spacing: 0.1px; white-space: nowrap;
+  transition: opacity 220ms ease, transform 320ms cubic-bezier(.2, .9, .3, 1.2);
+}
+body.ready #hint { opacity: 1; transform: translate(-50%, 0); }
+body:not([data-main="true"]) #hint { display: none; }
+#hint .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; display: none; }
+body[data-phase="reading"] #hint .dot { display: block; animation: pulse 900ms ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+
+.bar {
+  padding: 6px; gap: 6px; font-size: 15px; font-weight: 600;
+  opacity: 0; transform: translateY(6px) scale(.98);
+  transition: opacity 160ms ease, transform 260ms cubic-bezier(.2, .9, .3, 1.2);
+}
+.bar.show { opacity: 1; transform: none; }
+.bar .count { padding: 0 8px 0 14px; color: rgba(245, 245, 247, 0.72); font-weight: 500; white-space: nowrap; }
+.bar button {
+  font: inherit; color: #f5f5f7; background: rgba(255, 255, 255, 0.10); border: 0; border-radius: 999px;
+  padding: 9px 18px; cursor: pointer; transition: background 120ms ease, transform 120ms ease;
+}
+.bar button:hover { background: rgba(255, 255, 255, 0.18); }
+.bar button:active { transform: scale(.96); }
+.bar button.primary { background: #fff; color: #111; }
+.bar button.primary:hover { background: #e9e9ee; }
+.bar button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.28); }
+.bar button:disabled { opacity: .4; cursor: default; }
+
+.size {
+  position: fixed; z-index: 3; padding: 4px 10px; border-radius: 999px;
+  background: rgba(22, 22, 24, 0.9); color: #f5f5f7; font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap;
+}

@@ -273,6 +273,9 @@ describe('Hito 2 · Proceso principal (main/ocr.js y main/windows-notifications.
         closeAiQuick: () => { state.aiQuickOpen = false; },
       },
       './voice': { cancelVoice: () => {} },
+      // aquí se prueba el lector de Windows; el preciso (PaddleOCR) tiene su propia prueba
+      './ocr-paddle/client': { isAvailable: () => false },
+      './ocr-select': { isOpen: () => false, close: () => {}, initIpc: () => {}, open: async () => false },
     };
 
     const src = fs.readFileSync(path.join(ROOT, 'main', 'ocr.js'), 'utf8');

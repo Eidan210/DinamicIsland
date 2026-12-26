@@ -52,6 +52,25 @@ https://creativecommons.org/licenses/by/4.0/). Michi no lo incluye en el
 instalador: lo descarga cuando la persona lo pide, en la versión convertida a
 ONNX y reducida a int8 por el proyecto sherpa-onnx, sin más cambios.
 
+## PaddleOCR v6, RapidOCR y ONNX Runtime (lector preciso de «Copiar texto»)
+
+«Copiar texto» lee la pantalla en el equipo con los modelos PP-OCRv6 small de
+detección y reconocimiento de PaddleOCR (https://github.com/PaddlePaddle/PaddleOCR),
+de PaddlePaddle, publicados con licencia Apache 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Michi los toma, sin cambios y en
+formato ONNX, del paquete `rapidocr` 3.10.1 de RapidOCR
+(https://github.com/RapidAI/RapidOCR, Apache 2.0), comprobando su SHA-256. El
+instalador los lleva a `resources/ocr` junto con `LICENSE-RapidOCR.txt` y
+`MODEL_LICENSES-RapidOCR.md`. La lista de letras del reconocimiento se lee del
+propio modelo, que la trae dentro. El código que prepara la imagen y lee los
+resultados es de Michi, escrito siguiendo los ajustes publicados por PaddleOCR y
+RapidOCR.
+
+Los modelos se ejecutan con ONNX Runtime 1.31.1 (`onnxruntime-node`,
+https://github.com/microsoft/onnxruntime), de Microsoft, con licencia MIT. Su
+licencia y sus avisos de terceros van en `resources/ocr/LICENSE-onnxruntime.txt`
+y `resources/ocr/ThirdPartyNotices-onnxruntime.txt`.
+
 ## llama.cpp y modelos Qwen (IA en el equipo)
 
 El instalador incluye `llama-server` de llama.cpp

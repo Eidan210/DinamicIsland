@@ -67,6 +67,9 @@ function loadOcr() {
     './window': { setExpanded: () => {} },
     './voice': { cancelVoice: () => {} },
     './diag-log': { diag: () => {} },
+    // estas pruebas son del lector de Windows: el preciso (PaddleOCR) se prueba en copiar-texto-paddle
+    './ocr-paddle/client': { isAvailable: () => false },
+    './ocr-select': { isOpen: () => false, close: () => {}, initIpc: () => {}, open: async () => false },
   };
   const original = Module._load;
   Module._load = function (request, parent, ...rest) {

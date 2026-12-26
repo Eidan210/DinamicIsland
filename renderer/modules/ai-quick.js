@@ -1207,6 +1207,9 @@ export function initAiQuick() {
     if (data?.mode === 'ocr' || data?.ocr) {
       updateModelBadge();
       applyOcrPayload(data.ocr || {});
+      // elegido en la pantalla de «Copiar texto»: Traducir o Preguntar sigue aquí
+      if (data.ocr?.then === 'translate') sendOcrToTranslator();
+      else if (data.ocr?.then === 'ask') askAboutOcrText();
     } else if (restored) {
       quickProvider = restored.selection || 'auto';
       queryRoute = restored.route;

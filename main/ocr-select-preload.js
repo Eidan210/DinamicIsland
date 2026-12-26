@@ -1,0 +1,16 @@
+// Puente mínimo de la pantalla de «Copiar texto»: solo recibe la captura y los
+// renglones de ese monitor y devuelve lo que se eligió.
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('michiOcr', {
+  onInit: (cb) => ipcRenderer.on('ocr-select:init', (_e, data) => cb(data)),
+  onPartial: (cb) => ipcRenderer.on('ocr-select:partial', (_e, data) => cb(data)),
+  onLines: (cb) => ipcRenderer.on('ocr-select:lines', (_e, data) => cb(data)),
+  onSelection: (cb) => ipcRenderer.on('ocr-select:selection', (_e, data) => cb(data)),
+  painted: () => ipcRenderer.send('ocr-select:painted'),
+  select: (words) => ipcRenderer.send('ocr-select:select', Array.isArray(words) ? words.filter(Number.isInteger) : []),
+  done: (action) => ipcRenderer.send('ocr-select:done', String(action || 'copy')),
+  cancel: () => ipcRenderer.send('ocr-select:cancel'),
+});

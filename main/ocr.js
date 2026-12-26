@@ -13,6 +13,9 @@ const { state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus } = require('./helper');
 const { addNotice, clearNotice } = require('./notices');
+// Lector preciso (PaddleOCR en un proceso aparte) y su pantalla de selección; sin modelos, el de Windows
+const ocrSelect = require('./ocr-select');
+const preciseClient = require('./ocr-paddle/client');
 
 // Si el ayudante no abre el selector en este tiempo (se colgó o perdió la orden), Michi deja de
 // esperarlo: antes se quedaba «capturando» y el siguiente atajo cancelaba en vez de abrir.
@@ -71,8 +74,9 @@ function startOcrCapture(options = {}) {
     return { ok: true, toggledOff: true };
   }
 
+  const precise = preciseReader();
   const helperStatus = getHelperStatus();
-  if (helperStatus !== 'ok') {
+  if (helperStatus !== 'ok' && !precise) {
     const message =
       'El helper de Windows no está disponible para capturar texto. Compílalo con: npm run build:helper';
     const payload = {
@@ -115,6 +119,39 @@ function startOcrCapture(options = {}) {
 
   ocrState.capturing = true;
   ocrState.lastError = null;
+
+  // Lector preciso (PaddleOCR): pantalla nueva de selección. Si falla, el de Windows.
+  if (precise) {
+    const select = ocrSelect;
+    select.initIpc();
+    sendToRenderer('ocr:status', getOcrStatus());
+    void select.open({
+      onDone: (text, action) => handleOcrMessage({ event: 'result', text, then: action, engine: 'paddle' }),
+      onCancel: () => handleOcrMessage({ event: 'cancelled' }),
+      onFallback: (why) => {
+        if (!ocrState.capturing) return;
+        if (getHelperStatus() !== 'ok') {
+          handleOcrMessage({ event: 'error', error: 'ocr_failed', message: 'No se pudo leer la pantalla. Vuelve a intentarlo en un momento.' });
+          return;
+        }
+        try { require('./diag-log').diag('ocr', `uso el lector de Windows: ${why}`); } catch {}
+        startNativeCapture(requestedLanguage);
+      },
+    }).then((opened) => { if (!opened && ocrState.capturing) startNativeCapture(requestedLanguage); });
+    return { ok: true };
+  }
+
+  startNativeCapture(requestedLanguage);
+  return { ok: true };
+}
+
+/** ¿Está el lector preciso instalado? (los modelos van con la app; si faltan, se usa el de Windows) */
+function preciseReader() {
+  try { return preciseClient.isAvailable(); } catch { return false; }
+}
+
+/** El selector de siempre, con el lector de Windows (WinHelper). */
+function startNativeCapture(requestedLanguage) {
   clearOpenTimer();
   if (typeof setTimeout === 'function') openTimer = setTimeout(() => {
     openTimer = null;
@@ -127,10 +164,10 @@ function startOcrCapture(options = {}) {
   openTimer?.unref?.();
   sendToHelper(`ocr capture ${JSON.stringify({ language: requestedLanguage })}`);
   sendToRenderer('ocr:status', getOcrStatus());
-  return { ok: true };
 }
 
 function cancelOcrCapture() {
+  if (ocrSelect.isOpen()) { ocrSelect.close('cancel'); return { ok: true }; }
   if (!ocrState.capturing) return { ok: true };
   clearOpenTimer();
   ocrState.capturing = false;
@@ -223,6 +260,9 @@ function handleOcrMessage(msg) {
       language: msg.language || '',
       languageName: msg.languageName || '',
       fallbackLanguageUsed: Boolean(msg.fallbackLanguageUsed),
+      // Traducir o Preguntar desde la pantalla de selección: la isla sigue con eso
+      then: msg.then === 'translate' || msg.then === 'ask' ? msg.then : '',
+      engine: msg.engine === 'paddle' ? 'paddle' : 'windows',
       hasVisualContent: msg.hasVisualContent !== false,
       availableLanguages: ocrState.availableLanguages.slice(),
       message: !rawText ? 'No se detectó texto reconocible en el área seleccionada.' : '',

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; font-src 'self'">
+  <title>Michi · Copiar texto</title>
+  <link rel="stylesheet" href="ocr-select.css">
+</head>
+<body data-phase="loading">
+  <img id="shot" alt="" draggable="false">
+  <div id="veil" aria-hidden="true"></div>
+  <canvas id="fx"></canvas>
+  <div id="sweep" aria-hidden="true"></div>
+  <div id="hint" class="pill" role="status"><span class="dot" aria-hidden="true"></span><span id="hint-text">Leyendo la pantalla…</span></div>
+  <div id="bar" class="pill bar" hidden>
+    <span id="count" class="count"></span>
+    <button id="b-copy" class="primary" type="button">Copiar</button>
+    <button id="b-translate" type="button">Traducir</button>
+    <button id="b-ask" type="button">Preguntar</button>
+    <button id="b-zone" type="button">Zona</button>
+  </div>
+  <div id="size" class="size" hidden></div>
+  <script src="ocr-select.js"></script>
+</body>
+</html>
