@@ -139,7 +139,7 @@ export function initCoucouHome() {
     if (!showHome()) return;
 
     const now = new Date();
-    const mascotName = state.settings.mascot === 'kitten' ? 'Gatito' : 'Clawd';
+    const mascotName = state.settings.mascot === 'kitten' ? 'Michi' : 'Clawd';
     const pomoMs = pomoRunning && pomo.endsAt ? pomo.endsAt - now.getTime() : pomo.remainingMs ?? (pomo.minutes || 25) * 60000;
     const pomoClock = formatCountdown(Math.max(0, pomoMs));
     const hour12 = state.settings.hour12 === true;

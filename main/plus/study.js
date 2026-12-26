@@ -82,7 +82,7 @@ async function makeDeck(noteId) {
   if (making) return { ok: false, error: 'Ya estoy preparando unas tarjetas. Espera un momento.' };
   const id = typeof noteId === 'string' ? noteId.slice(0, 200) : '';
   const ai = d().localAi();
-  if (!ai.textReady()) return { ok: false, error: 'Para sacar las tarjetas hace falta Qwen3: descárgalo en la Casa, en Funciones Premium.' };
+  if (!ai.textReady()) return { ok: false, error: 'Para sacar las tarjetas hace falta Qwen3: descárgalo en Ajustes › Funciones Premium.' };
   const note = await d().readNote(id);
   if (!note || note.error || !note.text?.trim()) return { ok: false, error: 'No pude leer esa nota de Memoria.' };
   let request;

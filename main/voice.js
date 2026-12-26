@@ -483,7 +483,7 @@ function startVoice() {
       kind: 'error',
       tone: 'warning',
       title: 'Falta el modelo de dictado',
-      text: 'Descárgalo una vez en la Casa › Voz. Después dictas sin internet.',
+      text: 'Descárgalo una vez en Ajustes › Voz. Después dictas sin internet.',
       alert: true,
     });
     return false;

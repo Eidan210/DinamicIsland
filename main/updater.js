@@ -117,7 +117,7 @@ async function check({ manual = false } = {}) {
         require('./notices').addNotice({
           key: 'update-ready', kind: 'update', tone: 'success', alert: !manual,
           title: 'Michi ' + manifest.version + ' está lista',
-          text: 'Ábrela desde Casa › Premium para reiniciar y actualizar.',
+          text: 'Ábrela desde Ajustes › Funciones Premium para reiniciar y actualizar.',
         });
       } catch {}
     } catch (error) {

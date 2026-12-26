@@ -72,7 +72,7 @@ async function draft(noticeId, { variant = 'auto' } = {}) {
   if (!aiReady()) {
     const note = d().settings().quickReplyAi === false
       ? 'Elige una respuesta rápida o escribe la tuya.'
-      : 'Para que Michi escriba el borrador, descarga Qwen3 en la Casa (Funciones Premium).';
+      : 'Para que Michi escriba el borrador, descarga Qwen3 en Ajustes › Funciones Premium.';
     return { ...base, draft: '', ai: false, note };
   }
 

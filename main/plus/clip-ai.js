@@ -16,7 +16,7 @@ async function runClipAi(id, action, deps = {}) {
   if (!isPremiumEdition()) return { ok: false, error: 'Resumir y traducir lo copiado es parte de Michi Premium.' };
   if (!core.isAction(action)) return { ok: false, error: 'Acción desconocida.' };
   const ai = getLocalAi();
-  if (!ai.textReady()) return { ok: false, error: 'Descarga Qwen3 en la Casa › Funciones Premium para usarlo sin internet.' };
+  if (!ai.textReady()) return { ok: false, error: 'Descarga Qwen3 en Ajustes › Funciones Premium para usarlo sin internet.' };
   const item = history.readClip(String(id));
   if (!item) return { ok: false, error: 'Este elemento ya no está disponible.' };
   let request;

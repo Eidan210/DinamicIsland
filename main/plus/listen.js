@@ -71,7 +71,7 @@ function start(mode) {
   const name = mode === 'meeting' ? 'Las notas de reunión' : 'Los subtítulos en vivo';
   if (!d().premium()) return { ok: false, error: `${name} son parte de Michi Premium.` };
   if (d().platform !== 'win32' || !d().helperReady()) return { ok: false, error: 'El ayudante de Windows de Michi no está listo.' };
-  if (!d().modelReady()) return { ok: false, error: 'Descarga Whisper en la Casa › Voz para que Michi entienda el audio.' };
+  if (!d().modelReady()) return { ok: false, error: 'Descarga Whisper en Ajustes › Voz para que Michi entienda el audio.' };
   if (status.phase !== 'idle') {
     return status.mode === mode ? { ok: true, already: true } : { ok: false, error: 'Michi ya está escuchando. Detén lo otro primero.' };
   }
@@ -122,7 +122,7 @@ function toggle(mode) {
       text: mode === 'meeting'
         ? 'Michi escucha la llamada y tu micrófono. Avisa a los demás de que tomas notas. Termínala en Ctrl+K para guardarlas en Memoria.'
         : result.plan?.target === 'es' && !result.plan.qwen
-          ? 'Los subtítulos salen abajo cuando suena algo. Descarga Qwen3 en la Casa para verlos traducidos al español.'
+          ? 'Los subtítulos salen abajo cuando suena algo. Descarga Qwen3 en Ajustes para verlos traducidos al español.'
           : 'Los subtítulos salen abajo cuando suena algo.',
     });
   }
@@ -181,7 +181,7 @@ function translate(text) {
 }
 
 const ERRORS = {
-  model_missing: 'Descarga Whisper en la Casa › Voz para que Michi entienda el audio.',
+  model_missing: 'Descarga Whisper en Ajustes › Voz para que Michi entienda el audio.',
   mic_permission_denied: 'Windows no deja usar el micrófono. Actívalo en Configuración › Privacidad › Micrófono.',
   no_microphone: 'No hay ningún micrófono conectado; Michi solo escucha el audio del equipo.',
   capture_failed: 'No se pudo abrir el audio del equipo.',

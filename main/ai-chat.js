@@ -381,7 +381,7 @@ function prepareLocal(text, quick = false) {
 async function sendExplain(text) {
   if (running.size || pendingQuickRoute || switchingConversation) return { ok: false, error: 'busy' };
   if (!require('./edition').isPremiumEdition()) return { ok: false, error: '«¿Qué es esto?» es parte de Michi Premium.' };
-  if (!getLocalAi().visionReady()) return { ok: false, error: 'Descarga Qwen3-VL en la Casa › IA local para que Michi vea tu pantalla.' };
+  if (!getLocalAi().visionReady()) return { ok: false, error: 'Descarga Qwen3-VL en Ajustes › Funciones Premium para que Michi vea tu pantalla.' };
   const request = {};
   pendingQuickRoute = request;
   let messages;

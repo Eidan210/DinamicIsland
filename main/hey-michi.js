@@ -39,7 +39,7 @@ const CAPTURE_MAX_MS = 10_000;
 const THINK_MAX_MS = 30_000;
 const VOICE_ERRORS = {
   mic_permission_denied: 'No pude oírte: Windows no deja usar el micrófono.',
-  model_missing: 'No pude oírte: falta el modelo del dictado (Casa › Voz).',
+  model_missing: 'No pude oírte: falta el modelo del dictado (Ajustes › Voz).',
   helper_not_ready: 'No pude oírte: el ayudante de Windows aún no está listo.',
   no_speech: 'No te oí. Di «Hey Michi» y repite la orden.',
 };

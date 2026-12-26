@@ -66,7 +66,7 @@ async function ask(question) {
   const text = typeof question === 'string' ? question.trim().slice(0, 200) : '';
   if (core.keywords(text).length === 0) return { ok: false, error: 'Escribe qué quieres encontrar, por ejemplo «qué dijo el profe sobre JPA».' };
   const ai = d().localAi();
-  if (!ai.textReady()) return { ok: false, error: 'Para responder hace falta Qwen3: descárgalo en la Casa, en Funciones Premium. La búsqueda funciona sin él.' };
+  if (!ai.textReady()) return { ok: false, error: 'Para responder hace falta Qwen3: descárgalo en Ajustes › Funciones Premium. La búsqueda funciona sin él.' };
   const docs = await gather();
   const { results } = core.rank(docs, text, { now: d().now() });
   if (!results.length) return { ok: true, answer: 'No encontré nada sobre eso en tus notas, reuniones ni en lo que copiaste.', sources: [] };

@@ -60,7 +60,7 @@ function fill(list, empty, pulls, options) {
 
 export function statusText(view) {
   if (!view?.premium) return 'El panel de GitHub es parte de Michi Premium.';
-  if (!view.hasToken) return 'Conecta GitHub en la Casa, en Funciones Premium, con un token de solo lectura.';
+  if (!view.hasToken) return 'Conecta GitHub en Ajustes › Funciones Premium, con un token de solo lectura.';
   if (view.phase === 'loading') return 'Leyendo GitHub…';
   if (view.phase === 'error') return view.error || 'No se pudo leer GitHub.';
   if (view.checkedAt) {

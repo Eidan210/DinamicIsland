@@ -62,7 +62,7 @@ async function prepare(noticeId) {
   const notice = require('./notices').getNotices().find((item) => item.id === noticeId);
   if (!notice) return { ok: false, error: 'Ese aviso ya no está.' };
   const account = accountFor(notice);
-  if (!account) return { ok: false, error: 'Permite responder correos en la Casa, sección Avisos.' };
+  if (!account) return { ok: false, error: 'Permite responder correos en Ajustes › Avisos.' };
   try {
     const message = await findMessage(account, notice);
     if (!message) return { ok: false, error: 'No encontré ese correo en tu bandeja. Ábrelo en la app para responder.' };

@@ -31,8 +31,8 @@ function aiReady() {
 
 function notReady() {
   if (!d().premium()) return { ok: false, error: 'Escribe por ti es parte de Michi Premium.' };
-  if (d().settings().writeForYou === false) return { ok: false, error: 'Activa «Escribe por ti» en la Casa (Funciones Premium).' };
-  if (!aiReady()) return { ok: false, error: 'Para que Michi escriba, descarga Qwen3 en la Casa (Funciones Premium).' };
+  if (d().settings().writeForYou === false) return { ok: false, error: 'Activa «Escribe por ti» en Ajustes › Funciones Premium.' };
+  if (!aiReady()) return { ok: false, error: 'Para que Michi escriba, descarga Qwen3 en Ajustes › Funciones Premium.' };
   return null;
 }
 

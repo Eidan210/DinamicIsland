@@ -472,7 +472,7 @@ function handleVoiceStatus(payload) {
     }
     if (island) delete island.dataset.voiceState;
     const errors = {
-      model_missing: ['Falta el modelo de dictado', 'Descárgalo una vez en la Casa › Voz.'],
+      model_missing: ['Falta el modelo de dictado', 'Descárgalo una vez en Ajustes › Voz.'],
       mic_permission_denied: ['Micrófono bloqueado', 'Permite el micrófono para aplicaciones de escritorio en Windows.'],
       helper_not_ready: ['El dictado todavía no está listo', 'Espera a que el ayudante de Windows se conecte y vuelve a intentarlo.'],
       no_speech: ['No se detectó voz', 'Acerca el micrófono y vuelve a intentarlo.'],

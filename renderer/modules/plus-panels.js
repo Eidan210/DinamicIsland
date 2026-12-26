@@ -265,7 +265,7 @@ function initStudy(bindPanelDialog, trigger) {
     makeButton.disabled = Boolean(view.making) || !view.aiReady || !select.value;
     makeButton.textContent = view.making ? 'Preparando…' : 'Crear tarjetas';
     if (!view.aiReady && dialog.open && dialog.dataset.view === 'decks' && !status.textContent) {
-      setText(status, 'Para crear tarjetas hace falta Qwen3: descárgalo en la Casa, en Funciones Premium.');
+      setText(status, 'Para crear tarjetas hace falta Qwen3: descárgalo en Ajustes › Funciones Premium.');
     }
   }
 
@@ -449,7 +449,7 @@ function initDay(bindPanelDialog, trigger) {
     fillDay(view, { total: $('day-total'), kinds: $('day-kinds'), week: $('day-week'), apps: $('day-apps'), empty: $('day-empty') });
     if (dialog.dataset.view === 'timeline') return; // la línea de tiempo escribe su propia nota
     setText($('day-status'), !view.premium ? 'Tu día es parte de Michi Premium.'
-      : !view.enabled ? 'El historial está apagado. Enciéndelo en la Casa, en Funciones Premium.'
+      : !view.enabled ? 'El historial está apagado. Enciéndelo en Ajustes › Funciones Premium.'
         : 'Solo cuento el nombre de la app mientras usas el PC. Se queda en este equipo.');
   }
 

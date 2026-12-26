@@ -75,10 +75,10 @@ export function fillKnowMe(view, list, empty) {
 
 export function knowStatus(view) {
   if (!view?.premium) return 'Michi te conoce es parte de Michi Premium.';
-  if (!view.enabled) return 'Está apagado: el chat no lo usa. Enciéndelo en la Casa, en Funciones Premium.';
+  if (!view.enabled) return 'Está apagado: el chat no lo usa. Enciéndelo en Ajustes › Funciones Premium.';
   return view.cloud
     ? 'Como lo permitiste, también va con tus mensajes a Claude, Gemini y ChatGPT.'
-    : 'Lo usa Qwen3 en tu equipo. Con Claude, Gemini o ChatGPT, solo si lo permites en la Casa.';
+    : 'Lo usa Qwen3 en tu equipo. Con Claude, Gemini o ChatGPT, solo si lo permites en Ajustes.';
 }
 
 export function knowLead(view) {
@@ -197,7 +197,7 @@ function initTimeline() {
   function statusFor(data) {
     if (message) return message;
     if (!data?.premium) return 'La línea de tiempo es parte de Michi Premium.';
-    if (!data.enabled) return 'La línea de tiempo está apagada. Enciéndela en la Casa, en Funciones Premium.';
+    if (!data.enabled) return 'La línea de tiempo está apagada. Enciéndela en Ajustes › Funciones Premium.';
     return 'Solo el nombre de cada app, tus Focus, tus tareas y lo que preguntaste. 7 días, en este PC.';
   }
 
@@ -231,7 +231,7 @@ function initTimeline() {
     if (view === 'timeline') void refresh();
     else void plus.day?.().then((data) => {
       if (view === 'summary' && data) setText(note, !data.premium ? 'Tu día es parte de Michi Premium.'
-        : !data.enabled ? 'El historial está apagado. Enciéndelo en la Casa, en Funciones Premium.'
+        : !data.enabled ? 'El historial está apagado. Enciéndelo en Ajustes › Funciones Premium.'
           : 'Solo cuento el nombre de la app mientras usas el PC. Se queda en este equipo.');
     }).catch(() => {});
   }

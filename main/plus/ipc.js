@@ -108,7 +108,7 @@ function registerPlusIpc() {
     const profile = require('../state').state.settings?.formProfile;
     const core = require('./forms-core');
     const fields = core.filledFields(profile).length;
-    if (!fields) return { ok: false, error: 'Primero escribe tus datos para formularios en la Casa (Funciones Premium).' };
+    if (!fields) return { ok: false, error: 'Primero escribe tus datos para formularios en Ajustes › Funciones Premium.' };
     return { ok: true, prompt: core.buildFillPrompt(profile), fields };
   });
   // Tanda I · Michi te conoce, línea de tiempo, olvidar con un toque y privacidad (isla y Casa).

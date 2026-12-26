@@ -385,7 +385,7 @@ function updatePanelLabel() {
     : mode === 'gaming' ? GAMING_SCENES.find(scene => scene.id === clawdEl.dataset.gamingScene)?.title || 'Listo para jugar'
     : ({ calling: state.call?.status === 'ringing' ? 'Te están llamando' : 'En llamada', focused: 'Concentrado', waiting: 'Esperando tu respuesta', sleeping: 'Descansando', tired: 'Con poca energía' }[mode] || 'Aquí contigo');
   const action = music || ['focused', 'resting', 'browsing', 'gaming'].includes(mode) ? 'Toca para cambiar de escena' : mode === 'dancing' ? 'Toca para cambiar de baile' : 'Toca para saludar';
-  const name = state.settings.mascot === 'kitten' ? 'Gatito' : 'Clawd';
+  const name = state.settings.mascot === 'kitten' ? 'Michi' : 'Clawd';
   const title = `${name} · ${label}. ${action}`;
   if (panelButton.title !== title) {
     panelButton.title = title;

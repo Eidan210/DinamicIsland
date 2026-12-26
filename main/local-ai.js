@@ -381,7 +381,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     const pack = options.vision ? visionModel : model;
     const downloader = options.vision ? vision : text;
     if (engineMissing() || downloader.state().phase !== 'ready') {
-      throw new Error(options.vision ? 'Descarga Qwen3-VL en la Casa para que Michi vea tu pantalla.'
+      throw new Error(options.vision ? 'Descarga Qwen3-VL en Ajustes para que Michi vea tu pantalla.'
         : 'Descarga Qwen3 desde la opción Local para responder en tu equipo.');
     }
     clearTimeout(idleTimer);

@@ -165,7 +165,7 @@ function run(pluginId, commandId) {
   if (!d().premium()) return { ok: false, error: 'Los plugins son parte de Michi Premium.' };
   const plugin = scan().plugins.find((p) => p.id === pluginId);
   if (!plugin) return { ok: false, error: 'Ese plugin ya no está.' };
-  if (plugin.status !== 'on') return { ok: false, error: 'Ese plugin está apagado. Enciéndelo en la Casa, en Funciones Premium.' };
+  if (plugin.status !== 'on') return { ok: false, error: 'Ese plugin está apagado. Enciéndelo en Ajustes › Funciones Premium.' };
   const command = plugin.commands.find((c) => c.id === commandId);
   if (!command) return { ok: false, error: 'Esa orden ya no está en el plugin.' };
   if (command.kind === 'open') {

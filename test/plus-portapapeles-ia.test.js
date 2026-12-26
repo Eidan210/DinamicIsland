@@ -48,7 +48,7 @@ test('Resumir usa Qwen3 en el equipo con el texto completo del elemento', async 
 
 test('Sin Premium, sin Qwen3 o sin el elemento, explica qué falta', async () => {
   assert.match((await runClipAi('c1', 'summary', deps({ premium: false }))).error, /Michi Premium/);
-  assert.match((await runClipAi('c1', 'summary', deps({ ready: false }))).error, /Descarga Qwen3 en la Casa › Funciones Premium/);
+  assert.match((await runClipAi('c1', 'summary', deps({ ready: false }))).error, /Descarga Qwen3 en Ajustes › Funciones Premium/);
   assert.match((await runClipAi('zz', 'summary', deps())).error, /ya no está disponible/);
   assert.match((await runClipAi('c1', 'rm', deps())).error, /desconocida/);
 });

@@ -859,7 +859,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     setData(welcomeScene, 'mascot', mascot);
     const mascotName = kitten ? 'Gatito bebé' : 'Clawd';
-    const greeting = kitten ? 'Saludar al gatito' : 'Saludar a Clawd';
+    const greeting = kitten ? 'Saludar a Michi' : 'Saludar a Clawd';
     setText(document.getElementById('welcome-mascot-name'), greeting);
     welcomeScene.setAttribute('aria-label', greeting);
     setText(document.getElementById('mascot-current'), `${mascotName} seleccionado. Tócalo en la isla para cambiar de escena.`);

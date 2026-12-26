@@ -75,7 +75,7 @@ async function api(pathname) {
       'User-Agent': 'Michi',
     },
   });
-  if (response.status === 401) throw Object.assign(new Error('GitHub no aceptó el token. Crea uno nuevo y pégalo en la Casa.'), { auth: true });
+  if (response.status === 401) throw Object.assign(new Error('GitHub no aceptó el token. Crea uno nuevo y pégalo en Ajustes.'), { auth: true });
   if (response.status === 403 || response.status === 429) throw new Error('GitHub pidió esperar un poco. Lo intento en unos minutos.');
   if (!response.ok) throw new Error(`GitHub respondió ${response.status}.`);
   return response.json();
