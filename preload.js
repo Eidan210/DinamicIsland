@@ -634,6 +634,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     decide: (id, decision, data) => ipcRenderer.invoke('ai:decide', String(id), String(decision), data ?? null),
     /** Copia al portapapeles la configuración para pegar: 'claude' o 'agy'. */
     copySetup: (kind) => ipcRenderer.invoke('ai:copy-setup', String(kind)),
+    /** El mismo bloque para enseñarlo, con la clave tapada. */
+    setupPreview: (kind) => ipcRenderer.invoke('ai:setup-preview', String(kind)),
   },
 
   // ---------- Chat (Claude y Gemini) ----------

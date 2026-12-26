@@ -335,6 +335,7 @@ function registerIpcHandlers() {
     clipboard.writeText(aiServer.getSetupText(kind === 'agy' ? 'agy' : 'claude'));
     return true;
   }, { casa: true });
+  onRendererRequest('ai:setup-preview', (kind) => aiServer.getSetupPreview(kind === 'agy' ? 'agy' : 'claude'), { casa: true });
 
   // Clawd: ¿está dormido? (llevas un rato sin tocar el PC o está bloqueado)
   onRendererRequest('clawd:get', () => ({ sleeping: idle.isSleeping() }));

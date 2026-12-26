@@ -1183,6 +1183,8 @@ button:disabled {
   margin-bottom: 12px;
 }
 
+#claude-config-preview { max-height: 240px; min-height: 96px; overflow: auto; overscroll-behavior: contain; cursor: pointer; }
+
 :root[data-theme="light"] .code-preview {
   background: #17171c;
 }

@@ -897,17 +897,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (closedDateFormatter && restShape === 'mini') setText(previewRestTime, closedDateFormatter.format(now));
   }
 
-  function updateClaudeConfigPreview(port) {
+  // El bloque que se ve es el que se copia (con la clave tapada): antes se enseñaba uno resumido que no servía
+  let previewPort = null;
+  async function updateClaudeConfigPreview(port) {
     const code = document.querySelector('#claude-config-preview code');
-    if (!code) return;
     const resolvedPort = Number(port) || 47823;
-    setText(code, JSON.stringify({
-      hooks: {
-        http: {
-          url: `http://127.0.0.1:${resolvedPort}/claude`,
-        },
-      },
-    }, null, 2));
+    if (!code || previewPort === resolvedPort) return;
+    previewPort = resolvedPort;
+    try {
+      const text = await window.notch.ai?.setupPreview?.('claude');
+      if (!text) throw new Error('sin bloque');
+      if (previewPort === resolvedPort) setText(code, text);
+    } catch {
+      previewPort = null; // se vuelve a intentar la próxima vez
+    }
   }
 
   function currentSettings() {
@@ -1725,10 +1728,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (window.notch?.ai?.copySetup) {
           const res = await window.notch.ai.copySetup('claude');
           if (res === false) throw new Error('Error al copiar');
-        } else {
-          const previewEl = document.getElementById('claude-config-preview');
-          if (previewEl) await navigator.clipboard.writeText(previewEl.textContent);
-        }
+        } else throw new Error('No se pudo copiar');
         if (claudeFeedback) {
           setInlineFeedback(claudeFeedback, true, 'Copiado');
           claudeFeedbackTimer = setTimeout(() => {
@@ -1744,6 +1744,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
   }
+
+  // Tocar el bloque, o copiarlo a mano, también lleva el bueno (el que se ve tiene la clave tapada)
+  const claudePreview = document.getElementById('claude-config-preview');
+  claudePreview?.addEventListener('copy', (event) => { event.preventDefault(); btnCopyClaude?.click(); });
+  claudePreview?.addEventListener('click', () => { if (!String(window.getSelection?.() || '')) btnCopyClaude?.click(); });
 
   // Escuchar cambios de settings provenientes de main
   unsubSettings = window.notch.onSettingsChange?.((newSettings) => {

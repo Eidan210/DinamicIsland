@@ -487,4 +487,9 @@ function getSetupText(kind) {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
-module.exports = { startAiServer, stopAiServer, onSettingsChanged, getSetupText, getToken };
+/** El mismo bloque, para verlo en Ajustes: igual línea por línea, con la clave tapada. */
+function getSetupPreview(kind) {
+  return getSetupText(kind).replaceAll(getToken(), '••••••••').trimEnd();
+}
+
+module.exports = { startAiServer, stopAiServer, onSettingsChanged, getSetupText, getSetupPreview, getToken };
