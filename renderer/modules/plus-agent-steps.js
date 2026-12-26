@@ -27,6 +27,12 @@ export function fillSteps(list, steps) {
     state.className = 'agent-step-state';
     state.textContent = { done: 'Hecho', waiting: 'Espera tu permiso', skipped: 'Saltado', stopped: 'Detenido' }[step.status] || '';
     li.append(dot, text, state);
+    if (step.status === 'waiting' && step.detail) {
+      const detail = document.createElement('span');
+      detail.className = 'agent-step-detail';
+      detail.textContent = step.detail;
+      li.append(detail);
+    }
     return li;
   }));
 }

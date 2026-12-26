@@ -324,6 +324,45 @@
 [data-michi-overlay="on"]::selection { background: rgba(255, 154, 60, 0.28); color: transparent; }
 
 /* =============================================================================
+   Permisos y preguntas que no caben en una línea: la tarjeta mide lo que mide su
+   contenido (--decision-h, ai.js), la pregunta deja sitio a Michi y cada opción
+   enseña su explicación.
+   ============================================================================= */
+:root #stage #island[data-shape="decision"]:not(:has(> .decision[data-compact="true"])) { height: var(--decision-h, 244px); }
+#island > .decision:is([data-kind="question"], [data-kind="plan"], [data-kind="permission"]):not([data-compact="true"]) .decision-head { min-height: 30px; padding-right: 52px; }
+.decision .decision-diff-more { padding: 4px 10px 6px; color: rgba(255, 255, 255, 0.55); font: 500 11px Inter, "Segoe UI", sans-serif; }
+.decision .decision-note.is-cut { color: #FFB340; }
+.decision-choices[data-rich="true"] { flex: 1; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; min-height: 0; max-height: none; overscroll-behavior: contain; }
+.decision-choices[data-rich="true"] .choice:not(.is-other) {
+  display: grid;
+  flex: none;
+  gap: 1px;
+  height: auto;
+  padding: 7px 38px 8px 14px;
+  border-radius: 14px;
+  text-align: left;
+  white-space: normal;
+  position: relative;
+}
+.decision-choices[data-rich="true"] .choice.is-other { align-self: flex-start; flex: none; }
+.decision-choices[data-rich="true"] .choice:active { transform: scale(0.985); }
+.choice-label { font: 600 13px/17px Inter, "Segoe UI", sans-serif; }
+.choice-detail { color: rgba(255, 255, 255, 0.56); font: 450 11.5px/15px Inter, "Segoe UI", sans-serif; }
+.decision-choices[data-rich="true"] .choice:is([aria-checked="true"], [aria-pressed="true"]) .choice-detail { color: rgba(0, 0, 0, 0.62); }
+.decision-choices[data-rich="true"] .choice:is([aria-checked="true"], [aria-pressed="true"])::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 6px;
+  height: 11px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  translate: 0 -62%;
+  rotate: 42deg;
+}
+
+/* =============================================================================
    Permiso de un agente (comando de una línea): la tarjeta del borrador
    Insignia de color, nombre del agente en su color, el comando en una caja,
    y Denegar / Permitir del mismo ancho. Michi con su portátil lo pinta el lienzo.

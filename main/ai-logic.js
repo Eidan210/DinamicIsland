@@ -29,6 +29,7 @@ const BUILD_RE =
 const MAX_FILES = 12; // archivos cambiados que guardamos por sesión
 const MAX_ERROR_LINES = 3;
 const MAX_DIFF_LINES = 120;
+const PERMISSION_LIMIT = 20000; // lo que se aprueba se enseña entero; si ni así cabe, no se aprueba desde la isla
 const MAX_DIFF_LINE_LEN = 160;
 const MAX_EVENTS = 30;
 const TEXT_LIMIT = 300; // recortamos los textos largos (resúmenes, comandos...)
@@ -105,6 +106,18 @@ function describeTool(toolName, input = {}, cwd = '') {
     return { verb: 'Usando', target: clip(`${server} · ${tool}`, 60), detail: clip(JSON.stringify(input), 500) };
   }
   return { verb: 'Usando', target: clip(name, 60), detail: clip(JSON.stringify(input), 500) };
+}
+
+/** Lo que vas a aprobar, entero: el comando, la ruta o los datos (nunca resumido como en la isla). */
+function permissionText(toolName, input = {}, cwd = '') {
+  const name = String(toolName || '');
+  if (SHELL_TOOLS.has(name)) return String(input.command || '');
+  if (EDIT_TOOLS.has(name) || name === 'Read' || name === 'NotebookRead') return relativePath(input.file_path || input.notebook_path || input.path || '', cwd);
+  if (name === 'WebFetch') return String(input.url || '');
+  if (name === 'WebSearch') return String(input.query || '');
+  if (name === 'Grep' || name === 'Glob') return String(input.pattern || '');
+  if (name === 'Task' || name === 'Agent') return String(input.prompt || input.description || '');
+  return Object.keys(input).length ? JSON.stringify(input, null, 1) : '';
 }
 
 /** Extrae un diff compacto y acotado desde herramientas de edición/escritura. */
@@ -201,6 +214,8 @@ function extractDiff(toolName, input = {}, cwd = '') {
     ext,
     added,
     removed,
+    // cambios que no caben en la tarjeta: se dice cuántos, para no aprobar creyendo que era todo
+    hidden: Math.max(0, added + removed - lines.filter((line) => line.kind !== 'ctx').length),
     lines,
   };
 }
@@ -665,10 +680,12 @@ function describeDecision(kind, payload, session) {
     const info = describeTool(toolName, input, session.cwd);
     const label = alwaysLabel(payload.permission_suggestions);
     const diff = EDIT_TOOLS.has(toolName) ? extractDiff(toolName, input, session.cwd) : null;
+    const full = permissionText(toolName, input, session.cwd);
     return {
       ...base,
       verb: info.verb,
-      detail: info.detail || toolName,
+      detail: clip(full, PERMISSION_LIMIT) || toolName,
+      cut: full.length > PERMISSION_LIMIT, // demasiado largo hasta para leerlo aquí: se responde en la terminal
       description: clip(input.description || '', 160, { oneLine: true }),
       diff,
       canAlways: Boolean(label),

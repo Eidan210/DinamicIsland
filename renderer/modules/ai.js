@@ -890,6 +890,7 @@ function renderDecision() {
   }
   shownDecisionId = decision.id;
   delete decisionEl.dataset.answered;
+  $('island')?.style.removeProperty('--decision-h');
   deciding = false;
   const source = SOURCE[decision.source] || SOURCE.claude;
   decisionEl.dataset.kind = decision.kind;
@@ -936,7 +937,7 @@ function renderDecisionDiff(diff, fallbackDetail) {
 
   const linesEl = document.createElement('div');
   linesEl.className = 'decision-diff-lines';
-  for (const line of diff.lines.slice(0, 40)) {
+  for (const line of diff.lines) {
     const kind = line?.kind === 'add' || line?.kind === 'del' ? line.kind : 'ctx';
     const row = document.createElement('div');
     row.className = `session-diff-line is-${kind}`;
@@ -946,14 +947,20 @@ function renderDecisionDiff(diff, fallbackDetail) {
     );
     linesEl.append(row);
   }
+  if (Number(diff.hidden) > 0) linesEl.append(span('decision-diff-more', hiddenChanges(diff.hidden)));
   wrap.append(bar, linesEl);
   return wrap;
+}
+
+function hiddenChanges(count) {
+  return count === 1 ? 'Hay 1 cambio más que no cabe aquí' : `Hay ${count} cambios más que no caben aquí`;
 }
 
 function renderPermission(decision) {
   const parts = [];
   if (Array.isArray(decision.diff?.lines) && decision.diff.lines.length > 0) {
     parts.push(renderDecisionDiff(decision.diff, decision.detail));
+    setCardHeight(CARD.head + CARD.actions + 32 + decision.diff.lines.length * 18 + (decision.diff.hidden > 0 ? 28 : 8) + (decision.description ? 24 : 0), 170, 320);
   } else {
     const command = document.createElement('pre');
     command.className = 'decision-command';
@@ -961,7 +968,8 @@ function renderPermission(decision) {
     command.textContent = decision.detail || decision.tool;
     parts.push(command);
     // Un comando de una línea no necesita una caja alta y vacía: la tarjeta se ajusta a él.
-    if (isShortCommand(command.textContent)) decisionEl.dataset.compact = 'true';
+    if (!decision.cut && isShortCommand(command.textContent, command.dataset.shell === 'true', decision.canAlways ? decision.alwaysLabel : '')) decisionEl.dataset.compact = 'true';
+    else setCardHeight(CARD.head + CARD.actions + 18 + textRows(command.textContent, 66) * 17.4 + (decision.description ? 24 : 0), 150, 300);
   }
   if (decision.description) parts.push(span('decision-note', decision.description));
   decisionBody.replaceChildren(...parts);
@@ -973,13 +981,32 @@ function renderPermission(decision) {
     buttons.push(always);
   }
   buttons.push(buttonWithKey('Permitir', 'Y', 'decision-btn is-allow', () => decide('allow')));
+  if (decision.cut) {
+    // no se ve entero: no se aprueba a ciegas desde la isla
+    for (const item of buttons.slice(1)) { item.disabled = true; item.title = 'Es tan largo que no cabe aquí: revísalo «En la terminal»'; }
+    decisionBody.append(span('decision-note is-cut', 'Es más largo de lo que cabe aquí. Revísalo en la terminal.'));
+  }
   setActions(buttons);
 }
 
-/** Cabe en una sola línea de la tarjeta (unos 70 caracteres de letra de código). */
-function isShortCommand(text) {
+/**
+ * ¿Se lee entero en la tarjeta pequeña? Su caja es de una línea de unos 38 caracteres. Antes se daba por
+ * corto hasta 64 y el final del comando salía cortado con «Permitir» ya puesto.
+ */
+export function isShortCommand(text, shell = true, always = '') {
   const value = String(text || '');
-  return !value.includes('\n') && value.length <= 64;
+  return !/[\r\n\t]/.test(value) && value.length <= (shell ? 36 : 38) && String(always || '').length <= 18;
+}
+
+/** Cuántas líneas ocupa un texto de código con `width` letras por línea. */
+function textRows(text, width) {
+  return String(text || '').split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / width)), 0);
+}
+
+// La tarjeta mide lo que mide su contenido (sin huecos negros), hasta un máximo; lo demás se desplaza
+const CARD = { head: 52, actions: 50 };
+function setCardHeight(height, min, max) {
+  $('island')?.style.setProperty('--decision-h', `${Math.round(Math.max(min, Math.min(max, height)))}px`);
 }
 
 /** Una pregunta (si hay varias, de una en una; "Responder" en la última). */
@@ -998,10 +1025,16 @@ function renderQuestion(decision) {
   const choices = document.createElement('div');
   choices.className = 'decision-choices';
   choices.setAttribute('role', question.multiSelect ? 'group' : 'radiogroup');
+  // con explicaciones, cada opción es una fila que se lee completa (antes solo salían al pasar el puntero)
+  const rich = question.options.some((option) => option.description);
+  choices.dataset.rich = String(rich);
   for (const option of question.options) {
     const selected = question.multiSelect ? chosen?.includes(option.label) : !otherOpen && chosen === option.label;
     const choice = button(option.label, 'choice', () => pick(question, option.label));
-    choice.title = option.description || '';
+    if (rich) {
+      choice.replaceChildren(span('choice-label', option.label));
+      if (option.description) choice.append(span('choice-detail', option.description));
+    }
     choice.setAttribute(question.multiSelect ? 'aria-pressed' : 'aria-checked', String(Boolean(selected)));
     if (!question.multiSelect) choice.setAttribute('role', 'radio');
     choices.append(choice);
@@ -1028,7 +1061,14 @@ function renderQuestion(decision) {
       renderQuestion(decision);
     }));
   }
+  const scroll = decisionBody.querySelector('.decision-choices')?.scrollTop || 0;
   decisionBody.replaceChildren(text, choices);
+  choices.scrollTop = scroll; // elegir no devuelve la lista arriba
+  const rows = Math.ceil(question.question.length / 74) * 19;
+  const list = rich
+    ? question.options.reduce((sum, option) => sum + 32 + Math.ceil((option.description || '').length / 78) * 15 + 6, 0) + 22
+    : Math.ceil((question.options.reduce((sum, option) => sum + option.label.length * 7 + 32, 0) + 70) / 520) * 36;
+  setCardHeight(CARD.head + CARD.actions + rows + 8 + list, 150, 372);
 
   const last = questionState.index === total - 1;
   const next = button(last ? 'Responder' : 'Siguiente', 'decision-btn is-allow', () => nextQuestion(decision));
@@ -1376,7 +1416,9 @@ export function initAi() {
 
   document.addEventListener('keydown', (event) => {
     if (!state.ai.pending.length || deciding || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (state.shape !== 'decision' && !(state.isExpanded && decisionEl.dataset.kind)) return;
+    // Y y N solo responden a lo que tienes delante: con el panel dibujado la petición no se ve en todas las secciones
+    if (state.shape !== 'decision' && !(state.isExpanded && decisionEl.dataset.kind && $('island')?.dataset.michiCanvas !== 'on')) return;
+    if (state.ai.pending[0]?.cut && event.key.toLowerCase() === 'y') return;
     const active = document.activeElement;
     if (active && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) return;
     const kind = state.ai.pending[0]?.kind;

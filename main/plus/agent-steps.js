@@ -76,7 +76,7 @@ function end(reason = '') {
 function gate(args = {}) {
   if (!enabled()) return Promise.resolve('allow');
   if (!run.active) begin();
-  const step = { id: `s${++seq}`, text: core.stepText(args), action: args.action, careful: core.isCareful(args), at: d().now() };
+  const step = { id: `s${++seq}`, text: core.stepText(args), detail: core.stepDetail(args), action: args.action, careful: core.isCareful(args), at: d().now() };
   if (!asksFirst() || !core.needsOk(args.action)) {
     run.steps = core.pushStep(run.steps, { ...step, status: 'done' });
     publish();

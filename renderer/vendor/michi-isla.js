@@ -3597,19 +3597,25 @@
       text(ctx, ag.name, rx + 44, top + 25.5, 14, 700, rgbs(ag.c), 'left');
       ctx.font = `500 11.5px ${MONO}`;
       const path = D ? D.path : '~/proyectos/' + s.proj;
-      text(ctx, fit(ctx, path, rw - 44 - 18 - ctx.measureText(ag.name).width - 30, 11.5, 500, MONO), rx + rw - 18, top + 25.5, 11.5, 500, C.text3, 'right', MONO);
+      // el permiso entero: la caja crece con el comando y los pasos le hacen sitio (Michi sube a la esquina)
+      const perm = D ? D.perm : (s.st === 'permiso' ? { cmd: '$ npm run build' } : null);
+      const PR = perm ? perm.rows || [{ t: perm.cmd, kind: 'cmd', first: true }] : [], PLH = 17;
+      const permH = perm ? Math.min(118, PR.length * PLH + 15) : 0, permTop = top + bh - 46 - 11 - permH;
+      const catUp = permH > 34, catW = catUp ? 34 : 0;
+      text(ctx, fit(ctx, path, rw - 44 - 18 - ctx.measureText(ag.name).width - 30 - catW, 11.5, 500, MONO), rx + rw - 18 - catW, top + 25.5, 11.5, 500, C.text3, 'right', MONO);
       const steps = D ? D.steps : s.st === 'listo'
         ? [['ok', 'Leyó 6 archivos'], ['ok', 'Editó src/rutas.js  +18 −4'], ['ok', 'Pruebas: 42 de 42 bien']]
         : s.st === 'permiso'
           ? [['ok', 'Leyó package.json'], ['ok', 'Editó index.html  +9 −2'], ['wait', 'Espera tu permiso']]
           : [['ok', 'Leyó 4 archivos'], ['ok', 'Editó src/app.js  +12 −3'], ['run', 'Corriendo npm test']];
-      if (!steps.length) {
+      const room = perm ? Math.max(0, Math.floor((permTop - (top + 58) + 15) / 26)) : 3;
+      if (!steps.length && !perm) {
         // «Le pediste: …» completo, en varias líneas dentro de la tarjeta (antes se cortaba)
         ctx.font = `500 13px ${FONT}`;
         const ls = wrap(ctx, D && D.empty ? D.empty : 'Aún no hace nada', rw - 44 - 60);
         ls.slice(0, 4).forEach((l, i) => text(ctx, i === 3 && ls.length > 4 ? fit(ctx, l + '…', rw - 104, 13, 500) : l, rx + 22, top + 58 + i * 19, 13, 500, C.text2, 'left'));
       }
-      steps.slice(-3).forEach(([k, label], i, arr) => {
+      (room ? steps.slice(-Math.min(3, room)) : []).forEach(([k, label], i, arr) => {
         const y = top + 58 + i * 26, x = rx + 22;
         if (k === 'ok') { ctx.fillStyle = 'rgba(52,210,123,0.18)'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); stroke(ctx, 1.6, C.green); ctx.beginPath(); ctx.moveTo(x - 3.2, y); ctx.lineTo(x - 0.8, y + 2.4); ctx.lineTo(x + 3.4, y - 2.6); ctx.stroke(); }
         else if (k === 'run') { stroke(ctx, 1.8, rgbs(ag.c)); ctx.beginPath(); ctx.arc(x, y, 6.5, t * 5, t * 5 + Math.PI * 1.4); ctx.stroke(); }
@@ -3624,16 +3630,26 @@
         } else text(ctx, lab, x + 16, y + 0.5, 13, 500, k === 'wait' ? '#F7C04A' : k === 'err' ? '#FF8A80' : C.text, 'left');
       });
       const fy = top + bh - 46, PK = (k) => clamp(HV['ss:' + k] || 0, 0, 1);
-      const perm = D ? D.perm : (s.st === 'permiso' ? { cmd: '$ npm run build' } : null);
       if (perm) {
-        // el permiso, ahí mismo
-        ctx.fillStyle = C.fill2; rrect(ctx, rx + 14, fy - 42, rw - 28, 30, 10); ctx.fill();
-        ctx.font = `500 12.5px ${MONO}`;
-        text(ctx, fit(ctx, perm.cmd, rw - 52, 12.5, 500, MONO), rx + 26, fy - 26.5, 12.5, 500, 'rgba(255,255,255,0.85)', 'left', MONO);
+        // el permiso, ahí mismo y completo
+        const bx0 = rx + 14, bw0 = rw - 28, sy = perm.scroll || 0, max = Math.max(0, PR.length * PLH + 15 - permH);
+        if (perm.onMax) perm.onMax(max);
+        ctx.fillStyle = C.fill2; rrect(ctx, bx0, permTop, bw0, permH, 12); ctx.fill();
+        ctx.save(); rrect(ctx, bx0, permTop, bw0, permH, 12); ctx.clip();
+        const PC = { add: '#7FE3A5', del: '#FF9C94', file: '#fff', more: '#F7C04A', ctx: C.text2 };
+        PR.forEach((r, i) => {
+          const ry = permTop + 16 + i * PLH - sy;
+          if (ry < permTop - PLH || ry > permTop + permH + PLH) return;
+          if (r.kind === 'add' || r.kind === 'del') { ctx.fillStyle = r.kind === 'add' ? 'rgba(52,210,123,0.12)' : 'rgba(255,90,79,0.12)'; ctx.fillRect(bx0, ry - PLH / 2, bw0, PLH); }
+          text(ctx, r.t, bx0 + 12, ry, 12, 500, PC[r.kind] || 'rgba(255,255,255,0.88)', 'left', r.kind === 'more' ? FONT : MONO);
+        });
+        if (sy < max - 1) { const fg = ctx.createLinearGradient(0, permTop + permH - 22, 0, permTop + permH); fg.addColorStop(0, 'rgba(28,28,30,0)'); fg.addColorStop(1, 'rgba(28,28,30,0.96)'); ctx.fillStyle = fg; ctx.fillRect(bx0, permTop + permH - 22, bw0, 22); }
+        ctx.restore();
+        if (max > 0) { const th = Math.max(16, permH * permH / (permH + max)); ctx.fillStyle = 'rgba(255,255,255,0.32)'; rrect(ctx, bx0 + bw0 - 6, permTop + 4 + (permH - 8 - th) * (sy / max), 3, th, 1.5); ctx.fill(); }
         const bw = (rw - 28 - 8) / 2;
         ctx.fillStyle = `rgba(${44 + 20 * PK('deny')},${44 + 20 * PK('deny')},${46 + 20 * PK('deny')},1)`; rrect(ctx, rx + 14, fy, bw, 32, 16); ctx.fill(); text(ctx, perm.denyLabel || 'Denegar', rx + 14 + bw / 2, fy + 16.5, 13, 600, C.text, 'center');
-        ctx.fillStyle = `rgba(255,255,255,${1 - 0.12 * PK('allow')})`; rrect(ctx, rx + 22 + bw, fy, bw, 32, 16); ctx.fill(); text(ctx, perm.allowLabel || 'Permitir', rx + 22 + bw * 1.5, fy + 16.5, 13, 600, '#000', 'center');
-        R.push({ key: 'deny', x: rx + 14 - b.x, y: fy - b.y, w: bw, h: 32 }, { key: 'allow', x: rx + 22 + bw - b.x, y: fy - b.y, w: bw, h: 32 });
+        ctx.fillStyle = `rgba(255,255,255,${1 - 0.12 * PK('allow')})`; rrect(ctx, rx + 22 + bw, fy, bw, 32, 16); ctx.fill(); text(ctx, perm.cut ? 'Ver en la terminal' : 'Permitir', rx + 22 + bw * 1.5, fy + 16.5, 13, 600, '#000', 'center');
+        R.push({ key: 'deny', x: rx + 14 - b.x, y: fy - b.y, w: bw, h: 32 }, { key: perm.cut ? 'terminal' : 'allow', x: rx + 22 + bw - b.x, y: fy - b.y, w: bw, h: 32 });
       } else {
         ctx.fillStyle = '#1B1B1E'; rrect(ctx, rx + 14, fy, rw - 28, 34, 17); ctx.fill();
         const note = D ? D.note : s.st === 'listo' ? 'Pídele algo más en tu terminal' : 'Sigue trabajando en tu terminal';
@@ -3643,7 +3659,7 @@
         text(ctx, 'Ver detalles', bx + 54, fy + 17.5, 12, 600, '#000', 'center');
         R.push({ key: 'more', x: bx + 4 - b.x, y: fy + 4 - b.y, w: 100, h: 26 });
       }
-      kittenLaptop(ctx, rx + rw - 44, top + 92, 34, t, ag.c, s.st === 'permiso' ? 'pregunta' : s.st === 'listo' ? 'listo' : 'trabaja', s.st === 'listo' ? (SS ? 1 : clamp(((t / 4.5) % 1) * 3, 0, 1)) : null);
+      kittenLaptop(ctx, rx + rw - (catUp ? 32 : 44), top + (catUp ? 26 : 92), catUp ? 26 : 34, t, ag.c, s.st === 'permiso' ? 'pregunta' : s.st === 'listo' ? 'listo' : 'trabaja', s.st === 'listo' ? (SS ? 1 : clamp(((t / 4.5) % 1) * 3, 0, 1)) : null);
       ctx.restore();
     },
     // Sin sesiones: Michi explica qué hace y cada agente se conecta con un botón

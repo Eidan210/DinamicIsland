@@ -98,6 +98,7 @@ let lastAnswer = { id: '', text: '' };
 export function panelWheel(proto, event) {
   if (menuOpen()) return false;
   if (proto === 'panelIA') return iaWheel(event.deltaY);
+  if (proto === 'panelSesiones') return permWheel(event.deltaY);
   if (proto === 'panelPortapapeles') return clipboardWheel(event.deltaY);
   if (proto === 'panelBandeja') return trayWheel(event);
   return false;
@@ -421,7 +422,46 @@ function sessionLine(s, p) {
   return s.task || 'Esperando';
 }
 
+// Lo que vas a aprobar, entero: el comando (o los cambios del archivo) en líneas de letra de código.
+// Si no cabe en la caja se lee con la rueda.
+const permScroll = { id: '', y: 0, target: 0, max: 0, rows: [] };
+const PERM_CHARS = 43;
+function wrapCode(text, width) {
+  const out = [];
+  for (const line of String(text).replace(/\t/g, '  ').split(/\r?\n/)) {
+    let rest = line;
+    while (rest.length > width) {
+      const space = rest.lastIndexOf(' ', width);
+      const at = space > width * 0.55 ? space + 1 : width;
+      out.push(rest.slice(0, at));
+      rest = rest.slice(at);
+    }
+    out.push(rest);
+  }
+  return out;
+}
+export function permissionRows(p) {
+  if (permScroll.id === p.id) return permScroll.rows;
+  const rows = [];
+  const add = (text, kind) => wrapCode(text, PERM_CHARS).forEach((t, i) => rows.push({ t, kind, first: i === 0 }));
+  if (p.diff?.lines?.length) {
+    add(p.detail || p.diff.path || p.diff.file, 'file');
+    for (const line of p.diff.lines) add(`${line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' '} ${line.text}`, line.kind);
+    if (p.diff.hidden > 0) add(p.diff.hidden === 1 ? 'Hay 1 cambio más que no cabe aquí' : `Hay ${p.diff.hidden} cambios más que no caben aquí`, 'more');
+  } else add(`${p.tool === 'Bash' || p.tool === 'PowerShell' ? '$ ' : ''}${p.detail || p.verb || 'comando'}`, 'cmd');
+  Object.assign(permScroll, { id: p.id, y: 0, target: 0, max: 0, rows });
+  return rows;
+}
+function setPermMax(max) { permScroll.max = max; permScroll.target = clamp(permScroll.target, 0, max); }
+function permWheel(dy) {
+  if (permScroll.max <= 0) return false;
+  permScroll.target = clamp(permScroll.target + dy * 0.6, 0, permScroll.max);
+  return true;
+}
+export function permScrolling() { return Math.abs(permScroll.target - permScroll.y) > 0.3; }
+
 function sessionsData(d, dt) {
+  permScroll.y += (permScroll.target - permScroll.y) * Math.min(1, dt * 14);
   const now = Date.now();
   const list = orderedSessions();
   if (!list.length) {
@@ -468,7 +508,7 @@ function sessionsData(d, dt) {
       path: sessionPath(cur),
       steps,
       empty: cur.task ? `Le pediste: ${cur.task}` : 'Aún no hace nada',
-      perm: p && p.kind === 'permission' ? { id: p.id, cmd: `$ ${p.detail || p.verb || 'comando'}` } : null,
+      perm: p && p.kind === 'permission' ? { id: p.id, rows: permissionRows(p), scroll: permScroll.y, onMax: setPermMax, cut: p.cut === true } : null,
       note: cur.status === 'error' ? cur.error?.text || 'Revisa la terminal' : cur.status === 'working' ? 'Sigue trabajando en tu terminal' : p ? 'Respóndele en Ver detalles' : 'Pídele algo más en tu terminal',
     },
     rects: d.ss?.rects || [],
@@ -832,7 +872,7 @@ export function panelHits(proto, ctx, isl, d) {
     for (const r of S?.rects || []) {
       let fn = null;
       if (r.key.startsWith('item:')) { const i = Number(r.key.slice(5)); fn = () => { const s = orderedSessions()[i]; if (s && s.id !== ss.selId) { ss.selId = s.id; ss.selAt = Date.now(); } }; }
-      else if (r.key === 'allow' || r.key === 'deny') fn = () => { const id = S.detail?.perm?.id; if (id) window.notch?.ai?.decide?.(id, r.key).catch?.(() => {}); };
+      else if (r.key === 'allow' || r.key === 'deny' || r.key === 'terminal') fn = () => { const id = S.detail?.perm?.id; if (id) window.notch?.ai?.decide?.(id, r.key).catch?.(() => {}); };
       else if (r.key === 'more') fn = () => { fullView = 'ai'; };
       else if (r.key.startsWith('connect:') && r.kind) fn = () => copyAgentSetup(r.kind);
       if (fn) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `ss:${r.key}`, fn });

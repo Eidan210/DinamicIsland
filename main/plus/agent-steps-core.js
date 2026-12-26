@@ -42,6 +42,13 @@ function stepText(args = {}) {
   }
 }
 
+/** Lo que hará de verdad al escribir o pulsar teclas: el motivo que da la IA no basta para darle permiso. */
+function stepDetail(args = {}) {
+  if (args.action === 'type') return clip(args.text, 600);
+  if (args.action === 'key' && args.keys?.length) return args.keys.join(' + ');
+  return '';
+}
+
 /** ¿Podría este paso enviar, pagar o confirmar algo? */
 function isCareful(args = {}) {
   if (args.action === 'key' && (args.keys || []).includes('ENTER')) return true;
@@ -59,4 +66,4 @@ function skippedReply() {
   return 'La persona no permitió este paso. No lo repitas igual: dile qué querías hacer y por qué, o prueba otra forma.';
 }
 
-module.exports = { NEEDS_OK, MAX_STEPS, DECIDE_MS, needsOk, stepText, isCareful, pushStep, skippedReply };
+module.exports = { NEEDS_OK, MAX_STEPS, DECIDE_MS, needsOk, stepText, stepDetail, isCareful, pushStep, skippedReply };

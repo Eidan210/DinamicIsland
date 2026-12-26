@@ -34,7 +34,7 @@ import { dragFileOut, getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
 import { finishHiddenAnimations } from './hidden-animations.js';
-import { iaScrolling } from './michi-panel.js';
+import { iaScrolling, permScrolling } from './michi-panel.js';
 import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
@@ -321,7 +321,8 @@ function feed(d, t, now, dt = 1 / 60) {
       d.perm = {
         cmd: (cmd?.textContent || '').trim(),
         shell,
-        sub: shell ? 'quiere ejecutar un comando' : title.replace(/^\S+\s+/, '') || 'quiere tu permiso',
+        // el botón «Siempre» no tiene sitio para decir a qué se refiere: lo dice esta línea
+        sub: shell ? state.ai.pending[0]?.canAlways ? `quiere ejecutar · siempre: ${state.ai.pending[0].alwaysLabel}` : 'quiere ejecutar un comando' : title.replace(/^\S+\s+/, '') || 'quiere tu permiso',
         terminal: Boolean(dec?.querySelector('.decision-terminal')),
         always: Boolean(dec?.querySelector('.decision-btn.is-always')),
       };
@@ -927,7 +928,7 @@ function frame(ms) {
   drawPrivacy(mode);
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy(reduced)) || (proto === 'panelIA' && iaScrolling()) || ecoMoving();
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy(reduced)) || (proto === 'panelIA' && iaScrolling()) || (proto === 'panelSesiones' && permScrolling()) || ecoMoving();
   if (keepGoing && !suspended) nextFrame(calm, ms);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
   clearTimeout(tick);
