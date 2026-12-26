@@ -41,6 +41,8 @@ internal static class OcrModule
     private const uint WmLButtonUp = 0x0202;
     private const uint WmRButtonDown = 0x0204;
     private const uint WmCaptureChanged = 0x0215;
+    private const uint WmTimer = 0x0113;
+    private const int EscTimerId = 1;
 
     private const uint WsPopup = 0x80000000;
     private const uint WsVisible = 0x10000000;
@@ -57,6 +59,7 @@ internal static class OcrModule
     private const uint DtVCenter = 0x0004;
     private const uint DtSingleLine = 0x0020;
     private const uint DtNoClip = 0x0100;
+    private const uint DtCalcRect = 0x0400;
 
     private static readonly IntPtr DpiContextPerMonitorV2 = new(-4);
     private static readonly IntPtr IdcCross = new(32515);
@@ -78,6 +81,11 @@ internal static class OcrModule
     private static POINT _dragStart;
     private static POINT _dragCurrent;
     private static IntPtr _captureOwnerHwnd;
+    // Lo último que se pintó de la selección (en coordenadas de pantalla): al mover el ratón solo se
+    // repinta ese trozo y el nuevo, no los monitores enteros (con dos pantallas 4K el arrastre se trababa).
+    private static RECT _lastDirty;
+    private static bool _hasLastDirty;
+    private static IntPtr _hintHwnd; // el monitor que enseña la pista (el del ratón)
 
     internal sealed record OcrLangInfo(string Tag, string Name);
 
@@ -343,12 +351,18 @@ internal static class OcrModule
 
         if (previousThread != null && previousThread.IsAlive)
         {
-            try { previousThread.Join(400); } catch { }
+            // si aún está leyendo la captura anterior, se espera un poco más (antes eran 400 ms y la
+            // nueva petición se perdía sin aviso: había que pulsar el atajo dos veces)
+            try { previousThread.Join(2500); } catch { }
         }
 
         lock (StateLock)
         {
-            if (_capturing) return;
+            if (_capturing)
+            {
+                Program.Send(new { type = "ocr", @event = "busy" });
+                return;
+            }
             _capturing = true;
             _cancelled = false;
         }
@@ -477,7 +491,7 @@ internal static class OcrModule
                 var hwnd = CreateWindowExW(
                     WsExTopMost | WsExToolWindow,
                     OverlayClassName,
-                    "Notch Smart OCR",
+                    "Michi · Copiar texto",
                     WsPopup | WsVisible,
                     surf.Bounds.left,
                     surf.Bounds.top,
@@ -505,7 +519,12 @@ internal static class OcrModule
             {
                 SetForegroundWindow(focusHwnd);
                 SetFocus(focusHwnd);
+                // El ayudante corre de fondo y Windows a menudo no le deja tomar el teclado: entonces
+                // Esc no llegaba y no había forma de cancelar con el teclado. Se mira la tecla cada 40 ms.
+                SetTimer(focusHwnd, (IntPtr)EscTimerId, 40, IntPtr.Zero);
             }
+            _hintHwnd = focusHwnd;
+            _hasLastDirty = false;
 
             if (_cancelled)
             {
@@ -719,6 +738,9 @@ internal static class OcrModule
 
         // Asegurar canal alfa opaco (0xFF) y medir si la región tiene contraste/contenido visual
         bool hasVisualContent = PreparePixelsAndCheckContent(pixelBytes);
+        // Un margen del color del fondo alrededor: si la zona se ajusta justo al texto, Windows se come
+        // las letras pegadas al borde (la primera o la última palabra salían cortadas o no salían).
+        (pixelBytes, targetW, targetH) = PadWithBackground(pixelBytes, targetW, targetH, Math.Clamp(Math.Min(targetW, targetH) / 6, 8, 24));
 
         // Se prueban varias versiones de la imagen (original, gris con contraste y en
         // blanco y negro, siempre con letra oscura sobre fondo claro) y, en modo
@@ -776,6 +798,23 @@ internal static class OcrModule
             height = rawH,
             availableLanguages = available.Select(l => new { tag = l.Tag, name = l.Name }).ToArray(),
         };
+    }
+
+    /// <summary>Añade un borde de pad píxeles del color medio del contorno de la imagen.</summary>
+    internal static (byte[] Pixels, int Width, int Height) PadWithBackground(byte[] bgra, int width, int height, int pad)
+    {
+        if (pad <= 0 || width <= 0 || height <= 0 || bgra.Length < width * height * 4) return (bgra, width, height);
+        long sb = 0, sg = 0, sr = 0, n = 0;
+        void Add(int x, int y) { int i = (y * width + x) * 4; sb += bgra[i]; sg += bgra[i + 1]; sr += bgra[i + 2]; n++; }
+        for (int x = 0; x < width; x++) { Add(x, 0); Add(x, height - 1); }
+        for (int y = 1; y < height - 1; y++) { Add(0, y); Add(width - 1, y); }
+        byte b = (byte)(sb / n), g = (byte)(sg / n), r = (byte)(sr / n);
+        int nw = width + pad * 2, nh = height + pad * 2;
+        if (nw > OcrEngine.MaxImageDimension || nh > OcrEngine.MaxImageDimension) return (bgra, width, height);
+        var outPx = new byte[nw * nh * 4];
+        for (int i = 0; i < outPx.Length; i += 4) { outPx[i] = b; outPx[i + 1] = g; outPx[i + 2] = r; outPx[i + 3] = 255; }
+        for (int y = 0; y < height; y++) Buffer.BlockCopy(bgra, y * width * 4, outPx, ((y + pad) * nw + pad) * 4, width * 4);
+        return (outPx, nw, nh);
     }
 
     private static bool SameBaseLanguage(string a, string b)
@@ -1075,7 +1114,7 @@ internal static class OcrModule
             {
                 BlendOp = 0, // AC_SRC_OVER
                 BlendFlags = 0,
-                SourceConstantAlpha = 112,
+                SourceConstantAlpha = 128, // ~50 %: la zona elegida resalta más
                 AlphaFormat = 0,
             };
             AlphaBlend(surf.DimDc, 0, 0, w, h, blackDc, 0, 0, 1, 1, blend);
@@ -1132,6 +1171,15 @@ internal static class OcrModule
                 PostQuitMessage(0);
                 return IntPtr.Zero;
 
+            case WmTimer:
+                if ((int)wParam == EscTimerId && (GetAsyncKeyState(VkEscape) & 0x8000) != 0)
+                {
+                    _cancelled = true;
+                    _dragging = false;
+                    PostQuitMessage(0);
+                }
+                return IntPtr.Zero;
+
             case WmLButtonDown:
                 if (GetPhysicalCursorPos(out var startPt))
                 {
@@ -1148,7 +1196,15 @@ internal static class OcrModule
                 if (_dragging && GetPhysicalCursorPos(out var curPt))
                 {
                     _dragCurrent = curPt;
-                    InvalidateAllOverlays();
+                    InvalidateSelection();
+                }
+                else if (!_dragging && hwnd != _hintHwnd)
+                {
+                    // la pista se va con el ratón al monitor donde está
+                    var old = _hintHwnd;
+                    _hintHwnd = hwnd;
+                    if (old != IntPtr.Zero) InvalidateRect(old, IntPtr.Zero, false);
+                    InvalidateRect(hwnd, IntPtr.Zero, false);
                 }
                 return IntPtr.Zero;
 
@@ -1158,7 +1214,16 @@ internal static class OcrModule
                     if (GetPhysicalCursorPos(out var endPt)) _dragCurrent = endPt;
                     _dragging = false;
                     ReleaseCapture();
-                    PostQuitMessage(0);
+                    if (TryComputeSelectionRect(out _))
+                    {
+                        PostQuitMessage(0);
+                    }
+                    else
+                    {
+                        // un clic sin arrastrar (o una zona diminuta) ya no cierra el selector: sigue abierto
+                        _hasLastDirty = false;
+                        InvalidateAllOverlays();
+                    }
                 }
                 return IntPtr.Zero;
 
@@ -1195,6 +1260,38 @@ internal static class OcrModule
         }
     }
 
+    /// <summary>Repinta solo lo que cambia: la selección anterior y la nueva, con el borde y la etiqueta.</summary>
+    private static void InvalidateSelection()
+    {
+        int x1 = Math.Min(_dragStart.x, _dragCurrent.x), y1 = Math.Min(_dragStart.y, _dragCurrent.y);
+        int x2 = Math.Max(_dragStart.x, _dragCurrent.x), y2 = Math.Max(_dragStart.y, _dragCurrent.y);
+        // margen para las esquinas, el borde y la etiqueta del tamaño (en píxeles reales, hasta 200 %)
+        const int Margin = 90;
+        var now = new RECT { left = x1 - Margin, top = y1 - Margin, right = x2 + Margin, bottom = y2 + Margin };
+        var dirty = now;
+        if (_hasLastDirty)
+        {
+            dirty.left = Math.Min(dirty.left, _lastDirty.left);
+            dirty.top = Math.Min(dirty.top, _lastDirty.top);
+            dirty.right = Math.Max(dirty.right, _lastDirty.right);
+            dirty.bottom = Math.Max(dirty.bottom, _lastDirty.bottom);
+        }
+        _lastDirty = now;
+        _hasLastDirty = true;
+        foreach (var pair in ActiveWindows)
+        {
+            var b = pair.Value.Bounds;
+            var local = new RECT
+            {
+                left = Math.Max(0, dirty.left - b.left),
+                top = Math.Max(0, dirty.top - b.top),
+                right = Math.Min(pair.Value.Width, dirty.right - b.left),
+                bottom = Math.Min(pair.Value.Height, dirty.bottom - b.top),
+            };
+            if (local.right > local.left && local.bottom > local.top) InvalidateRect(pair.Key, ref local, false);
+        }
+    }
+
     private static bool TryComputeSelectionRect(out RECT rect)
     {
         int x1 = Math.Min(_dragStart.x, _dragCurrent.x);
@@ -1214,11 +1311,20 @@ internal static class OcrModule
             int w = surf.Width;
             int h = surf.Height;
             var dc = surf.BackDc;
+            // Medidas en píxeles lógicos × la escala de esa pantalla (125 %, 150 %…): antes todo se
+            // dibujaba en píxeles reales y en pantallas con zoom el borde y los textos se veían diminutos.
+            double sc = Math.Max(1.0, GetDpiForWindow(hwnd) / 96.0);
+            int S(double v) => Math.Max(1, (int)Math.Round(v * sc));
+
+            // Solo el trozo que cambió (al arrastrar no se repinta el monitor entero)
+            var pr = ps.rcPaint;
+            if (pr.right <= pr.left || pr.bottom <= pr.top) pr = new RECT { left = 0, top = 0, right = w, bottom = h };
+            int pw = pr.right - pr.left, ph = pr.bottom - pr.top;
 
             // 1. Fondo atenuado
-            BitBlt(dc, 0, 0, w, h, surf.DimDc, 0, 0, Srccopy);
+            BitBlt(dc, pr.left, pr.top, pw, ph, surf.DimDc, pr.left, pr.top, Srccopy);
 
-            // 2. Si hay selección activa, iluminar el área seleccionada y dibujar borde azul #3B82F6
+            // 2. La zona elegida se ve con su brillo normal, con un borde blanco, esquinas marcadas y su tamaño
             if (_dragging)
             {
                 int x1 = Math.Min(_dragStart.x, _dragCurrent.x);
@@ -1226,52 +1332,70 @@ internal static class OcrModule
                 int x2 = Math.Max(_dragStart.x, _dragCurrent.x);
                 int y2 = Math.Max(_dragStart.y, _dragCurrent.y);
 
-                int lx1 = Math.Max(0, x1 - surf.Bounds.left);
-                int ly1 = Math.Max(0, y1 - surf.Bounds.top);
-                int lx2 = Math.Min(w, x2 - surf.Bounds.left);
-                int ly2 = Math.Min(h, y2 - surf.Bounds.top);
+                int lx1 = x1 - surf.Bounds.left, ly1 = y1 - surf.Bounds.top;
+                int lx2 = x2 - surf.Bounds.left, ly2 = y2 - surf.Bounds.top;
+                int cx1 = Math.Max(0, lx1), cy1 = Math.Max(0, ly1), cx2 = Math.Min(w, lx2), cy2 = Math.Min(h, ly2);
 
-                if (lx2 > lx1 && ly2 > ly1)
+                if (cx2 > cx1 && cy2 > cy1)
                 {
-                    BitBlt(dc, lx1, ly1, lx2 - lx1, ly2 - ly1, surf.BrightDc, lx1, ly1, Srccopy);
+                    BitBlt(dc, cx1, cy1, cx2 - cx1, cy2 - cy1, surf.BrightDc, cx1, cy1, Srccopy);
 
-                    // Borde azul #3B82F6 (COLORREF = 0x00F6823B)
-                    var pen = CreatePen(PsSolid, 2, 0x00F6823B);
-                    var oldPen = SelectObject(dc, pen);
-                    var nullBrush = GetStockObject(5 /* NULL_BRUSH */);
-                    var oldBrush = SelectObject(dc, nullBrush);
-                    Rectangle(dc, lx1, ly1, lx2, ly2);
-                    SelectObject(dc, oldBrush);
-                    SelectObject(dc, oldPen);
-                    DeleteObject(pen);
+                    // un hilo oscuro por fuera y el borde blanco: se ve igual sobre fondos claros, oscuros o azules
+                    int bw = S(1.5);
+                    FrameRect(dc, lx1 - bw - 1, ly1 - bw - 1, lx2 + bw + 1, ly2 + bw + 1, 1, 0x00000000);
+                    FrameRect(dc, lx1 - bw, ly1 - bw, lx2 + bw, ly2 + bw, bw, 0x00FFFFFF);
 
-                    // Etiqueta de tamaño junto a la selección
+                    // esquinas en L, más gruesas, como al hacer una captura en el iPhone
+                    int selW0 = x2 - x1, selH0 = y2 - y1;
+                    int arm = Math.Min(S(18), Math.Min(selW0, selH0) / 2 + bw);
+                    int th = S(4);
+                    if (arm > th)
+                    {
+                        int ox1 = lx1 - bw - th + bw, oy1 = ly1 - bw - th + bw, ox2 = lx2 + bw + th - bw, oy2 = ly2 + bw + th - bw;
+                        FillBox(dc, ox1 - 1, oy1 - 1, ox1 + arm + 1, oy1 + th + 1, 0x00000000);
+                        FillBox(dc, ox1 - 1, oy1 - 1, ox1 + th + 1, oy1 + arm + 1, 0x00000000);
+                        FillBox(dc, ox2 - arm - 1, oy1 - 1, ox2 + 1, oy1 + th + 1, 0x00000000);
+                        FillBox(dc, ox2 - th - 1, oy1 - 1, ox2 + 1, oy1 + arm + 1, 0x00000000);
+                        FillBox(dc, ox1 - 1, oy2 - th - 1, ox1 + arm + 1, oy2 + 1, 0x00000000);
+                        FillBox(dc, ox1 - 1, oy2 - arm - 1, ox1 + th + 1, oy2 + 1, 0x00000000);
+                        FillBox(dc, ox2 - arm - 1, oy2 - th - 1, ox2 + 1, oy2 + 1, 0x00000000);
+                        FillBox(dc, ox2 - th - 1, oy2 - arm - 1, ox2 + 1, oy2 + 1, 0x00000000);
+                        FillBox(dc, ox1, oy1, ox1 + arm, oy1 + th, 0x00FFFFFF);
+                        FillBox(dc, ox1, oy1, ox1 + th, oy1 + arm, 0x00FFFFFF);
+                        FillBox(dc, ox2 - arm, oy1, ox2, oy1 + th, 0x00FFFFFF);
+                        FillBox(dc, ox2 - th, oy1, ox2, oy1 + arm, 0x00FFFFFF);
+                        FillBox(dc, ox1, oy2 - th, ox1 + arm, oy2, 0x00FFFFFF);
+                        FillBox(dc, ox1, oy2 - arm, ox1 + th, oy2, 0x00FFFFFF);
+                        FillBox(dc, ox2 - arm, oy2 - th, ox2, oy2, 0x00FFFFFF);
+                        FillBox(dc, ox2 - th, oy2 - arm, ox2, oy2, 0x00FFFFFF);
+                    }
+
+                    // tamaño de la zona, en una pastilla oscura debajo a la derecha (o arriba si no cabe)
                     int selW = x2 - x1;
                     int selH = y2 - y1;
-                    if (selW >= 24 && selH >= 14)
+                    if (selW >= 24 && selH >= 14 && w > 0)
                     {
                         var label = $"{selW} × {selH}";
-                        int pillW = Math.Max(78, label.Length * 8 + 18);
-                        int pillH = 22;
-                        int px = Math.Clamp(lx1, 8, Math.Max(8, w - pillW - 8));
-                        int py = ly1 >= 32 ? ly1 - pillH - 6 : Math.Min(h - pillH - 8, ly2 + 6);
-                        DrawBadge(dc, px, py, pillW, pillH, label);
+                        int pillH = S(24);
+                        int pillW = S(14) + MeasureLabel(dc, label, S(12.5));
+                        int px = Math.Clamp(lx2 - pillW, S(8), Math.Max(S(8), w - pillW - S(8)));
+                        int py = ly2 + S(10) + pillH <= h - S(8) ? ly2 + S(10) : Math.Max(S(8), ly1 - pillH - S(10));
+                        DrawBadge(dc, px, py, pillW, pillH, label, S(12.5), S(12));
                     }
                 }
             }
-            else if (GetPhysicalCursorPos(out var cursorPt) &&
-                     cursorPt.x >= surf.Bounds.left && cursorPt.x < surf.Bounds.right &&
-                     cursorPt.y >= surf.Bounds.top && cursorPt.y < surf.Bounds.bottom)
+            else if (hwnd == _hintHwnd)
             {
-                const string hint = "Smart OCR · Arrastra para capturar texto · Esc para cancelar";
-                int pillW = 410;
-                int pillH = 30;
-                int px = Math.Max(12, (w - pillW) / 2);
-                int py = 20;
-                DrawBadge(dc, px, py, pillW, pillH, hint);
+                // la pista, arriba y en el centro del monitor del ratón
+                const string hint = "Arrastra sobre el texto que quieres copiar  ·  Esc para cancelar";
+                int pillH = S(34);
+                int pillW = S(36) + MeasureLabel(dc, hint, S(13.5));
+                int px = Math.Max(S(12), (w - pillW) / 2);
+                int py = S(22);
+                DrawBadge(dc, px, py, pillW, pillH, hint, S(13.5), S(17));
             }
 
-            BitBlt(hdc, 0, 0, w, h, dc, 0, 0, Srccopy);
+            BitBlt(hdc, pr.left, pr.top, pw, ph, dc, pr.left, pr.top, Srccopy);
         }
         finally
         {
@@ -1279,22 +1403,53 @@ internal static class OcrModule
         }
     }
 
-    private static void DrawBadge(IntPtr dc, int x, int y, int width, int height, string text)
+    private static void FillBox(IntPtr dc, int x1, int y1, int x2, int y2, uint color)
     {
-        var bgBrush = CreateSolidBrush(0x0016110E); // #0E1116 oscuro elegante
-        var borderPen = CreatePen(PsSolid, 1, 0x00554438);
+        if (x2 <= x1 || y2 <= y1) return;
+        var rc = new RECT { left = x1, top = y1, right = x2, bottom = y2 };
+        var brush = CreateSolidBrush(color);
+        FillRect(dc, ref rc, brush);
+        DeleteObject(brush);
+    }
+
+    /// <summary>Marco de grosor t por dentro del rectángulo (x1,y1)-(x2,y2).</summary>
+    private static void FrameRect(IntPtr dc, int x1, int y1, int x2, int y2, int t, uint color)
+    {
+        FillBox(dc, x1, y1, x2, y1 + t, color);
+        FillBox(dc, x1, y2 - t, x2, y2, color);
+        FillBox(dc, x1, y1 + t, x1 + t, y2 - t, color);
+        FillBox(dc, x2 - t, y1 + t, x2, y2 - t, color);
+    }
+
+    private static IntPtr LabelFont(int px) => CreateFontW(-px, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+
+    private static int MeasureLabel(IntPtr dc, string text, int fontPx)
+    {
+        var font = LabelFont(fontPx);
+        var old = SelectObject(dc, font);
+        var rc = new RECT();
+        DrawTextW(dc, text, text.Length, ref rc, DtCalcRect | DtSingleLine);
+        SelectObject(dc, old);
+        DeleteObject(font);
+        return rc.right - rc.left;
+    }
+
+    private static void DrawBadge(IntPtr dc, int x, int y, int width, int height, string text, int fontPx, int radius)
+    {
+        var bgBrush = CreateSolidBrush(0x001E1C1C); // #1C1C1E, el gris oscuro de Michi
+        var borderPen = CreatePen(PsSolid, 1, 0x00403A3A);
         var oldBrush = SelectObject(dc, bgBrush);
         var oldPen = SelectObject(dc, borderPen);
-        RoundRect(dc, x, y, x + width, y + height, 10, 10);
+        RoundRect(dc, x, y, x + width, y + height, radius * 2, radius * 2);
         SelectObject(dc, oldPen);
         SelectObject(dc, oldBrush);
         DeleteObject(borderPen);
         DeleteObject(bgBrush);
 
-        var font = CreateFontW(-13, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        var font = LabelFont(fontPx);
         var oldFont = SelectObject(dc, font);
         SetBkMode(dc, TransparentBk);
-        SetTextColor(dc, 0x00F7F5F5);
+        SetTextColor(dc, 0x00FFFFFF);
         var rc = new RECT { left = x, top = y, right = x + width, bottom = y + height };
         DrawTextW(dc, text, text.Length, ref rc, DtCenter | DtVCenter | DtSingleLine | DtNoClip);
         SelectObject(dc, oldFont);
@@ -1403,6 +1558,19 @@ internal static class OcrModule
 
     [DllImport("user32.dll")]
     private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetTimer(IntPtr hWnd, IntPtr nIDEvent, uint uElapse, IntPtr lpTimerFunc);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll", EntryPoint = "InvalidateRect")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InvalidateRect(IntPtr hWnd, ref RECT lpRect, [MarshalAs(UnmanagedType.Bool)] bool bErase);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetDC(IntPtr hWnd);

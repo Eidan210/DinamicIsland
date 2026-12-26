@@ -71,9 +71,11 @@ const HITS = {
     { x: w - 27, y: 27, r: 16, id: 'voice-stop' },
     { x: w - 59, y: 27, r: 15, id: 'voice-cancel' },
   ],
+  // lo que hizo Hey Michi: solo la × (cerrar ya); se cierra sola a los pocos segundos
+  heyRespuesta: (w, h) => [{ x: w - 28, y: state.voice?.partial ? 32 : h / 2, r: 16, id: 'voice-cancel' }],
 };
 // Estados en los que un clic fuera de los botones no abre el panel
-const NO_OPEN = new Set(['llamada', 'dictado']);
+const NO_OPEN = new Set(['llamada', 'dictado', 'heyRespuesta']);
 
 let canvas = null;
 let ctx = null;
@@ -152,6 +154,7 @@ function pick() {
   if (shape === 'call') return ['lienzo', state.call?.status === 'active' ? 'llamadaActiva' : 'llamada'];
   if (shape === 'voice') {
     const vs = document.getElementById('voice-banner')?.dataset.state || 'recording';
+    if (vs === 'answer') return ['lienzo', 'heyRespuesta']; // Hey Michi: lo que hizo y lo que dijiste
     return vs === 'recording' || vs === 'transcribing' || vs === 'idle' ? ['lienzo', 'dictado'] : ['mixto', 'dictado'];
   }
   // permiso de un comando de una línea: la tarjeta del borrador; los demás (cambios en archivos, preguntas, planes) en HTML
@@ -378,6 +381,12 @@ function feed(d, t, now, dt = 1 / 60) {
     d.voicePhase = vs === 'transcribing' ? 'processing' : 'recording';
     d.voiceSecs = (now - voiceStart) / 1000;
     d.words = syncWords(t);
+    d.voiceCmd = state.voice?.mode === 'command'; // Hey Michi: «Michi te escucha…» / «Entendiendo la orden…»
+  }
+  if (proto === 'heyRespuesta') {
+    d.heyReply = String(state.voice?.reply || '');
+    d.heyHeard = String(state.voice?.partial || '');
+    d.heyTone = state.voice?.tone === 'warn' ? 'warn' : 'ok';
   }
 }
 

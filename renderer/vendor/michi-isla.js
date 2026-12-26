@@ -61,6 +61,8 @@
     panelSesionesVacio: { w: 640, h: 300, r: 46 },
     panelAjustes: { w: 640, h: 300, r: 46 },
     dictado: { w: 344, h: 76, r: 30 },
+    // Hey Michi terminó: lo que hizo (hasta 2 líneas) y, debajo, lo que dijiste
+    heyRespuesta: { w: 384, h: 92, r: 34 },
     iaRapida: { w: 452, h: 150, r: 38 },
     leyendo: { w: 400, h: 96, r: 34 },
     controlPC: { w: 384, h: 40, r: 20 },
@@ -3664,7 +3666,7 @@
         const ws = d.words || [], maxW = b.w - 40;
         let start = ws.length, used = 0;
         while (start > 0) { const ww2 = ctx.measureText(ws[start - 1].w + ' ').width; if (used + ww2 > maxW) break; used += ww2; start--; }
-        if (!ws.length) { ctx.save(); ctx.globalAlpha *= 0.55 + 0.25 * Math.sin(t * 2.4); ctx.fillStyle = C.text3; ctx.fillText(busy ? 'Transcribiendo…' : 'Habla, te escucho…', x, ty); ctx.restore(); }
+        if (!ws.length) { ctx.save(); ctx.globalAlpha *= 0.55 + 0.25 * Math.sin(t * 2.4); ctx.fillStyle = C.text3; ctx.fillText(busy ? (d.voiceCmd ? 'Entendiendo la orden…' : 'Transcribiendo…') : (d.voiceCmd ? 'Michi te escucha…' : 'Habla, te escucho…'), x, ty); ctx.restore(); }
         for (let i = start; i < ws.length; i++) {
           const k = clamp((t - ws[i].at) * wps, 0, 1), wd = ws[i].w, wdw = ctx.measureText(wd + ' ').width, f = smooth(k);
           ctx.save(); ctx.globalAlpha *= Math.max(0.02, f);
@@ -3692,6 +3694,50 @@
         x += wdw;
       }
       if (shown > 0 && Math.sin(t * 7) > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x - 2, ty - 7, 1.6, 14); }
+    },
+    // Hey Michi: lo que hizo Michi (o por qué no pudo) y, debajo, lo que dijiste. Se cierra sola.
+    heyRespuesta(ctx, b, t, d) {
+      const p = t - (d.stateAt != null ? d.stateAt : -9), warn = d.heyTone === 'warn';
+      const tint = warn ? [255, 159, 10] : [48, 209, 88];
+      // la luz del dictado se calma y deja un brillo del color del resultado desde la izquierda
+      draftGlow(ctx, b, 34, t, glowEnv(p, 0, 0.5) * 0.22, 0.3);
+      const g = ctx.createRadialGradient(b.x + 30, b.y + 34, 0, b.x + 30, b.y + 34, b.w * 0.7);
+      g.addColorStop(0, rgbs(tint, 0.22 * smooth(p / 0.5))); g.addColorStop(1, rgbs(tint, 0));
+      ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+      const heard = String(d.heyHeard || ''); // sin lo que dijiste (no se oyó nada), todo va centrado
+      const cy = heard ? b.y + 32 : b.y + b.h / 2, ix = b.x + 30, pop = easeSpring(clamp(p / 0.45, 0, 1));
+      // el círculo del micrófono se convierte en el resultado: un check verde o una exclamación ámbar
+      ctx.save(); ctx.translate(ix, cy); ctx.scale(0.55 + 0.45 * pop, 0.55 + 0.45 * pop);
+      if (warn) {
+        ctx.fillStyle = rgbs(tint); ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#000'; rrect(ctx, -1.6, -7.5, 3.2, 9.5, 1.6); ctx.fill(); ctx.beginPath(); ctx.arc(0, 5.6, 1.9, 0, Math.PI * 2); ctx.fill();
+      } else check(ctx, 0, 0, 14, rgbs(tint), clamp((p - 0.12) / 0.35, 0, 1), 2.2);
+      ctx.restore();
+      // Michi: salta contento si lo hizo; si no, ladea la cabeza
+      const kx = b.x + b.w - 72, ky = cy + 1;
+      if (!warn && p < 0.6 && !d.still) michiHop(ctx, 'sentado', kx, ky, 28, p / 0.6);
+      else kitten(ctx, 'sentado', kx, ky, 28, 0, warn ? { look: 1, tilt: 0.16 + Math.sin(t * 1.6) * 0.03 } : { tilt: Math.sin(t * 1.4) * 0.03 });
+      // cerrar ya
+      const rx = b.x + b.w - 28;
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.arc(rx, cy, 13, 0, Math.PI * 2); ctx.fill();
+      stroke(ctx, 1.6, '#fff'); ctx.beginPath(); ctx.moveTo(rx - 4, cy - 4); ctx.lineTo(rx + 4, cy + 4); ctx.moveTo(rx + 4, cy - 4); ctx.lineTo(rx - 4, cy + 4); ctx.stroke();
+      // lo que hizo: hasta dos líneas; entra borroso y se asienta, como el dictado
+      const tx = b.x + 56, tw = kx - 24 - tx, f = smooth(clamp((p - 0.08) / 0.35, 0, 1));
+      ctx.font = `600 14px ${FONT}`;
+      let lines = wrap(ctx, String(d.heyReply || ''), tw);
+      if (lines.length > 2) lines = [lines[0], fit(ctx, lines.slice(1).join(' '), tw, 14, 600)];
+      ctx.save(); ctx.globalAlpha *= Math.max(0.02, f);
+      if (f < 0.98 && 'filter' in ctx) ctx.filter = `blur(${((1 - f) * 3).toFixed(2)}px)`;
+      const ly = lines.length > 1 ? cy - 9 : cy;
+      lines.forEach((ln, i) => text(ctx, ln, tx, ly + i * 18 + (1 - f) * 4, 14, 600, C.text, 'left'));
+      ctx.restore();
+      // lo que dijiste, debajo y más suave
+      if (heard) {
+        const hf = smooth(clamp((p - 0.2) / 0.4, 0, 1));
+        ctx.save(); ctx.globalAlpha *= hf;
+        text(ctx, fit(ctx, `«${heard}»`, b.w - 56 - 22, 12.5, 500), tx, b.y + b.h - 18, 12.5, 500, C.text2, 'left');
+        ctx.restore();
+      }
     },
     iaRapida(ctx, b, t, d) {
       if (d.q) return iaRapidaReal(ctx, b, t, d, d.q);

@@ -329,7 +329,7 @@ export function dismissVoice() {
   clearTimeout(errorDismissTimer);
   errorDismissTimer = null;
   // Si había una tarjeta de resultado, main sigue en 'done': se lo decimos para que vuelva a 'idle'.
-  if (['recording', 'transcribing', 'done', 'transcribed', 'error'].includes(state.voice?.status)) window.notch.voice?.cancel();
+  if (['recording', 'transcribing', 'done', 'transcribed', 'error', 'answer'].includes(state.voice?.status)) window.notch.voice?.cancel();
   clearInterval(durationTimer);
   durationTimer = null;
   stopWaveformAnimation();
@@ -380,6 +380,11 @@ function handleVoiceStatus(payload) {
     dismissVoice();
     return;
   }
+  // Hey Michi: lo que dijiste se queda escrito en la isla mientras Michi lo entiende y al contestar
+  state.voice.mode = payload.mode || '';
+  if (payload.mode === 'command' && typeof payload.heard === 'string') state.voice.partial = payload.heard;
+  state.voice.reply = status === 'answer' ? String(payload.reply || '') : '';
+  state.voice.tone = status === 'answer' ? (payload.tone === 'warn' ? 'warn' : 'ok') : '';
 
   updateShape();
   const island = $('island');
@@ -439,6 +444,23 @@ function handleVoiceStatus(payload) {
     if (resultWrapEl) resultWrapEl.hidden = false;
     syncTranscript(payload.lastTranscript ?? payload.text ?? currentTranscript);
     if (actionsEl) actionsEl.hidden = false;
+  } else if (status === 'answer') {
+    // Hey Michi terminó: lo que hizo (o por qué no pudo) y, debajo, lo que dijiste. Se cierra sola.
+    isRecording = false;
+    stopWaveformAnimation();
+    stopListenHalo();
+    showVoiceLight(payload.tone === 'warn' ? 'error' : 'ready');
+    if (bannerEl) {
+      bannerEl.hidden = false;
+      bannerEl.dataset.state = 'answer';
+    }
+    if (island) delete island.dataset.voiceState;
+    if (statusTextEl) statusTextEl.textContent = payload.reply || '';
+    if (shortcutHintEl) shortcutHintEl.textContent = payload.heard ? `«${payload.heard}»` : '';
+    if (spinnerEl) spinnerEl.hidden = true;
+    if (waveformEl) waveformEl.hidden = true;
+    if (resultWrapEl) resultWrapEl.hidden = true;
+    if (actionsEl) actionsEl.hidden = true;
   } else if (status === 'error') {
     isRecording = false;
     stopWaveformAnimation();

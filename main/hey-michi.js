@@ -34,6 +34,15 @@ const SENSITIVITY = { low: { threshold: 0.35, score: 1.0 }, normal: { threshold:
 const AUMID_PATTERN = /^[A-Za-z0-9{][A-Za-z0-9 ._\-!{}\\]{0,199}$/;
 const REPLY_MS = 7000;
 const CAPTURE_MAX_MS = 10_000;
+// Si la IA no contesta en este tiempo, la isla dice que no pudo (antes se quedaba pensando para siempre
+// y Hey Michi dejaba de escuchar hasta reiniciar Michi).
+const THINK_MAX_MS = 30_000;
+const VOICE_ERRORS = {
+  mic_permission_denied: 'No pude oírte: Windows no deja usar el micrófono.',
+  model_missing: 'No pude oírte: falta el modelo del dictado (Casa › Voz).',
+  helper_not_ready: 'No pude oírte: el ayudante de Windows aún no está listo.',
+  no_speech: 'No te oí. Di «Hey Michi» y repite la orden.',
+};
 
 let deps = null;
 let status = { state: 'off', reason: 'disabled', heard: '', reply: '' };
@@ -186,7 +195,8 @@ function setStatus(next) {
   status = { heard: '', reply: '', reason: '', ...next };
   if (status.state === 'error') errorAt = d().now();
   // qué la detiene o qué falló (sin lo que dijiste), para poder revisarlo en logs/michi.log
-  if (status.state === 'error' || status.state === 'paused' || status.state === 'listening') {
+  // (también cada paso de una orden: oyendo, pensando y si contestó, para ver en qué paso se corta)
+  if (['error', 'paused', 'listening', 'hearing', 'thinking', 'reply'].includes(status.state)) {
     try { require('./diag-log').diag('hey-michi', `${status.state} ${status.reason || ''} ${status.state === 'error' ? status.reply || '' : ''}`); } catch {}
   }
   d().sendToRenderer('hey:state', describe());
@@ -237,10 +247,31 @@ function backToListening(delay = 0) {
   const ticket = generation;
   replyTimer = setTimeout(() => {
     if (ticket !== generation) return;
+    d().voice.endCommand?.(); // se cierra la tarjeta con lo que hizo Michi
     setStatus({ state: 'idle' });
     sync();
   }, delay);
   replyTimer.unref?.();
+}
+
+/** La isla enseña lo que dijiste y lo que hizo Michi (o por qué no pudo) y, al rato, vuelve a escuchar. */
+function showResult(heard, reply, tone, delay = REPLY_MS) {
+  try { require('./diag-log').diag('hey-michi', `respuesta ${tone}${heard ? '' : ' (sin texto)'}`); } catch {}
+  d().voice.showCommandResult?.({ heard, reply, tone });
+  setStatus({ state: 'reply', heard, reply });
+  backToListening(delay);
+}
+
+/** Lo que no salió bien se ve en ámbar: no entendió, no pudo o falta algo. */
+function toneOf(reply) {
+  return /^(No |Eso no )/.test(String(reply || '')) ? 'warn' : 'ok';
+}
+
+/** Espera la promesa como mucho ms; si tarda más, falla (la promesa sigue, pero su resultado se ignora). */
+function withTimeout(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); timer.unref?.(); })])
+    .finally(() => clearTimeout(timer));
 }
 
 // ---------------------------------------------------------------------------
@@ -267,7 +298,11 @@ function onWake(message) {
   if (message.event === 'detected') {
     helperListening = false;
     startRequested = false;
-    if (blocker() && blocker() !== 'dictation') return sync();
+    const blocked = blocker();
+    if (blocked && blocked !== 'dictation') {
+      try { require('./diag-log').diag('hey-michi', `oído pero en pausa: ${blocked}`); } catch {}
+      return sync();
+    }
     startCommand();
   }
 }
@@ -294,8 +329,21 @@ function startCommand() {
         setStatus({ state: 'idle' });
         return backToListening(0);
       }
-      setStatus({ state: 'error', reason: String(code || 'voice').slice(0, 40) });
-      backToListening(3000);
+      const reason = String(code || 'voice').slice(0, 40);
+      setStatus({ state: 'error', reason });
+      // el micrófono falló a mitad de la orden: la isla lo dice en vez de cerrarse sin más
+      // (el micrófono bloqueado tiene su propia tarjeta de voz, con el botón de Permisos)
+      if (reason !== 'mic_permission_denied') {
+        d().voice.showCommandResult?.({ heard: '', reply: VOICE_ERRORS[reason] || 'No pude oírte: falló el micrófono.', tone: 'warn' });
+      }
+      backToListening(4000);
+    },
+    // × o Esc sobre la tarjeta de la orden: se cierra y Michi vuelve a escuchar (lo que estaba pensando se descarta)
+    onDismiss: () => {
+      generation += 1;
+      clearTimeout(replyTimer);
+      setStatus({ state: 'idle' });
+      sync();
     },
   });
   if (!result.ok) {
@@ -420,26 +468,43 @@ async function handleHeard(text, ticket) {
   clearTimeout(captureTimer);
   const heard = String(text || '').trim().slice(0, 300);
   setStatus({ state: 'thinking', heard });
+  // no se oyó nada (o solo «Hey Michi»): se dice, en vez de cerrar la isla en silencio
+  if (!heard || !core.stripWake(heard)) return showResult('', VOICE_ERRORS.no_speech, 'warn', 4000);
   let reply;
   try {
     reply = await runRoutine(heard);
   } catch { reply = null; }
   if (ticket !== generation) return;
-  const action = reply == null ? await interpret(heard) : null;
+  let action = null;
+  let aiFailed = false;
+  if (reply == null) {
+    try { action = await withTimeout(interpret(heard), d().thinkMaxMs || THINK_MAX_MS); } catch { aiFailed = true; }
+  }
   if (ticket !== generation) return;
   try {
-    if (reply == null) reply = action ? await run(action) : `No entendí «${heard || '…'}».`;
+    if (reply == null) {
+      // lo que dijiste ya se ve debajo, en la isla: la respuesta no lo repite
+      reply = action ? await run(action)
+        : aiFailed ? 'No pude entenderlo: la IA no contestó a tiempo.' : 'No entendí lo que pediste.';
+    }
   } catch (error) {
     reply = 'No pude hacerlo: ' + String(error?.message || error).slice(0, 120);
   }
   if (ticket !== generation) return;
+  // «none» de la IA = lo pedido no está en lo que Michi sabe hacer: se dice. Solo un «nada»,
+  // «olvídalo» o «cancela» de tu parte cierra la tarjeta en silencio.
+  if (!reply && action?.action === 'none' && core.parseCommand(heard, { now: d().now() })?.action !== 'none') {
+    reply = 'Eso no lo puedo hacer por voz.';
+  }
   if (!reply) {
+    // la orden no pedía nada («nada», «olvídalo»…): la tarjeta se cierra sin más
+    d().voice.endCommand?.();
     setStatus({ state: 'idle' });
     return backToListening(0);
   }
-  setStatus({ state: 'reply', heard, reply });
+  // se queda también en los avisos del panel, para verlo después
   d().addNotice({ key: 'hey-michi', title: 'Michi', text: reply, kind: 'info', tone: 'info' });
-  backToListening(REPLY_MS);
+  showResult(heard, reply, toneOf(reply));
 }
 
 const MEDIA_REPLY = { play: 'Música en marcha.', pause: 'Música en pausa.', next: 'Siguiente canción.', previous: 'Canción anterior.' };

@@ -14,6 +14,12 @@ const { sendToRenderer } = require('./bridge');
 const { sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus } = require('./helper');
 const { addNotice, clearNotice } = require('./notices');
 
+// Si el ayudante no abre el selector en este tiempo (se colgó o perdió la orden), Michi deja de
+// esperarlo: antes se quedaba «capturando» y el siguiente atajo cancelaba en vez de abrir.
+const OPEN_TIMEOUT_MS = 6000;
+let openTimer = null;
+function clearOpenTimer() { if (openTimer) clearTimeout(openTimer); openTimer = null; }
+
 const ocrState = {
   capturing: false,
   hiddenForCapture: false,
@@ -109,6 +115,16 @@ function startOcrCapture(options = {}) {
 
   ocrState.capturing = true;
   ocrState.lastError = null;
+  clearOpenTimer();
+  if (typeof setTimeout === 'function') openTimer = setTimeout(() => {
+    openTimer = null;
+    if (!ocrState.capturing) return;
+    ocrState.capturing = false;
+    restoreWindowAfterCapture();
+    try { require('./diag-log').diag('ocr', 'el selector no se abrió a tiempo'); } catch {}
+    sendToRenderer('ocr:status', getOcrStatus());
+  }, OPEN_TIMEOUT_MS);
+  openTimer?.unref?.();
   sendToHelper(`ocr capture ${JSON.stringify({ language: requestedLanguage })}`);
   sendToRenderer('ocr:status', getOcrStatus());
   return { ok: true };
@@ -116,6 +132,7 @@ function startOcrCapture(options = {}) {
 
 function cancelOcrCapture() {
   if (!ocrState.capturing) return { ok: true };
+  clearOpenTimer();
   ocrState.capturing = false;
   restoreWindowAfterCapture();
   sendToHelper('ocr cancel');
@@ -158,6 +175,8 @@ function handleOcrMessage(msg) {
     return;
   }
 
+  if (event !== 'languages') clearOpenTimer();
+
   if (event === 'overlay-open') {
     ocrState.capturing = true;
     restoreWindowAfterCapture();
@@ -168,6 +187,15 @@ function handleOcrMessage(msg) {
   if (event === 'cancelled') {
     ocrState.capturing = false;
     restoreWindowAfterCapture();
+    sendToRenderer('ocr:status', getOcrStatus());
+    return;
+  }
+
+  // aún estaba leyendo la captura anterior: se dice en vez de no hacer nada
+  if (event === 'busy') {
+    ocrState.capturing = false;
+    restoreWindowAfterCapture();
+    addNotice({ key: 'ocr-busy', kind: 'info', tone: 'info', title: 'Copiar texto', text: 'Aún estoy leyendo la zona anterior. Prueba otra vez en un momento.', alert: true });
     sendToRenderer('ocr:status', getOcrStatus());
     return;
   }

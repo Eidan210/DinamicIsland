@@ -28,7 +28,7 @@ const speechModels = require('./speech-models');
 const MODEL_FILENAME = 'ggml-base.bin';
 const MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin';
 
-let voiceState = 'idle'; // 'idle' | 'recording' | 'transcribing' | 'done' | 'error'
+let voiceState = 'idle'; // 'idle' | 'recording' | 'transcribing' | 'done' | 'error' | 'answer' (lo que hizo Hey Michi)
 let voiceError = null;
 let voiceErrorMessage = null;
 let lastTranscript = '';
@@ -38,6 +38,9 @@ let preciseDownload = null; // { phase, percent, request } mientras baja el mode
 let errorTimer = null; // Temporizador para auto-recuperación de estado 'error' -> 'idle'
 // Hey Michi: mientras graba una orden, el texto va a Hey Michi y no a la tarjeta de dictado.
 let commandCapture = null; // { onLevel, onTranscript, onError }
+// Hey Michi ya oyó la orden: la tarjeta sigue abierta con lo que dijiste mientras Michi la entiende,
+// y luego con lo que hizo (estado 'answer'). Antes se cerraba al llegar el texto y no se veía nada.
+let commandHold = null; // { heard, onDismiss }
 let polishRun = 0; // cuenta los repasos de Qwen3 (Premium)
 let polishing = false; // Qwen3 está repasando un dictado
 const stateListeners = new Set();
@@ -282,7 +285,7 @@ function setVoiceState(newState, extra = {}) {
   voiceError = newState === 'error' ? extra.error || null : null;
   voiceErrorMessage = newState === 'error' ? extra.message || null : null;
   sendToRenderer('voice:status', { state: voiceState, shortcut: state.settings?.voiceShortcut, recordingStartedAt,
-    ...(commandCapture ? { mode: 'command' } : {}), ...extra });
+    ...(commandCapture || commandHold ? { mode: 'command' } : {}), ...extra });
   for (const listener of stateListeners) {
     try { listener(voiceState); } catch {}
   }
@@ -348,8 +351,8 @@ function initVoice() {
 
       case 'partial':
         // Dictado en vivo: lo que llevas dicho, mientras sigues hablando (la isla lo escribe al momento).
-        // «Hey Michi» no lo necesita: espera la orden completa.
-        if (voiceState !== 'recording' || commandCapture) break;
+        // Con «Hey Michi» también: así ves tu orden mientras la dices.
+        if (voiceState !== 'recording') break;
         sendToRenderer('voice:onPartial', { text: String(msg.text || '').trim().slice(0, 2000) });
         break;
 
@@ -357,9 +360,14 @@ function initVoice() {
         if (!['recording', 'transcribing'].includes(voiceState)) break;
         if (commandCapture) {
           const capture = commandCapture;
+          const heard = String(msg.text || '').trim();
+          let shown = heard;
+          try { shown = require('./hey-michi-core').trimWake(heard); } catch {}
           commandCapture = null;
-          setVoiceState('idle');
-          try { capture.onTranscript(String(msg.text || '').trim()); } catch (error) { console.warn('[voice] Hey Michi:', error.message); }
+          // La tarjeta no se cierra: enseña lo que dijiste (sin el «Hey Michi») mientras Michi lo entiende.
+          commandHold = { heard: shown, onDismiss: capture.onDismiss || null };
+          setVoiceState('transcribing', { phase: 'thinking', heard: shown.slice(0, 300) });
+          try { capture.onTranscript(heard); } catch (error) { console.warn('[voice] Hey Michi:', error.message); }
           break;
         }
         {
@@ -386,6 +394,8 @@ function initVoice() {
       case 'status':
         // Tras transcribir, el ayudante vuelve a 'idle' por su cuenta: la tarjeta no debe cerrarse por eso.
         if (msg.status === 'idle' && ['done', 'error'].includes(voiceState)) break;
+        // Ni mientras se ve lo que dijiste a Hey Michi y lo que hizo Michi.
+        if (commandHold) break;
         // Ni mientras Qwen3 repasa el dictado (Premium).
         if (msg.status === 'idle' && voiceState === 'transcribing' && polishing) break;
         if (msg.status === 'recording' || msg.status === 'transcribing' || msg.status === 'idle') {
@@ -398,9 +408,11 @@ function initVoice() {
         if (commandCapture) {
           const capture = commandCapture;
           commandCapture = null;
-          setVoiceState('idle');
+          // Hey Michi enseña en la misma tarjeta por qué no pudo oírte (sin cerrarla antes: parpadeaba)
           try { capture.onError(msg.error, msg.message); } catch {}
+          if (!commandHold) setVoiceState('idle');
           if (msg.error !== 'mic_permission_denied') break;
+          endCommand();
         }
         if (msg.error === 'mic_permission_denied') {
           addNotice({
@@ -422,7 +434,7 @@ function initVoice() {
 function toggleVoice() {
   if (voiceState === 'recording') {
     stopVoice();
-  } else if (voiceState === 'idle' || voiceState === 'error' || voiceState === 'done') {
+  } else if (voiceState === 'idle' || voiceState === 'error' || voiceState === 'done' || commandHold) {
     startVoice();
   }
 }
@@ -435,6 +447,8 @@ function startVoice() {
   if (voiceState === 'error' || voiceState === 'done') {
     setVoiceState('idle');
   }
+  // Hey Michi aún enseña tu orden o lo que hizo: el dictado la cierra y empieza
+  if (commandHold) cancelVoice();
   if (voiceState !== 'idle') return false;
 
   // 1. Verificación de permisos de privacidad
@@ -505,7 +519,9 @@ function captureCommand(handlers) {
   if (!model) return { ok: false, error: 'model_missing' };
   if (getHelperStatus() !== 'ok') return { ok: false, error: 'helper_not_ready' };
   const noop = () => {};
-  commandCapture = { onLevel: handlers?.onLevel || noop, onTranscript: handlers?.onTranscript || noop, onError: handlers?.onError || noop };
+  endCommand();
+  commandCapture = { onLevel: handlers?.onLevel || noop, onTranscript: handlers?.onTranscript || noop, onError: handlers?.onError || noop,
+    onDismiss: handlers?.onDismiss || null };
   lastTranscript = '';
   recordingStartedAt = Date.now();
   // afterWake: el ayudante sigue con el micrófono que ya tenía abierto y con lo último que oyó.
@@ -537,6 +553,25 @@ function isCapturingCommand() {
   return commandCapture !== null;
 }
 
+/**
+ * Hey Michi: la tarjeta enseña lo que dijiste y lo que hizo Michi (o por qué no pudo).
+ * tone: 'ok' si lo hizo, 'warn' si no entendió o no pudo.
+ */
+function showCommandResult({ heard = '', reply = '', tone = 'ok' } = {}) {
+  if (commandCapture) return false;
+  commandHold = { heard: String(heard || '').slice(0, 300), onDismiss: commandHold?.onDismiss || null };
+  setVoiceState('answer', { heard: commandHold.heard, reply: String(reply || '').slice(0, 300), tone: tone === 'warn' ? 'warn' : 'ok' });
+  return true;
+}
+
+/** Hey Michi: cierra la tarjeta de la orden (vuelve la isla de siempre). */
+function endCommand() {
+  if (!commandHold) return false;
+  commandHold = null;
+  if (['transcribing', 'answer'].includes(voiceState)) setVoiceState('idle');
+  return true;
+}
+
 function getVoiceState() {
   return voiceState;
 }
@@ -559,6 +594,13 @@ function stopVoice() {
 /** Cancela la grabación sin transcribir o limpia el estado de error. */
 function cancelVoice() {
   if (commandCapture) return cancelCommand();
+  if (commandHold) {
+    // × o Esc sobre lo que hizo Michi: se cierra ya y Hey Michi vuelve a escuchar
+    const dismiss = commandHold.onDismiss;
+    endCommand();
+    try { dismiss?.(); } catch {}
+    return true;
+  }
   if (voiceState === 'recording' || voiceState === 'transcribing') {
     polishRun += 1; // un repaso de Qwen3 en curso ya no se pega
     polishing = false;
@@ -858,6 +900,8 @@ module.exports = {
   finishCommand,
   cancelCommand,
   isCapturingCommand,
+  showCommandResult,
+  endCommand,
   getVoiceState,
   onVoiceState,
   resolveModelPath,
