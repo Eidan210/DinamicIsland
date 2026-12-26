@@ -889,6 +889,9 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
   background: #000;
   background-image: none;
 }
+/* El campo no espera a que aparezca el resto de la tarjeta: si quedara oculto un instante, el
+   navegador le quitaría el teclado y se perdería lo que estás escribiendo. */
+:root #stage #island[data-shape="ai-input"]:not([data-michi-canvas="on"]) .ai-input-view[data-mode="ask"] #ai-quick-input { visibility: visible; }
 :root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] { padding: 16px 18px 16px; gap: 10px; }
 :root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] .ai-input-head { gap: 6px; min-height: 28px; flex-wrap: nowrap; overflow: visible; }
 :root #stage #island[data-shape="ai-input"] .ai-input-view[data-mode="ask"] :is(.ai-input-attach-btn, .ai-mode-toggle, .ai-input-close-btn, .ai-input-models, .ai-input-app-chip) {

@@ -900,8 +900,8 @@ function frame(ms) {
       drawHover(ctx, { x: isl.cx - S.w / 2, y: isl.top, w: S.w, h: S.h }, isl.data);
     }
     if (proto === 'iaRapida') {
-      const rect = island.getBoundingClientRect();
-      syncOverlays(proto, rect, isl.t - isl.changedAt > 0.2 && Math.abs(isl.h.x - M.SHAPES[proto].h) < 6);
+      // el campo recibe el teclado desde el primer cuadro: es transparente, su texto lo pinta el lienzo
+      syncOverlays(proto, island.getBoundingClientRect(), true);
     }
     if (proto.startsWith('panel')) {
       const rect = island.getBoundingClientRect();

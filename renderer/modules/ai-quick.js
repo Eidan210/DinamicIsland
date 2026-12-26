@@ -18,6 +18,7 @@ import { announceTyping, stopTyping } from './local-ai.js';
 import { revealWords, INK } from './answer-reveal.js';
 import { TRANSLATE_LANGUAGES, languageLabelByCode } from './translate-langs.js';
 import { createUndoHistory } from './undo-history.js';
+import { createFocusKeeper } from './quick-focus.js';
 import { playClipboardMotion, stopClipboardMotion } from './clipboard-motion.js';
 import { showPasteHandoff } from './key-cue.js';
 
@@ -109,6 +110,7 @@ let detachedRun = null;
 let pendingRestoreResult = null;
 
 let currentMode = 'ask'; // 'ask' | 'translate' | 'ocr'
+let focusKeeper = null;
 let askUndo = null;
 let translateUndo = null;
 let ocrAskUndo = null;
@@ -1248,22 +1250,21 @@ export function initAiQuick() {
       resyncHeightTimer = null;
       if (state.aiQuickOpen && currentMode === 'ask') syncQuickInput();
     }, 280);
+    const openedWith = inputEl?.value || '';
+    if (currentMode === 'ask') {
+      // la tarjeta tarda un poco en poder recibir el teclado: se insiste hasta que lo tenga
+      focusKeeper?.hold({ takeover: true, onReady: () => {
+        if (islandEl && islandEl.scrollTop) islandEl.scrollTop = 0;
+        const length = inputEl.value.length;
+        if (data?.prompt) inputEl.setSelectionRange(length, length);
+        else if (inputEl.value === openedWith) inputEl.select(); // si ya escribiste algo, no se marca
+      } });
+    }
     clearTimeout(focusTimer);
     focusTimer = setTimeout(() => {
       focusTimer = null;
-      if (!state.aiQuickOpen || state.shape !== 'ai-input') return;
-      if (currentMode === 'ocr') {
-        if (ocrAskInputEl && !ocrAskInputEl.disabled) {
-          ocrAskInputEl.focus({ preventScroll: true });
-        }
-        return;
-      }
-      if (inputEl) {
-        inputEl.focus({ preventScroll: true });
-        if (islandEl && islandEl.scrollTop) islandEl.scrollTop = 0;
-        if (data?.prompt) inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
-        else inputEl.select();
-      }
+      if (!state.aiQuickOpen || state.shape !== 'ai-input' || currentMode !== 'ocr') return;
+      if (ocrAskInputEl && !ocrAskInputEl.disabled) ocrAskInputEl.focus({ preventScroll: true });
     }, 60);
   });
 
@@ -1285,6 +1286,7 @@ export function initAiQuick() {
       queryComputer = false;
     }
     state.aiQuickOpen = false;
+    focusKeeper?.stop();
     updateShape();
     resetQueryUI();
   });
@@ -1361,6 +1363,11 @@ export function initAiQuick() {
 
   // Teclado en el input
   if (inputEl) {
+    focusKeeper = createFocusKeeper(inputEl, {
+      open: () => state.aiQuickOpen && state.shape === 'ai-input',
+      wanted: () => state.aiQuickOpen && state.shape === 'ai-input' && currentMode === 'ask',
+      onEscape: () => closeQuick(),
+    });
     inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
