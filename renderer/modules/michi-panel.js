@@ -26,6 +26,7 @@ import { trayData, trayHits, trayWheel } from './michi-bandeja.js';
 import { getSegment, showSegment } from './clip-page.js';
 import { dropPictures } from './michi-fotos.js';
 import { getAgendaView, selectAgendaDay, moveAgendaMonth } from './agenda.js';
+import { chatFailure, retryChat } from './chat.js';
 import { countData, rowText, timerAction } from './timers.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
@@ -40,6 +41,13 @@ export const PANEL_OF = {
   clipboard: 'panelPortapapeles',
   agenda: 'panelAgenda',
 };
+// La IA falló: qué pasó, ahí mismo, y los botones que lo resuelven (delante de las ideas de siempre)
+const IA_CHIPS = ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
+const IA_FIX = { 'Sin usar mi PC': () => retryChat({ computer: false }), Reintentar: () => retryChat() };
+function iaChips(failed) {
+  if (!failed) return IA_CHIPS;
+  return [...(failed.needsAgent ? ['Sin usar mi PC'] : []), ...(failed.retry ? ['Reintentar'] : []), ...IA_CHIPS];
+}
 const TAB_OF_INDEX = ['home', 'music', 'focus', 'ai'];
 const MODELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', codex: 'ChatGPT', local: 'Local', both: 'Gemini' };
 const ANC_MODES = ['off', 'cancellation', 'transparency', 'adaptive'];
@@ -319,7 +327,13 @@ function aiData(d, t, dt) {
   const busy = state.chat.busy === true || $('ai')?.dataset.chatBusy === 'true';
   const pcOn = $('chat-computer')?.checked !== false;
   const input = $('chat-input');
+  const failed = busy ? null : chatFailure();
+  // con media respuesta escrita se lee lo que alcanzó a decir y, detrás, qué pasó
+  if (failed) answer = { id: `${failed.id}!`, provider: answer?.provider, text: [answer?.text, failed.message].filter(Boolean).join('\n') };
   d.ia = {
+    failed: Boolean(failed),
+    chips: iaChips(failed),
+    primary: failed ? iaChips(failed)[0] in IA_FIX : false,
     model: MODELS[answer?.provider] && busy ? MODELS[answer.provider] : MODELS[provider] || 'Gemini',
     usePc: pcOn,
     usePcK: spring('pc', pcOn ? 1 : 0, dt, 320, 0.7),
@@ -773,10 +787,10 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: x + w - 130, y: top, w: 130, h: 34, fn: click('#chat-computer') });
     let cx = x;
     const ctxw = ctx;
-    ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'].forEach((c) => {
+    (d.ia?.chips || IA_CHIPS).forEach((c) => {
       ctxw.font = '500 12.5px Inter, sans-serif';
       const cw = ctxw.measureText(c).width + 24;
-      hits.push({ x: cx, y: top + 146 + g, w: cw, h: 26, key: `ia:chip:${c}`, hl: 'pill', fn: () => useChip(c) });
+      hits.push({ x: cx, y: top + 146 + g, w: cw, h: 26, key: `ia:chip:${c}`, hl: 'pill', fn: IA_FIX[c] || (() => useChip(c)) });
       cx += cw + 8;
     });
     hits.push({ x: x + w - 34, y: top + 182 + 4 + g, w: 30, h: 30, key: 'ia:send', hl: 'circle', fn: sendOrStop });

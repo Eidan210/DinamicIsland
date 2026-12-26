@@ -187,7 +187,9 @@ function compactPermission() {
 function quickOnCanvas() {
   const ds = island.dataset;
   const shown = (id) => { const el = document.getElementById(id); return Boolean(el && !el.hidden); };
-  return ds.aiMode !== 'translate' && ds.aiExpanded !== 'true' && ds.calcActive !== 'true'
+  // un aviso (falló la respuesta, no se pudo capturar) se lee en la página: el dibujo no lo enseña
+  const notice = shown('ai-input-status') && ds.quickPhase !== 'working' && ds.quickPhase !== 'writing';
+  return !notice && ds.aiMode !== 'translate' && ds.aiExpanded !== 'true' && ds.calcActive !== 'true'
     && !shown('ai-ocr-pane') && !shown('ai-screen-preview-wrap') && !shown('ai-input-app-chip') && !shown('ai-input-response-wrap');
 }
 
@@ -1479,7 +1481,7 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('ai'), ['data-chat-busy', 'data-mode']);
   watchAttr(document.getElementById('decision'), ['data-compact', 'data-kind']);
   watchAttr(document.getElementById('ai-translate-pane'), ['data-translating']);
-  for (const id of ['ai-ocr-pane', 'ai-screen-preview-wrap', 'ai-input-app-chip', 'ai-input-response-wrap']) watchAttr(document.getElementById(id), ['hidden']);
+  for (const id of ['ai-ocr-pane', 'ai-screen-preview-wrap', 'ai-input-app-chip', 'ai-input-response-wrap', 'ai-input-status']) watchAttr(document.getElementById(id), ['hidden']);
   for (const id of ['clip-detail', 'agenda-task-drawer', 'agenda-event-drawer', 'agenda-ical-drawer', 'airpods-panel', 'notices']) watchAttr(document.getElementById(id), ['hidden', 'data-open', 'aria-hidden']);
   window.addEventListener('michi:airpods-open', () => { apply(); wake(); });
   // Pantalla completa / modo juego: el reloj de animaciones se suspende y el lienzo también

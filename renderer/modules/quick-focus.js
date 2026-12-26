@@ -33,7 +33,7 @@ export function typeInto(el, key) {
  *   onEscape  qué hace Esc cuando nadie tiene el foco
  */
 export function createFocusKeeper(el, { wanted, open = wanted, onEscape, doc = document,
-  schedule = (fn) => requestAnimationFrame(fn), now = () => performance.now() } = {}) {
+  schedule = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16)), now = () => performance.now() } = {}) {
   let until = 0;
   let tries = 0;
   let force = false;

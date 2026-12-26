@@ -1021,7 +1021,7 @@ export function initAiQuick() {
     if (currentMode === 'ask' && (selection === 'local' || (selection === 'auto' && state.settings.chatProvider === 'local'))) announceTyping(inputEl.value, true);
   });
   $('ai-quick-retry')?.addEventListener('click', () => {
-    if (isWorking || queryComputer || quickViewEl.dataset.phase !== 'error') return;
+    if (isWorking || quickViewEl.dataset.phase !== 'error') return;
     inputEl?.focus({ preventScroll: true });
     void submitQuery(queryTask);
   });
@@ -1741,6 +1741,7 @@ function showQuickError(errorMessage) {
   if (statusEl) statusEl.hidden = false;
   if (cancelBtnEl) cancelBtnEl.hidden = true;
   if (statusTextEl) setText(statusTextEl, String(errorMessage || ''));
+  if (statusEl) statusEl.title = [...quickReplies.values()].find(reply => reply.errorDetail)?.errorDetail || '';
 }
 
 function finishWorking(cancelled = false, errorMessage = null) {
@@ -1748,7 +1749,9 @@ function finishWorking(cancelled = false, errorMessage = null) {
   if (statusEl) statusEl.hidden = true;
   if (errorMessage) showQuickError(errorMessage);
   const retry = $('ai-quick-retry');
-  if (retry) retry.hidden = !errorMessage || queryComputer || !queryPrompt;
+  // Usando tu PC solo se repite si no alcanzó a hacer nada: una acción a medias no se hace dos veces
+  const acted = queryComputer && [...quickReplies.values()].some(reply => (reply.steps || []).some(step => /herramienta/.test(step)));
+  if (retry) retry.hidden = !errorMessage || acted || !queryPrompt;
   stopLightByName('aiWorking');
   if (answerText.trim() && quickReplies.size) renderQuickAnswer([...quickReplies.values()], true);
   setQuickPhase(cancelled ? 'cancelled' : errorMessage ? 'error' : 'done');

@@ -582,6 +582,13 @@
     text(ctx, ini || 'C', x + s / 2, y + s / 2 + 0.5, s * 0.52, 800, '#fff', 'center');
   }
   // el logo de la IA en el lugar del punto redondo (si no hay logo, la inicial)
+  /** Aviso de que algo falló: un círculo naranja con su signo. */
+  function warnDot(ctx, x, y, r) {
+    ctx.fillStyle = '#FF9F0A'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#000'; ctx.lineWidth = r * 0.24; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y - r * 0.48); ctx.lineTo(x, y + r * 0.1); ctx.stroke();
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y + r * 0.5, r * 0.14, 0, Math.PI * 2); ctx.fill();
+  }
   function aiDot(ctx, x, y, r, model, c) {
     if (aiLogo(ctx, model, x - r * 1.05, y - r * 1.05, r * 2.1)) return;
     ctx.fillStyle = rgbs(c); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
@@ -3238,7 +3245,7 @@
         shown = Math.floor(clamp((((t - (d.aiAt || 0)) % 9) - 1.2) / 3, 0, 1) * (ans[0].length + ans[1].length));
         all = ans[0].length + ans[1].length;
       }
-      if (ans.length && (shown > 0 || !A) && !(A && A.scroll > 11)) aiDot(ctx, x + 8, top + 98 - ((A && A.scroll) || 0), 7, model, mc);
+      if (ans.length && (shown > 0 || !A) && !(A && A.scroll > 11)) { const dy = top + 98 - ((A && A.scroll) || 0); if (A && A.failed) warnDot(ctx, x + 8, dy, 7.5); else aiDot(ctx, x + 8, dy, 7, model, mc); }
       if (A && !ans.length && !A.user) text(ctx, A.empty || 'Pregúntale lo que quieras a ' + model, x, top + 98.5, 13.5, 450, C.text3, 'left');
       ctx.font = `450 13.5px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       const G = (A && A.grow) || 0, sy = (A && A.scroll) || 0, vis = 2 + Math.round(G / 22);
@@ -3268,7 +3275,7 @@
       }
       // sugerencias
       const chips = (A && A.chips) || ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
-      let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; ctx.fillStyle = SURF; rrect(ctx, cx, top + 146 + G, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5 + G, 12.5, 500, C.text2, 'left'); cx += cwid + 8; });
+      let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; const lead = A && A.primary && c === chips[0]; ctx.fillStyle = lead ? '#fff' : SURF; rrect(ctx, cx, top + 146 + G, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5 + G, 12.5, lead ? 600 : 500, lead ? '#000' : C.text2, 'left'); cx += cwid + 8; });
       // caja para escribir; mientras responde, un borde de color que gira despacio
       const iy = top + 182 + G, ih = 38;
       let thinking, gk;

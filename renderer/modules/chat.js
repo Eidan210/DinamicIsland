@@ -84,6 +84,7 @@ let attachment = null;
 let readingFile = false;
 let submitting = false;
 let composerNotice = '';
+let sendFailed = false; // el aviso de arriba es de un mensaje que no se pudo enviar
 let releaseTimer = null;
 let logReleased = false;
 let savedScroll = null;
@@ -369,6 +370,7 @@ function renderMessage(message, withMotion = true) {
   if (message.status === 'error') notes.push(message.error || 'No se pudo responder');
   if (message.status === 'cancelled' && !message.text) notes.push('La respuesta se detuvo antes de recibir texto.');
   setText(status, notes.join('\n'));
+  status.title = message.errorDetail || '';
   status.hidden = notes.length === 0;
 }
 
@@ -563,6 +565,7 @@ function resetLog() {
   savedScroll = null;
   logReleased = false;
   composerNotice = '';
+  sendFailed = false;
 }
 
 function onClear() {
@@ -620,6 +623,7 @@ function insertDraft(text) {
   }
   input.value = newDraft;
   composerNotice = '';
+  sendFailed = false;
   syncComposerEmpty();
   autosize();
   input.focus({ preventScroll: true });
@@ -644,6 +648,7 @@ async function attachText(file) {
     } else {
       attachment = { name, suffix };
       composerNotice = '';
+      sendFailed = false;
     }
   } catch {
     composerNotice = 'No se pudo leer el archivo.';
@@ -668,6 +673,7 @@ async function submit() {
   const computerChoice = $('chat-computer');
   const useComputer = computerChoice?.checked === true && !computerChoice.disabled && !attachment;
   composerNotice = '';
+  sendFailed = false;
   submitting = true;
   renderComposer();
   let result;
@@ -688,6 +694,56 @@ async function submit() {
     attachment = null;
     autosize();
   } else {
+    sendFailed = true;
+    composerNotice = ERRORS[result?.error] || result?.error || 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
+  }
+  renderComposer();
+}
+
+/**
+ * Lo último que falló en el chat (null si no falló nada): el panel dibujado lo enseña ahí mismo.
+ * `needsAgent`: falló porque «Usar mi PC» estaba encendido y esa IA no puede usarlo.
+ */
+export function chatFailure() {
+  if (state.chat.busy || submitting) return null;
+  if (sendFailed && composerNotice) return { id: 'send', message: composerNotice, retry: false, needsAgent: false };
+  const messages = (state.chat.messages || []).filter(message => !message.quick);
+  const asked = messages.findLastIndex(message => message.role === 'user');
+  const replies = asked < 0 ? [] : messages.slice(asked + 1);
+  if (!replies.length || replies.some(reply => reply.status !== 'error')) return null;
+  return {
+    id: replies[0].id,
+    message: replies[0].error || 'No se pudo responder. Vuelve a intentarlo.',
+    prompt: messages[asked].text || '',
+    retry: Boolean(messages[asked].text),
+    needsAgent: replies[0].errorCode === 'needs-agent',
+  };
+}
+
+/** «Reintentar»: vuelve a mandar tu último mensaje. Con `computer: false`, sin el control del equipo. */
+export async function retryChat({ computer } = {}) {
+  const failed = chatFailure();
+  if (!failed?.retry || state.chat.busy || submitting) return;
+  const choice = $('chat-computer');
+  if (computer === false && choice?.checked) choice.click();
+  submitting = true;
+  composerNotice = '';
+  sendFailed = false;
+  let result;
+  try {
+    result = await window.notch.chat.send(failed.prompt, {
+      provider: state.chat.provider,
+      claudeModel: state.chat.claudeModel,
+      geminiCli: state.chat.geminiCli,
+      geminiModel: state.chat.geminiModel,
+      computer: computer !== false && choice?.checked === true && !choice.disabled,
+    });
+  } catch {
+    result = { ok: false };
+  }
+  submitting = false;
+  if (!result?.ok) {
+    sendFailed = true;
     composerNotice = ERRORS[result?.error] || result?.error || 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
   }
   renderComposer();
@@ -740,6 +796,7 @@ export function initChat() {
   input.addEventListener('input', () => {
     if (state.chat.provider === 'local') announceTyping(input.value);
     composerNotice = '';
+    sendFailed = false;
     syncComposerEmpty();
     autosize();
   });
@@ -773,6 +830,7 @@ export function initChat() {
   removeFile.addEventListener('click', () => {
     attachment = null;
     composerNotice = '';
+    sendFailed = false;
     renderAttachment();
     attachButton.focus({ preventScroll: true });
   });

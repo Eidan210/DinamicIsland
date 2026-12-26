@@ -37,6 +37,7 @@ const { sendToRenderer } = require('./bridge');
 const { saveSetting } = require('./config');
 const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseAgyError, parseCodexLine, CHAT_STEPS, MAX_CHAT_STEPS } = require('./ai-chat-parse');
 const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
+const { friendlyAiError, isErrorText } = require('./ai-errores');
 const { classifyQuickTask, quickModel, quickBackendOrder } = require('./quick-ai-models');
 const { createChatMemory, MAX_MESSAGES } = require('./chat-memory');
 const { getLocalAi, stopLocalAi, model: localModel, visionModel } = require('./local-ai');
@@ -47,6 +48,7 @@ const { conversationExcerpt, createChatDraft } = require('./chat-draft');
 const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
 const GEMINI_CLI_OPTIONS = ['auto', 'agy', 'gemini'];
 const PROVIDERS = ['gemini', 'claude', 'chatgpt', 'local', 'both'];
+const ERROR_NAMES = { claude: 'Claude', agy: 'Antigravity', gemini: 'Gemini', codex: 'ChatGPT', chatgpt: 'ChatGPT', local: 'La IA de tu equipo' };
 const MAX_MESSAGE_CHARS = 8000; // lo que puedes escribir en un mensaje
 const MAX_HISTORY_CHARS = 12000; // la conversación que mandamos (lo más viejo se recorta)
 const FIRST_OUTPUT_TIMEOUT = 60 * 1000; // si en 60 s no escribe nada, lo damos por colgado
@@ -726,7 +728,14 @@ function applyResult(reply, result) {
   if (result.cancelled) reply.status = 'cancelled';
   else if (!result.ok) {
     reply.status = 'error';
-    reply.error = result.error;
+    // el aviso no es una respuesta: se dice una sola vez, en español
+    if (isErrorText(reply.text, result.error)) reply.text = '';
+    const { message, detail } = friendlyAiError(result.error, ERROR_NAMES[reply.cli] || ERROR_NAMES[reply.provider]);
+    reply.error = message;
+    if (detail) {
+      reply.errorDetail = detail;
+      console.warn(`[chat] ${reply.cli || reply.provider}: ${detail}`);
+    }
   } else reply.status = 'done';
 }
 
@@ -989,22 +998,23 @@ async function runGemini(reply, prompt, options = {}) {
       return;
     }
     // agy falló sin escribir nada: probamos con Gemini CLI
-    reply.note = `Antigravity falló (${result.error}); responde Gemini CLI`;
+    reply.note = `Antigravity falló (${friendlyAiError(result.error, 'Antigravity').message.replace(/\.$/, '')}); responde Gemini CLI`;
     addStep(reply, CHAT_STEPS.fallback);
   }
-  if (reply.computer) {
-    applyResult(reply, { ok: false, error: 'Para usar el computador selecciona Antigravity (Agy) o Claude. Gemini CLI queda disponible para conversar.' });
+  if (reply.computer && choice !== 'agy') {
+    applyResult(reply, { ok: false, error: 'Gemini necesita Antigravity para usar tu PC. Elige Claude o responde sin usar tu PC.' });
+    reply.errorCode = 'needs-agent'; // el panel ofrece «Sin usar mi PC»
     return;
   }
   if (choice === 'agy') {
-    applyResult(reply, { ok: false, error: 'No encuentro Antigravity (agy.exe). Instálalo o cambia "geminiCli".' });
+    applyResult(reply, { ok: false, error: 'No encuentro Antigravity en tu PC, y Gemini lo necesita. Instálalo o elige otra IA.' });
     return;
   }
   const gemini = await findExecutable('gemini');
   if (!gemini) {
     applyResult(reply, {
       ok: false,
-      error: reply.note || 'No encuentro Antigravity (agy) ni Gemini CLI (gemini). Instala uno de los dos.',
+      error: reply.note || 'No encuentro Antigravity ni Gemini CLI en tu PC. Instala uno de los dos o elige otra IA.',
     });
     return;
   }
