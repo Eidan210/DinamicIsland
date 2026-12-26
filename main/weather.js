@@ -132,15 +132,17 @@ function parseHours(data, count = 6) {
 
 // ---------- La ciudad ----------
 
-const DEFAULTS = config.DEFAULT_SETTINGS || {};
-const isDefaultSpot = (settings) => Number(settings.weatherLat ?? DEFAULTS.weatherLat) === DEFAULTS.weatherLat && Number(settings.weatherLon ?? DEFAULTS.weatherLon) === DEFAULTS.weatherLon;
-const cityOf = (settings) => settings.weatherCity || DEFAULTS.weatherCity || 'Bucaramanga';
+// Sin ciudad de fábrica: hasta que la elijas no se pide el clima de ningún sitio
+const cityOf = (settings) => String(settings.weatherCity || '').trim();
+const OLD_SPOT = [7.1193, -73.1227]; // el centro de Bucaramanga, que antes venía puesto en todas las instalaciones
+const hasSpot = (settings) => [settings.weatherLat, settings.weatherLon].every((v) => typeof v === 'number' && Number.isFinite(v));
+const isOldSpot = (settings) => settings.weatherLat === OLD_SPOT[0] && settings.weatherLon === OLD_SPOT[1];
 
 /** ¿Las coordenadas guardadas son las de otra ciudad? (se cambió el nombre y todavía no se ha buscado dónde queda) */
 function needsPlace(settings) {
   const city = cityOf(settings);
   if (settings.weatherPlace) return settings.weatherPlace !== city;
-  return city !== DEFAULTS.weatherCity && isDefaultSpot(settings); // coordenadas escritas a mano en settings.json: valen
+  return !hasSpot(settings) || (isOldSpot(settings) && city !== 'Bucaramanga'); // coordenadas escritas a mano en settings.json: valen
 }
 
 /** Las ciudades que se llaman así, primero la más probable. Lanza si no hay conexión. */
@@ -201,8 +203,9 @@ const noData = (city, label, error) => ({ enabled: true, error, city, temp: '--'
 async function readWeather(settings) {
   const now = Date.now();
   const city = cityOf(settings);
-  let lat = settings.weatherLat ?? DEFAULTS.weatherLat ?? 7.1193;
-  let lon = settings.weatherLon ?? DEFAULTS.weatherLon ?? -73.1227;
+  if (!city) return noData('', 'Elige tu ciudad', 'no-city');
+  let lat = settings.weatherLat;
+  let lon = settings.weatherLon;
 
   if (needsPlace(settings)) {
     // nunca se enseña el clima de otra ciudad con el nombre de la tuya
@@ -286,15 +289,15 @@ async function tick(always = false) {
   if (!deps) return;
   deps.send('weather:changed', weather);
   if (!wanted(config.loadSettings())) return;
+  if (weather.error === 'no-city') { askCity(); return; } // nada que reintentar hasta que la elijas
   fails = weather.error ? fails + 1 : 0;
   clearTimeout(timer);
   timer = setTimeout(() => tick(), fails ? RETRY_MS[Math.min(fails, RETRY_MS.length) - 1] : EVERY_MS);
   timer.unref?.();
-  if (!weather.error) askCity();
 }
 
-/** ¿Falta preguntar en qué ciudad está? Solo si sigue la que Michi trae puesta y nunca se le preguntó. */
-const mustAsk = (settings) => wanted(settings) && !settings.weatherAsked && !settings.weatherPlace && cityOf(settings) === DEFAULTS.weatherCity && isDefaultSpot(settings);
+/** ¿Falta preguntar en qué ciudad está? Solo si no hay ninguna y nunca se le preguntó. */
+const mustAsk = (settings) => wanted(settings) && !settings.weatherAsked && !cityOf(settings);
 
 /** La primera vez se pregunta, una sola vez y pasado el saludo de la isla. `ask` devuelve false si ahora no puede. */
 function askCity() {

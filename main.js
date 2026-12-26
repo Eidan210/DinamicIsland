@@ -232,6 +232,7 @@ if (!hasSingleInstanceLock) {
     // Sin menú de aplicación: evita atajos por defecto como Ctrl+W (cerrar) o Ctrl+R.
     Menu.setApplicationMenu(null);
 
+    config.keepOldDefaultsOnce(); // lo que ya usabas (ciudad y cuenta atrás) se queda
     config.applyDraftLookOnce(); // el aspecto del rediseño, una sola vez
     state.settings = config.loadSettings();
     loginItem.syncLoginItemState();
@@ -271,7 +272,7 @@ if (!hasSingleInstanceLock) {
         ask: (city) => {
           if (require('./main/casa-clawd').getCasaWindow()) return false; // está en Ajustes, delante de la pregunta
           require('./main/notices').addNotice({
-            key: 'weather:city', kind: 'weather', tone: 'info', alert: true, title: '¿En qué ciudad estás?', text: `Ahora Michi te enseña el clima de ${city}.`,
+            key: 'weather:city', kind: 'weather', tone: 'info', alert: true, title: '¿En qué ciudad estás?', text: city ? `Ahora Michi te enseña el clima de ${city}.` : 'Dímela y te enseño el clima en la isla.',
             actions: [{ type: 'weather-city', label: 'Elegir ciudad' }],
           });
           return true;

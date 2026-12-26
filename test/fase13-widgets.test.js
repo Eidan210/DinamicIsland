@@ -13,13 +13,13 @@ const { describeWeatherCode, WEATHER_CODES } = require('../main/weather');
 describe('Fase 13 — Widgets nuevos para Home', () => {
   describe('Ajustes de configuración (main/config.js)', () => {
     it('DEFAULT_SETTINGS incluye las opciones de los nuevos widgets', () => {
-      assert.strictEqual(DEFAULT_SETTINGS.countdownDate, '2026-12-31');
-      assert.strictEqual(DEFAULT_SETTINGS.countdownTitle, 'Fin de Campuslands');
+      assert.strictEqual(DEFAULT_SETTINGS.countdownDate, '');
+      assert.strictEqual(DEFAULT_SETTINGS.countdownTitle, '');
       assert.deepStrictEqual(DEFAULT_SETTINGS.worldClockCities, ['America/Bogota', 'Europe/Madrid']);
       assert.strictEqual(DEFAULT_SETTINGS.weather, false, 'El clima debe estar apagado por defecto');
-      assert.strictEqual(DEFAULT_SETTINGS.weatherCity, 'Bucaramanga');
-      assert.strictEqual(DEFAULT_SETTINGS.weatherLat, 7.1193);
-      assert.strictEqual(DEFAULT_SETTINGS.weatherLon, -73.1227);
+      assert.strictEqual(DEFAULT_SETTINGS.weatherCity, '');
+      assert.strictEqual(DEFAULT_SETTINGS.weatherLat, null);
+      assert.strictEqual(DEFAULT_SETTINGS.weatherLon, null);
     });
 
     it('validateSettings valida y ajusta opciones de los nuevos widgets', () => {

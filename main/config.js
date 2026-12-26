@@ -116,13 +116,13 @@ const DEFAULT_SETTINGS = {
   focusTargetMinutes: 120,
   focusLongBreakMinutes: 15,
   // Fase 13: Widgets nuevos
-  countdownDate: '2026-12-31',
-  countdownTitle: 'Fin de Campuslands',
+  countdownDate: '', // vacías: las pone cada uno en Ajustes › Widgets de Inicio
+  countdownTitle: '',
   worldClockCities: ['America/Bogota', 'Europe/Madrid'],
   weather: false, // Apagado por defecto (excepción a la regla 1)
-  weatherCity: 'Bucaramanga',
-  weatherLat: 7.1193,
-  weatherLon: -73.1227,
+  weatherCity: '', // sin ciudad de fábrica: Michi la pregunta al encender el clima
+  weatherLat: null,
+  weatherLon: null,
   weatherPlace: '', // la ciudad de esas coordenadas (la pone Michi al buscarla)
   weatherMichi: true, // Michi se viste según el clima y la isla enseña la temperatura (con «weather» encendido)
   weatherAsked: false, // ya se preguntó una vez en qué ciudad estás
@@ -537,9 +537,10 @@ function validateSettings(data) {
   result.weatherPlace = typeof result.weatherPlace === 'string' ? result.weatherPlace.trim().slice(0, 80) : '';
   result.weatherMichi = result.weatherMichi !== false;
   result.weatherAsked = result.weatherAsked === true;
-  const lat = Number(result.weatherLat);
+  const degrees = (value) => (value === null || value === '' ? NaN : Number(value));
+  const lat = degrees(result.weatherLat);
   result.weatherLat = Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : DEFAULT_SETTINGS.weatherLat;
-  const lon = Number(result.weatherLon);
+  const lon = degrees(result.weatherLon);
   result.weatherLon = Number.isFinite(lon) && lon >= -180 && lon <= 180 ? lon : DEFAULT_SETTINGS.weatherLon;
 
   // Fase 14: IA rápida (estilo Sentient OS)
@@ -730,6 +731,30 @@ function applyDraftLookOnce() {
 }
 
 /**
+ * La cuenta atrás y la ciudad que Michi traía de fábrica ya no vienen puestas. Quien la usaba
+ * antes de este cambio las conserva: se escriben una vez en su settings.json si no las tenía ahí.
+ * Va antes de applyDraftLookOnce: su marca dice si esta instalación ya se había usado.
+ */
+const OLD_DEFAULTS = Object.freeze({ countdownDate: '2026-12-31', countdownTitle: 'Fin de Campuslands', weatherCity: 'Bucaramanga', weatherLat: 7.1193, weatherLon: -73.1227 });
+const OLD_DEFAULTS_MARK = 'michiEmptyDefaults';
+
+function keepOldDefaultsOnce() {
+  const data = readConfigJson('settings.json');
+  if (data === undefined && fs.existsSync(path.join(getConfigDir(), 'settings.json'))) return false; // mal escrito: no se toca
+  if (data?.[OLD_DEFAULTS_MARK] === 1) return false;
+  const used = data?.[DRAFT_LOOK_MARK] === 1 || Boolean(app?.isPackaged && fs.existsSync(path.join(getConfigDir(), 'settings.json')));
+  const keep = {};
+  if (used) {
+    const missing = (key) => data?.[key] === undefined;
+    for (const key of ['countdownDate', 'countdownTitle']) if (missing(key)) keep[key] = OLD_DEFAULTS[key];
+    // con otra ciudad escrita, sus coordenadas las busca main/weather.js
+    if (missing('weatherCity')) keep.weatherCity = OLD_DEFAULTS.weatherCity;
+    if (missing('weatherCity') && missing('weatherLat') && missing('weatherLon')) Object.assign(keep, { weatherLat: OLD_DEFAULTS.weatherLat, weatherLon: OLD_DEFAULTS.weatherLon });
+  }
+  return saveSettings({ ...keep, [OLD_DEFAULTS_MARK]: 1 });
+}
+
+/**
  * Guarda UNA clave en settings.json sin tocar las demás.
  * Si el archivo tiene un error de sintaxis no lo sobrescribimos: perderías lo que escribiste.
  */
@@ -823,6 +848,7 @@ module.exports = {
   readConfigJson,
   loadSettings,
   applyDraftLookOnce,
+  keepOldDefaultsOnce,
   DRAFT_LOOK,
   saveSetting,
   saveSettings,

@@ -5,7 +5,7 @@
 //    %APPDATA%\Notch\eventos.json
 //
 //  Cada evento tiene:
-//    • id, título (ej. "Clase Campuslands"), días de la semana ([1..5] L-V) y hora (HH:MM).
+//    • id, título (ej. "Clase de inglés"), días de la semana ([1..5] L-V) y hora (HH:MM).
 //    • Se programa un temporizador exacto hasta el siguiente evento más próximo.
 //    • Al llegar la hora, avisa en la isla y dispara su luz correspondiente.
 // =============================================================================

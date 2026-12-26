@@ -51,7 +51,7 @@ describe('clima: la ciudad y cada cuánto se mira', () => {
   const start = () => weather.startWeather({ send: (channel, data) => sent.push(data), power, ask: (city) => { notices.push(city); return true; } });
 
   beforeEach((t) => {
-    settings = config.validateSettings({ weather: true });
+    settings = config.validateSettings({ weather: true, weatherCity: 'Bucaramanga', weatherLat: 7.1193, weatherLon: -73.1227 });
     weather.forget();
     asked = []; sent = []; notices = []; reply = () => answer(61, [61, 3]);
     t.mock.method(config, 'loadSettings', () => ({ ...settings }));
@@ -146,14 +146,16 @@ describe('clima: la ciudad y cada cuánto se mira', () => {
     assert.equal(power.listenerCount('resume'), 0);
   });
 
-  it('pregunta la ciudad una sola vez, y nunca si ya la elegiste', async () => {
+  it('sin ciudad no pide el clima de ningún sitio: la pregunta una sola vez, y nunca si ya la elegiste', async () => {
+    Object.assign(settings, config.validateSettings({ weather: true }));
     await start();
     clock.tick(9000); await settle();
-    assert.deepEqual([notices, settings.weatherAsked], [['Bucaramanga'], true]);
+    assert.deepEqual([asked, sent[0].temp, sent[0].error], [[], '--', 'no-city']);
+    assert.deepEqual([notices, settings.weatherAsked], [[''], true]);
     clock.tick(31 * 60_000); await settle(); clock.tick(9000); await settle();
     assert.equal(notices.length, 1);
     weather.stopWeather();
-    Object.assign(settings, { weatherAsked: false, weatherPlace: 'Bucaramanga' });
+    Object.assign(settings, { weatherAsked: false, weatherCity: 'Bucaramanga', weatherPlace: 'Bucaramanga', weatherLat: 7.1, weatherLon: -73.1 });
     await start(); clock.tick(9000); await settle();
     assert.equal(notices.length, 1);
   });
