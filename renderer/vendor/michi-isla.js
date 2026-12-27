@@ -508,6 +508,36 @@
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(str.slice(0, m) + '…').width <= w) lo = m; else hi = m - 1; }
     return str.slice(0, lo).trimEnd() + '…';
   }
+  // Un texto que no cabe (la canción, el artista) no se corta: espera un momento, pasa despacio hacia la
+  // izquierda con los bordes desvanecidos y vuelve al principio. `key`: su sitio, para que cada uno lleve su cuenta.
+  const SLIDES = new Map(), SLIDE_GAP = 36, SLIDE_WAIT = 2.4, SLIDE_SPEED = 32;
+  function slideOffset(since, width) {
+    const go = (width + SLIDE_GAP) / SLIDE_SPEED + 0.5, at = Math.max(0, since) % (SLIDE_WAIT + go) - SLIDE_WAIT;
+    if (at <= 0) return 0;
+    const k = clamp(at / go, 0, 1), e = 0.12; // arranca y llega suave; en medio, siempre a la misma velocidad
+    const s = k < e ? k * k / (2 * e) : k > 1 - e ? 1 - e - (1 - k) * (1 - k) / (2 * e) : k - e / 2;
+    return (width + SLIDE_GAP) * s / (1 - e);
+  }
+  function slideText(ctx, key, str, x, y, w, size, weight, color, t, still, family) {
+    const s = String(str || '');
+    ctx.font = `${weight} ${size}px ${family || FONT}`;
+    const width = ctx.measureText(s).width;
+    if (width <= w) { SLIDES.delete(key); text(ctx, s, x, y, size, weight, color, 'left', family); return; }
+    if (still) { text(ctx, fit(ctx, s, w, size, weight, family), x, y, size, weight, color, 'left', family); return; }
+    let m = SLIDES.get(key);
+    // otra canción, o llevaba un rato sin verse: empieza desde el principio
+    if (!m || m.s !== s || t - m.seen > 0.6 || t < m.seen) SLIDES.set(key, m = { s, at: t });
+    m.seen = t;
+    const off = slideOffset(t - m.at, width), edge = Math.min(16, w * 0.15), l = clamp(off / 8, 0, 1) * clamp((width + SLIDE_GAP - off) / 8, 0, 1);
+    const c = /^#/.test(color) ? [1, 3, 5].map((i) => parseInt(color.length < 7 ? color[(i + 1) / 2].repeat(2) : color.slice(i, i + 2), 16)) : (color.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+    const ink = (a) => `rgba(${c[0]},${c[1]},${c[2]},${(c[3] == null ? 1 : c[3]) * a})`;
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, ink(1 - l)); g.addColorStop(edge / w, ink(1)); g.addColorStop(1 - edge / w, ink(1)); g.addColorStop(1, ink(0));
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 1, y - size, w + 1, size * 2); ctx.clip();
+    text(ctx, s, x - off, y, size, weight, g, 'left', family);
+    if (off > 0) text(ctx, s, x - off + width + SLIDE_GAP, y, size, weight, g, 'left', family);
+    ctx.restore();
+  }
   function artWash(ctx, b, strength, tint) {
     const g = ctx.createRadialGradient(b.x + b.h * 0.35, b.y + b.h * 0.25, 0, b.x + b.h * 0.35, b.y + b.h * 0.25, Math.max(b.w, b.h) * 0.85);
     const c1 = tint || [242, 121, 90];
@@ -1709,8 +1739,8 @@
       albumArt(ctx, x, y, 58, 14);
       const tw = b.w - (x - b.x) - 72 - 64;
       const demo = !(typeof window !== 'undefined' && window.MICHI_REAL); // la canción de ejemplo, solo en el borrador
-      text(ctx, fit(ctx, d.title || (demo ? 'Luz de la tarde' : ''), tw, 16, 600), x + 72, y + 18, 16, 600, C.text, 'left');
-      text(ctx, fit(ctx, d.artist || (demo ? 'Michi Band' : ''), tw, 14, 450), x + 72, y + 40, 14, 450, C.text2, 'left');
+      slideText(ctx, 'banner-t', d.title || (demo ? 'Luz de la tarde' : ''), x + 72, y + 18, tw, 16, 600, C.text, t, d.still);
+      slideText(ctx, 'banner-a', d.artist || (demo ? 'Michi Band' : ''), x + 72, y + 40, tw, 14, 450, C.text2, t, d.still);
       kitten(ctx, 'sentado', b.x + b.w - 42, y + 22 + (d.paused ? 0 : bob(t, 4.4, 2)), 30);
       if (!d.title) waveBars(ctx, x + 72 + 118, y + 18, t, C.music, 4, 2.5, 2.5, 12);
       const py = b.y + 101, px = b.x + 64, pw = b.w - 128;
@@ -2085,7 +2115,7 @@
   }
 
   // hk: cuánto está el puntero encima (0..1); hc: el color propio de la sección, solo para el icono
-  function tile(ctx, x, y, w, h, icon, label, sub, drawIcon, hk, hc) {
+  function tile(ctx, x, y, w, h, icon, label, sub, drawIcon, hk, hc, t, still) {
     ctx.fillStyle = SURF; rrect(ctx, x, y, w, h, 20); ctx.fill();
     const cx = x + 16 + 17, cy = y + h / 2;
     if (drawIcon) drawIcon(cx, cy);
@@ -2096,7 +2126,8 @@
       ICON[icon](ctx, cx, cy, col);
     }
     text(ctx, fit(ctx, label, w - 72, 13.5, 600), x + 60, cy - 8, 13.5, 600, C.text, 'left');
-    text(ctx, fit(ctx, String(sub || ''), w - 72, 12, 450), x + 60, cy + 10, 12, 450, C.text2, 'left');
+    if (t == null) text(ctx, fit(ctx, String(sub || ''), w - 72, 12, 450), x + 60, cy + 10, 12, 450, C.text2, 'left');
+    else slideText(ctx, 'tile-' + label, sub, x + 60, cy + 10, w - 72, 12, 450, C.text2, t, still);
   }
 
 
@@ -2138,6 +2169,7 @@
   // y un pequeño retraso respecto a la anterior (efecto cascada). Las palabras se encienden con un
   // degradado suave y se elevan apenas mientras suenan.
   // L (en la app): { lines: [texto], idx: línea que suena, since: segundos desde que empezó, dur: lo que dura }
+  const LYRICS_RETRY = { x: 282, y: 130, w: 98, h: 32 }; // «Reintentar» si la letra falló (mismo recuadro para el clic)
   function drawLyrics(ctx, x, y, w, h, t, L) {
     const real = !!(L && L.lines && L.lines.length);
     const LY = real ? L.lines : LYRICS, LT = real ? Math.max(0.6, L.dur || LINE_T) : LINE_T;
@@ -3157,8 +3189,9 @@
       if (!P.tiles || P.music) {
         const mu = P.music || { title: 'Luz de la tarde', artist: 'Michi Band', playing: true };
         albumArt(ctx, lx + pad, ry, 36, 9);
-        text(ctx, fit(ctx, mu.title, lw - pad * 2 - 48 - 56, 13, 600), lx + pad + 48, ry + 11, 13, 600, C.text, 'left');
-        text(ctx, fit(ctx, mu.artist, lw - pad * 2 - 48 - 56, 12, 450), lx + pad + 48, ry + 27, 12, 450, 'rgba(255,255,255,0.66)', 'left');
+        const mw = lw - pad * 2 - 48 - (mu.playing ? 56 : 28);
+        slideText(ctx, 'hero-t', mu.title, lx + pad + 48, ry + 11, mw, 13, 600, C.text, t, d.still);
+        slideText(ctx, 'hero-a', mu.artist, lx + pad + 48, ry + 27, mw, 12, 450, 'rgba(255,255,255,0.66)', t, d.still);
         if (mu.playing) {
           waveBars(ctx, lx + lw - pad - 42, ry + 18, t, 'rgba(255,255,255,0.8)', 3, 2.5, 2.5, 12);
           ctx.fillStyle = C.text; rrect(ctx, lx + lw - pad - 14, ry + 10, 4, 16, 1.4); ctx.fill(); rrect(ctx, lx + lw - pad - 6, ry + 10, 4, 16, 1.4); ctx.fill();
@@ -3211,7 +3244,7 @@
         ['lapiz', 'Nota rápida', 'Vacía', null],
       ];
       const R = tileRects(T.length, gx, top, gw, bh);
-      T.forEach((it, i) => tile(ctx, R[i].x, R[i].y, R[i].w, R[i].h, it[0], it[1], it[2], it[3], d.hov ? d.hov[`in:tile:${i}`] : 0, TINT[keys[i]]));
+      T.forEach((it, i) => tile(ctx, R[i].x, R[i].y, R[i].w, R[i].h, it[0], it[1], it[2], it[3], d.hov ? d.hov[`in:tile:${i}`] : 0, TINT[keys[i]], t, d.still));
     },
     panelMusica(ctx, b, t, d) {
       artMesh(ctx, b, t, 1, d.pal);
@@ -3227,8 +3260,8 @@
       const tmax = lerp(b.x + b.w - 26, b.x + 270, k) - tx;
       // en la app, sin canción no se inventa una: «Nada sonando» (la de ejemplo es solo del borrador)
       const empty = d.empty || (!d.title && typeof window !== 'undefined' && window.MICHI_REAL);
-      text(ctx, fit(ctx, empty ? 'Nada sonando' : d.title || 'Luz de la tarde', tmax, lerp(24, 16, k), 700), tx, ty, lerp(24, 16, k), 700, C.text, 'left');
-      text(ctx, fit(ctx, empty ? 'Pon música en cualquier app' : d.artist || 'Michi Band', tmax, lerp(16, 13.5, k), 500), tx, ay, lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', 'left');
+      slideText(ctx, 'music-t', empty ? 'Nada sonando' : d.title || 'Luz de la tarde', tx, ty, tmax, lerp(24, 16, k), 700, C.text, t, still);
+      slideText(ctx, 'music-a', empty ? 'Pon música en cualquier app' : d.artist || 'Michi Band', tx, ay, tmax, lerp(16, 13.5, k), 500, 'rgba(255,255,255,0.6)', t, still);
       // barra y controles: a lo ancho en «portada», en columna con la letra
       const px = lerp(tx, ax, k), pw = lerp(b.x + b.w - 26 - tx, 212, k);
       if (empty) {
@@ -3247,6 +3280,7 @@
         if (d.lyr && !(d.lyr.lines && d.lyr.lines.length)) {
           // sin letra: un aviso tranquilo en su lugar
           text(ctx, d.lyr.msg || 'Sin letra para esta canción', b.x + 282, b.y + 110, 15, 600, 'rgba(255,255,255,0.42)', 'left');
+          if (d.lyr.retry) { const r = LYRICS_RETRY; ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, b.x + r.x, b.y + r.y, r.w, r.h, r.h / 2); ctx.fill(); text(ctx, 'Reintentar', b.x + r.x + r.w / 2, b.y + r.y + r.h / 2 + 0.5, 13, 600, C.text, 'center'); }
         } else drawLyrics(ctx, b.x + 282, b.y + 66, b.x + b.w - 30 - (b.x + 282), b.h - 66 - 50, t, d.lyr);
         ctx.restore();
       }
@@ -4048,12 +4082,13 @@
       text(ctx, btn, 6, 0.5, 14.5, 600, run ? C.text : '#000', 'center');
       ctx.restore();
       // esta semana: barras por día
-      text(ctx, 'Esta semana', rx, top + 164, 12, 500, C.text2, 'left');
-      text(ctx, F ? F.today : '50 min hoy', rx + rw, top + 164, 12, 600, C.text, 'right');
+      text(ctx, 'Esta semana', rx, top + 158, 12, 500, C.text2, 'left');
+      text(ctx, F ? F.today : '50 min hoy', rx + rw, top + 158, 12, 600, C.text, 'right');
       const W = F && F.week ? F.week : [80, 120, 45, 95, 50, 0, 0], ti = F ? F.todayIdx : 4, mx = Math.max(30, ...W), cw2 = rw / 7;
       W.forEach((v, i) => {
         const bx = rx + i * cw2 + cw2 / 2 - 4, hh = Math.max(4, v / mx * 30);
-        ctx.fillStyle = i === ti ? C.orange : 'rgba(255,255,255,0.2)'; rrect(ctx, bx, top + 208 - hh, 8, hh, 4); ctx.fill();
+        ctx.fillStyle = i === ti ? C.orange : 'rgba(255,255,255,0.2)'; rrect(ctx, bx, top + 200 - hh, 8, hh, 4); ctx.fill();
+        text(ctx, 'LMMJVSD'[i], bx + 4, top + 212.5, 10.5, i === ti ? 700 : 500, i === ti ? C.orange : C.text3, 'center');
       });
       if (F && F.chipsK > 0.01) drawTimerChips(ctx, b, F.chips, F.chipsK);
     },
@@ -4589,7 +4624,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

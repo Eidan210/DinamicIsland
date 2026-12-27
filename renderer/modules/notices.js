@@ -28,6 +28,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 // Icono de cada tipo de aviso (están en index.html, al principio)
 const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-drop', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github', weather: 'i-w-weather' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
+// En la isla el icono ya va en su círculo: el dibujo de dentro, sin otro círculo ni triángulo relleno
+const ALERT_MARKS = { 'i-check': 'i-check-mark', 'i-info': 'i-info-mark', 'i-warning': 'i-warning-mark' };
 const TONES = ['info', 'success', 'warning', 'danger'];
 
 const island = $('island');
@@ -265,7 +267,8 @@ function renderAlert(notice) {
       setText(alertTime, '');
     }
   }
-  alertIcon.setAttribute('href', `#${iconFor(notice)}`);
+  const icon = iconFor(notice);
+  alertIcon.setAttribute('href', `#${ALERT_MARKS[icon] || icon}`);
   setText(alertTitle, accessory && !notice.mode ? notice.text : notice.title);
   setText(alertBody, accessory && !notice.mode ? notice.title : notice.text);
   if (alertActions) {
@@ -274,6 +277,7 @@ function renderAlert(notice) {
     alertActions.hidden = buttons.length === 0;
     alertEl.dataset.hasActions = String(buttons.length > 0);
   }
+  fitAlert();
 }
 
 /**
@@ -310,6 +314,41 @@ function animateAlertSwap(notice, duration, variant) {
 }
 
 /** El aviso grande de la isla (Fase C: pastilla corta C1 o aviso que baja C2). */
+// ── El aviso a la medida ────────────────────────────────────────────────────
+//  La isla mide lo justo para su texto (antes, 430 px siempre, con un hueco a la derecha).
+//  Se calcula una vez, al ponerlo: nada de medir en cada cuadro.
+const ALERT_FIT = { left: 13, icon: 38, gap: 12, right: 24, min: 208, max: 440, line: 300 };
+let ruler = null;
+
+function textWidth(element) {
+  ruler ||= document.createElement('canvas').getContext?.('2d');
+  if (!ruler || !element?.textContent) return 0;
+  const style = getComputedStyle(element);
+  ruler.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  if ('letterSpacing' in ruler) ruler.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+  return Math.ceil(ruler.measureText(element.textContent).width) + 3; // un poco más: el navegador redondea distinto
+}
+
+/** Cuánto mide un aviso con ese título, ese texto y lo que lleve a la derecha (botones o la hora). */
+export function alertBox({ title, body, extra = 0 }) {
+  const F = ALERT_FIT;
+  const side = extra ? extra + 14 : 0;
+  const room = F.max - F.left - F.icon - F.gap - F.right - side;
+  // una línea si cabe con holgura; si no, dos parecidas de largas
+  const two = body > Math.min(F.line, room);
+  const text = Math.min(room, Math.max(title, two ? Math.min(F.line, Math.ceil(body * 0.53) + 14) : body));
+  return { width: Math.max(F.min, Math.round(F.left + F.icon + F.gap + text + side + F.right)), height: two ? 78 : body ? 62 : 54 };
+}
+
+function fitAlert() {
+  if (!island?.style?.setProperty || !alertTitle) return;
+  // los botones se miden por su texto: aún pueden estar ocultos
+  const buttons = [...(alertActions?.children || [])].reduce((sum, button) => sum + textWidth(button) + 28 + 6, -6);
+  const box = alertBox({ title: textWidth(alertTitle), body: textWidth(alertBody), extra: Math.max(buttons, alertTime && !alertTime.hidden ? textWidth(alertTime) : 0) });
+  island.style.setProperty('--alert-w', `${box.width}px`);
+  island.style.setProperty('--alert-h', `${box.height}px`);
+}
+
 function presentAlert(notice) {
   const variant = getAlertVariant(notice);
   const duration = getAlertDuration(variant, notice);

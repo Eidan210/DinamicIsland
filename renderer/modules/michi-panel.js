@@ -289,7 +289,7 @@ function lyricsData(d, t, dt) {
   } else if (L.plain) {
     const lines = L.plain.split('\n').map((s) => s.trim()).filter(Boolean);
     d.lyr = { lines, idx: 0, since: 0, dur: 3 };
-  } else d.lyr = { lines: [], msg: L.message || 'Sin letra disponible' };
+  } else d.lyr = { lines: [], msg: L.message || 'Sin letra disponible', retry: L.status === 'error' };
   // portada sola o portada + letra (el botón de abajo a la derecha); el dibujo lo desliza con su muelle
   const btn = $('media-lyrics');
   const lyricsOn = btn ? btn.getAttribute('aria-pressed') !== 'false' : state.settings.lyricsVisible !== false;
@@ -889,6 +889,7 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: cx + 39, y: cy - 18, w: 36, h: 36, key: 'mu:next', hl: 'circle', fn: () => skipTrack(1) });
     hits.push({ x: px - 4, y: py - 8, w: pw + 8, h: 18, seek: { x: px, w: pw } });
     hits.push({ x: b.w - 26 - 76, y: b.h - 44, w: 76, h: 28, key: 'mu:lyrics', hl: 'pill', fn: click('#media-lyrics') });
+    if (d.lyr?.retry && k > 0.5) hits.push({ ...M.H.LYRICS_RETRY, key: 'mu:retry', hl: 'pill', fn: click('#lyrics-retry') });
     if (outputs().length) hits.push(outputButtonHit(b));
   } else if (proto === 'panelFocus') {
     const rx = 262;

@@ -17,7 +17,7 @@ import { onShapeChange } from './island.js';
 import { getCurrentTab, onTabChange, showTab } from './tabs.js';
 import { getClips, onClipsChange } from './clipboard.js';
 import { getTray, onTrayChange } from './tray.js';
-import { getNoteStatusText, onNoteChange } from './note.js';
+import { getNoteTileText, onNoteChange } from './note.js';
 
 function pad2(value) {
   return String(value).padStart(2, '0');
@@ -213,11 +213,11 @@ export function initCoucouHome() {
     const clipCount = getClips()?.items?.length ?? 0;
     const trayCount = getTray()?.items?.length ?? 0;
     setData(pillClipboard, 'active', clipCount > 0 || trayCount > 0);
-    setText(clipSub, `${clipCount} ${clipCount === 1 ? 'clip' : 'clips'} · ${trayCount} arch.`);
+    setText(clipSub, [`${clipCount} ${clipCount === 1 ? 'clip' : 'clips'}`, trayCount ? `${trayCount} ${trayCount === 1 ? 'archivo' : 'archivos'}` : ''].filter(Boolean).join(' · '));
 
     setData(pillMore, 'active', gamingActive);
     setText(extraTitle, gamingActive ? 'Gaming' : 'Nota rápida');
-    setText(extraSub, gamingActive ? 'Modo Bestia activo' : getNoteStatusText() || 'Lista para escribir');
+    setText(extraSub, gamingActive ? 'Modo Bestia activo' : getNoteTileText());
   };
 
   function scheduleRender() {

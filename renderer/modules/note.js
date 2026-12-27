@@ -71,15 +71,27 @@ export function getNoteStatusText() {
   return statusEl?.textContent || STATUS_TEXT[getNoteStatus()] || '';
 }
 
+/** Lo mismo en dos palabras, para la casilla del Inicio (el texto largo no cabía entero). */
+export function getNoteTileText() {
+  const short = { typing: 'Escribiendo…', saving: 'Guardando…', saved: 'Guardada', error: 'No se guardó' }[getNoteStatus()];
+  if (short) return short;
+  const words = countWords(getNoteText());
+  return words ? plural(words, 'palabra', 'palabras') : 'Escribe algo';
+}
+
 /** Avisa a `listener()` cuando la nota cambia de estado (al cargarla, al escribir, al guardar...). */
 export function onNoteChange(listener) {
   changeListeners.push(listener);
 }
 
+/** Contamos como palabra lo que tenga alguna letra o número (no los guiones de una lista). */
+function countWords(text) {
+  return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+}
+
 function updateCount() {
   if (!textarea || !countEl) return;
-  // Contamos como palabra lo que tenga alguna letra o número (no los guiones de una lista).
-  const words = textarea.value.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  const words = countWords(textarea.value);
   setText(countEl, plural(words, 'palabra', 'palabras'));
   if ($('note-reading-time')) setText($('note-reading-time'), !words ? '' : words < 200 ? 'Menos de 1 min de lectura' : `${Math.ceil(words / 200)} min de lectura`);
   if ($('note-copy')) $('note-copy').disabled = !textarea.value.length;
