@@ -3338,7 +3338,7 @@
       ctx.fillStyle = SKIN && gk < 0.01 ? SURF : '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
       if (thinking && !(A && A.typed)) {
         // texto con un brillo que lo recorre
-        const msg = 'Michi está pensando…'; ctx.font = `500 13.5px ${FONT}`; const mw = ctx.measureText(msg).width;
+        ctx.font = `500 13.5px ${FONT}`; const msg = fit(ctx, Q.note || 'Michi está pensando…', w - 60, 13.5, 500); ctx.font = `500 13.5px ${FONT}`; const mw = ctx.measureText(msg).width;
         const sx = x + 18 + ((t * 0.9) % 1.4) * (mw + 60) - 30, sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
         sg.addColorStop(0, 'rgba(255,255,255,0.4)'); sg.addColorStop(0.5, 'rgba(255,255,255,1)'); sg.addColorStop(1, 'rgba(255,255,255,0.4)');
         ctx.fillStyle = sg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(msg, x + 18, iy + ih / 2 + 0.5);
@@ -4097,7 +4097,7 @@
     // a la derecha: el modelo y «Usar mi PC» (una ficha redonda con la pantalla, verde si está encendido)
     ctx.font = `600 12px ${FONT}`; const mw = ctx.measureText(model).width + 34;
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; rrect(ctx, x + w - mw, ty, mw, 26, 13); ctx.fill();
-    aiDot(ctx, x + w - mw + 14, ty + 13, 7, model, c); text(ctx, model, x + w - mw + 26, ty + 13.5, 12, 600, C.text, 'left');
+    aiDot(ctx, x + w - mw + 14, ty + 13, 7, AIC[model] ? model : 'Gemini', c); text(ctx, model, x + w - mw + 26, ty + 13.5, 12, 600, C.text, 'left');
     R.push({ key: 'modelo', x: x + w - mw - b.x, y: ty - b.y, w: mw, h: 26 });
     const pcx = x + w - mw - 6 - 26, pk = clamp(Q.usePcK == null ? (Q.usePc ? 1 : 0) : Q.usePcK, 0, 1);
     ctx.fillStyle = `rgba(${Math.round(lerp(255, 52, pk))},${Math.round(lerp(255, 199, pk))},${Math.round(lerp(255, 89, pk))},${lerp(0.08, 0.22, pk)})`;
@@ -4137,13 +4137,30 @@
     else { stroke(ctx, 1.8, '#000'); ctx.beginPath(); ctx.moveTo(x + w - 18, iy + ih / 2 + 4.5); ctx.lineTo(x + w - 18, iy + ih / 2 - 4.5); ctx.moveTo(x + w - 22, iy + ih / 2 - 0.5); ctx.lineTo(x + w - 18, iy + ih / 2 - 5); ctx.lineTo(x + w - 14, iy + ih / 2 - 0.5); ctx.stroke(); }
     R.push({ key: 'enviar', x: x + w - 34 - b.x, y: iy - b.y, w: 34, h: ih });
     // las ideas del borrador, con «Crear pasos» de la app al final
-    let sx2 = x;
-    (Q.prompts || ['Resumir', 'Explicar', 'Traducir', 'Mejorar texto']).forEach((l) => {
-      ctx.font = `500 11.5px ${FONT}`; const cw = ctx.measureText(l).width + 20;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)'; rrect(ctx, sx2, b.y + 100, cw, 26, 13); ctx.fill();
-      text(ctx, l, sx2 + 10, b.y + 113.5, 11.5, 500, C.text2, 'left');
-      R.push({ key: 'idea:' + l, x: sx2 - b.x, y: b.y + 100 - b.y, w: cw, h: 26 }); sx2 += cw + 6;
+    // la fila de abajo: las ideas, la app que Michi está viendo o las IAs para elegir
+    const row = Q.row || (Q.prompts || ['Resumir', 'Explicar', 'Traducir', 'Mejorar texto']).map((l) => ({ key: 'idea:' + l, label: l }));
+    ctx.font = `500 11.5px ${FONT}`;
+    const words = row.map((o) => ctx.measureText(o.label).width + (o.x ? 14 : 0)), all = words.reduce((a, v) => a + v, 0);
+    // si no caben, primero se juntan un poco; si aun así sobran, la rueda las corre
+    const pad = clamp((w + 6 - all) / row.length - 6, 15, 20);
+    Q.rowMax = Math.max(0, Math.ceil(all + row.length * (pad + 6) - 6 - w));
+    const shift = clamp(Q.rowX || 0, 0, Q.rowMax);
+    let sx2 = x - shift;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, b.y + 98, w, 30); ctx.clip();
+    row.forEach((o, i) => {
+      const cw = Math.min(words[i] + pad, w), y = b.y + 100;
+      ctx.fillStyle = o.on ? 'rgba(255,255,255,0.94)' : 'rgba(255,255,255,0.06)'; rrect(ctx, sx2, y, cw, 26, 13); ctx.fill();
+      text(ctx, o.label, sx2 + pad / 2, y + 13.5, 11.5, o.on ? 600 : 500, o.on ? '#000' : C.text2, 'left');
+      if (o.x) { stroke(ctx, 1.5, 'rgba(0,0,0,0.6)'); const qx = sx2 + cw - 12, qy = y + 13; ctx.beginPath(); ctx.moveTo(qx - 3, qy - 3); ctx.lineTo(qx + 3, qy + 3); ctx.moveTo(qx + 3, qy - 3); ctx.lineTo(qx - 3, qy + 3); ctx.stroke(); }
+      const from = Math.max(x, sx2), to = Math.min(x + w, sx2 + cw);
+      if (to - from > 14) R.push({ key: o.key, x: from - b.x, y: 100, w: to - from, h: 26 });
+      sx2 += cw + 6;
     });
+    for (const [side, k] of [[0, shift], [1, Q.rowMax - shift]]) if (k > 1) {
+      const gx = side ? x + w - 34 : x, g = ctx.createLinearGradient(gx, 0, gx + 34, 0);
+      g.addColorStop(side, '#000'); g.addColorStop(1 - side, 'rgba(0,0,0,0)'); ctx.globalAlpha = Math.min(1, k / 12); ctx.fillStyle = g; ctx.fillRect(gx, b.y + 98, 34, 30);
+    }
+    ctx.restore();
   }
 
   function agendaReal(ctx, b, t, A) {

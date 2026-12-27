@@ -27,6 +27,7 @@
 //  los fotogramas por segundo, el peor fotograma y los tirones.
 // =============================================================================
 
+import { QUICK_BASE, closeQuickRow, hideSheet, quickRow, quickRowHit, quickRowWheel, quickSheet } from './michi-rapida.js';
 import { state } from './state.js';
 import { onShapeChange } from './island.js';
 import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.js';
@@ -185,16 +186,11 @@ function compactPermission() {
   return Boolean(el && el.dataset.kind === 'permission' && el.dataset.compact === 'true' && el.querySelector('.decision-command'));
 }
 
+/** Preguntar va siempre dibujado (con su hoja debajo, michi-rapida.js); el traductor y leer pantalla, en HTML. */
 function quickOnCanvas() {
-  const ds = island.dataset;
-  const shown = (id) => { const el = document.getElementById(id); return Boolean(el && !el.hidden); };
-  // un aviso (falló la respuesta, no se pudo capturar) se lee en la página: el dibujo no lo enseña
-  const notice = shown('ai-input-status') && ds.quickPhase !== 'working' && ds.quickPhase !== 'writing';
-  return !notice && ds.aiMode !== 'translate' && ds.aiExpanded !== 'true' && ds.calcActive !== 'true'
-    && !shown('ai-ocr-pane') && !shown('ai-screen-preview-wrap') && !shown('ai-input-app-chip') && !shown('ai-input-response-wrap');
+  return (island.dataset.aiMode || 'ask') === 'ask';
 }
 
-const QUICK_MODELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', codex: 'ChatGPT', local: 'Local' };
 const QUICK_IDEAS = ['Resumir', 'Explicar', 'Traducir', 'Mejorar texto', 'Crear pasos'];
 
 function greetingVisible() {
@@ -400,6 +396,7 @@ function feed(d, t, now, dt = 1 / 60) {
 
 const quickK = { pc: null, pcV: 0, glow: 0, glowV: 0 };
 function feedQuick(d, t) {
+  M.SHAPES.iaRapida.h = quickSheet(isl.state === 'iaRapida' ? isl.h.x : QUICK_BASE);
   const input = document.getElementById('ai-quick-input');
   const pc = document.getElementById('quick-computer');
   const busy = (island.dataset.quickPhase || 'idle') === 'working' || island.dataset.quickPhase === 'writing';
@@ -413,7 +410,8 @@ function feedQuick(d, t) {
   quickK.shot = quickK.shot ?? (shotOn ? 1 : 0); quickK.shotV = quickK.shotV || 0;
   quickK.shotV += ((((shotOn ? 1 : 0) - quickK.shot) * 260) - quickK.shotV * 2 * 0.62 * Math.sqrt(260)) * dt; quickK.shot += quickK.shotV * dt;
   d.q = {
-    model: QUICK_MODELS[island.dataset.quickProvider] || 'Gemini',
+    ...quickRow(QUICK_IDEAS, d.q?.rowMax),
+    rowMax: d.q?.rowMax || 0,
     usePc: pcOn,
     usePcK: quickK.pc,
     busy,
@@ -423,7 +421,6 @@ function feedQuick(d, t) {
     focused: document.activeElement === input && !document.querySelector('[data-provider-menu="open"]'),
     shot: shotOn,
     shotK: Math.max(0, Math.min(1.15, quickK.shot)),
-    prompts: QUICK_IDEAS,
     field: input ? (ctx, at, o) => drawLineField(ctx, input, at, { ...o, size: 13.5, font: M.H.FONT, focused: d.q.focused, still: d.still }) : null,
     rects: d.q?.rects || [],
   };
@@ -449,15 +446,7 @@ function quickHit(key) {
   if (key === 'ocr') return $('ai-ocr-trigger-btn')?.click();
   if (key === 'pc') return $('quick-computer')?.click();
   if (key === 'enviar') return $('ai-quick-submit')?.click();
-  if (key === 'modelo') {
-    const sel = $('ai-quick-provider');
-    if (!sel) return;
-    const opts = [...sel.options].filter((o) => !o.disabled);
-    const i = opts.findIndex((o) => o.value === sel.value);
-    sel.value = opts[(i + 1) % opts.length].value;
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-    return;
-  }
+  if (quickRowHit(key)) return;
   if (key === 'idea:Traducir') return $('ai-translate-toggle')?.click();
   if (key.startsWith('idea:')) {
     const label = key.slice(5);
@@ -690,6 +679,7 @@ function apply() {
     }
   }
   if ((!nextProto.startsWith('panel') && nextProto !== 'iaRapida') || nextMode !== 'lienzo') hideOverlays();
+  if (proto === 'iaRapida' && (nextProto !== 'iaRapida' || nextMode !== 'lienzo')) { hideSheet(); closeQuickRow(); M.SHAPES.iaRapida.h = QUICK_BASE; }
   if (nextMode === 'marco') document.documentElement.dataset.michiMarco = 'on';
   else delete document.documentElement.dataset.michiMarco;
   if (state.shape !== 'expanded') resetPanel();
@@ -814,8 +804,8 @@ function frame(ms) {
     isl.cx = middle + shake(proto, t - isl.changedAt, isl.data);
     isl.top = rect.top / ks;
     feed(isl.data, t, now, dt);
-    // el panel de IA crece con una respuesta larga y el de Focus con los temporizadores: la isla de verdad y el dibujo siguen su alto
-    if ((proto === 'panelIA' || proto === 'panelFocus') && isl.state === proto && Math.abs(isl.h.target - M.SHAPES[proto].h) > 0.5) {
+    // el panel de IA y la IA rápida crecen con la respuesta y el de Focus con los temporizadores: la isla de verdad y el dibujo siguen su alto
+    if ((proto === 'panelIA' || proto === 'panelFocus' || proto === 'iaRapida') && isl.state === proto && Math.abs(isl.h.target - M.SHAPES[proto].h) > 0.5) {
       isl.h.target = M.SHAPES[proto].h;
       if (reduced) isl.snap(M.SHAPES[proto].w, M.SHAPES[proto].h, M.SHAPES[proto].r);
       setDomSize(M.SHAPES[proto]);
@@ -1003,6 +993,7 @@ function checkRest() {
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, markUse, { passive: true, capture: true });
 // la rueda sobre el panel dibujado: la respuesta de la IA, lo copiado y la bandeja (cuando no caben)
 window.addEventListener('wheel', (e) => {
+  if (proto === 'iaRapida' && mode === 'lienzo') { if (quickRowWheel(e, island.getBoundingClientRect().top)) { e.preventDefault(); wake(); } return; }
   if (!(proto.startsWith('panel') && mode === 'lienzo') && !(mode === 'marco' && menuOpen())) return;
   if (onDialog(e)) return;
   if (panelWheel(proto, e)) { e.preventDefault(); wake(); }

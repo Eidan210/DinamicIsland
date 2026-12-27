@@ -18,7 +18,7 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
   it('lo que esconde el HTML de la isla deja fuera las ventanas abiertas y lo que llevan dentro', () => {
     const hide = css.match(/[^{}]+\{\s*visibility: hidden !important;\s*\}/g).filter(rule => rule.includes(`${CANVAS} *`));
     assert.equal(hide.length, 1);
-    assert.match(hide[0], /:not\([^{]*\.michi-dialog\[open\], \.michi-dialog\[open\] \*\)/);
+    assert.match(hide[0], /:not\([^{]*\.michi-dialog\[open\], \.michi-dialog\[open\] \*[,)]/);
     const show = css.slice(css.indexOf(`${CANVAS} .michi-dialog[open] {`)).split('}')[0];
     assert.match(show, /visibility: visible/);
     assert.match(show, /pointer-events: auto/, 'el panel de detrás tiene los clics apagados');

@@ -49,7 +49,8 @@ test('el panel dibujado enseña el fallo con sus botones, y la IA rápida no lo 
   assert.match(panel, /const failed = busy \? null : chatFailure\(\)/);
   assert.match(panel, /Reintentar: \(\) => retryChat\(\)/);
   assert.match(panel, /fn: IA_FIX\[c\] \|\| /);
-  assert.match(read('renderer/modules/michi-lienzo.js'), /return !notice && ds\.aiMode/);
+  // en IA rápida el aviso, con su Reintentar, baja en la hoja de debajo de la tarjeta
+  assert.match(read('renderer/modules/michi-rapida.js'), /busy \? null : \$\('ai-input-status'\)/);
 });
 
 test('IA rápida con solo un aviso: Michi se queda en su hueco y no pegado a un botón', () => {

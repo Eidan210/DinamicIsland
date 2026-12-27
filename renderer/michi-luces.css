@@ -114,7 +114,7 @@
    abren sobre el panel: el buscador de la lupa (Ctrl+K), Control rápido, GitHub, tu día… El navegador
    las pone por encima del lienzo. Antes también se escondían: la lupa abría su buscador, pero no se veía
    y, como es modal, el panel dejaba de responder hasta pulsar Esc. */
-:root #stage #island[data-michi-canvas="on"] *:not([data-michi-overlay="on"], .michi-dialog[open], .michi-dialog[open] *) {
+:root #stage #island[data-michi-canvas="on"] *:not([data-michi-overlay="on"], .michi-dialog[open], .michi-dialog[open] *, [data-michi-hoja], [data-michi-hoja] *) {
   visibility: hidden !important;
 }
 
@@ -988,6 +988,46 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
   left: var(--quick-cat-x, 50%);
   translate: -50% -50%;
 }
+
+/* La hoja de IA rápida (michi-rapida.js): lo que baja debajo de la tarjeta dibujada. La cabecera, el campo y
+   las ideas de HTML no se ven, porque ya están dibujados encima; el campo sigue recibiendo el teclado. */
+:root #stage #island[data-michi-canvas="on"][data-shape="ai-input"] > #ai-input-view[data-michi-hoja][data-mode="ask"] {
+  position: fixed;
+  inset: var(--hoja-y, 0) auto auto var(--hoja-x, 0);
+  width: var(--hoja-w, 416px);
+  border: 0;
+  background: transparent;
+  color: #fff;
+  height: var(--hoja-h, 0);
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 6px 0 0;
+  gap: 10px;
+  overflow: hidden;
+  opacity: var(--hoja-k, 1);
+  scale: 1;
+  translate: none;
+  transform: none;
+  transition: none;
+  visibility: visible;
+  pointer-events: auto;
+}
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] :is(.ai-input-head, .quick-options) { display: none; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-quick-compose { position: absolute; width: 0; height: 0; min-height: 0; padding: 0; border: 0; overflow: visible; background: none; opacity: 0; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] #ai-calc-card { flex: none; border: 0; border-radius: 20px; padding: 10px 12px 10px 16px; background: #141416; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-quick-compose .quick-submit { display: none; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-body { display: flex; flex-direction: column; flex: none; gap: 10px; min-height: 0; padding: 0; margin: 0; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-body:not(:has(> :is(#ai-screen-preview-wrap, #ai-calc-card):not([hidden]))) { height: 0; margin-bottom: -10px; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja]:is([data-phase="working"], [data-phase="writing"]) .ai-input-status { display: none; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-status { flex: none; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-response-wrap { flex: 0 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; border-radius: 20px; padding: 12px 16px 10px; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-response-wrap[hidden] { display: none; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-response-wrap > :not(.ai-input-response) { flex: none; }
+:root #stage #island[data-michi-canvas="on"] > #ai-input-view[data-michi-hoja] .ai-input-response { flex: 0 1 auto; min-height: 0; max-height: none; padding: 0 4px 2px 0; overflow-y: auto; scrollbar-width: auto; scrollbar-color: auto; }
+[data-michi-hoja] .ai-input-response::-webkit-scrollbar { width: 6px; }
+[data-michi-hoja] .ai-input-response::-webkit-scrollbar-button { display: none; }
+[data-michi-hoja] .ai-input-response::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
 
 /* =============================================================================
    Ventanas de Michi (paleta de acciones y paneles): vidrio oscuro, esquinas de
