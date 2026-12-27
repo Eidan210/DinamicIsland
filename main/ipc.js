@@ -45,6 +45,7 @@ const { app, clipboard, shell } = require('electron');
 const config = require('./config');
 
 /** Una lista de textos de la página (ids, rutas...), revisada. */
+let recordingTimer = null;
 function stringList(value, max) {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string').slice(0, max) : [];
 }
@@ -82,6 +83,7 @@ function registerIpcHandlers() {
       if (cleanKey.startsWith('meeting')) {
         try { require('./plus/meeting').tick(); } catch {}
       }
+      if (cleanKey.startsWith('task')) require('./tasks').onSettingsChanged();
       if (cleanKey.startsWith('weather')) weather.onSettingsChanged(previous, state.settings);
       if (cleanKey.startsWith('calendar')) {
         try { require('./calendar').onSettingsChanged(previous); } catch {}
@@ -115,6 +117,18 @@ function registerIpcHandlers() {
     }
     return { ok };
   }, { casa: true });
+  // Ajustes está grabando un atajo: los globales descansan para que las teclas le lleguen a él
+  onRendererRequest('casa:record-shortcut', (on) => {
+    const shortcuts = require('./shortcuts');
+    clearTimeout(recordingTimer);
+    if (on === true) {
+      shortcuts.unregisterShortcuts();
+      recordingTimer = setTimeout(() => shortcuts.registerShortcuts(), 20000); // por si la ventana se cierra a medias
+      recordingTimer.unref?.();
+    } else shortcuts.registerShortcuts();
+    return true;
+  }, { casa: true });
+  onRendererRequest('casa:island-picture', () => require('./island-picture').islandPicture(), { casa: true });
   onRendererMessage('casa:open', () => {
     const casaClawd = require('./casa-clawd');
     casaClawd.openCasaClawd();

@@ -20,6 +20,11 @@ const { sendToRenderer } = require('./bridge');
 const { addNotice } = require('./notices');
 const { stripBom } = require('./config');
 
+/** Tus ajustes de Ajustes › Tareas; sin ellos (pruebas), los de fábrica. */
+function settings() {
+  try { return require('./state').state.settings || {}; } catch { return {}; }
+}
+
 const MAX_TASK_CHARS = 240;
 const MAX_TASKS = 100;
 const MAX_DELAY = 2 ** 31 - 1;
@@ -77,7 +82,7 @@ async function loadTasks() {
 function purgeOldCompleted() {
   const today = getTodayDateString();
   if (tasksData.lastPurgeDate !== today) {
-    tasksData.tasks = tasksData.tasks.filter((task) => {
+    if (settings().taskPurge !== false) tasksData.tasks = tasksData.tasks.filter((task) => {
       if (task.completed) notifiedDue.delete(task.id);
       return !task.completed;
     });
@@ -90,10 +95,16 @@ function getTasksState() {
   // Orden: no completadas primero (urgentes arriba), completadas al final
   const active = tasksData.tasks.filter((t) => !t.completed);
   const completed = tasksData.tasks.filter((t) => t.completed);
+  const today = getTodayDateString();
 
   active.sort((a, b) => {
     if (a.priority === 'urgent' && b.priority !== 'urgent') return -1;
     if (a.priority !== 'urgent' && b.priority === 'urgent') return 1;
+    if (settings().taskOrder === 'time') {
+      const when = (t) => (t.date || today) + (t.dueTime ? t.dueTime.padStart(5, '0') : '99');
+      const order = when(a).localeCompare(when(b));
+      if (order) return order;
+    }
     return b.createdAt - a.createdAt;
   });
 
@@ -236,9 +247,12 @@ function scheduleNextDueCheck() {
   const now = new Date();
   const today = getTodayDateString(now);
   let nextAt = Infinity;
+  const alerts = settings().taskAlerts || 'urgent';
+  if (alerts === 'off') return;
 
   for (const task of tasksData.tasks) {
-    if (task.completed || task.priority !== 'urgent' || typeof task.dueTime !== 'string' || !TIME_PATTERN.test(task.dueTime)) continue;
+    const urgent = task.priority === 'urgent';
+    if (task.completed || (!urgent && alerts !== 'all') || typeof task.dueTime !== 'string' || !TIME_PATTERN.test(task.dueTime)) continue;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(task.date || '') ? task.date : today;
     const dueAt = new Date(date + 'T' + task.dueTime.padStart(5, '0') + ':00').getTime();
     if (!Number.isFinite(dueAt) || notifiedDue.get(task.id) === dueAt) continue;
@@ -247,21 +261,30 @@ function scheduleNextDueCheck() {
       continue;
     }
     notifiedDue.set(task.id, dueAt);
+    // las normales avisan en su momento; si ya pasó hace rato (Michi estaba cerrado, o acabas de activarlo) no molestan
+    if (!urgent && now.getTime() - dueAt > 5 * 60000) continue;
     addNotice({
       key: 'task:' + task.id,
       kind: 'task',
-      tone: 'danger',
-      title: 'Tarea urgente vencida',
+      tone: urgent ? 'danger' : 'info',
+      title: urgent ? 'Tarea urgente vencida' : 'Es la hora de tu tarea',
       text: task.text,
       alert: true,
     });
-    sendToRenderer('light:urgentTask', { taskId: task.id, text: task.text });
+    if (urgent) sendToRenderer('light:urgentTask', { taskId: task.id, text: task.text });
   }
 
   if (Number.isFinite(nextAt)) {
     dueTimer = setTimeout(scheduleNextDueCheck, Math.min(MAX_DELAY, Math.max(100, nextAt - now.getTime() + 100)));
     dueTimer?.unref?.();
   }
+}
+
+/** Cambiaste algo en Ajustes › Tareas. */
+function onSettingsChanged() {
+  if (stopped) return;
+  scheduleNextDueCheck();
+  broadcast();
 }
 
 function onSystemResume() {
@@ -299,6 +322,7 @@ function stopTasks() {
 }
 
 module.exports = {
+  onSettingsChanged,
   initTasks,
   stopTasks,
   loadTasks,

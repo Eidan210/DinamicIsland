@@ -13,6 +13,7 @@
 // =============================================================================
 
 import { initSelectMenus } from './select-menu.js';
+import { initCasaListas } from './casa-listas.js';
 
 const $ = (id) => document.getElementById(id);
 const M = window.MichiIsla || null;
@@ -209,6 +210,73 @@ function groupRows(section) {
   [...section.children].forEach((el, i) => el.style.setProperty('--mi-i', String(Math.min(i, 10))));
 }
 
+// Funciones Premium: más de cuarenta apartados. Van en grupos que se abren, como en los ajustes del teléfono.
+const PLUS_GROUPS = [
+  ['IA en tu equipo', 'i-w-ai', 'GLOW', ['IA en tu equipo', '¿Qué es esto?', 'Escribe por ti', 'Michi te conoce', 'Tus datos para formularios', 'Pasos de la IA en tu PC']],
+  ['Voz y traducción', 'i-mic', '#FF9F0A', ['Tus comandos de voz', 'Dictado con puntuación', 'Escuchar con Whisper', 'Traductor por selección']],
+  ['La isla y sus animaciones', 'mi-pill', '#BF5AF2', ['Isla al ritmo de la música', 'Actividades en vivo', 'Calendario en la isla', 'Gestos sobre la isla', 'Isla en varias pantallas', 'Widgets en el escritorio', 'Fondos según el clima', 'Diseño de la isla']],
+  ['Estudio y bienestar', 'i-timer', '#5E5CE6', ['Focus sin distracciones', 'Racha de estudio', 'Perfiles', 'Bienestar', 'Nivel del Michi', 'Buscar en tu memoria y modo estudio']],
+  ['Avisos y juegos', 'i-bell', '#FF453A', ['Avisos del teléfono', 'Respuesta rápida', 'Modo gamer']],
+  ['Programar', 'mi-term', '#3A3A3C', ['GitHub', 'Racha de GitHub', 'Michi con personalidad', 'Terminal en la isla', 'Automatizaciones', 'Plugins']],
+  ['Tu PC y tus copias', 'i-monitor', '#0A84FF', ['Tu PC', 'Grabador de pantalla', 'Sincronización entre PCs', 'Copia de seguridad de ajustes']],
+  ['Tu día y tu privacidad', 'i-key', '#30D158', ['Historial de tu día', 'Línea de tiempo', 'Privacidad']],
+];
+
+function buildPlus(section) {
+  // cada apartado es su título y todo lo que le sigue hasta el siguiente título
+  const blocks = new Map();
+  let current = null;
+  for (const el of [...section.children]) {
+    if (el.matches('h4.settings-heading')) { current = [el]; blocks.set(el.textContent.trim(), current); } else if (current) current.push(el);
+  }
+  const groups = [];
+  const make = ([name, icon, color], names) => {
+    const group = document.createElement('section');
+    group.className = 'mi-acc';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mi-acc-head';
+    const copy = document.createElement('span');
+    copy.className = 'mi-acc-copy';
+    const strong = document.createElement('strong');
+    strong.textContent = name;
+    const small = document.createElement('small');
+    small.textContent = names.filter((n) => n !== name).join(', ');
+    copy.append(strong, small);
+    button.append(tile(icon, color, 32), copy);
+    button.insertAdjacentHTML('beforeend', '<svg class="mi-acc-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>');
+    const body = document.createElement('div');
+    body.className = 'mi-acc-body';
+    body.id = `mi-acc-${groups.length}`;
+    button.setAttribute('aria-controls', body.id);
+    for (const n of names) body.append(...blocks.get(n));
+    group.append(button, body);
+    const set = (open) => { group.dataset.open = String(open); button.setAttribute('aria-expanded', String(open)); body.hidden = !open; };
+    set(false);
+    button.addEventListener('click', () => {
+      const open = group.dataset.open !== 'true';
+      groups.forEach((g) => { if (g.group !== group) g.set(false); });
+      set(open);
+      if (open) requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    });
+    groups.push({ group, body, set });
+    section.append(group);
+  };
+  const left = new Set(blocks.keys());
+  for (const def of PLUS_GROUPS) {
+    const names = def[3].filter((n) => blocks.has(n));
+    names.forEach((n) => left.delete(n));
+    if (names.length) make(def, names);
+  }
+  if (left.size) make(['Más funciones', 'mi-star', '#FFB800'], [...left]); // un apartado nuevo nunca se pierde
+  // el buscador de Ajustes marca la fila: su grupo se abre antes de que se desplace hasta ella
+  new MutationObserver(() => {
+    const hit = section.querySelector('.setting-match');
+    const home = hit && groups.find((g) => g.body.contains(hit));
+    if (home && home.group.dataset.open !== 'true') groups.forEach((g) => g.set(g === home));
+  }).observe(section, { subtree: true, attributes: true, attributeFilter: ['class'] });
+}
+
 function buildSection(section) {
   const info = INFO[section.id];
   let head = section.querySelector(':scope > .section-head');
@@ -233,7 +301,7 @@ function buildGeneral(section, head) {
   section.querySelector('.casa-shortcuts')?.setAttribute('hidden', '');
   const preview = document.createElement('div');
   preview.className = 'mi-preview';
-  preview.innerHTML = '<canvas aria-hidden="true"></canvas><span>Así se ve tu isla ahora</span>';
+  preview.innerHTML = '<canvas aria-hidden="true"></canvas><span></span>';
   const tiles = document.createElement('div');
   tiles.className = 'mi-tiles';
   const items = [
@@ -270,7 +338,8 @@ function buildAppearance(section) {
   preview.className = 'mi-preview mi-preview-look';
   preview.innerHTML = '<canvas aria-hidden="true"></canvas>';
   card.before(preview);
-  startPreview(preview.querySelector('canvas'), { short: true, top: () => STYLE_TOP[select.value] ?? 22, attached: () => select.value === 'attached' });
+  startPreview(preview.querySelector('canvas'), { top: () => STYLE_TOP[select.value] ?? 22, attached: () => select.value === 'attached' });
+  groupRows(card);
   const label = $('island-style-label');
   if (label) label.textContent = 'Forma';
   const choices = section.querySelector('.island-choices');
@@ -288,9 +357,42 @@ function buildAppearance(section) {
   }
 }
 
-// La isla del borrador, dibujada en vivo y pasando por sus estados como en el borrador
+// -----------------------------------------------------------------------------
+//  La isla de verdad: una foto de lo que hay ahora mismo arriba en tu pantalla,
+//  varias veces por segundo y solo mientras miras esta sección. Si la isla está
+//  escondida (un juego, pausa…), se dibuja una de muestra con tu hora.
+// -----------------------------------------------------------------------------
+const picture = { bitmap: null, info: null, asking: false, at: 0 };
+async function askPicture() {
+  if (picture.asking || !window.notch?.getIslandPicture) return;
+  picture.asking = true;
+  try {
+    const shot = await window.notch.getIslandPicture();
+    const old = picture.bitmap;
+    picture.bitmap = shot?.png ? await createImageBitmap(new Blob([shot.png], { type: 'image/png' })) : null;
+    picture.info = shot || null;
+    old?.close?.();
+  } catch { picture.bitmap = null; }
+  picture.asking = false;
+  picture.at = performance.now();
+}
+
+/** Dónde cae la foto dentro del recuadro: entera y centrada, un poco más grande que en la pantalla si cabe. */
+export function pictureBox(info, w, h) {
+  const k = Math.min(info.open ? 1 : 1.4, w / info.width, (h - 28) / info.height); // abajo queda sitio para la frase
+  return { x: (w - info.width * k) / 2, y: 0, w: info.width * k, h: info.height * k };
+}
+
+const clockNow = () => {
+  const d = new Date();
+  const twelve = $('setting-hour12')?.checked;
+  return `${twelve ? d.getHours() % 12 || 12 : d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+// La isla de muestra del borrador, pasando por sus estados
 function startPreview(canvas, opts = {}) {
   if (!M || !canvas) return;
+  const caption = canvas.parentElement.querySelector('span');
   const ctx = canvas.getContext('2d');
   const isl = new M.Island({ cx: 0, top: 0 });
   isl.noEdge = true;
@@ -315,6 +417,20 @@ function startPreview(canvas, opts = {}) {
       h = canvas.height = Math.round(r.height * dpr);
     }
     if (!document.hidden && r.width && canvas.closest('.casa-section.is-active')) {
+      // con Ajustes detrás de otra ventana basta una foto por segundo
+      if (ms - picture.at > (document.hasFocus() ? 80 : 1000)) void askPicture();
+      if (picture.bitmap) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, r.width, r.height);
+        ctx.imageSmoothingQuality = 'high';
+        const b = pictureBox(picture.info, r.width, r.height);
+        ctx.drawImage(picture.bitmap, b.x, b.y, b.w, b.h);
+        if (caption) caption.textContent = 'Así se ve tu isla ahora';
+        requestAnimationFrame(frame);
+        return;
+      }
+      if (caption) caption.textContent = 'Así se ve la isla cuando no está escondida';
+      isl.data.clock = clockNow();
       if (!reduced) {
         if (isl.t > next) { i = (i + 1) % shapes.length; isl.set(shapes[i]); next = isl.t + 2.6; }
         isl.step(dt);
@@ -356,7 +472,10 @@ export function initCasaMichi() {
   if (sprite) sprite.insertAdjacentHTML('beforeend', EXTRA_ICONS);
   buildSidebar();
   buildToolbar();
+  initCasaListas();
   document.querySelectorAll('.casa-section').forEach(buildSection);
+  const plus = $('sec-plus');
+  if (plus) buildPlus(plus);
   // recordar el camino para atrás/adelante
   const track = () => {
     const on = document.querySelector('.casa-section.is-active');

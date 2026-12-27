@@ -80,6 +80,9 @@ const DEFAULT_SETTINGS = {
   closedIslandContent: 'auto', // 'auto', 'mascot', 'clock', 'date' o 'both' en la isla cerrada
   dockWhenMinimized: true, // pegar la rayita de inactividad al borde superior
   clawdSleepMinutes: 5, // se duerme tras estos minutos sin tocar el PC (o al bloquearlo)
+  taskAlerts: 'urgent', // avisar a la hora: 'urgent', 'all' o 'off'
+  taskOrder: 'new', // 'new' (las nuevas primero) o 'time' (por hora); las urgentes van siempre arriba
+  taskPurge: true, // quitar cada día las terminadas
   clawdByeTime: '18:00', // a esta hora se despide hasta mañana ("" = nunca)
   clawdCostume: 'auto', // disfraz: "auto" (según la fecha), "none", "halloween" o "christmas"
   // IA (Fase 3)
@@ -462,7 +465,7 @@ function validateSettings(data) {
   if (typeof result.clawdByeTime !== 'string' || !/^(([01]?\d|2[0-3]):[0-5]\d)?$/.test(result.clawdByeTime.trim())) {
     result.clawdByeTime = DEFAULT_SETTINGS.clawdByeTime;
   }
-  result.clawdByeTime = result.clawdByeTime.trim();
+  result.clawdByeTime = result.clawdByeTime.trim().replace(/^(\d):/, '0$1:'); // el campo de hora pide dos cifras
   if (!CLAWD_COSTUMES.includes(result.clawdCostume)) result.clawdCostume = DEFAULT_SETTINGS.clawdCostume;
   result.ai = result.ai !== false;
   const port = Math.round(Number(result.aiPort));
@@ -513,6 +516,10 @@ function validateSettings(data) {
   result.focusTargetMinutes = Number.isFinite(focusTarget) && focusTarget >= 15 && focusTarget <= 600 ? focusTarget : DEFAULT_SETTINGS.focusTargetMinutes;
   const focusLongBreak = Math.round(Number(result.focusLongBreakMinutes));
   result.focusLongBreakMinutes = Number.isFinite(focusLongBreak) && focusLongBreak >= 5 && focusLongBreak <= 60 ? focusLongBreak : DEFAULT_SETTINGS.focusLongBreakMinutes;
+
+  if (!['urgent', 'all', 'off'].includes(result.taskAlerts)) result.taskAlerts = DEFAULT_SETTINGS.taskAlerts;
+  if (!['new', 'time'].includes(result.taskOrder)) result.taskOrder = DEFAULT_SETTINGS.taskOrder;
+  result.taskPurge = result.taskPurge !== false;
 
   // Fase 13: Widgets nuevos
   if (typeof result.countdownDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(result.countdownDate.trim())) {

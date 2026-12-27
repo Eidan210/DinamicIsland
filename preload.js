@@ -162,6 +162,9 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   getEdition: () => ipcRenderer.invoke('edition:get'),
   getDisplayOptions: () => ipcRenderer.invoke('settings:displays:get'),
   saveSetting: (key, value) => ipcRenderer.invoke('settings:save-key', String(key), value),
+  /** Ajustes: grabar un atajo (los globales descansan) y la foto de la isla de verdad. */
+  recordShortcut: (on) => ipcRenderer.invoke('casa:record-shortcut', on === true),
+  getIslandPicture: () => ipcRenderer.invoke('casa:island-picture'),
   openCasaDeClawd: () => ipcRenderer.send('casa:open'),
   onCasaSection: (callback) => subscribe('casa:section', callback),
   /** Fondo del panel abierto: tu foto (Casa › Apariencia). */

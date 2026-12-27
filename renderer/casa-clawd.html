@@ -296,7 +296,7 @@
           <input type="text" id="setting-greetingName" data-key="greetingName" class="input-text" placeholder="Tu nombre" maxlength="24" spellcheck="false">
         </div>
         <div class="form-group">
-          <label for="setting-locale">Idioma regional (fecha y hora)</label>
+          <label for="setting-locale">Idioma y país para la fecha y la hora</label>
           <input type="text" id="setting-locale" data-key="locale" class="input-text" placeholder="es-ES">
         </div>
         <div class="form-group-toggle">
@@ -469,9 +469,9 @@
           <label for="setting-tabbarTransparent">Menú de pestañas transparente (sin fondo; solo se ve la pestaña activa)</label>
         </div>
         <div class="form-group casa-pages-jump-row">
-          <label>Orden y visibilidad de las páginas del dock</label>
+          <label>Páginas del panel</label>
           <div>
-            <button type="button" class="btn-secondary" id="btn-jump-pages">Configurar Páginas (reordenar y ocultar) <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+            <button type="button" class="btn-secondary" id="btn-jump-pages">Ordenar u ocultar <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
           </div>
         </div>
         <div class="form-group-toggle">
@@ -541,8 +541,8 @@
           <input type="number" id="setting-clawdSleepMinutes" data-key="clawdSleepMinutes" min="1" max="60" class="input-number">
         </div>
         <div class="form-group">
-          <label for="setting-clawdByeTime">Hora de despedida (HH:mm)</label>
-          <input type="text" id="setting-clawdByeTime" data-key="clawdByeTime" class="input-text" placeholder="18:00">
+          <label for="setting-clawdByeTime">Hora en la que se despide</label>
+          <input type="time" id="setting-clawdByeTime" data-key="clawdByeTime" class="input-text">
         </div>
         <div class="form-group">
           <label for="setting-clawdCostume">Disfraz de la mascota</label>
@@ -594,7 +594,7 @@
       <section class="casa-section" id="sec-atajos" role="tabpanel">
         <header class="section-head">
           <h3>Atajos</h3>
-          <p>Escribe una combinación como <kbd>Ctrl+Alt+T</kbd> y pulsa Entrar para guardarla.</p>
+          <p>Toca un atajo y pulsa las teclas que quieras. Se guarda solo.</p>
         </header>
         <h4 class="settings-heading" id="global-shortcuts-title">Acciones globales</h4>
         <div class="settings-card shortcut-settings" role="group" aria-labelledby="global-shortcuts-title">
@@ -616,7 +616,7 @@
           </div>
         </div>
         <h4 class="settings-heading" id="page-shortcuts-title">Páginas del panel</h4>
-        <p class="field-hint" id="page-shortcuts-hint">Deja vacío un campo para desactivar ese atajo.</p>
+        <p class="field-hint" id="page-shortcuts-hint">Con la × te quedas sin ese atajo.</p>
         <div class="settings-card shortcut-settings" id="page-shortcuts" role="group" aria-labelledby="page-shortcuts-title" aria-describedby="page-shortcuts-hint"></div>
       </section>
 
@@ -665,7 +665,7 @@
           <input type="date" id="setting-countdownDate" data-key="countdownDate" class="input-text">
         </div>
         <div class="form-group">
-          <label for="setting-worldClockCities">Relojes mundiales (zonas IANA separadas por coma)</label>
+          <label for="setting-worldClockCities">Relojes del mundo</label>
           <input type="text" id="setting-worldClockCities" class="input-text" placeholder="America/Bogota, Europe/Madrid">
         </div>
         <div class="form-group-toggle">
@@ -728,11 +728,36 @@
       <section class="casa-section" id="sec-tareas" role="tabpanel">
         <header class="section-head">
           <h3>Tareas</h3>
-          <p>Lista de tareas rápidas y sincronización local.</p>
+          <p>Cuándo te avisan y cómo se ordenan.</p>
         </header>
+        <div class="form-group">
+          <label for="setting-taskAlerts">Avisarme a la hora de una tarea</label>
+          <span class="select-wrap">
+            <select id="setting-taskAlerts" data-key="taskAlerts" class="select-field">
+              <option value="urgent">Solo de las urgentes</option>
+              <option value="all">De todas las que tengan hora</option>
+              <option value="off">De ninguna</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <div class="form-group">
+          <label for="setting-taskOrder">Orden de la lista</label>
+          <span class="select-wrap">
+            <select id="setting-taskOrder" data-key="taskOrder" class="select-field">
+              <option value="new">Las nuevas primero</option>
+              <option value="time">Por hora</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </span>
+        </div>
+        <div class="form-group-toggle">
+          <input type="checkbox" id="setting-taskPurge" data-key="taskPurge" class="toggle-cb">
+          <label for="setting-taskPurge">Quitar cada día las que ya terminaste</label>
+        </div>
         <div class="info-card">
-          <h4>Gestor de tareas</h4>
-          <p>Las tareas se guardan de forma instantánea en tu equipo y se sincronizan con la vista de notas y widgets.</p>
+          <h4>Dónde están tus tareas</h4>
+          <p>Se guardan solo en este PC. Las ves en Agenda y en Notas, y las urgentes van siempre arriba.</p>
         </div>
       </section>
 
@@ -949,7 +974,7 @@
         <div class="form-group">
           <label for="setting-ocrLanguage">Idioma de reconocimiento OCR</label>
           <input type="text" id="setting-ocrLanguage" data-key="ocrLanguage" class="input-text" placeholder="auto">
-          <span class="field-hint">Usa <code>auto</code> para emplear los paquetes de idioma OCR instalados en tu Windows (o p. ej. <code>es</code>, <code>en</code>).</span>
+          <span class="field-hint">En automático lee los idiomas que tenga instalados tu Windows.</span>
         </div>
       </section>
 
