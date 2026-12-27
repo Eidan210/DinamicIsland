@@ -413,17 +413,17 @@
           <div class="appearance-options">
             <span class="card-eyebrow" id="island-style-label">FORMA DE LA ISLA</span>
             <select id="setting-islandStyle" data-key="islandStyle" hidden aria-label="Estilo de la isla">
-              <option value="notch">Clásica</option>
-              <option value="attached">Integrada al borde</option>
+              <option value="notch">Cerca del borde</option>
+              <option value="attached">Pegada al borde</option>
               <option value="floating">Flotante</option>
             </select>
             <div class="island-choices" role="group" aria-labelledby="island-style-label">
-              <button type="button" class="island-choice" data-island-choice="notch" aria-pressed="true" aria-controls="appearance-preview"><span class="style-sketch" data-style="notch" aria-hidden="true"><i></i></span><strong>Clásica</strong><small>Cerca del borde</small></button>
-              <button type="button" class="island-choice" data-island-choice="attached" aria-pressed="false" aria-controls="appearance-preview"><span class="style-sketch" data-style="attached" aria-hidden="true"><i></i></span><strong>Integrada</strong><small>Unida al borde</small></button>
+              <button type="button" class="island-choice" data-island-choice="notch" aria-pressed="true" aria-controls="appearance-preview"><span class="style-sketch" data-style="notch" aria-hidden="true"><i></i></span><strong>Cerca del borde</strong><small>Separada unos píxeles</small></button>
+              <button type="button" class="island-choice" data-island-choice="attached" aria-pressed="false" aria-controls="appearance-preview"><span class="style-sketch" data-style="attached" aria-hidden="true"><i></i></span><strong>Pegada al borde</strong><small>Sale del borde de arriba</small></button>
               <button type="button" class="island-choice" data-island-choice="floating" aria-pressed="false" aria-controls="appearance-preview"><span class="style-sketch" data-style="floating" aria-hidden="true"><i></i></span><strong>Flotante</strong><small>Más separada del borde</small></button>
             </div>
             <div class="form-group appearance-setting">
-              <label for="setting-topGap"><strong>Separación superior</strong> <output id="val-topGap" for="setting-topGap">8 px</output><span>Para Clásica y Flotante.</span></label>
+              <label for="setting-topGap"><strong>Separación superior</strong> <output id="val-topGap" for="setting-topGap">8 px</output><span>Para Cerca del borde y Flotante.</span></label>
               <input type="range" id="setting-topGap" data-key="topGap" min="0" max="12" step="1" class="range-slider">
             </div>
             <div class="form-group appearance-setting">

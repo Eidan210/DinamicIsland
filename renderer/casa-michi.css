@@ -539,6 +539,7 @@ html[data-michi-skin="on"][data-michi-skin] .island-choice .style-sketch i {
   margin: 0;
   border-radius: 6px;
   background: #000;
+  transform: none; /* la hoja base ya la corría medio ancho: sumadas, quedaba a la izquierda */
   translate: -50% 0;
   box-shadow: none;
 }

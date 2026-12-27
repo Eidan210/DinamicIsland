@@ -932,7 +932,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyTheme(data);
     updatePreview(data);
     updateClaudeConfigPreview(data.aiPort);
-    const styleName = { notch: 'Clásica', attached: 'Integrada', floating: 'Flotante' }[data.islandStyle] || 'Clásica';
+    const styleName = { notch: 'Cerca del borde', attached: 'Pegada al borde', floating: 'Flotante' }[data.islandStyle] || 'Cerca del borde';
     setText(document.getElementById('summary-appearance'), styleName);
     setText(document.getElementById('summary-display'), data.autoHide !== false ? 'Isla compacta al cerrar' : 'Píldora al cerrar');
     setText(document.getElementById('summary-focus'), `${data.focusTargetMinutes || 120} min de objetivo diario`);
