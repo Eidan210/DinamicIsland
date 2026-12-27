@@ -105,7 +105,7 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
     const rule = css.slice(css.indexOf('\n:root .michi-dialog {')).split('}')[0];
     assert.match(rule, /box-shadow: 0 0 0 0\.5px [^;]+, inset 0 1px 0 [^;]+ !important;/);
     const backs = css.match(/[^{}]*\.michi-dialog[^{}]*::backdrop \{[^}]*\}/g);
-    assert.equal(backs.length, 2);
+    assert.equal(backs.length, 3);
     for (const back of backs) assert.ok(/background: transparent;/.test(back) || (/inset: var\(--island-gap\)/.test(back) && /border-radius: var\(--michi-lienzo-r/.test(back)), back);
     assert.match(read('renderer/island-finish.css'), /\.panel:has\(\.michi-dialog\[open\]\)::after \{[^}]*background: var\(--finish-underlay\)/);
   });

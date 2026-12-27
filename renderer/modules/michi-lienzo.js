@@ -506,6 +506,16 @@ function fitShape() {
   setDomSize(S);
 }
 
+const GROWS = new Set(['panelIA', 'panelFocus', 'iaRapida']);
+const SEARCH_H = 470; // con el buscador (Ctrl+K) abierto, como mucho
+/** Lo que debe medir la isla dibujada ahora mismo. */
+function heightNow() {
+  const h = M.SHAPES[proto].h;
+  const search = proto.startsWith('panel') && document.getElementById('action-palette');
+  if (!search?.open) return h;
+  return Math.max(220, Math.min(SEARCH_H, Number(search.dataset.alto) || SEARCH_H)); // justo lo que ocupan sus resultados
+}
+
 function setDomSize(s) {
   const st = island.style;
   st.setProperty('width', `${s.w}px`, 'important');
@@ -520,7 +530,7 @@ function setDomSize(s) {
 }
 
 function clearDomSize() {
-  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius', '--michi-lienzo-w', '--michi-lienzo-h', '--michi-lienzo-r']) island.style.removeProperty(p);
+  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius', '--michi-lienzo-w', '--michi-lienzo-h', '--michi-lienzo-r', '--michi-lienzo-ahora']) island.style.removeProperty(p);
 }
 
 /** ¿Este gesto es de una ventana abierta sobre el panel (el buscador, Control rápido…)? */
@@ -805,11 +815,15 @@ function frame(ms) {
     isl.top = rect.top / ks;
     feed(isl.data, t, now, dt);
     // el panel de IA y la IA rápida crecen con la respuesta y el de Focus con los temporizadores: la isla de verdad y el dibujo siguen su alto
-    if ((proto === 'panelIA' || proto === 'panelFocus' || proto === 'iaRapida') && isl.state === proto && Math.abs(isl.h.target - M.SHAPES[proto].h) > 0.5) {
-      isl.h.target = M.SHAPES[proto].h;
-      if (reduced) isl.snap(M.SHAPES[proto].w, M.SHAPES[proto].h, M.SHAPES[proto].r);
-      setDomSize(M.SHAPES[proto]);
+    // Con el buscador abierto, cualquier panel crece para enseñar más resultados.
+    const tall = heightNow();
+    if ((GROWS.has(proto) || proto.startsWith('panel')) && isl.state === proto && Math.abs(isl.h.target - tall) > 0.5) {
+      isl.h.target = tall;
+      const shape = { ...M.SHAPES[proto], h: tall };
+      if (reduced) isl.snap(shape.w, shape.h, shape.r);
+      setDomSize(shape);
     }
+    if (proto.startsWith('panel')) island.style.setProperty('--michi-lienzo-ahora', `${isl.h.x.toFixed(1)}px`); // el buscador crece al mismo paso
     // los avisos chicos toman el ancho justo de lo que muestran (Focus con la hora, Claude, teclas, batería…)
     fitShape();
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);

@@ -89,76 +89,80 @@ function runListen(mode) {
 const PROFILE_ACTIONS = [
   ['clase', 'Clase', 'No molestar, sin letras y empieza un Focus'],
   ['gaming', 'Gaming', 'Modo juego y no molestar'],
-  ['noche', 'Noche', 'Tema oscuro y no molestar'],
+  ['noche', 'Noche', 'Sin brillo y no molestar'],
 ];
 const PROFILE_NAMES = Object.fromEntries(PROFILE_ACTIONS.map(([id, name]) => [id, name]));
 
 function paletteActions(pages) {
   const actions = [];
+  // [nombre, detalle, icono, qué hace, grupo, clave para «Recientes» (no cambia aunque el nombre sí)]
+  const add = (group, [name, detail, icon, run], key = name) => actions.push([name, detail, icon, run, group, key]);
   if (pages.includes('focus')) {
     const { status, minutes } = state.pomodoro;
     const name = status === 'running' ? 'Pausar Focus' : status === 'paused' ? 'Reanudar Focus' : 'Iniciar Focus';
-    actions.push([name, `Temporizador · ${minutes || 25} min`, 'i-timer', () => {
+    add('Hacer ahora', [name, `Temporizador · ${minutes || 25} min`, 'i-timer', () => {
       showTab('focus');
       togglePomodoro();
-    }]);
+    }], 'focus');
   }
-  if (pages.includes('ai')) actions.push(['Abrir Chat', 'Conversar con tu modelo', 'i-nav-ai', () => {
+  if (pages.includes('ai')) add('Hacer ahora', ['Abrir Chat', 'Conversar con tu modelo', 'i-nav-ai', () => {
     showTab('ai');
     $('ai-mode-chat').click();
   }]);
-  if (pages.includes('note')) actions.push(['Abrir Memoria', 'Biblioteca de notas Markdown', 'i-w-note', () => openMemoryWorkspace()]);
-  for (const page of pages) actions.push([...PAGE_ACTIONS[page], () => showTab(page)]);
+  if (pages.includes('note')) add('Hacer ahora', ['Abrir Memoria', 'Biblioteca de notas Markdown', 'i-w-note', () => openMemoryWorkspace()]);
+  for (const page of pages) add('Ir a', [...PAGE_ACTIONS[page], () => showTab(page)], `pagina:${page}`);
   if (window.notch.media?.setFloating) {
     const open = state.settings?.floatingPlayer === true;
-    actions.push([open ? 'Cerrar reproductor flotante' : 'Reproductor flotante', open ? 'Quitar la ventanita de música' : 'Canción y letra en una ventanita que puedes mover',
-      'i-app-window', () => { void window.notch.media.setFloating(!open); }]);
+    add('Hacer ahora', [open ? 'Cerrar reproductor flotante' : 'Reproductor flotante', open ? 'Quitar la ventanita de música' : 'Canción y letra en una ventanita que puedes mover',
+      'i-app-window', () => { void window.notch.media.setFloating(!open); }], 'flotante');
   }
   if (window.notch.plus?.toggleListen) {
     const busy = listen.phase !== 'idle';
     const subtitles = busy && listen.mode === 'subtitles';
     const meeting = busy && listen.mode === 'meeting';
-    actions.push([subtitles ? 'Quitar subtítulos' : 'Subtítulos en vivo',
+    add('Hacer ahora', [subtitles ? 'Quitar subtítulos' : 'Subtítulos en vivo',
       subtitles ? 'Dejar de escuchar el audio del equipo' : 'Texto de lo que suena en videos y llamadas, traducido',
-      'i-lyrics', () => runListen('subtitles')]);
-    actions.push([meeting ? (listen.phase === 'saving' ? 'Guardando notas…' : 'Terminar reunión') : 'Notas de reunión',
+      'i-lyrics', () => runListen('subtitles')], 'subtitulos');
+    add('Hacer ahora', [meeting ? (listen.phase === 'saving' ? 'Guardando notas…' : 'Terminar reunión') : 'Notas de reunión',
       meeting ? 'Guardar resumen, tareas y transcripción en Memoria' : 'Escucha la llamada y tu micrófono, y resume en Memoria',
-      'i-mic', () => runListen('meeting')]);
+      'i-mic', () => runListen('meeting')], 'reunion');
   }
   const plusOn = plusPanels.available?.() === true;
-  if (plusOn && plusPanels.study?.pending()) actions.unshift(['Repasar tarjetas', 'Toca repaso en este descanso', 'i-library', () => plusPanels.study.reviewPending()]);
-  if (plusOn && plusPanels.recall) actions.push(['Buscar en tu memoria', 'Notas, reuniones y lo que copiaste', 'i-search', () => plusPanels.recall.open()]);
-  if (plusOn && plusPanels.study) actions.push(['Modo estudio', 'Focus con tarjetas de repaso de tus apuntes', 'i-library', () => plusPanels.study.open()]);
+  if (plusOn && plusPanels.study?.pending()) actions.unshift(['Repasar tarjetas', 'Toca repaso en este descanso', 'i-library', () => plusPanels.study.reviewPending(), 'Hacer ahora', 'repasar']);
+  if (plusOn && plusPanels.recall) add('Tu memoria y tu día', ['Buscar en tu memoria', 'Notas, reuniones y lo que copiaste', 'i-search', () => plusPanels.recall.open()]);
+  if (plusOn && plusPanels.study) add('Escribir y estudiar', ['Modo estudio', 'Focus con tarjetas de repaso de tus apuntes', 'i-library', () => plusPanels.study.open()]);
   if (plusOn && plusWrite && state.settings?.writeForYou !== false) {
-    actions.push(['Escribe por ti', 'Un correo, un mensaje o un texto: Michi lo escribe y tú lo copias', 'i-w-note', () => plusWrite.open('write')]);
-    actions.push(['Mejorar mi texto', 'Corregir, más formal, más corto o más amable', 'i-w-note', () => plusWrite.open('rewrite')]);
+    add('Escribir y estudiar', ['Escribe por ti', 'Un correo, un mensaje o un texto: Michi lo escribe y tú lo copias', 'i-w-note', () => plusWrite.open('write')]);
+    add('Escribir y estudiar', ['Mejorar mi texto', 'Corregir, más formal, más corto o más amable', 'i-w-note', () => plusWrite.open('rewrite')]);
   }
-  if (plusOn && plusWrite) actions.push(['Rellenar este formulario', 'Con tus datos; la IA no lo envía y cada clic te pide permiso', 'i-monitor', () => { void plusWrite.fillForm(); }]);
-  if (plusOn && plusPanels.day) actions.push(['Tu día', 'En qué apps se fue el tiempo hoy', 'i-bar-chart', () => plusPanels.day.open()]);
+  if (plusOn && plusWrite) add('Escribir y estudiar', ['Rellenar este formulario', 'Con tus datos; la IA no lo envía y cada clic te pide permiso', 'i-monitor', () => { void plusWrite.fillForm(); }]);
+  if (plusOn && plusPanels.day) add('Tu memoria y tu día', ['Tu día', 'En qué apps se fue el tiempo hoy', 'i-bar-chart', () => plusPanels.day.open()]);
   if (plusOn && plusPanels.day && plusMemory?.timeline && state.settings?.timeline !== false) {
-    actions.push(['Línea de tiempo', 'Qué hiciste y cuándo; cada cosa se olvida con un toque', 'i-bar-chart', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline'); }]);
-    actions.push(['Olvidar la última hora', 'Quita lo de la última hora de tu día y de lo copiado', 'i-reset', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline', { armHour: true }); }]);
+    add('Tu memoria y tu día', ['Línea de tiempo', 'Qué hiciste y cuándo; cada cosa se olvida con un toque', 'i-bar-chart', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline'); }]);
+    add('Tu memoria y tu día', ['Olvidar la última hora', 'Quita lo de la última hora de tu día y de lo copiado', 'i-reset', () => { if (plusPanels.day.open()) plusMemory.timeline.show('timeline', { armHour: true }); }]);
   }
-  if (plusOn && plusMemory?.knowMe) actions.push(['Michi te conoce', 'Lo que Michi sabe de ti, para el chat', 'i-nav-ai', () => plusMemory.knowMe.open()]);
+  if (plusOn && plusMemory?.knowMe) add('Tu memoria y tu día', ['Michi te conoce', 'Lo que Michi sabe de ti, para el chat', 'i-nav-ai', () => plusMemory.knowMe.open()]);
   if (plusOn && window.notch.plus?.profileApply) {
     const active = state.settings?.activeProfile || 'none';
-    if (active !== 'none') actions.push(['Volver a lo normal', `Quitar el perfil ${PROFILE_NAMES[active] || ''}`.trim(), 'i-reset', () => { void window.notch.plus.profileRestore(); }]);
+    if (active !== 'none') add('Modos', ['Volver a lo normal', `Quitar el perfil ${PROFILE_NAMES[active] || ''}`.trim(), 'i-reset', () => { void window.notch.plus.profileRestore(); }]);
     for (const [id, name, detail] of PROFILE_ACTIONS) {
-      if (id !== active) actions.push([`Perfil ${name}`, detail, 'i-layouts', () => { void window.notch.plus.profileApply(id); }]);
+      if (id !== active) add('Modos', [`Perfil ${name}`, detail, 'i-layouts', () => { void window.notch.plus.profileApply(id); }]);
     }
   }
-  if (quickControls) actions.push(['Control rápido', 'CPU, RAM, brillo, Bluetooth y volumen por app', 'i-monitor', () => quickControls.open()]);
-  if (githubPanel?.available()) actions.push(['GitHub', 'Revisiones que te piden y tus PR', 'i-pull', () => githubPanel.open()]);
+  if (quickControls) add('Tu equipo', ['Control rápido', 'CPU, RAM, brillo, Bluetooth y volumen por app', 'i-monitor', () => quickControls.open()]);
+  if (githubPanel?.available()) add('Tu equipo', ['GitHub', 'Revisiones que te piden y tus PR', 'i-pull', () => githubPanel.open()]);
   if (recorder?.available()) {
-    actions.push(recorder.isRecording()
+    add('Hacer ahora', recorder.isRecording()
       ? ['Detener grabación', 'Guardar el video en la carpeta Vídeos\\Michi', 'i-record', () => recorder.stop()]
-      : ['Grabar pantalla', 'Pantalla principal, se guarda en Vídeos\\Michi', 'i-record', () => { void recorder.start(); }]);
+      : ['Grabar pantalla', 'Pantalla principal, se guarda en Vídeos\\Michi', 'i-record', () => { void recorder.start(); }], 'grabar');
   }
   for (const command of pluginCommands) {
-    actions.push([command.title, command.subtitle || command.plugin, 'i-bolt', () => { void window.notch.plus.runPlugin(command.pluginId, command.id); }]);
+    add('Plugins', [command.title, command.subtitle || command.plugin, 'i-bolt', () => { void window.notch.plus.runPlugin(command.pluginId, command.id); }]);
   }
-  actions.push(['Ajustes', 'Preferencias de Michi', 'i-gear', () => window.notch.openCasaDeClawd()]);
-  return actions;
+  add('Tu equipo', ['Ajustes', 'Preferencias de Michi', 'i-gear', () => window.notch.openCasaDeClawd()]);
+  // junta cada grupo, en el orden en que aparece su primera acción
+  const order = ['Hacer ahora', 'Ir a', ...new Set(actions.map((a) => a[4]))];
+  return actions.sort((a, z) => order.indexOf(a[4]) - order.indexOf(z[4]));
 }
 
 /**
@@ -171,15 +175,15 @@ export function systemEntries(system) {
   const out = [];
   const apps = (system.apps || []).slice(0, 5);
   for (const app of apps) {
-    out.push([app.name, 'App', 'i-app-window', () => { void window.notch.search.openApp(app.appId); }]);
+    out.push([app.name, 'App', 'i-app-window', () => { void window.notch.search.openApp(app.appId); }, 'Apps', `app:${app.appId}`]);
     // Como en Spotlight: solo el mejor resultado ofrece fijarse, para no llenar la lista.
     if (app !== apps[0]) continue;
     out.push([app.pinned ? `Quitar ${app.name} de Inicio` : `Fijar ${app.name} en Inicio`,
       app.pinned ? 'Deja de verse en el widget Carpetas y apps' : 'Aparece en el widget Carpetas y apps',
-      'i-pin', () => { void window.notch.search.pin(app.appId, !app.pinned); }]);
+      'i-pin', () => { void window.notch.search.pin(app.appId, !app.pinned); }, 'Apps']);
   }
   for (const folder of (system.folders || []).slice(0, 3)) {
-    out.push([folder.label, 'Carpeta', 'i-folder', () => { void window.notch.search.openFolder(folder.id); }]);
+    out.push([folder.label, 'Carpeta', 'i-folder', () => { void window.notch.search.openFolder(folder.id); }, 'Carpetas y archivos']);
   }
   for (const file of (system.files || []).slice(0, 5)) {
     const open = (file.actions || []).find(action => action.type === 'open-file');
@@ -187,12 +191,39 @@ export function systemEntries(system) {
     const action = open || show;
     if (!action) continue;
     out.push([file.name, open ? `Archivo en ${file.folder}` : `Archivo en ${file.folder} · se muestra en el Explorador`, 'i-doc',
-      () => { void window.notch.search.fileAction(action); }]);
+      () => { void window.notch.search.fileAction(action); }, 'Carpetas y archivos']);
   }
   return out;
 }
 
 const fold = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+// Lo último que usaste desde el buscador: solo acciones y apps, y solo en este PC.
+const RECENT_KEY = 'michi-recientes', RECENT_MAX = 4;
+function readRecent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter((r) => r && typeof r.key === 'string'); } catch { return []; }
+}
+/** La lista que queda al usar esa acción: ella arriba, sin repetirse. */
+export function nextRecent(list, [name, , , , , key]) {
+  if (!key) return list;
+  return [{ key, name: String(name).slice(0, 80) }, ...list.filter((r) => r.key !== key)].slice(0, RECENT_MAX + 2);
+}
+/** «Recientes»: las que siguen existiendo hoy; las apps se vuelven a abrir por su ficha. */
+export function recentEntries(list, base, openApp) {
+  return list.map(({ key, name }) => {
+    const known = base.find((entry) => entry[5] === key);
+    if (known) return [...known.slice(0, 4), 'Recientes', key];
+    return key.startsWith('app:') && openApp ? [name, 'App', 'i-app-window', () => openApp(key.slice(4)), 'Recientes', key] : null;
+  }).filter(Boolean).slice(0, RECENT_MAX);
+}
+
+function groupRow(name) {
+  const row = document.createElement('li');
+  row.className = 'action-palette-group';
+  row.setAttribute('role', 'presentation');
+  row.textContent = name;
+  return row;
+}
 
 function paletteRow(entry, index) {
   const [name, detail, icon] = entry;
@@ -231,6 +262,7 @@ function initActionPalette() {
   let base = [];
   let notesAllowed = false;
   let entries = [];
+  let rows = [];
   let active = -1;
   let searchVersion = 0;
   let searchTimer;
@@ -243,22 +275,31 @@ function initActionPalette() {
   });
 
   function select(index, scroll = false) {
-    list.children[active]?.setAttribute('aria-selected', 'false');
+    rows[active]?.setAttribute('aria-selected', 'false');
     active = index;
-    const row = list.children[active];
+    const row = rows[active];
     if (!row) {
       query.removeAttribute('aria-activedescendant');
       return;
     }
     row.setAttribute('aria-selected', 'true');
     query.setAttribute('aria-activedescendant', row.id);
-    if (scroll) row.scrollIntoView({ block: 'nearest', container: 'nearest' });
+    // con la primera de un grupo se ve también su título
+    if (scroll) (index === 0 ? list.firstElementChild : row).scrollIntoView({ block: 'nearest', container: 'nearest' });
   }
 
   function render(actions, notes, { searching = false, readFailed = false, keepActive = false, systemSearch = false } = {}) {
     const selected = keepActive ? entries[active] : null;
     entries = [...actions, ...notes];
-    list.replaceChildren(...entries.map(paletteRow));
+    rows = entries.map(paletteRow);
+    const cells = [];
+    entries.forEach((entry, i) => {
+      if (entry[4] && entry[4] !== entries[i - 1]?.[4]) cells.push(groupRow(entry[4]));
+      cells.push(rows[i]);
+    });
+    list.replaceChildren(...cells);
+    // cuánto ocupa todo: la isla dibujada crece hasta ahí (michi-lienzo.js)
+    dialog.dataset.alto = String(120 + rows.length * 39 + (cells.length - rows.length) * 27 + (entries.length ? 0 : 30));
     list.scrollTop = 0;
     select(entries.length ? Math.max(0, entries.indexOf(selected)) : -1, Boolean(selected));
     const message = readFailed ? 'No se pudo leer la biblioteca.' : searching ? (systemSearch ? 'Buscando apps y archivos…' : 'Buscando en Memoria…')
@@ -272,21 +313,24 @@ function initActionPalette() {
     const version = ++searchVersion;
     const value = query.value.trim();
     const words = fold(value).split(/\s+/).filter(Boolean);
-    const actions = base.filter(([name, detail]) => words.every(word => fold(`${name} ${detail}`).includes(word)));
+    const actions = base.filter(([name, detail, , , group]) => words.every(word => fold(`${name} ${detail} ${group || ''}`).includes(word)));
+    if (!value) actions.unshift(...recentEntries(readRecent(), base, window.notch.search?.openApp ? (id) => { void window.notch.search.openApp(id); } : null));
+    // al escribir, primero lo que empieza así («mus» → Música), sin separar los grupos
+    else actions.sort((a, z) => Number(fold(z[0]).startsWith(words[0])) - Number(fold(a[0]).startsWith(words[0]))).forEach((entry, i) => { actions[i] = [...entry.slice(0, 4), 'Acciones', entry[5]]; });
     // Lo que no es una acción de la lista se lo puedes pedir a Michi: abrir apps, ordenar ventanas, buscar archivos…
     // Una pregunta («¿qué dijo el profe sobre JPA?») se puede buscar en tu memoria.
     if (value.length >= 3 && plusPanels.available?.() && plusPanels.recall && /[?¿]/.test(value)) {
       const question = value.slice(0, 200);
       actions.unshift(['Preguntar a tu memoria', `«${question.length > 60 ? `${question.slice(0, 60)}…` : question}»`, 'i-search',
-        () => plusPanels.recall.open(question, { askNow: true })]);
+        () => plusPanels.recall.open(question, { askNow: true }), 'Con lo que escribiste']);
     }
     if (value.length >= 3 && window.notch.plus?.askMichi) {
       const order = value.slice(0, 300);
       const detail = `«${order.length > 60 ? `${order.slice(0, 60)}…` : order}»`;
       const ask = () => window.notch.plus.askMichi(order);
       // «10 minutos» o «alarma a las 7», lo primero: Intro lo pone
-      if (asksTimer(order)) actions.unshift(['Poner temporizador o alarma', detail, 'i-timer', ask]);
-      else actions.push(['Pedírselo a Michi', detail, 'i-w-ai', ask]);
+      if (asksTimer(order)) actions.unshift(['Poner temporizador o alarma', detail, 'i-timer', ask, 'Con lo que escribiste']);
+      else actions.push(['Pedírselo a Michi', detail, 'i-w-ai', ask, 'Con lo que escribiste']);
     }
     const findNotes = notesAllowed && Boolean(value);
     const findSystem = Boolean(window.notch.search?.query) && value.length >= 2;
@@ -299,7 +343,7 @@ function initActionPalette() {
       ]);
       if (version !== searchVersion || !dialog.open) return;
       const notes = (result?.notes || []).filter(note => !note.error).slice(0, 8)
-        .map(note => [note.title, 'Nota de Memoria', 'i-w-note', () => openMemoryWorkspace(note.id)]);
+        .map(note => [note.title, 'Nota de Memoria', 'i-w-note', () => openMemoryWorkspace(note.id), 'Notas']);
       render(actions, [...systemEntries(system), ...notes], { keepActive: true, readFailed: findNotes && !result?.ok });
     }, 140);
   }
@@ -316,6 +360,7 @@ function initActionPalette() {
   function run(index) {
     const action = entries[index]?.[3];
     if (!action) return;
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(nextRecent(readRecent(), entries[index]))); } catch { /* sin sitio: no se recuerda */ }
     modal.close();
     action();
   }
