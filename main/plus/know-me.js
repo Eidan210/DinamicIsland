@@ -5,12 +5,16 @@
 // -----------------------------------------------------------------------------
 //  Guarda en conoce.json lo que le pides a Michi que recuerde de ti y lo que
 //  aprende sola de lo que le cuentas en el chat («knowMeAuto», encendido de
-//  serie), y se lo recuerda al chat. Con la IA de tu equipo (Qwen3) siempre; con las IAs en la
+//  serie), y se lo recuerda al chat. Qué vale la pena recordar lo decide la IA
+//  de tu equipo (know-me-decide.js); si no está descargada, unas frases fijas. Con la IA de tu equipo (Qwen3) siempre; con las IAs en la
 //  nube solo si lo permites («knowMeCloud», apagado de serie), porque ahí el
 //  texto sale de tu PC con tu mensaje.
 // =============================================================================
 
 const core = require('./know-me-core');
+const brain = require('./know-me-ai-core');
+
+const MAX_UNDO = 20; // los últimos cambios que «Deshacer» puede devolver (solo mientras Michi está abierto)
 
 function defaultDeps() {
   const fs = require('node:fs');
@@ -28,12 +32,16 @@ function defaultDeps() {
     },
     remove: () => { try { fs.rmSync(file(), { force: true }); } catch { } },
     send: (channel, value) => { try { require('../bridge').sendToRenderer(channel, value); } catch { } },
+    decides: () => { try { return require('./know-me-decide').available(); } catch { return false; } },
+    dropPending: () => { try { require('./know-me-decide').drop(); } catch { } },
     now: () => Date.now(),
   };
 }
 
 let deps = null;
 let state = null;
+let undos = new Map(); // id del cambio → lo que cambió
+let serial = 0;
 const d = () => deps || (deps = defaultDeps());
 
 function load() {
@@ -52,6 +60,7 @@ function describe() {
     enabled: settings.knowMe !== false,
     cloud: settings.knowMeCloud === true,
     auto: settings.knowMeAuto !== false,
+    decides: d().decides() ? 'ai' : 'phrases',
     max: core.MAX_FACTS,
     facts: load().facts.map(fact => ({ id: fact.id, text: fact.text, at: fact.at, source: fact.source === 'auto' ? 'auto' : 'manual' })),
   };
@@ -76,22 +85,61 @@ function add(text) {
   return { ok: true, view: changed() };
 }
 
-/**
- * Memoria automática: mira tu mensaje del chat (solo tus palabras) y guarda lo
- * que cuentas de ti, u olvida lo que le pides olvidar. Devuelve
- * { learned: [{ id, text }], forgotten: [{ text }] } o null si no cambió nada.
- */
-function learnFrom(text) {
-  if (!enabled() || d().settings().knowMeAuto === false) return null;
+/** ¿Puede aprender del chat ahora mismo? (Premium y con los dos ajustes encendidos) */
+function learning() {
+  return enabled() && d().settings().knowMeAuto !== false;
+}
+
+/** Guarda un cambio para poder deshacerlo y lo deja como lo enseña el chat. */
+function record(change) {
+  const id = `u${(serial += 1)}`;
+  undos.set(id, change);
+  if (undos.size > MAX_UNDO) undos.delete(undos.keys().next().value);
+  return {
+    undo: id,
+    learned: change.learned.map(fact => ({ id: fact.id, text: fact.text })),
+    updated: change.updated.map(({ fact, before }) => ({ id: fact.id, text: fact.text, before: before.text })),
+    forgotten: change.forgotten.map(fact => ({ text: fact.text })),
+  };
+}
+
+/** Aplica un cambio a la memoria y lo guarda; si el disco falla, todo queda como estaba. */
+function commit(change) {
   const before = load().facts.slice();
-  const result = core.learn(state, String(text || ''), d().now());
-  if (!result.learned.length && !result.forgotten.length) return null;
+  const result = change();
+  if (!result) return null;
   try { persist(); } catch { state.facts = before; return null; }
   changed();
-  return {
-    learned: result.learned.map(fact => ({ id: fact.id, text: fact.text })),
-    forgotten: result.forgotten.map(fact => ({ text: fact.text })),
-  };
+  return result;
+}
+
+/**
+ * Las frases fijas: mira tu mensaje del chat (solo tus palabras) y guarda lo que cuentas de ti,
+ * u olvida lo que le pides olvidar. Devuelve { learned, updated, forgotten, undo } o null si nada cambió.
+ */
+function learnFrom(text) {
+  if (!learning()) return null;
+  return commit(() => {
+    const result = core.learn(state, String(text || ''), d().now());
+    return result.learned.length || result.forgotten.length ? record({ ...result, updated: [] }) : null;
+  });
+}
+
+/** Lo que decidió la IA, ya comprobado: Map(número de mensaje → { learned, updated, forgotten, undo }). */
+function applyOps(ops) {
+  if (!learning()) return new Map();
+  return commit(() => {
+    const changes = brain.applyDecision(state, ops, d().now());
+    return changes.size ? new Map([...changes].map(([index, change]) => [index, record(change)])) : null;
+  }) || new Map();
+}
+
+/** «Deshacer» en el chat: devuelve lo que guardó, cambió u olvidó ese mensaje. */
+function undo(id) {
+  const change = undos.get(String(id || ''));
+  if (!change) return { ok: false };
+  undos.delete(String(id));
+  return { ok: commit(() => brain.undoChange(state, change)) === true };
 }
 
 function forget(id) {
@@ -101,6 +149,8 @@ function forget(id) {
 }
 
 function forgetAll() {
+  d().dropPending();
+  undos.clear();
   state = core.newState();
   d().remove();
   return { ok: true, view: changed() };
@@ -120,6 +170,7 @@ function count() {
 function configureForTests(overrides) {
   deps = overrides ? { ...defaultDeps(), ...overrides } : null;
   state = null;
+  undos = new Map();
 }
 
-module.exports = { describe, add, learnFrom, forget, forgetAll, promptFor, count, configureForTests };
+module.exports = { describe, add, learning, learnFrom, applyOps, undo, facts: () => load().facts.map(fact => ({ ...fact })), forget, forgetAll, promptFor, count, configureForTests };

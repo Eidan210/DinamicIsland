@@ -617,6 +617,34 @@
   }
   // el logo de la IA en el lugar del punto redondo (si no hay logo, la inicial)
   /** Aviso de que algo falló: un círculo naranja con su signo. */
+  // «Memoria actualizada» (IA): los botones, de derecha a izquierda, y la línea entera
+  const MEM_BUTTONS = [['ia:mem:all', 'Ver todo'], ['ia:mem:undo', 'Deshacer']];
+  function memoryButtons(ctx, w, mem) {
+    let right = w;
+    return MEM_BUTTONS.filter(([key]) => !mem.undone && (key !== 'ia:mem:undo' || mem.undo)).map(([key, label]) => {
+      ctx.font = `600 12px ${FONT}`; const bw = ctx.measureText(label).width + 22; right -= bw;
+      const r = { key, label, x: right, w: bw }; right -= 6; return r;
+    });
+  }
+  function memorySpark(ctx, x, y, r, color) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + r * 0.16, y - r * 0.16, x + r, y); ctx.quadraticCurveTo(x + r * 0.16, y + r * 0.16, x, y + r);
+    ctx.quadraticCurveTo(x - r * 0.16, y + r * 0.16, x - r, y); ctx.quadraticCurveTo(x - r * 0.16, y - r * 0.16, x, y - r); ctx.fill();
+  }
+  function memoryLine(ctx, x, y, w, mem, k) {
+    const cy = y + 13, e = smooth(clamp(k, 0, 1)), turn = (1 - e) * 1.2;
+    ctx.save(); ctx.globalAlpha *= e * e; ctx.translate(0, 9 * (1 - e));
+    ctx.save(); ctx.translate(x + 9, cy); ctx.rotate(turn); ctx.scale(0.5 + 0.5 * e, 0.5 + 0.5 * e);
+    if (mem.undone) { stroke(ctx, 1.8, C.text2); ctx.beginPath(); ctx.moveTo(-4, 0.5); ctx.lineTo(-1, 3.5); ctx.lineTo(4.5, -3); ctx.stroke(); }
+    else { memorySpark(ctx, -1.2, 0.8, 6.6, '#FF9F0A'); memorySpark(ctx, 5.4, -4.8, 2.9, '#FFC94D'); }
+    ctx.restore();
+    ctx.font = `650 13px ${FONT}`; const tw = ctx.measureText(mem.title).width;
+    text(ctx, mem.title, x + 24, cy + 0.5, 13, 650, C.text, 'left');
+    const buttons = memoryButtons(ctx, w, mem), end = buttons.length ? Math.min(...buttons.map((r) => r.x)) : w, tx = 24 + tw + 9;
+    if (mem.text) text(ctx, fit(ctx, mem.text, end - 12 - tx, 13, 450), x + tx, cy + 0.5, 13, 450, C.text2, 'left');
+    for (const r of buttons) { ctx.fillStyle = SURF; rrect(ctx, x + r.x, y, r.w, 26, 13); ctx.fill(); text(ctx, r.label, x + r.x + r.w / 2, cy + 0.5, 12, 600, C.text, 'center'); }
+    ctx.restore();
+  }
   function warnDot(ctx, x, y, r) {
     ctx.fillStyle = '#FF9F0A'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#000'; ctx.lineWidth = r * 0.24; ctx.lineCap = 'round';
@@ -3378,7 +3406,10 @@
       }
       // sugerencias
       const chips = (A && A.chips) || ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
-      let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; const lead = A && A.primary && c === chips[0]; ctx.fillStyle = lead ? '#fff' : SURF; rrect(ctx, cx, top + 146 + G, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5 + G, 12.5, lead ? 600 : 500, lead ? '#000' : C.text2, 'left'); cx += cwid + 8; });
+      const mk = clamp((A && A.memK) || 0, 0, 1);
+      if (A && A.mem && mk > 0) memoryLine(ctx, x, top + 146 + G, w, A.mem, mk);
+      if (mk < 1) { ctx.save(); ctx.globalAlpha *= Math.pow(1 - mk, 2); ctx.translate(0, -9 * mk);
+      let cx = x; chips.forEach((c) => { ctx.font = `500 12.5px ${FONT}`; const cwid = ctx.measureText(c).width + 24; const lead = A && A.primary && c === chips[0]; ctx.fillStyle = lead ? '#fff' : SURF; rrect(ctx, cx, top + 146 + G, cwid, 26, 13); ctx.fill(); text(ctx, c, cx + 12, top + 159.5 + G, 12.5, lead ? 600 : 500, lead ? '#000' : C.text2, 'left'); cx += cwid + 8; }); ctx.restore(); }
       // caja para escribir; mientras responde, un borde de color que gira despacio
       const iy = top + 182 + G, ih = 38;
       let thinking, gk;
@@ -5108,7 +5139,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

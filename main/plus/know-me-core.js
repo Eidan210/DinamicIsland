@@ -155,7 +155,17 @@ const STOP = new Set(['vivo', 'vive', 'estoy', 'esta', 'aprendiendo', 'trabajo',
   'encanta', 'encantan', 'llamo', 'llama', 'estudio', 'estudia', 'estudiando', 'programo', 'programa', 'siempre', 'mucho', 'tambien']);
 const WORDS = text => fold(text).split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 4 && !STOP.has(word));
 
-/** Aprende de un mensaje. Devuelve { learned: [fact], forgotten: [fact] }. */
+/** Si está llena, lo aprendido más viejo deja sitio. false si no se puede: lo que escribiste tú no se borra solo. */
+function makeRoom(state) {
+  if (state.facts.length < MAX_FACTS) return true;
+  const autos = state.facts.filter(fact => fact.source === 'auto');
+  if (!autos.length) return false;
+  const oldest = autos.reduce((a, b) => (b.at < a.at ? b : a));
+  state.facts = state.facts.filter(fact => fact !== oldest);
+  return true;
+}
+
+/** Aprende de un mensaje con las frases fijas. Devuelve { learned: [fact], forgotten: [fact] }. */
 function learn(state, message, now) {
   const found = extractFacts(message);
   const result = { learned: [], forgotten: [] };
@@ -173,12 +183,7 @@ function learn(state, message, now) {
       const old = state.facts.filter(fact => fact.key === item.key && fact.source === 'auto');
       if (old.length) state.facts = state.facts.filter(fact => !old.includes(fact));
     }
-    if (state.facts.length >= MAX_FACTS) {
-      const autos = state.facts.filter(fact => fact.source === 'auto');
-      if (!autos.length) continue; // lo que escribiste tú no se borra solo
-      const oldest = autos.reduce((a, b) => (b.at < a.at ? b : a));
-      state.facts = state.facts.filter(fact => fact !== oldest);
-    }
+    if (!makeRoom(state)) continue;
     const fact = { id: newId(now), text: item.text, at: Number(now) || 0, source: 'auto' };
     if (item.key) fact.key = item.key;
     state.facts.unshift(fact);
@@ -196,8 +201,9 @@ function removeFact(state, id) {
 /** Nota para la IA. Vacía si no hay nada que recordar. */
 function promptNote(facts) {
   if (!Array.isArray(facts) || !facts.length) return '';
-  return 'Lo que sabes del usuario: unas cosas te las pidió recordar y otras las contó en el chat (úsalas solo si vienen al caso y no las repitas sin motivo):\n'
+  return 'Lo que sabes del usuario: unas cosas te las pidió recordar y otras las contó en el chat (úsalas solo si vienen al caso y no las repitas sin motivo; si dos se contradicen, vale la primera, que es la más nueva):\n'
     + facts.map(fact => `- ${fact.text}`).join('\n');
 }
 
-module.exports = { MAX_FACTS, MAX_LEN, ERRORS, cleanFact, newState, cleanStored, addFact, removeFact, promptNote, extractFacts, learn };
+module.exports = { MAX_FACTS, MAX_LEN, MAX_MESSAGE, ERRORS, SECRET, LONG_NUMBER, SENSITIVE, NOT_ABOUT_YOU, NOW, fold, newId, cleanFact, newState,
+  cleanStored, addFact, removeFact, makeRoom, promptNote, extractFacts, learn };

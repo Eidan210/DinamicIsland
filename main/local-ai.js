@@ -112,6 +112,8 @@ function portOnLoopback() {
   });
 }
 
+const yielded = () => Object.assign(new Error('Cedió el paso.'), { name: 'YieldError' });
+
 async function streamReply(response, onText, signal) {
   let buffer = '';
   let ended = false;
@@ -262,6 +264,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
   let jobs = 0; // respuestas en marcha o en cola
   let warming = null;
   let sectionOpen = false;
+  let background = null; // un trabajo de fondo en marcha: cede en cuanto alguien pregunta algo
   const until = { section: 0, other: 0 }; // hasta cuándo lo necesita la sección de IA y hasta cuándo las demás funciones
 
   function getState() {
@@ -314,6 +317,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
 
   /** Estás escribiendo una pregunta: el motor se va abriendo, y así soltarlo pronto no se nota. */
   function warm(messages, options = {}) {
+    if (background && sectionOpen) until.section = Math.max(until.section, now() + KEEP.typing); // ya está abierto: que no se suelte
     if (jobs || warming || !sectionOpen) return false;
     const context = contextFor(messages, options);
     until.section = Math.max(until.section, now() + KEEP.typing);
@@ -392,8 +396,10 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
       throw new Error(options.vision ? 'Descarga Qwen3-VL en Ajustes para que Michi vea tu pantalla.'
         : 'Descarga Qwen3 desde la opción Local para responder en tu equipo.');
     }
+    const giveWay = options.background?.pass.signal;
+    if (giveWay?.aborted) throw yielded(); // ya había otra pregunta esperando: ni se abre
     clearTimeout(idleTimer);
-    const signal = AbortSignal.any([cancellation, AbortSignal.timeout(300_000)]);
+    const signal = AbortSignal.any([cancellation, AbortSignal.timeout(300_000), ...(giveWay ? [options.background.close.signal] : [])]);
     const times = { asked: Date.now(), ready: 0, first: 0, end: 0, pieces: 0, warm: false };
     try {
       const maxTokens = options.maxTokens || 720;
@@ -402,6 +408,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
         const engine = await ensureServer(pack, context, signal);
         const { url, authorization, alias } = engine;
         Object.assign(times, { ready: Date.now(), warm: before === engine, gpu: engine.gpu, context: engine.context });
+        giveWay?.throwIfAborted(); // el motor ya quedó abierto para quien pidió paso
         const body = {
           model: alias, messages, stream: true,
           max_tokens: maxTokens,
@@ -409,7 +416,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
         };
         if (options.schema) body.response_format = { type: 'json_schema', json_schema: { name: 'respuesta', strict: true, schema: options.schema } };
         const response = await fetch(`${url}/v1/chat/completions`, {
-          method: 'POST', redirect: 'error', signal,
+          method: 'POST', redirect: 'error', signal: giveWay ? AbortSignal.any([signal, giveWay]) : signal,
           headers: { 'Content-Type': 'application/json', Authorization: authorization },
           body: JSON.stringify(body),
         });
@@ -432,16 +439,29 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
       if (options.section) until.section = now() + (sectionOpen ? KEEP.open : KEEP.closed);
       else until.other = Math.max(until.other, now() + (options.keepWarmMs ?? KEEP.other));
     } catch (error) {
+      // Cedió el paso: el motor sigue abierto para la pregunta que llega, sin volver a cargar.
+      if (giveWay?.aborted && !signal.aborted && server) throw yielded();
       stopServer();
+      if (giveWay?.aborted) throw yielded();
       if (error.name === 'TimeoutError') throw new Error('El modelo local tardó demasiado en responder.');
       throw error;
     }
   }
 
+  /**
+   * Con `background: true` es un trabajo que nadie espera (decidir qué recordar): si llega otra pregunta,
+   * se corta con un YieldError y no alarga lo que el motor sigue en memoria.
+   */
   function generate(messages, onText, cancellation, options = {}) {
+    if (background) {
+      if (options.vision) background.close.abort(); // le toca al otro modelo: no hay nada que aprovechar
+      background.pass.abort();
+    }
+    const own = options.background ? { pass: new AbortController(), close: new AbortController() } : null;
+    if (own) { background = own; options = { ...options, background: own, keepWarmMs: 0 }; }
     jobs += 1;
     const job = generation.then(() => generateOnce(messages, onText, cancellation, options))
-      .finally(() => { jobs -= 1; planRelease(); });
+      .finally(() => { jobs -= 1; if (background === own) background = null; planRelease(); });
     generation = job.catch(() => {});
     return job;
   }
@@ -462,6 +482,8 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     warm, setSectionOpen,
     /** El proceso del motor, si está abierto (para medir cuánto gasta). */
     pid: () => server?.child?.pid || null,
+    /** ¿El modelo de texto ya está en memoria? Entonces decidir algo de fondo no cuesta abrirlo. */
+    isWarm: () => server?.pack === model.file,
     stop() { text.cancel(); vision.cancel(); warming?.abort(); stopServer(); },
   };
 }

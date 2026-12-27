@@ -309,6 +309,8 @@ function emitMessage(message, { now = false } = {}) {
   if (!updateTimers.has(message.id)) updateTimers.set(message.id, setTimeout(send, UPDATE_DELAY));
 }
 
+const memoryDecision = () => require('./plus/know-me-decide');
+
 /** Premium · Michi te conoce: lo que le pediste recordar va delante (con IAs en la nube, solo si lo permites). */
 function withKnowMe(prompt, provider) {
   let note = '';
@@ -377,6 +379,7 @@ function readImage(value) {
 /** Escribes con «Local» elegido: el motor se va abriendo, para que la respuesta no espere a que cargue. */
 function prepareLocal(text, quick = false) {
   if (!text.trim() || running.size || pendingQuickRoute || switchingConversation) return false;
+  try { memoryDecision().hold(); } catch { } // estás escribiendo: decidir qué recordar puede esperar
   const before = quick || !history.some(message => !message.quick) ? '' : withKnowMe(buildPrompt('local'), 'local');
   return getLocalAi().warm([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${before}${text}` }]);
 }
@@ -452,14 +455,17 @@ function startChat(message, options, { quick, tier }) {
     // Premium: la conversación nueva aparece en la línea de tiempo (solo el título, en este PC).
     try { require('./plus/timeline').note('chat', `Le preguntaste a Michi: «${activeConversation.title.slice(0, 80)}»`); } catch {}
   }
-  // Premium · Michi te conoce: aprende de lo que cuentas de ti (solo en este PC).
+  history.push(userMessage);
+  // Premium · Michi te conoce: la IA de tu equipo decide, después de responder, si hay algo tuyo que
+  // recordar (solo en este PC). Sin ella, unas frases fijas lo miran ya.
   if (!quick) {
     try {
-      const learned = require('./plus/know-me').learnFrom(message);
-      if (learned) userMessage.learned = learned;
+      memoryDecision().consider(message, learned => {
+        userMessage.learned = learned;
+        if (history.includes(userMessage)) emitMessage(userMessage, { now: true });
+      }, { local: provider === 'local' });
     } catch { }
   }
-  history.push(userMessage);
   emitMessage(userMessage, { now: true });
 
   const targets = provider === 'both' ? ['gemini', 'claude'] : [provider];
@@ -489,6 +495,7 @@ function runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier, me
   const job = { child: null, cancelled: false, computer: null, dir: null, memory: reply.memory,
     controller: target === 'local' ? new AbortController() : null };
   running.set(reply.id, job);
+  try { memoryDecision().hold(); } catch { }
   emitMessage(reply, { now: true });
   const response = target === 'local' ? runLocal(reply, prompt, job.controller.signal, { messages, vision })
     : target === 'chatgpt' ? runCodex(reply, prompt, image)
@@ -507,6 +514,7 @@ function runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier, me
     running.delete(reply.id);
     if (reply.memory || history.includes(reply)) emitMessage(reply, { now: true });
     if (!reply.memory && !reply.quick && history.includes(reply) && ![...running.values()].some(active => !active.memory)) saveConversation();
+    if (!running.size) { try { memoryDecision().answered(); } catch { } }
     if (job.dir) {
       // Windows puede mantener archivos abiertos unos instantes al salir el CLI.
       try { await fs.promises.rm(job.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -1069,6 +1077,7 @@ function stopChat() {
   cancelChat();
   cancelMemoryChat();
   cancelChatDraft();
+  try { memoryDecision().flush(); } catch { }
   stopLocalAi();
   return memory?.flush();
 }

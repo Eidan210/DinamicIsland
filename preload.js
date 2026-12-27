@@ -505,6 +505,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     knowMe: () => ipcRenderer.invoke('plus:know-me-get'),
     knowMeAdd: text => ipcRenderer.invoke('plus:know-me-add', String(text || '').slice(0, 400)),
     knowMeForget: id => ipcRenderer.invoke('plus:know-me-forget', String(id || '').slice(0, 20)),
+    knowMeUndo: id => ipcRenderer.invoke('plus:know-me-undo', String(id || '').slice(0, 20)),
     onKnowMe: callback => subscribe('plus:know-me', callback),
     timeline: date => ipcRenderer.invoke('plus:timeline-get', String(date || '').slice(0, 10)),
     timelineForget: id => ipcRenderer.invoke('plus:timeline-forget', String(id || '').slice(0, 24)),

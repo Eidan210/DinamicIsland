@@ -249,7 +249,7 @@ test('te conoce · automática: respeta los ajustes y avisa al chat', () => {
 });
 
 test('te conoce · automática: el chat la llama y enseña «Memoria actualizada»', () => {
-  assert.match(read('main/ai-chat.js'), /learnFrom\(message\)/);
+  assert.match(read('main/ai-chat.js'), /memoryDecision\(\)\.consider\(message/); // la IA decide después de responder (memoria-ia.test.js)
   assert.match(read('renderer/modules/chat.js'), /learnedNode\(message\.learned\)/);
   const learned = read('renderer/modules/plus-learned.js');
   assert.match(learned, /Memoria actualizada/);

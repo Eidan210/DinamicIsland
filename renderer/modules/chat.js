@@ -321,7 +321,16 @@ function renderMessage(message, withMotion = true) {
     // Premium · Michi te conoce: «Memoria actualizada» bajo tu mensaje.
     if (message.learned && !node.querySelector('.msg-learned')) {
       const learned = learnedNode(message.learned);
-      if (learned) { node.dataset.learned = ''; node.append(learned); }
+      if (learned) {
+        node.dataset.learned = '';
+        node.append(learned);
+        // Llega cuando ya leías la respuesta: abre su hueco poco a poco y nada da un salto.
+        if (withMotion) animateChat(learned, [
+          { height: '0px', marginTop: '0px', paddingBlock: '0px', opacity: 0, translate: '0 -6px', overflow: 'hidden' },
+          { opacity: 0, offset: .4, overflow: 'hidden' },
+          { height: `${learned.offsetHeight}px`, opacity: 1, translate: '0 0', overflow: 'hidden' },
+        ], 460);
+      }
     }
     return;
   }

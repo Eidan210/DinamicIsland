@@ -83,7 +83,8 @@ export function knowStatus(view) {
 
 export function knowLead(view) {
   if (view && view.auto === false) return 'Apagado: solo recuerda lo que añades a mano. Se queda en este PC.';
-  return 'Michi recuerda lo que le cuentas de ti para responderte mejor. Se queda en este PC.';
+  if (view?.decides === 'phrases') return 'Descarga Qwen3 en Chat › Local y la IA decidirá qué recordar. Por ahora, Michi reconoce frases como «me llamo…».';
+  return 'La IA de tu equipo decide qué vale la pena recordar de lo que cuentas. Se queda en este PC.';
 }
 
 function initKnowMe(bindPanelDialog, trigger) {

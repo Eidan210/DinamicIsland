@@ -30,6 +30,7 @@ import { getSegment, showSegment } from './clip-page.js';
 import { askRepaint, dropPictures } from './michi-fotos.js';
 import { getAgendaView, selectAgendaDay, moveAgendaMonth } from './agenda.js';
 import { chatFailure, retryChat } from './chat.js';
+import { memoryRow, undoRow } from './michi-memoria.js';
 import { countData, rowText, timerAction } from './timers.js';
 import { closeList, drawList, drawOutputButton, feedList, hasNotices, initLists, listHits, listOpen, listScrolling, listWheel, noticesUnread, outputButtonHit, outputs, toggleList } from './michi-listas.js';
 import { agendaField, agendaHits, agendaList, agendaMoving, agendaWheel } from './michi-agenda.js';
@@ -110,7 +111,7 @@ const iaScroll = { y: 0, target: 0, max: 0, id: '' };
 let iaMeasure = null;
 const IA_BASE_H = 362; // con la fila de atajos (antes 300)
 export function iaGrow() { return M?.SHAPES?.panelIA ? M.SHAPES.panelIA.h - IA_BASE_H : 0; }
-export function iaScrolling() { return Math.abs(iaScroll.target - iaScroll.y) > 0.3; }
+export function iaScrolling() { return Math.abs(iaScroll.target - iaScroll.y) > 0.3 || Math.abs(memTarget - memK) > 0.003; }
 /** La rueda sobre la respuesta del panel de IA: baja o sube el texto. Devuelve si la usó. */
 function iaWheel(dy) {
   if (iaScroll.max <= 0) return false;
@@ -360,7 +361,15 @@ function weekBars() {
   return [0, 0, 0, 0, 0, 0, 0];
 }
 
+// «Memoria actualizada» en la fila de ideas (michi-memoria.js)
+const MEM_KEYS = ['ia:mem:undo', 'ia:mem:all'];
+let iaMemory = null;
+let memK = 0;
+let memTarget = 0;
+let iaClock = 0;
+
 function aiData(d, t, dt) {
+  iaClock = t;
   const provider = $('ai')?.dataset.provider || state.chat.provider || 'gemini';
   const msgs = state.chat.messages || [];
   let user = '';
@@ -391,6 +400,12 @@ function aiData(d, t, dt) {
     empty: `Pregúntale lo que quieras a ${MODELS[provider] || 'Gemini'}`,
     menuK: clamp(models.k || 0, 0, 1),
   };
+  // lo que la IA de tu equipo acaba de recordar toma un momento el sitio de las ideas
+  const mem = failed ? null : memoryRow(msgs, t, { busy, hovered: MEM_KEYS.some((key) => d.hov?.[key] > 0.5) });
+  if (mem) iaMemory = mem;
+  d.ia.memK = memK = clamp(spring('iaMemoria', mem ? 1 : 0, dt, 210, 0.86), 0, 1);
+  memTarget = mem ? 1 : 0;
+  d.ia.mem = memK > 0.002 ? iaMemory : null;
   if (answer && (answer.id !== lastAnswer.id || answer.text !== lastAnswer.text)) {
     // la respuesta entra poco a poco, naciendo del color de la IA (aunque llegue de una vez)
     const prev = answer.id === lastAnswer.id && answer.text.startsWith(lastAnswer.text || '') ? cleanAnswer(lastAnswer.text || '').length : 0;
@@ -923,7 +938,11 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: x + w - 130, y: top, w: 130, h: 34, fn: click('#chat-computer') });
     let cx = x;
     const ctxw = ctx;
-    (d.ia?.chips || IA_CHIPS).forEach((c) => {
+    const memory = memTarget ? d.ia?.mem : null;
+    if (memory) for (const r of M.H.memoryButtons(ctxw, w, memory)) {
+      hits.push({ x: x + r.x, y: top + 146 + g, w: r.w, h: 26, key: r.key, hl: 'pill', fn: r.key === 'ia:mem:undo' ? () => void undoRow(() => iaClock) : () => window.dispatchEvent(new CustomEvent('michi:know-me-open')) });
+    }
+    if (!memory) (d.ia?.chips || IA_CHIPS).forEach((c) => {
       ctxw.font = '500 12.5px Inter, sans-serif';
       const cw = ctxw.measureText(c).width + 24;
       hits.push({ x: cx, y: top + 146 + g, w: cw, h: 26, key: `ia:chip:${c}`, hl: 'pill', fn: IA_FIX[c] || (() => useChip(c)) });
