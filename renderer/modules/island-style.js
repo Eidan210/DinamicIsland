@@ -1,8 +1,8 @@
 // =============================================================================
 //  renderer/modules/island-style.js — Estilo de la isla (Fase E)
 // -----------------------------------------------------------------------------
-//  islandStyle ('notch' | 'floating' | 'attached'), glass (cristal simulado), glassTint y
-//  tabbarTransparent (menú de pestañas sin fondo).
+//  islandStyle ('notch' | 'floating' | 'attached'), tabbarTransparent (menú de pestañas sin
+//  fondo) y el color o la foto del panel.
 //  Todo se hace en CSS a partir de atributos de <html>; aquí solo se copian
 //  los ajustes. main.js lo llama al cargar y cada vez que cambia settings.json.
 // =============================================================================
@@ -50,13 +50,9 @@ export function applyIslandStyle() {
   const root = document.documentElement;
   const settings = state.settings || {};
   applyIslandPlacement(root, settings);
-  root.dataset.islandGlass = String(settings.glass === true);
+  root.dataset.islandGlass = 'false'; // el cristal se retiró: el diseño nuevo es macizo
   root.dataset.tabbarTransparent = String(settings.tabbarTransparent === true);
   root.dataset.christmas = String(settings.christmasDecor === true);
-  // El tinte llega validado desde main/config.js; aquí se vuelve a comprobar porque
-  // acaba dentro de CSS.
-  if (HEX.test(settings.glassTint)) root.style.setProperty('--glass-tint', settings.glassTint);
-  else root.style.removeProperty('--glass-tint');
   const background = islandBackgroundVars(settings);
   root.dataset.islandBg = background.mode;
   root.style.setProperty('--island-color', background.color);

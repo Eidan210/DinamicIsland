@@ -94,7 +94,7 @@ import { initHome, loadHome, startHome } from './home.js';
 import { initCoucouHome } from './coucou-home.js';
 import { initLight, applyLightSettings, syncBottomLightState, playLight, stopLight, testLight, LIGHT_EVENTS, startListenHalo, setListenLevel, stopListenHalo, stopLightByName } from './light.js';
 import { initVoice } from './voice.js';
-import { initComputer } from './computer.js';
+import { applyComputerChoice, initComputer } from './computer.js';
 import { initGaming, setGamingState } from './gaming.js';
 import { initAgenda, loadInitialAgenda } from './agenda.js';
 
@@ -201,7 +201,9 @@ async function init() {
 
   // Al guardar config/settings.json, se aplica al momento.
   window.notch.onSettingsChange((newSettings) => {
+    const usedPc = state.settings.aiUseComputer;
     state.settings = { ...state.settings, ...newSettings };
+    if (state.settings.aiUseComputer !== usedPc) applyComputerChoice();
     applyMotionSetting();
     applyLightSettings();
     applyClockSettings();
@@ -224,6 +226,7 @@ async function init() {
   applyLightSettings(); // initLight() corrió antes con los valores por defecto
   applyMotionSetting();
   if (theme) setTheme(theme);
+  applyComputerChoice();
   applyIslandStyle();
   initMichiClima(); // con los ajustes ya cargados: Michi se viste según el clima de tu ciudad
   // La ventana puede estar oculta aunque Chromium ya haya cargado la página.

@@ -23,7 +23,7 @@ let changed = () => {};
 let previousProvider = '';
 let currentSignature = '';
 let choicesSignature = '';
-let recentGemini = ['gemini-4-helium-xhigh'];
+let recentGemini = [];
 let entrance = null;
 
 function icon(href) {
@@ -89,7 +89,7 @@ function selectGemini(value) {
 function renderCurrent() {
   const provider = state.chat.provider;
   const claudeName = CLAUDE_NAMES[state.chat.claudeModel] || 'Sonnet';
-  const geminiName = shortModel(geminiModel()) || 'Modelo configurado';
+  const geminiName = shortModel(geminiModel()) || 'Gemini automático';
   const signature = `${provider}|${claudeName}|${geminiName}`;
   if (signature === currentSignature) return;
   currentSignature = signature;

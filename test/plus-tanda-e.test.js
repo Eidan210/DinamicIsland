@@ -61,7 +61,7 @@ test('prueba gratis: license.js la guarda aparte, la empieza una sola vez y cuen
 });
 
 test('perfiles: aplicar guarda cómo estaba todo y volver lo deja igual', () => {
-  const before = { doNotDisturb: false, phoneNotices: true, lyrics: true, glow: true, gamerMode: false, theme: 'auto', animations: 'always', wellbeingEyes: true, wellbeingPosture: true };
+  const before = { doNotDisturb: false, phoneNotices: true, lyrics: true, glow: true, gamerMode: false, animations: 'always', wellbeingEyes: true, wellbeingPosture: true };
   const clase = profilesCore.planApply(before, 'clase', {});
   assert.equal(clase.startFocus, true);
   assert.equal(clase.changes.activeProfile, 'clase');
@@ -71,7 +71,7 @@ test('perfiles: aplicar guarda cómo estaba todo y volver lo deja igual', () => 
   const noche = profilesCore.planApply(during, 'noche', during.profileRestore);
   assert.equal(noche.changes.phoneNotices, true);
   assert.equal(noche.changes.lyrics, true);
-  assert.equal(noche.changes.theme, 'dark');
+  assert.equal(noche.changes.animations, 'system');
   assert.equal(noche.changes.profileRestore.doNotDisturb, false, 'no se pierde el valor original');
   const after = { ...during, ...noche.changes };
   const back = profilesCore.planRestore(after.profileRestore);

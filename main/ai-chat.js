@@ -54,7 +54,7 @@ const MAX_HISTORY_CHARS = 12000; // la conversación que mandamos (lo más viejo
 const FIRST_OUTPUT_TIMEOUT = 60 * 1000; // si en 60 s no escribe nada, lo damos por colgado
 const TOTAL_TIMEOUT = 5 * 60 * 1000; // ninguna respuesta puede tardar más de 5 minutos
 const UPDATE_DELAY = 50; // ms: juntamos los trozos de texto antes de mandarlos a la página
-const DEFAULT_AGY_MODEL = 'gemini-4-helium-xhigh';
+const DEFAULT_AGY_MODEL = ''; // sin elegir: el que tenga puesto tu Antigravity o tu Gemini CLI
 // Claude Code recibe el modelo exacto (Sonnet 5.5 y Haiku 5.5 por defecto en Michi)
 const CLAUDE_IDS = { sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' };
 const claudeId = (model) => CLAUDE_IDS[model] || model;

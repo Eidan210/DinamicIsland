@@ -394,7 +394,6 @@ Todo está en la carpeta `config/`. **Al guardar un archivo, Notch lo aplica al 
     "clipboard": "Control+Alt+5",
     "note": "Control+Alt+6"
   },
-  "theme": "auto",
   "animations": "always",
   "locale": "es-ES",
   "hour12": false,
@@ -426,7 +425,6 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | --- | --- | --- |
 | `shortcut` | `"Control+Alt+T"` | Atajo global para abrir y cerrar. Usa el [formato de atajos de Electron](https://www.electronjs.org/docs/latest/api/accelerator), por ejemplo `"Control+Shift+Space"` o `"Alt+N"`. |
 | `pageShortcuts` | `Ctrl+Alt+1…7` | Un atajo por página (`home`, `music`, `ai`, `focus`, `clipboard`, `note`, `gaming`). Solo pon las que quieras cambiar, p. ej. `{ "note": "Control+Alt+N" }`; `""` deja esa página sin atajo. |
-| `theme` | `"auto"` | Tema del panel abierto: `"auto"` (como el modo de las apps de Windows), `"light"` (claro) o `"dark"` (oscuro). La isla compacta siempre es negra. |
 | `animations` | `"always"` | `"always"`: anima siempre, aunque Windows tenga apagados los «Efectos de animación». `"system"`: hace caso a Windows (con los efectos apagados, no anima). `"off"`: no anima nada. |
 | `locale` | `"es-ES"` | Idioma de la fecha: `"es-MX"`, `"es-CO"`, `"en-US"`… |
 | `hour12` | `false` | `true` muestra el reloj en formato de 12 horas (a. m./p. m.). |
@@ -452,8 +450,6 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | `islandStyle` | `"notch"` | Clásica (`"notch"`) respeta la separación superior. Integrada (`"attached"`) se une al borde. Flotante (`"floating"`) añade 14 px. La silueta se conserva al cerrar el panel. |
 | `closedIslandContent` | `"auto"` | Muestra la mascota (`"mascot"`), la hora (`"clock"`) o ambas (`"both"`) al reducir la isla. El modo automático sigue el ajuste de la píldora. |
 | `dockWhenMinimized` | `true` | Pega al borde la rayita opcional de inactividad. |
-| `glass` | `false` | Cristal simulado: relleno translúcido con brillo de luz en el borde. Si está activo, gana al degradado del estilo flotante. |
-| `glassTint` | `"#101014"` | Tinte del cristal, en formato `#rrggbb` (cualquier otro valor se ignora). |
 | `agentSweep` | `false` | Barrido de luz por el borde de abajo cada ~15 s mientras Claude Code o Antigravity trabajan. Medido: +0,3 puntos de CPU. |
 
 #### `config/links.json`
@@ -526,7 +522,7 @@ main/                    Proceso principal (Node.js), un archivo por tema:
   bridge.js              hablar con la página (IPC)
   notices.js             los avisos de Notch (centro de avisos)
   config.js              config/settings.json y su recarga automática
-  theme.js               tema claro u oscuro del panel
+  theme.js               la app va siempre en oscuro
   window.js              la ventana: posición, abrir/cerrar, foco, clics, menús
   shortcuts.js           atajos de teclado globales (abrir/cerrar y uno por página)
   pomodoro.js            el temporizador Pomodoro y su notificación
@@ -564,7 +560,7 @@ renderer/
     notices.js           el centro de avisos (y los avisos en la isla)
     battery.js           la batería
     note.js              la nota rápida
-    theme.js             tema claro u oscuro
+    theme.js             siempre en oscuro
     lyrics.js            la letra sincronizada
     colors.js            los colores de la carátula (k-means)
     swipe.js             deslizar para cambiar de canción
@@ -717,7 +713,6 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 - **Un atajo no hace nada.** Otra app ya usa esa combinación (o está repetida en `settings.json`). Notch te lo dice con el aviso «Un atajo no funciona» en la isla y en la campana. Cambia `shortcut` o `pageShortcuts` en `config/settings.json` (se aplica al guardar).
 - **Salen dos indicadores de volumen.** El de Windows 11 no se puede ocultar. Si prefieres solo ese, pon `"volumeIndicator": false`.
 - **No aparece la barra de volumen.** Vuelve a compilar el helper (`npm run build:helper`) y reinicia Notch: el volumen es nuevo en la Fase 1.
-- **El panel se ve claro (u oscuro) y no lo quiero así.** Con `"theme": "auto"` sigue el modo de las apps de Windows (*Configuración → Personalización → Colores*). Pon `"theme": "dark"` o `"light"` para fijarlo.
 - **No sale la letra.** LRCLIB no tiene todas las canciones (sobre todo las muy nuevas o poco conocidas): entonces pone «Sin letra disponible». Si pone «No se pudo buscar la letra», no hay internet o LRCLIB no contesta: pulsa «Reintentar». Si pusiste `"lyrics": false`, la columna de la letra no aparece.
 - **La letra va adelantada o atrasada.** Depende de la posición que la app le cuenta a Windows: si al saltar con la barra la canción va al sitio correcto, la letra también debería. Algunas letras de LRCLIB tienen los tiempos un poco desfasados.
 - **No aparece el botón de la salida de audio.** Vuelve a compilar el helper (`npm run build:helper`) y reinicia Notch: las salidas de audio son nuevas en la Fase 2.
@@ -772,9 +767,8 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 ### Fase E: Acabado visual y Casa de Clawd renovada (v0.21.0)
 
 - **Estilo flotante (`islandStyle`):** la isla, sus burbujas y el derrame de luz bajan 14 px juntos (un solo `translate` de 420 ms con muelle). La ventana fija crece 14 px solo en ese estilo para no cortar la sombra; sin clics perdidos fuera de la isla.
-- **Cristal simulado (`glass`, `glassTint`):** relleno translúcido (80 %) con brillo en el borde superior. La ventana es transparente, así que `backdrop-filter` no difuminaría el escritorio: es cristal *simulado*, no real. Contraste AA comprobado sobre un escritorio blanco.
 - **Casa de Clawd:** ahora **guarda y aplica** los ajustes. La causa era que `main/bridge.js` solo atendía a la ventana de la isla y descartaba en silencio lo que mandaba la Casa. Desde ahora la Casa solo puede usar 7 canales: `settings:get`, `settings:save-key`, `app:get-version`, `app:open-data-folder`, `lyrics:clear-cache`, `ai:get` y `ai:copy-setup`. Además, `settings:save-key` solo acepta claves que existan en los ajustes por defecto, la Casa lleva la misma CSP que la isla y corre con `sandbox: true`.
-- **Interfaz de la Casa:** interruptores tipo iOS, selectores y deslizadores propios, y tema claro/oscuro (sigue `"theme"`).
+- **Interfaz de la Casa:** interruptores tipo iOS, selectores y deslizadores propios.
 - **Botones en la barra del panel:** micrófono (dictado), IA rápida y engranaje (Casa de Clawd). Los atajos siguen funcionando igual.
 
 **Privacidad:** esta fase no añade ninguna conexión de red. La Casa sigue sin acceso a Internet (CSP `default-src 'none'`).
@@ -782,8 +776,7 @@ El corrector ortográfico que trae Electron descargaba diccionarios de Google al
 **Solución de problemas**
 
 - **Cambié algo en la Casa y no pasa nada.** Mira la terminal de `npm run dev`: debe aparecer `[config] settings.json recargado.` Si el archivo tiene un error de JSON, Notch no lo sobrescribe y lo avisa.
-- **El estilo flotante no tiene degradado.** En tema claro (`"theme": "light"` o Windows en claro con `"auto"`) solo baja la isla. También se oculta el degradado si activas `glass`.
-- **El cristal se lee mal sobre mi escritorio.** Prueba un `glassTint` más oscuro o desactiva `glass`.
+- **El estilo flotante no tiene degradado.**
 
 ### Fase F: Luz de escucha y borde de agente (v0.22.0)
 

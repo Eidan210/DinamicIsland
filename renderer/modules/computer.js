@@ -116,7 +116,23 @@ export function showComputerOutcome({
   }
 }
 
+/** «Usar mi PC» en IA y en IA rápida es el mismo ajuste: apagado al instalar y como lo dejes después. */
+const CHOICES = ['quick-computer', 'chat-computer'];
+export function applyComputerChoice() {
+  for (const id of CHOICES) { const box = $(id); if (box) box.checked = state.settings.aiUseComputer === true; }
+}
+function initComputerChoice() {
+  for (const id of CHOICES) {
+    $(id)?.addEventListener('change', (event) => {
+      state.settings.aiUseComputer = event.target.checked;
+      applyComputerChoice();
+      void window.notch.saveSetting?.('aiUseComputer', event.target.checked)?.catch?.(() => null);
+    });
+  }
+}
+
 export function initComputer() {
+  initComputerChoice();
   const { banner, eyebrowEl, detailEl, shortcutEl, actionBtn, stopBtn, providerUseEl } = getElements();
   if (!banner || !window.notch.computer) return;
   let generation = 0;

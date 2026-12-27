@@ -18,8 +18,8 @@ const PROFILES = {
   },
   noche: {
     label: 'Noche',
-    summary: 'Tema oscuro, no molestar y animaciones según Windows.',
-    settings: { theme: 'dark', doNotDisturb: true, glow: false, animations: 'system' },
+    summary: 'Sin brillo, no molestar y animaciones según Windows.',
+    settings: { doNotDisturb: true, glow: false, animations: 'system' },
     startFocus: false,
   },
 };

@@ -36,7 +36,7 @@ const SECTION_KEYS = SECTIONS.map((s) => s.key);
  * sincronización y la dirección privada del calendario.
  */
 const SETTINGS_SKIP = new Set([
-  'monitor', 'topGap', 'scale', 'startWithWindows', 'ai', 'aiPort', 'geminiCli',
+  'monitor', 'topGap', 'scale', 'startWithWindows', 'ai', 'aiPort', 'geminiCli', 'aiUseComputer',
   'voiceModelPath', 'voiceMicDevice', 'heyMichiModelDir', 'localAiGpu', 'liveCaptionsTarget',
   'calendarIcsUrl', 'plugins', 'syncEnabled', 'syncFolder', 'syncSections', 'personalityRepos',
   'formProfile', // tus datos para formularios: solo en este PC, nunca en la carpeta compartida ni en la copia

@@ -47,7 +47,6 @@ const DEFAULT_SETTINGS = {
   calendarSyncMinutes: 30,
   calendarReminderMinutes: 10,
   calendarReminders: true,
-  theme: 'auto', // tema del panel: "auto" (como Windows), "light" (claro) o "dark" (oscuro)
   // "always": animar siempre | "system": como Windows (si tienes los "Efectos de
   // animación" apagados, no anima) | "off": nunca
   animations: 'always',
@@ -88,8 +87,9 @@ const DEFAULT_SETTINGS = {
   aiPort: 47823, // su puerto (si lo cambias, cambia también la URL en la configuración de Claude Code)
   chatProvider: 'gemini', // "gemini", "claude", "chatgpt", "local" o "both" (Gemini y Claude)
   claudeModel: 'sonnet', // modelo de Claude en el chat: "opus", "sonnet", "haiku" o "fable"
-  geminiModel: 'gemini-4-helium-xhigh', // catálogo de Agy: Helium, esfuerzo XHigh
-  geminiCli: 'agy', // 'agy' (Antigravity), 'auto' o 'gemini'
+  geminiModel: '', // vacío = el que traiga tu Antigravity o tu Gemini CLI
+  geminiCli: 'auto', // 'auto' (Antigravity y, si falla o no está, Gemini CLI), 'agy' o 'gemini'
+  aiUseComputer: false, // «Usar mi PC»: apagado al instalar; se queda como lo dejes
   // Fase 9: La ventana
   startWithWindows: false, // iniciar con Windows
   monitor: 'primary', // monitor: 'primary' o ID numérico
@@ -118,7 +118,7 @@ const DEFAULT_SETTINGS = {
   // Fase 13: Widgets nuevos
   countdownDate: '', // vacías: las pone cada uno en Ajustes › Widgets de Inicio
   countdownTitle: '',
-  worldClockCities: ['America/Bogota', 'Europe/Madrid'],
+  worldClockCities: [], // las pone cada uno en Ajustes › Widgets de Inicio
   weather: false, // Apagado por defecto (excepción a la regla 1)
   weatherCity: '', // sin ciudad de fábrica: Michi la pregunta al encender el clima
   weatherLat: null,
@@ -222,8 +222,6 @@ const DEFAULT_SETTINGS = {
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
   islandStyle: 'floating', // 'floating' (píldora flotante, por defecto), 'attached' (integrada al borde) o 'notch' (clásica)
-  glass: false, // cristal simulado (translúcido, con brillo en el borde)
-  glassTint: '#101014', // tinte del cristal, #rrggbb
   islandBackground: 'default', // fondo del panel abierto: 'default', 'color' o 'image' (tu foto)
   islandColor: '#1b2a4a', // color del panel abierto si islandBackground es 'color'
   islandImageDim: 45, // cuánto se oscurece tu foto (0–80 %) para que el texto se lea
@@ -242,7 +240,8 @@ const DEFAULT_SETTINGS = {
   respectSystemDnd: true, // respetar No Molestar / Asistente de concentración de Windows
 };
 
-const THEMES = ['auto', 'light', 'dark'];
+// Ajustes que ya no existen (el diseño nuevo es siempre oscuro y macizo): si alguien los tenía, no cuentan.
+const RETIRED_KEYS = ['theme', 'glass', 'glassTint'];
 const CHAT_PROVIDERS = ['gemini', 'claude', 'chatgpt', 'local', 'both'];
 const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
 const GEMINI_CLIS = ['auto', 'agy', 'gemini'];
@@ -423,7 +422,7 @@ function validateSettings(data) {
   if (typeof result.shortcut !== 'string' || !result.shortcut.trim()) result.shortcut = DEFAULT_SETTINGS.shortcut;
   result.shortcut = result.shortcut.trim();
   result.pageShortcuts = normalizePageShortcuts(result.pageShortcuts);
-  if (!THEMES.includes(result.theme)) result.theme = DEFAULT_SETTINGS.theme;
+  for (const key of RETIRED_KEYS) delete result[key];
   if (!ANIMATION_MODES.includes(result.animations)) result.animations = DEFAULT_SETTINGS.animations;
   if (typeof result.locale !== 'string') result.locale = DEFAULT_SETTINGS.locale;
   result.hour12 = result.hour12 === true;
@@ -471,9 +470,9 @@ function validateSettings(data) {
   if (!CHAT_PROVIDERS.includes(result.chatProvider)) result.chatProvider = DEFAULT_SETTINGS.chatProvider;
   if (!CLAUDE_MODELS.includes(result.claudeModel)) result.claudeModel = DEFAULT_SETTINGS.claudeModel;
   // El modelo de Gemini va a la línea de comandos: solo letras, números y . _ : -
-  if (typeof result.geminiModel !== 'string' || !result.geminiModel || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel) || ['gemini-1.5-flash-8b', 'gemini-3.8-flash-high', 'gemini-4-hydrogen-xhigh'].includes(result.geminiModel)) {
-    result.geminiModel = DEFAULT_SETTINGS.geminiModel;
-  }
+  if (typeof result.geminiModel !== 'string' || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel)) result.geminiModel = DEFAULT_SETTINGS.geminiModel;
+  else if (['gemini-1.5-flash-8b', 'gemini-3.8-flash-high', 'gemini-4-hydrogen-xhigh'].includes(result.geminiModel)) result.geminiModel = OLD_DEFAULTS.geminiModel; // ya retirados
+  result.aiUseComputer = result.aiUseComputer === true;
   if (!GEMINI_CLIS.includes(result.geminiCli)) result.geminiCli = DEFAULT_SETTINGS.geminiCli;
 
   // Fase 9: La ventana
@@ -557,7 +556,6 @@ function validateSettings(data) {
 
   // Fase E: acabado visual
   result.islandStyle = ['notch', 'floating', 'attached'].includes(result.islandStyle) ? result.islandStyle : DEFAULT_SETTINGS.islandStyle;
-  result.glass = result.glass === true;
   {
     const bg = require('./island-background-core');
     result.islandBackground = bg.cleanMode(result.islandBackground);
@@ -566,9 +564,6 @@ function validateSettings(data) {
   }
   result.tabbarTransparent = result.tabbarTransparent === true;
   result.agentSweep = result.agentSweep === true;
-  result.glassTint = typeof result.glassTint === 'string' && /^#[0-9a-fA-F]{6}$/.test(result.glassTint.trim())
-    ? result.glassTint.trim().toLowerCase()
-    : DEFAULT_SETTINGS.glassTint;
 
   // Fase 15: Dictado por voz local (estilo «Murmur»)
   if (typeof result.voiceShortcut !== 'string' || !result.voiceShortcut.trim()) {
@@ -713,14 +708,12 @@ function loadSettings() {
 
 /**
  * Rediseño de Michi: la primera vez que abres esta versión, los ajustes de aspecto
- * vuelven a los del borrador (isla flotante, tema oscuro, sin cristal ni Navidad,
+ * vuelven a los del borrador (isla flotante, sin Navidad,
  * Michi sin disfraz, fondo del panel automático). Pasa una sola vez: después
  * puedes cambiarlos en Ajustes como siempre.
  */
 const DRAFT_LOOK = Object.freeze({
   islandStyle: 'floating',
-  theme: 'dark',
-  glass: false,
   tabbarTransparent: false,
   christmasDecor: false,
   clawdCostume: 'none',
@@ -735,27 +728,36 @@ function applyDraftLookOnce() {
 }
 
 /**
- * La cuenta atrás y la ciudad que Michi traía de fábrica ya no vienen puestas. Quien la usaba
- * antes de este cambio las conserva: se escriben una vez en su settings.json si no las tenía ahí.
+ * Lo que Michi traía de fábrica y ya no trae: la cuenta atrás y la ciudad del clima (primera marca), y
+ * el modelo y el programa de Gemini, los relojes mundiales y «Usar mi PC» encendido (segunda). Quien ya
+ * la usaba los conserva: se escriben una vez en su settings.json si no los tenía ahí.
  * Va antes de applyDraftLookOnce: su marca dice si esta instalación ya se había usado.
  */
-const OLD_DEFAULTS = Object.freeze({ countdownDate: '2026-12-31', countdownTitle: 'Fin de Campuslands', weatherCity: 'Bucaramanga', weatherLat: 7.1193, weatherLon: -73.1227 });
+const OLD_DEFAULTS = Object.freeze({
+  countdownDate: '2026-12-31', countdownTitle: 'Fin de Campuslands', weatherCity: 'Bucaramanga', weatherLat: 7.1193, weatherLon: -73.1227,
+  geminiModel: 'gemini-4-helium-xhigh', geminiCli: 'agy', worldClockCities: Object.freeze(['America/Bogota', 'Europe/Madrid']), aiUseComputer: true,
+});
 const OLD_DEFAULTS_MARK = 'michiEmptyDefaults';
+const OLD_TASTES_MARK = 'michiCleanDefaults';
 
 function keepOldDefaultsOnce() {
   const data = readConfigJson('settings.json');
   if (data === undefined && fs.existsSync(path.join(getConfigDir(), 'settings.json'))) return false; // mal escrito: no se toca
-  if (data?.[OLD_DEFAULTS_MARK] === 1) return false;
-  const used = data?.[DRAFT_LOOK_MARK] === 1 || Boolean(app?.isPackaged && fs.existsSync(path.join(getConfigDir(), 'settings.json')));
+  const places = data?.[OLD_DEFAULTS_MARK] !== 1, tastes = data?.[OLD_TASTES_MARK] !== 1;
+  if (!places && !tastes) return false;
+  const used = data?.[DRAFT_LOOK_MARK] === 1 || !places || Boolean(app?.isPackaged && fs.existsSync(path.join(getConfigDir(), 'settings.json')));
   const keep = {};
-  if (used) {
-    const missing = (key) => data?.[key] === undefined;
+  const missing = (key) => data?.[key] === undefined;
+  if (used && places) {
     for (const key of ['countdownDate', 'countdownTitle']) if (missing(key)) keep[key] = OLD_DEFAULTS[key];
     // con otra ciudad escrita, sus coordenadas las busca main/weather.js
     if (missing('weatherCity')) keep.weatherCity = OLD_DEFAULTS.weatherCity;
     if (missing('weatherCity') && missing('weatherLat') && missing('weatherLon')) Object.assign(keep, { weatherLat: OLD_DEFAULTS.weatherLat, weatherLon: OLD_DEFAULTS.weatherLon });
   }
-  return saveSettings({ ...keep, [OLD_DEFAULTS_MARK]: 1 });
+  if (used && tastes) {
+    for (const key of ['geminiModel', 'geminiCli', 'worldClockCities', 'aiUseComputer']) if (missing(key)) keep[key] = OLD_DEFAULTS[key];
+  }
+  return saveSettings({ ...keep, [OLD_DEFAULTS_MARK]: 1, [OLD_TASTES_MARK]: 1 });
 }
 
 /**

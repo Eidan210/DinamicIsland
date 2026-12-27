@@ -55,19 +55,20 @@ function formatCityTime(tz, now, hour12) {
 
 function render(now = new Date()) {
   if (!city1NameEl || !city2NameEl) return;
-  const cities = state.settings?.worldClockCities || ['America/Bogota', 'Europe/Madrid'];
+  const cities = state.settings?.worldClockCities || [];
   const hour12 = state.settings?.hour12;
 
-  const tz1 = cities[0] || 'America/Bogota';
-  const tz2 = cities[1] || 'Europe/Madrid';
+  // sin ciudades: tu hora, y dónde se ponen
+  const tz1 = cities[0] || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tz2 = cities[1];
 
   setText(city1NameEl, cleanCityName(tz1));
   setText(city1TimeEl, formatCityTime(tz1, now, hour12));
   setText(city1OffsetEl, getOffsetString(tz1, now));
 
-  setText(city2NameEl, cleanCityName(tz2));
-  setText(city2TimeEl, formatCityTime(tz2, now, hour12));
-  setText(city2OffsetEl, getOffsetString(tz2, now));
+  setText(city2NameEl, tz2 ? cleanCityName(tz2) : 'Otra ciudad');
+  setText(city2TimeEl, tz2 ? formatCityTime(tz2, now, hour12) : '--:--');
+  setText(city2OffsetEl, tz2 ? getOffsetString(tz2, now) : 'Ponla en Ajustes');
 }
 
 export const worldClockWidget = {

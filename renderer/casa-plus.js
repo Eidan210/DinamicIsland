@@ -744,35 +744,16 @@ function initTandaI() {
   notch.plus.onTimeline?.(() => loadPrivacy());
 }
 
-// --- Tanda J: material, rebote y asistente de inicio -------------------------
-
-/** Material de la isla = cristal sí/no + tinte. Sin morados. */
-export const MATERIALS = {
-  solid: { glass: false },
-  dark: { glass: true, glassTint: '#101014' },
-  graphite: { glass: true, glassTint: '#2c2c2e' },
-  navy: { glass: true, glassTint: '#0b1a2e' },
-};
-
-export function materialOf(settings) {
-  if (!settings?.glass) return 'solid';
-  const tint = String(settings.glassTint || '').toLowerCase();
-  return Object.keys(MATERIALS).find((key) => MATERIALS[key].glassTint === tint) || '';
-}
+// --- Tanda J: rebote y asistente de inicio -------------------------
 
 let designSettings = {};
 
 function renderDesign(settings) {
   designSettings = settings || designSettings;
-  const material = materialOf(designSettings);
-  document.querySelectorAll('.material-preset').forEach((button) => {
-    button.setAttribute('aria-checked', String(button.dataset.material === material));
-  });
   const bounce = designSettings.springBounce || 'normal';
   document.querySelectorAll('.bounce-option').forEach((button) => {
     button.setAttribute('aria-checked', String(button.dataset.bounce === bounce));
   });
-  document.querySelectorAll('.setup-island-material').forEach((island) => { island.dataset.material = material || 'dark'; });
   document.querySelectorAll('[data-setup-key]').forEach((box) => { box.checked = designSettings[box.dataset.setupKey] !== false; });
 }
 
@@ -813,7 +794,7 @@ function openIslandEditor() {
 }
 
 let setupStep = 0;
-const SETUP_LAST = 4;
+const SETUP_LAST = 3;
 
 function showSetupStep(step) {
   setupStep = Math.max(0, Math.min(SETUP_LAST, step));
@@ -824,7 +805,7 @@ function showSetupStep(step) {
   $('setup-skip').hidden = setupStep === SETUP_LAST;
   $('setup-next').textContent = setupStep === 0 ? 'Empezar' : setupStep === SETUP_LAST ? 'Terminar' : 'Siguiente';
   wizard.querySelector(`.setup-step[data-step="${setupStep}"] h2`)?.focus?.();
-  if (setupStep === 2) requestAnimationFrame(() => playBounce(designSettings.springBounce || 'normal'));
+  if (setupStep === 1) requestAnimationFrame(() => playBounce(designSettings.springBounce || 'normal'));
 }
 
 function openSetup() {
@@ -842,9 +823,6 @@ function closeSetup(done) {
 }
 
 function initTandaJ() {
-  document.querySelectorAll('.material-preset').forEach((button) => {
-    button.addEventListener('click', () => { void saveMany(MATERIALS[button.dataset.material] || {}); });
-  });
   document.querySelectorAll('.bounce-option').forEach((button) => {
     button.addEventListener('click', () => {
       void saveMany({ springBounce: button.dataset.bounce });

@@ -15,7 +15,7 @@ describe('Fase 13 — Widgets nuevos para Home', () => {
     it('DEFAULT_SETTINGS incluye las opciones de los nuevos widgets', () => {
       assert.strictEqual(DEFAULT_SETTINGS.countdownDate, '');
       assert.strictEqual(DEFAULT_SETTINGS.countdownTitle, '');
-      assert.deepStrictEqual(DEFAULT_SETTINGS.worldClockCities, ['America/Bogota', 'Europe/Madrid']);
+      assert.deepStrictEqual(DEFAULT_SETTINGS.worldClockCities, [], 'cada quien pone las suyas');
       assert.strictEqual(DEFAULT_SETTINGS.weather, false, 'El clima debe estar apagado por defecto');
       assert.strictEqual(DEFAULT_SETTINGS.weatherCity, '');
       assert.strictEqual(DEFAULT_SETTINGS.weatherLat, null);

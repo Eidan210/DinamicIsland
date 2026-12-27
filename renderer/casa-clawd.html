@@ -287,17 +287,6 @@
           </button>
         </div>
         <h4 class="settings-heading">Windows y región</h4>
-        <div class="form-group">
-          <label for="setting-theme">Tema de color</label>
-          <span class="select-wrap">
-            <select id="setting-theme" data-key="theme" class="select-field">
-              <option value="auto">Automático (según Windows)</option>
-              <option value="dark">Oscuro</option>
-              <option value="light">Claro</option>
-            </select>
-            <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"></use></svg>
-          </span>
-        </div>
         <div class="form-group-toggle" data-search-keywords="saludo buenos días tardes noches">
           <input type="checkbox" id="setting-greeting" data-key="greeting" class="toggle-cb">
           <label for="setting-greeting">Saludo al encender: buenos días, tardes o noches con lo primero de tu agenda</label>
@@ -449,15 +438,7 @@
             </div>
           </div>
         </div>
-        <h4 class="settings-heading">Luz y materiales</h4>
-        <div class="form-group-toggle" data-search-keywords="vidrio material">
-          <input type="checkbox" id="setting-glass" data-key="glass" class="toggle-cb">
-          <label for="setting-glass">Cristal simulado (translúcido, con brillo en el borde)</label>
-        </div>
-        <div class="form-group" data-search-keywords="vidrio color">
-          <label for="setting-glassTint">Tinte del cristal</label>
-          <input type="color" id="setting-glassTint" data-key="glassTint" class="input-color">
-        </div>
+        <h4 class="settings-heading">Luz y fondo</h4>
         <div class="form-group" data-search-keywords="fondo foto imagen color panel">
           <label for="setting-islandBackground">Fondo del panel abierto</label>
           <span class="select-wrap">
@@ -954,7 +935,7 @@
         </div>
         <div class="form-group">
           <label for="setting-geminiModel">Modelo de Gemini</label>
-          <input type="text" id="setting-geminiModel" data-key="geminiModel" class="input-text" placeholder="gemini-4-helium-xhigh">
+          <input type="text" id="setting-geminiModel" data-key="geminiModel" class="input-text" placeholder="Automático">
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-aiActiveAppChip" data-key="aiActiveAppChip" class="toggle-cb">
@@ -1461,7 +1442,7 @@
           <button type="button" class="plus-profile" data-profile="noche" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-w-moon"></use></svg>
             <strong>Noche</strong>
-            <small>Tema oscuro, no molestar y animaciones según Windows.</small>
+            <small>Sin brillo, no molestar y animaciones según Windows.</small>
           </button>
         </div>
         <div class="plus-profile-bar" id="plus-profile-bar" hidden>
@@ -1611,15 +1592,6 @@
         <ul class="routine-list privacy-list" id="privacy-list" aria-label="Lo que Michi recuerda en este PC"></ul>
 
         <h4 class="settings-heading">Diseño de la isla</h4>
-        <div class="form-group design-material-row" data-search-keywords="material vidrio cristal solido grafito azul">
-          <label id="design-material-label">Material</label>
-          <div class="material-presets" id="design-material" role="radiogroup" aria-labelledby="design-material-label">
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="solid"><span class="material-swatch" data-swatch="solid" aria-hidden="true"></span><span>Sólido</span></button>
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="dark"><span class="material-swatch" data-swatch="dark" aria-hidden="true"></span><span>Vidrio oscuro</span></button>
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="graphite"><span class="material-swatch" data-swatch="graphite" aria-hidden="true"></span><span>Vidrio grafito</span></button>
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="navy"><span class="material-swatch" data-swatch="navy" aria-hidden="true"></span><span>Vidrio azul noche</span></button>
-          </div>
-        </div>
         <div class="form-group" data-search-keywords="muelle animacion rebote">
           <label for="setting-springBounce">Rebote de las animaciones</label>
           <span class="select-wrap">
@@ -1636,7 +1608,7 @@
           <button type="button" class="btn-secondary" id="btn-setup-open">Abrir el asistente de inicio</button>
           <button type="button" class="btn-secondary" data-open-island-editor>Ordenar y ocultar páginas</button>
         </div>
-        <p class="field-hint">El material y el rebote cambian la isla al momento. Para el orden de las páginas y qué píldoras salen, usa «Píldoras y páginas».</p>
+        <p class="field-hint">El rebote cambia la isla al momento. Para el orden de las páginas y qué píldoras salen, usa «Píldoras y páginas».</p>
 
         <h4 class="settings-heading">Tus comandos de voz</h4>
         <ul class="routine-list" id="plus-routines" aria-label="Tus comandos de voz"></ul>
@@ -1873,24 +1845,13 @@
 
   <!-- Asistente de inicio de Michi Premium (renderer/casa-plus.js) -->
   <dialog class="setup-wizard" id="setup-wizard" aria-labelledby="setup-title">
-    <div class="setup-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="setup-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <section class="setup-step" data-step="0">
       <div class="setup-hero" aria-hidden="true"><span class="setup-island"><span class="setup-island-dot"></span></span></div>
       <h2 id="setup-title" tabindex="-1">Te damos la bienvenida a Michi Premium</h2>
       <p>En un minuto dejamos la isla a tu gusto. Todo se puede cambiar luego aquí, en Ajustes.</p>
     </section>
     <section class="setup-step" data-step="1" hidden>
-      <div class="setup-hero" aria-hidden="true"><span class="setup-island setup-island-material"><span class="setup-island-dot"></span></span></div>
-      <h2 tabindex="-1">Elige el material</h2>
-      <p>El vidrio deja ver un poco lo que hay detrás y brilla en el borde.</p>
-      <div class="material-presets" role="radiogroup" aria-label="Material de la isla">
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="solid"><span class="material-swatch" data-swatch="solid" aria-hidden="true"></span><span>Sólido</span></button>
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="dark"><span class="material-swatch" data-swatch="dark" aria-hidden="true"></span><span>Vidrio oscuro</span></button>
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="graphite"><span class="material-swatch" data-swatch="graphite" aria-hidden="true"></span><span>Vidrio grafito</span></button>
-            <button type="button" class="material-preset" role="radio" aria-checked="false" data-material="navy"><span class="material-swatch" data-swatch="navy" aria-hidden="true"></span><span>Vidrio azul noche</span></button>
-      </div>
-    </section>
-    <section class="setup-step" data-step="2" hidden>
       <div class="bounce-demo setup-bounce" aria-hidden="true"><span class="bounce-demo-pill"></span></div>
       <h2 tabindex="-1">¿Cuánto rebote?</h2>
       <p>Así se mueven la isla y sus paneles al abrirse. Toca uno para verlo.</p>
@@ -1900,7 +1861,7 @@
         <button type="button" class="bounce-option" role="radio" aria-checked="false" data-bounce="vivo"><strong>Vivo</strong><span>Rebota un poco más</span></button>
       </div>
     </section>
-    <section class="setup-step" data-step="3" hidden>
+    <section class="setup-step" data-step="2" hidden>
       <h2 tabindex="-1">Lo que quieres que haga Michi</h2>
       <p>Todo se queda en este PC. Puedes apagarlo cuando quieras.</p>
       <div class="setup-features">
@@ -1910,7 +1871,7 @@
         <label class="setup-feature"><input type="checkbox" data-setup-key="writeForYou"><span><strong>Escribe por ti</strong><small>Borradores que lees y copias tú.</small></span></label>
       </div>
     </section>
-    <section class="setup-step" data-step="4" hidden>
+    <section class="setup-step" data-step="3" hidden>
       <div class="setup-hero" aria-hidden="true"><span class="setup-check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
       <h2 tabindex="-1">Todo listo</h2>
       <p>En la isla, pulsa <kbd>Ctrl</kbd> <kbd>K</kbd> para encontrar cualquier función. El orden de las páginas lo cambias en «Píldoras y páginas».</p>

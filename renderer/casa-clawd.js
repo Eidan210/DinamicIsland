@@ -71,9 +71,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Sincronización previa a la hidratación para evitar destello oscuro o movimiento antes de leer ajustes.
-  const systemLight = window.matchMedia('(prefers-color-scheme: light)');
   const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  setData(root, 'theme', systemLight.matches ? 'light' : 'dark');
+  setData(root, 'theme', 'dark');
   setData(root, 'reduceMotion', systemReduced.matches);
 
   let saveQueue = Promise.resolve();
@@ -330,7 +329,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     'btn-open-file-tray': 'Convertir y enviar archivos',
     'btn-jump-pages': 'Orden y visibilidad de páginas',
     'btn-reset-offset': 'Restablecer desfase de letra a 0 s',
-    'design-material': 'Material de la isla (sólido o vidrio)',
     'btn-setup-open': 'Asistente de inicio',
   };
 
@@ -543,9 +541,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       return field.row.querySelector('[data-mascot-choice][aria-pressed="true"]')
         || field.row.querySelector('[data-mascot-choice]');
     }
-    if (field.input.id === 'design-material') {
-      return field.input.querySelector('[aria-checked="true"]') || field.input.querySelector('button');
-    }
     if (field.isHeading) {
       field.input.tabIndex = -1;
       return field.input;
@@ -595,7 +590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       emptyCard.className = 'search-empty-card';
       emptyCard.appendChild(createSpriteIcon('i-search', 'search-empty-icon'));
       const emptyHint = document.createElement('small');
-      emptyHint.textContent = 'Prueba con «tema», «píldora» o «atajo». Pulsa Esc para volver.';
+      emptyHint.textContent = 'Prueba con «fondo», «píldora» o «atajo». Pulsa Esc para volver.';
       emptyCard.append(emptyHint);
       resultList.replaceChildren(emptyCard);
     } else {
@@ -780,7 +775,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.removeEventListener('keydown', onDocumentKeyDown);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     if (onSystemMediaChange) {
-      systemLight.removeEventListener?.('change', onSystemMediaChange);
       systemReduced.removeEventListener?.('change', onSystemMediaChange);
     }
     window.removeEventListener?.('pagehide', cleanup);
@@ -809,11 +803,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     brandIcon.dataset.michi = 'true';
   }
 
-  // La Casa sigue el tema de Notch: "auto" = el de Windows, "light" o "dark" lo fijan.
+  // Ajustes va siempre en oscuro, como la isla.
   function applyTheme(data) {
-    const choice = data && data.theme;
-    const light = choice === 'light' || (choice !== 'dark' && systemLight.matches);
-    setData(root, 'theme', light ? 'light' : 'dark');
+    setData(root, 'theme', 'dark');
     setData(root, 'christmas', data?.christmasDecor === true);
     const animMode = data?.animations || (systemReduced.matches ? 'system' : 'always');
     setData(root, 'animations', animMode);
@@ -875,7 +867,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     setData(previewMini, 'shape', restShape);
     setText(previewClosedLabel, { bar: 'Tras inactividad', mini: 'Isla cerrada', pill: 'Al cerrar el panel' }[restShape]);
     setData(preview, 'clock', data.islandClock !== false);
-    setData(preview, 'glass', data.glass === true);
     setData(preview, 'face', data.clawd === false ? 'eyes' : 'clawd');
     updateMascotPreviews(data);
     const clockKey = `${data.locale || 'es-ES'}:${data.hour12 === true}:${root.dataset.closedContent}:${restShape}`;
@@ -941,9 +932,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     applyTheme(data);
     updatePreview(data);
     updateClaudeConfigPreview(data.aiPort);
-    const themeName = { dark: 'Oscuro', light: 'Claro', auto: 'Automático' }[data.theme] || 'Automático';
     const styleName = { notch: 'Clásica', attached: 'Integrada', floating: 'Flotante' }[data.islandStyle] || 'Clásica';
-    setText(document.getElementById('summary-appearance'), `${themeName} · ${styleName}${data.glass === true ? ' · Cristal' : ''}`);
+    setText(document.getElementById('summary-appearance'), styleName);
     setText(document.getElementById('summary-display'), data.autoHide !== false ? 'Isla compacta al cerrar' : 'Píldora al cerrar');
     setText(document.getElementById('summary-focus'), `${data.focusTargetMinutes || 120} min de objetivo diario`);
 
@@ -1375,7 +1365,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   applySettingsToUI(settings);
   revealSection(sections.get(currentSection));
   onSystemMediaChange = () => applyTheme(currentSettings());
-  systemLight.addEventListener?.('change', onSystemMediaChange);
   systemReduced.addEventListener?.('change', onSystemMediaChange);
 
   function setSaveStatus(status, text) {

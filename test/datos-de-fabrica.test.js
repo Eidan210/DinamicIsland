@@ -26,8 +26,9 @@ function start(saved) {
     console.warn = console.log = () => {};
     config.keepOldDefaultsOnce(); config.applyDraftLookOnce(); config.keepOldDefaultsOnce();
     const s = config.loadSettings();
-    process.stdout.write(JSON.stringify([s.countdownTitle, s.countdownDate, s.weatherCity, s.weatherLat]));`], { encoding: 'utf8' });
-  return { values: JSON.parse(out.slice(out.lastIndexOf('['))), file };
+    process.stdout.write(JSON.stringify([s.countdownTitle, s.countdownDate, s.weatherCity, s.weatherLat, s]));`], { encoding: 'utf8' });
+  const values = JSON.parse(out.slice(out.indexOf('["')));
+  return { settings: values.pop(), values, file };
 }
 
 test('una instalación nueva sale sin ciudad ni cuenta atrás', () => {
@@ -37,6 +38,24 @@ test('una instalación nueva sale sin ciudad ni cuenta atrás', () => {
 test('quien ya usaba Michi conserva lo que tenía, también lo que nunca llegó a guardarse', () => {
   assert.deepEqual(start({ michiRedesignLook: 1, scale: 100 }).values, ['Fin de Campuslands', '2026-12-31', 'Bucaramanga', 7.1193]);
   assert.deepEqual(start({ michiRedesignLook: 1, michiEmptyDefaults: 0, weatherCity: 'Floridablanca', weatherLat: 7.06, weatherLon: -73.09, countdownTitle: 'Vacaciones', countdownDate: '2027-01-05' }).values, ['Vacaciones', '2027-01-05', 'Floridablanca', 7.06]);
+});
+
+const tastes = ({ geminiModel, geminiCli, worldClockCities, aiUseComputer }) => ({ geminiModel, geminiCli, worldClockCities, aiUseComputer });
+
+test('una instalación nueva no trae los gustos de nadie y «Usar mi PC» viene apagado', () => {
+  assert.deepEqual(tastes(start().settings), { geminiModel: '', geminiCli: 'auto', worldClockCities: [], aiUseComputer: false });
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/index.html'), 'utf8'), /id="chat-computer" type="checkbox" switch \/>/);
+  const { extraResources } = require('../package.json').build;
+  assert.deepEqual(extraResources.find((r) => r.from === 'config').filter, ['links.json'], 'el instalador no lleva tu settings.json');
+});
+
+test('quien ya usaba Michi conserva su IA, sus relojes y «Usar mi PC» como estaban', () => {
+  const old = { geminiModel: 'gemini-4-helium-xhigh', geminiCli: 'agy', worldClockCities: ['America/Bogota', 'Europe/Madrid'], aiUseComputer: true };
+  assert.deepEqual(tastes(start({ michiRedesignLook: 1 }).settings), old);
+  assert.deepEqual(tastes(start({ michiEmptyDefaults: 1, countdownTitle: '' }).settings), old, 'también desde la etapa 1');
+  const chosen = { geminiModel: 'gemini-3-pro', geminiCli: 'gemini', worldClockCities: ['Asia/Tokyo'], aiUseComputer: false };
+  assert.deepEqual(tastes(start({ michiRedesignLook: 1, michiEmptyDefaults: 1, ...chosen }).settings), chosen, 'lo elegido no se toca');
+  assert.equal(start({ michiRedesignLook: 1, michiEmptyDefaults: 1, michiCleanDefaults: 1 }).settings.aiUseComputer, false, 'pasa una sola vez');
 });
 
 test('si luego lo borras, no vuelve; y un archivo mal escrito no se toca', () => {

@@ -1,6 +1,6 @@
 'use strict';
 
-// Premium · tanda J: animaciones con rebote, material de vidrio, buscador de la
+// Premium · tanda J: animaciones con rebote, buscador de la
 // Casa y asistente de inicio.
 
 const test = require('node:test');
@@ -51,17 +51,17 @@ test('ajustes: springBounce y setupDone se validan', () => {
   assert.equal(config.validateSettings({ ...config.DEFAULT_SETTINGS, springBounce: 'vivo', setupDone: true }).springBounce, 'vivo');
 });
 
-test('material: los presets usan el cristal que ya existe y ninguno es morado', () => {
-  const src = read('renderer/casa-plus.js');
-  const block = src.slice(src.indexOf('export const MATERIALS'), src.indexOf('export function materialOf'));
-  const tints = [...block.matchAll(/#([0-9a-f]{6})/gi)].map(m => m[1]);
-  assert.deepEqual(tints, ['101014', '2c2c2e', '0b1a2e']);
-  for (const hex of tints) {
-    const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
-    assert.ok(!(r > g + 8 && b > g + 8), `${hex} no debe ser morado`);
-  }
+test('el tema claro, el cristal y su tinte ya no están: el diseño nuevo es oscuro y macizo', () => {
+  const settings = config.validateSettings({ theme: 'light', glass: true, glassTint: '#ff0000' });
+  for (const key of ['theme', 'glass', 'glassTint']) assert.ok(!(key in settings), `${key} no cuenta aunque siga en tu archivo`);
   const html = read('renderer/casa-clawd.html');
-  for (const key of ['solid', 'dark', 'graphite', 'navy']) assert.match(html, new RegExp(`data-material="${key}"`));
+  assert.doesNotMatch(html, /data-key="(theme|glass|glassTint)"|material-preset/);
+  // el asistente tiene un punto por paso y los pasos van seguidos
+  const steps = [...html.matchAll(/class="setup-step" data-step="(\d)"/g)].map((m) => Number(m[1]));
+  assert.deepEqual(steps, [0, 1, 2, 3]);
+  assert.equal(html.match(/<div class="setup-dots"[^>]*>(.*?)<\/div>/)[1].split('</span>').length - 1, steps.length);
+  assert.match(read('renderer/casa-plus.js'), /const SETUP_LAST = 3;/);
+  assert.match(read('main/theme.js'), /themeSource = 'dark'/);
 });
 
 test('rebote: solo en Premium y la Casa tiene su control', () => {
@@ -80,7 +80,7 @@ test('buscador: cada ajuste lleva el título de su apartado y los apartados sin 
 test('asistente: se abre una vez en Premium, se puede saltar y guarda setupDone', () => {
   const html = read('renderer/casa-clawd.html');
   assert.match(html, /<dialog class="setup-wizard" id="setup-wizard"/);
-  assert.equal((html.match(/class="setup-step"/g) || []).length, 5);
+  assert.equal((html.match(/class="setup-step"/g) || []).length, 4);
   for (const key of ['knowMe', 'timeline', 'studyStreak', 'writeForYou']) {
     assert.match(html, new RegExp(`data-setup-key="${key}"`));
     assert.ok(key in config.DEFAULT_SETTINGS);
