@@ -123,6 +123,35 @@ function hideIslandForNativeCapture() {
   showFadedIsland();
 }
 
+// La pantalla de «Copiar texto» tapa el monitor entero y Windows la toma por un juego en pantalla
+// completa: Michi escondía la isla y, como al quitarla no cambiaba la ventana activa, no volvía (había
+// que llamarla con Ctrl + Alt + T). Mientras está abierta (y un momento después) eso no cuenta, y al
+// quitarla el ayudante vuelve a mirar.
+const OWN_SCREEN_GRACE_MS = 1500;
+let ownScreen = false;
+let ownScreenUntil = 0;
+let fullscreenAtStart = false;
+function startOwnScreen() {
+  ownScreen = true;
+  fullscreenAtStart = Boolean(state.fullscreenHidden);
+  sendToHelper('fullscreen pause');
+}
+function endOwnScreen() {
+  if (!ownScreen) return;
+  ownScreen = false;
+  ownScreenUntil = Date.now() + OWN_SCREEN_GRACE_MS;
+  // si aun así se marcó «pantalla completa» por la pantalla de Michi, se quita (antes ya no lo estaba)
+  if (!fullscreenAtStart && state.fullscreenHidden) {
+    try { require('./window').setFullscreenHidden(false); } catch {}
+  }
+  sendToHelper('fullscreen resume');
+}
+/** ¿Lo que el ayudante ve en pantalla completa es la pantalla de «Copiar texto»? Entonces no es un juego. */
+function ownScreenUp() {
+  if (ownScreen && !ocrSelect.isOpen() && !ocrState.capturing) endOwnScreen(); // por si algo la cerró sin avisar
+  return ownScreen || Date.now() < ownScreenUntil;
+}
+
 /** La isla en la pantalla (en puntos): su centro, su borde de arriba y el zoom de la ventana. */
 function islandSpot() {
   try {
@@ -219,15 +248,20 @@ function startOcrCapture(options = {}) {
   // Lector preciso (PaddleOCR): pantalla nueva de selección. Si falla, el de Windows.
   if (precise) {
     const select = ocrSelect;
+    startOwnScreen();
     select.initIpc();
     sendToRenderer('ocr:status', getOcrStatus());
     void select.open({
       island,
       beforeCapture: hideFadedIslandForCapture,
+      onClosed: endOwnScreen,
       afterCapture: showIslandStillFaded,
       animations: state.settings?.animations,
       onDone: (text, action) => {
-        const shown = waitCardShown();
+        // con la isla oculta a propósito (o en pantalla completa) no hay tarjeta que esperar
+        const { win } = state;
+        const showing = win && !win.isDestroyed() && !state.isPaused && !(state.fullscreenHidden && fullscreenAtStart);
+        const shown = showing ? waitCardShown() : null;
         handleOcrMessage({ event: 'result', text, then: action, engine: 'paddle', from: island ? SCAN_PILL : null });
         return shown;
       },
@@ -242,7 +276,11 @@ function startOcrCapture(options = {}) {
         hideIslandForNativeCapture();
         startNativeCapture(requestedLanguage);
       },
-    }).then((opened) => { if (!opened && ocrState.capturing) { hideIslandForNativeCapture(); startNativeCapture(requestedLanguage); } });
+    }).then((opened) => {
+      if (opened) return;
+      endOwnScreen();
+      if (ocrState.capturing) { hideIslandForNativeCapture(); startNativeCapture(requestedLanguage); }
+    });
     return { ok: true };
   }
 
@@ -439,6 +477,7 @@ function initOcr() {
 
 module.exports = {
   cardShown,
+  ownScreenUp,
   islandFadedOut,
   initOcr,
   startOcrCapture,

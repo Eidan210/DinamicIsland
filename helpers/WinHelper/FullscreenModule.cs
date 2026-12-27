@@ -51,6 +51,9 @@ internal static class FullscreenModule
     private static IntPtr _hook;
     private static bool _appBarRegistered;
     private static volatile bool _isFullscreen;
+    // «Copiar texto» con el lector preciso: su pantalla (de Electron) tapa el monitor y no es un juego.
+    // Mientras está abierta no se mira la pantalla completa, igual que con el selector de Windows.
+    private static volatile bool _paused;
     public static bool IsFullscreen => _isFullscreen;
     private static readonly object StateLock = new();
 
@@ -199,7 +202,7 @@ internal static class FullscreenModule
         uint dwEventThread,
         uint dwmsEventTime)
     {
-        if (OcrModule.IsCapturing || IsOcrOverlayWindow(hwnd)) return;
+        if (OcrModule.IsCapturing || _paused || IsOcrOverlayWindow(hwnd)) return;
         // Al cambiar de ventana, verificamos si la ventana activa está en pantalla completa
         CheckFullscreenState(null);
         ActiveAppModule.OnForegroundChanged(hwnd);
@@ -207,11 +210,35 @@ internal static class FullscreenModule
 
     public static void RefreshState() => CheckFullscreenState(null);
 
+    /// <summary>
+    /// «fullscreen pause» al abrir la pantalla de «Copiar texto» de Michi y «fullscreen resume» al quitarla
+    /// (vuelve a mirar al momento, ya sin ella). «fullscreen refresh» solo vuelve a mirar.
+    /// </summary>
+    public static bool TryRunCommand(string command, string? argument)
+    {
+        if (command != "fullscreen") return false;
+        switch (argument?.Trim().ToLowerInvariant() ?? "")
+        {
+            case "pause":
+                _paused = true;
+                return true;
+            case "resume":
+                _paused = false;
+                CheckFullscreenState(null);
+                return true;
+            case "refresh":
+                CheckFullscreenState(null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static void CheckFullscreenState(bool? hintEntering)
     {
         try
         {
-            if (OcrModule.IsCapturing) return;
+            if (OcrModule.IsCapturing || _paused) return;
             var currentFg = GetForegroundWindow();
             if (currentFg != IntPtr.Zero && IsOcrOverlayWindow(currentFg)) return;
 

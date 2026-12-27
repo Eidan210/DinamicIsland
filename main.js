@@ -317,7 +317,10 @@ if (!hasSingleInstanceLock) {
     require('./main/hey-michi').initHeyMichi();
     updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
     helper.onHelperMessage('fullscreen', (msg) => {
-      notchWindow.setFullscreenHidden(Boolean(msg && msg.active));
+      const active = Boolean(msg && msg.active);
+      // la pantalla de «Copiar texto» tapa el monitor, pero es de Michi: no esconde la isla
+      if (active && require('./main/ocr').ownScreenUp()) return;
+      notchWindow.setFullscreenHidden(active);
     });
 
     systemTray.initSystemTray();

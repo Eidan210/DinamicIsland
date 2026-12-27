@@ -110,6 +110,7 @@ internal static class Program
                     && !GamingModule.TryRunCommand(command, argument)
                     && !ComputerModule.TryRunCommand(command, argument)
                     && !OcrModule.TryRunCommand(command, argument)
+                    && !FullscreenModule.TryRunCommand(command, argument)
                     && !NotificationsModule.TryRunCommand(command, argument)
                     && !RestartRecoveryModule.TryRunCommand(command, argument)
                     && !WakeModule.TryRunCommand(command, argument)

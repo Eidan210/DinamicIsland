@@ -316,16 +316,17 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
 });
 
 describe('«Copiar texto» en Michi (main/ocr.js) con el lector preciso', () => {
-  function loadOcr(selectFake, win = null) {
+  function loadOcr(selectFake, win = null, appState = { settings: {} }, keep = false) {
     const sent = { helper: [], renderer: [], quick: [] };
+    appState.win = win;
     const fakes = {
       electron: { clipboard: { writeText: (t) => { sent.clip = t; } }, shell: {} },
-      './state': { state: { settings: {}, win } },
+      './state': { state: appState },
       './bridge': { sendToRenderer: (channel, data) => sent.renderer.push([channel, data]) },
       './helper': { sendToHelper: line => sent.helper.push(line), onHelperMessage: () => {}, onHelperStatus: () => {}, getHelperStatus: () => 'ok' },
       './notices': { addNotice: () => {}, clearNotice: () => {} },
       './ai-quick': { openAiQuick: (d) => sent.quick.push(d), closeAiQuick: () => {} },
-      './window': { setExpanded: () => {} },
+      './window': { setExpanded: () => {}, setFullscreenHidden: (v) => { appState.fullscreenHidden = v; sent.fullscreen = v; } },
       './voice': { cancelVoice: () => {} },
       './diag-log': { diag: () => {} },
       './ocr-paddle/client': { isAvailable: () => true },
@@ -338,6 +339,8 @@ describe('«Copiar texto» en Michi (main/ocr.js) con el lector preciso', () => 
     };
     const file = require.resolve('../main/ocr.js');
     delete require.cache[file];
+    // keep: los require de después (dentro de main/ocr.js) siguen viendo los módulos falsos hasta done()
+    if (keep) return { ocr: require(file), sent, done: () => { Module._load = original; } };
     try { return { ocr: require(file), sent }; } finally { Module._load = original; }
   }
 
@@ -380,6 +383,52 @@ describe('«Copiar texto» en Michi (main/ocr.js) con el lector preciso', () => 
     ocr.cardShown();
     await shown;
     assert.deepEqual(calls.filter(c => c === 'hide' || c === 'show'), ['hide', 'show']);
+  });
+
+  // En Windows la pantalla del escaneo tapa el monitor y el ayudante la tomaba por un juego en pantalla
+  // completa: la isla se escondía y al quitarla no volvía (había que llamarla con Ctrl + Alt + T).
+  for (const [exit, finish] of [
+    ['al copiar', (h) => h.onDone('Hola', 'copy')],
+    ['con Esc', (h) => h.onCancel()],
+    ['si el lector falla', (h) => h.onFallback('no cargó')],
+  ]) {
+    it(`la pantalla del escaneo no cuenta como pantalla completa y al quitarla se vuelve a mirar (${exit})`, async (t) => {
+      let hooks = null, open = false;
+      const appState = { settings: {}, fullscreenHidden: false };
+      const { ocr, sent, done } = loadOcr({ initIpc: () => {}, isOpen: () => open, close: () => {}, open: async (h) => { hooks = h; open = true; return true; } }, null, appState, true);
+      t.after(done);
+      ocr.startOcrCapture();
+      await tick();
+      assert.ok(sent.helper.includes('fullscreen pause'), 'el ayudante deja de mirar mientras está abierta');
+      assert.equal(ocr.ownScreenUp(), true, 'lo que vea en pantalla completa es la pantalla de Michi');
+      appState.fullscreenHidden = true; // por si llegó a marcarse (un ayudante viejo)
+      finish(hooks);
+      open = false;
+      hooks.onClosed();
+      assert.equal(appState.fullscreenHidden, false, 'la isla vuelve a su sitio');
+      assert.equal(sent.helper.at(-1), 'fullscreen resume', 'y el ayudante vuelve a mirar');
+      assert.equal(ocr.ownScreenUp(), true, 'un momento después aún no cuenta (Windows tarda en enterarse)');
+    });
+  }
+
+  it('si ya había algo en pantalla completa antes de empezar, la isla sigue escondida', async (t) => {
+    let hooks = null, open = false;
+    const appState = { settings: {}, fullscreenHidden: true };
+    const { ocr, done } = loadOcr({ initIpc: () => {}, isOpen: () => open, close: () => {}, open: async (h) => { hooks = h; open = true; return true; } }, null, appState, true);
+    t.after(done);
+    ocr.startOcrCapture();
+    await tick();
+    hooks.onCancel();
+    open = false;
+    hooks.onClosed();
+    assert.equal(appState.fullscreenHidden, true);
+  });
+
+  it('si la pantalla no llegó a abrirse, la pantalla completa vuelve a contar', async () => {
+    const { ocr, sent } = loadOcr({ initIpc: () => {}, isOpen: () => false, close: () => {}, open: async () => false });
+    ocr.startOcrCapture();
+    await tick();
+    assert.ok(sent.helper.includes('fullscreen resume'));
   });
 
   it('si falla, abre el selector de Windows', async () => {

@@ -185,7 +185,10 @@ function close(reason = 'cancel', detail = '', action = 'copy') {
   session = null;
   // cerrado mientras leía: se para el lector para no gastar procesador en algo que ya no se usa
   if (me.reading) { try { me.client.stop(); } catch {} }
-  const destroy = () => { for (const e of me.entries) { if (!e.win.isDestroyed()) e.win.destroy(); e.image = null; } };
+  const destroy = () => {
+    for (const e of me.entries) { if (!e.win.isDestroyed()) e.win.destroy(); e.image = null; }
+    me.hooks.onClosed?.(); // la pantalla ya no está: Michi vuelve a mirar si hay algo en pantalla completa
+  };
   if (reason === 'done') {
     // la isla se abre en su tarjeta debajo y la pantalla se quita justo después: sin hueco entre las dos
     // (si la isla avisa cuando ya pintó su tarjeta, se espera a eso: en un PC lento no se ve la isla vieja en medio)
