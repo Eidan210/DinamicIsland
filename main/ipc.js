@@ -152,6 +152,8 @@ function registerIpcHandlers() {
   onRendererRequest('app:get-version', () => (typeof app?.getVersion === 'function' ? app.getVersion() : '0.18.0'), { casa: true });
   onRendererRequest('theme:get', () => theme.getEffectiveTheme());
   onRendererRequest('notch:wait-launch-window', () => notchWindow.waitForLaunchWindow());
+  onRendererMessage('notch:open-welcome', () => notchWindow.setExpanded(true));
+  onRendererRequest('welcome:show', () => { sendToRenderer('welcome:show'); notchWindow.setExpanded(true); return true; }, { casa: true });
   onRendererMessage('notch:launch-greeting-finished', () => notchWindow.finishLaunchGreeting());
   onRendererMessage('notch:set-mouse-interactive', (interactive) => notchWindow.setMouseInteractive(interactive === true));
   onRendererMessage('notch:expand', () => notchWindow.setExpanded(true));

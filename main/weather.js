@@ -297,7 +297,8 @@ async function tick(always = false) {
 }
 
 /** ¿Falta preguntar en qué ciudad está? Solo si no hay ninguna y nunca se le preguntó. */
-const mustAsk = (settings) => wanted(settings) && !settings.weatherAsked && !cityOf(settings);
+// (con la bienvenida pendiente la ciudad se pregunta allí)
+const mustAsk = (settings) => wanted(settings) && settings.welcomeDone !== false && !settings.weatherAsked && !cityOf(settings);
 
 /** La primera vez se pregunta, una sola vez y pasado el saludo de la isla. `ask` devuelve false si ahora no puede. */
 function askCity() {

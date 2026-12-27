@@ -14,7 +14,7 @@
 
 import { initSelectMenus } from './select-menu.js';
 import { initCasaListas } from './casa-listas.js';
-import { initClaudeCard } from './casa-conexion.js';
+import { initClaudeCard, initWelcomeButton } from './casa-conexion.js';
 
 const $ = (id) => document.getElementById(id);
 const M = window.MichiIsla || null;
@@ -475,6 +475,7 @@ export function initCasaMichi() {
   buildToolbar();
   initCasaListas();
   initClaudeCard();
+  initWelcomeButton();
   document.querySelectorAll('.casa-section').forEach(buildSection);
   const plus = $('sec-plus');
   if (plus) buildPlus(plus);

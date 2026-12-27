@@ -1440,6 +1440,38 @@
           </div>
         </header>
 
+        <!-- La primera vez (bienvenida.js): nombre, ciudad y cómo se abre -->
+        <dialog class="michi-dialog michi-welcome" id="welcome" aria-label="Bienvenida a Michi">
+          <canvas class="welcome-michi" id="welcome-michi" aria-hidden="true"></canvas>
+          <form class="welcome-form" id="welcome-form" novalidate>
+            <section class="welcome-step">
+              <h2>Hola, soy Michi</h2>
+              <p>Vivo aquí arriba, en tu pantalla. ¿Cómo te llamas?</p>
+              <input id="welcome-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Tu nombre" aria-label="Tu nombre">
+            </section>
+            <section class="welcome-step" hidden>
+              <h2 id="welcome-place-title">¿En qué ciudad estás?</h2>
+              <p id="welcome-note" role="status"></p>
+              <input id="welcome-city" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Tu ciudad" aria-label="Tu ciudad">
+              <div class="welcome-places" id="welcome-places" hidden></div>
+            </section>
+            <section class="welcome-step" hidden>
+              <h2 id="welcome-done-title">Todo listo</h2>
+              <ul class="welcome-tips">
+                <li><span>Abrirme</span><b id="welcome-key-open"></b></li>
+                <li><span>Preguntar algo rápido</span><b id="welcome-key-ai"></b></li>
+                <li><span>Dictar en cualquier app</span><b id="welcome-key-voice"></b></li>
+                <li id="welcome-tip-search"><span>Buscar cualquier cosa, con el panel abierto</span><b><kbd>Ctrl</kbd><kbd>K</kbd></b></li>
+              </ul>
+            </section>
+            <footer>
+              <span class="welcome-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <button class="welcome-skip" id="welcome-skip" type="button">Saltar</button>
+              <button class="welcome-next" id="welcome-next" type="submit">Seguir</button>
+            </footer>
+          </form>
+        </dialog>
+
         <dialog class="michi-dialog action-palette" id="action-palette" aria-labelledby="action-palette-heading">
           <header class="michi-dialog-head">
             <span class="michi-dialog-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg></span>

@@ -177,6 +177,10 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   openFileTray: () => ipcRenderer.send('casa:open-tray'),
   openDataFolder: () => ipcRenderer.send('app:open-data-folder'),
   getVersion: () => ipcRenderer.invoke('app:get-version'),
+  /** La bienvenida de la primera vez: abrirla (la isla) y volver a verla (Ajustes). */
+  openWelcome: () => ipcRenderer.send('notch:open-welcome'),
+  showWelcome: () => ipcRenderer.invoke('welcome:show'),
+  onShowWelcome: (callback) => subscribe('welcome:show', () => callback()),
   waitForLaunchWindow: () => ipcRenderer.invoke('notch:wait-launch-window'),
   finishLaunchGreeting: () => ipcRenderer.send('notch:launch-greeting-finished'),
 

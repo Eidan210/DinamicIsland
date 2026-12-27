@@ -75,6 +75,7 @@ const DEFAULT_SETTINGS = {
   mascot: 'kitten', // 'kitten' (Michi) o 'clawd'
   christmasDecor: false, // detalles navideños discretos en la isla y la Casa
   greeting: true, // saludo de buenos días, tardes o noches al abrir Michi
+  welcomeDone: true, // false: falta la bienvenida de la primera vez (lo pone keepOldDefaultsOnce)
   greetingName: '', // cómo te llama Michi en el saludo (vacío = sin nombre)
   islandClock: true, // hora junto a Clawd en la isla compacta; false vuelve a centrarlo
   closedIslandContent: 'auto', // 'auto', 'mascot', 'clock', 'date' o 'both' en la isla cerrada
@@ -641,6 +642,7 @@ function validateSettings(data) {
   result.timeline = result.timeline !== false;
   result.springBounce = ['suave', 'normal', 'vivo'].includes(result.springBounce) ? result.springBounce : 'normal';
   result.setupDone = result.setupDone === true;
+  result.welcomeDone = result.welcomeDone !== false;
   result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
   result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
@@ -750,8 +752,8 @@ const OLD_TASTES_MARK = 'michiCleanDefaults';
 function keepOldDefaultsOnce() {
   const data = readConfigJson('settings.json');
   if (data === undefined && fs.existsSync(path.join(getConfigDir(), 'settings.json'))) return false; // mal escrito: no se toca
-  const places = data?.[OLD_DEFAULTS_MARK] !== 1, tastes = data?.[OLD_TASTES_MARK] !== 1;
-  if (!places && !tastes) return false;
+  const places = data?.[OLD_DEFAULTS_MARK] !== 1, tastes = data?.[OLD_TASTES_MARK] !== 1, welcome = data?.welcomeDone === undefined;
+  if (!places && !tastes && !welcome) return false;
   const used = data?.[DRAFT_LOOK_MARK] === 1 || !places || Boolean(app?.isPackaged && fs.existsSync(path.join(getConfigDir(), 'settings.json')));
   const keep = {};
   const missing = (key) => data?.[key] === undefined;
@@ -764,6 +766,7 @@ function keepOldDefaultsOnce() {
   if (used && tastes) {
     for (const key of ['geminiModel', 'geminiCli', 'worldClockCities', 'aiUseComputer']) if (missing(key)) keep[key] = OLD_DEFAULTS[key];
   }
+  if (welcome) keep.welcomeDone = used; // quien ya la usaba no ve la bienvenida; quien la estrena, sí
   return saveSettings({ ...keep, [OLD_DEFAULTS_MARK]: 1, [OLD_TASTES_MARK]: 1 });
 }
 

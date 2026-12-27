@@ -1,8 +1,13 @@
 // =============================================================================
-//  renderer/casa-conexion.js — Ajustes › Agentes: «Conectar Claude Code»
+//  renderer/casa-conexion.js — Ajustes: «Conectar Claude Code» y «Ver la bienvenida»
 // =============================================================================
 
 import { createClaudeLink } from './claude-link.js';
+
+/** Ajustes › General: volver a ver la bienvenida (sale en la isla). */
+export function initWelcomeButton() {
+  document.getElementById('btn-welcome')?.addEventListener('click', () => void window.notch?.showWelcome?.());
+}
 
 export function initClaudeCard() {
   const card = document.getElementById('claude-link-card');

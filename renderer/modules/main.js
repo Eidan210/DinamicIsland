@@ -49,6 +49,7 @@ import { initSelectMenus } from '../select-menu.js';
 import { state } from './state.js';
 import { initIsland, keepAwakeFor, startLaunchGreeting, onLaunchGreeting, updateShape, onShapeChange } from './island.js';
 import { initPanel, onPanelChange } from './panel.js';
+import { initWelcome, startWelcome, welcomePending } from './bienvenida.js';
 import { initAutoCollapse } from './auto-collapse.js';
 import { initTabs, moveTabIndicator, applyTabShortcuts } from './tabs.js';
 import { initTopbarActions, applyTopbarShortcuts } from './topbar-actions.js';
@@ -145,6 +146,7 @@ async function init() {
   initIsland();
   onShapeChange(syncBottomLightState);
   initPanel();
+  initWelcome();
   initAutoCollapse({ island: document.getElementById('island'), state, onPanelChange, collapse: () => window.notch.collapse() });
   initTabs();
   initStudio();
@@ -233,7 +235,8 @@ async function init() {
   // El saludo no depende de que terminen de cargar los datos del panel.
   void window.notch.waitForLaunchWindow().then((visible) => {
     if (!visible) return;
-    if (state.settings?.greeting === false) window.notch.finishLaunchGreeting();
+    if (welcomePending()) { window.notch.finishLaunchGreeting(); startWelcome(); } // la primera vez, la bienvenida
+    else if (state.settings?.greeting === false) window.notch.finishLaunchGreeting();
     else startLaunchGreeting({ onComplete: () => window.notch.finishLaunchGreeting() });
   });
 
