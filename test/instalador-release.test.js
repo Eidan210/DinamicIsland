@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const root = path.join(__dirname, '..');
 const { version } = require('../package.json');
@@ -67,4 +68,38 @@ test('las letras del instalador van en un recurso que .NET sabe leer', () => {
   // las letras que pide el código existen con ese nombre
   const code = fs.readFileSync(path.join(root, 'installer', 'Lienzo.cs'), 'utf8') + fs.readFileSync(path.join(root, 'installer', 'Michi.cs'), 'utf8');
   assert.match(code, /pack:\/\/application/);
+});
+
+test('las islas de muestra se pintan al momento: ningún hilo ajeno puede dejarlas vacías', () => {
+  // En un PC ocupado, los hilos compartidos tardaban segundos: cada cuadro llegaba tarde, se tiraba y la isla salía negra.
+  const read = (name) => fs.readFileSync(path.join(root, 'installer', name), 'utf8');
+  const code = read('Michi.cs');
+  const samples = code.slice(code.indexOf('internal sealed class Muestras'), code.indexOf('internal static class Recursos'));
+  assert.doesNotMatch(samples, /ThreadPool|Task\.|new Thread|BitmapImage|catch/);
+  assert.match(read('InstallerEngine.cs'), /TaskCreationOptions\.LongRunning/, 'la instalación tampoco espera turno');
+  assert.doesNotMatch(fs.readdirSync(path.join(root, 'installer')).filter((name) => name.endsWith('.cs')).map(read).join('\n'), /ThreadPool|Task\.Run/);
+});
+
+test('muestras.bin: las cuatro islas llevan dibujo en todos sus cuadros', () => {
+  const bytes = fs.readFileSync(path.join(root, 'installer', 'recursos', 'muestras.bin'));
+  assert.equal(bytes.toString('latin1', 0, 4), 'MUE2');
+  const count = bytes.readInt32LE(4), names = ['música', 'Focus', 'IA rápida', 'dictado'];
+  assert.equal(count, names.length);
+  let from = 8 + count * 24;
+  names.forEach((name, sample) => {
+    const [w, h, wide, high, frames, size] = Array.from({ length: 6 }, (_, i) => bytes.readInt32LE(8 + sample * 24 + i * 4));
+    assert.deepEqual([wide, high], [w * 1.5, h * 1.5]);
+    const data = zlib.inflateRawSync(bytes.subarray(from, from += size)), shown = new Uint8Array(wide * high * 3);
+    let at = 0;
+    for (let frame = 1; frame <= frames; frame++) {
+      const [x, y, width, height] = [0, 4, 8, 12].map((i) => data.readInt32LE(at + i));
+      at += 16;
+      assert.ok(x >= 0 && y >= 0 && x + width <= wide && y + height <= high);
+      for (let color = 0; color < 3; color++) for (let row = y; row < y + height; row++) for (let i = 0; i < width; i++) shown[color * wide * high + row * wide + x + i] += data[at++];
+      // desde que termina de abrirse hasta que empieza a cerrarse: algo blanco o de color que se vea bien
+      if (frame > 24 && frame < frames - 10) assert.ok(shown.reduce((lit, value) => lit + (value > 120), 0) > 400, `${name}: el cuadro ${frame} está vacío`);
+    }
+    assert.equal(at, data.length);
+  });
+  assert.equal(from, bytes.length);
 });

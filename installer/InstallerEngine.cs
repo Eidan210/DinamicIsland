@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MichiSetup
@@ -44,7 +45,8 @@ namespace MichiSetup
 
         public static Task<InstallResult> InstallAsync(IProgress<InstallProgress> progress, string arguments, bool? startWithWindows = null)
         {
-            return Task.Run(() => Install(progress, arguments, startWithWindows));
+            // con hilo propio: en un PC ocupado, los compartidos pueden tardar segundos en quedar libres
+            return Task.Factory.StartNew(() => Install(progress, arguments, startWithWindows), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
 
         private static InstallResult Install(IProgress<InstallProgress> progress, string arguments, bool? startWithWindows)

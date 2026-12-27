@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading;
+using System.IO.Compression;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -267,79 +267,78 @@ namespace MichiSetup
     }
 
     // Las cuatro islas que salen de la caja: cuadros ya hechos con el dibujo de la app (scripts/instalador-arte.cjs).
+    // Cada cuadro guarda solo lo que cambia respecto al anterior, y se suma aquí mismo, al pintar: sin otros hilos ni
+    // abrir imágenes, para que la isla nunca salga vacía, ni con el PC ocupado.
     internal sealed class Muestras
     {
-        public struct Medida { public int W, H, Primero, Cuadros; }
+        public struct Medida { public int W, H, Ancho, Alto, Cuadros; public long Inicio; }
         public readonly Medida[] Medidas;
-        private readonly byte[] datos;
-        private readonly int[] inicio, largo;
-        private readonly Dictionary<int, BitmapSource> listos = new Dictionary<int, BitmapSource>();
-        private readonly HashSet<int> pedidos = new HashSet<int>();
-        private BitmapSource ultimo;
+        private byte[] puntos, cambio = new byte[0];
+        private Stream cuadros;
+        private int muestra = -1, va;
+        private BitmapSource imagen;
 
         public Muestras()
         {
-            using (var fuente = Recursos.Abre("muestras.bin"))
-            using (var lector = new BinaryReader(fuente))
+            using (var lector = new BinaryReader(Recursos.Abre("muestras.bin")))
             {
-                datos = lector.ReadBytes((int)fuente.Length);
-            }
-            var en = 4;
-            Medidas = new Medida[Entero(ref en)];
-            var total = 0;
-            for (int i = 0; i < Medidas.Length; i++)
-            {
-                Medidas[i] = new Medida { W = Entero(ref en), H = Entero(ref en), Cuadros = Entero(ref en), Primero = total };
-                total += Medidas[i].Cuadros;
-            }
-            largo = new int[total];
-            inicio = new int[total];
-            for (int i = 0; i < total; i++) largo[i] = Entero(ref en);
-            for (int i = 0; i < total; i++) { inicio[i] = en; en += largo[i]; }
-        }
-
-        public void Olvida() { ultimo = null; }
-
-        private int Entero(ref int en) { en += 4; return BitConverter.ToInt32(datos, en - 4); }
-
-        // El cuadro de ese instante. Los siguientes se abren aparte, para que no se note al pintar.
-        public ImageSource Cuadro(int muestra, double t, bool espera)
-        {
-            var m = Medidas[muestra];
-            var pide = m.Primero + Math.Max(0, Math.Min(m.Cuadros - 1, (int)Math.Round(t * 30) - 1));
-            BitmapSource imagen;
-            lock (listos)
-            {
-                foreach (var viejo in new List<int>(listos.Keys)) if (viejo < pide - 1 || viejo > pide + 12) { listos.Remove(viejo); pedidos.Remove(viejo); }
-                for (int i = pide; i < Math.Min(pide + 8, m.Primero + m.Cuadros); i++)
+                lector.ReadInt32(); // MUE2
+                Medidas = new Medida[lector.ReadInt32()];
+                var largos = new int[Medidas.Length];
+                for (int i = 0; i < Medidas.Length; i++)
                 {
-                    if (!pedidos.Add(i)) continue;
-                    var cual = i;
-                    if (!espera) ThreadPool.QueueUserWorkItem(nada => Prepara(cual));
+                    Medidas[i] = new Medida { W = lector.ReadInt32(), H = lector.ReadInt32(), Ancho = lector.ReadInt32(), Alto = lector.ReadInt32(), Cuadros = lector.ReadInt32() };
+                    largos[i] = lector.ReadInt32();
                 }
-                listos.TryGetValue(pide, out imagen);
+                var en = lector.BaseStream.Position;
+                for (int i = 0; i < Medidas.Length; i++) { Medidas[i].Inicio = en; en += largos[i]; }
             }
-            if (imagen == null && espera) imagen = Prepara(pide);
-            return ultimo = imagen ?? ultimo;
         }
 
-        private BitmapSource Prepara(int cual)
+        // El cuadro de ese instante. Si el PC se atrasó, se suman de una vez los que faltan.
+        public ImageSource Cuadro(int cual, double t)
         {
-            BitmapSource imagen = null;
-            try
-            {
-                var abre = new BitmapImage();
-                abre.BeginInit();
-                abre.CacheOption = BitmapCacheOption.OnLoad;
-                abre.StreamSource = new MemoryStream(datos, inicio[cual], largo[cual], false);
-                abre.EndInit();
-                abre.Freeze();
-                imagen = abre;
-            }
-            catch (NotSupportedException) { } // un cuadro que no abre no detiene la instalación
-            catch (IOException) { }
-            lock (listos) if (imagen != null) listos[cual] = imagen;
+            var m = Medidas[cual];
+            var pide = Math.Max(1, Math.Min(m.Cuadros, (int)Math.Round(t * 30)));
+            if (cual != muestra || pide < va) Empieza(cual);
+            if (va == pide) return imagen;
+            while (va < pide) Suma(m.Ancho);
+            imagen = BitmapSource.Create(m.Ancho, m.Alto, 96, 96, PixelFormats.Bgr32, null, puntos, m.Ancho * 4);
+            imagen.Freeze();
             return imagen;
+        }
+
+        private void Empieza(int cual)
+        {
+            if (cuadros != null) cuadros.Dispose();
+            var datos = Recursos.Abre("muestras.bin");
+            datos.Position = Medidas[cual].Inicio;
+            cuadros = new DeflateStream(datos, CompressionMode.Decompress);
+            puntos = new byte[Medidas[cual].Ancho * Medidas[cual].Alto * 4];
+            muestra = cual;
+            va = 0;
+        }
+
+        private void Suma(int ancho)
+        {
+            Lee(16);
+            int x = BitConverter.ToInt32(cambio, 0), y = BitConverter.ToInt32(cambio, 4), w = BitConverter.ToInt32(cambio, 8), h = BitConverter.ToInt32(cambio, 12);
+            Lee(w * h * 3);
+            var de = 0;
+            for (int color = 0; color < 3; color++)
+                for (int fila = y; fila < y + h; fila++)
+                {
+                    var en = (fila * ancho + x) * 4 + color;
+                    for (int i = 0; i < w; i++, en += 4) puntos[en] += cambio[de++];
+                }
+            va++;
+        }
+
+        private void Lee(int cuantos)
+        {
+            if (cambio.Length < cuantos) cambio = new byte[cuantos];
+            for (int hay = 0, son; hay < cuantos; hay += son)
+                if ((son = cuadros.Read(cambio, hay, cuantos - hay)) == 0) throw new EndOfStreamException();
         }
     }
 

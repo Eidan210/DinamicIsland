@@ -15,6 +15,7 @@
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'installer', 'recursos');
@@ -30,12 +31,13 @@ async function paintSamples(samples, scale) {
   const M = window.MichiIsla;
   M.SHAPES.gota = { w: 22, h: 22, r: 11 };
   const result = [];
+  const toBase64 = (bytes) => { let text = ''; for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(text); };
   for (const [state, length] of samples) {
     const { w, h } = M.SHAPES[state];
     const canvas = document.createElement('canvas');
     canvas.width = w * scale;
     canvas.height = h * scale;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const island = new M.Island({ top: 0 });
     island.cx = 0;
     const data = island.data;
@@ -56,9 +58,9 @@ async function paintSamples(samples, scale) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale, 0, 0, scale, w * scale / 2, 0);
       island.draw(ctx);
-      frames.push(canvas.toDataURL('image/jpeg', 0.75).split(',')[1]);
+      frames.push(toBase64(ctx.getImageData(0, 0, canvas.width, canvas.height).data));
     }
-    result.push({ w, h, frames });
+    result.push({ w, h, wide: canvas.width, high: canvas.height, frames });
   }
   return result;
 }
@@ -92,14 +94,38 @@ function paintIcon() {
   return canvas.toDataURL('image/png').split(',')[1];
 }
 
-/** muestras.bin: 'MUES', cuántas; por cada una ancho, alto y cuadros; luego el tamaño y los bytes de cada cuadro. */
+/**
+ * muestras.bin: 'MUE2', cuántas; por cada una ancho, alto, píxeles de ancho y de alto, cuadros y cuántos bytes ocupa;
+ * luego los bytes de cada una, comprimidos de corrido. Un cuadro es el rectángulo que cambia (x, y, ancho, alto) y cuánto
+ * cambia cada azul, verde y rojo respecto al cuadro anterior. Así el instalador lo pinta con sumas, sin abrir imágenes.
+ */
 function pack(samples) {
-  const int = (value) => { const bytes = Buffer.alloc(4); bytes.writeInt32LE(value); return bytes; };
-  const parts = [Buffer.from('MUES'), int(samples.length)];
-  for (const { w, h, frames } of samples) parts.push(int(w), int(h), int(frames.length));
-  const images = samples.flatMap(({ frames }) => frames.map((frame) => Buffer.from(frame, 'base64')));
-  parts.push(...images.map((image) => int(image.length)), ...images);
-  return Buffer.concat(parts);
+  const int = (...values) => { const bytes = Buffer.alloc(4 * values.length); values.forEach((value, i) => bytes.writeInt32LE(value, i * 4)); return bytes; };
+  const heads = [], bodies = [];
+  for (const { w, h, wide, high, frames } of samples) {
+    let before = Buffer.alloc(wide * high * 4);
+    const parts = [];
+    for (const frame of frames) {
+      const now = Buffer.from(frame, 'base64');
+      let x0 = wide, y0 = high, x1 = 0, y1 = 0;
+      for (let y = 0, i = 0; y < high; y++) for (let x = 0; x < wide; x++, i += 4) {
+        if (now[i] === before[i] && now[i + 1] === before[i + 1] && now[i + 2] === before[i + 2]) continue;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+      }
+      if (!x1) x0 = y0 = 0;
+      const width = x1 - x0, height = y1 - y0, change = Buffer.alloc(width * height * 3);
+      for (let plane = 0, k = 0; plane < 3; plane++) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = (y * wide + x) * 4 + 2 - plane;
+        change[k++] = now[i] - before[i];
+      }
+      parts.push(int(x0, y0, width, height), change);
+      before = now;
+    }
+    const body = zlib.deflateRawSync(Buffer.concat(parts), { level: 9, memLevel: 9 });
+    heads.push(int(w, h, wide, high, frames.length, body.length));
+    bodies.push(body);
+  }
+  return Buffer.concat([Buffer.from('MUE2'), int(samples.length), ...heads, ...bodies]);
 }
 
 async function main() {

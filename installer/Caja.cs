@@ -312,7 +312,6 @@ namespace MichiSetup
         public double Meta;             // hasta dónde va la instalación, de 0 a 1
         public string NotaArranque;     // si Windows no confirmó el inicio automático
         public bool Ligero;             // PC sin tarjeta gráfica: menos capas de luz
-        public bool EsperaCuadros = false;      // al grabar cuadro a cuadro
 
         public readonly string Nombre, Version;
         public readonly IslaReposo Isla;
@@ -486,7 +485,6 @@ namespace MichiSetup
                 if (muestra == null && ts > proxima && p < .93)
                 {
                     muestra = new Muestra { I = turno++ % Leyendas.Length };
-                    muestras.Olvida();
                     ang.A = .62; sq.V -= 1.4;
                 }
                 if (p >= 1 && muestra == null)
@@ -788,7 +786,7 @@ namespace MichiSetup
                 c.Guarda();
                 Mates.Esquinas(c, -ancho / 2, 0, ancho, alto, radio);
                 c.Recorta();
-                c.Imagen(muestras.Cuadro(m.I, m.T, EsperaCuadros), -medida.W / 2.0, 0, medida.W, medida.H);
+                c.Imagen(muestras.Cuadro(m.I, m.T), -medida.W / 2.0, 0, medida.W, medida.H);
                 c.Recupera();
             }
             Mates.Esquinas(c, -ancho / 2, 0, ancho, alto, radio);
