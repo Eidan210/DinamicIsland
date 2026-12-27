@@ -35,3 +35,11 @@ test('la apertura adelanta el ancho, el cierre se repliega y la inversión hered
   assert.ok(closing.duration < opening.duration);
   assert.deepEqual(closing.at(closing.duration).values, mini);
 });
+
+test('con la isla dibujada, la animación de tamaño no toca el elemento (el panel se quedaba con el ancho del saludo)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/modules/island-motion.js'), 'utf8');
+  assert.match(src, /const host = \(\) => \(element\.dataset\.michiCanvas === 'on' \? null : element\);/);
+  assert.match(src, /new KeyframeEffect\(host\(\), track\.keyframes/);
+  assert.match(src, /effect\.target = host\(\);/);
+  assert.match(src, /'data-michi-canvas'/);
+});

@@ -4,7 +4,7 @@ const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRig
 const ISLAND_GEOMETRY = [
   'data-shape', 'data-activity', 'data-view-tab', 'data-tall', 'data-panel-mascot', 'data-greeting',
   'data-alert-variant', 'data-closing-variant', 'data-voice-state', 'data-ai-expanded', 'data-ai-mode',
-  'data-calc-active', 'data-quick-phase', 'style',
+  'data-calc-active', 'data-quick-phase', 'data-michi-canvas', 'style',
 ];
 const ROOT_GEOMETRY = [
   'data-island-style', 'data-dock-idle', 'data-island-clock', 'data-closed-content', 'data-face',
@@ -117,6 +117,10 @@ export function initIslandMorph(element, { getMotionScale, onSettled }) {
     document.documentElement.style.getPropertyValue('--motion-scale'),
   ].join('/');
   let sizing = readSizing();
+  // Con la isla dibujada, sus medidas las pone el dibujo (setDomSize, !important) y esto solo lleva el tiempo:
+  // la animación no toca el elemento. Si lo tocaba, a veces Chrome se quedaba con el ancho viejo (el del saludo)
+  // y los clics en el panel recién abierto caían «fuera» y lo cerraban.
+  const host = () => (element.dataset.michiCanvas === 'on' ? null : element);
 
   function settle() {
     animation?.cancel();
@@ -142,7 +146,7 @@ export function initIslandMorph(element, { getMotionScale, onSettled }) {
     }
     if (matching(target, next)) {
       shape = nextShape;
-      if (effect) effect.target = element;
+      if (effect) effect.target = host();
       return;
     }
 
@@ -153,7 +157,8 @@ export function initIslandMorph(element, { getMotionScale, onSettled }) {
     shape = nextShape;
     running?.cancel();
     track = createMorphTrack(from, next, current?.speeds || from.map(() => 0), type, scale);
-    animation = element.animate(track.keyframes, { duration: track.duration, fill: 'both' });
+    animation = new Animation(new KeyframeEffect(host(), track.keyframes, { duration: track.duration, fill: 'both' }), document.timeline);
+    animation.play();
     animation.id = 'island-morph';
     const active = animation;
     active.addEventListener('finish', () => {
