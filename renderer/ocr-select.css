@@ -1,6 +1,7 @@
-/* Pantalla de «Copiar texto»: la pantalla congelada que Michi escanea y lo que se elige.
-   Todo lo que se mueve mientras lee va por el compositor (transform y opacidad): así el
-   lector no pierde procesador. Con «lite» (PC justo) o «still» (reducir movimiento) se aligera. */
+/* Pantalla de «Copiar texto» (diseño A, «Una luz»): la pantalla congelada con un velo suave, una sola
+   luz que baja al ritmo del lector y los bloques de texto que se aclaran enteros. Sin desenfoque ni
+   colores que giran. La luz se mueve por el compositor (solo transform), así el lector no pierde
+   procesador. Con «lite» (PC justo) o «still» (reducir movimiento) se aligera. */
 html, body {
   margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000;
   user-select: none; -webkit-user-select: none; cursor: crosshair;
@@ -9,70 +10,41 @@ html, body {
 }
 body.over-word { cursor: text; }
 body.zone-mode { cursor: crosshair; }
-#shot-blur, #reveal, #fx, #veil, #edge { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-#shot-blur, #reveal, #veil, #band, #edge, #pill { pointer-events: none; }
+#shot, #fx, #veil { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#shot, #veil, #band, #pill { pointer-events: none; }
+#shot { object-fit: fill; opacity: 0; }
+body.ready #shot { opacity: 1; }
 
-/* la pantalla: desenfocada debajo y, encima, la nítida que se va destapando de arriba abajo */
-#shot-blur { object-fit: fill; filter: blur(7px); transform: scale(1.015); opacity: 0; }
-#reveal { overflow: hidden; transform: translateY(-100vh); will-change: transform; opacity: 0; }
-#shot { position: absolute; inset: 0; width: 100vw; height: 100vh; object-fit: fill; transform: translateY(100vh); will-change: transform; }
-body.ready #shot-blur, body.ready #reveal { opacity: 1; }
-body.read #shot-blur, body.still #shot-blur, body.lite #shot-blur { display: none; }
-body.read #reveal, body.still #reveal, body.lite #reveal { transform: none !important; }
-body.read #shot, body.still #shot, body.lite #shot { transform: none !important; }
-
-/* el velo oscuro suave (con una zona, lo pinta el lienzo con su hueco) */
-#veil { background: rgba(6, 8, 14, 0.38); opacity: 0; transition: opacity 180ms ease; }
+/* el velo: apenas baja la luz para que los bloques leídos se noten (con una zona, lo pinta el lienzo) */
+#veil { background: rgba(8, 10, 18, 0.20); opacity: 0; transition: opacity 300ms ease; }
 body.ready #veil { opacity: 1; }
 body.zone-on #veil { display: none; }
 
-/* la luz que baja: cola suave, los colores de Michi que corren y un filo blanco */
-#band { position: fixed; left: 0; top: 0; width: 100vw; height: 172px; z-index: 2; transform: translateY(-200px); will-change: transform; opacity: 0; transition: opacity 260ms ease; }
+/* la luz que baja: un lavado azul muy suave, un filo con los colores de Michi (quietos) y una línea fina */
+#band { position: fixed; left: 0; top: 0; width: 100vw; height: 360px; z-index: 2; transform: translateY(-400px); will-change: transform; opacity: 0; transition: opacity 300ms ease; }
 body.reading #band { opacity: 1; }
-#band .tail { position: absolute; left: 0; right: 0; top: 0; height: 160px; background: linear-gradient(180deg, rgba(90, 120, 255, 0) 0%, rgba(120, 140, 255, 0.2) 100%); }
-#band .beam { position: absolute; left: 0; right: 0; top: 150px; height: 20px; overflow: hidden; }
-#band .flow {
-  width: 300vw; height: 100%; filter: blur(8px);
-  background: linear-gradient(90deg, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c);
-  animation: flow 3.6s linear infinite; will-change: transform;
+#band .wash { position: absolute; left: 0; right: 0; top: 0; height: 352px; background: linear-gradient(180deg, rgba(91, 140, 255, 0) 0%, rgba(91, 140, 255, 0.13) 100%); }
+#band .beam {
+  position: absolute; left: 0; right: 0; top: 344px; height: 16px; opacity: 0.42; filter: blur(12px);
+  background: linear-gradient(90deg, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c);
 }
-#band .core { position: absolute; left: 0; right: 0; top: 159px; height: 2px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.55); }
-body.waiting #band .beam, body.waiting #band .core { animation: breathe 1.2s ease-in-out infinite; }
-@keyframes flow { from { transform: translateX(-200vw); } to { transform: translateX(-100vw); } }
-@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+#band .core { position: absolute; left: 0; right: 0; top: 351.5px; height: 1px; background: rgba(255, 255, 255, 0.45); }
+/* si espera al lector, la luz respira despacio (no parpadea) */
+body.waiting #band .beam, body.waiting #band .core, body.waiting #band .wash { animation: breathe 2.9s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+body.waiting #band .beam { animation-name: breathe-beam; }
+@keyframes breathe-beam { 0%, 100% { opacity: 0.42; } 50% { opacity: 0.34; } }
 body.still #band, body.lite #band .beam { display: none; }
-body.lite.waiting #band .core { animation: none; }
+body.lite #band .wash, body.lite #band .core { animation: none !important; }
 
-/* el borde de la pantalla se ilumina (como la isla cuando la IA trabaja) */
-#edge {
-  z-index: 2; opacity: 0; transition: opacity 600ms ease; overflow: hidden;
-  -webkit-mask-image:
-    linear-gradient(180deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px),
-    linear-gradient(0deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px),
-    linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px),
-    linear-gradient(270deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px);
+/* al cerrar (Esc, fallo): todo se apaga junto y la luz vuelve a la isla */
+body.leaving #veil, body.leaving #band, body.leaving #fx, body.leaving #bar, body.leaving #size {
+  opacity: 0 !important; transition: opacity 250ms ease !important;
 }
-#edge .spin {
-  position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
-  background: conic-gradient(from 0deg, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c);
-  animation: spin 5s linear infinite; will-change: transform;
+/* al copiar: el velo, la luz y la barra se van; lo elegido viaja a la isla en el lienzo */
+body.copying #veil, body.copying #band, body.copying #bar, body.copying #size {
+  opacity: 0 !important; transition: opacity 220ms ease !important;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
-body.ready #edge { opacity: 0.85; transition-duration: 220ms; }
-body.ready.read #edge { opacity: 0.38; transition-duration: 600ms; }
-body.still #edge .spin, body.lite #edge .spin { animation: none; }
-body.still.ready #edge { opacity: 0.45; }
-
-/* al cerrar (Esc, copiar, fallo): todo se apaga junto y la luz vuelve a la isla */
-body.leaving #veil, body.leaving #band, body.leaving #edge, body.leaving #shot-blur, body.leaving #fx, body.leaving #bar, body.leaving #size {
-  opacity: 0 !important; transition: opacity 200ms ease !important;
-}
-body.leaving #reveal, body.leaving #shot { transform: none !important; }
-/* al copiar: se apaga todo menos lo que vuela a la isla */
-body.copying #veil, body.copying #band, body.copying #edge, body.copying #shot-blur, body.copying #bar, body.copying #size {
-  opacity: 0 !important; transition: opacity 200ms ease !important;
-}
-body.copying #reveal, body.copying #shot { transform: none !important; }
 
 #pill { position: fixed; z-index: 4; }
 .sr-only { position: fixed; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
