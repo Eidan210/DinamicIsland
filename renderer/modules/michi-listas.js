@@ -40,6 +40,7 @@ export const toggleList = (name) => (list.open === name ? closeList() : openList
 export function feedList(dt) {
   if (list.open === 'salida' && !outputs().length) list.open = '';
   if (list.open === 'avisos' && !hasNotices()) list.open = '';
+  list.target = clamp(list.target, 0, list.max); // al quitar un aviso no queda un hueco abajo
   const to = list.open ? 1 : 0;
   if (isMotionReduced()) { list.k = to; list.v = 0; list.y = list.target; return; }
   list.v += ((to - list.k) * 340 - list.v * 2 * 0.8 * Math.sqrt(340)) * dt;
@@ -110,7 +111,8 @@ export function listHits(ctx, b) {
         const top = y + row.h - 38;
         if (seen(top, 26)) hits.push({ x: g.x + button.x, y: top, w: button.w, h: 26, key: `avi:${row.group.key}:${button.label}`, fn: () => button.run() });
       }
-      if (seen(y, row.h)) hits.push({ x: g.x, y: Math.max(g.y + HEAD, y), w: g.w, h: Math.min(row.h, g.y + g.h - y), key: `avi:row:${row.group.key}`, fn: () => row.group.open?.() });
+      const from = Math.max(g.y + HEAD, y), to = Math.min(g.y + g.h, y + row.h); // solo lo que se ve de la fila
+      if (to > from) hits.push({ x: g.x, y: from, w: g.w, h: to - from, key: `avi:row:${row.group.key}`, fn: () => row.group.open?.() });
     }
   }
   return [...hits, { ...g, fn: () => {} }];

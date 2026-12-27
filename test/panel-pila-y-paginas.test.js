@@ -79,3 +79,19 @@ test('los avisos tienen su campana y su lista, y los botones hacen lo de siempre
   assert.match(notices, /label: 'Responder', run: inPage\('\.notice-reply-btn'\)/);
   assert.match(read('renderer/modules/michi-panel.js'), /return hasNotices\(\) \? \['avisos', \.\.\.tools\] : tools;/);
 });
+
+test('con la lista de avisos desplazada, cada botón sigue debajo del puntero', () => {
+  const groups = [1, 2, 3, 4, 5].map((i) => ({ key: `g${i}`, title: `Aviso ${i}`, text: 'algo', time: 0, count: 1, unread: false, actions: [{ label: 'Ya', run: () => pressed.push(i) }], open: () => pressed.push(`abrir ${i}`) }));
+  const pressed = [];
+  const lists = cut('renderer/modules/michi-listas.js', ['openList', 'feedList', 'listHits', 'listWheel'], {
+    window: { MichiIsla: { H: { wrap: (_, text) => [text], fit: (_, text) => text, FONT: 'x' }, C: {} } }, state: {}, isMotionReduced: () => true, askRepaint() {},
+    describeOutput() {}, chooseOutput() {}, onAudioChange() {}, noticeGroups: () => groups, onNoticesChange() {}, seeNotices() {}, clearNotices() {}, dismissNotice: (key) => pressed.push(`quitar ${key}`), setDrawnList() {}, timeAgo() {},
+  });
+  const ctx = { save() {}, restore() {}, measureText: (text) => ({ width: text.length * 6 }) }, box = { x: 0, y: 0, w: 640, h: 300 };
+  lists.openList('avisos'); lists.feedList(0.1); lists.listHits(ctx, box);
+  for (const dy of [0, 90, 300]) {
+    lists.listWheel(dy); lists.feedList(0.1);
+    const hits = lists.listHits(ctx, box), at = (x, y) => hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    for (const button of hits.filter((h) => /:Ya$/.test(h.key || '') && h.y > 104 && h.y + h.h < 280)) assert.equal(at(button.x + button.w / 2, button.y + button.h / 2).key, button.key);
+  }
+});
