@@ -3275,6 +3275,8 @@
 }
 
 /* Floating drawer sized snugly to its form content instead of full-column void */
+.agenda-quick { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; visibility: hidden; pointer-events: none; }
+
 .panel .agenda-drawer {
   inset: 10px auto auto 10px;
   width: 344px;

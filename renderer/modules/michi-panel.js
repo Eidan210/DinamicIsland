@@ -31,6 +31,7 @@ import { getAgendaView, selectAgendaDay, moveAgendaMonth } from './agenda.js';
 import { chatFailure, retryChat } from './chat.js';
 import { countData, rowText, timerAction } from './timers.js';
 import { closeList, drawList, drawOutputButton, feedList, hasNotices, initLists, listHits, listOpen, listScrolling, listWheel, noticesUnread, outputButtonHit, outputs, toggleList } from './michi-listas.js';
+import { agendaField, agendaHits, agendaList, agendaMoving, agendaWheel } from './michi-agenda.js';
 import { syncPanelSkin } from './michi-fondo.js';
 import { setPageOpener } from './notices.js';
 import { HERO, pileData, pileHits, pileMoving, pileOnClock, pileWheel } from './michi-pila.js';
@@ -128,6 +129,7 @@ export function panelWheel(proto, event) {
   if (proto === 'panelIA') return iaWheel(event.deltaY);
   if (proto === 'panelSesiones') return permWheel(event.deltaY);
   if (proto === 'panelNotas') return noteWheel($('note-text'), event.deltaY);
+  if (proto === 'panelAgenda') return agendaWheel(event.deltaY);
   if (proto === 'panelPortapapeles') return clipboardWheel(event.deltaY);
   if (proto === 'panelBandeja') return trayWheel(event);
   return false;
@@ -668,13 +670,14 @@ function notesData(d, dt) {
 
 let agendaSel = 0;
 let agendaSelAt = 0;
-function agendaData(d, t) {
+function agendaData(d, t, dt) {
   const A = getAgendaView();
   if (A.selectedDay !== agendaSel) { agendaSel = A.selectedDay; agendaSelAt = t; }
   // siempre con el reloj del dibujo (d.stateAt: cuándo se abrió la sección). Antes se mezclaba con el del
   // sistema, que va por delante: los eventos no aparecían hasta que el dibujo lo alcanzaba, o nunca.
   A.selAt = d.still ? -Infinity : agendaSelAt;
   A.since = d.still ? -Infinity : Math.max(d.stateAt || 0, agendaSelAt);
+  A.list = agendaList(A, d, t, dt);
   d.a = A;
 }
 
@@ -737,7 +740,7 @@ export function feedPanel(proto, d, t, dt, extra = {}) {
   if (proto === 'panelNotas') notesData(d, dt); else if (!keep('panelNotas')) d.n = null;
   if (proto === 'panelPortapapeles') clipboardData(d, t, dt, extra.ctx); else if (!keep('panelPortapapeles')) d.c = null;
   if (proto === 'panelBandeja') trayData(d, t, dt, extra.ctx); else if (!keep('panelBandeja')) d.tr = null;
-  if (proto === 'panelAgenda') agendaData(d, t); else if (!keep('panelAgenda')) d.a = null;
+  if (proto === 'panelAgenda') agendaData(d, t, dt); else if (!keep('panelAgenda')) d.a = null;
   if (proto === 'panelAudifonos') budsData(d, extra.buds, dt);
   if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else if (!keep('panelSesiones') && !keep('panelSesionesVacio')) d.ss = null;
   // «Más» con la sección secundaria que se ve
@@ -935,7 +938,8 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: lx + lw - 54, y: top + 12, w: 22, h: 26, fn: () => moveAgendaMonth(-1) });
     hits.push({ x: lx + lw - 30, y: top + 12, w: 22, h: 26, fn: () => moveAgendaMonth(1) });
     for (const cell of A?.cells || []) hits.push({ x: cell.x, y: cell.y, w: cell.w, h: cell.h, fn: () => selectAgendaDay(cell.day) });
-    hits.push({ x: lx + lw + 14, y: top, w: b.w - 18 - (lx + lw + 14), h: bh, fn: () => { fullView = 'agenda'; } });
+    const openFull = () => { fullView = 'agenda'; };
+    hits.push(...agendaHits(b, openFull), { x: lx + lw + 14, y: top, w: b.w - 18 - (lx + lw + 14) - 40, h: 30, fn: openFull });
   } else if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') {
     const S = d.ss;
     for (const r of S?.rects || []) {
@@ -1179,6 +1183,7 @@ const OVERLAYS = {
   panelIA: (b) => [{ id: 'chat-input', x: 22 + 2, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 46, h: 30, size: 13.5 }],
   panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 12, y: 66 + 14, w: b.w - 18 - (18 + 200 + 14) - 24, h: b.h - 66 - 18 - 20, size: 13.5, area: true }],
   panelPortapapeles: () => [clipboardField()],
+  panelAgenda: (b) => agendaField(b),
 };
 let placed = [];
 
@@ -1239,7 +1244,7 @@ export function syncOverlays(proto, rect, visible) {
 }
 
 /** ¿La nota o la pila del Inicio se están moviendo? Mientras, el lienzo no para. */
-export function fieldScrolling(proto) { return (proto === 'panelNotas' && noteScrolling($('note-text'))) || (proto === 'panelInicio' && pileMoving()) || listScrolling(); }
+export function fieldScrolling(proto) { return (proto === 'panelNotas' && noteScrolling($('note-text'))) || (proto === 'panelInicio' && pileMoving()) || (proto === 'panelAgenda' && agendaMoving()) || listScrolling(); }
 
 export function hideOverlays() {
   clearOverlays();

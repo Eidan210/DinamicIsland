@@ -497,7 +497,7 @@ describe('elegir archivos de la bandeja', () => {
 describe('Agenda dibujada', () => {
   it('los eventos se ven aunque el reloj de la página vaya por delante', () => {
     const view = () => ({ year: 2026, month: 11, days: 31, firstWeekday: 1, today: 21, selectedDay: 21, selectedIsToday: false, selected: new Date(2026, 11, 21), busy: [21], items: [{ kind: 'event', title: 'Dentista', time: '9:00', at: 540 }] });
-    const data = pick('renderer/modules/michi-panel.js', 'agendaData', { getAgendaView: view, performance: { now: () => 90_000 } }, 'let agendaSel = 0; let agendaSelAt = 0;');
+    const data = pick('renderer/modules/michi-panel.js', 'agendaData', { getAgendaView: view, agendaList: () => null, performance: { now: () => 90_000 } }, 'let agendaSel = 0; let agendaSelAt = 0;');
     const shown = (d, t) => {
       data(d, t);
       const isl = new M.Island(700, 6);

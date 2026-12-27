@@ -1083,7 +1083,7 @@ export function getAgendaView(now = new Date()) {
   const items = [
     ...getEventsForDate(selectedDateStr).map((ev) => ({ kind: 'event', title: ev.title || 'Evento', time: ev.allDay ? 'Todo el día' : [ev.time, ev.endTime].filter(Boolean).join(' – '), at: ev.allDay ? -1 : minutesOf(ev.time) ?? 24 * 60, color: ev.color || '' })),
     // las que no tienen hora, al final y en el orden de la página: urgentes, pendientes y hechas
-    ...getTasksForDate(selectedDateStr, todayStr).map((task) => ({ kind: 'task', title: task.text || 'Tarea', time: task.dueTime || '', at: minutesOf(task.dueTime) ?? 24 * 60 + (task.completed ? 200 : task.priority === 'urgent' ? 40 : 50), done: Boolean(task.completed), urgent: task.priority === 'urgent' })),
+    ...getTasksForDate(selectedDateStr, todayStr).map((task) => ({ kind: 'task', id: task.id, title: task.text || 'Tarea', time: task.dueTime || '', at: minutesOf(task.dueTime) ?? 24 * 60 + (task.completed ? 200 : task.priority === 'urgent' ? 40 : 50), done: Boolean(task.completed), urgent: task.priority === 'urgent' })),
   ].sort((a, b) => a.at - b.at);
   const selected = parseLocalDate(selectedDateStr);
   return {
@@ -1098,6 +1098,21 @@ export function getAgendaView(now = new Date()) {
     busy,
     items,
   };
+}
+
+/** Una tarea para el día elegido, escrita en la Agenda dibujada. Devuelve si se guardó. */
+export async function addAgendaTask(draft) {
+  try { return Boolean((await window.notch.tasks.add({ ...draft, date: selectedDateStr }))?.ok); } catch { return false; }
+}
+
+export async function toggleAgendaTask(id) {
+  try { await window.notch.tasks.toggle(id); } catch { /* la lista no cambia: se ve que no se marcó */ }
+}
+
+/** El editor de una tarea (hora, urgente, eliminar) sigue en su página. */
+export function editAgendaTask(id) {
+  const task = tasksData.tasks?.find((item) => item.id === id);
+  if (task) { selectedTaskId = id; openTaskDrawer('edit', task); }
 }
 
 /** Elige un día del mes que se ve (clic en el calendario dibujado). */

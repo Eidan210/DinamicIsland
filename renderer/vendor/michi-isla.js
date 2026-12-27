@@ -4172,6 +4172,7 @@
     text(ctx, A.selectedIsToday ? 'Hoy' : MESES[A.selected.getMonth()].slice(0, 3), ex + 4, top + 16, 15, 700, C.text, 'left');
     ctx.font = `700 15px ${FONT}`; const hw = ctx.measureText(A.selectedIsToday ? 'Hoy' : MESES[A.selected.getMonth()].slice(0, 3)).width;
     text(ctx, wd, ex + 14 + hw, top + 16.5, 13, 500, C.text2, 'left');
+    if (A.list) { A.list(ctx, ex, top, ew, bh, t); return; } // la app: con «+», casillas y rueda (michi-agenda.js)
     if (!A.items.length) {
       ctx.fillStyle = SURF; rrect(ctx, ex, top + 34, ew, 50, 16); ctx.fill();
       text(ctx, 'Nada para este día', ex + 18, top + 52, 13.5, 600, C.text2, 'left');
