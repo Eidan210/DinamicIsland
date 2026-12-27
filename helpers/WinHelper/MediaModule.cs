@@ -13,6 +13,11 @@
 //  Unix: cuándo se midió la posición), canPlayPause, canNext, canPrevious,
 //  canSeek y art.
 //
+//  Para que la letra vaya a tiempo mandamos también lo que dijo la app, sin
+//  cuentas nuestras: rawPosition (su última posición) y updatedAt (cuándo la
+//  midió), y cuándo avisó Windows de cada cosa: timelineAt, statusAt y mediaAt
+//  (ms Unix, 0 = no avisó). Con eso main/media-clock.js calcula la posición.
+//
 //  La carátula ("art", JPEG en base64) solo viaja cuando cambia, para no mandar
 //  decenas de KB en cada línea:
 //    "art" no aparece → la misma de antes   |   "art": "" → no hay carátula
@@ -57,6 +62,11 @@ internal sealed record MediaMessage
     public double Duration { get; init; }
     public double Rate { get; init; } = 1;
     public long Timestamp { get; init; }
+    public double RawPosition { get; init; }
+    public long UpdatedAt { get; init; }
+    public long TimelineAt { get; init; }
+    public long StatusAt { get; init; }
+    public long MediaAt { get; init; }
     public bool CanPlayPause { get; init; }
     public bool CanNext { get; init; }
     public bool CanPrevious { get; init; }
@@ -79,6 +89,12 @@ internal static class MediaModule
 
     private static SessionManager? _manager;
     private static Session? _session; // la sesión que estamos escuchando
+
+    // Cuándo avisó Windows (ms Unix), antes de esperar a juntar la ráfaga: del
+    // cambio de estado y de canción nos vale el primer aviso; de la posición, el último.
+    private static long _statusAt;
+    private static long _mediaAt;
+    private static long _timelineAt;
 
     // Estado que solo toca UpdateLoopAsync (un solo hilo lógico: sin carreras).
     private static string _title = "";
@@ -169,14 +185,23 @@ internal static class MediaModule
         }
     }
 
-    private static void OnMediaPropertiesChanged(Session sender, MediaPropertiesChangedEventArgs args) =>
+    private static void OnMediaPropertiesChanged(Session sender, MediaPropertiesChangedEventArgs args)
+    {
+        Interlocked.CompareExchange(ref _mediaAt, Program.Now(), 0);
         Request(Refresh.Media);
+    }
 
-    private static void OnPlaybackInfoChanged(Session sender, PlaybackInfoChangedEventArgs args) =>
+    private static void OnPlaybackInfoChanged(Session sender, PlaybackInfoChangedEventArgs args)
+    {
+        Interlocked.CompareExchange(ref _statusAt, Program.Now(), 0);
         Request(Refresh.Playback);
+    }
 
-    private static void OnTimelinePropertiesChanged(Session sender, TimelinePropertiesChangedEventArgs args) =>
+    private static void OnTimelinePropertiesChanged(Session sender, TimelinePropertiesChangedEventArgs args)
+    {
+        Interlocked.Exchange(ref _timelineAt, Program.Now());
         Request(Refresh.Playback);
+    }
 
     private static void Request(Refresh what) => Requests.Writer.TryWrite(what);
 
@@ -248,6 +273,10 @@ internal static class MediaModule
         Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackInfo? playback;
         Windows.Media.Control.GlobalSystemMediaTransportControlsSessionTimelineProperties timeline;
         string appId;
+        // Se leen antes que la posición: un aviso que llegue en medio cuenta para la siguiente línea.
+        var timelineAt = Interlocked.Exchange(ref _timelineAt, 0);
+        var statusAt = Interlocked.Exchange(ref _statusAt, 0);
+        var mediaAt = Interlocked.Exchange(ref _mediaAt, 0);
         try
         {
             playback = session.GetPlaybackInfo();
@@ -340,7 +369,9 @@ internal static class MediaModule
         if (rate <= 0) rate = 1.0;
 
         var duration = Math.Max(0, (timeline.EndTime - timeline.StartTime).TotalSeconds);
-        var position = Math.Max(0, (timeline.Position - timeline.StartTime).TotalSeconds);
+        var rawPosition = Math.Max(0, (timeline.Position - timeline.StartTime).TotalSeconds);
+        var position = rawPosition;
+        var updatedAt = timeline.LastUpdatedTime.Year > 2000 ? timeline.LastUpdatedTime.ToUnixTimeMilliseconds() : 0;
 
         // Windows nos da la posición tal y como estaba en "LastUpdatedTime" (muchas
         // apps solo la actualizan al pausar o saltar). Si está sonando, le sumamos
@@ -364,6 +395,11 @@ internal static class MediaModule
             Duration = Math.Round(duration, 3),
             Rate = rate,
             Timestamp = Program.Now(),
+            RawPosition = Math.Round(rawPosition, 3),
+            UpdatedAt = updatedAt,
+            TimelineAt = timelineAt,
+            StatusAt = statusAt,
+            MediaAt = mediaAt,
             CanPlayPause = controls is not null && (controls.IsPlayEnabled || controls.IsPauseEnabled),
             CanNext = controls?.IsNextEnabled == true,
             CanPrevious = controls?.IsPreviousEnabled == true,
@@ -374,8 +410,8 @@ internal static class MediaModule
     }
 
     /// <summary>
-    /// Escribe la línea solo si aporta algo: si todo es igual y la posición es la
-    /// que Electron ya calcula por su cuenta (interpolando), no hace falta.
+    /// Escribe la línea solo si aporta algo: si todo es igual y la app no volvió a
+    /// decir por dónde va, no hace falta (Electron ya lo calcula por su cuenta).
     /// </summary>
     private static void SendIfChanged(MediaMessage message, bool force)
     {
@@ -395,10 +431,9 @@ internal static class MediaModule
             return false;
         }
 
-        // ¿La posición nueva es la que tocaba? (con 1,5 s de margen)
-        var seconds = (now.Timestamp - before.Timestamp) / 1000.0;
-        var expected = before.Position + (before.Status == "playing" ? seconds * before.Rate : 0);
-        return Math.Abs(expected - now.Position) < 1.5;
+        // Cada posición nueva cuenta, aunque se parezca a la esperada: antes se perdonaba
+        // hasta 1,5 s y la letra se quedaba con ese desfase toda la canción.
+        return before.RawPosition == now.RawPosition && before.UpdatedAt == now.UpdatedAt;
     }
 
     // -------------------------------------------------------------------------

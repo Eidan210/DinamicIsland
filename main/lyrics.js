@@ -10,7 +10,9 @@
 //    1. Miramos la caché (carpeta lyrics/ dentro de los datos de Notch).
 //    2. Si no está, esperamos un momento (por si estás pasando canciones) y
 //       preguntamos a LRCLIB: primero /api/get (búsqueda exacta) y, si no la
-//       encuentra, /api/search (aproximada).
+//       encuentra o no trae tiempos, /api/search (aproximada). Si los tiempos
+//       son de otra versión (directo, remix, vídeo con intro...), damos el
+//       texto sin seguirla: ver timingFits en main/lrc.js.
 //    3. Guardamos la respuesta en la caché (también el "no hay letra", que se
 //       vuelve a buscar a los 7 días) y se la mandamos a la página.
 //
@@ -27,14 +29,14 @@ const path = require('node:path');
 const { state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const music = require('./music');
-const { cleanTitle, pickBest, recordToLyrics } = require('./lrc');
+const { cleanTitle, pickBest, recordToLyrics, timingFits, SAME_VERSION_S } = require('./lrc');
 
 // NOTCH_LRCLIB_URL solo sirve para las pruebas (un LRCLIB falso en tu PC).
 const LRCLIB_URL = process.env.NOTCH_LRCLIB_URL || 'https://lrclib.net';
 const FETCH_DELAY = 1500; // ms tras cambiar de canción antes de preguntar a LRCLIB
 const REQUEST_TIMEOUT = 10 * 1000; // si LRCLIB no contesta en 10 s, lo dejamos
 const NOT_FOUND_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // "no hay letra" se vuelve a buscar a los 7 días
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2; // 2: guarda de qué duración es la letra (la 1 podía ser de otra versión)
 
 const lyrics = {
   key: '', // de qué canción es (título + artista + álbum)
@@ -43,8 +45,10 @@ const lyrics = {
   plain: null, // texto si status es 'plain'
 };
 
+let lookup = 0; // número de la búsqueda en marcha: lo que llegue de otra anterior no se enseña
 let pendingTrack = null; // la canción que espera su turno para preguntar a LRCLIB
 let fetchTimer = null;
+let lyricsDuration = 0; // con qué duración se eligió la letra de ahora (0 = aún no se sabía)
 
 function getUserDataDir() {
   if (typeof app?.getPath === 'function') {
@@ -93,24 +97,27 @@ async function onTrackChange(track, { force = false } = {}) {
     setLyrics({ key: '', status: 'idle' });
     return;
   }
-  if (key === lyrics.key && !force) {
-    // La misma canción: quizá ahora sabemos su duración (sirve para buscarla mejor).
-    if (pendingTrack && trackKey(pendingTrack) === key) pendingTrack = { ...track };
-    return;
+  const recheck = key === lyrics.key && !force;
+  if (recheck) {
+    // La misma canción: solo se vuelve a mirar si ahora sabemos que dura otra cosa.
+    if (!(track.duration > 0) || Math.abs(track.duration - lyricsDuration) <= SAME_VERSION_S) return;
   }
 
   cancelFetch();
-  setLyrics({ key, status: 'loading' });
+  lyricsDuration = track.duration || 0;
+  const turn = ++lookup;
+  if (!recheck) setLyrics({ key, status: 'loading' });
 
-  const cached = await readCache(key);
-  if (lyrics.key !== key) return; // mientras leíamos, cambiaste de canción
+  const cached = await readCache(key, track.duration);
+  if (turn !== lookup) return; // mientras leíamos, cambiaste de canción (o supimos su duración)
   if (cached) {
     setLyrics({ key, ...cached });
     return;
   }
 
+  if (lyrics.status !== 'loading') setLyrics({ key, status: 'loading' });
   pendingTrack = { ...track };
-  fetchTimer = setTimeout(() => fetchPending(key), FETCH_DELAY);
+  fetchTimer = setTimeout(() => fetchPending(key, turn), FETCH_DELAY);
 }
 
 function cancelFetch() {
@@ -119,22 +126,25 @@ function cancelFetch() {
   pendingTrack = null;
 }
 
-async function fetchPending(key) {
+async function fetchPending(key, turn) {
   const track = pendingTrack;
   fetchTimer = null;
   pendingTrack = null;
   if (!track || trackKey(track) !== key) return;
+  lyricsDuration = track.duration || 0;
 
   let result;
   try {
     result = await findLyrics(track);
   } catch (error) {
     console.warn(`[letras] No se pudo buscar "${track.title}": ${error.message}`);
-    if (lyrics.key === key) setLyrics({ key, status: 'error' });
+    // Sin conexión: la que ya teníamos guardada, si cabe en esta canción.
+    const saved = await readCache(key, track.duration, { offline: true });
+    if (turn === lookup) setLyrics(saved ? { key, ...saved } : { key, status: 'error' });
     return;
   }
-  await writeCache(key, result);
-  if (lyrics.key === key) setLyrics({ key, ...result });
+  await writeCache(key, result, track.duration);
+  if (turn === lookup) setLyrics({ key, ...result });
 }
 
 /** Botón "Reintentar" de la página (tras un error de conexión). */
@@ -158,17 +168,25 @@ async function findLyrics({ title, artist, album, duration }) {
   // solo el título saldría la letra de otra canción que se llame igual.
   if (!artist) return { status: 'none' };
   const cleanedTitle = cleanTitle(title);
+  const track = { title, artist, duration };
+  let exact = null;
   if (duration > 0) {
     const params = new URLSearchParams({ track_name: cleanedTitle, artist_name: artist });
     if (album) params.set('album_name', album);
     params.set('duration', String(Math.round(duration)));
-    const record = await requestJson(`/api/get?${params}`);
-    if (record) return recordToLyrics(record);
+    exact = await requestJson(`/api/get?${params}`);
+    if (exact && (exact.instrumental || (exact.syncedLyrics && timingFits(exact, track) !== 'no'))) return recordToLyrics(exact, track);
   }
 
   const params = new URLSearchParams({ track_name: cleanedTitle, artist_name: artist });
-  const results = await requestJson(`/api/search?${params}`);
-  return recordToLyrics(pickBest(results, { title: cleanedTitle, artist, duration }));
+  let results;
+  try {
+    results = await requestJson(`/api/search?${params}`);
+  } catch (error) {
+    if (!exact) throw error; // la exacta no traía tiempos, pero su texto sirve
+  }
+  const candidates = [exact, ...(Array.isArray(results) ? results : [])].filter(Boolean);
+  return recordToLyrics(pickBest(candidates, track) || exact, { ...track, records: candidates });
 }
 
 /** Pide un JSON a LRCLIB. Devuelve null si no lo encuentra (404). */
@@ -198,10 +216,19 @@ function cachePath(key) {
   return path.join(getUserDataDir(), 'lyrics', `${name}.json`);
 }
 
-async function readCache(key) {
+/** ¿La letra guardada se eligió para una canción de esta duración? */
+function sameVersion(data, duration) {
+  return !(duration > 0) || Math.abs((Number(data.trackDuration) || 0) - duration) <= SAME_VERSION_S;
+}
+
+async function readCache(key, duration = 0, { offline = false } = {}) {
   try {
     const data = JSON.parse(await fs.promises.readFile(cachePath(key), 'utf8'));
-    if (data.version !== CACHE_VERSION || data.key !== key) return null;
+    if (data.key !== key) return null;
+    if (offline) {
+      const end = Array.isArray(data.lines) ? data.lines.at(-1)?.time || 0 : 0;
+      if (!['synced', 'plain'].includes(data.status) || (duration > 0 && end > duration + 1)) return null;
+    } else if (data.version !== CACHE_VERSION || !sameVersion(data, duration)) return null;
     if (data.status === 'none' && Date.now() - data.savedAt > NOT_FOUND_MAX_AGE) return null;
     if (!['synced', 'plain', 'instrumental', 'none'].includes(data.status)) return null;
     return { status: data.status, lines: data.lines, plain: data.plain };
@@ -210,11 +237,11 @@ async function readCache(key) {
   }
 }
 
-async function writeCache(key, result) {
+async function writeCache(key, result, trackDuration = 0) {
   const filePath = cachePath(key);
   try {
     await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-    await fs.promises.writeFile(filePath, JSON.stringify({ version: CACHE_VERSION, key, savedAt: Date.now(), ...result }));
+    await fs.promises.writeFile(filePath, JSON.stringify({ version: CACHE_VERSION, key, savedAt: Date.now(), trackDuration, ...result }));
   } catch (error) {
     console.warn(`[letras] No se pudo guardar en la caché: ${error.message}`);
   }

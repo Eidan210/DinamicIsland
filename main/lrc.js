@@ -72,9 +72,76 @@ function normalize(text) {
     .trim();
 }
 
+const SAME_VERSION_S = 3; // con más diferencia de duración, los tiempos pueden ser de otra versión
+const TAIL_S = 10; // hasta aquí la diferencia puede ser solo el final, si otras letras lo confirman
+const SAME_LINE_S = 0.35; // dos letras marcan el mismo verso a la vez
+
+// Palabras que dicen que es otra grabación. Solo hacen falta si no sabemos la duración.
+const VERSIONS = [
+  ['live', /\b(?:live|en vivo|en directo|ao vivo|unplugged)\b/],
+  ['remix', /\b(?:remix|bootleg|mashup)\b/],
+  ['acoustic', /\b(?:acoustic|acustic[ao])\b/],
+  ['speed', /\b(?:sped up|speed up|slowed|nightcore|reverb)\b/],
+  ['karaoke', /\bkaraoke\b/],
+  ['edit', /\b(?:extended|radio edit)\b/],
+];
+const versionOf = (title) => {
+  const text = normalize(title);
+  return VERSIONS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name).join(' ');
+};
+
+/** ¿Dos letras cantan los mismos versos en el mismo momento? */
+function sameTimings(a, b) {
+  const times = new Map();
+  for (const { time, text } of b) if (text && !times.has(normalize(text))) times.set(normalize(text), time);
+  const seen = new Set();
+  const gaps = [];
+  for (const { time, text } of a) {
+    const key = normalize(text);
+    if (!text || seen.has(key) || !times.has(key)) continue;
+    seen.add(key);
+    gaps.push(Math.abs(time - times.get(key)));
+  }
+  return gaps.length >= 5 && gaps.filter((gap) => gap <= SAME_LINE_S).length / gaps.length >= 0.8;
+}
+
+/**
+ * Una canción puede durar unos segundos más solo porque acaba más despacio. Si
+ * otra letra, de otra duración, canta los mismos versos a la vez, la diferencia
+ * está en el final y los tiempos sirven.
+ */
+function onlyTailDiffers(record, records, duration) {
+  const own = Number(record.duration) || 0;
+  if (Math.abs(own - duration) > TAIL_S) return false;
+  const lines = parseLrc(record.syncedLyrics);
+  return records.some((other) => other && other !== record && other.syncedLyrics
+    && Math.abs((Number(other.duration) || own) - own) >= 2
+    && sameTimings(lines, parseLrc(other.syncedLyrics)));
+}
+
+/**
+ * ¿Los tiempos de esta letra sirven para la canción que suena?
+ *   'yes' = es la misma versión | 'no' = es otra | 'maybe' = no sabemos la duración
+ * `records`: las demás letras que encontramos de la canción, para confirmarlo.
+ */
+function timingFits(record, { title = '', duration = 0, records = [] } = {}) {
+  const recordDuration = Number(record?.duration) || 0;
+  if (duration > 0) {
+    // Un verso después del final: esa letra es de una versión más larga.
+    const sung = parseLrc(record?.syncedLyrics).filter((line) => line.text);
+    if (sung.length && sung[sung.length - 1].time > duration + 1) return 'no';
+    if (recordDuration > 0) {
+      if (Math.abs(recordDuration - duration) <= SAME_VERSION_S) return 'yes';
+      return sung.length && versionOf(title) === versionOf(record.trackName) && onlyTailDiffers(record, records, duration) ? 'yes' : 'no';
+    }
+  }
+  return versionOf(title) === versionOf(record?.trackName) ? 'maybe' : 'no';
+}
+
 /**
  * De los resultados de /api/search, el que más se parece a la canción que
- * suena (o null si ninguno se parece lo bastante).
+ * suena (o null si ninguno se parece lo bastante). Los tiempos solo cuentan a
+ * favor si son de la misma versión, y entre varias gana la duración más cercana.
  */
 function pickBest(records, { title, artist, duration }) {
   if (!Array.isArray(records)) return null;
@@ -100,15 +167,15 @@ function pickBest(records, { title, artist, duration }) {
       else score -= 3;
     }
 
+    const fits = timingFits(record, { title, duration, records });
     const recordDuration = Number(record.duration) || 0;
     if (duration > 0 && recordDuration > 0) {
       const difference = Math.abs(recordDuration - duration);
-      if (difference <= 2) score += 3;
-      else if (difference <= 5) score += 1;
-      else if (difference > 15) score -= 4; // seguramente otra versión
+      if (fits === 'yes') score += 3 - Math.min(difference, 5) * 0.3;
+      else if (difference > 15) score -= 2; // seguramente otra versión: su texto aún sirve
     }
-
-    if (record.syncedLyrics) score += 2; // mejor con tiempos
+    if (record.syncedLyrics && fits !== 'no') score += 2; // mejor con tiempos que valgan
+    if (versionOf(title) !== versionOf(record.trackName)) score -= 1; // «en vivo», «remix»... una sí y otra no
 
     if (score > bestScore) {
       best = record;
@@ -121,15 +188,18 @@ function pickBest(records, { title, artist, duration }) {
 /**
  * Un resultado de LRCLIB → lo que necesita la página:
  *   { status: 'synced', lines } | { status: 'plain', plain } | { status: 'instrumental' } | { status: 'none' }
+ * Con `track` (la canción que suena), si los tiempos son de otra versión damos
+ * solo el texto: mejor sin seguirla que siguiéndola mal.
  */
-function recordToLyrics(record) {
+function recordToLyrics(record, track = null) {
   if (!record) return { status: 'none' };
   if (record.instrumental === true) return { status: 'instrumental' };
   const lines = parseLrc(record.syncedLyrics);
-  if (lines.some((line) => line.text)) return { status: 'synced', lines };
-  const plain = String(record.plainLyrics || '').trim();
+  const hasText = lines.some((line) => line.text);
+  if (hasText && !(track && timingFits(record, track) === 'no')) return { status: 'synced', lines };
+  const plain = String(record.plainLyrics || '').trim() || (hasText ? lines.map((line) => line.text).join('\n').trim() : '');
   if (plain) return { status: 'plain', plain };
   return { status: 'none' };
 }
 
-module.exports = { parseLrc, cleanTitle, normalize, pickBest, recordToLyrics };
+module.exports = { parseLrc, cleanTitle, normalize, timingFits, pickBest, recordToLyrics, SAME_VERSION_S };

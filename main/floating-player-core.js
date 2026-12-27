@@ -26,7 +26,7 @@ function cleanArt(art) {
 }
 
 /** Lo que pinta la ventana: texto limpio, nunca rutas ni HTML. */
-function playerView(music, lyrics, showLyrics) {
+function playerView(music, lyrics, showLyrics, lyricsOffset = 0) {
   const media = music && typeof music === 'object' ? music : {};
   const status = String(media.status || 'none');
   const hasTrack = ['playing', 'paused'].includes(status) && Boolean(text(media.title));
@@ -45,6 +45,7 @@ function playerView(music, lyrics, showLyrics) {
     canNext: hasTrack && media.canNext === true,
     canPrevious: hasTrack && media.canPrevious === true,
     showLyrics: showLyrics === true,
+    lyricsOffset: Number.isFinite(lyricsOffset) ? lyricsOffset : 0,
     lyrics: { status: 'idle', lines: [], plain: '' },
   };
   const info = lyrics && typeof lyrics === 'object' ? lyrics : {};

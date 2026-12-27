@@ -22,7 +22,8 @@ import { state } from './state.js';
 import { isMotionReduced } from './utils.js';
 import { getCurrentTab, getVisibleTabs, showTab } from './tabs.js';
 import { getMediaPosition, getMediaArt, toggleMedia, skipTrack, seekTo } from './music.js';
-import { getLyricsView } from './lyrics.js';
+import { getLyricsView, singSeconds } from './lyrics.js';
+import { LYRIC_LEAD, lyricPositionAt } from './song-clock.js';
 import { createClaudeLink } from '../claude-link.js';
 import { clipboardData, clipboardField, clipboardHits, clipboardWheel } from './michi-portapapeles.js';
 import { trayData, trayHits, trayWheel } from './michi-bandeja.js';
@@ -134,6 +135,7 @@ export function panelWheel(proto, event) {
   if (proto === 'panelAgenda') return agendaWheel(event.deltaY);
   if (proto === 'panelPortapapeles') return clipboardWheel(event.deltaY);
   if (proto === 'panelBandeja') return trayWheel(event);
+  if (proto === 'panelMusica') return plainWheel(event.deltaY);
   return false;
 }
 
@@ -278,19 +280,36 @@ function musicData(d) {
   d.pal = getMediaArt() ? artPalette() : null;
 }
 
+// La letra sin tiempos no se sigue sola: se lee con la rueda, línea a línea.
+const plainRead = { text: '', idx: 0, from: 0, last: 0, rest: 0 };
+function plainWheel(dy) {
+  if (!getLyricsView().plain || !plainRead.last) return false;
+  plainRead.rest += dy;
+  const steps = Math.trunc(plainRead.rest / 60);
+  if (!steps) return true;
+  plainRead.rest -= steps * 60;
+  const idx = clamp(plainRead.idx + steps, 0, plainRead.last);
+  if (idx !== plainRead.idx) Object.assign(plainRead, { idx, from: performance.now() });
+  return true;
+}
+
+const SUNG = 0.82; // el dibujo enciende las palabras en esta parte de lo que dura la línea (drawLyrics)
+
 function lyricsData(d, t, dt) {
   const L = getLyricsView();
-  const pos = getMediaPosition() + (Number(state.settings.lyricsOffset) || 0);
+  const pos = lyricPositionAt(state.media, state.settings.lyricsOffset);
   if (L.lines && L.lines.length) {
     const lines = L.lines.filter((l) => l && typeof l.text === 'string');
     let idx = 0;
     for (let i = 0; i < lines.length; i++) if (lines[i].time <= pos) idx = i;
     const start = lines[idx]?.time ?? 0;
     const end = lines[idx + 1]?.time ?? start + 4;
-    d.lyr = { lines: lines.map((l) => l.text || '♪'), idx, since: Math.max(0, pos - start), dur: Math.max(0.6, end - start) };
+    d.lyr = { lines: lines.map((l) => l.text || '♪'), idx, since: Math.max(0, pos - start), sung: pos - LYRIC_LEAD - start, dur: singSeconds(end - start, (lines[idx]?.text || '').length + 1) / SUNG };
   } else if (L.plain) {
     const lines = L.plain.split('\n').map((s) => s.trim()).filter(Boolean);
-    d.lyr = { lines, idx: 0, since: 0, dur: 3 };
+    if (plainRead.text !== L.plain) Object.assign(plainRead, { text: L.plain, idx: 0, from: 0 });
+    plainRead.last = Math.max(0, lines.length - 1);
+    d.lyr = { lines, idx: plainRead.idx, since: plainRead.idx ? (performance.now() - plainRead.from) / 1000 : 0, dur: 0.6, read: true };
   } else d.lyr = { lines: [], msg: L.message || 'Sin letra disponible', retry: L.status === 'error' };
   // portada sola o portada + letra (el botón de abajo a la derecha); el dibujo lo desliza con su muelle
   const btn = $('media-lyrics');

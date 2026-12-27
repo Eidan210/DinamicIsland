@@ -2234,6 +2234,7 @@
   const LYRICS_RETRY = { x: 282, y: 130, w: 98, h: 32 }; // «Reintentar» si la letra falló (mismo recuadro para el clic)
   function drawLyrics(ctx, x, y, w, h, t, L) {
     const real = !!(L && L.lines && L.lines.length);
+    const read = !!(real && L.read); // letra sin tiempos: se lee con la rueda y ninguna línea se enciende
     const LY = real ? L.lines : LYRICS, LT = real ? Math.max(0.6, L.dur || LINE_T) : LINE_T;
     const n = LY.length - 1, raw = real ? 0 : (t / LINE_T) % n, idx = real ? clamp(L.idx, 0, LY.length - 1) : Math.floor(raw), frac = raw - Math.floor(raw);
     const size = 21, lead = 6, gap = 14;
@@ -2253,12 +2254,12 @@
       const prevTop = topOf(i, Math.max(0, idx - 1)), curTop = topOf(i, idx);
       const ly = anchor + lerp(prevTop, curTop, m);
       if (ly > y + h + 10 || ly + hOf(i) < y - 10) continue;
-      const isCur = i === idx, past = i < idx;
+      const isCur = i === idx && !read, past = i < idx && !read;
       const edge = clamp(Math.min(ly + hOf(i) - y, y + h - ly) / 40, 0, 1);
       // opacidad y escala con transición de 0,3 s
       const tr = clamp(tc / 0.3, 0, 1);
       let a = isCur ? lerp(0.4, 1, tr) : past ? (i === idx - 1 ? lerp(1, 0.25, tr) : 0.25) : 0.4;
-      const sc = isCur ? lerp(1, 1.02, tr) : (i === idx - 1 ? lerp(1.02, 1, tr) : 1);
+      const sc = isCur ? lerp(1, 1.02, tr) : (i === idx - 1 && !read ? lerp(1.02, 1, tr) : 1);
       const bl = past ? (i === idx - 1 ? 1.5 * tr : 1.5) : 0;
       ctx.save();
       ctx.globalAlpha *= edge;
@@ -2270,7 +2271,7 @@
         // línea actual: palabras ya cantadas en blanco, la que suena con borde suave
         const before = blocks[i].slice(0, r).join(' ').split(' ').filter(Boolean).length;
         const words = ln.split(' '), all = LY[i].split(' ').length;
-        const k = clamp(tc / (LT * 0.82), 0, 1) * all;
+        const k = clamp((real && L.sung != null ? L.sung : tc) / (LT * 0.82), 0, 1) * all; // sung: la línea sube un poco antes; las palabras, cuando se cantan
         let wx = 0;
         words.forEach((wd, j) => {
           const ww = ctx.measureText(wd).width, sp = ctx.measureText(' ').width;

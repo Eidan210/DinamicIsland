@@ -1,4 +1,5 @@
-'use strict';
+import { lyricPositionAt, msUntil, settleDrift, songPositionAt } from './modules/song-clock.js';
+
 // Reproductor flotante de Michi: pinta lo que manda main/floating-player.js y
 // pide las órdenes de su lista. La letra sigue la canción con la hora local.
 (() => {
@@ -8,12 +9,7 @@
   let lineIndex = -2;
   let frame = 0;
 
-  const position = (now = Date.now()) => {
-    if (!view) return 0;
-    let at = view.position;
-    if (view.playing) at += ((now - view.timestamp) / 1000) * view.rate;
-    return view.duration > 0 ? Math.min(Math.max(at, 0), view.duration) : Math.max(at, 0);
-  };
+  const position = (now = Date.now()) => (view ? songPositionAt(view, now) : 0);
 
   function findLine(lines, at) {
     let low = 0;
@@ -165,8 +161,9 @@
     $('fp-elapsed').textContent = clock(at);
     $('fp-remaining').textContent = view.duration > 0 ? `-${clock(view.duration - at)}` : '';
     const lines = view.lyrics.status === 'synced' ? view.lyrics.lines : [];
+    let wait = 200;
     if (view.showLyrics && lines.length) {
-      const index = findLine(lines, at + 0.15);
+      const index = findLine(lines, lyricPositionAt(view, view.lyricsOffset));
       if (index !== lineIndex) {
         lineIndex = index;
         const items = $('fp-lines').children;
@@ -174,14 +171,18 @@
         const current = items[Math.max(0, index)];
         if (current) $('fp-lines').style.transform = `translateY(${-Math.max(0, current.offsetTop - 30)}px)`;
       }
+      // La línea siguiente se enciende en su momento, no en la vuelta siguiente del reloj.
+      const next = lines[index + 1];
+      if (next) wait = Math.min(wait, Math.max(15, msUntil(view, next.time - lyricPositionAt({}, view.lyricsOffset)) + 5));
     }
-    if (view.playing) frame = setTimeout(tick, 200);
+    if (view.playing) frame = setTimeout(tick, wait);
   }
 
   function render(next) {
     if (!next || typeof next !== 'object') return;
     const lyricsChanged = JSON.stringify(view?.lyrics) !== JSON.stringify(next.lyrics) || view?.title !== next.title || view?.showLyrics !== next.showLyrics;
-    view = next;
+    next.status = next.playing ? 'playing' : 'paused';
+    view = { ...next, ...settleDrift(view, next) };
     root.dataset.hasTrack = String(view.hasTrack);
     root.dataset.playing = String(view.playing);
     root.dataset.lyrics = String(view.showLyrics);

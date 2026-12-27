@@ -13,6 +13,7 @@ const { state } = require('./state');
 const { sendToRenderer } = require('./bridge');
 const { saveSetting } = require('./config');
 const { onHelperMessage, onHelperStatus, sendToHelper } = require('./helper');
+const { createMediaClock } = require('./media-clock');
 
 // Órdenes que la página puede mandar (además de "seek").
 const MEDIA_COMMANDS = ['play', 'pause', 'toggle', 'next', 'previous'];
@@ -46,8 +47,13 @@ const music = {
   art: null, // carátula actual como "data URL" (o null)
 };
 
+const clock = createMediaClock(); // por dónde va la canción de verdad (main/media-clock.js)
+let lastSentInfo = ''; // lo último que supo la página, sin contar la posición
+
 const trackListeners = [];
-let lastTrack = { key: '', duration: 0 };
+const DURATION_CHANGE_S = 3; // la misma canción con otra duración es otra versión (o aún llevaba la de la anterior)
+const MAX_DURATION_CHANGES = 3; // en un directo la duración crece sin parar: no avisamos siempre
+let lastTrack = { key: '', duration: 0, changes: 0 };
 
 /** "Artista — Álbum" (con el álbum vacío) → ["Artista", "Álbum"]. */
 function splitArtistAlbum(artist, album) {
@@ -63,24 +69,49 @@ function updateMusic(message) {
   if (artChanged) music.art = message.art ? `data:image/jpeg;base64,${message.art}` : null;
 
   // timestamp = cuándo midió el helper la posición. Si viniera raro, usamos "ahora".
-  const timestamp = Number(message.timestamp);
+  const now = Date.now();
+  const measured = Number(message.timestamp);
+  const trusted = Number.isFinite(measured) && Math.abs(measured - now) < 5000;
+  const timestamp = trusted ? measured : now;
   const [artist, album] = splitArtistAlbum(String(message.artist || ''), String(message.album || ''));
+  const title = String(message.title || '');
+  // Un helper anterior no manda rawPosition: su cuenta (position) hace de aviso recién medido.
+  const raw = Number.isFinite(message.rawPosition);
+  const { position, moved } = clock.update({
+    app: message.app,
+    key: title ? `${title}\n${artist}\n${album}` : '',
+    status: message.status,
+    rate: message.rate,
+    duration: message.duration,
+    raw: raw ? message.rawPosition : message.position,
+    updatedAt: raw && trusted ? message.updatedAt : timestamp,
+    timelineAt: trusted ? message.timelineAt : 0,
+    statusAt: trusted ? message.statusAt : 0,
+    mediaAt: trusted ? message.mediaAt : 0,
+    timestamp,
+  });
   music.state = {
     available: 'ok',
     status: String(message.status || 'none'),
-    title: String(message.title || ''),
+    title,
     artist,
     album,
     appName: friendlyAppName(String(message.app || '')),
-    position: Number(message.position) || 0, // segundos
+    position, // segundos
     duration: Number(message.duration) || 0, // segundos (0 = la app no lo dice)
     rate: Number(message.rate) || 1,
-    timestamp: Number.isFinite(timestamp) && Math.abs(timestamp - Date.now()) < 5000 ? timestamp : Date.now(),
+    timestamp,
     canPlayPause: message.canPlayPause === true,
     canNext: message.canNext === true,
     canPrevious: message.canPrevious === true,
     canSeek: message.canSeek === true,
   };
+
+  // Muchas apps cuentan su posición cada poco: si ya la llevábamos bien, la página no se entera.
+  const { position: _position, timestamp: _timestamp, ...rest } = music.state;
+  const info = JSON.stringify(rest);
+  if (!moved && !artChanged && info === lastSentInfo) return;
+  lastSentInfo = info;
 
   // La carátula (decenas de KB) solo viaja a la página cuando cambia.
   sendToRenderer('media:state', artChanged ? { ...music.state, art: music.art } : music.state);
@@ -90,6 +121,7 @@ function updateMusic(message) {
 function setMusicAvailability(available) {
   music.state = { available, status: 'none' };
   music.art = null;
+  lastSentInfo = '';
   sendToRenderer('media:state', { ...music.state, art: null });
   checkTrackChange();
 }
@@ -98,7 +130,7 @@ function setMusicAvailability(available) {
 // Cambios de canción (para las letras)
 // -----------------------------------------------------------------------------
 
-/** Avisa a `listener(canción)` cuando cambia la canción (o se sabe su duración). */
+/** Avisa a `listener(canción)` cuando cambia la canción (o su duración). */
 function onTrackChange(listener) {
   trackListeners.push(listener);
 }
@@ -112,10 +144,13 @@ function getCurrentTrack() {
 function checkTrackChange() {
   const track = getCurrentTrack();
   const key = track.title ? `${track.title}\n${track.artist}\n${track.album}` : '';
-  // Algunas apps dicen la duración un momento después del título: también avisamos.
-  const durationArrived = key === lastTrack.key && track.duration > 0 && lastTrack.duration <= 0;
-  if (key === lastTrack.key && !durationArrived) return;
-  lastTrack = { key, duration: track.duration };
+  // Algunas apps dicen la duración un momento después del título (y mientras tanto dejan
+  // la de la canción anterior): también avisamos, porque con ella se elige la letra.
+  const same = key === lastTrack.key;
+  const durationChanged = same && track.duration > 0 && lastTrack.changes < MAX_DURATION_CHANGES
+    && (lastTrack.duration <= 0 || Math.abs(track.duration - lastTrack.duration) > DURATION_CHANGE_S);
+  if (same && !durationChanged) return;
+  lastTrack = { key, duration: track.duration, changes: same ? lastTrack.changes + 1 : 0 };
   trackListeners.forEach((listener) => listener(track));
 }
 
@@ -145,8 +180,11 @@ function canToggleMusic() {
 /** Manda una orden al helper (solo las de la lista; "seek" con un número de segundos). */
 function sendMediaCommand(command, value) {
   if (MEDIA_COMMANDS.includes(command)) {
+    if (command === 'next' || command === 'previous') clock.skip(Date.now());
     sendToHelper(command);
   } else if (command === 'seek' && Number.isFinite(value) && value >= 0) {
+    clock.seek(value, Date.now());
+    lastSentInfo = ''; // el siguiente aviso va a la página (y al reproductor flotante) sí o sí
     sendToHelper(`seek ${value.toFixed(2)}`);
   }
 }

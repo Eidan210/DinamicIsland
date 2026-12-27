@@ -8,6 +8,7 @@
 //  así que guardamos la última posición y el momento en que se midió
 //  (timestamp) y, mientras suena, calculamos nosotros la actual:
 //      posición ahora = posición + (ahora - timestamp) × velocidad
+//  Si main la corrige un poco, nos acercamos sin saltos (song-clock.js).
 //
 //  También: los colores de la carátula (colors.js), deslizar para cambiar de
 //  canción (swipe.js) y el botón "Mostrar en la isla".
@@ -24,6 +25,7 @@ import { getCurrentTab, onTabChange } from './tabs.js';
 import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
 import { createGlide } from './glide.js';
+import { settleDrift, songPositionAt } from './song-clock.js';
 import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 import { createWave } from './wave.js';
 import { createProgressWave, WAVE_BACK } from './progress-wave.js';
@@ -374,10 +376,7 @@ export function trackKey(media = state.media) {
 
 /** Posición actual en segundos, interpolada mientras suena. */
 export function getMediaPosition(now = Date.now()) {
-  const { media } = state;
-  let position = media.position;
-  if (isPlaying()) position += ((now - media.timestamp) / 1000) * (media.rate || 1);
-  return media.duration > 0 ? Math.min(Math.max(position, 0), media.duration) : Math.max(position, 0);
+  return songPositionAt(state.media, now);
 }
 
 /** main.js nos manda el estado nuevo cada vez que algo cambia. */
@@ -388,7 +387,8 @@ function onMediaState(newState) {
   if (previousKey && nextKey && nextKey !== previousKey) captureTrackGhosts();
   const wasPlaying = isPlaying();
   const { art, ...rest } = newState;
-  state.media = { ...state.media, ...rest };
+  const next = { ...state.media, ...rest };
+  state.media = { ...next, ...settleDrift(state.media, next) };
   if ('art' in newState) setMediaArt(art);
   if (wasPlaying && !isPlaying()) state.musicGraceUntil = Date.now() + MUSIC_GRACE_MS;
 
@@ -684,6 +684,7 @@ export function toggleMedia() {
   if (!media.canPlayPause) return;
   media.position = getMediaPosition();
   media.timestamp = Date.now();
+  media.drift = 0;
   media.status = isPlaying() ? 'paused' : 'playing';
   window.notch.media.toggle();
   renderMedia(); // actualiza también el movimiento de la onda
@@ -714,6 +715,7 @@ export function seekTo(seconds) {
   if (!media.canSeek || !Number.isFinite(seconds)) return;
   media.position = media.duration > 0 ? Math.min(Math.max(seconds, 0), media.duration) : Math.max(seconds, 0);
   media.timestamp = Date.now();
+  media.drift = 0;
   barWave.cancel();
   playheadGlide.cancel();
   renderMediaProgress();

@@ -103,7 +103,7 @@ function onConfigChanged(changedFiles) {
     clipboardHistory.onSettingsChanged(previous); // "clipboard": encender o apagar el historial
     windowsNotifications.onSettingsChanged(previous); // "windowsNotifications" / "doNotDisturb"
     try { require('./main/brightness-watch').syncBrightnessWatch(); } catch {} // "brightnessIndicator"
-    if (['floatingPlayer', 'floatingPlayerLyrics'].some(key => previous?.[key] !== state.settings[key])) { try { require('./main/floating-player').sync(); } catch {} } // reproductor flotante
+    if (['floatingPlayer', 'floatingPlayerLyrics', 'lyricsOffset'].some(key => previous?.[key] !== state.settings[key])) { try { require('./main/floating-player').sync(); } catch {} } // reproductor flotante
     try { require('./main/plus/pulse').sync(); } catch {} // "musicPulse": dejar de escuchar al momento
     try { require('./main/plus/live').startLive(); } catch {} // "liveActivities": empezar a vigilar Descargas
     try { require('./main/plus/sync').onSettingsChanged(); } catch {} // "syncEnabled" / "syncFolder"

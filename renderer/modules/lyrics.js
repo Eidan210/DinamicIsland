@@ -20,10 +20,10 @@ import { state } from './state.js';
 import { runOnFrames, stopOnBeat } from './beat.js';
 import { onPanelChange } from './panel.js';
 import { getCurrentTab, onTabChange } from './tabs.js';
-import { getMediaPosition, onMediaChange, seekTo } from './music.js';
+import { onMediaChange, seekTo } from './music.js';
+import { LYRIC_LEAD, lyricPositionAt, msUntil } from './song-clock.js';
 import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
 
-const LEAD = 0.2; // s: la línea se enciende un poquito antes (así se siente a tiempo)
 const INTRO_MIN = 4; // s: si la primera línea tarda más, ponemos los puntos de la intro
 const INTERLUDE_MIN = 2.5; // s: pausas más cortas no llevan puntos
 const STAGGER_MS = 45; // ms entre una línea y la siguiente al subir en cascada
@@ -162,6 +162,11 @@ function createInterlude(line, index) {
   return element;
 }
 
+/** Por dónde va la letra (la posición de la canción, el adelanto y tu ajuste). */
+function lyricPosition() {
+  return lyricPositionAt(state.media, state.settings?.lyricsOffset);
+}
+
 /** Cuánto dura una línea: hasta que empieza la siguiente (la última, 5 s). */
 function lineGap(index, line = lines[index]) {
   const next = lines[index + 1];
@@ -201,8 +206,7 @@ function syncLyrics({ animate: withAnimation = true, resync = false } = {}) {
 
   const playing = state.media.status === 'playing';
   lyricsEl.classList.toggle('is-paused', !playing);
-  const offset = Number(state.settings?.lyricsOffset || 0);
-  const position = getMediaPosition() + LEAD + offset;
+  const position = lyricPosition();
   const index = findLineIndex(position);
   if (index !== currentIndex) showLine(index, withAnimation);
   else if (resync && index >= 0) startLineFill(index); // la misma línea, pero otra posición
@@ -210,7 +214,7 @@ function syncLyrics({ animate: withAnimation = true, resync = false } = {}) {
   if (!playing) return; // en pausa no hace falta temporizador
   const next = lines[index + 1];
   if (!next) return;
-  const wait = ((next.time - position) / (state.media.rate || 1)) * 1000;
+  const wait = msUntil(state.media, next.time - lyricPositionAt({}, state.settings?.lyricsOffset));
   lineTimer = setTimeout(() => syncLyrics(), Math.max(40, wait + 15));
 }
 
@@ -254,8 +258,7 @@ function startLineFill(index) {
   if (!element || !line) return;
   const rate = state.media.rate || 1;
   const gap = lineGap(index);
-  const offset = Number(state.settings?.lyricsOffset || 0);
-  const elapsed = Math.max(0, getMediaPosition() + LEAD + offset - line.time);
+  const elapsed = Math.max(0, lyricPosition() - line.time);
   clearFill();
 
   if (element.classList.contains('is-interlude')) {
@@ -288,14 +291,13 @@ function startLineFill(index) {
   if (isMotionReduced()) return;
   const words = [...element.querySelectorAll('.lyric-word')];
   const letters = words.reduce((sum, word) => sum + word.textContent.length + 1, 0) || 1;
-  // Una línea no se canta durante todo su hueco: la llenamos en un poco
-  // menos, y nunca más despacio de lo que se tarda en cantar sus letras.
-  const fill = Math.min(Math.max(gap * 0.88, 0.5), letters * 0.075 + 0.5);
+  const fill = singSeconds(gap, letters);
+  const sung = lyricPosition() - LYRIC_LEAD - line.time; // la línea sube antes; las palabras, cuando se cantan
   const now = performance.now();
   let start = 0;
   fillWords = words.map((word) => {
     const share = ((word.textContent.length + 1) / letters) * fill;
-    const from = now + ((start - elapsed) * 1000) / rate;
+    const from = now + ((start - sung) * 1000) / rate;
     start += share;
     return { element: word, from, to: from + (share * 1000) / rate, fill: null, lift: null, done: false };
   });
@@ -392,6 +394,14 @@ export function initLyrics() {
     appPaused = Boolean(paused);
     onVisibilityChange();
   });
+}
+
+/**
+ * Lo que se tarda en cantar una línea: un poco menos que su hueco, y nunca más
+ * despacio de lo que se tarda en cantar sus letras (tras la línea puede haber música sola).
+ */
+export function singSeconds(gap, letters) {
+  return Math.min(Math.max(gap * 0.88, 0.5), letters * 0.075 + 0.5);
 }
 
 /** Para el panel del borrador (michi-lienzo.js): la letra de la canción que suena. */

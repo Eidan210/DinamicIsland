@@ -57,7 +57,7 @@ function bounds(position = d().settings().floatingPlayerPos) {
 /** Manda el estado a la ventana (si está abierta). */
 function push() {
   if (!isOpen()) return;
-  win.webContents.send('player:state', core.playerView(d().music(), d().lyrics(), showLyrics()));
+  win.webContents.send('player:state', core.playerView(d().music(), d().lyrics(), showLyrics(), d().settings().lyricsOffset));
 }
 
 function fromPlayer(event) {
