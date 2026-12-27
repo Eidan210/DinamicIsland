@@ -93,7 +93,7 @@ function render() {
   const recovery = source.recoveryNeeded && !busy;
   el('gaming').dataset.connected = String(!unavailable);
   text('gaming-status', unavailable ? 'Sin script' : { idle: 'Listo', starting: 'Preparando', active: 'Activo', restoring: 'Restaurando', error: 'Revisar' }[phase] || 'Listo');
-  text('gaming-launch-label', unavailable ? 'Conectar tu script' : recovery ? 'Recuperar ajustes' : phase === 'active' ? 'Terminar sesión' : phase === 'starting' ? 'Cancelar inicio' : phase === 'restoring' ? 'Restaurando…' : 'Activar Bestia');
+  text('gaming-launch-label', unavailable ? 'Elegir script' : recovery ? 'Recuperar ajustes' : phase === 'active' ? 'Terminar sesión' : phase === 'starting' ? 'Cancelar inicio' : phase === 'restoring' ? 'Restaurando…' : 'Activar Bestia');
   el('gaming-launch').disabled = phase === 'restoring' || pendingAction;
   el('gaming-launch').setAttribute('aria-busy', String(['starting', 'restoring'].includes(phase)));
   el('gaming-choose-script').disabled = busy || pendingAction;
@@ -110,9 +110,20 @@ function render() {
   metric('gaming-power', display(g?.power, true));
   metric('gaming-vram', display(valid(g?.vramUsedMB) ? g.vramUsedMB / 1024 : null, true));
   text('gaming-gpu-temp', `${display(g?.temperature)} °C`);
-  text('gaming-ram', `RAM ${display(sample?.ramUsedGB, true)}/${display(sample?.ramTotalGB, true)} GB`);
+  text('gaming-cores', sample?.cores ? `${sample.cores} hilos` : '');
+  const ram = sample?.ramTotalGB > 0 ? 100 * sample.ramUsedGB / sample.ramTotalGB : null;
+  const disk = sample?.disk?.totalGB > 0 ? 100 * sample.disk.usedGB / sample.disk.totalGB : null;
+  metric('gaming-ram-use', display(ram));
+  text('gaming-ram', `${display(sample?.ramUsedGB, true)} de ${display(sample?.ramTotalGB)} GB`);
+  metric('gaming-disk', display(disk));
+  text('gaming-disk-used', `${display(sample?.disk?.usedGB)} GB`);
+  el('gaming-disk-row').hidden = !valid(disk);
+  setMeter('gaming-ram-bar', ram);
+  setMeter('gaming-disk-bar', disk);
+  // sin una gráfica que se pueda medir, sus filas no se quedan ahí con rayas
+  for (const row of document.querySelectorAll('.gaming-metric[data-needs-gpu]')) row.hidden = !g;
   text('gaming-vram-total', `${display(valid(g?.vramTotalMB) ? g.vramTotalMB / 1024 : null, true)} GB`);
-  text('gaming-power-limit', `Límite actual ${display(g?.powerLimit, true)} W`);
+  text('gaming-power-limit', valid(g?.powerLimit) ? `de ${display(g.powerLimit)} W` : '');
   setMeter('gaming-gpu-bar', g?.utilization);
   setMeter('gaming-cpu-bar', sample?.cpu);
   setMeter('gaming-vram-bar', g?.vramTotalMB ? 100 * g.vramUsedMB / g.vramTotalMB : 0);
@@ -131,7 +142,7 @@ function render() {
   text('gaming-advice', advice);
   el('gaming-insight').dataset.warning = String(warning);
   const scriptWarning = phase === 'active' ? gaming.warnings?.find(warning => warning.kind === 'FALLO') || gaming.warnings?.at(-1) : null;
-  const message = localError || (unavailable ? source.error || 'Selecciona tu script para empezar.' : ['error', 'starting', 'restoring'].includes(phase) ? gaming.message : scriptWarning?.text || '');
+  const message = localError || (unavailable ? source.error || 'Elige tu script (.bat) y aquí lo activas con un toque.' : ['error', 'starting', 'restoring'].includes(phase) ? gaming.message : scriptWarning?.text || '');
   text('gaming-message', message || '');
   el('gaming-message').hidden = !message || !el('gaming-details').hidden;
   text('gaming-details-message', localError);

@@ -1,0 +1,257 @@
+/* ---------- «Vista completa» con el estilo del panel nuevo ----------
+   La misma isla de siempre (640 px y sus esquinas), más alta: nada cambia de sitio al abrirla.
+   Superficies #141416 sin bordes, textos blancos y grises, y los mismos tamaños del dibujo. */
+html[data-michi-marco="on"]:root #stage #island#island,
+html[data-michi-marco="on"]:root #stage #island#island > .panel {
+  --panel-width: 640px;
+  --panel-height: 456px;
+  --island-radius: 46px;
+  --mc-surf: #141416;
+  --mc-chip: rgba(255, 255, 255, 0.09);
+  --mc-on: rgba(255, 255, 255, 0.2);
+  --mc-text: rgba(255, 255, 255, 0.92);
+  --mc-2: rgba(255, 255, 255, 0.55);
+  --mc-3: rgba(255, 255, 255, 0.36);
+}
+html[data-michi-marco="on"]:root #stage #island#island { border-radius: 46px; }
+html[data-michi-marco="on"]:root #stage #island#island > .panel { padding: 0 18px 18px; border-radius: 46px; color: var(--mc-text); }
+html[data-michi-marco="on"]:root #stage #island#island .home-backdrop { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island .views { border-radius: 0; }
+html[data-michi-marco="on"]:root #stage #island#island[data-view-tab="music"],
+html[data-michi-marco="on"]:root #stage #island#island[data-view-tab="music"] > .panel { --panel-height: 340px; }
+html[data-michi-marco="on"]:root #stage #island#island[data-view-tab="home"]:not(:has([data-editing="true"])),
+html[data-michi-marco="on"]:root #stage #island#island[data-view-tab="home"]:not(:has([data-editing="true"])) > .panel { --panel-height: 300px; }
+html[data-michi-marco="on"]:root #stage #island#island { background-image: none; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06); }
+html[data-michi-marco="on"]:root #stage #island#island::before { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island .views :is(*, *::before, *::after):not(code, code *, pre, kbd) { font-family: Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+
+/* un solo aro de foco, blanco y fino, para quien usa el teclado */
+html[data-michi-marco="on"]:root #stage #island#island .views :is(button, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 1px; }
+html[data-michi-marco="on"]:root #stage #island#island .views :is(textarea, input[type="search"], input[type="text"]):focus-visible { outline: 0; }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-home .coucou-home { grid-template-columns: 259px minmax(0, 1fr); }
+html[data-michi-marco="on"]:root #stage #island#island #view-home .coucou-hero-time { font-size: 62px; }
+
+/* ---------- Focus: el aro naranja, los planes y la semana ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .pomodoro {
+  --focus-tone: #ff9f2e;
+  display: grid;
+  grid-template: 34px 46px 40px 34px / 196px minmax(0, 1fr);
+  grid-template-areas: "ring steps" "ring presets" "ring play" "ring plan";
+  grid-auto-rows: auto;
+  gap: 10px 36px;
+  align-content: stretch;
+  overflow-y: auto;
+  padding: 4px 4px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .pomodoro[data-status="paused"] { --focus-tone: #8e8e93; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus :is(.pomo-core, .pomo-side) { display: contents; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus :is(.focus-card-head, .section-title, .pomo-ruler, .pomo-count, .focus-dial-major) { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .ring-wrap { grid-area: ring; align-self: start; width: 184px; height: 184px; margin: 0 6px; background: none; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .big-ring :is(.ring-track, .ring-progress) { stroke-width: 5; filter: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .ring-track { stroke: rgba(255, 255, 255, 0.09); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .pomodoro[data-status="idle"] .ring-track { stroke: url(#focus-ring-gradient); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-ring-start { stop-color: #ffb457; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-ring-end { stop-color: #ff7a2e; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-dial { stroke: rgba(255, 255, 255, 0.2); stroke-width: 1.4; stroke-dasharray: .12 .88; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .ring-time { font-size: 42px; font-weight: 300; letter-spacing: -0.03em; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .ring-label { margin-top: 4px; font-size: 12.5px; font-weight: 500; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .stepper { grid-area: steps; height: 34px; padding: 0 6px; border: 0; border-radius: 17px; background: var(--mc-surf); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .stepper-value { font-size: 13.5px; font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .step-btn { width: 26px; height: 26px; border: 0; background: transparent; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .step-btn:hover:not(:disabled) { background: var(--mc-chip); transform: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-presets { grid-area: presets; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 3px; border: 0; border-radius: 23px; background: var(--mc-surf); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-presets button { display: grid; align-content: center; justify-items: center; height: 40px; border: 0; border-radius: 20px; background: transparent; color: rgba(255, 255, 255, 0.7); font-size: 12.5px; font-weight: 600; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-presets button small { font-size: 11px; font-weight: 500; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-presets button[aria-pressed="true"] { background: var(--mc-on); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .pomo-actions { grid-area: play; display: flex; gap: 8px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus #pomo-toggle { flex: 1; height: 40px; border: 0; border-radius: 20px; background: #fff; color: #000; font-size: 14px; font-weight: 600; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus #pomo-toggle.is-running { background: rgba(255, 255, 255, 0.16); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus #pomo-toggle svg { color: inherit; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus #pomo-reset { width: 40px; height: 40px; border: 0; border-radius: 20px; background: var(--mc-surf); color: var(--mc-text); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus #pomo-reset:hover:not(:disabled) { background: var(--mc-chip); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-session-plan { grid-area: plan; align-self: center; margin: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .pomo-plan { margin: 0; font-size: 12px; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus :is(.michi-focus-week, .focus-goal, .focus-timers) { grid-area: auto / 1 / auto / -1; margin: 0; padding: 10px 18px; border: 0; border-radius: 22px; background: var(--mc-surf); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-week { display: flex; flex-direction: column; min-height: 84px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-week-head { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-week-head strong { font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; flex: 1; margin-top: 8px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-bars i { position: relative; align-self: end; justify-self: center; width: 22px; height: calc((100% - 20px) * var(--h, 0)); min-height: 6px; margin-bottom: 20px; border-radius: 6px; background: rgba(255, 255, 255, 0.24); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-bars i[data-today] { background: #ff9f2e; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-bars i[data-future] { background: rgba(255, 255, 255, 0.09); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-bars i::after { content: attr(data-day); position: absolute; top: calc(100% + 6px); left: 50%; translate: -50% 0; font: 500 11px/1 var(--font-ui, inherit); font-style: normal; color: var(--mc-3); }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .michi-focus-bars i[data-today]::after { color: #fff; }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-timers { padding: 9px 12px 10px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-timers h3 { margin: 0 6px 7px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-focus .focus-timers li { min-height: 38px; }
+
+/* ---------- Música: lo mismo que suena, con la letra al lado ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-music .player { border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }
+
+/* ---------- Gaming: tu equipo a la derecha y tu script a la izquierda ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-columns { grid-template: minmax(0, 1fr) / 236px minmax(0, 1fr); gap: 12px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-hero { display: flex; flex-direction: column; gap: 0; padding: 18px; border: 0; border-radius: 28px; background: radial-gradient(120% 70% at 50% 62%, rgba(48, 209, 88, 0.13), transparent 70%), var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-hero-grid { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-overline { order: 2; justify-content: flex-start; margin: 2px 0 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-overline > span:first-child { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-status { margin: 0; padding: 0; background: none; border: 0; color: var(--mc-2); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.36); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming [data-phase="active"] .gaming-status::before { background: #30d158; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-hero h2 { order: 1; margin: 0; font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: #fff; background: none; -webkit-text-fill-color: currentColor; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-hero h2 em { font: inherit; color: inherit; -webkit-text-fill-color: currentColor; background: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-preset { order: 3; margin-top: 10px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-preset strong { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--mc-text); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-preset span { font-size: 12px; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-pet { order: 4; flex: 1; min-height: 0; width: 100%; border: 0; background: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-scene-label { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-launch-row { order: 5; display: flex; gap: 8px; margin-top: 8px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming #gaming-launch-label { white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-launch { flex: 1; min-width: 0; height: 40px; padding: 0 12px; justify-content: center; border: 0; border-radius: 20px; background: #fff; color: #000; font-size: 13px; font-weight: 600; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-launch svg:last-child { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-info { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; background: var(--mc-chip); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-hero-foot { order: 6; margin-top: 10px; font-size: 11.5px; line-height: 15px; color: var(--mc-3); white-space: normal; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-session-dot { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-dashboard { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-dashboard > .gaming-telemetry-head { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metrics { display: grid; flex: 1; grid-auto-rows: minmax(0, 1fr); grid-template: none; gap: 0; padding: 12px 18px; border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric { position: static; display: grid; grid-template-columns: 58px minmax(0, 1fr) 40px 82px; align-items: center; gap: 10px; padding: 0; border: 0; background: none; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric[hidden] { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric > svg { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric-label { display: contents; font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric-label b { grid-column: 1; grid-row: 1; font: 600 13.5px/18px var(--font-ui, inherit); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming :is(.gaming-metric-label span, .gaming-metric-caption) { grid-column: 4; grid-row: 1; display: block; justify-self: end; margin: 0; font-size: 12px; font-weight: 500; color: var(--mc-2); white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric > strong { grid-column: 3; grid-row: 1; justify-self: end; font-size: 13.5px; font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-metric > strong small { margin-left: 1px; font-size: 12px; font-weight: 500; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-meter { grid-column: 2; grid-row: 1; width: 100%; height: 7px; margin: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.1); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming [data-phase] .gaming-metrics .gaming-metric .gaming-meter i { border-radius: 4px; background: #30d158; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-insight { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border: 0; border-radius: 22px; background: var(--mc-surf); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-message { position: static; height: auto; min-height: 0; margin: 0; padding: 10px 16px; border: 0; border-radius: 18px; background: var(--mc-surf); font-size: 12.5px; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-message[hidden] { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming :has(> .gaming-message:not([hidden])) > .gaming-insight { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; flex: none; height: 44px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-tools button { height: 44px; border: 0; border-radius: 20px; background: var(--mc-surf); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-tools button svg { width: 15px; height: 15px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-tools button:hover:not(:disabled) { background: #1f1f22; }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-insight strong { font-size: 13px; line-height: 17px; font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-insight div > span { margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-insight > svg { width: 20px; height: 20px; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-game-status { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--mc-2); white-space: nowrap; }
+
+/* ---------- Notas: el mismo costado y la misma hoja del dibujo ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-page { display: grid; grid-template: minmax(0, 1fr) / 180px minmax(0, 1fr); gap: 12px; padding: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-head { padding: 0; gap: 10px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note #note-segments { width: 100%; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note #note-segments .segment { justify-content: flex-start; height: 44px; border-radius: 18px; padding: 0 14px; font-size: 13.5px; font-weight: 600; color: var(--mc-2); background: transparent; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note #note-segments .segment.is-active { background: var(--mc-surf); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note :is(.note, .tasks, .memory) { border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-text { padding: 14px 20px; font-size: 14.5px; line-height: 1.5; color: var(--mc-text); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-text::placeholder { color: var(--mc-3); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-toolbar { padding: 10px 14px 0; border: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-foot { padding: 0 20px 12px; border: 0; font-size: 12px; color: var(--mc-3); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-urgent-chip { align-self: flex-start; box-shadow: none; padding: 4px 12px; border: 0; border-radius: 12px; background: rgba(255, 69, 58, 0.16); font-size: 12px; font-weight: 600; color: #ff6961; }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-note .note-page:has(#note-tab-memory.is-active) { grid-template-columns: 124px minmax(0, 1fr); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note :is(.tasks-container, .memory-library, .memory-main) { border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-container { padding: 14px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-composer { height: 40px; padding: 0 5px 0 16px; border: 0; border-radius: 20px; background: var(--mc-chip); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-composer :is(.tasks-time-input, .tasks-urgent-btn) { height: 28px; border: 0; border-radius: 14px; background: transparent; color: var(--mc-2); font-size: 12.5px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-composer .tasks-urgent-btn[aria-pressed="true"] { background: rgba(255, 69, 58, 0.18); color: #ff6961; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-composer .tasks-input { font-size: 13.5px; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-composer .tasks-add { height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #fff; color: #000; font-size: 12.5px; font-weight: 600; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-list { gap: 2px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-list > li { min-height: 42px; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .tasks-list > li:hover { background: rgba(255, 255, 255, 0.05); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-workspace { grid-template-columns: 172px minmax(0, 1fr); gap: 10px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-library { padding: 14px 12px 10px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-main { padding: 14px 16px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-library-head strong { font-size: 13.5px; font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-head { padding: 0 0 8px; border: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-head h2 { font-size: 16.5px; font-weight: 600; letter-spacing: 0; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note :is(#memory-new, .memory-accent, .memory-editor-tools button) { height: 28px; padding: 0 11px; border: 0; border-radius: 14px; background: var(--mc-chip); color: #fff; font-size: 12px; font-weight: 600; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note :is(#memory-new, .memory-accent, .memory-editor-tools button):hover { background: rgba(255, 255, 255, 0.15); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-accent[aria-pressed="true"] { background: #fff; color: #000; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-search { height: 30px; border: 0; border-radius: 15px; background: rgba(255, 255, 255, 0.07); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-empty svg { color: var(--mc-3); }
+html[data-michi-marco="on"]:root #stage #island#island #view-note .memory-empty code { color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-note :is(.memory-muted, .memory-library-foot button, .memory-empty p) { color: var(--mc-2); font-size: 12px; }
+
+/* ---------- Portapapeles ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard .clip-page { padding: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard .clip-head { padding: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard :is(.clip-panes, #clip-filter-bar) { left: auto; padding: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard .clip-search { height: 32px; border: 0; border-radius: 16px; background: var(--mc-surf); }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard #clip-filter-bar { white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard #clip-filter-bar button { padding-inline: 6px; }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard .files-empty { height: 100%; justify-content: center; border: 1.5px dashed rgba(255, 255, 255, 0.16); border-radius: 28px; background: transparent; }
+html[data-michi-marco="on"]:root #stage #island#island #view-clipboard .clip-detail { border: 0; border-radius: 28px; background: var(--mc-surf); }
+
+/* ---------- IA: el modelo y sus botones suben al primer renglón ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai-head { flex-wrap: wrap; padding: 0; gap: 8px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai[data-mode="chat"] .ai-head-chat { display: contents; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai[data-mode="chat"] #chat-model-trigger { order: 1; margin-left: auto; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai[data-mode="chat"] .ai-head .icon-btn { order: 2; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai[data-mode="chat"] .ai-head::after { content: ""; order: 3; flex-basis: 100%; height: 0; margin-top: -8px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai[data-mode="chat"] #chat-provider { order: 4; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai-chat-body { padding-bottom: 0; background: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .composer { align-items: center; min-height: 46px; padding: 6px 7px 6px 18px; border: 0; border-radius: 23px; background: #161618; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .composer-input { align-self: center; padding-block: 4px; font-size: 14px; line-height: 20px; }
+
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai-setup { border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai-setup-btn { height: 34px; border: 0; border-radius: 17px; background: var(--mc-chip); color: #fff; font-size: 13px; font-weight: 600; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-ai .ai-setup-btn:hover { background: rgba(255, 255, 255, 0.15); }
+
+/* ---------- Agenda: el mes, el día elegido y su lista ---------- */
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-board { grid-template: 34px minmax(0, 1fr) / 262px minmax(0, 1fr); gap: 8px 16px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-right { padding: 14px 16px; border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-top { display: grid; grid-template: 26px 28px / minmax(0, 1fr) 26px 26px; gap: 8px 6px; align-items: center; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-nav { display: contents; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-period { grid-area: 1 / 1; justify-self: start; max-width: 100%; padding: 0 0 0 4px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: #fff; white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-period::first-letter { text-transform: uppercase; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-nav-btn { grid-row: 1; width: 26px; height: 26px; border: 0; background: transparent; color: var(--mc-text); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-nav-btn:hover { background: var(--mc-chip); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-modes { grid-area: 2 / 1 / auto / -1; display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 28px; padding: 2px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-mode-btn { height: 24px; border: 0; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-mode-btn.is-active { background: var(--mc-on); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-weekdays { font-size: 11px; font-weight: 600; color: var(--mc-3); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-sync-btn { height: 32px; border: 0; border-radius: 16px; background: var(--mc-chip); color: var(--mc-text); font-size: 12px; font-weight: 600; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-sync-btn svg { color: inherit; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-left { display: flex; align-items: center; gap: 10px; padding: 0 0 0 4px; border: 0; background: transparent; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-date-card { display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-date-weekday { font-size: 16.5px; line-height: 22px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-date-label { font-size: 13px; line-height: 22px; font-weight: 500; letter-spacing: 0; color: var(--mc-2); background: none; -webkit-text-fill-color: currentColor; white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-todo-head { flex: none; padding: 0; border: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-todo-stat { display: block; padding: 3px 9px; border: 0; border-radius: 11px; background: var(--mc-chip); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda :is(.agenda-todo-eyebrow, .agenda-progress-track) { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-todo-ratio { display: block; font-size: 12px; line-height: 16px; font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-todo-actions { flex: none; margin-left: auto; gap: 6px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-action-btn { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 15px; background: var(--mc-chip); color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-action-btn svg { color: inherit; stroke: currentColor; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-action-btn.is-primary { order: 9; background: #fff; color: #000; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-action-btn.is-primary > span { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-action-btn:disabled { opacity: 0.4; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-center { padding: 0; border: 0; background: transparent; box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-center-head { align-items: center; padding: 0 0 8px 4px; border: 0; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-center-title { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-center-counts { font-size: 12.5px; color: var(--mc-2); white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-item { min-height: 46px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--mc-surf); box-shadow: none; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-item.is-selected { background: #1f1f22; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-item-title { font-size: 13.5px; font-weight: 600; color: #fff; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-item-time { padding: 0; border: 0; background: none; font-size: 12px; font-weight: 500; color: var(--mc-2); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-time-strip { border: 0; border-radius: 18px; background: var(--mc-surf); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-grid[data-mode="week"] { gap: 2px; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-grid[data-mode="week"] .agenda-day-cell { justify-self: stretch; align-self: stretch; width: auto; height: auto; padding: 0 10px; border: 0; border-radius: 14px; background: transparent; font-size: 13px; font-weight: 500; color: var(--mc-text); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-grid[data-mode="week"] .agenda-day-cell:hover { background: rgba(255, 255, 255, 0.05); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-grid[data-mode="week"] .agenda-day-cell.is-selected { background: var(--mc-chip); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-cal-grid[data-mode="week"] .agenda-day-cell.is-today { background: #fff; color: #000; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-weekday-counts { font-size: 11.5px; opacity: 0.6; white-space: nowrap; }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-drawer { border: 0; border-radius: 24px; background: #1f1f22; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
+html[data-michi-marco="on"]:root #stage #island#island #view-agenda .agenda-drawer :is(.agenda-input, .agenda-time-input) { height: 34px; border: 0; border-radius: 17px; background: rgba(255, 255, 255, 0.08); }
+html[data-michi-marco="on"]:root #stage #island#island #view-gaming .gaming-details { border: 0; border-radius: 28px; background: var(--mc-surf); box-shadow: none; }

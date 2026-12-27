@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="select-menu.css" />
   <link rel="stylesheet" href="weather-scenes.css" />
   <link rel="stylesheet" href="michi-luces.css" />
+  <link rel="stylesheet" href="michi-completa.css" />
   <link rel="stylesheet" href="island-call.css" />
   <link rel="stylesheet" href="island-drop.css" />
   <link rel="stylesheet" href="music-mesh.css" />
@@ -2767,7 +2768,7 @@
                   </div>
                 </header>
                 <div class="agenda-cal-weekdays" aria-hidden="true">
-                  <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+                  <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
                 </div>
                 <div class="agenda-cal-grid" id="agenda-cal-grid" data-mode="month" role="group" aria-label="Días del calendario"></div>
                 <button type="button" class="agenda-sync-btn" id="agenda-ical-btn" aria-controls="agenda-ical-drawer" aria-expanded="false" title="Conectar o sincronizar un calendario .ics">
@@ -2966,7 +2967,7 @@
                         type="text"
                         class="tasks-input"
                         id="tasks-input"
-                        placeholder="Nueva tarea... (Enter para añadir)"
+                        placeholder="Nueva tarea"
                         aria-label="Nueva tarea"
                         maxlength="240"
                         autocomplete="off"
@@ -3095,10 +3096,12 @@
                 <div class="gaming-dashboard">
                   <div class="gaming-telemetry-head"><span class="gaming-live-label"><i aria-hidden="true"></i><span id="gaming-live-text">Telemetría</span></span><span id="gaming-gpu-name">Conectando con tu equipo…</span><span id="gaming-freshness">Sin datos</span></div>
                   <div class="gaming-metrics">
-                    <article class="gaming-metric gaming-metric-gpu"><div class="gaming-metric-label">GPU <span id="gaming-gpu-temp">— °C</span></div><strong id="gaming-gpu"><span class="gaming-reading">—</span><small>%</small></strong><div class="gaming-meter gaming-meter-gpu" aria-hidden="true"><i id="gaming-gpu-bar"></i></div><svg class="gaming-sparkline" viewBox="0 0 120 32" preserveAspectRatio="none" aria-label="Historial de uso de GPU"><path id="gaming-gpu-area"/><path id="gaming-gpu-line" pathLength="100"/><circle id="gaming-gpu-point" cx="114" cy="28" r="1.7" hidden/></svg></article>
-                    <article class="gaming-metric"><div class="gaming-metric-label">CPU <span id="gaming-ram">RAM —</span></div><strong id="gaming-cpu"><span class="gaming-reading">—</span><small>%</small></strong><div class="gaming-meter" aria-hidden="true"><i id="gaming-cpu-bar"></i></div></article>
-                    <article class="gaming-metric"><div class="gaming-metric-label">POTENCIA <span>GPU</span></div><strong id="gaming-power"><span class="gaming-reading">—</span><small>W</small></strong><div class="gaming-metric-caption" id="gaming-power-limit">Límite actual —</div></article>
-                    <article class="gaming-metric"><div class="gaming-metric-label">VRAM <span id="gaming-vram-total">— GB</span></div><strong id="gaming-vram"><span class="gaming-reading">—</span><small>GB</small></strong><div class="gaming-meter gaming-meter-vram" aria-hidden="true"><i id="gaming-vram-bar"></i></div></article>
+                    <article class="gaming-metric gaming-metric-gpu" data-needs-gpu><div class="gaming-metric-label"><b>GPU</b> <span id="gaming-gpu-temp">— °C</span></div><strong id="gaming-gpu"><span class="gaming-reading">—</span><small>%</small></strong><div class="gaming-meter gaming-meter-gpu" aria-hidden="true"><i id="gaming-gpu-bar"></i></div><svg class="gaming-sparkline" viewBox="0 0 120 32" preserveAspectRatio="none" aria-label="Historial de uso de GPU"><path id="gaming-gpu-area"/><path id="gaming-gpu-line" pathLength="100"/><circle id="gaming-gpu-point" cx="114" cy="28" r="1.7" hidden/></svg></article>
+                    <article class="gaming-metric"><div class="gaming-metric-label"><b>CPU</b> <span id="gaming-cores"></span></div><strong id="gaming-cpu"><span class="gaming-reading">—</span><small>%</small></strong><div class="gaming-meter" aria-hidden="true"><i id="gaming-cpu-bar"></i></div></article>
+                    <article class="gaming-metric"><div class="gaming-metric-label"><b>RAM</b> <span id="gaming-ram">—</span></div><strong id="gaming-ram-use"><span class="gaming-reading">—</span><small>%</small></strong><div class="gaming-meter" aria-hidden="true"><i id="gaming-ram-bar"></i></div></article>
+                    <article class="gaming-metric" id="gaming-disk-row"><div class="gaming-metric-label"><b>Disco</b> <span id="gaming-disk-used">—</span></div><strong id="gaming-disk"><span class="gaming-reading">—</span><small>%</small></strong><div class="gaming-meter" aria-hidden="true"><i id="gaming-disk-bar"></i></div></article>
+                    <article class="gaming-metric" data-needs-gpu><div class="gaming-metric-label"><b>Potencia</b></div><strong id="gaming-power"><span class="gaming-reading">—</span><small>W</small></strong><div class="gaming-metric-caption" id="gaming-power-limit">—</div></article>
+                    <article class="gaming-metric" data-needs-gpu><div class="gaming-metric-label"><b>VRAM</b> <span id="gaming-vram-total">— GB</span></div><strong id="gaming-vram"><span class="gaming-reading">—</span><small>GB</small></strong><div class="gaming-meter gaming-meter-vram" aria-hidden="true"><i id="gaming-vram-bar"></i></div></article>
                   </div>
                   <div class="gaming-insight" id="gaming-insight"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gaming"></use></svg><div><strong id="gaming-game">Tu próxima partida empieza aquí</strong><span id="gaming-advice">Detectando juegos de tu lista…</span></div><span class="gaming-game-status" id="gaming-game-status">STANDBY</span></div>
                   <p class="gaming-message" id="gaming-message" role="status" hidden></p>

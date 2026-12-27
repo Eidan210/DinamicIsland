@@ -417,9 +417,10 @@ export function initPomodoro() {
       days.push({ minutes: Math.max(0, Number(history[key]) || 0), today: day.toDateString() === now.toDateString(), future: day > now });
     }
     const max = Math.max(30, ...days.map((day) => day.minutes));
-    bars.replaceChildren(...days.map((day) => {
+    bars.replaceChildren(...days.map((day, index) => {
       const bar = document.createElement('i');
       bar.style.setProperty('--h', String(Math.max(0.08, day.minutes / max)));
+      bar.dataset.day = 'LMMJVSD'[index];
       if (day.today) bar.dataset.today = 'true';
       if (day.future) bar.dataset.future = 'true';
       return bar;
