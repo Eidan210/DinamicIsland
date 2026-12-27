@@ -153,7 +153,7 @@ test('the existing Windows helper takes read-only samples and discards results a
   f.manager.setVisible(false);
   requests[0].resolve({ gpu: { name: 'RTX', util: 55 } });
   await Promise.resolve();
-  assert.equal(f.manager.getState().telemetry, null);
+  assert.equal(f.manager.getState().telemetry.gpu, null, 'lo que llega tarde se descarta');
   f.manager.setVisible(true);
   requests[1].resolve({ gpu: { name: 'RTX', util: 62, temp: 75 }, acOnline: false });
   await Promise.resolve();
@@ -216,4 +216,41 @@ test('game detection picks up changes to the configured list without restarting 
   const later = new Date(Date.now() + 2000); fs.utimesSync(file, later, later);
   await f.manager.handleForeground({ rawName: 'NewGame' });
   assert.equal(f.manager.getState().prompt.processName, 'NewGame'); assert.equal(f.calls.length, 0);
+});
+
+test('sin tu script ni el ayudante de Windows, Gaming mide el equipo igual y no lanza nada', t => {
+  const f = fixture(t, { sourcePath: path.join(os.tmpdir(), 'no-existe', 'MODO_BESTIA_PRO.bat') });
+  f.manager.setVisible(true);
+  const seen = f.events.at(-1);
+  assert.equal(f.calls.length, 0, 'sin PowerShell');
+  assert.equal(seen.source.available, false);
+  assert.ok(seen.telemetry.ramTotalGB > 0 && seen.telemetry.ramUsedGB > 0);
+  assert.equal(seen.telemetry.cores, os.cpus().length);
+  assert.ok(seen.telemetry.disk.usedGB <= seen.telemetry.disk.totalGB);
+  assert.equal(seen.telemetry.gpu, null);
+  const count = f.events.length;
+  f.tick();
+  assert.equal(f.events.length, count + 1);
+  f.manager.setVisible(false);
+  f.tick();
+  assert.equal(f.events.length, count + 1, 'al salir de Gaming deja de medir');
+});
+
+test('Gaming dibujado: sin script enseña el equipo, y tu script queda como un extra', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../renderer/modules/michi-panel.js'), 'utf8');
+  const code = source.slice(source.indexOf('function gamingTools('), source.indexOf('function gamingData(')).replace('export ', '');
+  const view = new Function(`${code}\nreturn gamingView;`)();
+  const telemetry = { at: 1, cpu: 42, cores: 12, ramUsedGB: 8, ramTotalGB: 16, disk: { usedGB: 210, totalGB: 420 }, gpu: null, games: [] };
+  const plain = view({ phase: 'idle', source: { available: false }, telemetry });
+  assert.equal(plain.title, 'Tu equipo');
+  assert.equal(plain.status, 'Todo tranquilo');
+  assert.deepEqual([plain.gauge, plain.gaugeLabel], [42, 'Procesador']);
+  assert.deepEqual(plain.rows.map(([name, use]) => [name, use]), [['CPU', 42], ['RAM', 50], ['Disco', 50]]);
+  assert.deepEqual(plain.tools.map(([name]) => name), ['Biblioteca', 'Gráficos', 'Procesos', 'Bestia']);
+  const card = view({ phase: 'idle', source: { available: true }, telemetry: { ...telemetry, gpu: { name: 'NVIDIA GeForce RTX 3050 Laptop GPU', utilization: 61, temperature: 64, power: 40, vramUsedMB: 2048 } } });
+  assert.equal(card.gaugeLabel, 'GPU · RTX 3050');
+  assert.deepEqual(card.rows.map(([name]) => name), ['GPU', 'CPU', 'RAM']);
+  assert.deepEqual(card.tools.map(([name]) => name), ['Bestia', 'Biblioteca', 'Gráficos', 'Mis juegos']);
+  assert.equal(view({ source: {}, telemetry: { ...telemetry, cpu: 95 } }).status, 'El procesador va al límite');
+  assert.equal(view({ source: {}, telemetry: null }).status, 'Midiendo tu equipo…');
 });

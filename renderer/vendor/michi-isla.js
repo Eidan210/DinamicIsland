@@ -3381,10 +3381,10 @@
       ctx.fillStyle = halo; ctx.fillRect(lx, top, lw, bh); ctx.restore();
       text(ctx, Gd ? Gd.title : 'Modo juego', lx + 20, top + 26, 15, 700, C.text, 'left');
       const gon = Gd ? Gd.on : true, gk = Gd && Gd.onK != null ? Gd.onK : (gon ? 1 : 0);
-      ctx.fillStyle = gon ? G : 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(lx + 22, top + 46, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = Gd && Gd.warn ? C.orange : gon ? G : 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(lx + 22, top + 46, 3.5, 0, Math.PI * 2); ctx.fill();
       text(ctx, fit(ctx, Gd ? Gd.status : 'Jugando · 1 h 24 min', lw - 50, 12, 500), lx + 31, top + 46.5, 12, 500, C.text2, 'left');
-      ctx.fillStyle = `rgba(${Math.round(lerp(58, 52, gk))},${Math.round(lerp(58, 210, gk))},${Math.round(lerp(62, 123, gk))},1)`; rrect(ctx, lx + lw - 60, top + 16, 40, 24, 12); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx + lw - 48 + 16 * gk, top + 28, 9.5, 0, Math.PI * 2); ctx.fill();
+      if (!Gd || Gd.ready || Gd.on) { ctx.fillStyle = `rgba(${Math.round(lerp(58, 52, gk))},${Math.round(lerp(58, 210, gk))},${Math.round(lerp(62, 123, gk))},1)`; rrect(ctx, lx + lw - 60, top + 16, 40, 24, 12); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx + lw - 48 + 16 * gk, top + 28, 9.5, 0, Math.PI * 2); ctx.fill(); }
       const gx0 = lx + lw / 2, gy0 = top + 142, gr = 76, a0 = Math.PI * 0.8, a1 = Math.PI * 2.2;
       ctx.lineCap = 'round';
       ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(gx0, gy0, gr, a0, a1); ctx.stroke();
@@ -3407,7 +3407,7 @@
         ['CPU', 47 + 6 * Math.sin(t * 1.4 + 1), '%', 58 + Math.sin(t * 0.5 + 2), '°C'],
         ['RAM', 58 + Math.sin(t * 0.6), '%', 9.3, ' GB'],
       ];
-      rows.forEach(([lab, use, u1, sec, u2], i) => {
+      rows.forEach(([lab, use, u1, sec, u2, word], i) => {
         // más aire: tres columnas fijas (uso, barra, dato) para que los números no se toquen
         const y = top + 24 + i * 27;
         text(ctx, lab, rx + 18, y, 12.5, 600, C.text, 'left');
@@ -3416,17 +3416,17 @@
         const c2 = use > 85 ? '#F7C04A' : G;
         ctx.fillStyle = c2; rrect(ctx, bx, y - 3, bw * clamp((use || 0) / 100, 0, 1), 6, 3); ctx.fill();
         text(ctx, use == null ? '—' : Math.round(use) + u1, rx + rw - 92, y + 0.5, 12.5, 600, C.text, 'right');
-        text(ctx, sec == null ? '—' : (u2 === ' GB' || u2 === ' W' ? Number(sec).toFixed(1) : Math.round(sec)) + u2, rx + rw - 18, y + 0.5, 12, 500, C.text2, 'right');
+        text(ctx, word ? word : sec == null ? '—' : (u2 === ' GB' || u2 === ' W' ? Number(sec).toFixed(1) : Math.round(sec)) + u2, rx + rw - 18, y + 0.5, 12, 500, C.text2, 'right');
       });
       // tiempo por fotograma: barras finas que se mueven
       text(ctx, Gd ? Gd.histLabel : 'Tiempo por fotograma', rx + 18, top + 106, 11.5, 500, C.text3, 'left');
       text(ctx, Gd ? Gd.histValue : (1000 / fps).toFixed(1) + ' ms', rx + rw - 18, top + 106, 11.5, 600, C.text2, 'right');
-      const nb = 46, bw2 = (rw - 36) / nb, H2 = Gd && Gd.hist && Gd.hist.length ? Gd.hist : null;
+      const nb = Gd ? 25 : 46, bw2 = (rw - 36) / nb, H2 = Gd && Gd.hist && Gd.hist.length ? Gd.hist : null;
       for (let i = 0; i < nb; i++) {
-        const hv = H2 ? H2[Math.max(0, H2.length - nb + i)] : null;
-        const v = H2 ? (hv == null ? 0.08 : clamp(hv / 100, 0.08, 1)) : 0.35 + 0.25 * Math.abs(Math.sin((t * 6 - i) * 0.7)) + (Math.sin(i * 12.9898 + Math.floor(t * 6)) > 0.93 ? 0.4 : 0);
-        ctx.fillStyle = v > 0.7 ? '#F7C04A' : 'rgba(52,210,123,0.75)';
-        rrect(ctx, rx + 18 + i * bw2, top + 128 - v * 12, Math.max(1.5, bw2 - 1.5), v * 12, 1); ctx.fill();
+        const hv = H2 ? H2[H2.length - nb + i] : null;
+        const v = Gd ? (hv == null ? 0.08 : clamp(hv / 100, 0.08, 1)) : 0.35 + 0.25 * Math.abs(Math.sin((t * 6 - i) * 0.7)) + (Math.sin(i * 12.9898 + Math.floor(t * 6)) > 0.93 ? 0.4 : 0);
+        ctx.fillStyle = Gd && hv == null ? 'rgba(255,255,255,0.1)' : v > 0.7 ? '#F7C04A' : 'rgba(52,210,123,0.75)';
+        rrect(ctx, rx + 18 + i * bw2, top + 128 - v * (Gd ? 15 : 12), Math.max(1.5, bw2 - (Gd ? 3 : 1.5)), v * (Gd ? 15 : 12), Gd ? Math.min(2, v * 6) : 1); ctx.fill();
       }
       // accesos rápidos, como el centro de control
       const qy = top + ch1 + 10, qh = bh - ch1 - 10, qw = (rw - 30) / 4;

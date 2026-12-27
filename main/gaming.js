@@ -89,6 +89,15 @@ function normalizeTelemetry(value) {
   };
 }
 
+/** El disco del sistema: { usedGB, totalGB }. */
+function systemDisk(io = fs) {
+  try {
+    const s = io.statfsSync(process.platform === 'win32' ? `${process.env.SystemDrive || 'C:'}\\` : '/');
+    const total = s.bsize * s.blocks, free = s.bsize * s.bavail;
+    return total > 0 ? { usedGB: (total - free) / 2 ** 30, totalGB: total / 2 ** 30 } : null;
+  } catch { return null; }
+}
+
 function createGamingController(options) {
   const io = options.fs || fs;
   const launch = options.spawn || spawn;
@@ -197,7 +206,7 @@ function createGamingController(options) {
     });
     lastCpu = next;
     const totalBytes = os.totalmem();
-    return { ...sample, cpu: total ? Math.round(100 * (1 - idle / total)) : null, ramUsedGB: (totalBytes - os.freemem()) / 2 ** 30, ramTotalGB: totalBytes / 2 ** 30 };
+    return { ...sample, cores: next.length, disk: systemDisk(io), cpu: total ? Math.round(100 * (1 - idle / total)) : null, ramUsedGB: (totalBytes - os.freemem()) / 2 ** 30, ramTotalGB: totalBytes / 2 ** 30 };
   }
   function stopObserver() {
     if (!observer) return;
@@ -226,7 +235,23 @@ function createGamingController(options) {
     };
     current.interval = timers.setInterval(() => { void sample(); }, 2400);
     current.interval?.unref?.();
+    publishSystem(); // el procesador y la memoria se ven ya, sin esperar a la tarjeta gráfica
     void sample();
+  }
+
+  function publishSystem() {
+    status.telemetry = withSystem({ at: clock(), acOnline: null, gpu: status.telemetry?.gpu || null, games: status.telemetry?.games || [] });
+    publish();
+  }
+
+  /** Sin tu script y sin el ayudante de Windows: el uso del equipo que Node ya sabe. No lanza ningún programa. */
+  function startSystemObserver() {
+    const current = { interval: null };
+    observer = current;
+    status.telemetry = null;
+    current.interval = timers.setInterval(() => { if (observer === current) publishSystem(); }, 2400);
+    current.interval?.unref?.();
+    publishSystem();
   }
 
   function startObserver({ allowNative = true } = {}) {
@@ -235,7 +260,7 @@ function createGamingController(options) {
       startNativeObserver();
       return;
     }
-    if (!source.available) return;
+    if (!source.available) { startSystemObserver(); return; }
     let buffered = '';
     const child = launch(options.powershell || 'powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', options.bridgePath,
@@ -431,6 +456,11 @@ async function openTool(kind) {
   const current = getController().getState();
   if (kind === 'steam') return shell.openExternal('steam://open/games');
   if (kind === 'graphics') return shell.openExternal('ms-settings:display-advancedgraphics');
+  if (kind === 'processes') {
+    const error = await shell.openPath(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'Taskmgr.exe'));
+    if (error) throw new Error(error);
+    return;
+  }
   if (kind === 'source' && current.source.available) return shell.showItemInFolder(current.source.path);
   if (kind === 'config' && current.source.available) {
     const file = path.join(path.dirname(current.source.path), 'games_config.json');

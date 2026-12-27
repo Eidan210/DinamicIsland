@@ -597,52 +597,69 @@ function cleanAnswer(text) {
     .trim();
 }
 
-function gamingData(d, dt) {
-  const g = state.gaming || {};
+/** Los cuatro accesos de Gaming: con tu script, Modo Bestia va primero; sin él, es un extra al final. */
+function gamingTools(ready, on) {
+  const library = ['Biblioteca', false, 'libro', '[data-gaming-tool="steam"]'], graphics = ['Gráficos', false, 'grafico', '[data-gaming-tool="graphics"]'];
+  if (ready) return [[on ? 'Terminar' : 'Bestia', on, 'rayo', '#gaming-launch'], library, graphics, ['Mis juegos', false, 'lista', '[data-gaming-tool="config"]']];
+  return [library, graphics, ['Procesos', false, 'lista', 'processes'], ['Bestia', false, 'rayo', '#gaming-launch']];
+}
+
+const gigas = (n) => `${n >= 100 ? Math.round(n) : n.toFixed(1)} GB`;
+
+export function gamingView(g, now = Date.now()) {
   const s = g.telemetry || null;
   const gpu = s?.gpu || null;
   const valid = (v) => Number.isFinite(v);
   const phase = g.phase || 'idle';
   const on = phase === 'active' || phase === 'starting';
+  const ready = g.source?.available === true;
   const game = s?.games?.[0];
-  const mins = g.startedAt ? Math.floor((Date.now() - g.startedAt) / 60000) : 0;
+  const mins = g.startedAt ? Math.floor((now - g.startedAt) / 60000) : 0;
   const time = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
   const ramPct = valid(s?.ramUsedGB) && valid(s?.ramTotalGB) && s.ramTotalGB > 0 ? (100 * s.ramUsedGB) / s.ramTotalGB : null;
-  const hist = gamingHistory(gpu?.utilization);
-  d.g = {
-    title: 'Modo juego',
+  const card = valid(gpu?.utilization), cpu = valid(s?.cpu) ? s.cpu : null;
+  const strain = !s ? '' : cpu >= 90 ? 'El procesador va al límite' : ramPct >= 92 ? 'La memoria va casi llena' : gpu?.temperature >= 85 ? 'La gráfica está caliente' : '';
+  const calm = !s ? 'Midiendo tu equipo…' : strain || (ready ? 'Listo para jugar' : 'Todo tranquilo');
+  return {
+    title: ready || on ? 'Modo juego' : 'Tu equipo',
+    ready,
     on,
-    onK: spring('gameOn', on ? 1 : 0, dt, 320, 0.7),
-    status: game ? `${game.name || 'Jugando'}${g.startedAt ? ' · ' + time : ''}` : on ? `Modo Bestia activo${g.startedAt ? ' · ' + time : ''}` : g.source?.available === false ? 'Conecta tu script de Modo Bestia' : 'Listo para jugar',
-    gauge: valid(gpu?.utilization) ? gpu.utilization : null,
+    warn: Boolean(strain),
+    status: game ? `${game.name || 'Jugando'}${g.startedAt ? ' · ' + time : ''}` : on ? `Modo Bestia activo${g.startedAt ? ' · ' + time : ''}` : calm,
+    // el marcador grande: la gráfica si se puede medir; si no, el procesador
+    gauge: card ? gpu.utilization : cpu,
     gaugeMax: 100,
-    gaugeUnit: valid(gpu?.utilization) ? '%' : '',
-    gaugeLabel: gpu?.name ? `GPU · ${String(gpu.name).replace(/^NVIDIA GeForce /, '').replace(/ Laptop GPU$/, '')}` : 'Uso de la GPU',
+    gaugeUnit: card || cpu != null ? '%' : '',
+    gaugeLabel: card ? `GPU · ${String(gpu.name || '').replace(/^NVIDIA GeForce /, '').replace(/ Laptop GPU$/, '')}` : 'Procesador',
     rows: [
-      ['GPU', valid(gpu?.utilization) ? gpu.utilization : null, '%', valid(gpu?.temperature) ? gpu.temperature : null, '°C'],
-      ['CPU', valid(s?.cpu) ? s.cpu : null, '%', valid(gpu?.power) ? gpu.power : null, ' W'],
+      ...(card ? [['GPU', gpu.utilization, '%', valid(gpu.temperature) ? gpu.temperature : null, '°C']] : []),
+      ['CPU', cpu, '%', card && valid(gpu.power) ? gpu.power : null, ' W', !card && s?.cores ? `${s.cores} hilos` : ''],
       ['RAM', ramPct, '%', valid(s?.ramUsedGB) ? s.ramUsedGB : null, ' GB'],
+      ...(card ? [] : [['Disco', s?.disk ? (100 * s.disk.usedGB) / s.disk.totalGB : null, '%', null, '', s?.disk ? gigas(s.disk.usedGB) : '']]),
     ],
-    histLabel: 'Uso de la GPU (último minuto)',
-    histValue: valid(gpu?.vramUsedMB) ? `VRAM ${(gpu.vramUsedMB / 1024).toFixed(1)} GB` : '—',
-    hist,
-    tools: [
-      [on ? 'Terminar' : 'Bestia', on, 'rayo'],
-      ['Biblioteca', false, 'libro'],
-      ['Gráficos', false, 'grafico'],
-      ['Mis juegos', false, 'lista'],
-    ],
+    histLabel: `Uso ${card ? 'de la GPU' : 'del procesador'} (último minuto)`,
+    histValue: card && valid(gpu.vramUsedMB) ? `VRAM ${(gpu.vramUsedMB / 1024).toFixed(1)} GB` : '',
+    tools: gamingTools(ready, on),
   };
 }
 
+function gamingData(d, dt) {
+  const g = state.gaming || {};
+  const v = gamingView(g);
+  const hist = gamingHistory(v.gauge, g.telemetry?.at, v.gaugeLabel);
+  const top = hist.length > 1 ? Math.max(...hist.filter(Number.isFinite), 0) : 0;
+  d.g = { ...v, onK: spring('gameOn', v.on ? 1 : 0, dt, 320, 0.7), gauge: v.gauge == null ? null : spring('gameGauge', v.gauge, dt, 60, 1), hist, histValue: v.histValue || (hist.length > 1 ? `Máx ${Math.round(top)} %` : '') };
+}
+
 const gpuHist = [];
-let gpuHistAt = 0;
-function gamingHistory(v) {
-  const now = Date.now();
-  if (now - gpuHistAt > 1300) {
-    gpuHistAt = now;
-    gpuHist.push(Number.isFinite(v) ? v : null);
-    if (gpuHist.length > 46) gpuHist.shift();
+let gpuHistAt = 0, gpuHistOf = '';
+/** Una barra por lectura (cada 2,4 s, un minuto); si cambia lo que se mide, empieza de nuevo. */
+function gamingHistory(v, at, what) {
+  if (what !== gpuHistOf) { gpuHistOf = what; gpuHist.length = 0; }
+  if (Number.isFinite(v) && at && at !== gpuHistAt) {
+    gpuHistAt = at;
+    gpuHist.push(v);
+    if (gpuHist.length > 25) gpuHist.shift();
   }
   return gpuHist;
 }
@@ -916,12 +933,11 @@ export function panelHits(proto, ctx, isl, d) {
     const lw = 222;
     const rx = lx + lw + 12;
     const rw = b.w - 18 - rx;
-    hits.push({ x: lx + lw - 64, y: top + 12, w: 48, h: 32, fn: click('#gaming-launch') });
+    if (d.g?.ready || d.g?.on) hits.push({ x: lx + lw - 64, y: top + 12, w: 48, h: 32, fn: click('#gaming-launch') });
     const qy = top + 140 + 10;
     const qh = bh - 140 - 10;
     const qw = (rw - 30) / 4;
-    const tools = ['#gaming-launch', '[data-gaming-tool="steam"]', '[data-gaming-tool="graphics"]', '[data-gaming-tool="config"]'];
-    tools.forEach((sel, i) => hits.push({ x: rx + i * (qw + 10), y: qy, w: qw, h: qh, key: `ga:tool:${i}`, hl: 'card', fn: click(sel) }));
+    (d.g?.tools || []).forEach(([, , , sel], i) => hits.push({ x: rx + i * (qw + 10), y: qy, w: qw, h: qh, key: `ga:tool:${i}`, hl: 'card', fn: sel === 'processes' ? () => void window.notch.gaming?.openTool('processes').catch(() => {}) : click(sel) }));
   } else if (proto === 'panelNotas') {
     const lx = 18;
     const lw = 200;
