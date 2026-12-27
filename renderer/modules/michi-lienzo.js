@@ -787,7 +787,25 @@ function glowTarget() {
   return 0;
 }
 
+// Un fallo al dibujar no puede dejar la isla congelada a medio camino (negra, con la sombra y la luz en el
+// tamaño anterior): se anota una vez, el lienzo se limpia y la animación sigue hasta su sitio.
+const FAILS_AT_FULL = 90;
+let drawFails = 0;
+let lastFail = '';
 function frame(ms) {
+  if (drawFails) { ctx.reset(); prevBox = null; } // suelta los recortes que el fallo dejó puestos
+  try {
+    drawFrame(ms);
+    drawFails = 0;
+  } catch (error) {
+    drawFails += 1;
+    const what = `${proto}: ${error?.message || error}`;
+    if (what !== lastFail) { lastFail = what; console.error(`[isla] no se pudo dibujar ${what}`, error?.stack || ''); }
+    if (!raf && !rest && !suspended) nextFrame(drawFails > FAILS_AT_FULL ? 12 : 0, ms);
+  }
+}
+
+function drawFrame(ms) {
   raf = 0;
   if (lastRaf) refreshMs = learnRefresh(refreshMs, ms - lastRaf);
   lastRaf = ms;

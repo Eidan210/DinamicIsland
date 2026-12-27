@@ -613,7 +613,7 @@ export function initIsland() {
       if (state.settings.hoverToOpen && state.isExpanded) {
         clearTimeout(hoverCloseTimer);
         hoverCloseTimer = setTimeout(() => {
-          if (state.isExpanded && !isPointerOnIsland() && !state.dialogOpen) {
+          if (state.isExpanded && !isPointerOnIsland() && !state.dialogOpen && !state.chat?.busy) {
             window.notch.collapse();
           }
         }, 400);
@@ -631,7 +631,7 @@ export function initIsland() {
       if (state.settings.hoverToOpen && state.isExpanded) {
         clearTimeout(hoverCloseTimer);
         hoverCloseTimer = setTimeout(() => {
-          if (state.isExpanded && !isPointerOnIsland() && !state.dialogOpen) {
+          if (state.isExpanded && !isPointerOnIsland() && !state.dialogOpen && !state.chat?.busy) {
             window.notch.collapse();
           }
         }, 400);

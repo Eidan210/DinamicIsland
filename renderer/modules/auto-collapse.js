@@ -145,6 +145,7 @@ export function initAutoCollapse({ island, state, onPanelChange, collapse }) {
     getSeconds: () => state.settings?.autoCollapseSeconds ?? 60,
     isBusy: () => Boolean(
       state.dialogOpen
+      || state.chat?.busy // la IA piensa o responde: el rato sin uso cuenta desde que termina
       || state.fileDrag
       || island.dataset.decision === 'true'
       || ['recording', 'listening', 'transcribing'].includes(state.voice?.status)

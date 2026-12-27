@@ -289,6 +289,9 @@ function getChatState() {
   };
 }
 
+/** ¿Hay una respuesta del chat o de la IA rápida en marcha? */
+function isAnswering() { return [...running.values()].some(job => !job.memory); }
+
 function addStep(message, step) {
   if (step && message.steps.at(-1) !== step) message.steps = [...message.steps.slice(1 - MAX_CHAT_STEPS), step];
 }
@@ -300,9 +303,10 @@ function emitMessage(message, { now = false } = {}) {
     if (message.memory) sendToRenderer('memory:answer', { ...message });
     else sendToRenderer('chat:update', { message: { ...message }, busy: [...running.values()].some(job => !job.memory) });
   };
-  clearTimeout(updateTimers.get(message.id));
-  if (now) send();
-  else updateTimers.set(message.id, setTimeout(send, UPDATE_DELAY));
+  if (now) { clearTimeout(updateTimers.get(message.id)); send(); return; }
+  // Un envío ya pendiente no se aplaza: con un modelo rápido los trozos llegan antes de 50 ms y, si cada uno
+  // reiniciara la espera, no se vería nada hasta el final de la respuesta.
+  if (!updateTimers.has(message.id)) updateTimers.set(message.id, setTimeout(send, UPDATE_DELAY));
 }
 
 /** Premium · Michi te conoce: lo que le pediste recordar va delante (con IAs en la nube, solo si lo permites). */
@@ -1069,7 +1073,7 @@ function stopChat() {
   return memory?.flush();
 }
 
-module.exports = { getChatDir, getChatState, sendChat, prepareLocal, cancelChat, clearChat, copyMessage, stopChat,
+module.exports = { getChatDir, getChatState, isAnswering, sendChat, prepareLocal, cancelChat, clearChat, copyMessage, stopChat,
   initChatMemory, listChatMemory, resumeChat, forgetChat, refreshAvailability, sendMemoryChat, cancelMemoryChat,
   suggestChatNote, cancelChatDraft,
   buildAgyComputerSettings, CLAUDE_MODELS, GEMINI_CLI_OPTIONS };

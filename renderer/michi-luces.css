@@ -99,6 +99,9 @@
    pero sigue ahí recibiendo los clics y diciendo dónde está. */
 :root #stage #island[data-michi-canvas="on"] {
   background: transparent;
+  /* La IA rápida traía su propio negro con más peso: al crecer con la respuesta se veía por debajo de la isla
+     dibujada, con la luz todavía en el tamaño anterior. */
+  background-color: transparent !important;
   /* La luz de Claude (y de las otras IA) trabajando se pinta como fondo de la isla de HTML
      (island-coucou.css, «Luz pegada al borde»). Esa regla pesa más que esta, así que el naranja
      seguía debajo del lienzo y se asomaba por el borde suavizado de las esquinas de abajo del panel. */
@@ -1028,6 +1031,8 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
 [data-michi-hoja] .ai-input-response::-webkit-scrollbar { width: 6px; }
 [data-michi-hoja] .ai-input-response::-webkit-scrollbar-button { display: none; }
 [data-michi-hoja] .ai-input-response::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
+/* mientras escribe, la tarjeta crece con cada renglón: la barra no parpadea en el camino */
+[data-michi-hoja][data-phase="writing"] .ai-input-response::-webkit-scrollbar-thumb { background: transparent; }
 
 /* =============================================================================
    Ventanas de Michi (paleta de acciones y paneles): vidrio oscuro, esquinas de

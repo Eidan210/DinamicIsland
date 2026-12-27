@@ -2753,6 +2753,7 @@
     glowMasks.clear();
     if (blurLayer) { blurLayer.width = 1; blurLayer.height = 1; }
     if (glowTmp) { glowTmp.width = 1; glowTmp.height = 1; }
+    if (softGlow) { softGlow.width = 1; softGlow.height = 1; }
     for (const s of SPRITES.values()) freeCanvas(s.cv);
     SPRITES.clear();
     // la luz de la portada en Música (se rehace sola al volver a abrirla)
@@ -2890,6 +2891,7 @@
     heyStatus(ctx, o.ws.length ? (o.busy ? 'Pensando…' : 'Escuchando') : (o.busy ? 'Un momento' : 'Di lo que necesitas'), cx, b.y + 97, t, o.busy, 'center');
     ctx.restore();
   }
+  let softGlow = null;
   function draftGlow(ctx, b, r, t, k, sc) {
     sc = sc || 1;
     if (k <= 0.01) return;
@@ -2902,12 +2904,26 @@
     };
     const gw = 0.35 + 0.65 * smooth(Math.min(1, k));
     const layers = [[30 * pulse * sc * gw, 16 * sc * gw, 0.55], [12 * pulse * sc * gw, 6 * sc * gw, 0.8], [3 * Math.max(sc, 0.6), 0, 0.95]];
-    for (const [w, bl, a] of layers) {
-      ctx.save(); ctx.globalAlpha *= a * k;
-      if (bl && 'filter' in ctx) ctx.filter = `blur(${bl}px)`;
-      squirclePath(ctx, b.x, b.y, b.w, b.h, r, 0.6); ctx.lineWidth = w; ctx.strokeStyle = grad(); ctx.stroke();
-      ctx.restore();
-    }
+    const strokeLayer = (g, [w, bl, a], soft) => {
+      g.save(); g.globalAlpha *= a * k;
+      if (bl && 'filter' in g) g.filter = `blur(${bl * soft}px)`;
+      squirclePath(g, b.x, b.y, b.w, b.h, r, 0.6); g.lineWidth = w; g.strokeStyle = grad(); g.stroke();
+      g.restore();
+    };
+    const tf = typeof document !== 'undefined' && ctx.getTransform ? ctx.getTransform() : null;
+    if (!tf || tf.b || tf.c || !(tf.a > 0)) { layers.forEach((layer) => strokeLayer(ctx, layer, 1)); return; }
+    // Lo difuminado se pinta a mitad de tamaño y se estira: se ve igual, porque no tiene detalle fino, y cuesta
+    // la cuarta parte. Con un juego usando la tarjeta gráfica, desenfocar a tamaño completo frenaba la isla.
+    const pad = 40, q = tf.a / 2, x0 = b.x - pad, y0 = b.y - pad, lw = b.w + pad * 2, lh = b.h + pad * 2;
+    const pw = Math.ceil(lw * q), ph = Math.ceil(lh * q);
+    if (!softGlow) softGlow = document.createElement('canvas');
+    if (softGlow.width < pw || softGlow.height < ph) { softGlow.width = Math.max(softGlow.width, pw); softGlow.height = Math.max(softGlow.height, ph); }
+    const g = softGlow.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, softGlow.width, softGlow.height);
+    g.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
+    strokeLayer(g, layers[0], 0.5); strokeLayer(g, layers[1], 0.5);
+    ctx.drawImage(softGlow, 0, 0, pw, ph, x0, y0, pw / q, ph / q);
+    strokeLayer(ctx, layers[2], 1);
   }
   const GLOW_GAIN = 0.5; // cuánto brillan las luces de IA (1 = como el primer borrador)
   function assistantGlow(ctx, b, r, t, k, sc, energy) {
@@ -3328,7 +3344,7 @@
       if (ans.length && (shown > 0 || !A) && !(A && A.scroll > 11)) { const dy = top + 98 - ((A && A.scroll) || 0); if (A && A.failed) warnDot(ctx, x + 8, dy, 7.5); else aiDot(ctx, x + 8, dy, 7, model, mc); }
       if (A && !ans.length && !A.user) text(ctx, A.empty || 'Pregúntale lo que quieras a ' + model, x, top + 98.5, 13.5, 450, C.text3, 'left');
       ctx.font = `450 13.5px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      const G = (A && A.grow) || 0, sy = (A && A.scroll) || 0, vis = 2 + Math.round(G / 22);
+      const G = A ? Math.max(0, (A.grow || 0) + b.h - SHAPES.panelIA.h) : 0, sy = (A && A.scroll) || 0, vis = 2 + Math.round(((A && A.grow) || 0) / 22);
       ctx.save(); ctx.beginPath(); ctx.rect(x, top + 86, w, vis * 22 + 2); ctx.clip();
       let offAcc = 0;
       ans.forEach((line, li) => {
@@ -3372,7 +3388,7 @@
       ctx.fillStyle = SKIN && gk < 0.01 ? SURF : '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
       if (thinking && !(A && A.typed)) {
         // texto con un brillo que lo recorre
-        ctx.font = `500 13.5px ${FONT}`; const msg = fit(ctx, Q.note || 'Michi está pensando…', w - 60, 13.5, 500); ctx.font = `500 13.5px ${FONT}`; const mw = ctx.measureText(msg).width;
+        const msg = 'Michi está pensando…'; ctx.font = `500 13.5px ${FONT}`; const mw = ctx.measureText(msg).width;
         const sx = x + 18 + ((t * 0.9) % 1.4) * (mw + 60) - 30, sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
         sg.addColorStop(0, 'rgba(255,255,255,0.4)'); sg.addColorStop(0.5, 'rgba(255,255,255,1)'); sg.addColorStop(1, 'rgba(255,255,255,0.4)');
         ctx.fillStyle = sg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(msg, x + 18, iy + ih / 2 + 0.5);
@@ -4426,6 +4442,9 @@
   Island.prototype.drawContent = function (ctx, shape, alpha, scale, blur, dx) {
     if (alpha <= 0.01 || !CONTENT[shape]) return;
     const b = this.box(shape);
+    // La IA crece renglón a renglón mientras responde: ya abierta, se dibuja al alto que la isla lleva en ese
+    // cuadro. Así lo de arriba no da saltos con cada renglón y la luz va siempre pegada al borde.
+    if ((shape === 'panelIA' || shape === 'iaRapida') && shape === this.state && this.t - this.changedAt > 0.6 && Math.abs(this.h.target - b.h) < 1) b.h = this.h.x;
     // centra la caja final en la isla actual (el contenido «crece» con ella)
     const cy = this.top + this.h.x / 2;
     const paint = (g) => {

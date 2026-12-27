@@ -146,6 +146,9 @@ function createWindow() {
   // = nuestra ventana pierde el foco → cerramos el panel. Salvo mientras está
   // abierta la ventana de elegir archivos (la bandeja): esa se lleva el foco.
   win.on('blur', () => {
+    // La IA está respondiendo y el puntero sigue sobre la isla: no fue un clic fuera, sino otro programa que
+    // se puso delante (un juego, un aviso de Windows). La respuesta se queda a la vista.
+    if (mouseInteractive && (state.isExpanded || state.aiQuickOpen) && require('./ai-chat').isAnswering()) return;
     if (state.isExpanded && !IS_DEV && !state.dialogOpen) setExpanded(false);
     if (state.aiQuickOpen && !IS_DEV) {
       const { closeAiQuick } = require('./ai-quick');

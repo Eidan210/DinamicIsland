@@ -44,6 +44,14 @@ function packBytes(pack) {
   return packFiles(pack).reduce((sum, entry) => sum + entry.bytes, 0);
 }
 
+/** Dónde se fue el tiempo de una respuesta, para el registro: solo tiempos y tamaños, nunca lo que se escribió. */
+function timingLine({ asked, ready, first, end, pieces, warm, gpu, context }) {
+  const secs = ms => `${(Math.max(0, ms) / 1000).toFixed(1).replace('.', ',')} s`;
+  const speed = pieces > 1 && end > first ? Math.round((pieces - 1) / ((end - first) / 1000)) : 0;
+  return `[ia local] ${warm ? 'motor ya abierto' : `abrir el motor ${secs(ready - asked)}`} · leer la pregunta ${secs(first - ready)}`
+    + ` · escribir ${secs(end - first)}${speed ? ` (${speed} trozos por segundo)` : ''} · ${gpu === 'off' ? 'procesador' : 'tarjeta gráfica'} · contexto ${context}`;
+}
+
 /** GPU: «auto» deja que llama.cpp suba todas las capas que quepan; «off» usa solo el procesador. */
 function gpuArgs(mode) {
   return mode === 'off' ? ['--n-gpu-layers', '0'] : ['--n-gpu-layers', '999'];
@@ -244,7 +252,7 @@ function createDownloader({ directory, pack, onChange }) {
   return { state, download, cancel() { controller?.abort(); }, ready };
 }
 
-function createLocalAi({ directory, executable, onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now }) {
+function createLocalAi({ directory, executable, onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now, log = () => {} }) {
   const engineMissing = () => !fs.existsSync(executable);
   const text = createDownloader({ directory, pack: model, onChange: () => onState(getState()) });
   const vision = createDownloader({ directory, pack: visionModel, onChange: () => onVisionState(getVisionState()) });
@@ -356,7 +364,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
         const data = await response.json();
         if (response.ok && data.data?.some(entry => entry.id === alias) && server === instance) return instance;
       } catch { /* El servidor puede tardar en abrir el puerto y cargar el modelo. */ }
-      await delay(325, undefined, { signal: loading });
+      await delay(120, undefined, { signal: loading });
     }
     return null;
   }
@@ -386,10 +394,14 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     }
     clearTimeout(idleTimer);
     const signal = AbortSignal.any([cancellation, AbortSignal.timeout(300_000)]);
+    const times = { asked: Date.now(), ready: 0, first: 0, end: 0, pieces: 0, warm: false };
     try {
       const maxTokens = options.maxTokens || 720;
       const ask = async (context) => {
-        const { url, authorization, alias } = await ensureServer(pack, context, signal);
+        const before = server;
+        const engine = await ensureServer(pack, context, signal);
+        const { url, authorization, alias } = engine;
+        Object.assign(times, { ready: Date.now(), warm: before === engine, gpu: engine.gpu, context: engine.context });
         const body = {
           model: alias, messages, stream: true,
           max_tokens: maxTokens,
@@ -410,7 +422,13 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
       if (!response.ok) {
         throw new Error(response.status === 400 ? 'El mensaje supera el contexto local. Acórtalo e inténtalo de nuevo.' : 'El modelo local no pudo responder.');
       }
-      await streamReply(response, onText, signal);
+      await streamReply(response, text => {
+        if (!times.pieces) times.first = Date.now();
+        times.pieces += 1;
+        onText(text);
+      }, signal);
+      times.end = Date.now();
+      log(timingLine(times));
       if (options.section) until.section = now() + (sectionOpen ? KEEP.open : KEEP.closed);
       else until.other = Math.max(until.other, now() + (options.keepWarmMs ?? KEEP.other));
     } catch (error) {
@@ -460,7 +478,8 @@ function getLocalAi() {
       onState: status => { sendToRenderer('local-ai:status', status); sendToRenderer('plus:ai', aiSnapshot()); },
       onVisionState: () => sendToRenderer('plus:ai', aiSnapshot()),
       onRelease: () => { try { require('./memory-rest').trimAfterWork(); } catch {} },
-      gpu: () => require('./state').state.settings?.localAiGpu });
+      gpu: () => require('./state').state.settings?.localAiGpu,
+      log: line => console.log(line) });
   }
   return notchLocalAi;
 }
@@ -487,5 +506,5 @@ function syncLocalAiSection() {
   }
 }
 
-module.exports = { createLocalAi, estimateTokens, contextFor, KEEP, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, syncLocalAiSection,
+module.exports = { createLocalAi, timingLine, estimateTokens, contextFor, KEEP, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, syncLocalAiSection,
   localAiPid: () => notchLocalAi?.pid() || null, model, visionModel, packFiles, packBytes, gpuArgs };
