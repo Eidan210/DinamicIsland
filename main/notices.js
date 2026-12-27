@@ -41,6 +41,7 @@ function setNoticeFilter(fn) {
  * @param {'info'|'success'|'warning'|'danger'} [notice.tone]  el color
  * @param {boolean} [notice.alert]  además, enseñarlo en la isla unos segundos
  * @param {object[]} [notice.actions]  hasta 2 botones de notice-actions.js
+ * @param {object} [notice.detail]  los datos sueltos (hora, ml…) para la escena de la isla (michi-avisos.js)
  * @param {string} [notice.key]   si ya hay un aviso con esta clave, este lo sustituye
  *                                 (así un mismo error no se repite diez veces)
  */
@@ -66,6 +67,7 @@ function addNotice({
   phoneApp = '',
   phoneBridge = '',
   actions = [],
+  detail = null,
 }) {
   if (key) removeFromList(key);
   const notice = {
@@ -91,6 +93,7 @@ function addNotice({
     ...(fromPhone === true && phoneApp ? { phoneApp: String(phoneApp).slice(0, 40) } : {}),
     ...(fromPhone === true && phoneBridge ? { phoneBridge: String(phoneBridge).slice(0, 40) } : {}),
     ...noticeActions(actions),
+    ...(detail && typeof detail === 'object' ? { detail } : {}),
     time: Date.now(),
   };
   // Modo gamer (Premium): mientras juegas, el aviso se guarda sin bajar a la isla.

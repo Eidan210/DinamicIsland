@@ -181,6 +181,7 @@ function scheduleNextUpcoming() {
       title: `Horario · ${nextEvent.title}`,
       text: `Son las ${nextEvent.time}`,
       alert: true,
+      detail: { title: nextEvent.title, time: nextEvent.time },
     });
     sendToRenderer('light:focusDone');
     scheduleNextUpcoming();

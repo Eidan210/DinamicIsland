@@ -14,7 +14,7 @@
 //   · mixto   → la isla de HTML se ve (permiso de Claude, IA rápida, resultado
 //               del dictado: tienen texto que se edita y muchos botones) y el
 //               lienzo le pone encima las luces de IA y a Michi.
-//   · html    → el lienzo no pinta nada (mini, barra, avisos, panel sin IA…).
+//   · html    → el lienzo no pinta nada (notificaciones de Windows, barra…).
 //
 //  Fluidez: un solo bucle con requestAnimationFrame (sigue el refresco de la
 //  pantalla), solo borra y pinta el recuadro de la isla, y se duerme del todo
@@ -41,6 +41,7 @@ import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
 import { OPEN_SHAPES, canOpen, enters, feedActivity, isAnswer, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
+import { feedScene, isScene, pickScene, pressScene } from './michi-avisos.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { drawLineField } from './campo-dibujado.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu, drawOutputButton } from './michi-panel.js';
@@ -142,12 +143,13 @@ function pick() {
   if (shape === 'timer') return ['lienzo', 'cuentaFin'];
   if (shape === 'alert') {
     // Audífonos: se conectan (tarjeta con batería) o cambias el control de ruido. Descargas y comandos: su tarjeta.
-    // Los demás avisos, en HTML.
+    // Los demás (agua, batería, agenda, errores…): su escena. Las notificaciones de Windows, en HTML.
     const al = document.getElementById('alert');
     const live = pickAlert(al);
     if (live) return ['lienzo', live];
     if (al?.dataset.kind === 'airpods' || al?.dataset.kind === 'headphones') return ['lienzo', al.dataset.mode ? 'modoRuido' : 'audifonos'];
-    return ['html', ''];
+    const scene = pickScene();
+    return scene ? ['lienzo', scene] : ['html', ''];
   }
   if (shape === 'charging') return ['lienzo', 'bateria'];
   // juego detectado: la tarjeta de HTML con una vuelta de luz al aparecer
@@ -286,7 +288,7 @@ function feed(d, t, now, dt = 1 / 60) {
     const lit = ['thinking', 'writing'].includes(d.bg?.phase) ? 1 : 0;
     d.bgGlow = d.still || d.bgGlow == null ? lit : d.bgGlow + (lit - d.bgGlow) * Math.min(1, dt * 5);
   }
-  const { media, pomodoro, battery } = state;
+  const { media, pomodoro } = state;
   if (proto === 'musica' || proto === 'musicaAbierta') {
     d.title = media.title;
     d.artist = media.artist;
@@ -351,9 +353,9 @@ function feed(d, t, now, dt = 1 / 60) {
     // unos audífonos cualquiera no traen este estuche (los AirPods Max tampoco)
     d.budsHasCase = document.getElementById('alert')?.dataset.kind === 'airpods';
   }
-  if (proto === 'bateria') {
-    d.batLevel = battery.level;
-    d.batCharging = battery.charging;
+  if (isScene(proto)) {
+    const old = feedScene(proto, d);
+    if (old && isl.state === proto && isl.t - isl.changedAt > 0.1 && !d.still) isl.again(old); // otro aviso de la misma clase: entra como nuevo
   }
   if (proto === 'nivel') {
     const vol = document.getElementById('volume');
@@ -375,8 +377,7 @@ function feed(d, t, now, dt = 1 / 60) {
     else if (proto === 'llamadaActiva' && d.callAt == null) d.callAt = t;
   } else d.callAt = null;
   if (proto === 'saludo') {
-    const h = new Date().getHours();
-    d.period = h >= 5 && h < 12 ? 'manana' : h >= 12 && h < 19 ? 'tarde' : 'noche';
+    d.period = { morning: 'manana', afternoon: 'tarde' }[island.dataset.greetingPeriod] || 'noche'; // la misma parte del día que dice el título
     d.greetTitle = document.getElementById('island-greeting-title')?.textContent || '';
     d.greetSub = document.getElementById('island-greeting-sub')?.textContent || '';
   }
@@ -503,9 +504,11 @@ function feedDrop(d, t) {
 function fitShape() {
   if (isl.state !== proto) return;
   const S = M.SHAPES[proto], w = M.H.fitWidth?.(ctx, proto, isl.data);
-  if (!S || !w || Math.abs(w - S.w) < 1) return;
+  const grew = isScene(proto) && Math.abs(isl.h.target - S.h) > 0.5; // un renglón más o menos
+  if (!S || !w || (Math.abs(w - S.w) < 1 && !grew)) return;
   S.w = w;
   isl.w.target = w;
+  if (grew) { isl.h.target = S.h; isl.r.target = S.r; }
   if (isMotionReduced()) isl.snap(S.w, S.h, S.r);
   setDomSize(S);
 }
@@ -859,7 +862,8 @@ function drawFrame(ms) {
     else {
       isl.t += dt;
       // las animaciones se apagaron a mitad de un cambio de tamaño: llega de una vez a su sitio, que los muelles ya no andan
-      if (!isl.settled()) { isl.snap(isl.w.target, isl.h.target, isl.r.target); isl.press.x = isl.press.target; isl.press.v = 0; }
+      if (!isl.settled()) { isl.snap(isl.w.target, isl.h.target, isl.r.target); }
+      isl.press.x = isl.press.target; isl.press.v = 0; // tras un clic no se queda encogida
     }
     const W = isl.w.x;
     const H = isl.h.x;
@@ -1338,7 +1342,7 @@ function onClick(event) {
   // «¡Tiempo!»: tocarla en cualquier sitio la calla
   // y la respuesta de la IA, en cualquier sitio, la abre
   const pressed = act?.id || (proto === 'cuentaFin' ? 'done' : '') || (isAnswer(proto) ? 'open' : '');
-  if (pressed && pressActivity(proto, pressed)) {
+  if (pressed && (isScene(proto) ? pressScene(proto, pressed, isl.data, isl.t) : pressActivity(proto, pressed))) {
     event.stopImmediatePropagation();
     event.preventDefault();
     wake();
@@ -1514,7 +1518,7 @@ export function initMichiLienzo() {
   watchAttr(document.getElementById('voice-banner'), ['data-state']);
   watchAttr(document.getElementById('island-greeting'), ['hidden']);
   watchAttr(document.getElementById('drop'), ['data-state']);
-  watchAttr(document.getElementById('alert'), ['data-kind', 'data-mode', 'data-tone']);
+  watchAttr(document.getElementById('alert'), ['data-kind', 'data-mode', 'data-tone', 'data-turn']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy']);
   watchAttr(document.querySelector('.panel'), ['data-tab']);
   watchAttr(document.getElementById('ai'), ['data-chat-busy', 'data-mode']);

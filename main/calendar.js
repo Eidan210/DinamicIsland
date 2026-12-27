@@ -762,6 +762,7 @@ function fireEventReminder(ev, now = new Date()) {
     title: `Agenda · ${ev.title}`,
     text: whenText,
     alert: true,
+    detail: { title: ev.title, time: ev.time },
   });
   sendToRenderer('light:trigger', 'focusDone');
   return notice;

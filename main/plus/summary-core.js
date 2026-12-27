@@ -29,12 +29,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * @param {{now:Date, weather?:object, events?:object[], tasks?:object[]}} input
- * @returns {{title:string, text:string, parts:string[]}}
+ * @returns {{title:string, text:string, parts:string[], detail:object}} detail: lo mismo en datos sueltos, para la isla
  */
 function buildSummary({ now, weather, events = [], tasks = [] }) {
   const parts = [];
+  const detail = {};
   if (weather && weather.enabled !== false && Number.isFinite(Number(weather.temp)) && !weather.error) {
     parts.push(`${Math.round(Number(weather.temp))} °C${weather.label ? `, ${String(weather.label).toLowerCase()}` : ''}`);
+    detail.weather = { temp: Math.round(Number(weather.temp)), label: String(weather.label || ''), icon: String(weather.icon || ''), night: weather.night === true };
   }
   const today = localDate(now);
   const left = events.filter(event => event && event.date === today && (event.allDay || !(event.endMs < now.getTime())));
@@ -42,6 +44,7 @@ function buildSummary({ now, weather, events = [], tasks = [] }) {
     const first = left.find(event => !event.allDay && event.startMs >= now.getTime()) || left[0];
     const when = first.allDay ? 'todo el día' : `a las ${first.time}`;
     parts.push(`${plural(left.length, 'evento hoy', 'eventos hoy')}: «${clip(String(first.title || 'Evento'), 28)}» ${when}`);
+    detail.event = { title: String(first.title || 'Evento'), time: first.time || '', allDay: first.allDay === true, count: left.length };
   } else {
     parts.push('Agenda libre hoy');
   }
@@ -49,8 +52,9 @@ function buildSummary({ now, weather, events = [], tasks = [] }) {
   if (open.length) {
     const urgent = open.filter(task => task.priority === 'urgent').length;
     parts.push(`${plural(open.length, 'tarea pendiente', 'tareas pendientes')}${urgent ? ` (${urgent} urgente${urgent === 1 ? '' : 's'})` : ''}`);
+    detail.tasks = { open: open.length, urgent };
   }
-  return { title: greeting(now.getHours()), text: parts.join(' · '), parts };
+  return { title: greeting(now.getHours()), text: parts.join(' · '), parts, detail };
 }
 
 module.exports = { greeting, localDate, shouldShow, buildSummary };

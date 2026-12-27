@@ -122,9 +122,30 @@ function greetingIsVisible() {
   return !document.hidden && document.documentElement?.dataset?.animationSuspended !== 'true';
 }
 
+/** Lo que dice esa línea. De madrugada, «hoy» es lo que viene al despertar. */
+export function greetingLine(events, now, period, hour12 = false) {
+  const day = new Date(now);
+  const today = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  const tomorrow = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime();
+  const first = (from, to) => events
+    .filter((event) => !event.allDay && Number(event.startMs) > from && Number(event.startMs) < to && event.title)
+    .sort((a, b) => a.startMs - b.startMs)[0];
+  const say = (label, event) => {
+    const at = new Date(event.startMs), h = hour12 ? at.getHours() % 12 || 12 : at.getHours();
+    // por la mañana, algo de la tarde: «a las 5:30 p. m.» (con 12 horas, «a las 5:30» se leería como la madrugada)
+    const half = hour12 && period === 'morning' && at.getHours() >= 12 ? ' p. m.' : '';
+    return `${label}: ${String(event.title).slice(0, 60)} a ${h === 1 ? 'la' : 'las'} ${h}:${String(at.getMinutes()).padStart(2, '0')}${half}`;
+  };
+  const left = first(now, today);
+  if (left) return say(period === 'morning' ? 'Primero' : period === 'afternoon' ? 'Te queda' : day.getHours() < 5 ? 'Hoy' : 'Aún hoy', left);
+  if (period !== 'night') return 'Nada pendiente por hoy';
+  const next = first(today - 1, tomorrow);
+  return next ? say('Mañana', next) : 'Nada más por hoy. Descansa';
+}
+
 /**
- * La línea útil del saludo: lo primero que queda hoy en tu calendario. Sin
- * calendario conectado se queda en «Michi listo».
+ * La línea útil del saludo: lo primero que queda hoy en tu calendario y, de noche,
+ * lo primero de mañana. Sin calendario conectado se queda en «Michi listo».
  */
 function fillGreetingLine(subEl, now, period) {
   const get = window.notch?.calendar?.get;
@@ -132,17 +153,7 @@ function fillGreetingLine(subEl, now, period) {
   Promise.resolve(get()).then((calendar) => {
     const events = Array.isArray(calendar?.events) ? calendar.events : [];
     if (!events.length || !greetingUntil) return;
-    const end = new Date(now); end.setHours(23, 59, 59, 999);
-    const next = events
-      .filter((event) => !event.allDay && Number(event.startMs) > now && Number(event.startMs) <= end.getTime() && event.title)
-      .sort((a, b) => a.startMs - b.startMs)[0];
-    if (next) {
-      const at = new Date(next.startMs);
-      const time = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
-      subEl.textContent = `${period === 'night' ? 'Aún hoy' : 'Primero hoy'}: ${String(next.title).slice(0, 60)} a las ${time}`;
-    } else {
-      subEl.textContent = period === 'night' ? 'Nada más por hoy. Descansa' : 'Nada pendiente por hoy';
-    }
+    subEl.textContent = greetingLine(events, now, period, state.settings?.hour12 === true);
   }).catch(() => {});
 }
 

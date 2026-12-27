@@ -16,11 +16,13 @@ import { $, animate, cssEasing, setText, getMotionScale } from './utils.js';
 import { springEasing } from './spring.js';
 import { state } from './state.js';
 import { showAlert, updateShape } from './island.js';
+import { pourLeft } from './michi-avisos.js';
 import { claimPanelPopover, onPanelChange, releasePanelPopover } from './panel.js';
 import { onTabChange } from './tabs.js';
 
 const MAX_NOTICES = 50;
 const ALERT_MS = 4500; // lo que dura un aviso importante en la isla
+const SCENE_MS = 4500; // batería baja y agenda: lo que tarda Michi en llegar, y un momento para leerlo
 const LIVE_ALERT_MS = 4000; // «Descarga lista», «Compilar falló»: lo que dura su tarjeta
 const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -130,6 +132,7 @@ function cleanNotice(notice) {
     phoneApp: notice.fromPhone === true && typeof notice.phoneApp === 'string' ? notice.phoneApp.slice(0, 40) : '',
     phoneBridge: notice.fromPhone === true && typeof notice.phoneBridge === 'string' ? notice.phoneBridge.slice(0, 40) : '',
     actions: cleanNoticeActions(notice.actions),
+    detail: notice.detail && typeof notice.detail === 'object' ? notice.detail : null, // los datos sueltos, para dibujarlo
     time: Number(notice.time) || Date.now(),
     unread: true,
   };
@@ -226,6 +229,7 @@ export function getAlertDuration(variant, notice = null) {
   if (notice?.kind === 'live' && notice.tone !== 'info') return LIVE_ALERT_MS;
   if (notice?.kind === 'chat') return 7000; // el comienzo de la respuesta: da tiempo a leerlo
   if (notice?.kind === 'commits') return 5200; // «Aún no hay commit hoy»
+  if (['battery', 'calendar', 'schedule'].includes(notice?.kind)) return SCENE_MS;
   if (variant === 'accessory') return 4500;
   if (variant === 'notification') return 4200;
   return variant === 'notch-drop' ? 5000 : 2500;
@@ -242,6 +246,8 @@ function renderAlert(notice) {
   alertEl.dataset.mode = notice.mode || '';
   // qué actividad anuncia: la isla dibuja su tarjeta con los datos de esa (michi-actividades.js)
   state.alertKey = notice.key;
+  state.alertNotice = notice;
+  alertEl.dataset.turn = String(alertSwapGeneration); // otro aviso igual al anterior también se vuelve a pintar
   if (notice.kind === 'live' && notice.tone !== 'info') state.liveAlerted = notice.key;
   if (notice.appColor) {
     alertEl.style?.setProperty?.('--app-color', notice.appColor);
@@ -356,6 +362,9 @@ function fitAlert() {
 }
 
 function presentAlert(notice) {
+  // «¡Meta de agua completada!» espera a que se vea subir el agua del vaso que acabas de marcar
+  const wait = notice.key === 'water:goal' ? pourLeft() : 0;
+  if (wait) { setTimeout(() => { if (!state.isExpanded) presentAlert(notice); }, wait); return; }
   const variant = getAlertVariant(notice);
   const duration = getAlertDuration(variant, notice);
 

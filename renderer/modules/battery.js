@@ -20,6 +20,7 @@ import { testLight } from './light.js';
 
 const LOW_LEVEL = 0.2; // 20 %
 const CRITICAL_LEVEL = 0.1; // 10 %
+const CHARGING_MS = 3600; // la pila se llena, Michi salta y queda un momento para leer el porcentaje
 // Botón del aviso: abre Configuración › Energía de Windows para activar el
 // ahorro (main/notice-actions.js). Windows no deja encenderlo sin tocar su plan.
 const SAVER_ACTION = [{ type: 'battery-saver', label: 'Ahorro de energía' }];
@@ -119,7 +120,7 @@ function checkWarnings() {
 function onBatteryChange() {
   if (previousCharging !== null && previousCharging !== battery.charging) {
     if (battery.charging) {
-      showCharging(2600);
+      showCharging(CHARGING_MS);
       testLight('chargerConnected');
     }
     else testLight('chargerDisconnected');
@@ -158,6 +159,6 @@ export async function initBattery() {
 window.__notchTestCharging = (percent = 85) => {
   state.battery = { ...state.battery, level: percent / 100, charging: true };
   renderBattery();
-  showCharging(2600);
+  showCharging(CHARGING_MS);
   testLight('chargerConnected');
 };

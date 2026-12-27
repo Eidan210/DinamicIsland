@@ -111,6 +111,13 @@
   transition: none;
 }
 
+/* Con el lienzo, los avisos crecen desde la isla y se recogen en ella: Michi nunca se va de la pantalla.
+   Agua, tareas, tu día y descansos todavía traían la entrada de la tarjeta vieja (subirla entera y bajarla
+   desde el borde), que hacía desaparecer la isla un instante al empezar y al terminar. */
+:root #stage #island[data-michi-canvas="on"]:is([data-alert-variant="notch-drop"], [data-closing-variant="notch-drop"]) {
+  animation: none;
+}
+
 /* Ninguna pieza de adentro se asoma, aunque su propia regla diga visibility: visible
    (la vista activa del panel lo hacía: al abrir se veía el inicio de HTML por fuera del dibujo).
    Solo siguen visibles los campos que el lienzo coloca encima (estilo en línea) y las ventanas que se

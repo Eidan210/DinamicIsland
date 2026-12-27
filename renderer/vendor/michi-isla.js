@@ -36,7 +36,6 @@
     hecho: { w: 176, h: 36, r: 18 },
     musicaAbierta: { w: 372, h: 152, r: 44 },
     permiso: { w: 372, h: 136, r: 40 },
-    bateria: { w: 260, h: 68, r: 34 },
     panelInicio: { w: 640, h: 300, r: 46 },
     panelMusica: { w: 640, h: 300, r: 46 },
     panelFocus: { w: 640, h: 300, r: 46 },
@@ -48,7 +47,6 @@
     audifonosMini: { w: 236, h: 36, r: 18 },
     soltar: { w: 380, h: 118, r: 44 },
     llamada: { w: 384, h: 84, r: 42 },
-    saludo: { w: 372, h: 78, r: 39 },
     llamadaActiva: { w: 176, h: 36, r: 18 }, // mismo ancho que en reposo, como la música
     aviso: { w: 216, h: 36, r: 18 },
     nivel: { w: 248, h: 36, r: 18 },
@@ -356,9 +354,11 @@
   }
   // Dibuja el gatito centrado en (cx, cy) con alto h. zAlpha: opacidad de las Z al dormir.
   // o: { blink: forzar ojos cerrados, look: mirar a un lado (-1..1), flip, breathe (0 = quieto), squash, tilt }
+  let CAT = null, CAT_MUTE = false; // dónde quedó Michi en este cuadro; callado, no se pinta (viaja entre dos escenas)
   function kitten(ctx, pose, cx, cy, h, zAlpha, o) {
     const K = kit(); if (!K) return;
     o = o || {};
+    if (!o.travel) { CAT = { pose, x: cx, y: cy, h, o }; if (CAT_MUTE) return; }
     const bb = bounds(pose), px = h / bb.h;
     const ox = cx - (bb.w * px) / 2, oy = cy - (bb.h * px) / 2;
     const pal = Object.assign({ E: '#2a1f1c' }, K.palette);
@@ -387,6 +387,7 @@
   }
   // «z» que suben despacio desde la cabeza del gatito dormido
   function sleepZ(ctx, x, y, s, t) {
+    if (CAT_MUTE) return;
     for (let i = 0; i < 3; i++) {
       const ph = (t * 0.32 + i / 3) % 1;
       ctx.save(); ctx.globalAlpha *= Math.sin(ph * Math.PI) * 0.85;
@@ -730,6 +731,8 @@
   const PILL_W = { Abrir: 66, Ver: 66, Mostrar: 80, 'No se pudo': 92 };
   // «Unirse» se estira al contar cómo va
   const joinW = (m, w) => w + ({ 'Abriendo…': 18, 'No se pudo': 26 }[m.label] || 0);
+  const simpleBtnW = (label) => Math.round(String(label).length * 7.2 + 26);
+  const simpleSide = (n) => (n.buttons || []).reduce((w, label) => w + simpleBtnW(label) + 6, 0);
   const ACT_BTN = {
     actividadAbierta: (w, h, d) => ((d.act || ACT_DEMO).canStop === false ? [] : [{ id: 'cancel', x: w - 45, y: h / 2 - 15, w: 30, h: 30 }]),
     actividadLista(w, h, d) {
@@ -747,6 +750,14 @@
     respuesta(w, h, d) {
       let x = w - 18;
       return ((d.bg || BG_DEMO).buttons || []).map((bt) => { const bw = bt.id === 'retry' ? 94 : 56; x -= bw; return { ...bt, x, y: h / 2 - 15, w: bw, h: 30 }; });
+    },
+    // avisos vivos: «Ya tomé» y los botones que traiga cada uno
+    avisoAgua: (w, h, d) => { const n = av(d, 'avisoAgua'); return n.button && n.pressAt == null ? [{ id: 'drink', x: w - 98, y: h / 2 - 16, w: 82, h: 32 }] : []; },
+    bateria: (w, h, d) => { const n = av(d, 'bateria'); return n.button ? [{ id: 'aviso:0', x: w - 146, y: h / 2 - 16, w: 132, h: 32 }] : []; },
+    avisoSimple(w, h, d) {
+      let x = w - 14;
+      return (av(d, 'avisoSimple').buttons || []).map((label, i) => ({ id: `aviso:${i}`, label, w: simpleBtnW(label) })).reverse()
+        .map((r) => { x -= r.w; const q = { ...r, x, y: h / 2 - 15, h: 30 }; x -= 6; return q; }).reverse();
     },
     cuentaFin: (w, h) => [{ id: 'repeat', x: w - 170, y: h / 2 - 15, w: 74, h: 30 }, { id: 'done', x: w - 88, y: h / 2 - 15, w: 68, h: 30 }],
   };
@@ -1175,15 +1186,17 @@
     ctx.restore();
   }
   // zone: dónde puede caer la lluvia o la nieve (en la isla cerrada, solo desde los grados hasta el borde)
+  let WEAR_K = 1; // lo que lleva puesto aparece cuando ya llegó a su sitio
   function michiSky(ctx, cx, cy, h, t, sky, H, rest, still, zone) {
+    if (CAT_MUTE) { kitten(ctx, 'sentado', cx, cy + (sky.wear === 'paraguas' ? h * 0.1 : 0), sky.wear === 'paraguas' ? h * 0.82 : h, 0); return; }
     idleSeed = catSeed(cx);
     if (still) t = 4.4;
     zone = zone || { x0: cx - h * 1.25 - 12, x1: cx + h * 1.25 + 12 };
-    const end = skyFalls(sky) ? SKY_BUSY[1] : 5, p = t % SKY_LOOP, burstK = smooth((p - SKY_BUSY[0]) / 0.9) * (1 - smooth((p - end + 1.1) / 1)), falls = still ? 1 : 1 - clamp(rest || 0, 0, 1) * (1 - burstK);
+    const end = skyFalls(sky) ? SKY_BUSY[1] : 5, p = t % SKY_LOOP, burstK = smooth((p - SKY_BUSY[0]) / 0.9) * (1 - smooth((p - end + 1.1) / 1)), falls = (still ? 1 : 1 - clamp(rest || 0, 0, 1) * (1 - burstK)) * WEAR_K;
     const wind = still ? 0 : gust(t) * falls, look = still ? 0 : p > 5.2 && p < 6.4 ? -1 : p > 7 && p < 8 ? 1 : 0;
     if (sky.wear === 'paraguas') {
       // bajo el paraguas Michi se encoge un poco para que quepan los dos; el viento lo mece
-      const ch = h * 0.82, ky = cy + h * 0.1, tilt = still ? 0 : (Math.sin(t * 1.1) * 0.04 + wind * (sky.storm ? 0.09 : 0.06)) * falls, dm = { x: cx + ch * 0.18, y: ky - ch * 0.31, r: ch * 0.515, tilt };
+      const ch = h * 0.82, ky = cy + h * 0.1, tilt = still ? 0 : (Math.sin(t * 1.1) * 0.04 + wind * (sky.storm ? 0.09 : 0.06)) * falls, dm = { x: cx + ch * 0.18, y: ky - ch * 0.31, r: ch * 0.515 * WEAR_K, tilt };
       // la tormenta: más rápida y, muy de vez en cuando, un relámpago (Michi se asusta y cierra los ojos)
       let fk = 0;
       if (sky.storm && !still) { const f = (t % 11) - 4.2; fk = f > 0 && f < 0.5 ? Math.max(0, Math.sin(f / 0.5 * Math.PI * 3)) * (1 - f / 0.5) : 0;
@@ -1202,7 +1215,7 @@
       const sh = !still && p > 2.4 && p < 3.2 ? Math.sin(t * 46) * 0.35 : 0, vk = clamp((p - 3.2) / 1.5, 0, 1);
       if (!still && !sky.snow) coldGust(ctx, zone, cy, h, (p - 1.6) / 1.1, falls);
       // sin parpadear ni respirar por su cuenta la ropa no se despega: respira muy poco
-      kitten(ctx, 'sentado', cx + sh, cy, h, 0, { look, breathe: 0.35 }); scarf(ctx, cx + sh, cy, h, still ? 0 : t, wind);
+      kitten(ctx, 'sentado', cx + sh, cy, h, 0, { look, breathe: 0.35 }); ctx.save(); ctx.globalAlpha *= WEAR_K; scarf(ctx, cx + sh, cy, h, still ? 0 : t, wind); ctx.restore();
       if (sky.snow) { const u = (p - 2.4 + SKY_LOOP) % SKY_LOOP; if (u > 0.15 || still) snowCap(ctx, cx + sh, cy, h, u, still); if (!still) capBurst(ctx, cx, cy, h, (p - 2.45) / 0.8); }
       if (!still) breath(ctx, cx, cy, h, vk);
       return;
@@ -1211,7 +1224,7 @@
     // las gafas: un brillo que cruza y, al rato, se las acomoda con un saltito
     const nudge = !still && p > 4.0 && p < 4.6 ? Math.sin((p - 4.0) / 0.6 * Math.PI) : 0;
     kitten(ctx, 'sentado', cx, cy - nudge * 0.6, h, 0, { blink: false, breathe: 0.35 });
-    if (sky.wear === 'gafas') { ctx.save(); ctx.translate(0, -nudge * 1.6); sunglasses(ctx, cx, cy - nudge * 0.6, h, still ? 0 : (p - 2.6) / 0.9); ctx.restore(); }
+    if (sky.wear === 'gafas') { ctx.save(); ctx.globalAlpha *= WEAR_K; ctx.translate(0, -nudge * 1.6); sunglasses(ctx, cx, cy - nudge * 0.6, h, still ? 0 : (p - 2.6) / 0.9); ctx.restore(); }
   }
   // Reposo con clima: los grados van pegados a Michi. Cuánto ocupa Michi a la izquierda de su centro:
   // sentado (paraguas, bufanda, gafas) o dormido (sin ropa: duerme casi siempre).
@@ -1281,6 +1294,7 @@
   // La escena entera, antes de dibujar a Michi (su luz queda detrás de él). (mx, my): Michi. k: entrada (0 → 1).
   function nightSky(ctx, x, y, mx, my, t, still, k, now) {
     if (k <= 0) return;
+    MOON = { x, y, r: 5.9, rot: -0.35, a: 1 }; if (MOON_MUTE) return;
     const e = still ? 1 : easeSpring(clamp(k, 0, 1)), ek = clamp(k, 0, 1), tw = (ph) => (still ? 0.7 : 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.05 + ph)));
     const pop = (delay) => (still ? 1 : easeSpring(clamp((k * 1.6 - delay) / 0.6, 0, 1)));
     ctx.save();
@@ -1468,12 +1482,6 @@
       const m = ANC[d.anc == null ? 1 : d.anc];
       const label = m[0] === 'off' ? 'Control de ruido apagado' : m[1] === 'Cancelación' ? 'Cancelación de ruido' : m[1];
       return Math.max(176, 42 + tw(ctx, label, 13, 600) + GAP + 42);
-    },
-    bateria(ctx, d) {
-      const lv = d.batLevel == null ? 0.18 : clamp(d.batLevel, 0, 1), ch = !!d.batCharging, pct = Math.round(lv * 100), low = !ch && lv <= 0.2;
-      const t1 = ch ? 'Cargando' : low ? 'Batería baja' : 'Batería';
-      const t2 = ch ? pct + ' % · Conectado' : low ? 'Queda un ' + pct + ' %. Conecta el cargador.' : 'Queda un ' + pct + ' %';
-      return clamp(66 + Math.max(tw(ctx, t1, 14, 600), tw(ctx, t2, 12.5, 450)) + GAP + 58, 220, 384);
     },
     audifonos(ctx, d) {
       const txt = Math.max(tw(ctx, d.budsName || 'Tus audífonos', 16, 600), tw(ctx, d.budsText || 'Conectados', 13, 500));
@@ -2054,84 +2062,6 @@
       ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, bx, cy - 3, bw, 6, 3); ctx.fill();
       ctx.fillStyle = '#fff'; rrect(ctx, bx, cy - 3, Math.max(6, bw * v), 6, 3); ctx.fill();
       text(ctx, Math.round(v * 100) + '', b.x + b.w - 18, cy + 0.5, 13, 600, C.text, 'right');
-    },
-    // Saludo al encender: cielo de la hora, el nombre y una sola cosa útil; Michi se despierta, saluda o bosteza
-    saludo(ctx, b, t, d) {
-      const per = d.period || 'manana', p = t - (d.stateAt != null ? d.stateAt : -9), cy = b.y + b.h / 2;
-      const P = {
-        manana: { t: 'Buenos días', sub: d.greetSub || 'Tu primer evento: Repaso a las 7:30', c1: 'rgba(255,170,90,', c2: 'rgba(255,120,120,' },
-        tarde: { t: 'Buenas tardes', sub: d.greetSub || 'Nada pendiente por hoy', c1: 'rgba(110,170,255,', c2: 'rgba(120,220,255,' },
-        noche: { t: 'Buenas noches', sub: d.greetSub || 'Mañana: clase a las 8:00', c1: 'rgba(110,90,255,', c2: 'rgba(60,40,140,' },
-      }[per];
-      // cielo: una luz suave del color de la hora que entra desde la izquierda
-      const sk = smooth(p / 0.8), g = ctx.createRadialGradient(b.x + 40, cy + 20, 0, b.x + 40, cy + 20, b.w * 0.75);
-      g.addColorStop(0, P.c1 + 0.42 * sk + ')'); g.addColorStop(0.5, P.c2 + 0.12 * sk + ')'); g.addColorStop(1, P.c2 + '0)');
-      ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
-      if (per === 'noche') for (let i = 0; i < 14; i++) { const sx = b.x + 20 + ((i * 97) % (b.w - 40)), sy = b.y + 8 + ((i * 53) % (b.h - 16)), tw = 0.3 + 0.7 * Math.abs(Math.sin(t * (1 + i % 3) + i)); ctx.fillStyle = `rgba(255,255,255,${0.5 * tw * sk})`; ctx.beginPath(); ctx.arc(sx, sy, 0.6 + (i % 3) * 0.3, 0, 7); ctx.fill(); }
-      // ícono: sol que sale, sol que gira o luna
-      const ix = b.x + 38, iy = cy, ik = easeSpring(clamp(p / 0.7, 0, 1));
-      ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
-      if (per === 'manana') {
-        const rise = (1 - ik) * 16;
-        ctx.save(); ctx.beginPath(); ctx.rect(ix - 22, iy - 24, 44, 30); ctx.clip();
-        ctx.save(); ctx.shadowColor = '#FFB347'; ctx.shadowBlur = 14; ctx.fillStyle = '#FFC46B'; ctx.beginPath(); ctx.arc(ix, iy + 5 + rise, 11, 0, 7); ctx.fill(); ctx.restore();
-        stroke(ctx, 2, '#FFC46B'); for (let i = 0; i < 5; i++) { const a = Math.PI + (i + 0.5) * Math.PI / 5, r1 = 15, r2 = 19 + Math.sin(t * 3 + i) * 1.2; ctx.beginPath(); ctx.moveTo(ix + Math.cos(a) * r1, iy + 5 + rise + Math.sin(a) * r1); ctx.lineTo(ix + Math.cos(a) * r2, iy + 5 + rise + Math.sin(a) * r2); ctx.stroke(); }
-        ctx.restore(); stroke(ctx, 2, 'rgba(255,255,255,0.7)'); ctx.beginPath(); ctx.moveTo(ix - 18, iy + 6); ctx.lineTo(ix + 18, iy + 6); ctx.stroke();
-      } else if (per === 'tarde') {
-        ctx.save(); ctx.translate(ix, iy); ctx.scale(ik, ik); ctx.rotate(t * 0.5);
-        ctx.save(); ctx.shadowColor = '#FFD36B'; ctx.shadowBlur = 12; ctx.fillStyle = '#FFD36B'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.restore();
-        stroke(ctx, 2, '#FFD36B'); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 13, Math.sin(a) * 13); ctx.lineTo(Math.cos(a) * 17, Math.sin(a) * 17); ctx.stroke(); }
-        ctx.restore();
-      } else {
-        ctx.save(); ctx.translate(ix, iy); ctx.scale(ik, ik); ctx.rotate(-0.3 + Math.sin(t * 0.8) * 0.06);
-        // media luna: un círculo menos otro, sin recortar el fondo
-        ctx.save(); ctx.shadowColor = '#B9B0FF'; ctx.shadowBlur = 14; ctx.fillStyle = '#ECE8FF'; ctx.beginPath();
-        ctx.rect(-40, -40, 80, 80); ctx.arc(6, -4, 10, 0, Math.PI * 2); ctx.clip('evenodd');
-        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        ctx.restore();
-      }
-      ctx.restore();
-      // texto: cada palabra entra desenfocada y se asienta
-      const title = d.greetTitle || (P.t + ', ' + (d.userName || 'Eidan'));
-      ctx.font = `600 17px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      let x = b.x + 72; title.split(' ').forEach((w, i) => {
-        const k = smooth((p - 0.15 - i * 0.09) / 0.35); if (k <= 0) return;
-        ctx.save(); ctx.globalAlpha *= k; if (k < 0.98 && 'filter' in ctx) ctx.filter = `blur(${((1 - k) * 4).toFixed(2)}px)`;
-        ctx.fillStyle = C.text; ctx.fillText(w, x, cy - 9 + (1 - k) * 5); ctx.restore(); x += ctx.measureText(w + ' ').width;
-      });
-      ctx.save(); ctx.globalAlpha *= smooth((p - 0.6) / 0.4); text(ctx, P.sub, b.x + 72, cy + 13 + (1 - smooth((p - 0.6) / 0.4)) * 4, 12.5, 500, C.text2, 'left'); ctx.restore();
-      // Michi
-      const kx = b.x + b.w - 44, ky = cy + 6;
-      if (per === 'manana') {
-        if (p < 0.9) kitten(ctx, 'durmiendo', kx, ky, 30, 0);
-        else if (p < 1.5) { const q = (p - 0.9) / 0.6; kitten(ctx, 'sentado', kx, ky - 1, 34, 0, { blink: q < 0.5, squash: -0.16 * Math.sin(q * Math.PI) }); }
-        else kitten(ctx, 'sentado', kx, ky - 1, 34, 0, { look: -1 });
-      } else if (per === 'tarde') {
-        const w = (p % 1.4) < 0.9; kitten(ctx, w ? 'saludando' : 'sentado', kx, ky - 1 - (w ? Math.abs(Math.sin(p * 7)) * 1.5 : 0), 34, 0);
-      } else {
-        // bosteza (se estira hacia arriba con los ojos cerrados) y se acuesta
-        if (p < 1.6) { const q = clamp((p - 0.4) / 0.8, 0, 1); kitten(ctx, 'sentado', kx, ky - 1, 34, 0, { blink: q > 0 && q < 1, squash: -0.14 * Math.sin(q * Math.PI) }); }
-        else kitten(ctx, 'acostado', kx, ky + 2, 28, 0, { blink: (t % 2.4) < 1.2 });
-        if (p > 1.6) sleepZ(ctx, kx + 8, ky - 2, 13, t);
-      }
-    },
-    bateria(ctx, b, t, d) {
-      const lv = d.batLevel == null ? 0.18 : clamp(d.batLevel, 0, 1), ch = !!d.batCharging, pct = Math.round(lv * 100);
-      const low = !ch && lv <= 0.2, col = ch ? C.green : low ? C.red : '#fff', p = t - (d.stateAt != null ? d.stateAt : -9);
-      // la pila se llena desde cero con un resorte; al cargar, un rayo y una luz que recorre la pila
-      const fk = easeSpring(clamp(p / 0.7, 0, 1));
-      battery(ctx, b.x + 22, b.y + b.h / 2 - 7, lv * Math.min(1, fk), col);
-      if (ch) {
-        ctx.save(); ctx.beginPath(); ctx.rect(b.x + 22, b.y + b.h / 2 - 7, 28 * lv * Math.min(1, fk), 14); ctx.clip();
-        const sx = b.x + 22 + ((t * 0.7) % 1.4) * 40 - 8, sg = ctx.createLinearGradient(sx - 10, 0, sx + 10, 0);
-        sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.55)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = sg; ctx.fillRect(b.x + 22, b.y + b.h / 2 - 7, 30, 14); ctx.restore();
-        ctx.save(); const bk = easeSpring(clamp((p - 0.2) / 0.5, 0, 1)); ctx.translate(b.x + 36, b.y + b.h / 2); ctx.scale(bk, bk); bolt(ctx, 0, 0, 12, '#fff'); ctx.restore();
-      }
-      text(ctx, ch ? 'Cargando' : low ? 'Batería baja' : 'Batería', b.x + 66, b.y + 24, 14, 600, C.text, 'left');
-      text(ctx, ch ? pct + ' % · Conectado' : low ? 'Queda un ' + pct + ' %. Conecta el cargador.' : 'Queda un ' + pct + ' %', b.x + 66, b.y + 44, 12.5, 450, C.text2, 'left');
-      if (ch) { const k = clamp((p - 0.3) / 0.7, 0, 1); if (k < 1) michiHop(ctx, 'sentado', b.x + b.w - 42, b.y + b.h / 2 + 4, 30, k); else kitten(ctx, 'sentado', b.x + b.w - 42, b.y + b.h / 2 + 4, 30, 0); burst(ctx, b.x + b.w - 42, b.y + b.h / 2, 30, (p - 0.35) / 0.9, C.green); }
-      else kitten(ctx, 'acostado', b.x + b.w - 42, b.y + b.h / 2 + 2, 20, 0, { blink: (t % 3) < 1.2 });
     },
   };
 
@@ -4370,6 +4300,360 @@
     }
   }
 
+  // ---------- Avisos vivos: saludos, agua, batería, agenda… ----------
+  // Una sola idea: la isla se convierte en lo que te cuenta. El cielo de esa hora, un vaso de agua, una pila…
+  // y Michi va de su sitio a la escena y, al acabar, vuelve a su sitio.
+  Object.assign(SHAPES, {
+    saludo: { w: 396, h: 88, r: 44 }, avisoTarde: { w: 396, h: 88, r: 44 }, avisoDia: { w: 420, h: 88, r: 44 },
+    avisoAgua: { w: 372, h: 76, r: 38 }, bateria: { w: 372, h: 76, r: 38 }, avisoVista: { w: 392, h: 76, r: 38 }, avisoPostura: { w: 372, h: 84, r: 42 },
+    avisoTarea: { w: 340, h: 72, r: 36 }, avisoAgenda: { w: 400, h: 76, r: 38 }, avisoSimple: { w: 320, h: 68, r: 34 },
+  });
+  const VIVOS = new Set(['saludo', 'avisoTarde', 'avisoDia', 'avisoAgua', 'bateria', 'avisoVista', 'avisoPostura', 'avisoTarea', 'avisoAgenda', 'avisoSimple']);
+  // Los datos de cada aviso (michi-avisos.js) van por separado: el que se va conserva los suyos mientras se apaga.
+  const AV_DEMO = {
+    avisoTarde: { title: 'Ya es tarde', sub: '¿Lo dejamos por hoy?' },
+    avisoDia: { cols: [{ icon: 'sun', big: '19°', small: 'Despejado', c: [255, 176, 64] }, { big: '8:00', small: 'Clase de Java', c: [90, 150, 255] }, { big: '3', small: 'tareas', c: [48, 209, 88] }] },
+    avisoAgua: { title: 'Hora de tomar agua', from: 750, to: 1000, target: 2000, button: 'Ya tomé' },
+    bateria: { title: 'Cargando', level: 0.82, charging: true },
+    avisoVista: { title: 'Descansa la vista', sub: 'Mira algo a unos 6 metros durante 20 segundos' },
+    avisoPostura: { title: 'Revisa tu postura', sub: 'Espalda recta, hombros sueltos y la pantalla a la altura de los ojos' },
+    avisoTarea: { title: 'Es la hora de tu tarea', sub: 'Entregar el taller' },
+    avisoAgenda: { title: 'Clase de Java', sub: 'Empieza en 10 min', time: '8:00' },
+    avisoSimple: { title: 'Michi', sub: '', tone: 'info' },
+  };
+  const av = (d, state) => (AS_PREV && d.avPrev && d.avPrev[state]) || (d.av && d.av[state]) || AV_DEMO[state];
+  let MOON = null, MOON_MUTE = false; // la luna también viaja: de la escena a su sitio en el reposo
+  let AS_PREV = false; // la escena que se va sigue donde iba, no vuelve a empezar
+  const pAt = (d, t) => (d.still ? 20 : t - ((AS_PREV ? d.prevAt : d.stateAt) != null ? (AS_PREV ? d.prevAt : d.stateAt) : -9)); // segundos desde que salió; sin movimiento, ya terminado
+  // al irse, las letras se apagan antes que la luz: nunca se pisan con la hora que vuelve
+  const leaving = (d) => (AS_PREV ? 1 - smooth((NOW - d.stateAt) / 0.12) : 1);
+  const tAt = (d, t) => (d.still ? 1.2 : t);
+  const up = (p, a, dur) => easeSpring(clamp((p - a) / (dur || 0.7), 0, 1));
+  const seg = (p, a, dur) => clamp((p - a) / dur, 0, 1);
+  const rnd = (i, s) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+  function glowDot(ctx, x, y, r, c, a) {
+    if (a <= 0.004 || r <= 0.1) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    for (const [at, k] of [[0, 1], [0.25, 0.62], [0.5, 0.28], [0.75, 0.08], [1, 0]]) g.addColorStop(at, rgbs(c, a * k));
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // título y línea de abajo: entran de izquierda a derecha, con el borde suave
+  function vivoText(ctx, d, x, cy, title, sub, room, p, o) {
+    o = o || {}; const s1 = o.s1 || 15.5, s2 = o.s2 || 12.5, a = o.at == null ? 0.18 : o.at, K = (dl) => (d.still ? 1 : (p - a - dl) / 0.6);
+    const lines = o.lines || (sub ? [sub] : []), lh = s2 + 4, y1 = cy - (lines.length ? (s2 + 8 + (lines.length - 1) * lh) / 2 : 0);
+    ctx.save(); ctx.globalAlpha *= leaving(d);
+    wipeText(ctx, fit(ctx, title, room, s1, 600), x, y1, s1, 600, [255, 255, 255], 1, K(0));
+    lines.forEach((l, i) => wipeText(ctx, fit(ctx, l, room, s2, 500), x, y1 + s1 / 2 + 6.5 + s2 / 2 + i * lh, s2, 500, [255, 255, 255], o.a2 || 0.66, K(0.12 + i * 0.08))); ctx.restore();
+  }
+  const vivoW = (ctx, title, sub, s1, s2) => Math.max(tw(ctx, title || '', s1 || 15.5, 600), tw(ctx, sub || '', s2 || 12.5, 500));
+  // una línea si cabe; si no, dos (como mucho: el resto acaba en «…»)
+  function twoLines(ctx, str, w, size) {
+    if (!str) return []; ctx.font = `500 ${size}px ${FONT}`; const all = ctx.measureText(str).width, ws = wrap(ctx, str, all <= w ? w : Math.min(w, Math.max(all * 0.56, w * 0.6)));
+    if (ws.length <= 1) return ws; return [ws[0], fit(ctx, ws.slice(1).join(' '), w, size, 500)];
+  }
+  // ---- cielo ----
+  function starField(ctx, b, t, k, still, n, clear) {
+    for (let i = 0; i < n; i++) {
+      const x = b.x + 16 + rnd(i, 1) * (b.w - 32), y = b.y + 7 + rnd(i, 2) * (b.h - 16), on = still ? 1 : smooth((k - rnd(i, 3) * 0.55) / 0.4);
+      if (on <= 0 || (x < clear && Math.abs(y - b.y - b.h / 2) < 24)) continue; // nunca sobre las letras
+      const tk = still ? 0.7 : 0.45 + 0.55 * Math.abs(Math.sin(t * (0.6 + rnd(i, 4) * 1.3) + i * 1.7)), dim = x < clear ? 0.6 : 1;
+      ctx.fillStyle = `rgba(234,231,255,${0.85 * tk * on * dim})`; ctx.beginPath(); ctx.arc(x, y, (0.45 + rnd(i, 5) * 0.65) * (0.6 + 0.4 * on), 0, 7); ctx.fill();
+    }
+  }
+  function shootingStar(ctx, x0, y0, x1, y1, k) {
+    if (k <= 0 || k >= 1) return;
+    const e = 1 - Math.pow(1 - k, 2), x = lerp(x0, x1, e), y = lerp(y0, y1, e), l = 58 * Math.sin(k * Math.PI), n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n;
+    const g = ctx.createLinearGradient(x, y, x - ux * l, y - uy * l), a = Math.sin(k * Math.PI); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(190,178,255,0)');
+    stroke(ctx, 1.5, g); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - ux * l, y - uy * l); ctx.stroke(); glowDot(ctx, x, y, 7, [230, 224, 255], 0.8 * a);
+  }
+  // la luna B (la misma del reposo), grande: es la hamaca de Michi
+  function bigMoon(ctx, x, y, r, rot, a, t, still) {
+    MOON = { x, y, r, rot, a }; if (MOON_MUTE) return;
+    glowDot(ctx, x, y, r * 2.7, [168, 150, 255], (0.34 + (still ? 0.03 : 0.05 * Math.sin(t * 0.9))) * a);
+    ctx.save(); ctx.globalAlpha *= clamp(a * 1.5, 0, 1); moonGlyph(ctx, x, y, r, rot); ctx.restore();
+  }
+  const hillY = (b, x, x0, amp, s) => { const u = clamp((x - x0) / (b.x + b.w - x0), 0, 1); return b.y + b.h + 3 - amp * smooth(u * 1.55) * (1 + 0.1 * Math.sin(u * 5.2 + s)); };
+  function hill(ctx, b, x0, amp, s, c0, c1, rim) {
+    ctx.beginPath(); ctx.moveTo(x0, b.y + b.h + 26);
+    for (let x = x0; x <= b.x + b.w + 24; x += 4) ctx.lineTo(x, hillY(b, x, x0, amp, s));
+    ctx.lineTo(b.x + b.w + 24, b.y + b.h + 26); ctx.closePath();
+    const g = ctx.createLinearGradient(0, b.y + b.h - amp, 0, b.y + b.h); g.addColorStop(0, c0); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fill();
+    if (rim) { const r = ctx.createLinearGradient(x0, 0, b.x + b.w, 0); r.addColorStop(0, rgbs(rim.c, 0)); r.addColorStop(0.5, rgbs(rim.c, rim.a)); r.addColorStop(1, rgbs(rim.c, rim.a * 0.55));
+      stroke(ctx, 1.3, r); ctx.beginPath(); for (let x = x0; x <= b.x + b.w + 24; x += 4) { const y = hillY(b, x, x0, amp, s); x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); }
+  }
+  function cloud(ctx, x, y, s, a) {
+    if (a <= 0.01) return;
+    ctx.save(); ctx.globalAlpha *= a; const g = ctx.createLinearGradient(0, y - 9 * s, 0, y + 6 * s); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#B9D3F6'); ctx.fillStyle = g;
+    ctx.beginPath(); for (const [dx, dy, r] of [[-11, 1, 5], [-3.5, -3, 7.4], [6, -1, 6], [12.5, 2, 4]]) { ctx.moveTo(x + (dx + r) * s, y + dy * s); ctx.arc(x + dx * s, y + dy * s, r * s, 0, 7); } ctx.rect(x - 11 * s, y, 23.5 * s, 6 * s); ctx.fill(); ctx.restore();
+  }
+  // cola de zetas y bostezo, con las mismas piezas de la app
+  function yawn(ctx, cx, cy, h, k) { if (k <= 0.25) return; ctx.save(); ctx.globalAlpha *= (k - 0.25) / 0.75; ctx.fillStyle = '#F2A0B6'; ctx.beginPath(); ctx.ellipse(cx - h * 0.02, cy - h * 0.06, h * 0.06, h * 0.075 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
+
+  const GREET_SUB = { manana: 'Primero: Repaso a las 7:30', tarde: 'Nada pendiente por hoy', noche: 'Mañana: Clase a las 8:00' };
+  const greetSub = (d) => (d.greetSub != null ? d.greetSub : GREET_SUB[d.period || 'manana']);
+  const GREET = { manana: 'Buenos días', tarde: 'Buenas tardes', noche: 'Buenas noches' };
+  function greetNight(ctx, b, t, d, p) {
+    const T = tAt(d, t), cy = b.y + b.h / 2, mx = b.x + b.w - 74, k = clamp(p / 1.1, 0, 1);
+    ambient(ctx, b, mx, cy, 250, [96, 78, 236], 0.44 * smooth(p / 0.9)); ambient(ctx, b, b.x + b.w * 0.36, b.y + b.h + 30, 170, [44, 74, 210], 0.34 * smooth((p - 0.15) / 1));
+    starField(ctx, b, T, k * 1.1, d.still, 34, b.x + b.w - 142);
+    // la luna sube por un arco con Michi encima; cuando él se acuesta, cede con su peso
+    const e = d.still ? 1 : up(p, 0.12, 1.05), lie = 2.35, dip = d.still || p < lie ? 0 : Math.exp(-(p - lie) * 3.2) * Math.sin((p - lie) * 9) * 3.4;
+    const x = mx + (1 - e) * 46, y = cy + 1.5 + (1 - e) * 82 + dip, rot = -0.62 + (1 - e) * 0.9 + (d.still ? 0 : Math.sin(T * 0.8) * 0.045);
+    bigMoon(ctx, x, y, 28, rot, smooth(p / 0.5), T, d.still);
+    const sp = (a) => (d.still ? 1 : up(p, a, 0.5)) * (d.still ? 0.8 : 0.6 + 0.4 * Math.abs(Math.sin(T * 1.05 + a * 3)));
+    if (p > 0.7) { sparkle(ctx, x + 40, cy - 22, 5 * sp(0.7), T * 0.2, 'rgba(238,232,255,0.95)'); sparkle(ctx, x - 44, cy + 19, 3.4 * sp(1.0), -T * 0.18, 'rgba(238,232,255,0.85)'); }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot + 0.62); ctx.translate(-x, -y);
+    const fx = x + 1.5, foot = y + 9.5; // donde se apoya, en el hueco de la luna
+    if (p < 1.35 && !d.still) kitten(ctx, 'sentado', fx, foot - 14, 28, 0, { look: p < 0.95 ? 0 : -1 });
+    else if (p < 2.1 && !d.still) { const q = Math.sin(seg(p, 1.35, 0.75) * Math.PI); kitten(ctx, 'sentado', fx, foot - 14, 28, 0, { blink: q > 0.25, squash: -0.15 * q }); yawn(ctx, fx, foot - 16, 28, q); }
+    else if (p < lie && !d.still) kitten(ctx, 'acostado', fx, foot - 9, 18, 0, { squash: 0.12 * Math.sin(seg(p, 2.1, 0.25) * Math.PI), breathe: 0 });
+    else { kitten(ctx, 'durmiendo', fx, foot - 8.5, 17.5, 0); if (!d.still) { ctx.save(); ctx.globalAlpha *= seg(p, 2.6, 0.4); sleepZ(ctx, fx + 13, foot - 14, 11, T); ctx.restore(); } }
+    ctx.restore();
+    if (!d.still) shootingStar(ctx, b.x + b.w * 0.34, b.y + 3, b.x + b.w * 0.74, b.y + 21, seg(p, 2.95, 0.75));
+  }
+  function greetMorning(ctx, b, t, d, p) {
+    const T = tAt(d, t), sx = b.x + b.w - 92, e = d.still ? 1 : 1 - Math.pow(1 - seg(p, 0.15, 1.7), 2.6), sy = b.y + b.h - 6 - 48 * e, x0 = b.x + b.w - 214, wake = 1.25;
+    ambient(ctx, b, sx, b.y + b.h - 6, 290, [222, 70, 104], 0.4 * smooth(p / 0.7)); ambient(ctx, b, sx, sy + 8, 210, [255, 142, 54], 0.62 * e + 0.12 * smooth(p / 0.5));
+    // rayos que giran despacio y el sol
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + T * 0.09, l = (58 + 16 * Math.sin(i * 2.3 + T * 0.8)) * e; if (l < 4) continue;
+      const g = ctx.createRadialGradient(sx, sy, 12, sx, sy, 18 + l); g.addColorStop(0, 'rgba(255,206,120,0.17)'); g.addColorStop(1, 'rgba(255,170,80,0)'); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, 18 + l, a - 0.1, a + 0.1); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    glowDot(ctx, sx, sy, 46, [255, 206, 120], 0.75 * smooth(p / 0.6));
+    const g = ctx.createRadialGradient(sx - 4, sy - 5, 1, sx, sy, 17); g.addColorStop(0, '#FFFDF0'); g.addColorStop(0.55, '#FFE39A'); g.addColorStop(1, '#FFB74A'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 16.5, 0, 7); ctx.fill();
+    // tres pájaros que pasan
+    if (!d.still) for (let i = 0; i < 3; i++) { const q = seg(p, 1.7 + i * 0.16, 3.2); if (q <= 0 || q >= 1) continue; const bx = lerp(b.x + b.w + 8, b.x + b.w - 190, q), by = b.y + 11 + i * 3 - Math.sin(q * 5 + i) * 2, f = Math.sin(T * 9 + i * 1.4) * 2.1;
+      stroke(ctx, 1.25, `rgba(48,14,24,${0.85 * Math.sin(q * Math.PI) ** 0.5})`); ctx.beginPath(); ctx.moveTo(bx - 4.4, by - f); ctx.quadraticCurveTo(bx - 1.8, by - 1.9, bx, by); ctx.quadraticCurveTo(bx + 1.8, by - 1.9, bx + 4.4, by - f); ctx.stroke(); }
+    hill(ctx, b, x0 + 16, 34, 2.4, '#5A2032', '#22090F', { c: [255, 168, 96], a: 0.35 * e }); hill(ctx, b, x0 + 62, 25, 0.4, '#30101C', '#0B0306', { c: [255, 196, 120], a: 0.95 * e });
+    const kx = b.x + b.w - 47, gy = hillY(b, kx, x0 + 62, 25, 0.4) + 1.5;
+    // el sol le da en la cara: se despierta, se estira y se queda mirándolo
+    if (p < wake && !d.still) { kitten(ctx, 'durmiendo', kx, gy - 9.5, 20, 0); ctx.save(); ctx.globalAlpha *= 1 - seg(p, wake - 0.4, 0.3); sleepZ(ctx, kx + 13, gy - 16, 11, T); ctx.restore(); }
+    else if (p < wake + 0.75 && !d.still) { const q = Math.sin(seg(p, wake, 0.75) * Math.PI); kitten(ctx, 'acostado', kx - 3 * q, gy - 9, 19.5, 0, { squash: 0.2 * q, breathe: 0, blink: true }); }
+    else if (p < wake + 1.4 && !d.still) { const q = Math.sin(seg(p, wake + 0.75, 0.65) * Math.PI); kitten(ctx, 'sentado', kx, gy - 16, 32, 0, { squash: -0.2 * q, blink: q > 0.2 }); yawn(ctx, kx, gy - 18, 32, q); }
+    else if (p < wake + 2.1 && !d.still) michiHop(ctx, 'sentado', kx, gy - 16, 32, seg(p, wake + 1.4, 0.7));
+    else kitten(ctx, 'sentado', kx, gy - 16, 32, 0, { look: -1 });
+  }
+  function greetAfternoon(ctx, b, t, d, p) {
+    const T = tAt(d, t), sx = b.x + b.w - 34, e = d.still ? 1 : up(p, 0.1, 0.9), sy = b.y + 23 - (1 - e) * 44, x0 = b.x + b.w - 196;
+    // una nube cruza delante del sol y toda la isla se oscurece un poco
+    const c1 = d.still ? sx - 60 : lerp(sx + 74, sx - 74, seg(p, 0.4, 5.6)), veil = 1 - 0.34 * Math.exp(-Math.pow((c1 - sx) / 15, 2));
+    ambient(ctx, b, b.x + b.w - 60, b.y - 4, 300, [44, 138, 255], 0.78 * smooth(p / 0.7) * (0.75 + 0.25 * veil)); ambient(ctx, b, sx, sy, 130, [255, 214, 120], 0.66 * e * veil);
+    glowDot(ctx, sx, sy, 40, [255, 226, 150], 0.75 * veil * e);
+    const g = ctx.createRadialGradient(sx - 3, sy - 4, 1, sx, sy, 14); g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.6, '#FFF0B8'); g.addColorStop(1, '#FFD45E'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 13, 0, 7); ctx.fill();
+    cloud(ctx, c1, sy + 5, 1.05, 0.96 * seg(p, 0.4, 0.6)); cloud(ctx, d.still ? b.x + b.w - 160 : lerp(b.x + b.w - 128, b.x + b.w - 166, seg(p, 0.2, 6)), b.y + 15, 0.62, 0.5 * seg(p, 0.5, 0.8));
+    hill(ctx, b, x0 + 4, 30, 2.4, '#1F6F62', '#0A2A2C', { c: [150, 240, 210], a: 0.25 }); hill(ctx, b, x0 + 50, 23, 0.4, '#1C8A5C', '#07301F', { c: [190, 255, 200], a: 0.7 * (0.7 + 0.3 * veil) });
+    const kx = b.x + b.w - 56, gy = hillY(b, kx, x0 + 50, 23, 0.4) + 1.5, h = 31, px = h / 19;
+    // la cometa sube con un tirón y se queda volando
+    const ke = d.still ? 1 : up(p, 0.75, 1.1), wx = d.still ? 0 : Math.sin(T * 1.3) * 5 + Math.sin(T * 2.9) * 1.6, wy = d.still ? 0 : Math.sin(T * 1.8 + 1) * 3;
+    const qx = lerp(kx - 16, kx - 72, ke) + wx * ke, qy = lerp(gy - 18, b.y + 28, ke) + wy * ke, hx = kx - 7.6 * px, hy = gy - 9.6 * px;
+    if (ke > 0.02) {
+      stroke(ctx, 0.8, 'rgba(255,255,255,0.72)'); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo((hx + qx) / 2 + 3, (hy + qy) / 2 + 13 - wy, qx, qy); ctx.stroke();
+      ctx.save(); ctx.translate(qx, qy); ctx.rotate(-0.42 + wx * 0.03); const s = 0.4 + 0.6 * clamp(ke, 0, 1.1); ctx.scale(s, s);
+      stroke(ctx, 1.2, '#FF8FB0'); ctx.beginPath(); ctx.moveTo(0, 11); for (let i = 1; i <= 8; i++) ctx.lineTo(Math.sin(T * 5 - i * 0.8) * (0.5 + i * 0.42), 11 + i * 2.1); ctx.stroke();
+      const q = [[0, -12, 8.4, -2, 0, -2, '#FF5C7A'], [0, -12, -8.4, -2, 0, -2, '#FF86A0'], [0, 11, 8.4, -2, 0, -2, '#FFC93C'], [0, 11, -8.4, -2, 0, -2, '#FFDD7A']];
+      for (const [ax, ay, bx, by, cx, cy, c] of q) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx, cy); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    const pull = d.still ? 0 : Math.max(0, Math.sin(T * 1.3 + 0.4)) * 0.05;
+    if (p < 0.75 && !d.still) kitten(ctx, 'sentado', kx, gy - h / 2, h, 0, { look: -1 }); else kitten(ctx, 'saludando', kx, gy - h / 2, h, 0, { flip: true, tilt: -pull });
+  }
+  Object.assign(CONTENT, {
+    saludo(ctx, b, t, d) {
+      const per = d.period || 'manana', p = pAt(d, t);
+      (per === 'noche' ? greetNight : per === 'tarde' ? greetAfternoon : greetMorning)(ctx, b, t, d, p);
+      const title = d.greetTitle || `${GREET[per]}, ${d.userName || 'Eidan'}`, room = b.w - 28 - (per === 'noche' ? 122 : per === 'tarde' ? 156 : 132);
+      vivoText(ctx, d, b.x + 28, b.y + b.h / 2, title, greetSub(d), room, p, { s1: 18.5, s2: 13, at: 0.35, a2: 0.74 });
+    },
+    // «Ya es tarde»: Michi apaga la lámpara y salen las estrellas
+    avisoTarde(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), cy = b.y + b.h / 2, off = 1.75, lit = d.still ? 0 : 1 - smooth((p - off) / 0.12), flick = p > off && p < off + 0.3 ? 0.25 * Math.max(0, Math.sin((p - off) * 40)) : 0, L = clamp(lit + flick, 0, 1) * smooth(p / 0.5), dark = 1 - lit;
+      const lx = b.x + b.w - 92, floor = b.y + b.h - 15, kx = b.x + b.w - 56;
+      ambient(ctx, b, kx, cy, 240, [84, 72, 220], 0.36 * smooth(dark)); starField(ctx, b, T, d.still ? 1 : seg(p, off + 0.1, 1.2) * 1.1, d.still, 30, b.x + b.w - 142);
+      if (dark > 0.01) { const mk = d.still ? 1 : up(p, off + 0.25, 0.9); if (mk > 0) bigMoon(ctx, b.x + b.w - 26, b.y + 21 + (1 - mk) * 12, 9.5 * (0.6 + 0.4 * mk), -0.35 + (d.still ? 0 : Math.sin(T * 0.7) * 0.05), clamp(mk, 0, 1) * 0.9, T, d.still); }
+      // lámpara: cuelga del borde de arriba y se mece cuando tira del cordón
+      const drop = d.still ? 1 : up(p, 0.1, 0.8), sw = d.still || p < off ? 0 : Math.exp(-(p - off) * 1.7) * Math.sin((p - off) * 7) * 0.13;
+      ctx.save(); ctx.translate(lx, b.y - 2 - (1 - drop) * 34); ctx.rotate(sw);
+      if (L > 0.01) { const g = ctx.createLinearGradient(0, 24, 0, 84); g.addColorStop(0, `rgba(255,206,120,${0.62 * L})`); g.addColorStop(1, 'rgba(255,180,80,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-12, 25); ctx.lineTo(12, 25); ctx.lineTo(56, 92); ctx.lineTo(-56, 92); ctx.closePath(); ctx.fill(); glowDot(ctx, 0, 27, 34, [255, 214, 140], 0.85 * L); }
+      stroke(ctx, 1.3, 'rgba(255,255,255,0.45)'); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 12); ctx.stroke();
+      if (L > 0.01) { ctx.fillStyle = `rgba(255,240,200,${L})`; ctx.beginPath(); ctx.arc(0, 25.5, 4.2, 0, 7); ctx.fill(); }
+      ctx.fillStyle = L > 0.4 ? '#FFB24D' : '#5D5A86'; ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(5, 12); ctx.lineTo(13.5, 24.5); ctx.quadraticCurveTo(0, 28, -13.5, 24.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      if (L > 0.01) ambient(ctx, b, lx, b.y + 26, 200, [255, 160, 60], 0.3 * L);
+      const tug = d.still ? 0 : Math.sin(seg(p, off - 0.22, 0.44) * Math.PI) * 5, cx = lx + 14 + sw * 30; // el cordón
+      stroke(ctx, 1, 'rgba(255,255,255,0.55)'); ctx.beginPath(); ctx.moveTo(lx + 9 + sw * 22, b.y + 22 - (1 - drop) * 34); ctx.lineTo(cx, b.y + 41 + tug - (1 - drop) * 34); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, b.y + 42.5 + tug - (1 - drop) * 34, 1.9, 0, 7); ctx.fill();
+      const h = 33;
+      if (!d.still && p < 1.15) kitten(ctx, 'sentado', kx, floor - h / 2, h, 0, { look: p > 0.6 ? -1 : 0 });
+      else if (!d.still && p < off + 0.35) { const q = seg(p, 1.15, 0.35); kitten(ctx, 'saludando', kx - 1 - 2 * smooth(q), floor - h / 2 - 2.5 * Math.sin(seg(p, 1.3, 0.55) * Math.PI), h, 0, { flip: true, tilt: -0.05 * q }); }
+      else if (!d.still && p < off + 1.15) { const q = Math.sin(seg(p, off + 0.4, 0.7) * Math.PI); kitten(ctx, 'sentado', kx - 2, floor - h / 2, h, 0, { blink: q > 0.2, squash: -0.15 * q }); yawn(ctx, kx - 2, floor - h / 2 - 2, h, q); }
+      else { kitten(ctx, 'durmiendo', kx - 2, floor - 10, 21, 0); if (!d.still) { ctx.save(); ctx.globalAlpha *= seg(p, off + 1.4, 0.4); sleepZ(ctx, kx + 12, floor - 18, 12, T); ctx.restore(); } }
+      vivoText(ctx, d, b.x + 28, cy, av(d, 'avisoTarde').title, '', b.w - 28 - 134, p, { s1: 18.5, s2: 13, at: 0.35, a2: 0.74, lines: [av(d, 'avisoTarde').sub] });
+    },
+    // Tu día de un vistazo: el tiempo, lo primero y lo pendiente; entran uno tras otro
+    avisoDia(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), cy = b.y + b.h / 2, cols = av(d, 'avisoDia').cols, n = cols.length, right = 74, L = colsAt(ctx, cols), k0 = smooth(p / 0.8);
+      ambient(ctx, b, b.x + 44, cy, 190, cols[0].c, 0.42 * k0); if (n > 1) ambient(ctx, b, b.x + L[1].x + 40, cy + 20, 150, cols[1].c, 0.3 * smooth((p - 0.2) / 0.8)); if (n > 2) ambient(ctx, b, b.x + L[2].x + 20, cy, 130, cols[2].c, 0.3 * smooth((p - 0.4) / 0.8));
+      cols.forEach((c, i) => {
+        const at = 0.16 + i * 0.16, k = d.still ? 1 : up(p, at, 0.6), x = b.x + L[i].x, a = d.still ? 1 : seg(p, at, 0.25); if (a <= 0) return;
+        if (i) { ctx.fillStyle = `rgba(255,255,255,${0.16 * a})`; ctx.fillRect(x - 15, cy - 17, 1, 34); }
+        ctx.save(); ctx.globalAlpha *= a * leaving(d); ctx.translate(0, (1 - k) * 10);
+        if (c.icon) { dayIcon(ctx, c.icon, x + 9, cy - 12, T); text(ctx, c.big, x + 24, cy - 11.5, 18, 600, C.text, 'left'); }
+        else text(ctx, c.big, x, cy - 11.5, 18, 600, C.text, 'left');
+        text(ctx, fit(ctx, c.small, L[i].w, 12.5, 500), x, cy + 11.5, 12.5, 500, 'rgba(255,255,255,0.7)', 'left'); ctx.restore();
+      });
+      const kx = b.x + b.w - 42, q = seg(p, 0.85, 0.7); if (!d.still && q > 0 && q < 1) michiHop(ctx, 'sentado', kx, cy + 4, 32, q); else kitten(ctx, 'sentado', kx, cy + 4, 32, 0, { look: d.still || (p > 1.8 && p < 3.6) ? -1 : 0 });
+    },
+    // El agua: la isla es el vaso. Cae una gota, hace ondas y el nivel es lo que llevas hoy
+    avisoAgua(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), w = av(d, 'avisoAgua'), cy = b.y + b.h / 2, goal = w.done, poured = w.drankAt != null && t >= w.drankAt, drank = !poured ? 0 : d.still ? 9 : t - w.drankAt;
+      const f0 = Math.min(1, w.from / w.target), f1 = poured ? Math.min(1, w.to / w.target) : f0, f = poured ? lerp(f0, f1, easeOut(drank / 0.9)) : f0, lvl = (goal ? lerp(0.3, 0.77, d.still ? 1 : up(p, 0.15, 1.3)) : (0.1 + 0.72 * f) * (d.still ? 1 : up(p, 0.05, 0.8)));
+      const hit = 0.62, dx0 = b.x + b.w - (w.button && !poured ? 178 : 112), ysurf = b.y + b.h * (1 - lvl);
+      const rip = (x) => { let y = 0; const add = (u, amp, x0) => { if (u <= 0 || u > 2.6) return; const D = Math.abs(x - x0), fr = u * 210; y += amp * Math.exp(-u * 1.5) * Math.exp(-Math.pow((D - fr) / 52, 2)) * Math.cos((D - fr) * 0.115) * (0.22 + 0.78 * smooth((x - (dx0 - 96)) / 70)); };
+        if (!d.still) { if (!goal) add(p - hit, 7.5, dx0); if (poured) for (let i = 0; i < 3; i++) add(drank - 0.18 - i * 0.2, 6, dx0 + (i - 1) * 16); } return y; };
+      const surf = (x, s) => ysurf + (d.still ? 0 : Math.sin(x * 0.032 + T * 1.7 + s) * 1.7 + Math.sin(x * 0.071 - T * 2.3 + s * 2) * 0.8 + (goal ? Math.sin(x * 0.02 + T * 2.4) * 1.6 * Math.exp(-p * 0.4) : 0)) - rip(x);
+      const wave = (s, off, c0, c1) => { ctx.beginPath(); ctx.moveTo(b.x - 24, b.y + b.h + 24); for (let x = b.x - 24; x <= b.x + b.w + 24; x += 3) ctx.lineTo(x, surf(x, s) + off); ctx.lineTo(b.x + b.w + 24, b.y + b.h + 24); ctx.closePath(); const g = ctx.createLinearGradient(0, ysurf, 0, b.y + b.h); g.addColorStop(0, c0); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fill(); };
+      ambient(ctx, b, b.x + b.w * 0.6, b.y + b.h, 260, [20, 120, 255], 0.34 * smooth(p / 0.7));
+      wave(1.9, -2.5, 'rgba(70,170,255,0.42)', 'rgba(16,84,190,0.42)');
+      // Michi flota en su salvavidas: sube con el agua y se inclina con las ondas
+      const kx = b.x + b.w - 44 - (w.button ? 0 : 0), ks = surf(kx, 0), slope = (surf(kx + 9, 0) - surf(kx - 9, 0)) / 18, h = 30, base = Math.min(ks + 6.5, b.y + b.h - 6), ky = Math.max(b.y + h / 2 + 7, base - h / 2 + 3);
+      const catX = w.button ? b.x + b.w - 136 : kx, cs = surf(catX, 0), csl = (surf(catX + 9, 0) - surf(catX - 9, 0)) / 18, cky = goal ? Math.max(b.y + h / 2 + 4, cs + 3) : Math.max(b.y + h / 2 + 6, Math.min(cs + 7, b.y + b.h - 6) - h / 2 + 2);
+      const wet = goal ? 1 : 0, hop = goal || !poured || f1 > 0.6 ? 0 : seg(drank, 0.7, 0.7); // con el vaso casi lleno no hay sitio para saltar
+      ctx.save(); ctx.translate(catX, cky); ctx.rotate(d.still ? 0 : clamp(csl, -0.3, 0.3)); ctx.translate(-catX, -cky);
+      const drop = !d.still && !goal && p < hit;
+      if (hop > 0 && hop < 1) michiHop(ctx, 'sentado', catX, cky, h, hop); else kitten(ctx, goal ? 'saludando' : 'sentado', catX, cky, h, 0, { look: drop ? (dx0 > catX ? 1 : -1) : 0, blink: !d.still && !goal && p > hit && p < hit + 0.22 ? true : undefined });
+      const ry = goal ? cky + 3 : cky + h * 0.34; ctx.lineCap = 'butt'; for (let i = 0; i < 6; i++) { ctx.strokeStyle = i % 2 ? '#FF5C6C' : '#FFFFFF'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(catX, ry, 15.5, 5, 0, i * Math.PI / 6, (i + 1) * Math.PI / 6 + 0.02); ctx.stroke(); }
+      ctx.restore();
+      wave(0, 1.5, goal ? 'rgba(48,160,255,0.42)' : 'rgba(40,146,255,0.8)', 'rgba(9,66,170,0.86)');
+      { const g = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0); g.addColorStop(0, 'rgba(190,232,255,0.06)'); g.addColorStop(0.42, 'rgba(190,232,255,0.1)'); g.addColorStop(0.62, 'rgba(220,244,255,0.9)'); g.addColorStop(1, 'rgba(190,232,255,0.3)'); stroke(ctx, 1.4, g); ctx.beginPath(); for (let x = b.x - 24; x <= b.x + b.w + 24; x += 3) { const y = surf(x, 0) + 1.5; x === b.x - 24 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); }
+      if (!d.still) { const nb = goal ? 16 : 7; for (let i = 0; i < nb; i++) { const q = (T * (0.35 + rnd(i, 7) * 0.4) + rnd(i, 8)) % 1, bx = b.x + 20 + rnd(i, 9) * (b.w - 40) + Math.sin(q * 9 + i) * 2, by = b.y + b.h - q * (b.h * lvl - 3); ctx.strokeStyle = `rgba(214,240,255,${(bx < b.x + b.w * 0.56 ? 0.16 : 0.55) * Math.sin(q * Math.PI)})`; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(bx, by, 1 + rnd(i, 6) * 1.6, 0, 7); ctx.stroke(); } }
+      const fall = (q, x) => { if (q <= 0 || q >= 1) return; const y = lerp(b.y - 10, ysurf, q * q), s = 4.4; ctx.save(); ctx.translate(x, y); ctx.scale(1 - 0.12 * q, 1 + 0.25 * q); const g = ctx.createLinearGradient(0, -2 * s, 0, s); g.addColorStop(0, '#D6F0FF'); g.addColorStop(1, '#3AA0FF'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -2 * s); ctx.bezierCurveTo(s * 0.5, -s * 0.9, s, -s * 0.3, s, s * 0.15); ctx.arc(0, s * 0.15, s, 0, Math.PI); ctx.bezierCurveTo(-s, -s * 0.3, -s * 0.5, -s * 0.9, 0, -2 * s); ctx.fill(); ctx.restore(); };
+      const splash = (u, x) => { if (u <= 0 || u >= 0.55) return; for (let i = 0; i < 7; i++) { const vx = (i - 3) * 15, q = u; ctx.fillStyle = `rgba(214,240,255,${0.9 * (1 - u / 0.55)})`; ctx.beginPath(); ctx.arc(x + vx * q, ysurf - (62 - Math.abs(i - 3) * 11) * q + 190 * q * q, 1.35, 0, 7); ctx.fill(); } };
+      if (!d.still && !goal) { fall(seg(p, 0.18, hit - 0.18), dx0); splash(p - hit, dx0); }
+      if (poured) for (let i = 0; i < 3; i++) { fall(seg(drank, i * 0.2 - 0.12, 0.3), dx0 + (i - 1) * 16); splash(drank - 0.18 - i * 0.2, dx0 + (i - 1) * 16); }
+      const room = b.w - 28 - (w.button ? 164 : 76), ml = Math.round(lerp(w.from, poured ? w.to : w.from, easeOut(drank / 0.9))), title = goal ? w.title : poured ? w.title2 || w.title : w.title;
+      vivoText(ctx, d, b.x + 28, cy, title, goal ? w.sub : `Llevas ${ml} de ${w.target} ml`, room, p, { a2: 0.86, at: 0.2 });
+      if (w.button) { const k = leaving(d) * (d.still ? 1 : up(p, 0.45, 0.5)) * (poured ? 1 - smooth(drank / 0.18) : 1), pr = w.pressAt != null ? Math.sin(seg(t, w.pressAt, 0.24) * Math.PI) : 0, r = { x: b.w - 16 - 82, y: b.h / 2 - 16, w: 82, h: 32 }; if (k > 0.01) actButton(ctx, b, r, 0, { prs: { 'c:0': pr } }, k, '#fff', () => text(ctx, w.button, 0, 0.5, 13, 600, '#06336F', 'center'));
+        if (poured) { const q = leaving(d) * (d.still ? 1 : up(drank, 0.3, 0.55)); if (q > 0) { ctx.save(); ctx.translate(b.x + b.w - 57, cy); ctx.scale(q, q); check(ctx, 0, 0, 14, '#FFFFFF', seg(drank, 0.45, 0.35), 2.3); ctx.restore(); } } }
+    },
+    // La batería: la isla entera es la pila, con su bornecito a la derecha
+    bateria(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), n = av(d, 'bateria'), cy = b.y + b.h / 2, ch = n.charging, crit = !ch && n.level <= 0.1, c = ch ? [48, 209, 88] : n.level > 0.2 ? [150, 160, 176] : crit ? [255, 58, 48] : [255, 149, 10];
+      const e = d.still ? 1 : ch ? 1 - Math.pow(1 - seg(p, 0.12, 1.15), 3) : up(p, 0.12, 0.8), beat = d.still ? 0.8 : ch ? 1 : 0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.cos(T * (crit ? 5.4 : 3.2)), 2), W = b.w * n.level * e, x1 = b.x + W;
+      const g = ctx.createLinearGradient(b.x, 0, x1, 0); g.addColorStop(0, rgbs(c, 0.3 * beat)); g.addColorStop(0.75, rgbs(c, 0.5 * beat)); g.addColorStop(1, rgbs(c, 0.8 * beat)); ctx.fillStyle = g; ctx.fillRect(b.x - 24, b.y - 24, W + 24, b.h + 48);
+      const gl = ctx.createLinearGradient(x1, 0, x1 + 74, 0); gl.addColorStop(0, rgbs(c, (ch ? 0.42 : 0.8) * beat)); if (!ch) gl.addColorStop(0.14, rgbs(c, 0.46 * beat)); gl.addColorStop(0.4, rgbs(c, 0.13 * beat)); gl.addColorStop(1, rgbs(c, 0)); ctx.fillStyle = gl; ctx.fillRect(x1, b.y - 24, 74, b.h + 48);
+      if (ch) { ctx.fillStyle = `rgba(220,255,228,${0.5 * clamp(e * 2, 0, 1) * (1 - 0.6 * e)})`; ctx.fillRect(x1 - 1.4, b.y - 24, 1.4, b.h + 48); }
+      if (ch && !d.still) { // la carga corre hacia la punta
+        ctx.save(); ctx.beginPath(); ctx.rect(b.x - 24, b.y - 24, W + 24, b.h + 48); ctx.clip();
+        for (let i = 0; i < 2; i++) { const q = (T * 0.42 + i * 0.5) % 1, sx = lerp(b.x - 70, x1 + 40, q), s = ctx.createLinearGradient(sx - 60, 0, sx, 0); s.addColorStop(0, 'rgba(160,255,190,0)'); s.addColorStop(1, 'rgba(190,255,210,0.2)'); ctx.fillStyle = s; ctx.beginPath(); ctx.moveTo(sx - 60, b.y - 4); ctx.lineTo(sx - 12, b.y - 4); ctx.lineTo(sx, cy); ctx.lineTo(sx - 12, b.y + b.h + 4); ctx.lineTo(sx - 60, b.y + b.h + 4); ctx.closePath(); ctx.fill(); }
+        for (let i = 0; i < 9; i++) { const q = (T * (0.3 + rnd(i, 1) * 0.3) + rnd(i, 2)) % 1; ctx.fillStyle = `rgba(220,255,230,${0.7 * Math.sin(q * Math.PI)})`; ctx.beginPath(); ctx.arc(lerp(b.x + 10, x1, q), b.y + 10 + rnd(i, 3) * (b.h - 20), 0.7 + rnd(i, 4) * 0.8, 0, 7); ctx.fill(); }
+        ctx.restore();
+      }
+      const kx = b.x + b.w - (n.button ? 176 : 46), r = ACT_BTN.bateria(b.w, b.h, d)[0]; let x = b.x + 26;
+      if (ch) { const k = d.still ? 1 : up(p, 0.3, 0.6); if (k > 0) { ctx.save(); ctx.translate(x + 9, cy); ctx.scale(k, k); glowDot(ctx, 0, 0, 24, [190, 255, 205], 0.5); bolt(ctx, 0, 0, 26, '#fff'); ctx.restore(); } x += 30; }
+      const sub = ch ? `${Math.round(n.level * 100 * (d.still ? 1 : e))} % · Conectado` : n.sub;
+      vivoText(ctx, d, x, cy, n.title, sub, b.x + b.w - (n.button ? 200 : 76) - x, p, { a2: 0.84, at: 0.22 });
+      if (ch) { const q = seg(p, 0.75, 0.75); if (!d.still && q > 0 && q < 1) michiHop(ctx, 'sentado', kx, cy + 3, 32, q); else kitten(ctx, 'sentado', kx, cy + 3, 32, 0); if (!d.still) burst(ctx, kx, cy, 32, (p - 0.95) / 0.9, '#BFFFD0'); }
+      else { const q = d.still ? 1 : seg(p, 0.55, 0.5); kitten(ctx, q < 0.3 ? 'sentado' : 'acostado', kx, q < 0.3 ? cy + 1 : cy + 6, q < 0.3 ? 28 : 19, 0, { squash: q > 0.3 && q < 1 ? 0.14 * Math.sin((q - 0.3) / 0.7 * Math.PI) : 0, blink: q >= 1 ? (T % 2.6) < 1.7 : undefined }); }
+      if (r) pillButton(ctx, b, r, 0, d, leaving(d) * (d.still ? 1 : up(p, 0.45, 0.5)), n.button, 'rgba(255,255,255,0.16)', '#fff', 13);
+    },
+    // Descansa la vista: lo de cerca se desenfoca y lo lejano se aclara
+    avisoVista(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), cy = b.y + b.h / 2, x0 = b.x + b.w - 214, fk = d.still ? 1 : smooth((p - 0.9) / 1.1), blurOf = (k) => (k > 0.05 && 'filter' in ctx ? `blur(${(k * 2.6).toFixed(2)}px)` : 'none');
+      ambient(ctx, b, b.x + b.w - 90, b.y + 10, 260, [64, 200, 190], 0.5 * smooth(p / 0.7)); ambient(ctx, b, b.x + b.w - 96, cy + 4, 120, [255, 226, 170], 0.3 * fk);
+      ctx.save(); ctx.filter = blurOf(1 - fk); ctx.globalAlpha *= 0.55 + 0.45 * fk;
+      const mt = (pts, c0, c1) => { ctx.beginPath(); ctx.moveTo(x0, b.y + b.h + 20); for (const [u, v] of pts) ctx.lineTo(x0 + u * 240, b.y + b.h + 2 - v * (b.h - 12)); ctx.lineTo(b.x + b.w + 26, b.y + b.h + 20); ctx.closePath(); const g = ctx.createLinearGradient(0, b.y + 10, 0, b.y + b.h); g.addColorStop(0, c0); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fill(); };
+      ctx.fillStyle = '#FFF3CF'; ctx.beginPath(); ctx.arc(b.x + b.w - 118, b.y + 21, 5.5, 0, 7); ctx.fill();
+      mt([[0.1, 0], [0.3, 0.34], [0.42, 0.28], [0.58, 0.72], [0.68, 0.5], [0.76, 0.62], [0.92, 0.3], [1.02, 0.34]], '#8FD8D2', '#1C5C66'); ctx.fillStyle = 'rgba(255,255,255,0.92)'; { const X = (u) => x0 + u * 240, Y = (v) => b.y + b.h + 2 - v * (b.h - 12); ctx.beginPath(); ctx.moveTo(X(0.58), Y(0.72)); ctx.lineTo(X(0.545), Y(0.625)); ctx.lineTo(X(0.565), Y(0.645)); ctx.lineTo(X(0.585), Y(0.605)); ctx.lineTo(X(0.61), Y(0.645)); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); ctx.save(); ctx.filter = blurOf(Math.max(0, 0.5 - fk) + fk * 0.12); mt([[0.02, 0], [0.24, 0.18], [0.45, 0.33], [0.62, 0.22], [0.82, 0.4], [1.02, 0.3]], '#2F8E8A', '#0D3A42'); ctx.restore();
+      ctx.save(); ctx.filter = blurOf(fk * 0.9); hill(ctx, b, x0 + 88, 20, 0.6, '#0E4A4A', '#04191C', null); ctx.restore();
+      const kx = b.x + b.w - 46, gy = hillY(b, kx, x0 + 88, 20, 0.6) + 1.5, h = 31; kitten(ctx, 'sentado', kx, gy - h / 2, h, 0, { look: -1, blink: !d.still && p > 0.55 && p < 0.95 ? true : undefined });
+      vivoText(ctx, d, b.x + 28, cy, av(d, 'avisoVista').title, '', b.w - 28 - 150, p, { lines: av(d, 'avisoVista').lines, a2: 0.8 });
+    },
+    // Revisa tu postura: Michi está desparramado, se endereza y crece junto a su línea
+    avisoPostura(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), cy = b.y + b.h / 2, kx = b.x + b.w - 50, k = d.still ? 1 : up(p, 1.0, 0.8), floor = b.y + b.h - 17;
+      ambient(ctx, b, kx, cy, 210, [150, 104, 255], 0.5 * smooth(p / 0.7));
+      const lx = kx + 25, top = floor - 44 * clamp(k, 0, 1.05); if (k > 0.02) { stroke(ctx, 1.8, 'rgba(214,196,255,0.9)'); ctx.beginPath(); ctx.moveTo(lx, floor); ctx.lineTo(lx, top); ctx.moveTo(lx - 3.4, top + 3.4); ctx.lineTo(lx, top); ctx.lineTo(lx + 3.4, top + 3.4); ctx.stroke(); }
+      if (!d.still && p < 1.0) kitten(ctx, 'acostado', kx - 3, floor - 9.5, 20, 0, { look: -1, squash: 0.05 });
+      else { const s = d.still ? 0 : -0.2 * Math.exp(-(p - 1) * 2.2) * Math.sin(Math.min((p - 1) * 6, Math.PI * 1.2)) ; kitten(ctx, 'sentado', kx - 3, floor - 19, 38, 0, { squash: s, blink: !d.still && p < 1.35 ? true : undefined }); if (!d.still) burst(ctx, kx - 3, cy - 2, 34, (p - 1.35) / 0.9, '#D6C4FF'); }
+      vivoText(ctx, d, b.x + 28, cy, av(d, 'avisoPostura').title, '', b.w - 28 - 98, p, { lines: av(d, 'avisoPostura').lines, a2: 0.78 });
+    },
+    // Es la hora de tu tarea: el reloj llega a la hora y se vuelve la casilla por marcar. Urgente: en rojo y late
+    avisoTarea(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), n = av(d, 'avisoTarea'), cy = b.y + b.h / 2, c = n.urgent ? [255, 69, 58] : [90, 150, 255], x = b.x + 38, R = 15.5, k = d.still ? 1 : up(p, 0.06, 0.6), turn = d.still ? 1 : easeInOut(seg(p, 0.2, 0.9)), box = d.still ? 1 : smooth((p - 1.1) / 0.35);
+      ambient(ctx, b, x, cy, 210, c, (n.urgent ? 0.5 : 0.42) * smooth(p / 0.6) * (d.still || !n.urgent ? 1 : 0.72 + 0.28 * Math.cos(T * 5)));
+      if (!d.still) for (let i = 0; i < (n.urgent ? 3 : 1); i++) { const q = seg(p, 1.1 + i * 0.75, 1.0); if (q > 0 && q < 1) { stroke(ctx, 1.8 * (1 - q), rgbs(c, 0.9 * (1 - q))); ctx.beginPath(); ctx.arc(x, cy, R + 15 * easeOut(q), 0, 7); ctx.stroke(); } }
+      if (k > 0) { ctx.save(); ctx.translate(x, cy); ctx.scale(k, k); ctx.fillStyle = rgbs(c, 0.24); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); stroke(ctx, 2.6, rgbs(c, 0.35)); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.stroke(); ctx.strokeStyle = rgbs(c); ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, turn)); ctx.stroke();
+        if (box < 1) { ctx.globalAlpha *= 1 - box; stroke(ctx, 2.2, '#fff'); const a = -Math.PI / 2 + turn * Math.PI * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5); ctx.moveTo(0, 0); const a2 = -Math.PI * 0.75 + turn * Math.PI / 6; ctx.lineTo(Math.cos(a2) * 6, Math.sin(a2) * 6); ctx.stroke(); }
+        if (n.urgent && box > 0) { ctx.globalAlpha = clamp(box, 0, 1); ctx.fillStyle = '#fff'; rrect(ctx, -1.4, -8, 2.8, 10, 1.4); ctx.fill(); ctx.beginPath(); ctx.arc(0, 6, 1.8, 0, 7); ctx.fill(); }
+        ctx.restore(); }
+      vivoText(ctx, d, b.x + 68, cy, n.title, n.sub, b.w - 68 - 72, p, { a2: 0.8 });
+      const kx = b.x + b.w - 42, q = seg(p, 1.05, 0.6); if (!d.still && q > 0 && q < 1) michiHop(ctx, 'sentado', kx, cy + 3, 30, q); else kitten(ctx, 'sentado', kx, cy + 3, 30, 0, { look: p > 1.8 ? -1 : 0, squash: n.urgent && !d.still && p > 1.7 ? 0.03 * Math.sin(T * 10) : 0 });
+    },
+    // La agenda: una línea del tiempo; Michi camina de «ahora» hacia lo que viene
+    avisoAgenda(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), n = av(d, 'avisoAgenda'), cy = b.y + b.h / 2, c = n.c || [255, 159, 10], x0 = b.x + b.w - 158, x1 = b.x + b.w - 56, ly = b.y + b.h - 21, k = d.still ? 1 : easeOut(seg(p, 0.15, 0.7)), arrive = d.still ? 1 : easeInOut(seg(p, 0.55, 1.6)), hit = d.still ? 1 : up(p, 2.1, 0.5);
+      ambient(ctx, b, x1 + 16, cy, 210, c, (0.34 + 0.16 * clamp(hit, 0, 1)) * smooth(p / 0.6));
+      stroke(ctx, 2, 'rgba(255,255,255,0.2)'); ctx.beginPath(); ctx.moveTo(x0, ly); ctx.lineTo(lerp(x0, x1, k), ly); ctx.stroke();
+      for (let i = 0; i <= 10; i++) { const x = lerp(x0, x1 - 4, i / 10), on = clamp(k * 12 - i, 0, 1), done = x <= lerp(x0, x1 - 30, arrive) + 1; ctx.fillStyle = done ? rgbs(c, on) : `rgba(255,255,255,${0.34 * on})`; rrect(ctx, x - 0.8, ly + 4, 1.6, i % 5 ? 3 : 5.5, 0.8); ctx.fill(); }
+      const kx = lerp(x0 + 4, x1 - 24, arrive); stroke(ctx, 2.6, rgbs(c)); if (arrive > 0.02) { ctx.beginPath(); ctx.moveTo(x0, ly); ctx.lineTo(kx, ly); ctx.stroke(); }
+      const be = d.still ? 1 : up(p, 0.4, 0.6); if (be > 0) { ctx.save(); ctx.translate(x1 + 16, ly - 14); ctx.scale(be * (1 + 0.07 * Math.sin(clamp(hit, 0, 1) * Math.PI)), be * (1 + 0.07 * Math.sin(clamp(hit, 0, 1) * Math.PI))); ctx.fillStyle = rgbs(c); rrect(ctx, -19, -15, 38, 31, 9); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.22)'; rrect(ctx, -19, -15, 38, 9, 9); ctx.fill(); ctx.fillRect(-19, -10, 38, 3); text(ctx, n.time, 0, 6.2, 13, 700, '#1B0F00', 'center'); ctx.restore(); }
+      if (!d.still && arrive > 0 && arrive < 1) kitten(ctx, 'caminando_' + (1 + Math.floor(T * 9) % 4), kx, ly - 14 - Math.abs(Math.sin(T * 14)) * 0.8, 27, 0); else kitten(ctx, 'sentado', kx, ly - 15, 29, 0, { look: 1, flip: false });
+      vivoText(ctx, d, b.x + 28, cy, n.title, n.sub, b.w - 28 - 176, p, { a2: 0.8 });
+    },
+    // Los demás (listo, dato, ojo, error): el mismo idioma en pequeño. El símbolo se dibuja, su luz llega y Michi reacciona
+    avisoSimple(ctx, b, t, d) {
+      const p = pAt(d, t), T = tAt(d, t), n = av(d, 'avisoSimple'), cy = b.y + b.h / 2, M = { ok: [48, 209, 88], info: [90, 150, 255], ojo: [255, 159, 10], error: [255, 69, 58] }, c = M[n.tone] || M.info, x = b.x + 36, k = d.still ? 1 : up(p, 0.06, 0.55), dr = d.still ? 1 : easeOut(seg(p, 0.25, 0.45)), shake = n.tone === 'error' && !d.still ? Math.exp(-Math.max(0, p - 0.35) * 5) * Math.sin((p - 0.35) * 42) * 2.4 * (p > 0.35 ? 1 : 0) : 0;
+      ambient(ctx, b, x, cy, 190, c, 0.44 * smooth(p / 0.6));
+      if (k > 0) { ctx.save(); ctx.translate(x + shake, cy); ctx.scale(k, k); ctx.fillStyle = rgbs(c, 0.26); ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill(); ctx.scale(0.88, 0.88);
+        if (n.draw) { ctx.save(); ctx.globalAlpha *= dr; n.draw(ctx, 22, '#fff', 2.1); ctx.restore(); } // el icono de siempre (GitHub, nivel, Focus…)
+        else if (n.tone === 'ok') { stroke(ctx, 3, '#fff'); const A = [-6.4, 0.6], B = [-2, 5], D = [7, -5], l1 = 6.2, l2 = 13.4, L = (l1 + l2) * dr; ctx.beginPath(); ctx.moveTo(...A); if (L <= l1) ctx.lineTo(lerp(A[0], B[0], L / l1), lerp(A[1], B[1], L / l1)); else { ctx.lineTo(...B); ctx.lineTo(lerp(B[0], D[0], (L - l1) / l2), lerp(B[1], D[1], (L - l1) / l2)); } if (dr > 0) ctx.stroke(); }
+        else { ctx.fillStyle = '#fff'; const up1 = n.tone === 'info'; ctx.save(); if (up1) ctx.scale(1, -1); rrect(ctx, -1.7, -8.6, 3.4, 11 * dr, 1.7); ctx.fill(); ctx.beginPath(); ctx.arc(0, 7, 2.1 * clamp(dr * 2 - 1, 0, 1), 0, 7); ctx.fill(); ctx.restore(); }
+        ctx.restore(); }
+      const side = simpleSide(n), kx = b.x + b.w - 38 - side;
+      vivoText(ctx, d, b.x + 64, cy, n.title, '', b.w - 64 - 66 - side, p, { a2: 0.76, s1: 15, lines: n.lines || [n.sub] });
+      ACT_BTN.avisoSimple(b.w, b.h, d).forEach((r, i) => pillButton(ctx, b, r, i, d, leaving(d) * (d.still ? 1 : up(p, 0.45 + i * 0.08, 0.5)), r.label, 'rgba(255,255,255,0.16)', '#fff', 13));
+      const q = seg(p, 0.45, 0.7);
+      if (n.tone === 'ok') { if (!d.still && q > 0 && q < 1) michiHop(ctx, 'sentado', kx, cy + 3, 28, q); else kitten(ctx, 'sentado', kx, cy + 3, 28, 0); if (!d.still) burst(ctx, kx, cy, 28, (p - 0.65) / 0.9, '#5BE08A'); }
+      else if (n.tone === 'error') kitten(ctx, d.still || p > 0.6 ? 'acostado' : 'sentado', kx, d.still || p > 0.6 ? cy + 6 : cy + 3, d.still || p > 0.6 ? 18 : 28, 0, { look: -1, squash: !d.still && p > 0.6 && p < 0.9 ? 0.14 * Math.sin((p - 0.6) / 0.3 * Math.PI) : 0 });
+      else kitten(ctx, 'sentado', kx, cy + 3, 28, 0, { look: d.still || p > 0.6 ? -1 : 0 });
+    },
+  });
+  // el tiempo de hoy en pequeño: el sol que gira, la luna, o la nube con su lluvia, nieve o rayo
+  function dayIcon(ctx, icon, x, y, T) {
+    const sun = (cx, cy, r) => { glowDot(ctx, cx, cy, r * 3.1, [255, 196, 90], 0.6); ctx.fillStyle = '#FFD25E'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); stroke(ctx, r * 0.3, '#FFD25E');
+      for (let j = 0; j < 8; j++) { const q = j * Math.PI / 4 + T * 0.4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(q) * r * 1.44, cy + Math.sin(q) * r * 1.44); ctx.lineTo(cx + Math.cos(q) * r * 1.78, cy + Math.sin(q) * r * 1.78); ctx.stroke(); } };
+    if (icon === 'sun') { sun(x, y, 5.4); return; }
+    if (icon === 'moon') { glowDot(ctx, x, y, 17, [168, 150, 255], 0.5); moonGlyph(ctx, x, y, 7.6, -0.35); return; }
+    if (icon === 'cloud-sun') sun(x + 4, y - 4, 4);
+    const wet = icon === 'rain' || icon === 'snow' || icon === 'thunder'; cloud(ctx, x - 0.5, y + (wet ? -1.5 : 1.5), 0.62, 1);
+    if (icon === 'thunder') { ctx.fillStyle = '#FFD25E'; ctx.beginPath(); ctx.moveTo(x + 1.5, y + 2); ctx.lineTo(x - 3, y + 7.4); ctx.lineTo(x - 0.2, y + 7.4); ctx.lineTo(x - 1.6, y + 11); ctx.lineTo(x + 3.4, y + 5.8); ctx.lineTo(x + 0.6, y + 5.8); ctx.closePath(); ctx.fill(); }
+    else if (wet) for (let j = 0; j < 3; j++) { const q = (T * (icon === 'snow' ? 0.5 : 1.3) + j * 0.37) % 1, dx = x - 5 + j * 4.6, dy = y + 4 + q * 5.5, a = Math.sin(q * Math.PI);
+      if (icon === 'snow') { ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(dx + Math.sin(q * 6 + j) * 0.8, dy, 1, 0, 7); ctx.fill(); } else { stroke(ctx, 1.3, `rgba(120,190,255,${a})`); ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx - 0.9, dy + 2.6); ctx.stroke(); } }
+  }
+  function colsAt(ctx, cols) { let x = 28; return cols.map((c) => { const w = clamp(Math.max((c.icon ? 24 : 0) + tw(ctx, c.big, 18, 600), tw(ctx, c.small, 12.5, 500)) + 1, 40, 128), r = { x, w }; x += w + 30; return r; }); }
+  // ancho de un aviso con su texto en uno o dos renglones
+  const linesW = (ctx, title, lines, s1) => Math.max(tw(ctx, title || '', s1 || 15.5, 600), ...lines.map((l) => tw(ctx, l, 12.5, 500)), 0);
+  const tallIf = (state, two, h1, h2) => { const S = SHAPES[state]; S.h = two ? h2 : h1; S.r = S.h / 2; };
+  Object.assign(FIT, {
+    saludo: (ctx, d) => clamp(28 + vivoW(ctx, d.greetTitle || `${GREET[d.period || 'manana']}, ${d.userName || 'Eidan'}`, greetSub(d), 18.5, 13) + ({ noche: 126, tarde: 160 }[d.period] || 136), 330, 456),
+    avisoTarde(ctx, d) { const n = av(d, 'avisoTarde'); return clamp(28 + vivoW(ctx, n.title, n.sub, 18.5, 13) + 138, 330, 452); },
+    avisoDia(ctx, d) { const L = colsAt(ctx, av(d, 'avisoDia').cols), e = L[L.length - 1]; return e.x + e.w + 84; },
+    avisoAgua(ctx, d) { const n = av(d, 'avisoAgua'); return clamp(28 + vivoW(ctx, n.title, n.done ? n.sub : `Llevas 8888 de ${n.target} ml`) + (n.button ? 168 : 80), 300, 440); },
+    bateria(ctx, d) { const n = av(d, 'bateria'); return clamp((n.charging ? 56 : 26) + vivoW(ctx, n.title, n.charging ? '88 % · Conectado' : n.sub) + (n.button ? 204 : 82), 260, 452); },
+    avisoVista(ctx, d) { const n = av(d, 'avisoVista'); n.lines = n.lines || twoLines(ctx, n.sub, 214, 12.5); tallIf('avisoVista', n.lines.length > 1, 76, 84); return clamp(28 + linesW(ctx, n.title, n.lines) + 152, 330, 440); },
+    avisoPostura(ctx, d) { const n = av(d, 'avisoPostura'); n.lines = n.lines || twoLines(ctx, n.sub, 236, 12.5); return clamp(28 + linesW(ctx, n.title, n.lines) + 100, 300, 440); },
+    avisoTarea(ctx, d) { const n = av(d, 'avisoTarea'); return clamp(68 + vivoW(ctx, n.title, n.sub) + 74, 280, 440); },
+    avisoAgenda(ctx, d) { const n = av(d, 'avisoAgenda'); return clamp(28 + vivoW(ctx, n.title, n.sub) + 180, 340, 452); },
+    // un renglón si cabe; si no, dos: un error se tiene que poder leer
+    avisoSimple(ctx, d) {
+      const n = av(d, 'avisoSimple'), side = simpleSide(n); n.lines = n.lines || twoLines(ctx, n.sub, 440 - 64 - 70 - side, 12.5);
+      tallIf('avisoSimple', n.lines.length > 1, 68, 80); return clamp(64 + linesW(ctx, n.title, n.lines, 15) + 70 + side, 240, 440);
+    },
+  });
+  // Lo que se sale de la isla: el bornecito de la pila
+  const FUERA = { bateria(ctx, x, y, W, H, t, d) { const k = d.still ? 1 : up(pAt(d, t), 0.28, 0.6); if (k <= 0) return; ctx.fillStyle = C.island; rrect(ctx, x + W - 7, y + H / 2 - 13, 7 + 7.5 * k, 26, 6); ctx.fill(); } };
+
   // ---------- La isla ----------
   function Island(opts) {
     opts = opts || {};
@@ -4394,7 +4678,8 @@
     if (state === 'panelIA') this.data.aiAt = this.t - 0.3;
     if (state === 'iaRapida') this.data.qaAt = this.t;
     if (state === 'dictado' || state === 'heyEscucha') this.data.dictAt = this.t;
-    this.data.stateAt = this.t;
+    this.data.avPrev = null; this.data.prevAt = this.data.stateAt; this.data.stateAt = this.t;
+    this.catFrom = this.catLast; this.moonFrom = VIVOS.has(this.state) ? this.moonLast : null;
     this.prev = this.state; this.state = state; this.changedAt = this.t;
     // de dónde sale la forma: el contenido nuevo espera a que la isla esté casi en su tamaño
     this.fromW = this.w.x; this.fromH = this.h.x;
@@ -4432,7 +4717,7 @@
   };
 
   Island.prototype.draw = function (ctx) {
-    NOW = this.t;
+    NOW = this.t; CAT = MOON = null;
     // mientras la IA usa el PC: luz por todo el borde de la pantalla y su cursor
     { const on = this.state === 'controlPC' && !this.noEdge ? 1 : 0; this.edgeK = (this.edgeK || 0) + (on - (this.edgeK || 0)) * 0.08;
       if (this.edgeK > 0.01) {
@@ -4480,6 +4765,7 @@
     squirclePath(ctx, x, y, W, H, R, 0.6);
     ctx.fillStyle = C.island; ctx.fill();
     ctx.restore();
+    if (FUERA[this.state]) FUERA[this.state](ctx, x, y, W, H, this.t, this.data);
     if (SKIN && this.skinK > 0.01) { ctx.save(); squirclePath(ctx, x, y, W, H, R, 0.6); ctx.clip(); ctx.globalAlpha *= easeOut(this.skinK); SKIN.paint(ctx, x, y, W, H); ctx.restore(); }
 
     // al abrirse para contarte algo, un destello fino sale del borde y se apaga (como una onda en el agua)
@@ -4505,13 +4791,18 @@
     squirclePath(ctx, x, y, W, H, R, 0.6);
     ctx.clip();
     const since = this.t - this.changedAt;
+    // entre una escena y lo que hubiera (o al revés), Michi no se desvanece: va de un sitio al otro
+    const vivo = VIVOS.has(this.prev) || VIVOS.has(this.state), roam = vivo && this.prev && !this.data.still && since < ROAM_S && this.catFrom;
+    if (roam) { CAT_MUTE = true; MOON_MUTE = Boolean(this.moonFrom) && !VIVOS.has(this.state); }
+    WEAR_K = vivo && this.prev && !this.data.still ? easeOut(clamp((since - ROAM_S) / 0.3, 0.01, 1)) : 1;
     const swap = isPanel(this.prev) && isPanel(this.state);
     // entre pestañas, como en iOS: la vieja se desliza y se desvanece mientras la nueva llega
     // desde el otro lado con un pequeño rebote; se cruzan muy poco (sin cuadros vacíos ni pisarse)
-    if (this.prev && since < (swap ? 0.24 : 0.2)) {
-      const k = clamp(since / (swap ? 0.17 : 0.11), 0, 1);
+    const out = swap ? [0.24, 0.17] : VIVOS.has(this.prev) ? [0.3, 0.28] : [0.2, 0.11]; // una escena se apaga más despacio
+    if (this.prev && since < out[0]) {
+      const k = clamp(since / out[1], 0, 1);
       if (swap) this.drawContent(ctx, this.prev, 1 - easeOut(k), lerp(1, 0.985, k), 3 * k, -26 * this.tabDir * easeOut(k));
-      else this.drawContent(ctx, this.prev, 1 - easeOut(k), lerp(1, 0.94, k), 5 * k);
+      else { AS_PREV = VIVOS.has(this.prev); this.drawContent(ctx, this.prev, AS_PREV ? 1 - smooth(k) : 1 - easeOut(k), lerp(1, 0.94, k), 5 * k); AS_PREV = false; }
     }
     let kin = clamp((since - (this.prev ? (swap ? 0.05 : 0.07) : 0)) / (swap ? 0.38 : 0.3), 0, 1);
     // Al encogerse (de un panel grande a la píldora) el contenido nuevo no aparece flotando en
@@ -4526,6 +4817,10 @@
     }
     if (swap) { const e = backOut(kin); this.drawContent(ctx, this.state, easeOut(kin), lerp(0.985, 1, easeOut(kin)), 4 * (1 - easeOut(kin)), 30 * this.tabDir * (1 - e)); }
     else this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
+    if (roam) { CAT_MUTE = MOON_MUTE = false; this.roam(ctx, since); }
+    else { this.catLast = CAT && { ...CAT }; this.moonLast = MOON && { ...MOON }; }
+    // el dibujo de una escena llega hasta el borde: un trazo negro lo deja limpio
+    if (VIVOS.has(this.state) || (VIVOS.has(this.prev) && since < 0.2)) { squirclePath(ctx, x, y, W, H, R, 0.6); ctx.lineWidth = 3.4; ctx.strokeStyle = C.island; ctx.stroke(); }
     // barra de pestañas: fija entre pestañas, entra y sale con el panel
     if (isPanel(this.state)) drawTabBar(ctx, this, isPanel(this.prev) ? 1 : easeOut(clamp((since - 0.1) / 0.3, 0, 1)));
     else if (isPanel(this.prev) && since < 0.2) drawTabBar(ctx, this, 1 - easeOut(clamp(since / 0.12, 0, 1)));
@@ -4540,9 +4835,47 @@
       } }
   };
 
+  // Michi viaja: sale de donde estaba, da un salto (o unos pasos si es lejos) y cae donde lo espera lo nuevo.
+  const ROAM_S = 0.62;
+  let roamPad = null;
+  Island.prototype.roam = function (ctx, since) {
+    // dónde lo espera lo nuevo: se dibuja aparte, sin pintar a Michi, solo para saberlo
+    if (!roamPad) roamPad = pageCanvas().getContext('2d');
+    CAT = MOON = null; CAT_MUTE = MOON_MUTE = true;
+    CONTENT[this.state](roamPad, this.box(this.state), this.t, this.data);
+    CAT_MUTE = MOON_MUTE = false;
+    // la luna de la noche se encoge hasta su sitio junto a los grados (o se pone, si no hay clima)
+    if (this.moonFrom && !VIVOS.has(this.state)) {
+      const F = this.moonFrom, G = MOON, q = easeInOut(clamp(since / 0.46, 0, 1)), r = lerp(F.r, G ? G.r : 3, easeOut(clamp(since / 0.3, 0, 1))), lim = Math.max(6, this.w.x / 2 - r * 0.92 - 5), low = this.top + r + 1;
+      ctx.save(); if (!G) ctx.globalAlpha *= 1 - q;
+      moonGlyph(ctx, clamp(lerp(F.x, G ? G.x : F.x, q), this.cx - lim, this.cx + lim), clamp(lerp(F.y, G ? G.y : F.y + 6, q), low, Math.max(low, this.top + this.h.x - r - 1)), r, lerp(F.rot, -0.35, q)); ctx.restore();
+    }
+    const A = this.catFrom, B = CAT; if (!B) return;
+    const k = easeInOut(clamp((since - 0.03) / 0.52, 0, 1)), dx = B.x - A.x, far = Math.abs(dx) > 26, mid = k > 0.04 && k < 0.97, air = Math.sin(k * Math.PI);
+    const h = lerp(A.h, B.h, k), inX = Math.max(4, this.w.x / 2 - Math.max(h * 0.85, 17)), low = this.top + h / 2 + 3; // siempre dentro de la isla, que está cambiando de tamaño
+    const x = clamp(lerp(A.x, B.x, k), this.cx - inX, this.cx + inX), y = clamp(lerp(A.y, B.y, k) - air * (far ? 9 : 5), low, Math.max(low, this.top + this.h.x - h / 2 - 3));
+    const end = k < 0.5 ? A : B, pose = !mid ? end.pose : far ? 'caminando_' + (1 + Math.floor(this.t * 13) % 4) : 'sentado';
+    const o = !mid ? end.o : far ? { flip: dx < 0, tilt: (dx < 0 ? 1 : -1) * 0.1 * Math.cos(k * Math.PI) } : { squash: -0.08 * air };
+    kitten(ctx, pose, x, y, mid ? Math.max(h, 22) : h, 0, { ...o, travel: true });
+    this.catLast = { ...B };
+  };
+  // Llega otro aviso de la misma clase (de agua a meta, de un error a otro): entra como uno nuevo, sin cerrar la isla
+  Island.prototype.again = function (old) {
+    const d = this.data;
+    d.avPrev = { [this.state]: old }; d.prevAt = d.stateAt; d.stateAt = this.changedAt = this.t;
+    this.prev = this.state; this.opening = false; this.catFrom = this.catLast; this.moonFrom = null; this.fromW = null;
+  };
+
   // Para el desenfoque de las transiciones: el contenido se pinta una vez en esta capa y se
   // desenfoca de una sola vez (antes cada trazo y cada texto se desenfocaba por separado: tirones).
   let blurLayer = null;
+  // Un lienzo suelto escribe con la letra un 5 % más ancha que el de la isla (no hereda su tamaño óptico): el texto
+  // cambiaba de ancho al entrar y al salir. En la página, aunque no se vea, escribe igual.
+  function pageCanvas() {
+    const c = document.createElement('canvas'); c.width = c.height = 4;
+    if (document.body && c.style) { c.style.display = 'none'; document.body.append(c); }
+    return c;
+  }
   Island.prototype.drawContent = function (ctx, shape, alpha, scale, blur, dx) {
     if (alpha <= 0.01 || !CONTENT[shape]) return;
     const b = this.box(shape);
@@ -4563,7 +4896,7 @@
       const x0 = this.cx - W / 2 - pad, y0 = this.top - pad, lw = W + pad * 2, lh = H + pad * 2;
       const sx = tf.a, sy = tf.d;
       const pw = Math.ceil(lw * sx), ph = Math.ceil(lh * sy);
-      if (!blurLayer) blurLayer = document.createElement('canvas');
+      if (!blurLayer) blurLayer = pageCanvas();
       if (blurLayer.width < pw || blurLayer.height < ph) { blurLayer.width = Math.max(blurLayer.width, pw); blurLayer.height = Math.max(blurLayer.height, ph); }
       const g = blurLayer.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over';

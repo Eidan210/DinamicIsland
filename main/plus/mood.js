@@ -99,7 +99,7 @@ function checkNight() {
   const reaction = core.lateNight(mood, d().now());
   if (!reaction) return;
   d().send('plus:mood', reaction);
-  d().addNotice({ key: 'mood:late', kind: 'mood', variant: 'notch-drop', tone: 'info', title: 'Michi', text: reaction.text });
+  d().addNotice({ key: 'mood:late', kind: 'mood', variant: 'notch-drop', tone: 'info', title: 'Michi', text: reaction.text, alert: true });
 }
 
 /** Lee lo nuevo del reflog de una carpeta y celebra cada commit. */

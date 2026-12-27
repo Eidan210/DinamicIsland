@@ -99,6 +99,11 @@ function nightText(summary) {
   return lines.join(' ');
 }
 
+/** Lo mismo en datos sueltos, para las columnas de la isla. */
+function nightDetail(summary) {
+  return { total: formatDuration(summary.total), apps: summary.apps.slice(0, 2).map(app => ({ label: app.label, time: formatDuration(app.ms) })) };
+}
+
 /** ¿Toca el resumen? A partir de la hora elegida, una vez al día y si hubo uso. */
 function shouldSummarize(state, now, hour) {
   if (!HOURS.includes(hour) || hour === 0) return false;
@@ -145,5 +150,5 @@ function cleanStored(raw, now) {
 }
 
 module.exports = {
-  IDLE_LIMIT_S, HOURS, CATEGORY, localDate, appOf, newState, tick, formatDuration, summarize, nightText, shouldSummarize, week, prune, cleanStored,
+  IDLE_LIMIT_S, HOURS, CATEGORY, localDate, appOf, newState, tick, formatDuration, summarize, nightText, nightDetail, shouldSummarize, week, prune, cleanStored,
 };

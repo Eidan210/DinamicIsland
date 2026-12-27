@@ -148,6 +148,7 @@ function drinkWater(ml = waterData.cupMl) {
       title: '¡Meta de agua completada!',
       text: `Has alcanzado tus ${waterData.targetMl} ml de hoy. ¡Bien hecho!`,
       alert: true,
+      detail: { target: waterData.targetMl },
     });
   }
 
@@ -197,6 +198,7 @@ function triggerReminder() {
     title: 'Hora de tomar agua',
     text: `${waterData.consumedMl}/${waterData.targetMl} ml`,
     alert: true,
+    detail: { ml: waterData.consumedMl, target: waterData.targetMl, cup: waterData.cupMl },
   });
 
   sendToRenderer('light:waterReminder');

@@ -106,6 +106,7 @@ export const state = {
   commitCard: null, // …y el commit que se acaba de hacer, tal como estaba la cuenta
   sky: null, // el clima de tu ciudad, listo para dibujar (michi-clima.js)
   weather: null, // lo mismo con las horas, para la tarjeta del Inicio
+  alertNotice: null, // el aviso que está en la isla, entero (michi-avisos.js elige su escena)
   alertKey: '', // la clave del aviso que está en la isla (notices.js)
   liveAlerted: '', // la última actividad que ya se anunció al terminar: no se repite cerrada
 

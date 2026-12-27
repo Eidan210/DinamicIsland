@@ -89,7 +89,7 @@ function tick() {
     state.lastSummary = core.localDate(now);
     dirty = true;
     const summary = core.summarize(state.days[state.lastSummary]);
-    d().addNotice({ key: 'plus:day', kind: 'summary', tone: 'info', variant: 'notch-drop', alert: true, title: 'Tu día', text: core.nightText(summary) });
+    d().addNotice({ key: 'plus:day', kind: 'summary', tone: 'info', variant: 'notch-drop', alert: true, title: 'Tu día', text: core.nightText(summary), detail: core.nightDetail(summary) });
   }
   if (++ticks % SAVE_EVERY === 0) {
     core.prune(state, now);

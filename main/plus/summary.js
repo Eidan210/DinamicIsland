@@ -45,7 +45,7 @@ async function showIfDue({ force = false } = {}) {
   d().writeLast(core.localDate(now));
   const weather = await d().weather();
   const summary = core.buildSummary({ now, weather, events: d().events(), tasks: d().tasks() });
-  d().addNotice({ key: 'summary:today', kind: 'summary', variant: 'notch-drop', tone: 'info', alert: true, title: summary.title, text: summary.text });
+  d().addNotice({ key: 'summary:today', kind: 'summary', variant: 'notch-drop', tone: 'info', alert: true, title: summary.title, text: summary.text, detail: summary.detail });
   return summary;
 }
 
