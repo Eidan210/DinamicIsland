@@ -299,7 +299,7 @@ function initActionPalette() {
     });
     list.replaceChildren(...cells);
     // cuánto ocupa todo: la isla dibujada crece hasta ahí (michi-lienzo.js)
-    dialog.dataset.alto = String(120 + rows.length * 39 + (cells.length - rows.length) * 27 + (entries.length ? 0 : 30));
+    dialog.dataset.alto = String(130 + rows.length * 39 + (cells.length - rows.length) * 27 + (entries.length ? 0 : 30));
     list.scrollTop = 0;
     select(entries.length ? Math.max(0, entries.indexOf(selected)) : -1, Boolean(selected));
     const message = readFailed ? 'No se pudo leer la biblioteca.' : searching ? (systemSearch ? 'Buscando apps y archivos…' : 'Buscando en Memoria…')

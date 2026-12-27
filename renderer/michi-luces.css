@@ -1185,8 +1185,9 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
   background: #000 !important;
   backdrop-filter: none;
   box-shadow: none !important;
-  animation: mi-buscar 200ms ease-out both;
 }
+/* el negro tapa el panel de una vez y solo aparece lo del buscador: nunca se leen dos textos encimados */
+#island[data-michi-canvas="on"] .action-palette[open] > * { animation: mi-buscar 180ms ease-out both; }
 @keyframes mi-buscar { from { opacity: 0; } }
 :root #stage #island[data-michi-canvas="on"] .michi-dialog.action-palette[open]::backdrop { background: transparent; }
 #island[data-michi-canvas="on"] .action-palette > :is(.action-palette-results, .michi-dialog-status, .action-palette-keys) { grid-column: 1 / -1; }
