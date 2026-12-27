@@ -59,10 +59,23 @@ test('las teclas, el nombre y las ciudades repetidas', async () => {
 });
 
 test('sale en lugar del saludo, se puede saltar y se puede volver a ver', () => {
-  assert.match(read('renderer/modules/main.js'), /if \(welcomePending\(\)\) \{ window\.notch\.finishLaunchGreeting\(\); startWelcome\(\); \}/);
+  assert.match(read('renderer/modules/main.js'), /if \(welcomePending\(\)\) \{ window\.notch\.finishLaunchGreeting\(\); startWelcome\(\{ seen: relayed \}\); \}/);
   assert.match(read('renderer/casa-clawd.html'), /id="btn-welcome">Ver otra vez</);
   const src = read('renderer/modules/bienvenida.js');
   assert.match(src, /addEventListener\('cancel', \(event\) => \{ event\.preventDefault\(\); finish\(\); \}\)/);
   assert.match(src, /save\('weatherAsked', true\)/, 'si no quiere decir la ciudad, no se le vuelve a preguntar');
   assert.match(read('main/weather.js'), /settings\.welcomeDone !== false && !settings\.weatherAsked/);
+});
+
+test('si la isla se abre sola, la bienvenida crece con ella y no se llega a ver Inicio', () => {
+  const src = read('renderer/modules/bienvenida.js');
+  assert.match(src, /if \(expanded && wanted\) open\(\{ growing: true \}\);/);
+  assert.match(src, /if \(growing\) followIsland\(dialog\);/);
+  const draw = read('renderer/modules/michi-lienzo.js');
+  assert.match(draw, /export function followIsland\(dialog\) \{\s*if \(!island \|\| isMotionReduced\(\)\) return;/, 'sin animaciones sale de una vez');
+  assert.match(draw, /isl\.draw\(ctx\);\s*placeFollower\(\);/, 'al mismo paso que el dibujo');
+  assert.match(draw, /follower\.dataset\.grows = 'done';/, 'al terminar no vuelve a correr la entrada: dejaba ver Inicio un instante');
+  const css = read('renderer/michi-luces.css');
+  assert.match(css, /\.michi-welcome\[data-grows=\"now\"\] \{[^}]*clip-path: var\(--grow-clip\)/);
+  assert.match(css, /\.michi-welcome\[data-grows=\"now\"\]::backdrop \{ animation: none; background: transparent; \}/);
 });

@@ -89,7 +89,7 @@ import { initClipPage } from './clip-page.js';
 import { initClipboard, loadClipboard } from './clipboard.js';
 import { initTray, loadTray } from './tray.js';
 import { initDropGota } from './drop-gota.js';
-import { initMichiLienzo } from './michi-lienzo.js';
+import { initMichiLienzo, keepAwake } from './michi-lienzo.js';
 import { initMichiClima } from './michi-clima.js';
 import { initHome, loadHome, startHome } from './home.js';
 import { initCoucouHome } from './coucou-home.js';
@@ -235,7 +235,9 @@ async function init() {
   // El saludo no depende de que terminen de cargar los datos del panel.
   void window.notch.waitForLaunchWindow().then((visible) => {
     if (!visible) return;
-    if (welcomePending()) { window.notch.finishLaunchGreeting(); startWelcome(); } // la primera vez, la bienvenida
+    const relayed = visible === 'relevo'; // la isla ya se estaba viendo: la puso el instalador
+    if (relayed) keepAwake();
+    if (welcomePending()) { window.notch.finishLaunchGreeting(); startWelcome({ seen: relayed }); } // la primera vez, la bienvenida
     else if (state.settings?.greeting === false) window.notch.finishLaunchGreeting();
     else startLaunchGreeting({ onComplete: () => window.notch.finishLaunchGreeting() });
   });

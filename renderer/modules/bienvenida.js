@@ -10,9 +10,11 @@
 import { $ } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange, claimPanelPopover, releasePanelPopover } from './panel.js';
+import { followIsland } from './michi-lienzo.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 const FIRST_LOOK_MS = 900; // deja ver la isla cerrada antes de abrirse
+const SEEN_LOOK_MS = 450; // si la puso el instalador, ya se vio llegar
 const LAST = 2;
 
 /** «Control+Alt+T» → ['Ctrl', 'Alt', 'T'] */
@@ -145,7 +147,8 @@ function drawMichi(ms) {
   if (!still) raf = requestAnimationFrame(drawMichi);
 }
 
-function open() {
+/** `growing`: la isla empieza a abrirse ahora mismo, y la bienvenida crece con ella (Inicio no llega a verse). */
+function open({ growing = false } = {}) {
   if (!dialog || dialog.open || !state.isExpanded || document.querySelector('dialog[open]')) return;
   $('welcome-name').value = state.settings.greetingName || '';
   $('welcome-city').value = state.settings.weatherPlace || state.settings.weatherCity || '';
@@ -162,7 +165,9 @@ function open() {
   if (search) $('welcome-key-voice').closest('li').hidden = true;
   busy = false;
   claimPanelPopover(close);
+  delete dialog.dataset.grows;
   dialog.showModal();
+  if (growing) followIsland(dialog);
   go(0);
   raf = requestAnimationFrame(drawMichi);
 }
@@ -173,9 +178,9 @@ export function welcomePending() {
 }
 
 /** La primera vez: se ve la isla un momento y se abre sola. */
-export function startWelcome() {
+export function startWelcome({ seen = false } = {}) {
   wanted = true;
-  setTimeout(() => { if (wanted && !state.isExpanded) window.notch.openWelcome(); else open(); }, FIRST_LOOK_MS);
+  setTimeout(() => { if (wanted && !state.isExpanded) window.notch.openWelcome(); else open(); }, seen ? SEEN_LOOK_MS : FIRST_LOOK_MS);
 }
 
 export function initWelcome() {
@@ -191,6 +196,6 @@ export function initWelcome() {
     if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); finish(); }
   });
   // cerraste el panel a medias: vuelve la próxima vez que lo abras
-  onPanelChange((expanded) => { if (expanded && wanted) setTimeout(open, 260); });
+  onPanelChange((expanded) => { if (expanded && wanted) open({ growing: true }); });
   window.notch.onShowWelcome?.(() => { wanted = true; if (state.isExpanded) open(); });
 }

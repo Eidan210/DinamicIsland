@@ -203,6 +203,7 @@ if (!hasSingleInstanceLock) {
   // Chromium puede escribir antes algún error de "cache" (Acceso denegado):
   // es esta copia intentando usar la caché de la que ya está abierta. Es inofensivo.
   console.log('[michi] Michi ya estaba abierto: le pido que abra su panel y cierro esta copia.');
+  require('./main/relevo').skipRelay();
   app.quit();
 } else {
   // Windows agrupa las notificaciones por este identificador.

@@ -34,7 +34,7 @@ function createFixture(preview = false, displays = []) {
   const mocks = {
     electron: { app: { commandLine: { hasSwitch: () => preview } }, BrowserWindow: Window, Menu: {}, screen: { getAllDisplays: () => displays, getPrimaryDisplay: () => ({bounds:{x:0,y:0,width:1920,height:1080},workArea:{y:0}}) } },
     './state': { IS_DEV: false, ROOT_DIR: path.join(__dirname, '..'), state },
-    './bridge': { sendToRenderer: (...args) => events.push(args) }, './pomodoro': {}, './music': {},
+    './bridge': { sendToRenderer: (...args) => events.push(args) }, './pomodoro': {}, './music': {}, './relevo': require('../main/relevo'),
     './local-ai': { syncLocalAiSection: () => localAi.push(state.isExpanded) }, // abrir o cerrar decide si el motor sigue cargado
     './window-security': require('../main/window-security'),
   };

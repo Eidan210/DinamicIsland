@@ -15,6 +15,7 @@ const { sendToRenderer } = require('./bridge');
 const { islandPage, protectNavigation } = require('./window-security');
 const pomodoro = require('./pomodoro');
 const music = require('./music');
+const relevo = require('./relevo');
 
 // La ventana mide SIEMPRE lo mismo: el panel abierto + un margen transparente
 // para la sombra (y para el pequeño rebote al abrirse). La animación se hace
@@ -121,7 +122,8 @@ function createWindow() {
   win.setIgnoreMouseEvents(true, { forward: true });
 
   // showInactive = mostrar la ventana SIN robarle el foco a la app que uses.
-  win.once('ready-to-show', syncFullscreenPresentation);
+  // Recién instalado, primero se espera a que el instalador ceda el sitio de su isla.
+  win.once('ready-to-show', () => relevo.whenRelayed(syncFullscreenPresentation));
   // npm run perf: mide arranque, CPU y memoria en reposo (no hace nada sin --perf-report).
   if (process.argv.includes('--perf-report')) require('./perf-report').startPerfReport({ app, win });
 
@@ -234,7 +236,7 @@ let gamingPromptVisible = false;
 
 function syncFullscreenPresentation() {
   const { win } = state;
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed() || relevo.isWaiting()) return;
   // Barra inteligente: en pantalla completa la isla no se esconde, se queda más chiquita
   const smart = state.settings?.smartIsland === true;
   const hidden = isFullscreenHidden && !smart && !gamingPromptVisible && !state.aiQuickOpen;
@@ -276,9 +278,10 @@ function isFullscreenActive() {
 function waitForLaunchWindow() {
   const { win } = state;
   if (!win || win.isDestroyed()) return false;
-  if (win.isVisible()) return true;
+  const visibleNow = () => (relevo.wasRelayed() ? 'relevo' : true); // 'relevo': la isla ya se estaba viendo, la puso el instalador
+  if (win.isVisible()) return visibleNow();
   return new Promise(resolve => {
-    const shown = () => finish(true);
+    const shown = () => finish(visibleNow());
     const closed = () => finish(false);
     function finish(visible) {
       win.removeListener('show', shown);

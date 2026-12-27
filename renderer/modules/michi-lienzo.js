@@ -599,6 +599,8 @@ const GHOST_HOLD = 170; // la tarjeta de HTML tarda un poco en pintar su fondo
 const GHOST_MS = 210;
 const GHOST_IN_MS = 90; // dentro de la tarjeta nueva el cuadro viejo se va mucho antes
 let ghost = null;
+const GROW_S = 0.9;
+let follower = null; // la ventana que crece con la isla (followIsland)
 const QUICK_GLOW_BOOST = 1.15; // la luz de la IA rápida, un 15 % más que la del panel
 let closeTrim = 0;
 let lastUse = performance.now(), resting = false; // modo reposo de la RAM (ver checkRest)
@@ -906,6 +908,7 @@ function frame(ms) {
     }
     drawEco(mode);
     isl.draw(ctx);
+    placeFollower();
     if (!proto.startsWith('panel') && isl.data.hits?.length && M.SHAPES[proto] && isl.t - isl.changedAt > 0.2) {
       const S = M.SHAPES[proto];
       drawHover(ctx, { x: isl.cx - S.w / 2, y: isl.top, w: S.w, h: S.h }, isl.data);
@@ -1519,6 +1522,47 @@ export function getLienzoState() {
 }
 
 /** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */
+/**
+ * La bienvenida sale a la vez que la isla se abre: va encima del dibujo, recortada en cada cuadro al
+ * tamaño que lleva la isla, y lo de dentro aparece cuando ya hay sitio. Así Inicio no se llega a ver.
+ */
+export function followIsland(dialog) {
+  if (!island || isMotionReduced()) return;
+  follower = dialog;
+  dialog.dataset.grows = 'now';
+  placeFollower();
+  wake();
+  // al quedarse quieta la isla deja de pintar cuadros: el final no puede depender de ellos
+  setTimeout(() => { if (follower === dialog) releaseFollower(); }, GROW_S * 1000 + 300);
+}
+
+/** Ya es del tamaño del panel. Queda en 'done': sin la marca, volvería a correr su animación de entrada. */
+function releaseFollower() {
+  follower.dataset.grows = 'done';
+  for (const name of ['--grow-clip', '--grow-cover', '--grow-in', '--grow-y', '--grow-scale']) follower.style.removeProperty(name);
+  follower = null;
+}
+
+function placeFollower() {
+  if (!follower) return;
+  const opening = isl.state.startsWith('panel'), q = opening ? isl.t - isl.changedAt : 0;
+  const { w, h } = M.SHAPES[opening ? isl.state : 'panelInicio'];
+  const { smooth } = M.H, style = follower.style;
+  if (!follower.open || q > GROW_S || (mode !== 'lienzo' && opening)) { releaseFollower(); return; }
+  const W = Math.min(w, isl.w.x), H = Math.min(h, isl.h.x), side = ((w - W) / 2).toFixed(1);
+  style.setProperty('--grow-clip', `inset(0 ${side}px ${(h - H).toFixed(1)}px round ${Math.min(isl.r.x, H / 2).toFixed(1)}px)`);
+  style.setProperty('--grow-cover', Math.min(1, q / 0.09).toFixed(3));
+  style.setProperty('--grow-in', smooth((q - 0.14) / 0.26).toFixed(3));
+  style.setProperty('--grow-y', `${((isl.h.x - h) / 2).toFixed(1)}px`);
+  style.setProperty('--grow-scale', (0.94 + 0.06 * smooth(q / 0.45)).toFixed(4));
+}
+
+/** La isla del instalador llegó con Michi lavándose: la de la app sigue por ahí, no dormido. */
+export function keepAwake() {
+  isl.t = 82;
+  isl.changedAt = isl.data.stateAt = 72;
+}
+
 export function refreshLienzo() {
   if (!isl) return;
   apply();
