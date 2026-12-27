@@ -714,3 +714,6 @@ html[data-michi-skin="on"][data-michi-skin] .claude-link-card[data-tone="error"]
 html[data-michi-skin="on"][data-michi-skin] .claude-link-card .setup-actions { display: flex; gap: 8px; margin: 0; }
 html[data-michi-skin="on"][data-michi-skin] .claude-by-hand > summary { font-size: 13px; color: var(--mi-t2); cursor: pointer; }
 html[data-michi-skin="on"][data-michi-skin] .claude-by-hand[open] > summary { margin-bottom: 10px; }
+html[data-michi-skin="on"][data-michi-skin] .appearance-card .mi-group { margin-top: 18px; }
+html[data-michi-skin="on"][data-michi-skin] #page-shortcuts-hint { margin-inline: 16px; }
+html[data-michi-skin="on"][data-michi-skin] .mi-row-button { display: flex; flex: none; justify-content: flex-end; width: auto; }

@@ -60,7 +60,7 @@ test('las teclas, el nombre y las ciudades repetidas', async () => {
 
 test('sale en lugar del saludo, se puede saltar y se puede volver a ver', () => {
   assert.match(read('renderer/modules/main.js'), /if \(welcomePending\(\)\) \{ window\.notch\.finishLaunchGreeting\(\); startWelcome\(\); \}/);
-  assert.match(read('renderer/casa-clawd.html'), /id="btn-welcome">Ver la bienvenida</);
+  assert.match(read('renderer/casa-clawd.html'), /id="btn-welcome">Ver otra vez</);
   const src = read('renderer/modules/bienvenida.js');
   assert.match(src, /addEventListener\('cancel', \(event\) => \{ event\.preventDefault\(\); finish\(\); \}\)/);
   assert.match(src, /save\('weatherAsked', true\)/, 'si no quiere decir la ciudad, no se le vuelve a preguntar');

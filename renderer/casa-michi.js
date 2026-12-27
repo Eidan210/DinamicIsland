@@ -340,7 +340,7 @@ function buildAppearance(section) {
   preview.innerHTML = '<canvas aria-hidden="true"></canvas>';
   card.before(preview);
   startPreview(preview.querySelector('canvas'), { top: () => STYLE_TOP[select.value] ?? 22, attached: () => select.value === 'attached' });
-  groupRows(card);
+  groupRows(card.querySelector('.appearance-setting')?.parentElement || card);
   const label = $('island-style-label');
   if (label) label.textContent = 'Forma';
   const choices = section.querySelector('.island-choices');

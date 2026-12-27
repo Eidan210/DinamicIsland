@@ -4,7 +4,7 @@
 //  Tres pasos cortos dentro de la propia isla: cómo te llamas, en qué ciudad
 //  estás (para el clima) y cómo se abre. Todo se puede saltar y sale una vez:
 //  quien ya usaba Michi no la ve (main/config.js, `welcomeDone`).
-//  Ajustes › General › «Ver la bienvenida» la abre otra vez.
+//  Ajustes › General › «Bienvenida de Michi» la abre otra vez.
 // =============================================================================
 
 import { $ } from './utils.js';
