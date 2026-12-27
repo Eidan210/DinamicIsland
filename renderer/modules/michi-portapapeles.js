@@ -14,6 +14,7 @@
 //  a la izquierda, para que se reconozcan en vez de ver solo una franja.
 // =============================================================================
 
+import { drawLineField } from './campo-dibujado.js';
 import { copyClipAgain, emptyClipsText, getClipFilter, getClips, setClipFilter, setClipSearch, visibleClips } from './clipboard.js';
 import { showSegment } from './clip-page.js';
 import { getTray } from './tray.js';
@@ -303,12 +304,9 @@ function drawRow(ctx, b, t, c) {
   H.ICON.buscar(ctx, sx + 20, top + 16, c.focused ? C.text : C.text2);
   const tx = sx + 36;
   const room = search.w - 36 - (c.query ? 30 : 10);
+  const field = $('clip-search');
+  if (field) drawLineField(ctx, field, t, { x: tx, w: room, cy, size: 12.5, font: H.FONT, still: c.still, focused: c.focused, color: '#FF9A3C', select: 'rgba(255,154,60,0.34)' });
   if (c.query) {
-    ctx.font = `450 12.5px ${H.FONT}`;
-    let shown = c.query;
-    while (shown.length > 1 && ctx.measureText(shown).width > room) shown = shown.slice(1);
-    H.text(ctx, shown, tx, cy, 12.5, 450, C.text, 'left');
-    if (c.focused) caret(ctx, tx + ctx.measureText(shown).width + 1, cy, t, c.still);
     const x = sx + search.w - 17;
     const on = clamp(c.hov?.['clip:clear'] || 0, 0, 1);
     ctx.fillStyle = `rgba(255,255,255,${0.16 + 0.14 * on})`;
@@ -318,7 +316,6 @@ function drawRow(ctx, b, t, c) {
   } else {
     ctx.font = `450 12.5px ${H.FONT}`;
     H.text(ctx, ctx.measureText(PLACEHOLDER).width <= room ? PLACEHOLDER : 'Buscar', tx, cy, 12.5, 450, C.text3, 'left');
-    if (c.focused) caret(ctx, tx - 2, cy, t, c.still);
   }
   // filtros
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
@@ -332,12 +329,6 @@ function drawRow(ctx, b, t, c) {
   ctx.fill();
   H.text(ctx, 'Bandeja', x + 13, cy, 12.5, 500, C.text, 'left');
   if (tray.count) H.text(ctx, tray.count, x + tray.w - 13, cy, 12.5, 500, C.text3, 'right');
-}
-
-function caret(ctx, x, cy, t, still) {
-  if (!still && Math.floor(t * 1.9) % 2) return;
-  ctx.fillStyle = '#FF9A3C';
-  ctx.fillRect(x, cy - 8, 1.6, 16);
 }
 
 function drawCard(ctx, x, y, card, c) {

@@ -41,7 +41,8 @@ import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
 import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
-import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
+import { drawLineField } from './campo-dibujado.js';
+import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -423,6 +424,7 @@ function feedQuick(d, t) {
     shot: shotOn,
     shotK: Math.max(0, Math.min(1.15, quickK.shot)),
     prompts: QUICK_IDEAS,
+    field: input ? (ctx, at, o) => drawLineField(ctx, input, at, { ...o, size: 13.5, font: M.H.FONT, focused: d.q.focused, still: d.still }) : null,
     rects: d.q?.rects || [],
   };
 }
@@ -928,7 +930,7 @@ function frame(ms) {
   drawPrivacy(mode);
 
   if (showFps) drawFps();
-  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy(reduced)) || (proto === 'panelIA' && iaScrolling()) || (proto === 'panelSesiones' && permScrolling()) || ecoMoving();
+  const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy(reduced)) || (proto === 'panelIA' && iaScrolling()) || (proto === 'panelSesiones' && permScrolling()) || fieldScrolling(proto) || ecoMoving();
   if (keepGoing && !suspended) nextFrame(calm, ms);
   else if (reduced && mode === 'lienzo' && !isl.settled()) raf = requestAnimationFrame(frame);
   clearTimeout(tick);
@@ -1003,6 +1005,8 @@ window.addEventListener('wheel', (e) => {
   if (!proto.startsWith('panel') || mode !== 'lienzo' || onDialog(e)) return;
   if (panelWheel(proto, e)) { e.preventDefault(); wake(); }
 }, { passive: false });
+// mover el cursor o seleccionar con el teclado también se tiene que ver
+document.addEventListener('selectionchange', () => { if (document.activeElement?.dataset?.michiOverlay === 'on') wake(); });
 setInterval(checkRest, 5000);
 // Con el panel o la IA rápida abiertos, Chrome va guardando lo que pinta y la RAM sube sin parar.
 // Cada 6 s se le pide que suelte lo que ya no usa (lo que se ve no se toca): el uso se queda estable.

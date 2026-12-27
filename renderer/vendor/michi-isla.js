@@ -4079,11 +4079,16 @@
       sg.addColorStop(0, 'rgba(255,255,255,0.4)'); sg.addColorStop(0.5, '#fff'); sg.addColorStop(1, 'rgba(255,255,255,0.4)');
       ctx.fillStyle = sg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(msg, x + 16, iy + ih / 2 + 0.5);
     } else {
+      if (Q.field) {
+        // en la app: el cursor y la selección donde están de verdad (campo-dibujado.js)
+        if (!Q.typed) text(ctx, 'Pregunta o escribe un cálculo', x + 16, iy + ih / 2 + 0.5, 13.5, 450, C.text3, 'left');
+        Q.field(ctx, t, { x: x + 16, w: w - 56, cy: iy + ih / 2 + 0.5, color: rgbs(c), select: rgbs(c, 0.36) });
+      }
       ctx.font = `450 13.5px ${FONT}`;
-      let v = Q.typed || '';
+      let v = Q.field ? '' : Q.typed || '';
       while (v.length > 1 && ctx.measureText(v).width > w - 56) v = v.slice(1);
-      text(ctx, v || 'Pregunta o escribe un cálculo', x + 16, iy + ih / 2 + 0.5, 13.5, 450, v ? C.text : C.text3, 'left');
-      if (Q.focused && Math.floor(t * 1.9) % 2 === 0) { ctx.fillStyle = rgbs(c); ctx.fillRect(x + 16 + (v ? ctx.measureText(v).width + 1 : -1), iy + ih / 2 - 9, 1.6, 18); }
+      if (!Q.field) text(ctx, v || 'Pregunta o escribe un cálculo', x + 16, iy + ih / 2 + 0.5, 13.5, 450, v ? C.text : C.text3, 'left');
+      if (!Q.field && Q.focused && Math.floor(t * 1.9) % 2 === 0) { ctx.fillStyle = rgbs(c); ctx.fillRect(x + 16 + (v ? ctx.measureText(v).width + 1 : -1), iy + ih / 2 - 9, 1.6, 18); }
     }
     const can = Boolean(Q.typed) || thinking;
     ctx.fillStyle = can ? '#fff' : 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(x + w - 18, iy + ih / 2, 12, 0, Math.PI * 2); ctx.fill();

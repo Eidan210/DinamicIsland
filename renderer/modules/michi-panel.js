@@ -17,7 +17,9 @@
 //  memoria de la nota, eventos y tareas de la agenda, detalle de un copiado…).
 // =============================================================================
 
+import { drawLineField, drawNoteField, noteTitleLive, noteWheel, noteScrolling } from './campo-dibujado.js';
 import { state } from './state.js';
+import { isMotionReduced } from './utils.js';
 import { getCurrentTab, showTab } from './tabs.js';
 import { getMediaPosition, getMediaArt, toggleMedia, skipTrack, seekTo } from './music.js';
 import { getLyricsView } from './lyrics.js';
@@ -99,6 +101,7 @@ export function panelWheel(proto, event) {
   if (menuOpen()) return false;
   if (proto === 'panelIA') return iaWheel(event.deltaY);
   if (proto === 'panelSesiones') return permWheel(event.deltaY);
+  if (proto === 'panelNotas') return noteWheel($('note-text'), event.deltaY);
   if (proto === 'panelPortapapeles') return clipboardWheel(event.deltaY);
   if (proto === 'panelBandeja') return trayWheel(event);
   return false;
@@ -629,7 +632,7 @@ function notesData(d, dt) {
     items: tabs.map(([, title, sub]) => ({ title, sub })),
     active: idx,
     activeK: spring('note', idx, dt),
-    title: first ? first.replace(/^[#\-*\s]+/, '').slice(0, 60) : 'Nota rápida',
+    title: noteTitleLive($('note-text')) ? '' : first ? first.replace(/^[#\-*\s]+/, '').slice(0, 60) : 'Nota rápida',
     date: textOf($('note-status')) || longDate(),
     editor: true,
     action: 'Copiar nota',
@@ -1122,15 +1125,15 @@ export function drawMenu(ctx, isl, b) {
 // -----------------------------------------------------------------------------
 const OVERLAYS = {
   iaRapida: () => [{ id: 'ai-quick-input', x: 34, y: 50, w: 452 - 36 - 52, h: 36, size: 13.5 }],
-  panelIA: (b) => [{ id: 'chat-input', x: 22 + 16, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 60, h: 30, size: 13.5 }],
-  panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 20, y: 66 + 66, w: b.w - 18 - (18 + 200 + 14) - 40, h: b.h - 66 - 18 - 76, size: 13.5, area: true }],
+  panelIA: (b) => [{ id: 'chat-input', x: 22 + 2, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 46, h: 30, size: 13.5 }],
+  panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 12, y: 66 + 14, w: b.w - 18 - (18 + 200 + 14) - 24, h: b.h - 66 - 18 - 20, size: 13.5, area: true }],
   panelPortapapeles: () => [clipboardField()],
 };
 let placed = [];
 
 function clearOverlays() {
   for (const el of placed) {
-    for (const p of ['visibility', 'pointer-events', 'position', 'caret-color', 'left', 'top', 'width', 'height', 'background', 'border', 'box-shadow', 'color', 'font-size', 'padding', 'margin', 'z-index', 'opacity', 'transition', 'outline', 'resize', 'caret-color', 'line-height', 'font-family', 'transform']) el.style.removeProperty(p);
+    for (const p of ['visibility', 'pointer-events', 'position', 'caret-color', 'left', 'top', 'width', 'height', 'background', 'border', 'box-shadow', 'color', 'font-size', 'padding', 'margin', 'z-index', 'opacity', 'transition', 'outline', 'resize', 'caret-color', 'line-height', 'font-family', 'transform', 'white-space', 'overflow']) el.style.removeProperty(p);
     delete el.dataset.michiOverlay;
   }
   placed = [];
@@ -1166,6 +1169,7 @@ export function syncOverlays(proto, rect, visible) {
       set('resize', 'none');
       set('z-index', '2147483001');
       set('transform', 'none');
+      if (!o.area) { set('white-space', 'pre'); set('overflow', 'hidden'); } // una sola línea: Inicio y Fin van a sus puntas
       set('line-height', o.area ? '1.6' : `${o.h}px`);
       set('transition', 'opacity 200ms ease');
     }
@@ -1183,97 +1187,30 @@ export function syncOverlays(proto, rect, visible) {
   }
 }
 
+/** ¿La nota se está desplazando? Mientras, el lienzo no para. */
+export function fieldScrolling(proto) { return proto === 'panelNotas' && noteScrolling($('note-text')); }
+
 export function hideOverlays() {
   clearOverlays();
 }
 
 // El texto de los campos, pintado en el lienzo (el campo de verdad está debajo, transparente)
-function caretOn(t) { return Math.floor(t * 1.9) % 2 === 0; }
-
 export function drawFieldText(ctx, proto, b, t) {
-  const F = M.H.FONT;
+  const font = M.H.FONT;
+  const still = isMotionReduced();
   if (proto === 'panelIA') {
     const el = $('chat-input');
     if (!el) return;
-    const x = b.x + 22 + 18;
-    const w = b.w - 44 - 60;
-    const cy = b.y + 66 + 182 + 19.5 + iaGrow();
+    const o = { x: b.x + 22 + 18, w: b.w - 44 - 60, cy: b.y + 66 + 182 + 19.5 + iaGrow() };
     const busy = state.chat.busy === true || $('ai')?.dataset.chatBusy === 'true';
-    const focused = document.activeElement === el && !menuOpen();
-    ctx.save();
-    ctx.font = `450 13.5px ${F}`;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    if (el.value) {
-      let v = el.value;
-      while (v.length > 1 && ctx.measureText(v).width > w) v = v.slice(1);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(v, x, cy);
-      if (focused && caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x + ctx.measureText(v).width + 1, cy - 9, 1.6, 18); }
-    } else if (!busy) {
-      ctx.fillStyle = 'rgba(255,255,255,0.32)';
-      ctx.fillText('Pregúntale a Michi', x, cy);
-      if (focused && caretOn(t)) { ctx.fillStyle = '#FF9A3C'; ctx.fillRect(x - 2, cy - 9, 1.6, 18); }
-    }
-    ctx.restore();
+    if (!el.value && !busy) M.H.text(ctx, 'Pregúntale a Michi', o.x, o.cy, 13.5, 450, 'rgba(255,255,255,0.32)', 'left');
+    if (el.value || !busy) drawLineField(ctx, el, t, { ...o, size: 13.5, font, still, focused: document.activeElement === el && !menuOpen(), color: '#FF9A3C', select: 'rgba(255,154,60,0.34)' });
   } else if (proto === 'panelNotas') {
     const el = $('note-text');
     if (!el) return;
-    const ex = b.x + 18 + 200 + 14;
-    const ew = b.x + b.w - 18 - ex;
     const top = b.y + 66;
-    const bh = b.h - 66 - 18;
-    const x = ex + 22;
-    const w = ew - 44;
-    // la primera línea es el título (ya dibujado); aquí va el resto
-    const all = el.value.split('\n');
-    const firstIdx = all.findIndex((l) => l.trim());
-    const body = firstIdx < 0 ? [] : all.slice(firstIdx + 1);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(ex, top + 66, ew, bh - 72);
-    ctx.clip();
-    ctx.font = `450 13.5px ${F}`;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    let y = top + 84;
-    const rows = [];
-    for (const raw of body) {
-      const task = raw.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/);
-      const bullet = !task && raw.match(/^\s*[-*•]\s+(.*)$/);
-      const textLine = task ? task[2] : bullet ? bullet[1] : raw;
-      const indent = task || bullet ? 26 : 0;
-      const lines = textLine ? M.H.wrap(ctx, textLine, w - indent) : [''];
-      lines.forEach((ln, i) => rows.push({ ln, indent, mark: i === 0 ? (task ? (task[1].trim() ? 'done' : 'todo') : bullet ? 'dot' : '') : '' }));
-    }
-    // si no cabe, se ve el final (donde escribes)
-    const maxRows = Math.floor((bh - 84) / 26);
-    const shown = rows.slice(Math.max(0, rows.length - maxRows));
-    for (const r of shown) {
-      if (r.mark === 'done') {
-        ctx.fillStyle = '#FFC94D'; ctx.beginPath(); ctx.arc(x + 9, y, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 1.8; ctx.strokeStyle = '#000'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + 5.5, y); ctx.lineTo(x + 8, y + 2.5); ctx.lineTo(x + 12.5, y - 2.5); ctx.stroke();
-      } else if (r.mark === 'todo') {
-        ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.arc(x + 9, y, 7.5, 0, Math.PI * 2); ctx.stroke();
-      } else if (r.mark === 'dot') {
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(x + 9, y, 2.6, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.fillStyle = r.mark === 'done' ? 'rgba(255,255,255,0.6)' : '#fff';
-      ctx.fillText(r.ln, x + r.indent, y + 0.5);
-      y += 26;
-    }
-    if (document.activeElement === el && caretOn(t)) {
-      const last = shown[shown.length - 1];
-      const cx = last ? x + last.indent + ctx.measureText(last.ln).width + 2 : x;
-      const cy = last ? y - 26 : top + 84;
-      ctx.fillStyle = '#FFC94D';
-      ctx.fillRect(cx, cy - 9, 1.6, 18);
-    }
-    if (!rows.length && firstIdx < 0) {
-      ctx.fillStyle = 'rgba(255,255,255,0.32)';
-      ctx.fillText('Escribe aquí: la primera línea es el título', x, top + 84);
-    }
-    ctx.restore();
+    const x = b.x + 18 + 200 + 14 + 22;
+    drawNoteField(ctx, el, t, { x, w: b.x + b.w - 18 - 22 - x, titleY: top + 32, top: top + 71, h: b.h - 66 - 18 - 71 - 13, font, still, focused: document.activeElement === el && !menuOpen(), color: '#FFC94D', select: 'rgba(255,201,77,0.32)' });
   }
 }
 
