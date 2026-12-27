@@ -231,6 +231,9 @@ if (!hasSingleInstanceLock) {
     session.defaultSession.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/');
     session.defaultSession.setSpellCheckerEnabled(false);
 
+    // La barra de tareas saca el logo del acceso directo: que lo tenga antes de abrir una ventana.
+    setTimeout(() => require('./main/acceso-directo').keepShortcutLogo(), 1500);
+
     // Sin menú de aplicación: evita atajos por defecto como Ctrl+W (cerrar) o Ctrl+R.
     Menu.setApplicationMenu(null);
 

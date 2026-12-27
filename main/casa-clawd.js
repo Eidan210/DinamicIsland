@@ -25,6 +25,7 @@ function openCasaClawd(section = '') {
     return casaWindow;
   }
 
+  require('./acceso-directo').keepShortcutLogo(); // es la única ventana que sale en la barra de tareas
   casaWindow = new BrowserWindow({
     width: 980,
     height: 740,

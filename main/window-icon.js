@@ -1,9 +1,8 @@
 // =============================================================================
 //  main/window-icon.js — El logo de Michi en sus ventanas
 // -----------------------------------------------------------------------------
-//  Sin esto, Windows saca el logo de la barra de tareas del programa instalado y
-//  de lo que recuerda de él: a veces no lo encuentra y pone una ventanita genérica.
-//  Aquí cada ventana lleva su logo puesto, y la barra sabe de qué archivo sacarlo.
+//  El de la barra de título y Alt+Tab. El de la barra de tareas Windows lo saca del
+//  acceso directo del menú Inicio: de ese se ocupa main/acceso-directo.js.
 // =============================================================================
 'use strict';
 
