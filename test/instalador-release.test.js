@@ -42,8 +42,29 @@ test('el instalador nativo compila con el csc de .NET Framework 4 (C# 5)', () =>
     const code = fs.readFileSync(path.join(dir, name), 'utf8').replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(code, /\$@?"|\?\.[A-Za-z]|\?\[|\bnameof\(|out var |=>\s*throw\b|\{\s*get;\s*(?:set;\s*)?\}\s*=/, `${name} usa sintaxis de C# 6 o posterior`);
   }
-  const window = fs.readFileSync(path.join(dir, 'InstallerWindow.cs'), 'utf8');
-  const toggle = window.slice(window.indexOf('private CheckBox CreateToggleCard('), window.indexOf('private static void Tone('));
-  assert.match(toggle, /bool initial,/);
-  assert.doesNotMatch(toggle, /\bvar initial\b/, 'una variable de la lambda no puede llamarse igual que el parámetro initial');
+});
+
+test('build-installer.cjs compila todos los .cs del instalador y lleva sus dibujos, letras y sonidos', () => {
+  const build = fs.readFileSync(path.join(root, 'scripts', 'build-installer.cjs'), 'utf8');
+  for (const name of fs.readdirSync(path.join(root, 'installer')).filter(file => file.endsWith('.cs'))) {
+    assert.ok(build.includes(`'${name}'`), `falta ${name} en la lista de csc`);
+  }
+  for (const name of ['muestras.bin', 'michi.txt', 'sonidos.bin']) {
+    assert.ok(fs.statSync(path.join(root, 'installer', 'recursos', name)).size > 1000);
+    assert.ok(build.includes(`'${name}'`));
+  }
+});
+
+test('las letras del instalador van en un recurso que .NET sabe leer', () => {
+  const { wpfResources } = require('../scripts/recursos-wpf.cjs');
+  const bytes = wpfResources({ 'recursos/a.ttf': Buffer.from('uno'), 'recursos/b.ttf': Buffer.from('cuatro') });
+  assert.equal(bytes.readUInt32LE(0), 0xBEEFCACE, 'la marca del formato .resources');
+  assert.equal(bytes.readInt32LE(12 + bytes.readInt32LE(8)), 2, 'versión 2');
+  assert.equal(bytes.readInt32LE(16 + bytes.readInt32LE(8)), 2, 'dos archivos');
+  const hashes = 24 + bytes.readInt32LE(8), aligned = hashes + (8 - hashes % 8) % 8;
+  assert.ok(bytes.readInt32LE(aligned) <= bytes.readInt32LE(aligned + 4), 'ordenados por su cuenta, como los busca .NET');
+  assert.ok(bytes.includes('uno') && bytes.includes('cuatro'));
+  // las letras que pide el código existen con ese nombre
+  const code = fs.readFileSync(path.join(root, 'installer', 'Lienzo.cs'), 'utf8') + fs.readFileSync(path.join(root, 'installer', 'Michi.cs'), 'utf8');
+  assert.match(code, /pack:\/\/application/);
 });

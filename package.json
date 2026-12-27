@@ -27,6 +27,7 @@
     "prepare:local-ai": "node scripts/prepare-local-ai.cjs",
     "prepare:ocr": "node scripts/prepare-ocr.cjs",
     "pack": "npm run prepare:local-ai && npm run prepare:ocr && npm run build:helper:dist && electron-builder --win --x64 --dir --publish never",
+    "installer:art": "electron scripts/instalador-arte.cjs",
     "build:installer": "npm run prepare:local-ai && npm run prepare:ocr && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine && node scripts/build-installer.cjs",
     "build:installer:premium": "npm run prepare:local-ai && npm run prepare:ocr && npm run build:helper:dist && electron-builder --win --x64 --publish never --config.directories.output=out/installer-engine-premium --config.extraMetadata.michiEdition=premium --config.win.artifactName=Michi-Premium-Setup-${version}-${arch}.${ext} && node scripts/build-installer.cjs --premium",
     "dist": "npm run build:installer && node scripts/stage-beta.cjs",

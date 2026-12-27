@@ -7,6 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { build, version } = require('../package.json');
+const { wpfResources } = require('./recursos-wpf.cjs');
 
 const root = path.resolve(__dirname, '..');
 const premium = process.argv.includes('--premium');
@@ -17,10 +18,26 @@ const artifactTemplate = premium ? 'Michi-Premium-Setup-${version}-${arch}.${ext
 const artifact = artifactTemplate.replace('${version}', version).replace('${arch}', 'x64').replace('${ext}', 'exe');
 const framework = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
 
-function compileStub() {
+const resources = path.join(sources, 'recursos');
+
+/** Lo que ocupa una carpeta con todo lo que lleva dentro. */
+function folderSize(folder) {
+  if (!fs.existsSync(folder)) return 0;
+  return fs.readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter(entry => entry.isFile())
+    .reduce((total, entry) => total + fs.statSync(path.join(entry.parentPath ?? entry.path, entry.name)).size, 0);
+}
+
+function compileStub(payloadSize) {
   const output = path.join(engine, 'MichiSetupStub.exe');
   const versionFile = path.join(engine, 'SetupAssemblyInfo.g.cs');
-  fs.writeFileSync(versionFile, `using System.Reflection;\n[assembly: AssemblyFileVersion("${version.split('-')[0]}.0")]\n[assembly: AssemblyInformationalVersion("${version}")]\n`);
+  fs.writeFileSync(versionFile, `using System.Reflection;\n[assembly: AssemblyFileVersion("${version.split('-')[0]}.0")]\n[assembly: AssemblyInformationalVersion("${version}")]\n`
+    // con estos dos tamaños el porcentaje avanza parejo mientras Windows instala
+    + `namespace MichiSetup { internal static class PackageSize { public const double Packed = ${payloadSize}, Installed = ${folderSize(path.join(engine, 'win-unpacked'))}; } }\n`);
+  // Las letras van en el recurso que WPF busca por el nombre del programa: MichiSetupStub.g.resources
+  const letters = path.join(engine, 'MichiSetupStub.g.resources');
+  fs.writeFileSync(letters, wpfResources(Object.fromEntries(fs.readdirSync(resources)
+    .filter(name => name.endsWith('.ttf')).map(name => [`recursos/${name}`, fs.readFileSync(path.join(resources, name))]))));
   const refs = ['WindowsBase.dll', 'PresentationCore.dll', 'PresentationFramework.dll', 'UIAutomationTypes.dll', 'UIAutomationProvider.dll'];
   const result = spawnSync(path.join(framework, 'csc.exe'), [
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', `/out:${output}`,
@@ -30,11 +47,11 @@ function compileStub() {
     `/win32manifest:${path.join(sources, 'app.manifest')}`,
     `/win32icon:${path.join(engine, '.icon-ico', 'icon.ico')}`,
     `/resource:${path.join(root, 'assets', 'icon.png')},MichiSetup.Logo`,
-    // Michi camina sobre la barra de progreso y se sienta al terminar.
-    ...[['michi-walk-1', 'Walk1'], ['michi-walk-2', 'Walk2'], ['michi-walk-3', 'Walk3'], ['michi-walk-4', 'Walk4'], ['michi-sit', 'Sit'], ['michi-wave', 'Wave'], ['michi-lie', 'Lie']]
-      .map(([file, name]) => `/resource:${path.join(sources, file + '.png')},MichiSetup.${name}`),
+    `/resource:${letters},MichiSetupStub.g.resources`,
+    // las islas de muestra, el gatito y los sonidos (scripts/instalador-arte.cjs)
+    ...['muestras.bin', 'michi.txt', 'sonidos.bin'].map(name => `/resource:${path.join(resources, name)},MichiSetup.${name}`),
     versionFile,
-    ...['Program.cs', 'InstallerWindow.cs', 'InstallerEngine.cs', 'WindowsStartup.cs'].map(name => path.join(sources, name)),
+    ...['Program.cs', 'InstallerWindow.cs', 'Caja.cs', 'Michi.cs', 'Lienzo.cs', 'Sonidos.cs', 'Relevo.cs', 'InstallerEngine.cs', 'WindowsStartup.cs'].map(name => path.join(sources, name)),
   ], { stdio: 'inherit', windowsHide: true });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('No se pudo compilar la interfaz nativa del instalador.');
@@ -44,7 +61,7 @@ function compileStub() {
 async function main() {
   const payload = path.join(engine, artifact);
   const size = fs.statSync(payload).size;
-  const stub = compileStub();
+  const stub = compileStub(size);
   const hash = crypto.createHash('sha256');
   fs.mkdirSync(release, { recursive: true });
   const output = path.join(release, artifact);

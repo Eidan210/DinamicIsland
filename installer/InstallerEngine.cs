@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -65,7 +66,7 @@ namespace MichiSetup
                 start.EnvironmentVariables["MICHI_SETUP_RECEIPT"] = receipt;
                 using (var engine = Process.Start(start))
                 {
-                    engine.WaitForExit();
+                    Follow(engine, progress);
                     if (engine.ExitCode != 0)
                         throw new InvalidOperationException("El instalador de Windows devolvió el código " + engine.ExitCode + ".");
                 }
@@ -91,6 +92,33 @@ namespace MichiSetup
                 catch (UnauthorizedAccessException) { }
             }
         }
+
+        // El motor de Windows no dice cuánto lleva, así que se mira cuánto ha escrito en el disco: primero saca el
+        // paquete y lo abre (tamaños conocidos al compilar) y después lo copia a su sitio, que Windows no siempre
+        // cuenta. Si deja de contar, el porcentaje sigue solo, cada vez más despacio, y nunca llega a este tope.
+        private static void Follow(Process engine, IProgress<InstallProgress> progress)
+        {
+            double known = PackageSize.Packed + PackageSize.Installed, done = 0;
+            var counting = false;
+            while (!engine.WaitForExit(100))
+            {
+                var next = done + (.97 - done) * (counting ? .003 : .010);
+                IoCounters io;
+                if (known > 0 && GetProcessIoCounters(engine.Handle, out io) && io.WriteBytes > 0)
+                {
+                    counting = true;
+                    var written = io.WriteBytes / known;
+                    next = Math.Max(next, written <= 1 ? written * .6 : Math.Min(.97, .6 + (written - 1) * .37));
+                }
+                done = next;
+                progress.Report(new InstallProgress(InstallPhase.Install, .40 + .36 * done, "Instalando componentes…"));
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IoCounters { public ulong Reads, Writes, Others, ReadBytes, WriteBytes, OtherBytes; }
+        [DllImport("kernel32.dll")]
+        private static extern bool GetProcessIoCounters(IntPtr process, out IoCounters counters);
 
         // La app se llama Michi.exe; las betas anteriores se instalaban como Notch.exe.
         private static bool IsAppExecutable(string name)

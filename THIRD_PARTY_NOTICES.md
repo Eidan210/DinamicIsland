@@ -117,3 +117,12 @@ SOFTWARE.
 El clima lo da [Open-Meteo](https://open-meteo.com/) y su buscador de ciudades usa datos de
 [GeoNames](https://www.geonames.org/), los dos con licencia CC BY 4.0. Michi solo los consulta si activas
 el clima, y envía únicamente el nombre de la ciudad que escribes y sus coordenadas.
+
+## Inter (letra de Michi y del instalador)
+
+La isla usa la letra Inter (https://github.com/rsms/inter), de The Inter Project
+Authors, publicada con licencia SIL Open Font License 1.1
+(https://openfontlicense.org). El instalador lleva una copia modificada en
+`installer/recursos/`: solo los pesos y las letras que usa, y con otro nombre
+(«Michi Titulo», «Michi Cifra», «Michi Fuerte», «Michi Medio», «Michi Texto» y
+«Michi Signo»). Esas copias siguen con la misma licencia.
