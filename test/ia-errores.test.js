@@ -51,3 +51,8 @@ test('el panel dibujado enseña el fallo con sus botones, y la IA rápida no lo 
   assert.match(panel, /fn: IA_FIX\[c\] \|\| /);
   assert.match(read('renderer/modules/michi-lienzo.js'), /return !notice && ds\.aiMode/);
 });
+
+test('IA rápida con solo un aviso: Michi se queda en su hueco y no pegado a un botón', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'michi-luces.css'), 'utf8');
+  assert.match(css, /\[data-michi-draw="iaRapida"\]\[data-michi-draw\] \.face[^{]*\{[^}]*left: var\(--quick-cat-x/);
+});

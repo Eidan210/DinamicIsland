@@ -981,8 +981,9 @@ html[data-michi-small="on"] #stage { scale: var(--michi-small, 0.78); }
 :root #stage #island[data-shape="ai-input"] .ai-input-status .ai-cancel-btn { width: 28px; height: 28px; }
 :root #stage #island[data-shape="ai-input"] .ai-input-response-wrap { border-radius: 24px; background: #141416; padding: 14px 16px 12px; }
 :root #stage #island[data-shape="ai-input"] .ai-input-actions .ai-btn { height: 32px; padding: 0 14px; border-radius: 16px; gap: 6px; }
-/* Michi en el hueco del medio de la fila de arriba (el lienzo le dice dónde) */
-:root #stage #island[data-shape="ai-input"][data-michi-draw="iaRapida"] .face:is(:has(#clawd), #face) {
+/* Michi en el hueco del medio de la fila de arriba (el lienzo le dice dónde). El atributo repetido es a
+   propósito: con solo un aviso, sin respuesta, ganaba la regla de la tarjeta pequeña y quedaba pegado a un botón */
+:root #stage #island[data-shape="ai-input"][data-michi-draw="iaRapida"][data-michi-draw] .face:is(:has(#clawd), #face) {
   top: var(--quick-cat-y, 30px);
   left: var(--quick-cat-x, 50%);
   translate: -50% -50%;
