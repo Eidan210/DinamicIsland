@@ -1,15 +1,16 @@
 // =============================================================================
-//  renderer/modules/theme.js — Tema claro u oscuro del panel
+//  renderer/modules/theme.js — El tema del panel
 // -----------------------------------------------------------------------------
 //  main/theme.js decide el tema ("theme" de settings.json; con "auto", el modo
-//  de Windows) y nos lo manda. Lo ponemos en <html data-theme="light|dark"> y
-//  styles.css (sección 14) hace el resto. La isla compacta es siempre negra.
+//  de Windows) y nos lo manda. La isla, abierta o cerrada, se queda en oscuro.
 // =============================================================================
 
 const root = document.documentElement;
 
-export function setTheme(theme) {
-  root.dataset.theme = theme === 'light' ? 'light' : 'dark';
+export function setTheme() {
+  // La isla y su panel van dibujados siempre en oscuro. Las páginas completas de detrás seguían el tema
+  // claro y quedaban en blanco sobre blanco: van en oscuro también, como el resto.
+  root.dataset.theme = 'dark';
 }
 
 export function initTheme() {

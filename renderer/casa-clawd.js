@@ -334,7 +334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     'btn-setup-open': 'Asistente de inicio',
   };
 
-  const DEFAULT_PAGE_ORDER = ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'];
+  const DEFAULT_PAGE_ORDER = ['home', 'music', 'focus', 'ai', 'gaming', 'note', 'clipboard', 'agenda'];
   const PAGE_CATALOG = {
     home: {
       id: 'home',

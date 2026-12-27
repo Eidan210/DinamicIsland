@@ -2003,16 +2003,22 @@
 
 
   // ================= Panel abierto (la isla por dentro) =================
-  const TABS = ['Inicio', 'Música', 'Focus', 'IA', 'Más'];
+  // La barra: las primeras páginas que tengas a la vista y, al final, «Más» (las cambia michi-panel.js)
+  let TABS = ['Inicio', 'Música', 'Focus', 'IA', 'Más'], TAB_AT = { panelInicio: 0, panelMusica: 1, panelFocus: 2, panelIA: 3 };
+  const tabIndex = (st) => { const base = st === 'panelBandeja' ? 'panelPortapapeles' : st === 'panelSesionesVacio' ? 'panelSesiones' : st; return TAB_AT[base] == null ? TABS.length - 1 : TAB_AT[base]; };
+  function setTabs(list) { TABS = [...list.map((p) => p.label), 'Más']; TAB_AT = Object.fromEntries(list.map((p, i) => [p.proto, i])); }
   const MAS = { panelGaming: 'Gaming', panelNotas: 'Notas', panelPortapapeles: 'Portapapeles', panelAgenda: 'Agenda', panelAudifonos: 'Audífonos', panelBandeja: 'Bandeja', panelSesiones: 'Sesiones', panelSesionesVacio: 'Sesiones' };
-  const TAB_OF = { panelInicio: 0, panelMusica: 1, panelFocus: 2, panelIA: 3, panelGaming: 4, panelNotas: 4, panelPortapapeles: 4, panelAgenda: 4, panelAudifonos: 4, panelBandeja: 4, panelSesiones: 4, panelSesionesVacio: 4 };
-  const tabLabels = (st) => TABS.map((t, i) => (i === 4 && MAS[st]) ? MAS[st] : t);
+  const tabLabels = (st) => TABS.map((t, i) => (i === TABS.length - 1 && MAS[st] && tabIndex(st) === i) ? MAS[st] : t);
   const isPanel = (s) => !!s && s.indexOf('panel') === 0;
-  const SURF = '#141416';
+  const SURF_BLACK = '#141416';
+  let SURF = SURF_BLACK, SKIN = null; // tu color o tu foto detrás del panel (michi-fondo.js)
+  function setSkin(skin) { SKIN = skin; SURF = skin ? skin.surf : SURF_BLACK; }
 
   function stroke(ctx, w, color) { ctx.lineWidth = w; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; }
   const NOTE_ROW = { step: 57, h: 52 }; // las tres partes de Notas, con aire antes de «Copiar nota»
   const ICON = {
+    // la campana, con un punto azul si queda algún aviso sin ver
+    avisos(ctx, x, y, c) { stroke(ctx, 1.6, c); ctx.beginPath(); ctx.moveTo(x - 6.2, y + 4); ctx.quadraticCurveTo(x - 4.6, y + 2, x - 4.6, y - 1.4); ctx.bezierCurveTo(x - 4.6, y - 8, x + 4.6, y - 8, x + 4.6, y - 1.4); ctx.quadraticCurveTo(x + 4.6, y + 2, x + 6.2, y + 4); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y + 5.4, 2, 0.25, Math.PI - 0.25); ctx.stroke(); },
     copiar(ctx, x, y, c) { stroke(ctx, 1.6, c); rrect(ctx, x - 6, y - 7, 9, 10, 2.6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 5.5, y - 3.4); ctx.quadraticCurveTo(x + 6.6, y - 3, x + 6.6, y - 1.6); ctx.lineTo(x + 6.6, y + 4.4); ctx.quadraticCurveTo(x + 6.6, y + 7, x + 4, y + 7); ctx.lineTo(x, y + 7); ctx.quadraticCurveTo(x - 1.8, y + 7, x - 2.2, y + 5.8); ctx.stroke(); },
     buscar(ctx, x, y, c) { stroke(ctx, 1.7, c); ctx.beginPath(); ctx.arc(x - 1.5, y - 1.5, 5.2, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 2.4, y + 2.4); ctx.lineTo(x + 6, y + 6); ctx.stroke(); },
     chispa(ctx, x, y, c, s) { s = s || 7; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x + 1, y - 1, x + s, y); ctx.quadraticCurveTo(x + 1, y + 1, x, y + s); ctx.quadraticCurveTo(x - 1, y + 1, x - s, y); ctx.quadraticCurveTo(x - 1, y - 1, x, y - s); ctx.fill(); },
@@ -2022,13 +2028,14 @@
     reloj(ctx, x, y, c) { stroke(ctx, 1.7, c); ctx.beginPath(); ctx.arc(x, y + 1, 6.5, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x, y - 2.5); ctx.moveTo(x - 2, y - 7.5); ctx.lineTo(x + 2, y - 7.5); ctx.stroke(); },
     agenda(ctx, x, y, c) { stroke(ctx, 1.6, c); rrect(ctx, x - 7, y - 6, 14, 13, 3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 7, y - 2); ctx.lineTo(x + 7, y - 2); ctx.moveTo(x - 3.5, y - 8); ctx.lineTo(x - 3.5, y - 4.5); ctx.moveTo(x + 3.5, y - 8); ctx.lineTo(x + 3.5, y - 4.5); ctx.stroke(); },
     clip(ctx, x, y, c) { stroke(ctx, 1.6, c); rrect(ctx, x - 6, y - 6, 12, 14, 3); ctx.stroke(); rrect(ctx, x - 3, y - 8, 6, 4, 1.5); ctx.fillStyle = '#2a2a2d'; ctx.fill(); ctx.stroke(); },
+    mando(ctx, x, y, c) { stroke(ctx, 1.6, c); rrect(ctx, x - 8, y - 4.5, 16, 10, 5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 4.6, y - 1.6); ctx.lineTo(x - 4.6, y + 2.6); ctx.moveTo(x - 6.7, y + 0.5); ctx.lineTo(x - 2.5, y + 0.5); ctx.stroke(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 3, y + 1.8, 1.1, 0, Math.PI * 2); ctx.arc(x + 5.4, y - 0.8, 1.1, 0, Math.PI * 2); ctx.fill(); },
     lapiz(ctx, x, y, c) { stroke(ctx, 1.7, c); ctx.beginPath(); ctx.moveTo(x - 6, y + 6); ctx.lineTo(x - 5, y + 2); ctx.lineTo(x + 3.5, y - 6.5); ctx.lineTo(x + 6.5, y - 3.5); ctx.lineTo(x - 2, y + 5); ctx.closePath(); ctx.stroke(); },
   };
 
   function tabRects(ctx, b, labels) {
     ctx.font = `500 13px ${FONT}`;
     let x = b.x + 22; const out = [];
-    labels.forEach((t, i) => { const w = ctx.measureText(t).width + 26 + (i === 4 ? 12 : 0); out.push({ x, w }); x += w; });
+    labels.forEach((t, i) => { const w = ctx.measureText(t).width + 26 + (i === labels.length - 1 ? 12 : 0); out.push({ x, w }); x += w; });
     return out;
   }
   function drawTabBar(ctx, isl, alpha) {
@@ -2037,7 +2044,7 @@
     ctx.save(); ctx.globalAlpha *= alpha;
     const labels = tabLabels(isl.state), y = b.y + 18, h = 32, rs = tabRects(ctx, b, labels);
     const last = rs[rs.length - 1];
-    ctx.fillStyle = 'rgba(255,255,255,0.07)'; rrect(ctx, rs[0].x - 3, y - 3, last.x + last.w - rs[0].x + 6, h + 6, (h + 6) / 2); ctx.fill();
+    if (!isl.data.barClear) { ctx.fillStyle = 'rgba(255,255,255,0.07)'; rrect(ctx, rs[0].x - 3, y - 3, last.x + last.w - rs[0].x + 6, h + 6, (h + 6) / 2); ctx.fill(); }
     const tv = clamp(isl.tab.x, 0, rs.length - 1), i0 = Math.floor(tv), i1 = Math.min(rs.length - 1, i0 + 1), f = tv - i0;
     const ix = lerp(rs[i0].x, rs[i1].x, f), iw = lerp(rs[i0].w, rs[i1].w, f);
     ctx.fillStyle = 'rgba(255,255,255,0.16)'; rrect(ctx, ix, y, iw, h, h / 2); ctx.fill();
@@ -2046,7 +2053,7 @@
       const on = 1 - clamp(Math.abs(tv - i), 0, 1), hk = clamp(HV['tab:' + i] || 0, 0, 1) * (1 - on), pk = clamp(PR['tab:' + i] || 0, 0, 1);
       if (hk > 0.01 || pk > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.1 * hk + 0.06 * pk})`; rrect(ctx, r.x + 2, y + 2, r.w - 4, h - 4, (h - 4) / 2); ctx.fill(); }
       const col = `rgba(255,255,255,${0.5 + 0.5 * Math.max(on, hk * 0.7)})`;
-      if (i === 4) {
+      if (i === rs.length - 1) {
         text(ctx, labels[i], r.x + (r.w - 12) / 2, y + h / 2 + 0.5, 13, 500, col, 'center');
         stroke(ctx, 1.4, col); ctx.beginPath(); const cx = r.x + r.w - 17, cy = y + h / 2 + 1;
         ctx.moveTo(cx - 3, cy - 1.5); ctx.lineTo(cx, cy + 1.5); ctx.lineTo(cx + 3, cy - 1.5); ctx.stroke();
@@ -2056,7 +2063,7 @@
     const st = isl.state;
     const pose = st === 'panelFocus' ? 'acostado' : 'sentado';
     const FF = st === 'panelFocus' && isl.data.f;
-    const kxx = Math.max(b.x + b.w / 2 + 62, rs[4].x + rs[4].w + 34);
+    const kxx = Math.max(b.x + b.w / 2 + 62, last.x + last.w + 34);
     if (st === 'panelMusica') kittenDJ(ctx, kxx, y + h / 2 + 1, 24, isl.t, clamp(isl.data.mk == null ? 1 : isl.data.mk, 0, 1));
     else if (st === 'panelAudifonos' && !(isl.t - isl.changedAt < 0.55)) kittenBuds(ctx, kxx, y + h / 2 + 1, 24, { tilt: Math.sin(isl.t * 2) * 0.05 });
     else if (isl.t - isl.changedAt < 0.55 && isPanel(isl.prev)) michiHop(ctx, pose, kxx, y + h / 2 + 1, 24, (isl.t - isl.changedAt) / 0.55);
@@ -2071,6 +2078,7 @@
       ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
       ctx.fillStyle = (n === 'ajustes' && st === 'panelAjustes') ? 'rgba(255,255,255,0.22)' : `rgba(255,255,255,${0.07 + 0.13 * clamp(hk, 0, 1) + 0.08 * clamp(pk, 0, 1)})`; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2); ctx.fill();
       ICON[n](ctx, cx, cy, `rgba(255,255,255,${0.72 + 0.28 * clamp(hk, 0, 1)})`, 6.5);
+      if (n === 'avisos' && isl.data.unread) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx + 10, cy - 10, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#4C9BFF'; ctx.beginPath(); ctx.arc(cx + 10, cy - 10, 4, 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
     });
     ctx.restore();
@@ -3124,13 +3132,14 @@
     ctx.fillStyle = '#fff'; [-4, 0, 4].forEach((o, i) => rrect(ctx, sx + sw * 0.75 - 6, sy + sh / 2 + o - 0.8, i === 2 ? 8 : 12, 1.8, 0.9) || ctx.fill());
   }
 
-  Object.assign(CONTENT, {
-    panelInicio(ctx, b, t, d) {
-      const top = b.y + 66, bh = b.h - 66 - 18;
-      // tarjeta de la hora: dos grupos y un solo margen. Arriba fecha y hora; abajo lo que suena.
-      const lx = b.x + 18, lw = 262, pad = 22;
-      ctx.fillStyle = SURF; rrect(ctx, lx, top, lw, bh, 28); ctx.fill();
-      const P = d.p || {};
+  // los accesos del Inicio: de dos en dos; si sobra uno, ocupa todo el ancho
+  function tileRects(n, x, y, w, h) {
+    const rows = Math.max(1, Math.ceil(n / 2)), tw = (w - 10) / 2, th = (h - 10 * (rows - 1)) / rows;
+    return Array.from({ length: n }, (_, i) => ({ x: x + (i % 2) * (tw + 10), y: y + Math.floor(i / 2) * (th + 10), w: i === n - 1 && n % 2 ? w : tw, h: th }));
+  }
+  // la tarjeta de la hora: arriba fecha y reloj; abajo lo que suena
+  function heroClock(ctx, lx, top, lw, bh, t, d, P) {
+      const pad = 22;
       text(ctx, P.date || 'Viernes, 18 de diciembre', lx + pad, top + pad + 8, 13, 500, C.text2, 'left');
       // el reloj: fino y grande, alineado al mismo margen (el ajuste compensa el espacio del «7»)
       text(ctx, P.clock || '7:11', lx + pad - 4, top + pad + 62, 84, 300, C.text, 'left');
@@ -3139,9 +3148,11 @@
       ctx.save(); rrect(ctx, lx, top, lw, bh, 28); ctx.clip();
       ctx.beginPath(); ctx.rect(lx, zy, lw, top + bh - zy); ctx.clip();
       if (!P.tiles || P.music) artMesh(ctx, { x: lx, y: zy, w: lw, h: top + bh - zy }, t, 0.95, d.pal);
-      const fade = ctx.createLinearGradient(0, zy, 0, zy + 30);
-      fade.addColorStop(0, SURF); fade.addColorStop(1, 'rgba(20,20,22,0)');
-      ctx.fillStyle = fade; ctx.fillRect(lx, zy, lw, 30);
+      if (!P.tiles || P.music) {
+        const fade = ctx.createLinearGradient(0, zy, 0, zy + 30);
+        fade.addColorStop(0, SURF); fade.addColorStop(1, SURF.replace(/^rgba?\((\d+),\s*(\d+),\s*(\d+).*$/, 'rgba($1,$2,$3,0)').replace(SURF_BLACK, 'rgba(20,20,22,0)'));
+        ctx.fillStyle = fade; ctx.fillRect(lx, zy, lw, 30);
+      }
       ctx.restore();
       if (!P.tiles || P.music) {
         const mu = P.music || { title: 'Luz de la tarde', artist: 'Michi Band', playing: true };
@@ -3156,11 +3167,40 @@
         // sin música: Michi duerme en la franja
         text(ctx, 'Nada sonando', lx + pad, ry + 18, 12.5, 500, C.text3, 'left');
       }
+  }
+
+  Object.assign(CONTENT, {
+    panelInicio(ctx, b, t, d) {
+      const top = b.y + 66, bh = b.h - 66 - 18;
+      // tarjeta de la hora: dos grupos y un solo margen. Arriba fecha y hora; abajo lo que suena.
+      const lx = b.x + 18, lw = 262, P = d.p || {}, S = P.pile;
+      ctx.fillStyle = SURF; rrect(ctx, lx, top, lw, bh, 28); ctx.fill();
+      if (!S || S.keys.length < 2) heroClock(ctx, lx, top, lw, bh, t, d, P);
+      else {
+        // la pila: la tarjeta que se va se encoge hacia atrás y la que llega sube (michi-pila.js)
+        ctx.save(); rrect(ctx, lx, top, lw, bh, 28); ctx.clip();
+        S.keys.forEach((key, i) => {
+          const o = i - S.pos; if (Math.abs(o) >= 0.995) return;
+          const z = 1 - 0.1 * Math.abs(o);
+          ctx.save(); ctx.globalAlpha *= clamp(1 - Math.abs(o) * 1.15, 0, 1);
+          ctx.translate(lx + lw / 2, top + bh / 2 + o * bh * 0.86); ctx.scale(z, z); ctx.translate(-lw / 2, -bh / 2);
+          if (o) { rrect(ctx, 0, 0, lw, bh, 28); ctx.clip(); }
+          if (key === 'reloj') heroClock(ctx, 0, 0, lw, bh, t, d, P); else S.draw(key, ctx, lw, bh, t, d);
+          ctx.restore();
+        });
+        ctx.restore();
+        const n = S.keys.length, gap = 11, y0 = top + bh / 2 - ((n - 1) * gap) / 2;
+        S.keys.forEach((_, i) => {
+          const on = clamp(1 - Math.abs(i - S.pos), 0, 1), hk = clamp((d.hov && d.hov['pila:' + i]) || 0, 0, 1);
+          ctx.fillStyle = `rgba(255,255,255,${0.28 + 0.62 * on + 0.3 * hk * (1 - on)})`;
+          ctx.beginPath(); ctx.arc(lx + lw - 9, y0 + i * gap, 2.2 + 0.5 * on + 0.5 * hk, 0, Math.PI * 2); ctx.fill();
+        });
+      }
       // accesos: iconos en gris; el color solo cuando algo está activo
-      const gx = lx + lw + 12, gw = b.x + b.w - 18 - gx, tw = (gw - 10) / 2, th = (bh - 20) / 3;
-      const ICONS = { music: 'nota', focus: 'reloj', ai: 'chispa', agenda: 'agenda', clipboard: 'clip', note: 'lapiz', more: 'lapiz' };
+      const gx = lx + lw + 12, gw = b.x + b.w - 18 - gx;
+      const ICONS = { music: 'nota', focus: 'reloj', ai: 'chispa', agenda: 'agenda', clipboard: 'clip', note: 'lapiz', more: 'lapiz', gaming: 'mando' };
       // al pasar el puntero, el icono toma el color de su sección (como los iconos de las apps de Apple)
-      const TINT = { music: [255, 55, 95], focus: [255, 159, 10], ai: [191, 90, 242], agenda: [100, 210, 255], clipboard: [48, 209, 88], note: [255, 214, 10], more: [255, 214, 10] };
+      const TINT = { music: [255, 55, 95], focus: [255, 159, 10], ai: [191, 90, 242], agenda: [100, 210, 255], clipboard: [48, 209, 88], note: [255, 214, 10], more: [255, 214, 10], gaming: [94, 230, 160] };
       const keys = P.tiles ? P.tiles.map((tl) => tl.key) : ['music', 'focus', 'ai', 'agenda', 'clipboard', 'note'];
       const T = P.tiles ? P.tiles.map((tl) => [ICONS[tl.key] || 'nota', tl.label, tl.sub, tl.key === 'music' && P.music ? (cx, cy) => { albumArt(ctx, cx - 17, cy - 17, 34, 11); } : null]) : [
         ['nota', 'Música', 'Sonando', (cx, cy) => { albumArt(ctx, cx - 17, cy - 17, 34, 11); }],
@@ -3170,7 +3210,8 @@
         ['clip', 'Portapapeles', '3 copiados', null],
         ['lapiz', 'Nota rápida', 'Vacía', null],
       ];
-      T.forEach((it, i) => tile(ctx, gx + (i % 2) * (tw + 10), top + Math.floor(i / 2) * (th + 10), tw, th, it[0], it[1], it[2], it[3], d.hov ? d.hov[`in:tile:${i}`] : 0, TINT[keys[i]]));
+      const R = tileRects(T.length, gx, top, gw, bh);
+      T.forEach((it, i) => tile(ctx, R[i].x, R[i].y, R[i].w, R[i].h, it[0], it[1], it[2], it[3], d.hov ? d.hov[`in:tile:${i}`] : 0, TINT[keys[i]]));
     },
     panelMusica(ctx, b, t, d) {
       artMesh(ctx, b, t, 1, d.pal);
@@ -3273,8 +3314,8 @@
       // texto que sigue: un borde que se desvanece y una barra fina que dice dónde vas
       if (A && A.scrollMax > 0) {
         const ay = top + 86, ah = vis * 22 + 2;
-        if (sy > 1) { const fg = ctx.createLinearGradient(0, ay, 0, ay + 16); fg.addColorStop(0, '#000'); fg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = fg; ctx.fillRect(x + 20, ay, w - 20, 16); }
-        if (sy < A.scrollMax - 1) { const fg = ctx.createLinearGradient(0, ay + ah - 18, 0, ay + ah); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, '#000'); ctx.fillStyle = fg; ctx.fillRect(x + 20, ay + ah - 18, w - 20, 18); }
+        if (sy > 1 && !SKIN) { const fg = ctx.createLinearGradient(0, ay, 0, ay + 16); fg.addColorStop(0, '#000'); fg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = fg; ctx.fillRect(x + 20, ay, w - 20, 16); }
+        if (sy < A.scrollMax - 1 && !SKIN) { const fg = ctx.createLinearGradient(0, ay + ah - 18, 0, ay + ah); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, '#000'); ctx.fillStyle = fg; ctx.fillRect(x + 20, ay + ah - 18, w - 20, 18); }
         const th = Math.max(18, ah * ah / (ah + A.scrollMax)), tyy = ay + (ah - th) * (sy / A.scrollMax);
         ctx.fillStyle = 'rgba(255,255,255,0.28)'; rrect(ctx, x + w - 3, tyy, 3, th, 1.5); ctx.fill();
       }
@@ -3294,7 +3335,7 @@
         g.addColorStop(0, '#FF9A3C'); g.addColorStop(0.35, '#FF5E8A'); g.addColorStop(0.7, '#B36BFF'); g.addColorStop(1, '#36D1E6');
         ctx.globalAlpha *= clamp(gk, 0, 1); ctx.fillStyle = g; ctx.fillRect(x - 2, iy - 2, w + 4, ih + 4); ctx.restore();
       }
-      ctx.fillStyle = '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
+      ctx.fillStyle = SKIN && gk < 0.01 ? SURF : '#161618'; rrect(ctx, x, iy, w, ih, ih / 2); ctx.fill();
       if (thinking && !(A && A.typed)) {
         // texto con un brillo que lo recorre
         const msg = 'Michi está pensando…'; ctx.font = `500 13.5px ${FONT}`; const mw = ctx.measureText(msg).width;
@@ -4173,9 +4214,9 @@
     if (state === this.state) return;
     const a = SHAPES[this.state], b = SHAPES[state];
     this.opening = b.w * b.h > a.w * a.h;
-    if (TAB_OF[state] != null) {
-      if (isPanel(this.state)) { this.tabDir = Math.sign(TAB_OF[state] - TAB_OF[this.state]) || 1; this.tab.target = TAB_OF[state]; }
-      else { this.tab.x = this.tab.target = TAB_OF[state]; this.tab.v = 0; }
+    if (isPanel(state)) {
+      if (isPanel(this.state)) { this.tabDir = Math.sign(tabIndex(state) - tabIndex(this.state)) || 1; this.tab.target = tabIndex(state); }
+      else { this.tab.x = this.tab.target = tabIndex(state); this.tab.v = 0; }
     }
     if (state === 'panelIA') this.data.aiAt = this.t - 0.3;
     if (state === 'iaRapida') this.data.qaAt = this.t;
@@ -4208,6 +4249,7 @@
     this.w.step(dt, k, z); this.h.step(dt, k * 0.92, z); this.r.step(dt, k, 1);
     this.press.step(dt, 420, 0.55);
     this.tab.step(dt, 320, 0.8);
+    this.skinK = clamp((this.skinK || 0) + (isPanel(this.state) ? dt * 5 : -dt * 7), 0, 1);
     { const dd = this.data; if (dd.mkT == null) { dd.mkT = 1; dd.mk = 1; dd.mkV = 0; } const kk = 220, c = 2 * Math.sqrt(kk) * 0.82; dd.mkV += (-kk * (dd.mk - dd.mkT) - c * dd.mkV) * dt; dd.mk += dd.mkV * dt; }
     this.bubble.x.step(dt, 210, 0.72); this.bubble.s.step(dt, 260, 0.7);
   };
@@ -4265,6 +4307,7 @@
     squirclePath(ctx, x, y, W, H, R, 0.6);
     ctx.fillStyle = C.island; ctx.fill();
     ctx.restore();
+    if (SKIN && this.skinK > 0.01) { ctx.save(); squirclePath(ctx, x, y, W, H, R, 0.6); ctx.clip(); ctx.globalAlpha *= easeOut(this.skinK); SKIN.paint(ctx, x, y, W, H); ctx.restore(); }
 
     // al abrirse para contarte algo, un destello fino sale del borde y se apaga (como una onda en el agua)
     { const sinceOpen = this.t - this.changedAt;
@@ -4528,7 +4571,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, SURF, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

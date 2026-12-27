@@ -546,7 +546,7 @@ describe('la Bandeja en el panel', () => {
   it('se dibuja en vez de esconderse', () => {
     let segment = 'files';
     const proto = (tab) => pick('renderer/modules/michi-panel.js', 'panelProto', {
-      curTab: () => tab, notePart: () => 'note', menu: {}, models: {}, state: { airpodsOpen: false }, document: { querySelectorAll: () => [] }, $: () => null, getSegment: () => segment, PANEL_OF: { clipboard: 'panelPortapapeles', music: 'panelMusica' },
+      curTab: () => tab, notePart: () => 'note', menu: {}, models: {}, closeList() {}, state: { airpodsOpen: false }, document: { querySelectorAll: () => [] }, $: () => null, getSegment: () => segment, PANEL_OF: { clipboard: 'panelPortapapeles', music: 'panelMusica' },
     }, "let lastTab = ''; let fullView = '';")();
     assert.equal(proto('clipboard'), 'panelBandeja');
     segment = 'clips';

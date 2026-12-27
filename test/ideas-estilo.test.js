@@ -85,10 +85,10 @@ test('paleta: solo la primera app ofrece fijarse en Inicio', () => {
   assert.deepEqual(plain(rows.map((row) => row[0])), ['Spotify', 'Quitar Spotify de Inicio', 'Steam']);
 });
 
-test('fondo del panel: «Automático» es lo que viene por defecto y lo explica', () => {
+test('fondo del panel: el negro es lo que viene por defecto y dice dónde se ve', () => {
   const casa = read('renderer/casa-clawd.html');
-  assert.match(casa, /<option value="default">Automático \(según el tema\)<\/option>/);
-  assert.match(casa, /negro en modo oscuro y blanco en modo claro/);
+  assert.match(casa, /<option value="default">Negro, el de siempre<\/option>/);
+  assert.match(casa, /Se ve en todas las secciones del panel/);
   const config = read('main/config.js');
   assert.match(config, /islandBackground: 'default'/);
 });

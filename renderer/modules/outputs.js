@@ -58,6 +58,12 @@ function createIcon(id, className) {
   return svg;
 }
 
+/** Cambia la salida (la lista de la página y la de la isla dibujada). */
+export function chooseOutput(id) {
+  const device = audio.devices.find((item) => item.id === id);
+  if (device && !device.isDefault && !audio.pendingId) window.notch.audio.setOutput(id);
+}
+
 /** main.js nos manda la lista cada vez que cambia. */
 export function setAudioState(next) {
   audio = {
@@ -97,7 +103,7 @@ function createOutputItem(device) {
     // La lista se vuelve a dibujar al cambiar la salida: que el clic no llegue
     // al documento (lo tomaría por un "clic fuera" y cerraría la lista).
     event.stopPropagation();
-    if (!isDefault && !audio.pendingId) window.notch.audio.setOutput(device.id);
+    chooseOutput(device.id);
   });
   return item;
 }

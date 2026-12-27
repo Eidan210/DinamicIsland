@@ -26,7 +26,7 @@ const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Icono de cada tipo de aviso (están en index.html, al principio)
-const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-info', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github', weather: 'i-w-weather' };
+const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-drop', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github', weather: 'i-w-weather' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
 const TONES = ['info', 'success', 'warning', 'danger'];
 
@@ -325,7 +325,48 @@ function presentAlert(notice) {
 }
 
 /** El número de la campana y el punto azul de la mini-muesca. */
+// La isla dibujada tiene su propia lista (michi-listas.js): se entera de los cambios y la abre ella.
+const watchers = [];
+let drawnList = null;
+export const onNoticesChange = (fn) => watchers.push(fn);
+export const setDrawnList = (open) => { drawnList = open; };
+export const clearNotices = () => clearAll();
+export const dismissNotice = (key) => dismissGroup(key);
+export function seeNotices() {
+  notices.forEach((notice) => { notice.unread = false; });
+  renderCount();
+}
+
+/** Los avisos listos para pintar: uno por conversación, con lo que se puede hacer desde la lista. */
+export function noticeGroups() {
+  return groupNotices(notices).map((group) => {
+    const [notice] = group.items;
+    const actions = [];
+    const inPage = (selector) => () => openInPage(group.key, selector);
+    if (notice.kind === 'water' && notice.key === 'water:reminder') actions.push({ label: 'Ya tomé', run: () => window.notch?.water?.drink?.() });
+    if (notice.canOpen) actions.push({ label: `Abrir ${notice.fromPhone ? notice.phoneBridge || 'Enlace Móvil' : notice.appName || 'app'}`, run: () => openApp(notice) });
+    if (notice.canReply) actions.push({ label: 'Responder', run: inPage('.notice-reply-btn') });
+    else if (notice.canDraft && window.notch.plus?.replyDraft) actions.push({ label: 'Borrador', run: inPage('.notice-draft-btn') });
+    for (const action of notice.actions) actions.push({ label: action.label, run: () => window.notch?.notices?.action?.(action) });
+    const app = notice.fromPhone ? notice.phoneApp || 'Tu teléfono' : notice.kind === 'windows-notification' && notice.appName !== notice.title ? notice.appName : '';
+    return {
+      key: group.key, count: group.items.length, unread: group.items.some((item) => item.unread), time: notice.time, tone: notice.tone,
+      title: notice.title, text: [app, notice.text].filter(Boolean).join(' · '), icon: notice.fromPhone ? 'i-phone-device' : iconFor(notice), appIcon: notice.appIcon,
+      actions, open: notice.canOpen ? () => openApp(notice) : null,
+    };
+  });
+}
+
+// Responder y Borrador llevan un formulario: se hacen en la lista de la página, ya abierta en ese aviso.
+let openPage = null;
+export const setPageOpener = (fn) => { openPage = fn; };
+function openInPage(key, selector) {
+  openPage?.();
+  setTimeout(() => { openList(true); noticeRows.get(key)?.item.querySelector(selector)?.click(); }, 420);
+}
+
 function renderCount() {
+  watchers.forEach((fn) => fn());
   const unread = notices.filter((notice) => notice.unread).length;
   countEl.hidden = unread === 0;
   setText(countEl, unread > 9 ? '9+' : String(unread));
@@ -982,7 +1023,8 @@ function isOpen() {
   return popover.classList.contains('is-open');
 }
 
-function openList() {
+function openList(inPage = false) {
+  if (inPage !== true && drawnList?.()) return;
   claimPanelPopover(closeList);
   renderList(); // con el punto azul en los que no habías visto...
   popover.classList.add('is-open');

@@ -74,8 +74,9 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
     const cut = (from, to) => panel.slice(panel.indexOf(from), panel.indexOf(to, panel.indexOf(from)) + to.length);
     const code = `${cut('const BAR_TOOLS = ', ';\n')}${cut('const BAR_TOOLS_BETA = ', ';\n')}${cut('function barTools() {', '\n}\n')}${cut('function tabBarHits(', '\n}\n')}return { barTools, tabBarHits };`;
     const search = { hidden: true };
+    let notices = false;
     const H = { tabLabels: () => [], tabRects: () => [0, 1, 2, 3, 4].map((i) => ({ x: i * 60, w: 50 })) };
-    const api = new Function('$', 'M', 'click', 'TAB_OF_INDEX', code)((id) => (id === 'action-palette-open' ? search : null), { H }, () => () => {}, []);
+    const api = new Function('$', 'M', 'click', 'readPages', 'hasNotices', code)((id) => (id === 'action-palette-open' ? search : null), { H }, () => () => {}, () => ({ bar: ['home', 'music', 'focus', 'ai'] }), () => notices);
     const keys = () => api.tabBarHits(null, { state: 'panelInicio' }, { w: 640, h: 300 }).hits.filter((h) => h.key.startsWith('tool:')).map((h) => [h.key, h.x]);
     /** Los redondeles que pinta la barra, de izquierda a derecha. */
     const drawn = (data) => {
@@ -93,7 +94,11 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
     search.hidden = false; // al activar Premium con la isla abierta
     assert.deepEqual(keys(), [['tool:buscar', 508], ['tool:ajustes', 546], ['tool:cerrar', 584]]);
     assert.deepEqual(drawn({ barTools: api.barTools() }), [508, 546, 584]);
-    assert.match(panel.slice(panel.indexOf('export function feedPanel(')), /^[\s\S]{0,400}d\.barTools = barTools\(\);/);
+    // la campana solo está cuando hay avisos
+    notices = true;
+    assert.deepEqual(keys(), [['tool:avisos', 470], ['tool:buscar', 508], ['tool:ajustes', 546], ['tool:cerrar', 584]]);
+    assert.deepEqual(drawn({ barTools: api.barTools() }), [470, 508, 546, 584]);
+    assert.match(panel.slice(panel.indexOf('export function feedPanel(')), /^[\s\S]{0,600}d\.barTools = barTools\(\);/);
   });
 
   it('ni su sombra ni su fondo se salen de la isla: se veían en el escritorio', () => {
@@ -126,7 +131,7 @@ describe('ventanas que se abren sobre el panel dibujado', () => {
 
   it('con una ventana encima, ni la rueda mueve el chat ni se iluminan los botones de detrás', () => {
     const lienzo = read('renderer/modules/michi-lienzo.js');
-    assert.match(lienzo, /mode !== 'lienzo' \|\| onDialog\(e\)\) return;\s*if \(panelWheel/);
+    assert.match(lienzo, /if \(onDialog\(e\)\) return;\s*if \(panelWheel/);
     assert.match(lienzo, /if \(onDialog\(event\)\) \{ setPointer\(-1, -1, false, false\); wake\(\); return; \}/);
   });
 });

@@ -20,16 +20,20 @@
 import { drawLineField, drawNoteField, noteTitleLive, noteWheel, noteScrolling } from './campo-dibujado.js';
 import { state } from './state.js';
 import { isMotionReduced } from './utils.js';
-import { getCurrentTab, showTab } from './tabs.js';
+import { getCurrentTab, getVisibleTabs, showTab } from './tabs.js';
 import { getMediaPosition, getMediaArt, toggleMedia, skipTrack, seekTo } from './music.js';
 import { getLyricsView } from './lyrics.js';
 import { clipboardData, clipboardField, clipboardHits, clipboardWheel } from './michi-portapapeles.js';
 import { trayData, trayHits, trayWheel } from './michi-bandeja.js';
 import { getSegment, showSegment } from './clip-page.js';
-import { dropPictures } from './michi-fotos.js';
+import { askRepaint, dropPictures } from './michi-fotos.js';
 import { getAgendaView, selectAgendaDay, moveAgendaMonth } from './agenda.js';
 import { chatFailure, retryChat } from './chat.js';
 import { countData, rowText, timerAction } from './timers.js';
+import { closeList, drawList, drawOutputButton, feedList, hasNotices, initLists, listHits, listOpen, listScrolling, listWheel, noticesUnread, outputButtonHit, outputs, toggleList } from './michi-listas.js';
+import { syncPanelSkin } from './michi-fondo.js';
+import { setPageOpener } from './notices.js';
+import { HERO, pileData, pileHits, pileMoving, pileOnClock, pileWheel } from './michi-pila.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -50,19 +54,36 @@ function iaChips(failed) {
   if (!failed) return IA_CHIPS;
   return [...(failed.needsAgent ? ['Sin usar mi PC'] : []), ...(failed.retry ? ['Reintentar'] : []), ...IA_CHIPS];
 }
-const TAB_OF_INDEX = ['home', 'music', 'focus', 'ai'];
+const PAGE_LABEL = { home: 'Inicio', music: 'Música', focus: 'Focus', ai: 'IA', gaming: 'Gaming', note: 'Notas', clipboard: 'Portapapeles', agenda: 'Agenda' };
+const BAR_PAGES = 4; // las demás van en «Más»
+let pagesKey = '';
+let pages = { bar: ['home', 'music', 'focus', 'ai'], more: ['gaming', 'note', 'clipboard', 'agenda'] };
+
+/** Tus páginas, en tu orden y sin las que ocultaste en Ajustes › Píldoras y páginas. */
+function readPages(isl) {
+  const shown = getVisibleTabs(), key = shown.join();
+  if (key === pagesKey) return pages;
+  pagesKey = key;
+  pages = { bar: shown.slice(0, BAR_PAGES), more: shown.slice(BAR_PAGES) };
+  M.H.setTabs(pages.bar.map((name) => ({ label: PAGE_LABEL[name], proto: PANEL_OF[name] })));
+  if (isl?.tab) isl.tab.x = isl.tab.target = M.H.tabIndex(isl.state);
+  return pages;
+}
 const MODELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', codex: 'ChatGPT', local: 'Local', both: 'Gemini' };
 const ANC_MODES = ['off', 'cancellation', 'transparency', 'adaptive'];
-const MORE_ITEMS = [
-  ['gaming', 'Gaming'],
-  ['note', 'Notas'],
-  ['clipboard', 'Portapapeles'],
-  ['tray', 'Bandeja'],
-  ['agenda', 'Agenda'],
-  ['airpods', 'Audífonos'],
-  ['sessions', 'Sesiones de Claude Code'],
-  ['full', 'Vista completa de esta sección'],
-];
+/** Las opciones de «Más»: tus otras páginas (la Bandeja va con el Portapapeles) y lo que no es una página. */
+function moreItems() {
+  const items = [];
+  for (const name of pages.more) {
+    items.push([name, PAGE_LABEL[name]]);
+    if (name === 'clipboard') items.push(['tray', 'Bandeja']);
+  }
+  if (pages.bar.includes('clipboard')) items.push(['tray', 'Bandeja']);
+  items.push(['airpods', 'Audífonos']);
+  if ([...pages.bar, ...pages.more].includes('ai')) items.push(['sessions', 'Sesiones de Claude Code']);
+  items.push(['full', 'Vista completa de esta sección']);
+  return items;
+}
 
 // «Vista completa»: la sección que se ve con su página de antes (hasta cambiar de sección o cerrar)
 let fullView = '';
@@ -98,7 +119,12 @@ let lastAnswer = { id: '', text: '' };
 
 /** La rueda sobre el panel dibujado. Devuelve si la usó. */
 export function panelWheel(proto, event) {
+  if (listOpen()) return listWheel(event.deltaY);
   if (menuOpen()) return false;
+  if (proto === 'panelInicio') {
+    const rect = $('island').getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
+    return x > HERO.x && x < HERO.x + HERO.w && y > HERO.y && pileWheel(event.deltaY);
+  }
   if (proto === 'panelIA') return iaWheel(event.deltaY);
   if (proto === 'panelSesiones') return permWheel(event.deltaY);
   if (proto === 'panelNotas') return noteWheel($('note-text'), event.deltaY);
@@ -155,7 +181,7 @@ function leaveFull(tab) {
 
 export function panelProto() {
   const tab = curTab();
-  if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; }
+  if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; closeList(); }
   // la lista de avisos (al pulsar un aviso o con la campana) está en la página: dibujado encima, el panel la tapaba
   if ($('notices')?.classList.contains('is-open')) return '';
   if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
@@ -174,6 +200,7 @@ export function resetPanel() {
   fullView = '';
   menu.open = false;
   models.open = false;
+  closeList();
 }
 
 /** El puntero sobre la isla, en coordenadas de la isla (lo pasa michi-lienzo). */
@@ -195,7 +222,7 @@ export function hoverBusy(still = false) {
 export function menuOpen() {
   // también el menú de modelos de la IA: mientras se ve, los campos de texto no van encima
   // (si no, el puntero mostraba el cursor de escribir y el clic caía en el cuadro de abajo)
-  return menu.open || menu.k > 0.01 || models.open || models.k > 0.01;
+  return menu.open || menu.k > 0.01 || models.open || models.k > 0.01 || listOpen();
 }
 
 // -----------------------------------------------------------------------------
@@ -668,23 +695,38 @@ function budsData(d, buds, dt) {
   d.ancHint = d.anc >= 0 ? '' : pane?.dataset.connected === 'true' ? 'Toca aquí para activar el control de ruido' : 'Conecta tus audífonos para cambiar el modo';
 }
 
+// el último acceso es la nota; si la ocultaste, queda Gaming
+const onlyGaming = (el) => el.dataset.coucouPill === 'more' && !getVisibleTabs().includes('note');
+/** Los accesos del Inicio, sin los de las páginas que ocultaste. */
+function homeTiles() {
+  const shown = getVisibleTabs();
+  return [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')]
+    .filter(({ dataset: { coucouPill: key } }) => (key === 'more' ? shown.includes('note') || shown.includes('gaming') : shown.includes(key)))
+    .slice(0, 6);
+}
+
 /** Le pasa al dibujo los datos del panel que se ve. */
 export function feedPanel(proto, d, t, dt, extra = {}) {
+  readPages(extra.isl);
+  syncPanelSkin();
+  d.barClear = state.settings?.tabbarTransparent === true;
   // la pestaña que se está yendo conserva sus datos (si no, se vería el ejemplo del borrador un instante)
   const keep = (p) => p === proto || p === extra.prev;
   d.barTools = barTools();
+  d.unread = noticesUnread();
+  feedList(dt);
   if (proto === 'panelInicio') {
-    const tiles = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].map((el) => ({
+    const tiles = homeTiles().map((el) => ({
       key: el.dataset.coucouPill,
-      label: textOf(el.querySelector('.coucou-pill-title')),
-      sub: textOf(el.querySelector('.coucou-pill-sub')),
-    })).slice(0, 6);
+      ...(onlyGaming(el) ? { key: 'gaming', label: 'Gaming', sub: 'Tu equipo' } : { label: textOf(el.querySelector('.coucou-pill-title')), sub: textOf(el.querySelector('.coucou-pill-sub')) }),
+    }));
     const playing = state.media.title && (state.media.status === 'playing' || state.media.status === 'paused');
     d.p = {
       date: longDate(),
       clock: clockText(),
       music: playing ? { title: state.media.title, artist: state.media.artist, playing: state.media.status === 'playing' } : null,
       tiles: tiles.length ? tiles : null,
+      pile: pileData(dt),
     };
     musicData(d);
   } else if (!keep('panelInicio')) d.p = null;
@@ -745,31 +787,34 @@ const BAR_TOOLS_BETA = BAR_TOOLS.slice(1);
  */
 function barTools() {
   const search = $('action-palette-open');
-  return search && !search.hidden ? BAR_TOOLS : BAR_TOOLS_BETA;
+  const tools = search && !search.hidden ? BAR_TOOLS : BAR_TOOLS_BETA;
+  // la campana solo está cuando hay algo que leer
+  return hasNotices() ? ['avisos', ...tools] : tools;
 }
 
 function tabBarHits(ctx, isl, b) {
+  const { bar } = readPages(isl);
   const labels = M.H.tabLabels(isl.state);
   const rs = M.H.tabRects(ctx, { x: 0, y: 0, w: b.w, h: b.h }, labels);
   const hits = rs.map((r, i) => ({
     x: r.x, y: 14, w: r.w, h: 40, key: `tab:${i}`,
-    fn: i < 4 ? () => {
+    fn: i < bar.length ? () => {
       menu.open = false;
       if (state.airpodsOpen) $('airpods-close')?.click();
       if (fullView) fullView = '';
-      goTab(TAB_OF_INDEX[i]);
+      goTab(bar[i]);
       // la pestaña IA vuelve al chat (las sesiones se abren desde «Más»)
-      if (i === 3 && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
+      if (bar[i] === 'ai' && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
     } : () => { menu.open = !menu.open; if (menu.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); },
   }));
   barTools().forEach((n, i, tools) => {
     const cx = b.w - 22 - 16 - (tools.length - 1 - i) * 38;
     hits.push({
       x: cx - 18, y: 16, w: 36, h: 36, key: `tool:${n}`,
-      fn: n === 'buscar' ? click('#action-palette-open') : n === 'ajustes' ? click('#topbar-casa') : () => { menu.open = false; $('panel-collapse')?.click(); },
+      fn: n === 'avisos' ? () => { menu.open = false; models.open = false; toggleList('avisos'); } : n === 'buscar' ? click('#action-palette-open') : n === 'ajustes' ? click('#topbar-casa') : () => { menu.open = false; $('panel-collapse')?.click(); },
     });
   });
-  return { hits, more: rs[4] };
+  return { hits, more: rs[rs.length - 1] };
 }
 
 function menuGeometry(more) {
@@ -779,14 +824,15 @@ function menuGeometry(more) {
 /** Los botones dibujados del panel, en coordenadas de la isla. */
 export function panelHits(proto, ctx, isl, d) {
   const shape = M.SHAPES[proto] || M.SHAPES.panelInicio;
-  const b = { x: 0, y: 0, w: shape.w, h: proto === 'marco' ? 600 : shape.h };
+  const b = { x: 0, y: 0, w: shape.w, h: proto === 'marco' ? $('island').getBoundingClientRect().height : shape.h };
   const { hits, more } = tabBarHits(ctx, isl, b);
   if (menu.open) {
     const g = menuGeometry(more);
-    const items = MORE_ITEMS.map(([key], i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `menu:${key}`, fn: () => openSection(key) }));
+    const items = moreItems().map(([key], i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `menu:${key}`, fn: () => openSection(key) }));
     // con el menú abierto, un clic fuera lo cierra
     return [...items, ...hits, { x: 0, y: 0, w: b.w, h: b.h, fn: () => { menu.open = false; } }];
   }
+  if (listOpen()) return [...listHits(ctx, b), ...hits, { x: 0, y: 0, w: b.w, h: b.h, fn: closeList }];
   if (proto === 'panelIA' && models.open) {
     const g = modelGeometry();
     const rows = modelRows().map((r, i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `model:${r[0]}`, fn: () => pickModel(r[0]) }));
@@ -799,13 +845,14 @@ export function panelHits(proto, ctx, isl, d) {
     const lw = 262;
     const gx = lx + lw + 12;
     const gw = b.w - 18 - gx;
-    const tw = (gw - 10) / 2;
-    const th = (bh - 20) / 3;
-    const pills = [...document.querySelectorAll('.coucou-pill[data-coucou-pill]')].slice(0, 6);
-    pills.forEach((el, i) => hits.push({ x: gx + (i % 2) * (tw + 10), y: top + Math.floor(i / 2) * (th + 10), w: tw, h: th, key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key]) openTab(key); else { flushTab(); el.click(); } } }));
+    const pills = homeTiles(), rects = M.H.tileRects(pills.length, gx, top, gw, bh);
+    pills.forEach((el, i) => hits.push({ ...rects[i], key: `in:tile:${i}`, hl: 'card', fn: () => { const key = el.dataset.coucouPill; if (PANEL_OF[key] || onlyGaming(el)) openTab(onlyGaming(el) ? 'gaming' : key); else { flushTab(); el.click(); } } }));
     const ry = top + bh - 22 - 36;
-    hits.push({ x: lx + lw - 22 - 22, y: ry, w: 30, h: 36, fn: () => toggleMedia() });
-    hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => goTab('music') });
+    hits.push(...pileHits(bh));
+    if (pileOnClock()) {
+      hits.push({ x: lx + lw - 22 - 22, y: ry, w: 30, h: 36, fn: () => toggleMedia() });
+      hits.push({ x: lx, y: ry - 10, w: lw - 50, h: 56, fn: () => goTab('music') });
+    }
   } else if (proto === 'panelMusica') {
     const k = clamp(d.mk ?? 1, 0, 1);
     // el mismo orden que dibuja panelMusica (la portada es el escenario)
@@ -822,6 +869,7 @@ export function panelHits(proto, ctx, isl, d) {
     hits.push({ x: cx + 39, y: cy - 18, w: 36, h: 36, key: 'mu:next', hl: 'circle', fn: () => skipTrack(1) });
     hits.push({ x: px - 4, y: py - 8, w: pw + 8, h: 18, seek: { x: px, w: pw } });
     hits.push({ x: b.w - 26 - 76, y: b.h - 44, w: 76, h: 28, key: 'mu:lyrics', hl: 'pill', fn: click('#media-lyrics') });
+    if (outputs().length) hits.push(outputButtonHit(b));
   } else if (proto === 'panelFocus') {
     const rx = 262;
     const rw = b.w - 22 - rx;
@@ -981,6 +1029,7 @@ export function hoverHits(hits, d, dt) {
 }
 
 /** Pinta el brillo de los botones del panel (las pestañas y herramientas las pinta la barra). */
+export { drawOutputButton };
 export function drawHover(ctx, b, d) {
   if (!d.hits || (d.hits.panel !== false && (menuOpen() || models.open))) return;
   for (const h of d.hits) {
@@ -1077,11 +1126,13 @@ export function drawModelMenu(ctx, isl, b) {
 //  El menú «Más» (dibujado como el resto del borrador)
 // -----------------------------------------------------------------------------
 export function drawMenu(ctx, isl, b) {
+  drawList(ctx, b, isl.data);
   if (menu.k <= 0.01) return;
   const { more } = tabBarHits(ctx, isl, { x: 0, y: 0, w: b.w, h: b.h });
   const g = menuGeometry(more);
   const k = clamp(menu.k, 0, 1.1);
-  const H = MORE_ITEMS.length * g.row + g.pad * 2;
+  const items = moreItems(), head = items.length - (items.some(([key]) => key === 'sessions') ? 2 : 1);
+  const H = items.length * g.row + g.pad * 2;
   ctx.save();
   ctx.translate(b.x + g.x + 30, b.y + g.y);
   ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
@@ -1096,12 +1147,12 @@ export function drawMenu(ctx, isl, b) {
   ctx.shadowColor = 'transparent';
   const tab = curTab() === 'clipboard' && getSegment() === 'files' ? 'tray' : curTab();
   // resaltado que se desliza a la opción bajo el puntero
-  const hi = MORE_ITEMS.findIndex(([key]) => hover.key === `menu:${key}`);
+  const hi = items.findIndex(([key]) => hover.key === `menu:${key}`);
   const hy = spring('menuHL', hi >= 0 ? g.pad + hi * g.row : (menu.hlY ?? g.pad), 1 / 60, 520, 0.8);
   if (hi >= 0) menu.hlY = g.pad + hi * g.row;
   const ha = Math.max(0, spring('menuHLa', hi >= 0 ? 1 : 0, 1 / 60, 420, 0.8));
   if (ha > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.12 * ha})`; M.H.rrect(ctx, 6, hy + 1, g.w - 12, g.row - 2, 12); ctx.fill(); }
-  MORE_ITEMS.forEach(([key, label], i) => {
+  items.forEach(([key, label], i) => {
     const y = g.pad + i * g.row;
     const ik = clamp((k - i * 0.04) / 0.8, 0, 1);
     const on = key === tab || (key === 'airpods' && state.airpodsOpen);
@@ -1112,9 +1163,9 @@ export function drawMenu(ctx, isl, b) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(g.w - 30, y + g.row / 2); ctx.lineTo(g.w - 26.5, y + g.row / 2 + 3.5); ctx.lineTo(g.w - 19, y + g.row / 2 - 4); ctx.stroke();
     }
-    if (i === MORE_ITEMS.length - 2) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(16, y - 1, g.w - 32, 1); }
+    if (i === head) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(16, y - 1, g.w - 32, 1); }
     const shown = key === 'full' && fullView ? 'Volver a la vista compacta' : label;
-    M.H.text(ctx, shown, 18, y + g.row / 2 + 0.5, 13, on ? 600 : 500, i >= MORE_ITEMS.length - 2 ? 'rgba(255,255,255,0.6)' : '#fff', 'left');
+    M.H.text(ctx, shown, 18, y + g.row / 2 + 0.5, 13, on ? 600 : 500, i >= head ? 'rgba(255,255,255,0.6)' : '#fff', 'left');
     ctx.restore();
   });
   ctx.restore();
@@ -1187,8 +1238,8 @@ export function syncOverlays(proto, rect, visible) {
   }
 }
 
-/** ¿La nota se está desplazando? Mientras, el lienzo no para. */
-export function fieldScrolling(proto) { return proto === 'panelNotas' && noteScrolling($('note-text')); }
+/** ¿La nota o la pila del Inicio se están moviendo? Mientras, el lienzo no para. */
+export function fieldScrolling(proto) { return (proto === 'panelNotas' && noteScrolling($('note-text'))) || (proto === 'panelInicio' && pileMoving()) || listScrolling(); }
 
 export function hideOverlays() {
   clearOverlays();
@@ -1212,6 +1263,19 @@ export function drawFieldText(ctx, proto, b, t) {
     const x = b.x + 18 + 200 + 14 + 22;
     drawNoteField(ctx, el, t, { x, w: b.x + b.w - 18 - 22 - x, titleY: top + 32, top: top + 71, h: b.h - 66 - 18 - 71 - 13, font, still, focused: document.activeElement === el && !menuOpen(), color: '#FFC94D', select: 'rgba(255,201,77,0.32)' });
   }
+}
+
+setPageOpener(() => closeList());
+if (typeof document !== 'undefined') {
+  initLists(() => $('island')?.dataset.michiCanvas === 'on');
+  // Esc cierra primero lo que está abierto encima (lista o menú) y no el panel (panel.js lo respeta)
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !(menu.open || models.open || listOpen())) return;
+    event.preventDefault();
+    menu.open = models.open = false;
+    closeList();
+    askRepaint();
+  }, true);
 }
 
 /** Abre una sección del menú «Más» desde fuera (atajos y pruebas). */

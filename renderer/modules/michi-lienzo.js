@@ -42,7 +42,7 @@ import { drawDropOver } from './michi-bandeja.js';
 import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { drawLineField } from './campo-dibujado.js';
-import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu } from './michi-panel.js';
+import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu, drawOutputButton } from './michi-panel.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 
@@ -268,7 +268,7 @@ function feed(d, t, now, dt = 1 / 60) {
   if (proto.startsWith('panel')) {
     d.drag = null;
     // la pestaña de antes se sigue dibujando un instante al cambiar: conserva sus datos reales
-    feedPanel(proto, d, t, dt, { ctx, buds, prev: isl.t - isl.changedAt < 0.6 ? isl.prev : '' });
+    feedPanel(proto, d, t, dt, { ctx, isl, buds, prev: isl.t - isl.changedAt < 0.6 ? isl.prev : '' });
     if (d.still) d.ancK = d.anc; // el modo de ruido salta al elegido (su resorte está parado)
     if (proto === 'panelInicio' || proto === 'panelMusica') syncArt(d);
     return;
@@ -912,6 +912,7 @@ function frame(ms) {
       const rect = island.getBoundingClientRect();
       const b = { x: isl.cx - M.SHAPES[proto].w / 2, y: isl.top, w: M.SHAPES[proto].w, h: M.SHAPES[proto].h };
       if (isl.t - isl.changedAt > 0.25) drawFieldText(ctx, proto, b, isl.t);
+      if (proto === 'panelMusica') { ctx.save(); ctx.globalAlpha *= Math.min(1, Math.max(0, (isl.t - isl.changedAt - 0.1) / 0.25)); drawOutputButton(ctx, b, isl.data); ctx.restore(); }
       drawHover(ctx, b, isl.data);
       drawModelMenu(ctx, isl, b);
       drawMenu(ctx, isl, b);
@@ -1002,7 +1003,8 @@ function checkRest() {
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, markUse, { passive: true, capture: true });
 // la rueda sobre el panel dibujado: la respuesta de la IA, lo copiado y la bandeja (cuando no caben)
 window.addEventListener('wheel', (e) => {
-  if (!proto.startsWith('panel') || mode !== 'lienzo' || onDialog(e)) return;
+  if (!(proto.startsWith('panel') && mode === 'lienzo') && !(mode === 'marco' && menuOpen())) return;
+  if (onDialog(e)) return;
   if (panelWheel(proto, e)) { e.preventDefault(); wake(); }
 }, { passive: false });
 // mover el cursor o seleccionar con el teclado también se tiene que ver
@@ -1018,13 +1020,12 @@ export function restState() { return { resting, idleMs: Math.round(performance.n
 function drawMarco() {
   const st = marcoState();
   isl.state = st;
-  const idx = { panelInicio: 0, panelMusica: 1, panelFocus: 2, panelIA: 3 }[st];
-  isl.tab.x = isl.tab.target = idx == null ? 4 : idx;
+  isl.tab.x = isl.tab.target = M.H.tabIndex(st);
   // la barra se pinta al ancho de la página de siempre, que en «Vista completa» puede ser más ancha
   const w = island.getBoundingClientRect().width || M.SHAPES.panelInicio.w;
   const keepW = M.SHAPES.panelInicio.w;
   M.SHAPES.marco = { w, h: 600, r: 46 };
-  const b = { x: isl.cx - w / 2, y: isl.top, w, h: 60 };
+  const b = { x: isl.cx - w / 2, y: isl.top, w, h: island.getBoundingClientRect().height };
   ctx.save();
   // el fondo de la barra, recortado a la forma de la isla: sin esquinas cuadradas que se salgan
   const ir = island.getBoundingClientRect();

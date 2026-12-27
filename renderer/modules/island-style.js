@@ -23,6 +23,8 @@ export function islandBackgroundVars(settings = {}) {
 
 let backgroundImage = null; // data:image/jpeg;base64,... o null
 let backgroundAsked = false;
+/** Tu foto, para la isla dibujada (null: aún no hay). */
+export const backgroundPhoto = () => backgroundImage;
 
 function paintBackgroundImage(root) {
   const ok = typeof backgroundImage === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(backgroundImage);

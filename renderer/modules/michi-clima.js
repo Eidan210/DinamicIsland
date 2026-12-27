@@ -59,8 +59,9 @@ export function initMichiClima() {
   const show = () => {
     clearTimeout(expire);
     const settings = state.settings || {};
+    state.weather = last && Date.now() - last.updatedAt < STALE_MS ? last : null; // la tarjeta del Inicio
     state.sky = skyData(last, { hour12: settings.hour12 === true, on: settings.weather === true && settings.weatherMichi !== false });
-    if (state.sky) expire = setTimeout(show, Math.max(1000, last.updatedAt + STALE_MS - Date.now() + 1000));
+    if (state.weather) expire = setTimeout(show, Math.max(1000, last.updatedAt + STALE_MS - Date.now() + 1000));
     refreshLienzo();
   };
   api.onChange?.((weather) => { last = weather; show(); });

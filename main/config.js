@@ -41,7 +41,7 @@ const DEFAULT_SETTINGS = {
     agenda: 'Control+Alt+8',
   },
   // Hito 3: Gestión de páginas (orden y visibilidad en el dock) y Agenda iCal
-  pageOrder: ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'],
+  pageOrder: ['home', 'music', 'focus', 'ai', 'gaming', 'note', 'clipboard', 'agenda'], // el de la barra y «Más»
   hiddenPages: [],
   calendarIcsUrl: '',
   calendarSyncMinutes: 30,
@@ -354,7 +354,11 @@ function normalizePageShortcuts(value) {
   return result;
 }
 
+// El orden de fábrica de antes no coincidía con el de la barra: quien no lo tocó pasa al nuevo.
+const OLD_PAGE_ORDER = 'home,music,ai,focus,agenda,clipboard,note,gaming';
+
 function normalizePageOrder(value) {
+  if (Array.isArray(value) && value.join() === OLD_PAGE_ORDER) return [...DEFAULT_SETTINGS.pageOrder];
   const seen = new Set();
   const ordered = [];
   if (Array.isArray(value)) {

@@ -48,9 +48,10 @@ describe('Hito 3 · Configuración de Páginas y Agenda iCal (main/state.js & ma
 
     assert.ok(PAGES.includes('agenda'), 'PAGES debe incluir "agenda"');
     assert.equal(DEFAULT_SETTINGS.pageShortcuts.agenda, 'Control+Alt+8');
-    assert.deepEqual(DEFAULT_SETTINGS.pageOrder, [
-      'home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming',
-    ]);
+    // el mismo orden que la barra y «Más» de la isla; quien guardó el de fábrica de antes pasa a este
+    const order = ['home', 'music', 'focus', 'ai', 'gaming', 'note', 'clipboard', 'agenda'];
+    assert.deepEqual(DEFAULT_SETTINGS.pageOrder, order);
+    assert.deepEqual(validateSettings({ pageOrder: ['home', 'music', 'ai', 'focus', 'agenda', 'clipboard', 'note', 'gaming'] }).pageOrder, order);
     assert.deepEqual(DEFAULT_SETTINGS.hiddenPages, []);
     assert.equal(DEFAULT_SETTINGS.calendarIcsUrl, '');
     assert.equal(DEFAULT_SETTINGS.calendarSyncMinutes, 30);
@@ -68,7 +69,7 @@ describe('Hito 3 · Configuración de Páginas y Agenda iCal (main/state.js & ma
     });
 
     assert.deepEqual(custom.pageOrder, [
-      'agenda', 'home', 'focus', 'music', 'ai', 'clipboard', 'note', 'gaming',
+      'agenda', 'home', 'focus', 'music', 'ai', 'gaming', 'note', 'clipboard',
     ]);
     assert.deepEqual(custom.hiddenPages, ['gaming', 'note']);
     assert.equal(custom.calendarIcsUrl, 'webcal://calendar.google.com/calendar/ical/test/basic.ics');
