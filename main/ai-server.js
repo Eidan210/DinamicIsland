@@ -430,7 +430,8 @@ function onSettingsChanged(previous) {
 }
 
 // -----------------------------------------------------------------------------
-// La configuración para pegar (Notch NO toca tus archivos: la copia y tú la pegas)
+// La configuración de los agentes: para pegarla a mano o, con tu permiso, ponerla con un botón
+// (claude-connect.js; de Antigravity, solo copiar)
 // -----------------------------------------------------------------------------
 
 /** El bloque "hooks" para ~/.claude/settings.json, con tu token y tu puerto. */
@@ -492,4 +493,4 @@ function getSetupPreview(kind) {
   return getSetupText(kind).replaceAll(getToken(), '••••••••').trimEnd();
 }
 
-module.exports = { startAiServer, stopAiServer, onSettingsChanged, getSetupText, getSetupPreview, getToken };
+module.exports = { startAiServer, stopAiServer, onSettingsChanged, getClaudeHooksConfig, getSetupText, getSetupPreview, getToken };

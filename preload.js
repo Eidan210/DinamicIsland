@@ -637,6 +637,10 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     decide: (id, decision, data) => ipcRenderer.invoke('ai:decide', String(id), String(decision), data ?? null),
     /** Copia al portapapeles la configuración para pegar: 'claude' o 'agy'. */
     copySetup: (kind) => ipcRenderer.invoke('ai:copy-setup', String(kind)),
+    /** Conectar Claude Code con un botón: { state, blocked } y { ok, error, backup, status }. */
+    claudeStatus: () => ipcRenderer.invoke('ai:claude-status'),
+    claudeConnect: () => ipcRenderer.invoke('ai:claude-connect'),
+    claudeDisconnect: () => ipcRenderer.invoke('ai:claude-disconnect'),
     /** El mismo bloque para enseñarlo, con la clave tapada. */
     setupPreview: (kind) => ipcRenderer.invoke('ai:setup-preview', String(kind)),
   },

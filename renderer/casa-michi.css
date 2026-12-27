@@ -703,3 +703,14 @@ html[data-michi-skin="on"][data-michi-skin] .mi-acc-body > :is(.mi-group, .about
 @media (prefers-reduced-motion: reduce) { html[data-michi-skin="on"][data-michi-skin] .mi-acc-body { animation: none; } }
 html[data-michi-skin="on"][data-michi-skin] .setting-match { border-radius: 10px; outline: 2px solid var(--mi-blue); outline-offset: 2px; }
 html[data-michi-skin="on"][data-michi-skin] :is(.routine-actions, .setup-actions) { margin-block: 10px; }
+/* Conectar Claude Code con un botón */
+html[data-michi-skin="on"][data-michi-skin] .claude-link-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: rgba(232, 131, 90, 0.2); color: #e8835a; }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-logo svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-copy h4 { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--mi-t1); }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-copy p { margin: 0; font-size: 12px; line-height: 1.45; }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-card[data-tone="ok"] p { color: var(--mi-green, #30d158); }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-card[data-tone="error"] p { color: #ff9f6b; }
+html[data-michi-skin="on"][data-michi-skin] .claude-link-card .setup-actions { display: flex; gap: 8px; margin: 0; }
+html[data-michi-skin="on"][data-michi-skin] .claude-by-hand > summary { font-size: 13px; color: var(--mi-t2); cursor: pointer; }
+html[data-michi-skin="on"][data-michi-skin] .claude-by-hand[open] > summary { margin-bottom: 10px; }

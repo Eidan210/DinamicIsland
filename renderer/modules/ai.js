@@ -23,6 +23,7 @@ import { getCurrentTab, onTabChange, setTabBadge, syncTallState } from './tabs.j
 import { focusChatInput, syncChatVisibility } from './chat.js';
 import { testLight, stopLightByName } from './light.js';
 import { syncClawdMount } from './clawd.js';
+import { createClaudeLink } from '../claude-link.js';
 
 const DONE_MS = 6000; // al terminar, la isla enseña "Hecho" estos milisegundos
 const MODES = ['sessions', 'chat'];
@@ -1406,7 +1407,14 @@ export function initAi() {
   const btnHeadClaude = $('ai-copy-head');
   const btnHeadAgy = $('ai-copy-agy-head');
 
-  btnClaude.addEventListener('click', () => copySetup('claude', btnClaude, 'Claude Code'));
+  // Claude Code se conecta con el botón (primero pregunta); para copiarlo a mano, el de la cabecera o Ajustes
+  const link = createClaudeLink(() => window.notch.ai, { onChange: () => {
+    const v = link.view();
+    setText(btnClaude.querySelector('span'), v.on ? 'Conectado' : v.phase === 'idle' ? 'Claude Code' : v.button);
+    setText(setupStatus, v.phase === 'idle' ? '' : v.text);
+    setupStatus.dataset.state = v.tone === 'error' ? 'error' : 'ok';
+  } });
+  btnClaude.addEventListener('click', () => void link.press());
   btnAgy.addEventListener('click', () => copySetup('agy', btnAgy, 'Antigravity'));
   btnHeadClaude.addEventListener('click', () => copySetup('claude', btnHeadClaude, 'Hooks Claude'));
   btnHeadAgy.addEventListener('click', () => copySetup('agy', btnHeadAgy, 'Antigravity'));

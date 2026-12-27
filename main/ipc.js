@@ -349,6 +349,10 @@ function registerIpcHandlers() {
     clipboard.writeText(aiServer.getSetupText(kind === 'agy' ? 'agy' : 'claude'));
     return true;
   }, { casa: true });
+  // Conectar Claude Code: solo tras pulsar «Conectar» y «Permitir», y con copia de lo anterior
+  onRendererRequest('ai:claude-status', () => require('./claude-connect').getStatus(), { casa: true });
+  onRendererRequest('ai:claude-connect', () => require('./claude-connect').connect(), { casa: true });
+  onRendererRequest('ai:claude-disconnect', () => require('./claude-connect').disconnect(), { casa: true });
   onRendererRequest('ai:setup-preview', (kind) => aiServer.getSetupPreview(kind === 'agy' ? 'agy' : 'claude'), { casa: true });
 
   // Clawd: ¿está dormido? (llevas un rato sin tocar el PC o está bloqueado)

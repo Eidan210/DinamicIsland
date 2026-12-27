@@ -23,6 +23,7 @@ import { isMotionReduced } from './utils.js';
 import { getCurrentTab, getVisibleTabs, showTab } from './tabs.js';
 import { getMediaPosition, getMediaArt, toggleMedia, skipTrack, seekTo } from './music.js';
 import { getLyricsView } from './lyrics.js';
+import { createClaudeLink } from '../claude-link.js';
 import { clipboardData, clipboardField, clipboardHits, clipboardWheel } from './michi-portapapeles.js';
 import { trayData, trayHits, trayWheel } from './michi-bandeja.js';
 import { getSegment, showSegment } from './clip-page.js';
@@ -423,7 +424,8 @@ function aiData(d, t, dt) {
 //  Sesiones de Claude Code y Antigravity
 // -----------------------------------------------------------------------------
 const AGENT_OF = { claude: 'Claude', agy: 'Antigravity', codex: 'ChatGPT', gemini: 'Gemini' };
-const ss = { selId: '', selAt: 0, copied: null };
+const ss = { selId: '', selAt: 0, copied: null, linkAt: -Infinity };
+const claudeLink = createClaudeLink(() => window.notch?.ai);
 
 function ago(ms) {
   const m = Math.floor(Math.max(0, ms) / 60000);
@@ -511,15 +513,19 @@ function sessionsData(d, dt) {
   if (!list.length) {
     const count = (src) => state.ai.sessions.filter((s) => s.source === src).length;
     const copied = ss.copied && now - ss.copied.at < 6000 ? ss.copied : null;
+    const C = claudeLink.view();
+    if (now - ss.linkAt > 4000) { ss.linkAt = now; void claudeLink.refresh(); }
     const row = (key, name, kind) => {
+      // Claude Code se conecta aquí mismo: un toque pregunta y el segundo lo hace (con copia de lo anterior)
+      if (kind === 'claude') return [key, name, C.on && !C.blocked ? 'on' : C.phase === 'ask' ? 'ask' : 'off', C.short, C.button ? kind : '', C.button];
       if (copied?.kind === kind) return [key, name, 'copied', copied.ok ? 'Copiado al portapapeles' : 'No se pudo copiar', kind];
       const n = count(kind);
       return n ? [key, name, 'on', `Conectado · ${n} ${n === 1 ? 'sesión' : 'sesiones'}`, kind] : [key, name, 'off', 'Sin conectar', kind];
     };
     d.ss = {
       agents: [row('Claude', 'Claude Code', 'claude'), ['ChatGPT', 'Codex', 'soon', 'Muy pronto'], ['Gemini', 'Gemini CLI', 'soon', 'Muy pronto'], row('Antigravity', 'Antigravity', 'agy')],
-      foot: copied?.ok ? (copied.kind === 'agy' ? 'Pégalo en ~/.gemini/config/hooks.json' : 'Pégalo en ~/.claude/settings.json') : '',
-      footOk: Boolean(copied?.ok),
+      foot: C.phase === 'ask' ? 'Añade sus avisos a tu settings.json; lo demás no se toca.' : C.phase === 'error' || C.blocked ? 'Más detalles en Ajustes › Agentes' : C.phase === 'done' ? (C.saved ? 'Hecho. Guardé una copia de lo que tenías.' : 'Hecho.') : copied?.ok ? 'Pégalo en ~/.gemini/config/hooks.json' : '',
+      footOk: Boolean(copied?.ok) || C.phase === 'done',
       rects: d.ss?.rects || [],
     };
     return;
@@ -964,7 +970,7 @@ export function panelHits(proto, ctx, isl, d) {
       if (r.key.startsWith('item:')) { const i = Number(r.key.slice(5)); fn = () => { const s = orderedSessions()[i]; if (s && s.id !== ss.selId) { ss.selId = s.id; ss.selAt = Date.now(); } }; }
       else if (r.key === 'allow' || r.key === 'deny' || r.key === 'terminal') fn = () => { const id = S.detail?.perm?.id; if (id) window.notch?.ai?.decide?.(id, r.key).catch?.(() => {}); };
       else if (r.key === 'more') fn = () => { fullView = 'ai'; };
-      else if (r.key.startsWith('connect:') && r.kind) fn = () => copyAgentSetup(r.kind);
+      else if (r.key.startsWith('connect:') && r.kind) fn = () => { if (r.kind === 'claude') void claudeLink.press(); else copyAgentSetup(r.kind); };
       if (fn) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `ss:${r.key}`, fn });
     }
   } else if (proto === 'panelAudifonos') {

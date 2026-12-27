@@ -3752,7 +3752,7 @@
       ctx.font = `450 12.5px ${FONT}`;
       wrap(ctx, 'Michi te muestra lo que hacen y te avisa cuando necesitan tu permiso.', lw - 20).forEach((l, i) => text(ctx, l, lx + lw / 2, top + 158 + i * 18, 12.5, 450, C.text2, 'center'));
       const A = SS ? SS.agents : [['Claude', 'Claude Code', 'on', 'Conectado · 2 sesiones hoy'], ['ChatGPT', 'Codex', 'off', 'Sin conectar'], ['Gemini', 'Gemini CLI', 'off', 'Sin conectar'], ['Antigravity', 'Antigravity', 'off', 'Sin conectar']];
-      A.forEach(([key, name, st, sub, kind], i) => {
+      A.forEach(([key, name, st, sub, kind, label], i) => {
         const y = top + i * 54, ag = AGENTS[key];
         ctx.fillStyle = SURF; rrect(ctx, rx, y, rw, 46, 18); ctx.fill();
         agentBadge(ctx, rx + 10, y + 8, 30, ag.c, ag.i, key);
@@ -3767,14 +3767,14 @@
           ctx.fillStyle = 'rgba(255,255,255,0.06)'; rrect(ctx, bx, y + 9, 90, 28, 14); ctx.fill();
           text(ctx, 'Pronto', bx + 45, y + 23.5, 12, 600, C.text3, 'center');
         } else {
-          const pulse = !SS && i === 1 ? 0.5 + 0.5 * Math.sin(t * 3) : 0;
+          const pulse = (!SS && i === 1) || st === 'ask' ? 0.5 + 0.5 * Math.sin(t * 3) : 0;
           ctx.fillStyle = `rgba(255,255,255,${1 - 0.12 * pk})`; rrect(ctx, bx, y + 9, 90, 28, 14); ctx.fill();
           if (pulse > 0) { ctx.save(); ctx.globalAlpha *= 0.35 * pulse; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; rrect(ctx, bx - 3, y + 6, 96, 34, 17); ctx.stroke(); ctx.restore(); }
-          text(ctx, 'Conectar', bx + 45, y + 23.5, 12, 600, '#000', 'center');
+          text(ctx, label || 'Conectar', bx + 45, y + 23.5, 12, 600, '#000', 'center');
           if (kind) R.push({ key: 'connect:' + i, kind, x: bx - b.x, y: y + 9 - b.y, w: 90, h: 28 });
         }
       });
-      const foot = SS && SS.foot ? SS.foot : 'Se conecta con un clic y se quita en Ajustes cuando quieras.';
+      const foot = SS && SS.foot ? SS.foot : 'Se conecta aquí y se quita en Ajustes cuando quieras.';
       text(ctx, fit(ctx, foot, rw, 11, 450), rx + rw / 2, top + A.length * 54 + 1, 11, 450, SS && SS.footOk ? C.green : C.text3, 'center');
     },
     panelAgenda(ctx, b, t, d) {
