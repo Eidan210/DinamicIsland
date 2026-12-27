@@ -13,6 +13,7 @@ import { updateShape, onShapeChange } from './island.js';
 import { testLight, stopLightByName, syncQuickAiLight } from './light.js';
 import { runOnBeat, stopOnBeat } from './beat.js';
 import { showComputerOutcome, clearComputerOutcome } from './computer.js';
+import { quickRequestFailed, setQuickAnswers } from './ia-fondo.js';
 import { evaluateQuickExpression } from './quick-eval.js';
 import { announceTyping, stopTyping } from './local-ai.js';
 import { revealWords, INK } from './answer-reveal.js';
@@ -1205,6 +1206,7 @@ export function initAiQuick() {
       ? pendingRestoreResult
       : null;
     pendingRestoreResult = null;
+    const resumed = detachedRun && !restored && !data?.prompt && !data?.ocr && data?.mode !== 'ocr';
 
     if (data?.mode === 'ocr' || data?.ocr) {
       updateModelBadge();
@@ -1230,6 +1232,8 @@ export function initAiQuick() {
       syncQuickInput();
       setQuickPhase(restored.error ? 'error' : 'done');
       syncActionButtons(!restored.error);
+    } else if (resumed) {
+      resumeRun();
     } else {
       const nextVal = data?.prompt || '';
       if (askUndo) askUndo.setValueProgrammatic(nextVal, { reset: true, selectAll: !data?.prompt });
@@ -1270,21 +1274,7 @@ export function initAiQuick() {
 
   // Escuchar cierre desde el proceso principal
   window.notch.aiQuick.onHide(() => {
-    if (isWorking && queryComputer) {
-      detachedRun = {
-        group: queryGroup,
-        generation: queryGeneration,
-        provider: activeQuickProvider(),
-        selection: quickProvider,
-        prompt: queryPrompt || inputEl?.value || '',
-        replies: new Map(quickReplies),
-        expectingUserGroup: !queryGroup,
-      };
-    } else {
-      if (isWorking) window.notch.chat?.cancel?.();
-      detachedRun = null;
-      queryComputer = false;
-    }
+    detachRun();
     state.aiQuickOpen = false;
     focusKeeper?.stop();
     updateShape();
@@ -1415,6 +1405,8 @@ export function initAiQuick() {
     });
   }
 
+  setQuickAnswers({ open: openQuickAnswer, showing: group => isWorking ? !queryGroup || queryGroup === group : [...quickReplies.values()].some(reply => reply.group === group) });
+
   // Escuchar streaming del chat
   window.notch.chat.onUpdate(({ message: msg, busy }) => {
     if (!state.aiQuickOpen && detachedRun && msg) {
@@ -1427,6 +1419,11 @@ export function initAiQuick() {
       }
       if (msg.role !== 'assistant') return;
       if (detachedRun.group && msg.group !== detachedRun.group) return;
+      if (!detachedRun.computer) { // el aviso lo da la isla (ia-fondo.js); aquí se guarda para retomarla si la abres
+        detachedRun.replies.set(msg.provider || 'assistant', msg);
+        if (busy === false) detachedRun = null;
+        return;
+      }
       detachedRun.replies.set(msg.provider || 'assistant', msg);
       const replies = [...detachedRun.replies.values()];
       const stillStreaming = replies.some(reply => reply.status === 'streaming');
@@ -1656,13 +1653,72 @@ function resetQueryUI() {
   }
 }
 
-function closeQuick() {
-  queryComputer = false;
-  queryPrompt = '';
+/** Se cierra a media respuesta: sigue de fondo y la isla lo cuenta (ia-fondo.js). Se detiene con su botón. */
+function detachRun() {
+  if (!isWorking) return;
+  detachedRun = {
+    group: queryGroup,
+    generation: queryGeneration,
+    computer: queryComputer,
+    provider: activeQuickProvider(),
+    selection: quickProvider,
+    prompt: queryPrompt || inputEl?.value || '',
+    replies: new Map(quickReplies),
+    expectingUserGroup: !queryGroup,
+  };
+}
+
+/** Vuelves a abrirla y aún está respondiendo: sigue donde iba, con lo que lleve escrito. */
+function resumeRun() {
+  const run = detachedRun;
   detachedRun = null;
+  isWorking = true;
+  queryGroup = run.group;
+  queryComputer = run.computer;
+  queryPrompt = run.prompt;
+  queryTask = 'ask';
+  quickProvider = run.selection || 'auto';
+  const replies = [...run.replies.values()];
+  queryRoute = replies.at(-1) || null;
+  quickReplies.clear();
+  for (const [key, reply] of run.replies) quickReplies.set(key, reply);
+  syncProviderSelect();
+  if (askUndo) askUndo.setValueProgrammatic(run.prompt, { reset: true });
+  else if (inputEl) inputEl.value = run.prompt;
+  updateModelBadge();
+  const written = replies.some(reply => reply.text?.trim());
+  if (written) renderQuickAnswer(replies);
+  if (responseWrapEl) responseWrapEl.hidden = !written;
+  if (written && $('island')) $('island').dataset.aiExpanded = 'true';
+  if (statusEl) statusEl.hidden = false;
+  if (statusTextEl) setText(statusTextEl, written ? 'Escribiendo la respuesta…' : 'Preparando la respuesta…');
+  if (cancelBtnEl) cancelBtnEl.hidden = false;
+  renderQuickProgress(replies);
+  setQuickPhase(written ? 'writing' : 'working');
+  testLight('aiWorking');
+  syncQuickInput();
+}
+
+/** Abre la IA rápida con una respuesta que llegó mientras estaba cerrada. */
+function openQuickAnswer(run) {
+  const replies = [...run.replies.values()];
+  if (run.phase === 'ready' || run.phase === 'error') {
+    pendingRestoreResult = {
+      at: Date.now(),
+      prompt: run.request?.prompt || run.prompt,
+      selection: run.request?.selection || 'auto',
+      route: replies.find(reply => reply.text?.trim()) || replies[0],
+      text: replies.map(reply => reply.text || '').filter(Boolean).join('\n\n'),
+      error: run.phase === 'error' ? run.text : null,
+    };
+  }
+  window.notch.aiQuick.open?.();
+}
+
+function closeQuick() {
   pendingRestoreResult = null;
   clearComputerOutcome();
-  if (isWorking) window.notch.chat?.cancel?.();
+  detachRun();
   window.notch.aiQuick.close();
   state.aiQuickOpen = false;
   updateShape();
@@ -1715,17 +1771,23 @@ async function submitQuery(quickTask = 'ask') {
   animateQuick(statusEl);
   testLight('aiWorking');
 
+  const options = {
+    provider: quickProvider,
+    claudeModel: state.settings.claudeModel,
+    geminiModel: state.settings.geminiModel,
+    geminiCli: state.settings.geminiCli,
+    computer: useComputer,
+    quickTask,
+    ...(image ? { image } : {}),
+  };
+  setQuickAnswers({ request: { prompt: queryPrompt, selection: quickProvider, text, options } });
   try {
-    const res = await window.notch.chat.send(text, {
-      provider: quickProvider,
-      claudeModel: state.settings.claudeModel,
-      geminiModel: state.settings.geminiModel,
-      geminiCli: state.settings.geminiCli,
-      computer: useComputer,
-      quickTask,
-      ...(image ? { image } : {}),
-    });
-    if (generation !== queryGeneration || !state.aiQuickOpen) return;
+    const res = await window.notch.chat.send(text, options);
+    if (!state.aiQuickOpen) {
+      if (!res?.ok && detachedRun?.generation === generation) { detachedRun = null; quickRequestFailed(res?.error === 'busy' ? 'Hay otra consulta en curso.' : res?.error); }
+      return;
+    }
+    if (generation !== queryGeneration) return;
     if (!res || !res.ok) {
       const message = { busy: 'Hay otra consulta en curso. Espera a que termine o detenla antes de reintentar.',
         'too-long': 'Acorta la consulta antes de enviarla.', empty: 'Escribe una consulta para continuar.' }[res?.error];

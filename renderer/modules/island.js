@@ -55,6 +55,7 @@ let bannerUntil = 0; // aviso de canción nueva
 let alertUntil = 0; // aviso importante
 let alertRemaining = 0; // Fase C1: tiempo restante para congelación por hover
 let alertFrozen = false;
+let alertDone = false; // ya tocaste su botón
 let alertVariant = 'pill'; // Fase C: 'pill' (C1) o 'notch-drop' (C2)
 let closingAlertTimer = null;
 let dropUntil = 0; // "Guardado en la bandeja" tras soltar archivos
@@ -252,6 +253,10 @@ export function getActivities(now = Date.now()) {
   const musicOn = media.status === 'playing' || now < state.musicGraceUntil;
   if (settings.musicActivity && musicOn && media.title) activities.push('music');
 
+  // La IA sigue respondiendo con la isla cerrada, o ya respondió y no lo has visto (ia-fondo.js). Nunca quita
+  // el sitio a lo que ya se veía: con otra cosa en la isla, va en la primera burbuja.
+  if (state.answer && !state.computer?.active) activities.splice(Math.min(1, activities.length), 0, 'chat');
+
   return activities.slice(0, MAX_ACTIVITIES);
 }
 
@@ -275,7 +280,7 @@ function computeShape(activities, now) {
   if (now < chargingUntil) return 'charging';
   if (now < volumeUntil) return 'volume';
   // Los avisos no se van mientras tengas el ratón encima (para que te dé tiempo a leerlos).
-  if (now < alertUntil || (state.shape === 'alert' && state.mouseInteractive)) return 'alert';
+  if (now < alertUntil || (state.shape === 'alert' && state.mouseInteractive && !alertDone)) return 'alert';
   if (state.gaming?.prompt && now < state.gaming.prompt.expiresAt) return 'game-prompt';
   if (now < bannerUntil || (state.shape === 'banner' && state.mouseInteractive)) return 'banner';
   // Debajo de los avisos y la decisión: una tecla nunca los tapa.
@@ -476,7 +481,17 @@ export function showBanner(ms) {
 }
 
 /** Muestra el aviso importante durante `ms` milisegundos (Fase C1/C2). */
+/** El aviso ya cumplió (tocaste su botón): se va aunque el puntero siga encima. */
+export function endAlert() {
+  if (state.shape !== 'alert') return;
+  alertUntil = 0;
+  alertFrozen = false;
+  alertDone = true;
+  updateShape();
+}
+
 export function showAlert(ms, options = {}) {
+  alertDone = false;
   alertRemaining = ms;
   alertVariant = options.variant || 'pill';
   if (island) island.dataset.alertVariant = alertVariant;

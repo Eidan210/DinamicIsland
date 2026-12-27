@@ -80,6 +80,9 @@
     rachaAviso: { w: 340, h: 72, r: 36 },
     rachaAbierta: { w: 400, h: 116, r: 46 },
     commitNuevo: { w: 360, h: 72, r: 36 },
+    pensando: { w: 178, h: 36, r: 18 }, // la IA sigue respondiendo con la isla cerrada
+    pensandoAbierta: { w: 348, h: 64, r: 32 },
+    respuesta: { w: 372, h: 82, r: 38 },
     climaAbierto: { w: 360, h: 64, r: 32 },
   };
 
@@ -740,6 +743,11 @@
     reunionAbierta: (w, h, d) => { const m = d.meet || MEET_DEMO, jw = joinW(m, 78); return m.join ? [{ id: 'join', x: w - 14 - jw, y: h / 2 - 16, w: jw, h: 32 }] : []; },
     // una alarma es a una hora fija: no se pausa ni se le suman minutos
     cuentaAbierta: (w, h, d) => [...((d.count || COUNT_DEMO).alarm ? [] : [{ id: 'more', x: w - 136, y: h / 2 - 13, w: 44, h: 26 }, { id: 'pause', x: w - 84, y: h / 2 - 16, w: 32, h: 32 }]), { id: 'stop', x: w - 44, y: h / 2 - 16, w: 32, h: 32 }],
+    pensandoAbierta: (w, h) => [{ id: 'stop', x: w - 48, y: h / 2 - 16, w: 32, h: 32 }],
+    respuesta(w, h, d) {
+      let x = w - 18;
+      return ((d.bg || BG_DEMO).buttons || []).map((bt) => { const bw = bt.id === 'retry' ? 94 : 56; x -= bw; return { ...bt, x, y: h / 2 - 15, w: bw, h: 30 }; });
+    },
     cuentaFin: (w, h) => [{ id: 'repeat', x: w - 170, y: h / 2 - 15, w: 74, h: 30 }, { id: 'done', x: w - 88, y: h / 2 - 15, w: 68, h: 30 }],
   };
   // El panel de Focus crece con una fila de temporizadores: el dibujo y los clics (michi-panel.js) usan estas medidas.
@@ -768,6 +776,8 @@
     });
     ctx.restore();
   }
+  const BG_WORDS = { thinking: 'Pensando…', writing: 'Escribiendo…', ready: 'Respuesta lista', error: 'No respondió' };
+  const BG_DEMO = { phase: 'thinking', model: 'Gemini', prompt: '¿Por qué el cielo es azul?', text: 'Porque el aire reparte la luz azul por todas partes.', title: 'Gemini respondió', secs: 4, buttons: [{ id: 'open', label: 'Ver', main: true }] };
   const actButtons = (state, w, h, d) => (ACT_BTN[state] ? ACT_BTN[state](w, h, d || {}) : []);
 
   // Entrada escalonada, como la de Focus abierto: cada pieza con su retraso y un pequeño rebote.
@@ -791,6 +801,23 @@
   // pastilla con texto: blanca (la principal), gris o del color de la app
   function pillButton(ctx, b, r, i, d, k, label, bg, color, size) {
     actButton(ctx, b, r, i, d, k, bg, () => text(ctx, label, 0, 0.5, size || 13, 600, color, 'center'));
+  }
+  // la IA que responde: su icono, o el destello de siempre si aún no se sabe cuál es
+  const BG_INK = { Claude: [232, 131, 90], Gemini: [91, 140, 255], ChatGPT: [63, 207, 142], Local: [200, 200, 210] };
+  function bgMark(ctx, x, y, r, model) {
+    if (BG_INK[model]) { aiDot(ctx, x, y, r, model, BG_INK[model]); return; }
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.16, -r * 0.16, r, 0); ctx.quadraticCurveTo(r * 0.16, r * 0.16, 0, r); ctx.quadraticCurveTo(-r * 0.16, r * 0.16, -r, 0); ctx.quadraticCurveTo(-r * 0.16, -r * 0.16, 0, -r); ctx.fill(); ctx.restore();
+  }
+  function edgeGlow(ctx, b, d, t, k, sc) { const e = d.edge || b; draftGlow(ctx, e, Math.min(e.r || 38, e.h / 2), t, k, sc); }
+  // Michi pensando, como en la IA rápida: mira hacia arriba, ladea la cabeza y le salen tres puntos
+  function thinkingCat(ctx, cx, cy, h, t, model, still) {
+    kitten(ctx, 'sentado', cx, cy, h, 0, { look: 1, tilt: still ? 0 : Math.sin(t * 1.8) * 0.08 });
+    const s = h / 26, c = rgbs(BG_INK[model] || BG_INK.Gemini);
+    for (let i = 0; i < 3; i++) {
+      const k = still ? 0.6 : Math.max(0, Math.sin(t * 4 - i * 0.8));
+      ctx.save(); ctx.globalAlpha *= 0.4 + 0.6 * k; ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(cx + (13 + i * 4.2) * s, cy - (8 + i * 2.6 + k * 1.4) * s, (1.4 + i * 0.45) * s, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
   }
   // algo falló: círculo rojo con su signo de exclamación
   function failMark(ctx, x, y, r) {
@@ -1341,6 +1368,12 @@
       return rowFit(ctx, d, m.value, m.phase === 'last' ? '0:88' : m.phase === 'soon' ? 'en 88 min' : as8(m.value), 22, m.phase === 'last' ? 24 : 18, 38, 14);
     },
     cuenta(ctx, d) { const c = d.count || COUNT_DEMO; return rowFit(ctx, d, long(c.left), long(Math.max(600, c.left)), 22, GAP + 2); },
+    // La IA de fondo: su icono · lo que hace · (el hueco de los puntos de privacidad) · Michi. Pensar y escribir miden lo mismo.
+    pensando(ctx, d) {
+      const a = d.bg || BG_DEMO, busy = a.phase === 'thinking' || a.phase === 'writing';
+      const left = 34 + tw(ctx, busy ? 'Escribiendo…' : (BG_WORDS[a.phase] || BG_WORDS.writing), 13, 500);
+      return { w: Math.round(left + REST_MID + 13 + (busy ? 34 : 29)), free: left + (REST_MID + 4) / 2, cat: left + REST_MID + 13 };
+    },
     // Reposo: la hora y, si los hay, el cuadrito de la racha, la hojita del modo eficiencia, la temperatura y la luna.
     reposo(ctx, d) {
       // La isla mide lo que lleva: hora · cuadrito de la racha · hojita · (hueco) · grados · luna · Michi,
@@ -1376,7 +1409,21 @@
       return L;
     },
   });
+  // La respuesta de la IA: cuánto texto cabe a la derecha de Michi y en cuántos renglones
+  const BG_X = 66, BG_TEXT = 246;
+  function answerFit(ctx, d) {
+    const a = d.bg || BG_DEMO, bs = ACT_BTN.respuesta(0, 82, d), right = bs.length ? -bs[bs.length - 1].x + 14 : 24;
+    if (a.fit && a.fit.of === a.text + a.title) return a.fit;
+    ctx.font = `450 13px ${FONT}`;
+    let lines = wrap(ctx, a.text || '', BG_TEXT);
+    if (lines.length > 2) lines = [lines[0], fit(ctx, lines.slice(1).join(' '), BG_TEXT, 13, 450)];
+    lines = lines.map((l) => fit(ctx, l, BG_TEXT, 13, 450));
+    const tx = clamp(Math.max(tw(ctx, a.title || '', 13.5, 600), ...lines.map((l) => tw(ctx, l, 13, 450))), 120, BG_TEXT);
+    return (a.fit = { of: a.text + a.title, lines, tx, w: Math.ceil(BG_X + tx + right), h: lines.length > 1 ? 82 : 64 });
+  }
   const FIT = {
+    pensando: (ctx, d) => FIT_L.pensando(ctx, d).w,
+    respuesta: (ctx, d) => answerFit(ctx, d).w,
     temporizador: (ctx, d) => FIT_L.temporizador(ctx, d).w,
     actividad: (ctx, d) => FIT_L.actividad(ctx, d).w,
     reunion: (ctx, d) => FIT_L.reunion(ctx, d).w,
@@ -1509,6 +1556,63 @@
       const km = E.pop(0.24), bs = ACT_BTN.actividadAbierta(b.w, b.h, d), mx = b.x + b.w - (bs.length ? 66 : 42);
       if (km > 0) { ctx.save(); ctx.globalAlpha *= clamp(km, 0, 1); if (task) kittenLaptop(ctx, mx, cy + 1, 28, d.still ? 0 : t, K.c, 'trabaja'); else kitten(ctx, 'sentado', mx, cy + 1, 22 * (0.85 + 0.15 * clamp(km, 0, 1.1)), 0, { look: d.still ? 0 : (t % 7) > 5 ? -1 : 0 }); ctx.restore(); }
       bs.forEach((r, i) => actButton(ctx, b, r, i, d, E.pop(0.3), 'rgba(255,255,255,0.14)', () => { stroke(ctx, 2.1, C.text); ctx.beginPath(); ctx.moveTo(-4.3, -4.3); ctx.lineTo(4.3, 4.3); ctx.moveTo(4.3, -4.3); ctx.lineTo(-4.3, 4.3); ctx.stroke(); }));
+    },
+    // La IA sigue respondiendo con la isla cerrada: Michi pensando y la luz de la IA por dentro del borde
+    pensando(ctx, b, t, d) {
+      let a = d.bg || BG_DEMO;
+      if (d.liveFor === 'respuesta' && a.phase === 'ready') a = { ...a, phase: 'writing' }; // se está yendo para dejar paso al aviso: que no cambie de palabra al irse
+      const cy = b.y + b.h / 2, L = FIT_L.pensando(ctx, d), busy = a.phase === 'thinking' || a.phase === 'writing', st = d.still ? 0 : t;
+      if ((d.bgGlow == null ? 1 : d.bgGlow) > 0.01) edgeGlow(ctx, b, d, st, 0.8 * (d.bgGlow == null ? 1 : d.bgGlow), 0.34);
+      if (a.phase === 'error') warnDot(ctx, b.x + 20, cy, 7.5); else bgMark(ctx, b.x + 20, cy, 7.5, a.model);
+      if (busy) heyStatus(ctx, (BG_WORDS[a.phase] || BG_WORDS.writing), b.x + 34, cy + 0.5, st, !d.still, 'left', 13); else text(ctx, (BG_WORDS[a.phase] || BG_WORDS.writing), b.x + 34, cy + 0.5, 13, 500, C.text, 'left');
+      if (busy) thinkingCat(ctx, b.x + L.cat, cy + 1, 22, st, a.model, d.still);
+      else kitten(ctx, a.phase === 'error' ? 'acostado' : 'sentado', b.x + L.cat + 2, cy + (a.phase === 'error' ? 3 : 1), a.phase === 'error' ? 15 : 22, 0, { look: d.still ? 0 : (t % 5) > 3.8 ? -1 : 0 });
+    },
+    // …y con el puntero encima: qué preguntaste, lo último que escribió y el botón de detener
+    pensandoAbierta(ctx, b, t, d) {
+      const a = d.bg || BG_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'pensandoAbierta'), st = d.still ? 0 : t, r = ACT_BTN.pensandoAbierta(b.w, b.h)[0], room = r.x - 66 - 12;
+      edgeGlow(ctx, b, d, st, 0.8, 0.42);
+      const ki = E.pop(0.04); if (ki > 0) { ctx.save(); ctx.globalAlpha *= clamp(ki, 0, 1); thinkingCat(ctx, b.x + 34, cy + 1, 30 * (0.8 + 0.2 * ki), st, a.model, d.still); ctx.restore(); }
+      const kt = E.fade(0.12), dy = (1 - kt) * 5;
+      ctx.save(); ctx.globalAlpha *= kt;
+      text(ctx, fit(ctx, a.prompt, room, 14, 600), b.x + 66, b.y + 23.5 + dy, 14, 600, C.text, 'left');
+      const says = a.phase === 'writing' && a.text;
+      if (says) { // el final de lo que lleva escrito: lo nuevo entra por la derecha
+        ctx.save(); ctx.beginPath(); ctx.rect(b.x + 66, b.y + 32, room, 22); ctx.clip();
+        const over = Math.max(0, tw(ctx, a.text, 12.5, 450) - room);
+        text(ctx, a.text, b.x + 66 - over, b.y + 43 + dy, 12.5, 450, 'rgba(255,255,255,0.72)', 'left');
+        if (over > 0) { const g = ctx.createLinearGradient(b.x + 66, 0, b.x + 88, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(b.x + 66, b.y + 33, 22, 20); }
+        ctx.restore();
+      } else heyStatus(ctx, `${a.model || 'Michi'} está pensando · ${a.secs} s`, b.x + 66, b.y + 43 + dy, st, !d.still, 'left', 12.5);
+      ctx.restore();
+      actButton(ctx, b, r, 0, d, E.pop(0.2), 'rgba(255,255,255,0.14)', () => { ctx.fillStyle = '#fff'; rrect(ctx, -4.6, -4.6, 9.2, 9.2, 2.2); ctx.fill(); });
+    },
+    // Ya respondió (o no pudo): Michi salta, el comienzo de la respuesta entra naciendo del color de la IA y un botón
+    respuesta(ctx, b, t, d) {
+      const a = d.bg || BG_DEMO, cy = b.y + b.h / 2, E = entrance(d, 'respuesta'), L = answerFit(ctx, d), bad = a.phase === 'error', mc = BG_INK[a.model] || BG_INK.Gemini;
+      SHAPES.respuesta.h = L.h;
+      if (!bad && !d.still && a.fresh !== false) edgeGlow(ctx, b, d, t, 0.9 * glowEnv(E.lt, 0, 0.35, 1.5, 1), 0.5); // una vuelta de luz y se apaga
+      const ki = E.pop(0.06), mx = b.x + 36;
+      if (ki > 0) { ctx.save(); ctx.globalAlpha *= clamp(ki, 0, 1);
+        if (bad) { kitten(ctx, 'acostado', mx, cy + 4, 20, 0, { look: d.still ? 0 : (t % 6) > 4.6 ? 1 : 0 }); warnDot(ctx, mx + 15, cy - 11, 6.5); }
+        else { michiHop(ctx, 'sentado', mx, cy + 1, 32, d.still ? 1 : (E.lt - 0.3) / 0.7); if (!d.still) burst(ctx, mx, cy - 6, 32, (E.lt - 0.5) / 0.9, rgbs(mc)); const kb = E.pop(0.34); if (kb > 0) { ctx.save(); ctx.translate(mx + 14, cy + 12); ctx.scale(kb, kb); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, 8.6, 0, Math.PI * 2); ctx.fill(); bgMark(ctx, 0, 0, 6.6, a.model); ctx.restore(); } }
+        ctx.restore(); }
+      const kt = E.fade(0.14), top = cy - (L.lines.length > 1 ? 21 : 10), dy = (1 - kt) * 6;
+      ctx.save(); ctx.globalAlpha *= kt; text(ctx, fit(ctx, a.title || '', L.tx, 13.5, 600), b.x + BG_X, top + dy, 13.5, 600, C.text, 'left'); ctx.restore();
+      let n = 0; const shown = (E.lt - 0.26) * 110;
+      ctx.save(); ctx.font = `450 13px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      L.lines.forEach((line, li) => {
+        const y = top + 20 + li * 18, chars = Array.from(line);
+        if (shown >= n + chars.length + 14) { ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.fillText(line, b.x + BG_X, y); n += chars.length; return; }
+        let x = b.x + BG_X;
+        for (const ch of chars) {
+          const m = clamp((shown - n) / 14, 0, 1); n += 1;
+          if (m > 0) { ctx.fillStyle = `rgba(${mc.map((v) => Math.round(lerp(bad ? 255 : v, 255, m))).join(',')},${0.72 * Math.min(1, m * 3)})`; ctx.fillText(ch, x, y); }
+          x += ctx.measureText(ch).width;
+        }
+      });
+      ctx.restore();
+      ACT_BTN.respuesta(b.w, b.h, d).forEach((r, i) => pillButton(ctx, b, r, i, d, E.pop(0.3), r.label, r.main ? '#fff' : '#2A2A2D', r.main ? '#000' : C.text));
     },
     // Terminó (Michi salta) o falló (se tumba): qué fue y el botón que lo abre
     actividadLista(ctx, b, t, d) {
@@ -2805,8 +2909,8 @@
     }
   }
   // la línea de estado: gris claro (se lee sobre negro); al pensar, un brillo la recorre
-  function heyStatus(ctx, msg, x, y, t, shimmer, align) {
-    ctx.font = `500 12.5px ${FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = align || 'left';
+  function heyStatus(ctx, msg, x, y, t, shimmer, align, size) {
+    ctx.font = `500 ${size || 12.5}px ${FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = align || 'left';
     if (!shimmer) { ctx.fillStyle = C.text2; ctx.fillText(msg, x, y); return; }
     const w = ctx.measureText(msg).width, x0 = align === 'center' ? x - w / 2 : x;
     const sx = x0 + ((t * 0.8) % 1.4) * (w + 60) - 30, g = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
@@ -4445,6 +4549,8 @@
     // La IA crece renglón a renglón mientras responde: ya abierta, se dibuja al alto que la isla lleva en ese
     // cuadro. Así lo de arriba no da saltos con cada renglón y la luz va siempre pegada al borde.
     if ((shape === 'panelIA' || shape === 'iaRapida') && shape === this.state && this.t - this.changedAt > 0.6 && Math.abs(this.h.target - b.h) < 1) b.h = this.h.x;
+    // el borde de verdad en este cuadro: la luz de la IA de fondo lo sigue mientras la isla cambia de tamaño
+    this.data.edge = { x: b.x + (b.w - this.w.x) / 2, y: b.y + (b.h - this.h.x) / 2, w: this.w.x, h: this.h.x, r: this.r.x };
     // centra la caja final en la isla actual (el contenido «crece» con ella)
     const cy = this.top + this.h.x / 2;
     const paint = (g) => {
@@ -4643,7 +4749,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

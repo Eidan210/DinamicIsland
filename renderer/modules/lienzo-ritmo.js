@@ -25,7 +25,7 @@ const LIVELY = 45; // en reposo: barritas, paseos, el ruedo de «Trabajando»
 const BREATHING = 15; // en reposo: Michi dormido o quieto
 
 // Las formas cerradas que pueden quedarse horas en pantalla. En ellas el lienzo además se encoge a la isla.
-const LASTING = new Set(['reposo', 'musica', 'temporizador', 'claude', 'hecho', 'llamadaActiva', 'actividad', 'reunion', 'cuenta', 'cuentaFin']);
+const LASTING = new Set(['reposo', 'musica', 'temporizador', 'claude', 'hecho', 'llamadaActiva', 'actividad', 'reunion', 'cuenta', 'cuentaFin', 'pensando']);
 
 export function canShrink(proto) {
   return LASTING.has(proto);
@@ -38,12 +38,12 @@ export function calmFps(proto, { paused = false, onBreak = false, awake = false,
   if (proto === 'reposo') return awake ? LIVELY : BREATHING;
   if (proto === 'musica') return paused ? BREATHING : LIVELY;
   if (proto === 'temporizador') return onBreak ? LIVELY : BREATHING;
-  if (['actividad', 'reunion', 'cuenta', 'cuentaFin'].includes(proto)) return lively ? LIVELY : BREATHING;
+  if (['actividad', 'reunion', 'cuenta', 'cuentaFin', 'pensando'].includes(proto)) return lively ? LIVELY : BREATHING;
   return LIVELY;
 }
 
 // Lo que se lee aquí cambia cada segundo (lo que queda, lo que lleva, por dónde va la canción)
-const COUNTING = new Set(['temporizador', 'focoVivo', 'musicaAbierta', 'claude', 'llamadaActiva', 'dictado', 'heyEscucha', 'heyRespuesta', 'actividad', 'actividadAbierta', 'reunion', 'reunionAbierta', 'cuenta', 'cuentaAbierta']);
+const COUNTING = new Set(['temporizador', 'focoVivo', 'musicaAbierta', 'claude', 'llamadaActiva', 'dictado', 'heyEscucha', 'heyRespuesta', 'actividad', 'actividadAbierta', 'reunion', 'reunionAbierta', 'cuenta', 'cuentaAbierta', 'pensandoAbierta']);
 
 /**
  * Con «reducir movimiento» no hay bucle: solo se pinta cuando algo cambia, y los tiempos se quedaban

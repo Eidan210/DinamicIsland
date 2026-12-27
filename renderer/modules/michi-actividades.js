@@ -16,12 +16,13 @@ import { drawData, finishData } from './plus-live.js';
 import { meetingData } from './plus-meeting.js';
 import { countData, timerAction } from './timers.js';
 import { BEAT } from './timbre.js';
+import { answerData, pressAnswer } from './ia-fondo.js';
 
 /** Actividad (island.js: getActivities) → su forma cerrada. */
-const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', timer: 'cuenta', terminal: 'actividad', download: 'actividad' };
+const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', timer: 'cuenta', terminal: 'actividad', download: 'actividad', chat: 'pensando' };
 
 /** Forma cerrada → la que se abre al dejar el puntero encima. */
-const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', cuenta: 'cuentaAbierta', actividad: 'actividadAbierta' };
+const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', cuenta: 'cuentaAbierta', actividad: 'actividadAbierta', pensando: 'pensandoAbierta' };
 
 /** Lo que abre la isla en reposo, según dónde esté el puntero (restSpot). */
 const REST_OPENS = { racha: 'rachaAbierta', clima: 'climaAbierto' };
@@ -30,13 +31,14 @@ const REST_OPENS = { racha: 'rachaAbierta', clima: 'climaAbierto' };
 export const OPEN_SHAPES = new Set([...Object.values(OPENS), ...Object.values(REST_OPENS)]);
 
 /** Las que entran pieza a pieza: el dibujo necesita saber cuánto llevan en pantalla. */
-const ENTERING = new Set([...OPEN_SHAPES, 'actividadLista', 'cuentaFin', 'cuentaAviso', 'rachaAviso', 'commitNuevo']);
+const ENTERING = new Set([...OPEN_SHAPES, 'actividadLista', 'cuentaFin', 'cuentaAviso', 'rachaAviso', 'commitNuevo', 'respuesta']);
 export const enters = (proto) => ENTERING.has(proto);
 
 const $ = (id) => document.getElementById(id);
 
 /** ¿Se abre al pasar el puntero? (la que ya se abrió sola se queda abierta mientras lo tengas encima) */
 export function canOpen(proto) {
+  if (proto === 'respuesta') return true;
   return Boolean(OPENS[proto]) || OPEN_SHAPES.has(proto);
 }
 
@@ -44,6 +46,7 @@ export function canOpen(proto) {
 export function pickActivity(kind, open, now = Date.now()) {
   const closed = CLOSED[kind];
   const alone = kind === 'meeting' && now < state.meetingOpenUntil;
+  if (kind === 'chat' && open && ['ready', 'error'].includes(state.answer?.phase)) return 'respuesta'; // ya terminó: se lee entera, no «pensando»
   return closed ? ((open || alone) && OPENS[closed]) || closed : '';
 }
 
@@ -82,6 +85,7 @@ export function pickRest(spot) {
 
 /** El dibujo de un aviso de actividad: «En marcha», «Descarga lista», «Compilar falló», «Temporizador de 10 min», «Aún no hay commit hoy». */
 export function pickAlert(alertEl) {
+  if (alertEl?.dataset.kind === 'chat') return 'respuesta';
   if (alertEl?.dataset.kind === 'commits') return alertEl.dataset.tone === 'success' ? (state.commitCard ? 'commitNuevo' : '') : state.commits ? 'rachaAviso' : '';
   // la confirmación; «el equipo estaba dormido» es un aviso normal
   if (alertEl?.dataset.kind === 'timer') return alertEl.dataset.mode === 'note' ? 'cuentaAviso' : '';
@@ -188,11 +192,15 @@ export function shake(proto, seconds, d) {
 //  Lo que usa michi-lienzo.js
 // -----------------------------------------------------------------------------
 
+/** La IA respondiendo con la isla cerrada. */
+export const isAnswer = (proto) => proto.startsWith('pensando') || proto === 'respuesta';
+
 /** Pasa al dibujo los datos de la actividad que toca (lo que ya no se ve conserva los suyos mientras se desvanece). */
 export function feedActivity(proto, d, now) {
   if (proto.startsWith('actividad')) feedLive(proto, d, now);
   else if (proto.startsWith('reunion')) feedMeeting(d, now);
   else if (proto.startsWith('cuenta')) feedCount(proto, d, now);
+  else if (isAnswer(proto)) d.bg = answerData(now) || d.bg;
 }
 
 /** Un botón dibujado. Devuelve true si ya hizo su trabajo (el clic no abre el panel). */
@@ -200,6 +208,7 @@ export function pressActivity(proto, id) {
   if (proto.startsWith('actividad')) return pressLive(id);
   if (proto.startsWith('reunion')) return pressMeeting(id);
   if (proto.startsWith('cuenta')) return pressCount(proto, id);
+  if (isAnswer(proto)) { pressAnswer(id); return true; }
   return false;
 }
 
@@ -209,5 +218,6 @@ export function isLively(proto, d) {
   if (proto === 'reunion') return d.meet?.phase !== 'soon'; // late el último minuto; al empezar, Michi saluda
   if (proto === 'cuenta') return !d.count?.paused && d.count?.left <= 10; // los últimos segundos laten
   if (proto === 'cuentaFin') return !state.ringing?.quiet;
+  if (proto === 'pensando') return ['thinking', 'writing'].includes(d.bg?.phase);
   return true;
 }

@@ -40,7 +40,7 @@ import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
 import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
-import { OPEN_SHAPES, canOpen, enters, feedActivity, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
+import { OPEN_SHAPES, canOpen, enters, feedActivity, isAnswer, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { drawLineField } from './campo-dibujado.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu, drawOutputButton } from './michi-panel.js';
@@ -282,6 +282,10 @@ function feed(d, t, now, dt = 1 / 60) {
   if (commitSeen !== d.commit) { commitSeen = d.commit; commitAt = isl.t; }
   if (proto === 'commitNuevo' && !d.still && commitAt > isl.changedAt + 0.5) d.liveT = isl.t - commitAt + 0.6;
   feedActivity(proto, d, now);
+  if (isAnswer(proto)) { // la luz de la IA se enciende al pensar y se apaga al terminar, sin saltos
+    const lit = ['thinking', 'writing'].includes(d.bg?.phase) ? 1 : 0;
+    d.bgGlow = d.still || d.bgGlow == null ? lit : d.bgGlow + (lit - d.bgGlow) * Math.min(1, dt * 5);
+  }
   const { media, pomodoro, battery } = state;
   if (proto === 'musica' || proto === 'musicaAbierta') {
     d.title = media.title;
@@ -506,7 +510,7 @@ function fitShape() {
   setDomSize(S);
 }
 
-const GROWS = new Set(['panelIA', 'panelFocus', 'iaRapida']);
+const GROWS = new Set(['panelIA', 'panelFocus', 'iaRapida', 'respuesta']);
 const SEARCH_H = 470; // con el buscador (Ctrl+K) abierto, como mucho
 /** Lo que debe medir la isla dibujada ahora mismo. */
 function heightNow() {
@@ -893,7 +897,7 @@ function drawFrame(ms) {
     // cada punto con su propio muelle: aparece con un pequeño rebote y se va suave, como en el teléfono
     let busy = false;
     // solo en la isla cerrada (como en la maqueta); en cualquier otro estado se desvanecen
-    const closed = proto === 'reposo';
+    const closed = proto === 'reposo' || proto === 'pensando';
     privacy.m.want = closed && privacy.mic ? 1 : 0;
     privacy.c.want = closed && privacy.cam ? 1 : 0;
     for (const d of [privacy.m, privacy.c]) {
@@ -1159,7 +1163,7 @@ function privacyBox(mode) {
   else { const r = island.getBoundingClientRect(); x = r.left; y = r.top; w = r.width; h = r.height; }
   // en el hueco del medio de la isla cerrada (entre la hora o la racha y los grados o Michi): la isla
   // le guarda siempre ese sitio, así no cambia de tamaño cuando salen
-  const free = mode === 'lienzo' && isl ? M.H.restLayout(ctx, isl.data).free : null;
+  const free = mode === 'lienzo' && isl ? (proto === 'pensando' ? M.H.answerLayout : M.H.restLayout)(ctx, isl.data).free : null;
   return { x: x + (free ?? w / 2 + w * 0.13), y: y + Math.min(h, 36) / 2 };
 }
 // Modo eficiencia: una hojita verde pequeña junto a la hora mientras Michi está en reposo.
@@ -1332,7 +1336,8 @@ function onClick(event) {
   // los botones de las actividades (✕, Abrir, Ver…), con un poco de margen: son pequeños
   const act = M.H.actButtons(proto, rect.width / ks, rect.height / ks, isl.data).find((r) => x >= r.x - 3 && x <= r.x + r.w + 3 && y >= r.y - 5 && y <= r.y + r.h + 5);
   // «¡Tiempo!»: tocarla en cualquier sitio la calla
-  const pressed = act?.id || (proto === 'cuentaFin' ? 'done' : '');
+  // y la respuesta de la IA, en cualquier sitio, la abre
+  const pressed = act?.id || (proto === 'cuentaFin' ? 'done' : '') || (isAnswer(proto) ? 'open' : '');
   if (pressed && pressActivity(proto, pressed)) {
     event.stopImmediatePropagation();
     event.preventDefault();

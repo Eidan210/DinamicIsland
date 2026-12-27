@@ -24,8 +24,9 @@ function pad2(value) {
 }
 
 /** Subtítulo del acceso IA de Inicio: lo que pide aprobación, el paso en vivo o el número de sesiones. */
-export function aiTileText(pendingCount, liveSessions, workingSession) {
+export function aiTileText(pendingCount, liveSessions, workingSession, answer = null) {
   if (pendingCount > 0) return `Aprobar · ${pendingCount}`;
+  if (answer) return answer.phase === 'ready' ? 'Respuesta lista' : answer.phase === 'error' ? 'No respondió' : 'Pensando…';
   if (workingSession && liveSessions.length === 1) {
     return `${verbOf(workingSession)} ${workingSession.tool?.target || ''}`.trim();
   }
@@ -202,7 +203,7 @@ export function initCoucouHome() {
 
     setData(pillAi, 'active', aiWorking || aiWaiting);
     const workingSession = pendingCount === 0 ? liveSessions.find(session => session.status === 'working') : null;
-    setText(aiSub, aiTileText(pendingCount, liveSessions, workingSession));
+    setText(aiSub, aiTileText(pendingCount, liveSessions, workingSession, state.answer));
     if (aiSub) aiSub.dataset.shimmer = String(Boolean(workingSession));
 
     const ratioText = agendaRatio?.textContent?.trim();

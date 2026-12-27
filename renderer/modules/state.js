@@ -124,6 +124,7 @@ export const state = {
   clawdSleeping: false,
 
   // Chat (chat.js)
+  answer: null, // la respuesta que sigue de fondo o que aún no has visto (ia-fondo.js)
   chat: { messages: [], busy: false, provider: 'gemini', claudeModel: 'sonnet' },
   // Dictado por voz (Fase 15, voice.js)
   voice: { status: 'idle', level: 0, transcript: '', error: null },

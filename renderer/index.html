@@ -3211,6 +3211,12 @@
       <button type="button" class="bubble" id="bubble-ai" data-kind="ai" data-goto="ai" aria-label="Abrir IA" title="IA" tabindex="-1" aria-hidden="true">
         <svg class="bubble-ai-icon" viewBox="0 0 24 24" aria-hidden="true"><use id="bubble-ai-use" href="#i-claude"></use></svg>
       </button>
+      <!-- La IA sigue respondiendo con la isla cerrada, o ya respondió (ia-fondo.js) -->
+      <button type="button" class="bubble" id="bubble-chat" data-kind="chat" data-goto="ai" aria-label="Abrir la respuesta de la IA" title="La IA está respondiendo" tabindex="-1" aria-hidden="true">
+        <svg class="bubble-live" viewBox="0 0 36 36" aria-hidden="true">
+          <path class="bubble-fill" d="M18 11c1 5.6 1.4 6 7 7-5.6 1-6 1.4-7 7-1-5.6-1.4-6-7-7 5.6-1 6-1.4 7-7z" />
+        </svg>
+      </button>
       <button type="button" class="bubble" id="bubble-pomodoro" data-kind="pomodoro" data-goto="focus" aria-label="Abrir Focus" title="Focus" tabindex="-1" aria-hidden="true">
         <svg class="bubble-ring" viewBox="0 0 20 20" aria-hidden="true">
           <circle class="ring-track" cx="10" cy="10" r="7" />

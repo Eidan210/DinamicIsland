@@ -12,6 +12,7 @@ import { hasOwnControls, state } from './state.js';
 import { getActivity, handlePanelToggle, updateShape } from './island.js';
 import { showTab, showTabByOffset, paintTabIndicator } from './tabs.js';
 import { popEyes } from './eyes.js';
+import { openAnswer } from './ia-fondo.js';
 
 const stage = $('stage');
 const island = $('island');
@@ -165,6 +166,7 @@ export function initPanel() {
   document.querySelectorAll('.bubble').forEach((bubble) => {
     bubble.addEventListener('click', () => {
       if (state.isExpanded) return;
+      if (bubble.dataset.kind === 'chat') { openAnswer(); return; }
       showTab(bubble.dataset.goto);
       window.notch.expand();
     });

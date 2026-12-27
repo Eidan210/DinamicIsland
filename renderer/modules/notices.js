@@ -26,7 +26,7 @@ const OPEN_LIST_DELAY = 160; // ms tras abrir el panel desde un aviso
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Icono de cada tipo de aviso (están en index.html, al principio)
-const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-drop', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github', weather: 'i-w-weather' };
+const KIND_ICONS = { pomodoro: 'i-timer', timer: 'i-timer', battery: 'i-battery', error: 'i-warning', keyboard: 'i-keyboard', ai: 'i-claude', water: 'i-drop', task: 'i-check', airpods: 'i-airpods-pro-2', headphones: 'i-headphones', call: 'i-phone', 'windows-notification': 'i-bell', wellbeing: 'i-eye', monitor: 'i-monitor', summary: 'i-w-week', live: 'i-tray', xp: 'i-star', gamer: 'i-gaming', github: 'i-pull', recorder: 'i-record', auto: 'i-bolt', plugin: 'i-bolt', sync: 'i-cloud-sync', commits: 'i-github', chat: 'i-sparkles', weather: 'i-w-weather' };
 const TONE_ICONS = { success: 'i-check', warning: 'i-warning', danger: 'i-warning', info: 'i-info' };
 // En la isla el icono ya va en su círculo: el dibujo de dentro, sin otro círculo ni triángulo relleno
 const ALERT_MARKS = { 'i-check': 'i-check-mark', 'i-info': 'i-info-mark', 'i-warning': 'i-warning-mark' };
@@ -185,6 +185,11 @@ export function showCommitNote({ title, text = '' }, duration) {
   presentAlert({ kind: 'commits', mode: '', tone: 'success', key: '', title, text, variant: 'pill', duration });
 }
 
+/** Respuestas de la IA que llegaron con la isla cerrada (ia-fondo.js): tocar su aviso las abre. */
+let openAnswer = null;
+export const setAnswerOpener = (fn) => { openAnswer = fn; };
+export const removeNotice = (key) => removeByKey(key);
+
 function removeByKey(key) {
   const before = notices.length;
   notices = notices.filter((notice) => notice.key !== key);
@@ -219,6 +224,7 @@ export function getAlertVariant(notice) {
 export function getAlertDuration(variant, notice = null) {
   if (notice?.duration) return notice.duration;
   if (notice?.kind === 'live' && notice.tone !== 'info') return LIVE_ALERT_MS;
+  if (notice?.kind === 'chat') return 7000; // el comienzo de la respuesta: da tiempo a leerlo
   if (notice?.kind === 'commits') return 5200; // «Aún no hay commit hoy»
   if (variant === 'accessory') return 4500;
   if (variant === 'notification') return 4200;
@@ -386,12 +392,13 @@ export function noticeGroups() {
     if (notice.canOpen) actions.push({ label: `Abrir ${notice.fromPhone ? notice.phoneBridge || 'Enlace Móvil' : notice.appName || 'app'}`, run: () => openApp(notice) });
     if (notice.canReply) actions.push({ label: 'Responder', run: inPage('.notice-reply-btn') });
     else if (notice.canDraft && window.notch.plus?.replyDraft) actions.push({ label: 'Borrador', run: inPage('.notice-draft-btn') });
+    if (notice.kind === 'chat') actions.push({ label: 'Ver respuesta', run: () => openAnswer?.(notice.key) });
     for (const action of notice.actions) actions.push({ label: action.label, run: () => window.notch?.notices?.action?.(action) });
     const app = notice.fromPhone ? notice.phoneApp || 'Tu teléfono' : notice.kind === 'windows-notification' && notice.appName !== notice.title ? notice.appName : '';
     return {
       key: group.key, count: group.items.length, unread: group.items.some((item) => item.unread), time: notice.time, tone: notice.tone,
       title: notice.title, text: [app, notice.text].filter(Boolean).join(' · '), icon: notice.fromPhone ? 'i-phone-device' : iconFor(notice), appIcon: notice.appIcon,
-      actions, open: notice.canOpen ? () => openApp(notice) : null,
+      actions, open: notice.kind === 'chat' ? () => openAnswer?.(notice.key) : notice.canOpen ? () => openApp(notice) : null,
     };
   });
 }
@@ -1119,7 +1126,8 @@ export function initNotices() {
   island.addEventListener(
     'click',
     () => {
-      openOnExpand = !state.isExpanded && state.shape === 'alert';
+      // (la respuesta de la IA abre su conversación, no la lista)
+      openOnExpand = !state.isExpanded && state.shape === 'alert' && !String(state.alertKey || '').startsWith('chat:');
       // si el clic era de un botón del aviso, el panel no se abre: la marca no puede quedarse para la próxima vez
       clearTimeout(openOnExpandTimer);
       openOnExpandTimer = setTimeout(() => { openOnExpand = false; }, 1500);
