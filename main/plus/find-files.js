@@ -79,7 +79,7 @@ function userRoots(app) {
 function describeResults(query, { results, complete }) {
   if (!results.length) return complete ? `No encontré archivos con «${query}» en tus carpetas.` : `No encontré «${query}» en lo que alcancé a revisar.`;
   const [first, ...rest] = results;
-  const others = rest.length ? ` También: ${rest.slice(0, 2).map(item => item.name).join(', ')}${rest.length > 2 ? '…' : ''}.` : '';
+  const others = rest.length ? ` También: ${rest.slice(0, 2).map(item => item.name).join(', ')}${rest.length > 2 ? '…' : '.'}` : '';
   return `Encontré ${first.name} en ${first.folder}. Te lo enseño en el Explorador.${others}`;
 }
 

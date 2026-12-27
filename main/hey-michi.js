@@ -19,6 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
 const core = require('./hey-michi-core');
+const cards = require('./hey-michi-card');
 const speechModels = require('./speech-models');
 const routines = require('./plus/routines-core');
 
@@ -33,6 +34,8 @@ const OLD_MODEL_NAME = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';
 const SENSITIVITY = { low: { threshold: 0.35, score: 1.0 }, normal: { threshold: 0.25, score: 1.5 }, high: { threshold: 0.15, score: 2.0 } };
 const AUMID_PATTERN = /^[A-Za-z0-9{][A-Za-z0-9 ._\-!{}\\]{0,199}$/;
 const REPLY_MS = 7000;
+const READ_MS = 60; // por letra: una respuesta larga se queda lo que se tarda en leerla
+const REPLY_MAX_MS = 20_000;
 const CAPTURE_MAX_MS = 10_000;
 // Si la IA no contesta en este tiempo, la isla dice que no pudo (antes se quedaba pensando para siempre
 // y Hey Michi dejaba de escuchar hasta reiniciar Michi).
@@ -90,6 +93,7 @@ function defaultDeps() {
       else pomodoro.pausePomodoro();
     },
     timers: (action) => require('./timers').command(action),
+    timerSaid: () => require('./timers').said(),
     timerRinging: () => require('./timers').isRinging(),
     askAi: (prompt) => require('./ai-translate').askQuickOnce(prompt),
     localAi: () => { try { return require('./local-ai').getLocalAi(); } catch { return null; } },
@@ -255,11 +259,11 @@ function backToListening(delay = 0) {
 }
 
 /** La isla enseña lo que dijiste y lo que hizo Michi (o por qué no pudo) y, al rato, vuelve a escuchar. */
-function showResult(heard, reply, tone, delay = REPLY_MS) {
+function showResult(heard, reply, tone, delay = 0, card = null) {
   try { require('./diag-log').diag('hey-michi', `respuesta ${tone}${heard ? '' : ' (sin texto)'}`); } catch {}
-  d().voice.showCommandResult?.({ heard, reply, tone });
+  d().voice.showCommandResult?.({ heard, reply, tone, card: card || cards.cardFor(reply) });
   setStatus({ state: 'reply', heard, reply });
-  backToListening(delay);
+  backToListening(delay || Math.min(REPLY_MAX_MS, Math.max(REPLY_MS, 2500 + reply.length * READ_MS)));
 }
 
 /** Lo que no salió bien se ve en ámbar: no entendió, no pudo o falta algo. */
@@ -334,7 +338,8 @@ function startCommand() {
       // el micrófono falló a mitad de la orden: la isla lo dice en vez de cerrarse sin más
       // (el micrófono bloqueado tiene su propia tarjeta de voz, con el botón de Permisos)
       if (reason !== 'mic_permission_denied') {
-        d().voice.showCommandResult?.({ heard: '', reply: VOICE_ERRORS[reason] || 'No pude oírte: falló el micrófono.', tone: 'warn' });
+        const reply = VOICE_ERRORS[reason] || 'No pude oírte: falló el micrófono.';
+        d().voice.showCommandResult?.({ heard: '', reply, tone: 'warn', card: cards.cardFor(reply) });
       }
       backToListening(4000);
     },
@@ -476,6 +481,7 @@ async function handleHeard(text, ticket) {
   } catch { reply = null; }
   if (ticket !== generation) return;
   let action = null;
+  let card = null; // la respuesta en partes, para la isla (hey-michi-card.js)
   let aiFailed = false;
   if (reply == null) {
     try { action = await withTimeout(interpret(heard), d().thinkMaxMs || THINK_MAX_MS); } catch { aiFailed = true; }
@@ -484,10 +490,13 @@ async function handleHeard(text, ticket) {
   try {
     if (reply == null) {
       // lo que dijiste ya se ve debajo, en la isla: la respuesta no lo repite
-      reply = action ? await run(action)
+      const done = action ? await perform(action) : null;
+      card = done?.card || null;
+      reply = done ? done.reply
         : aiFailed ? 'No pude entenderlo: la IA no contestó a tiempo.' : 'No entendí lo que pediste.';
     }
   } catch (error) {
+    card = null;
     reply = 'No pude hacerlo: ' + String(error?.message || error).slice(0, 120);
   }
   if (ticket !== generation) return;
@@ -504,7 +513,7 @@ async function handleHeard(text, ticket) {
   }
   // se queda también en los avisos del panel, para verlo después
   d().addNotice({ key: 'hey-michi', title: 'Michi', text: reply, kind: 'info', tone: 'info' });
-  showResult(heard, reply, toneOf(reply));
+  showResult(heard, reply, toneOf(reply), 0, card);
 }
 
 const MEDIA_REPLY = { play: 'Música en marcha.', pause: 'Música en pausa.', next: 'Siguiente canción.', previous: 'Canción anterior.' };
@@ -525,57 +534,69 @@ function windowCommand(command) {
 }
 let pendingWindow = null;
 
-function timeReply(now) {
+function timeSaid(now) {
   const date = new Date(now);
   const time = date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
   const day = date.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `Son las ${time}, ${day}.`;
+  return { reply: `Son las ${time}, ${day}.`, card: { kind: 'time', title: time, sub: [cards.capital(day)] } };
 }
 
-/** Ejecuta una acción ya validada por hey-michi-core. Devuelve la respuesta para la isla. */
+/** Ejecuta una acción ya validada por hey-michi-core. Devuelve la respuesta en una frase. */
 async function run(raw) {
+  return (await perform(raw)).reply;
+}
+
+/** Lo mismo, y además en partes para la tarjeta de la isla: { reply, card }. Sin card, sale de la frase. */
+async function perform(raw) {
   const action = core.validateAction(raw);
-  if (!action) return 'Eso no lo puedo hacer por voz.';
+  const said = (reply, kind, extra) => ({ reply, card: reply ? { ...cards.cardFor(reply, kind), ...extra } : null });
+  if (!action) return said('Eso no lo puedo hacer por voz.');
   switch (action.action) {
-    case 'none': return '';
-    case 'time': return timeReply(d().now());
-    case 'answer': return action.text;
+    case 'none': return said('');
+    case 'time': return timeSaid(d().now());
+    case 'answer': return said(action.text, 'answer');
     case 'media':
       d().media(action.command);
-      return MEDIA_REPLY[action.command];
+      return said(MEDIA_REPLY[action.command], 'music', { paused: action.command === 'pause' });
     case 'focus':
       d().focus(action.command);
-      return action.command === 'start' ? 'Focus en marcha.' : 'Focus en pausa.';
-    case 'timer': return d().timers ? d().timers(action) : 'Eso no lo puedo hacer por voz.';
+      return action.command === 'start' ? said('Focus en marcha.', 'timer') : said('Focus en pausa.', 'timer', { paused: true });
+    case 'timer': {
+      if (!d().timers) return said('Eso no lo puedo hacer por voz.');
+      const reply = d().timers(action);
+      return { reply, card: cards.timerCard(action, d().timerSaid?.(), reply) };
+    }
     case 'task': {
-      const result = d().addTask({ text: action.text, date: action.date, dueTime: action.time });
-      if (!result?.ok) return 'No pude crear la tarea.';
-      const when = [action.date ? `para el ${action.date}` : '', action.time ? `a las ${action.time}` : ''].filter(Boolean).join(' ');
-      return `Tarea creada: ${action.text}${when ? ` (${when})` : ''}.`;
+      const text = cards.capital(action.text);
+      const result = d().addTask({ text, date: action.date, dueTime: action.time });
+      if (!result?.ok) return said('No pude crear la tarea.');
+      return cards.taskCard({ ...action, text }, d().now(), d().settings().hour12 === true);
     }
     case 'open': {
       const app = core.matchApp(action.app, await d().listApps());
-      if (!app) return `No encontré ${action.app} en el menú Inicio.`;
-      return d().openApp(app.appId) ? `Abriendo ${app.name}.` : `No pude abrir ${app.name}.`;
+      if (!app) return said(`No encontré ${action.app} en el menú Inicio.`);
+      return said(d().openApp(app.appId) ? `Abriendo ${app.name}.` : `No pude abrir ${app.name}.`);
     }
     case 'window': {
       const result = await d().windowCommand(action.command);
-      return result?.ok ? WINDOW_REPLY[action.command] : 'No encontré una ventana para ordenar.';
+      return said(result?.ok ? WINDOW_REPLY[action.command] : 'No encontré una ventana para ordenar.');
     }
     case 'find': {
       const found = await d().findFiles(action.query);
       const reply = require('./plus/find-files').describeResults(action.query, found);
-      if (found.results[0]) d().revealFile(found.results[0].path);
-      return reply;
+      if (!found.results[0]) return said(reply);
+      d().revealFile(found.results[0].path);
+      return { reply, card: cards.findCard(found) };
     }
     case 'summarize': {
       const clip = String((await d().readClipboard()) || '').trim();
-      if (!clip) return 'No tienes texto copiado.';
+      if (!clip) return said('No tienes texto copiado.');
       const answer = await summarizeText(core.buildSummaryPrompt(clip));
-      if (!answer?.ok) return 'No pude resumirlo: no hay una IA rápida disponible.';
-      return core.validateAction({ action: 'answer', text: answer.text })?.text || 'No pude resumirlo.';
+      if (!answer?.ok) return said('No pude resumirlo: no hay una IA rápida disponible.');
+      const summary = core.validateAction({ action: 'answer', text: answer.text })?.text;
+      return summary ? said(summary, 'answer') : said('No pude resumirlo.');
     }
-    default: return 'Eso no lo puedo hacer por voz.';
+    default: return said('Eso no lo puedo hacer por voz.');
   }
 }
 

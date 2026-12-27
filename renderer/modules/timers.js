@@ -145,6 +145,8 @@ export function confirmTimer(next) {
 }
 
 function presentNote(next) {
+  // la tarjeta de Hey Michi ya enseña este mismo título y detalle: no se repite debajo
+  if (state.shape === 'voice' && state.voice?.card?.title === next.title) return;
   if (islandFree()) { showTimerNote(next, NOTE_MS); return; }
   note = next;
   renderPill();

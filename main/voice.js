@@ -558,12 +558,12 @@ function isCapturingCommand() {
 
 /**
  * Hey Michi: la tarjeta enseña lo que dijiste y lo que hizo Michi (o por qué no pudo).
- * tone: 'ok' si lo hizo, 'warn' si no entendió o no pudo.
+ * tone: 'ok' si lo hizo, 'warn' si no entendió o no pudo. card: la respuesta en partes (hey-michi-card.js).
  */
-function showCommandResult({ heard = '', reply = '', tone = 'ok' } = {}) {
+function showCommandResult({ heard = '', reply = '', tone = 'ok', card = null } = {}) {
   if (commandCapture) return false;
   commandHold = { heard: String(heard || '').slice(0, 300), onDismiss: commandHold?.onDismiss || null };
-  setVoiceState('answer', { heard: commandHold.heard, reply: String(reply || '').slice(0, 300), tone: tone === 'warn' ? 'warn' : 'ok' });
+  setVoiceState('answer', { heard: commandHold.heard, reply: String(reply || '').slice(0, 400), tone: tone === 'warn' ? 'warn' : 'ok', card });
   return true;
 }
 

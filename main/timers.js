@@ -76,7 +76,9 @@ function createTimers(deps) {
   }
 
   /** Lo que se lee un momento en la isla: qué entendió y a qué hora avisa. `done` pone el check: false si solo contesta. */
+  let lastNote = null; // lo último que dijo, en dos partes: la tarjeta de Hey Michi enseña lo mismo
   function note(title, sub, done = true) {
+    lastNote = { title, sub, done };
     deps.send('timers:note', { title, sub, done });
   }
 
@@ -325,6 +327,7 @@ function createTimers(deps) {
 
   /** Una acción ya validada → lo que contesta Michi. */
   function command(action) {
+    lastNote = null;
     const at = now();
     const asked = Boolean(action.label || action.seconds || action.time);
     switch (action.command) {
@@ -414,6 +417,7 @@ function createTimers(deps) {
   return {
     init, shutdown, tick, getState, start, alarm, act, add, command, onSettingsChanged,
     isRinging: () => list.some((timer) => timer.status === 'ringing'),
+    said: () => lastNote,
     running: () => core.sortTimers(list).map(view),
   };
 }
@@ -498,6 +502,8 @@ module.exports = {
   startAlarm: (options) => timers().alarm(options),
   timerAction: (id, action) => timers().act(String(id || ''), String(action || '')),
   command: (action) => timers().command(action),
+  /** Título y detalle de la última orden, o null si solo contestó («Listo.»). */
+  said: () => real?.said() || null,
   isRinging: () => real?.isRinging() === true,
   runningTimers: () => real?.running() || [],
 };

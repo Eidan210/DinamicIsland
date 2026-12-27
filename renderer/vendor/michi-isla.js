@@ -2867,13 +2867,9 @@
   // la tarjeta de Hey Michi: Michi en lo alto con ondas que salen de él, tu frase debajo y una línea de estado
   function heyCard(ctx, b, t, p, d, o) {
     const cx = b.x + b.w / 2, my = b.y + 38, f = smooth(clamp((p - 0.1) / 0.35, 0, 1));
-    const pop = o.reply ? 1 : easeSpring(clamp(p / 0.5, 0, 1));
-    // ondas: anillos que se abren con tu voz (de colores); al pensar, un arco que gira; al final, un anillo del color del resultado
-    if (o.reply) {
-      const k = smooth(clamp(p / 0.6, 0, 1));
-      ctx.save(); ctx.globalAlpha *= (1 - k) * 0.9; stroke(ctx, 2, rgbs(o.tint)); ctx.beginPath(); ctx.arc(cx, my, 22 + 18 * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-      ctx.save(); if ('filter' in ctx) ctx.filter = 'blur(8px)'; ctx.fillStyle = rgbs(o.tint, 0.28); ctx.beginPath(); ctx.arc(cx, my, 22, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    } else if (o.busy) {
+    const pop = easeSpring(clamp(p / 0.5, 0, 1));
+    // ondas: anillos que se abren con tu voz (de colores); al pensar, un arco que gira
+    if (o.busy) {
       heyHalo(ctx, cx, my, t, p, 0, true, null);
     } else {
       heyHalo(ctx, cx, my, t, p, o.lvl * 0.6, false, null);
@@ -2884,41 +2880,18 @@
       }
     }
     // Michi, grande y al centro
-    ctx.save(); ctx.translate(cx, my + 2); ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
-    if (o.reply && !o.warn && p < 0.6 && !d.still) michiHop(ctx, 'sentado', 0, 0, 36, p / 0.6);
-    else kitten(ctx, 'sentado', 0, o.reply ? 0 : -1.6 * o.lvl, 36, 0, o.reply ? (o.warn ? { look: 1, tilt: 0.16 + Math.sin(t * 1.6) * 0.03 } : { tilt: Math.sin(t * 1.4) * 0.03 })
-      : o.busy ? { look: 1, tilt: Math.sin(t * 1.8) * 0.08 } : { tilt: -0.04 - 0.12 * o.lvl + Math.sin(t * 2.4) * 0.035, squash: -0.06 * o.lvl });
-    ctx.restore();
+    // en su sitio de verdad (sin mover el lienzo): si viene de un aviso, Michi camina hasta aquí
+    const size = 0.6 + 0.4 * pop;
+    kitten(ctx, 'sentado', cx, my + 2 - 1.6 * o.lvl * size, 36 * size, 0, o.busy ? { look: 1, tilt: Math.sin(t * 1.8) * 0.08 } : { tilt: -0.04 - 0.12 * o.lvl + Math.sin(t * 2.4) * 0.035, squash: -0.06 * o.lvl });
     if (o.busy) heyDots(ctx, cx + 15, my - 14, t, [255, 255, 255]);
-    if (o.reply) heyBadge(ctx, cx + 15, my + 13, 8.5, o.tint, o.warn, p);
-    // botones: × arriba a la izquierda; mientras escucha, terminar arriba a la derecha (con el resultado, solo ×, a la derecha)
+    // botones: × arriba a la izquierda; mientras escucha, terminar arriba a la derecha
     const by = b.y + 24;
-    if (o.reply) heyClose(ctx, b.x + b.w - 26, by, 1, 12);
-    else {
-      heyClose(ctx, b.x + 26, by, f, 12);
-      ctx.save(); ctx.globalAlpha *= f; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x + b.w - 26, by, 12, 0, Math.PI * 2); ctx.fill();
-      if (o.busy) { stroke(ctx, 1.7, '#000'); ctx.beginPath(); ctx.arc(b.x + b.w - 26, by, 5.5, t * 6, t * 6 + 4.2); ctx.stroke(); }
-      else { ctx.fillStyle = '#000'; rrect(ctx, b.x + b.w - 30, by - 4, 8, 8, 2); ctx.fill(); }
-      ctx.restore();
-    }
+    heyClose(ctx, b.x + 26, by, f, 12);
+    ctx.save(); ctx.globalAlpha *= f; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x + b.w - 26, by, 12, 0, Math.PI * 2); ctx.fill();
+    if (o.busy) { stroke(ctx, 1.7, '#000'); ctx.beginPath(); ctx.arc(b.x + b.w - 26, by, 5.5, t * 6, t * 6 + 4.2); ctx.stroke(); }
+    else { ctx.fillStyle = '#000'; rrect(ctx, b.x + b.w - 30, by - 4, 8, 8, 2); ctx.fill(); }
+    ctx.restore();
     const tw = b.w - 48;
-    if (o.reply) {
-      const fr = smooth(clamp((p - 0.08) / 0.35, 0, 1));
-      ctx.font = `600 15px ${FONT}`;
-      let lines = wrap(ctx, String(d.heyReply || ''), tw);
-      if (lines.length > 2) lines = [lines[0], fit(ctx, lines.slice(1).join(' '), tw, 15, 600)];
-      ctx.save(); ctx.globalAlpha *= Math.max(0.02, fr);
-      if (fr < 0.98 && 'filter' in ctx) ctx.filter = `blur(${((1 - fr) * 3).toFixed(2)}px)`;
-      lines.forEach((ln, i) => text(ctx, ln, cx, b.y + 74 + i * 19 + (1 - fr) * 4, 15, 600, C.text, 'center'));
-      ctx.restore();
-      if (o.heard) {
-        const hf = smooth(clamp((p - 0.2) / 0.4, 0, 1));
-        ctx.save(); ctx.globalAlpha *= hf;
-        text(ctx, fit(ctx, `«${o.heard}»`, tw, 12.5, 500), cx, b.y + 74 + lines.length * 19 + 2, 12.5, 500, C.text2, 'center');
-        ctx.restore();
-      }
-      return;
-    }
     ctx.save(); ctx.globalAlpha *= f;
     if (o.ws.length) heyWords(ctx, o.ws, cx, b.y + 76, tw, t, 15.5, 'center', o.busy);
     else text(ctx, o.busy ? 'Pensando…' : 'Te escucho', cx, b.y + 76, 15.5, 600, C.text, 'center');
@@ -3986,10 +3959,7 @@
       heyCard(ctx, b, t, p, d, { lvl, busy: d.voicePhase === 'processing', ws: d.words || [] });
     },
     // Hey Michi: lo que hizo Michi (o por qué no pudo) y, debajo, lo que dijiste. Se cierra sola.
-    heyRespuesta(ctx, b, t, d) {
-      const p = t - (d.stateAt != null ? d.stateAt : -9), warn = d.heyTone === 'warn';
-      heyCard(ctx, b, t, p, d, { lvl: 0, busy: false, ws: [], reply: true, warn, tint: warn ? [255, 159, 10] : [48, 209, 88], heard: String(d.heyHeard || '') });
-    },
+    heyRespuesta(ctx, b, t, d) { heyResult(ctx, b, t, d); },
     iaRapida(ctx, b, t, d) {
       if (d.q) return iaRapidaReal(ctx, b, t, d, d.q);
       const model = d.qModel || 'Gemini', c = AIC[model], p = t - (d.qaAt != null ? d.qaAt : 0);
@@ -4308,7 +4278,7 @@
     avisoAgua: { w: 372, h: 76, r: 38 }, bateria: { w: 372, h: 76, r: 38 }, avisoVista: { w: 392, h: 76, r: 38 }, avisoPostura: { w: 372, h: 84, r: 42 },
     avisoTarea: { w: 340, h: 72, r: 36 }, avisoAgenda: { w: 400, h: 76, r: 38 }, avisoSimple: { w: 320, h: 68, r: 34 },
   });
-  const VIVOS = new Set(['saludo', 'avisoTarde', 'avisoDia', 'avisoAgua', 'bateria', 'avisoVista', 'avisoPostura', 'avisoTarea', 'avisoAgenda', 'avisoSimple']);
+  const VIVOS = new Set(['saludo', 'avisoTarde', 'avisoDia', 'avisoAgua', 'bateria', 'avisoVista', 'avisoPostura', 'avisoTarea', 'avisoAgenda', 'avisoSimple', 'heyRespuesta']);
   // Los datos de cada aviso (michi-avisos.js) van por separado: el que se va conserva los suyos mientras se apaga.
   const AV_DEMO = {
     avisoTarde: { title: 'Ya es tarde', sub: '¿Lo dejamos por hoy?' },
@@ -4654,6 +4624,58 @@
   // Lo que se sale de la isla: el bornecito de la pila
   const FUERA = { bateria(ctx, x, y, W, H, t, d) { const k = d.still ? 1 : up(pAt(d, t), 0.28, 0.6); if (k <= 0) return; ctx.fillStyle = C.island; rrect(ctx, x + W - 7, y + H / 2 - 13, 7 + 7.5 * k, 26, 6); ctx.fill(); } };
 
+  // ---------- Hey Michi: lo que hizo ----------
+  // Lo que pediste, en grande; debajo, los datos en palabras; al final, lo que oyó. El alto sale de lo que hay que leer.
+  const HEY = { task: [94, 156, 255], timer: [255, 159, 10], music: [255, 92, 138], file: [54, 209, 230], time: [168, 140, 255], answer: [168, 140, 255], ok: [48, 209, 88], warn: [255, 159, 10] };
+  const HEY_DEMO = { kind: 'task', title: 'Estudiar', sub: ['Tarea para hoy a las 5:00 p. m.'], icon: 'dia', day: 27, heard: 'recuérdame estudiar a las 5' };
+  const HEY_MIN = 300, HEY_MAX = 420, HEY_TOP = 77;
+  function heyLay(ctx, d, w) {
+    const n = d.hey || HEY_DEMO; if (n.lay && n.lay.w === w) return n.lay.L; // se mide una vez por respuesta
+    const room = w - 48, data = [].concat(n.sub || []); ctx.font = `600 17px ${FONT}`;
+    const long = !data.length && wrap(ctx, n.title || '', room).length > 2, s = long ? 14.5 : 17, wt = long ? 500 : 600, lh = long ? 20 : 22, max = long ? 9 : 2; // una respuesta de la IA llega a 400 letras
+    ctx.font = `${wt} ${s}px ${FONT}`; let title = wrap(ctx, n.title || '', room);
+    if (title.length > max) title = [...title.slice(0, max - 1), fit(ctx, title.slice(max - 1).join(' '), room, s, wt)];
+    title = title.map((l) => fit(ctx, l, room, s, wt));
+    ctx.font = `500 13px ${FONT}`; const ic = n.icon ? 21 : 0; const subs = data.flatMap((l, i) => (i || tw(ctx, l, 13, 500) <= room - ic ? [l] : wrap(ctx, l, room - ic))).slice(0, 3).map((l, i) => fit(ctx, l, room - (i ? 0 : ic), 13, 500));
+    let y = HEY_TOP; const T = title.map((l, i) => ({ l, y: y + i * lh })); y += (title.length - 1) * lh;
+    const S = subs.map((l, i) => ({ l, y: y + 23 + i * 18 })); if (S.length) y = S[S.length - 1].y;
+    const heard = n.heard ? { l: fit(ctx, `«${n.heard}»`, room, 12.5, 500), y: y + (S.length ? 22 : 23) } : null; if (heard) y = heard.y;
+    const L = { T, S, heard, s, wt, ic, long, h: Math.round(y + 23) }; if (n !== HEY_DEMO) n.lay = { w, L }; return L;
+  }
+  FIT.heyRespuesta = (ctx, d) => {
+    if (d.hey && d.hey.wide) { SHAPES.heyRespuesta.h = heyLay(ctx, d, d.hey.wide).h; return d.hey.wide; }
+    const n = d.hey || HEY_DEMO, subs = [].concat(n.sub || []), t1 = tw(ctx, n.title || '', 17, 600), fits = t1 <= HEY_MAX - 48;
+    const w = clamp(48 + Math.max(fits ? t1 : HEY_MAX, ...subs.map((l, i) => tw(ctx, l, 13, 500) + (i || !n.icon ? 0 : 21)), n.heard ? tw(ctx, `«${n.heard}»`, 12.5, 500) : 0) + 2, HEY_MIN, HEY_MAX);
+    SHAPES.heyRespuesta.h = heyLay(ctx, d, Math.ceil(w)).h; if (d.hey) d.hey.wide = Math.ceil(w); return w;
+  };
+  // los iconos de los datos: la hoja del calendario con su día, el reloj, la campana y la carpeta
+  function heyIcon(ctx, n, x, y, c, k, T) {
+    if (k <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); const st = (w) => stroke(ctx, w || 1.5, rgbs(c));
+    if (n.icon === 'dia') { ctx.fillStyle = rgbs(c); rrect(ctx, -7, -7, 14, 14, 3.6); ctx.fill(); ctx.fillStyle = '#000'; rrect(ctx, -5.4, -3.2, 10.8, 8.6, 2); ctx.fill(); text(ctx, String(n.day || ''), 0, 1.5, 7.6, 700, '#fff', 'center'); }
+    else if (n.icon === 'reloj') { st(1.6); ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -3.4); ctx.lineTo(0, 0); ctx.lineTo(2.6, 1.5); ctx.stroke(); }
+    else if (n.icon === 'campana') { ctx.rotate(Math.sin(T * 16) * 0.22 * Math.exp(-T * 1.6)); ctx.fillStyle = rgbs(c); ctx.beginPath(); ctx.moveTo(-5.8, 3.6); ctx.quadraticCurveTo(-4.2, 2, -4.2, -1.4); ctx.arc(0, -1.6, 4.2, Math.PI, 0); ctx.quadraticCurveTo(4.2, 2, 5.8, 3.6); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(0, 5.4, 1.7, 0, 7); ctx.fill(); }
+    else if (n.icon === 'carpeta') { ctx.fillStyle = rgbs(c); rrect(ctx, -7, -5.8, 7, 4, 1.6); ctx.fill(); rrect(ctx, -7, -4, 14, 9.6, 2.2); ctx.fill(); }
+    ctx.restore();
+  }
+  function heyResult(ctx, b, t, d) {
+    const n = d.hey || HEY_DEMO, still = d.still, p = pAt(d, t), out = leaving(d), warn = n.tone === 'warn', c = warn ? HEY.warn : HEY[n.kind] || HEY.ok, cx = b.x + b.w / 2, my = b.y + 38, L = heyLay(ctx, d, b.w);
+    // la luz: sale de Michi con el color de lo que hizo
+    ambient(ctx, b, cx, my, 150, c, (warn ? 0.36 : 0.42) * smooth(p / 0.5) * (still ? 1 : 0.94 + 0.06 * Math.sin(t * 1.7)));
+    if (!still) for (let i = 0; i < 2; i++) { const q = seg(p, 0.06 + i * 0.16, 0.8); if (q > 0 && q < 1) { stroke(ctx, 1.8 * (1 - q), rgbs(c, 0.8 * (1 - q))); ctx.beginPath(); ctx.arc(cx, my, 22 + 13 * easeOut(q), 0, 7); ctx.stroke(); } }
+    // temporizador: el anillo se llena alrededor de Michi y empieza a gastarse; música: las barras suenan a sus lados
+    if (n.kind === 'timer') { const k = still ? 1 : easeInOut(seg(p, 0.2, 0.8)), f = Math.max(0.02, k * (n.paused ? 0.7 : 1 - 0.05 * clamp((p - 1.2) / 4, 0, 1))); stroke(ctx, 2.6, rgbs(c, 0.22 * k)); ctx.beginPath(); ctx.arc(cx, my, 25.5, 0, 7); ctx.stroke(); stroke(ctx, 2.6, rgbs(c)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, my, 25.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke(); }
+    if (n.kind === 'music') for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 5; i++) { const k = still ? 1 : up(p, 0.2 + i * 0.05, 0.5), beat = n.paused ? 0 : still ? 0.5 : (0.5 + 0.5 * Math.sin(t * (6.2 + i * 1.3) + i * 1.9)), hh = Math.max(3, (4 + beat * (16 - i * 2.4)) * k); ctx.fillStyle = rgbs(c, (0.95 - i * 0.16) * clamp(k, 0, 1)); rrect(ctx, cx + s * (30 + i * 6.5) - 1.5, my + 2 - hh / 2, 3, hh, 1.5); ctx.fill(); }
+    // Michi: salta si pudo; si no, ladea la cabeza
+    if (!warn && !still && p < 0.62) michiHop(ctx, 'sentado', cx, my + 2, 36, p / 0.62);
+    else kitten(ctx, 'sentado', cx, my + 2, 36, 0, warn ? { look: 1, tilt: 0.16 + (still ? 0 : Math.sin(t * 1.6) * 0.03) } : { tilt: still ? 0 : Math.sin(t * 1.4) * 0.03 });
+    ctx.save(); ctx.globalAlpha *= out; heyBadge(ctx, cx + 15, my + 13, 8.5, warn ? HEY.warn : HEY.ok, warn, p - 0.22); ctx.restore();
+    heyClose(ctx, b.x + b.w - 26, b.y + 24, out, 12);
+    // las letras: lo importante primero, y lo que dijiste baja a su sitio, más pequeño
+    const line = (l, y, size, weight, col, k, k0, dx) => { if (k <= 0) return; ctx.save(); ctx.globalAlpha *= smooth(k) * out; if (k < 0.98 && 'filter' in ctx) ctx.filter = `blur(${((1 - smooth(k)) * 4).toFixed(2)}px)`; const q = lerp(k0 || 1, 1, easeOut(k)); ctx.translate(cx + (dx || 0), y); ctx.scale(q, q); text(ctx, l, 0, 0, size, weight, col, 'center'); ctx.restore(); };
+    L.T.forEach((o, i) => line(o.l, b.y + o.y + (still ? 0 : (1 - easeOut(seg(p, 0.2 + i * 0.05, 0.42))) * 6), L.s, L.wt, L.long ? 'rgba(255,255,255,0.94)' : C.text, still ? 1 : seg(p, 0.2 + i * 0.05, 0.42), 0.94));
+    L.S.forEach((o, i) => { const k = still ? 1 : seg(p, 0.32 + i * 0.07, 0.42), w = tw(ctx, o.l, 13, 500), x = i ? 0 : L.ic / 2; line(o.l, b.y + o.y + (1 - easeOut(k)) * 6, 13, 500, 'rgba(255,255,255,0.84)', k, 1, x); if (!i && L.ic && out > 0.5) heyIcon(ctx, n, cx - (w + L.ic) / 2 + 7, b.y + o.y - 0.5, c, still ? 1 : up(p, 0.4, 0.55), Math.max(0, p - 0.5)); });
+    if (L.heard) { const k = still ? 1 : easeInOut(seg(p, 0.02, 0.5)), y = lerp(76, L.heard.y, k), a = still ? 1 : smooth(p / 0.25), z = lerp(1.14, 1, k); ctx.save(); ctx.globalAlpha *= a * out; ctx.translate(cx, b.y + y); ctx.scale(z, z); text(ctx, L.heard.l, 0, 0, 12.5, 500, C.text2, 'center'); ctx.restore(); }
+  }
   // ---------- La isla ----------
   function Island(opts) {
     opts = opts || {};
@@ -4792,8 +4814,10 @@
     ctx.clip();
     const since = this.t - this.changedAt;
     // entre una escena y lo que hubiera (o al revés), Michi no se desvanece: va de un sitio al otro
-    const vivo = VIVOS.has(this.prev) || VIVOS.has(this.state), roam = vivo && this.prev && !this.data.still && since < ROAM_S && this.catFrom;
-    if (roam) { CAT_MUTE = true; MOON_MUTE = Boolean(this.moonFrom) && !VIVOS.has(this.state); }
+    const vivo = VIVOS.has(this.prev) || VIVOS.has(this.state), fromHey = this.prev === 'heyEscucha' && this.state === 'heyRespuesta', roam = vivo && this.prev && !fromHey && !this.data.still && since < ROAM_S && this.catFrom;
+    const stays = fromHey && !this.data.still && since < 0.42; // de escucharte a contestar, Michi es el mismo: no se apaga ni vuelve a aparecer
+    if (roam || stays) CAT_MUTE = true;
+    if (roam) { MOON_MUTE = Boolean(this.moonFrom) && !VIVOS.has(this.state); }
     WEAR_K = vivo && this.prev && !this.data.still ? easeOut(clamp((since - ROAM_S) / 0.3, 0.01, 1)) : 1;
     const swap = isPanel(this.prev) && isPanel(this.state);
     // entre pestañas, como en iOS: la vieja se desliza y se desvanece mientras la nueva llega
@@ -4815,9 +4839,11 @@
         kin = Math.min(kin, easeOut(clamp((0.45 - left) / 0.4, 0, 1)));
       }
     }
+    if (this.prev === 'heyRespuesta' && this.state !== 'heyEscucha' && !this.data.still) kin = Math.min(kin, clamp((since - 0.3) / 0.25, 0, 1)); // la hora espera a que Michi pase por delante
     if (swap) { const e = backOut(kin); this.drawContent(ctx, this.state, easeOut(kin), lerp(0.985, 1, easeOut(kin)), 4 * (1 - easeOut(kin)), 30 * this.tabDir * (1 - e)); }
     else this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
     if (roam) { CAT_MUTE = MOON_MUTE = false; this.roam(ctx, since); }
+    else if (stays) { if (!roamPad) roamPad = pageCanvas().getContext('2d'); CONTENT.heyRespuesta(roamPad, this.box(this.state), this.t, this.data); CAT_MUTE = false; if (CAT) kitten(ctx, CAT.pose, CAT.x, CAT.y, CAT.h, 0, { ...CAT.o, travel: true }); this.catLast = CAT && { ...CAT }; }
     else { this.catLast = CAT && { ...CAT }; this.moonLast = MOON && { ...MOON }; }
     // el dibujo de una escena llega hasta el borde: un trazo negro lo deja limpio
     if (VIVOS.has(this.state) || (VIVOS.has(this.prev) && since < 0.2)) { squirclePath(ctx, x, y, W, H, R, 0.6); ctx.lineWidth = 3.4; ctx.strokeStyle = C.island; ctx.stroke(); }

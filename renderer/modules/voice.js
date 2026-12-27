@@ -385,6 +385,8 @@ function handleVoiceStatus(payload) {
   if (payload.mode === 'command' && typeof payload.heard === 'string') state.voice.partial = payload.heard;
   state.voice.reply = status === 'answer' ? String(payload.reply || '') : '';
   state.voice.tone = status === 'answer' ? (payload.tone === 'warn' ? 'warn' : 'ok') : '';
+  // lo mismo en partes, para la tarjeta de la isla (main/hey-michi-card.js); sin partes, la frase entera
+  state.voice.card = status === 'answer' ? { title: state.voice.reply, ...(payload.card || {}), tone: state.voice.tone, heard: String(state.voice.partial || '') } : null;
 
   updateShape();
   const island = $('island');

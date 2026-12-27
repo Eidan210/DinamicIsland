@@ -391,11 +391,11 @@ function feed(d, t, now, dt = 1 / 60) {
     d.voiceSecs = (now - voiceStart) / 1000;
     d.words = syncWords(t);
     d.voiceCmd = state.voice?.mode === 'command'; // Hey Michi: «Michi te escucha…» / «Entendiendo la orden…»
+    // sin movimiento se pinta un solo cuadro: las letras ya puestas (antes la tarjeta salía sin texto)
+    if (d.still) { d.dictAt = t - 10; d.words = d.words.map((word) => ({ ...word, at: t - 10 })); }
   }
   if (proto === 'heyRespuesta') {
-    d.heyReply = String(state.voice?.reply || '');
-    d.heyHeard = String(state.voice?.partial || '');
-    d.heyTone = state.voice?.tone === 'warn' ? 'warn' : 'ok';
+    if (state.voice?.card) d.hey = state.voice.card; // al cerrarse se queda la última: se apaga con sus letras
   }
 }
 
@@ -504,7 +504,7 @@ function feedDrop(d, t) {
 function fitShape() {
   if (isl.state !== proto) return;
   const S = M.SHAPES[proto], w = M.H.fitWidth?.(ctx, proto, isl.data);
-  const grew = isScene(proto) && Math.abs(isl.h.target - S.h) > 0.5; // un renglón más o menos
+  const grew = (isScene(proto) || proto === 'heyRespuesta') && Math.abs(isl.h.target - S.h) > 0.5; // un renglón más o menos
   if (!S || !w || (Math.abs(w - S.w) < 1 && !grew)) return;
   S.w = w;
   isl.w.target = w;

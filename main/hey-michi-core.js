@@ -78,10 +78,33 @@ function readTime(text) {
   if ((match[4] === 'tarde' || match[4] === 'noche') && hour < 12) hour += 12;
   if (match[4] === 'manana' && hour === 12) hour = 0;
   if (hour > 23 || minutes > 59) return { time: null, rest: text };
-  return { time: `${pad(hour)}:${pad(minutes)}`, rest: (text.slice(0, match.index) + text.slice(match.index + match[0].length)).trim() };
+  return { time: `${pad(hour)}:${pad(minutes)}`, said: Boolean(match[4]), rest: (text.slice(0, match.index) + text.slice(match.index + match[0].length)).trim() };
 }
 
-/** «mañana», «pasado mañana», «hoy» → fecha local. */
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const DAY_OF_MONTH = new RegExp(`\\bel (?:dia )?(\\d{1,2}) de (${MONTHS.join('|')}|setiembre)(?: (?:de|del) (\\d{4}))?\\b`);
+const DAY_OF_WEEK = new RegExp(`\\bel (?:proximo )?(${WEEKDAYS.join('|')})\\b`);
+
+/** «el 5 de enero» (el que viene) y «el jueves» (el próximo). Devuelve { date, match } o null. */
+function readNamedDay(text, now) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const named = DAY_OF_MONTH.exec(text);
+  if (named) {
+    const month = named[2] === 'setiembre' ? 8 : MONTHS.indexOf(named[2]);
+    const date = new Date(Number(named[3]) || today.getFullYear(), month, Number(named[1]));
+    if (!named[3] && date < today) date.setFullYear(date.getFullYear() + 1);
+    return date.getMonth() === month ? { date, match: named[0] } : null; // el 31 de febrero no existe
+  }
+  const week = DAY_OF_WEEK.exec(text);
+  if (!week) return null;
+  const date = new Date(today);
+  date.setDate(date.getDate() + ((WEEKDAYS.indexOf(week[1]) - date.getDay() + 7) % 7 || 7));
+  return { date, match: week[0] };
+}
+
+/** «mañana», «pasado mañana», «hoy», «el jueves», «el 5 de enero» → fecha local. */
 function readDate(text, now) {
   const rules = [[/\bpasado manana\b/, 2], [/\bmanana\b/, 1], [/\bhoy\b/, 0]];
   for (const [pattern, days] of rules) {
@@ -90,7 +113,18 @@ function readDate(text, now) {
     date.setDate(date.getDate() + days);
     return { date: isoDate(date), rest: text.replace(pattern, ' ').replace(/\s+/g, ' ').trim() };
   }
+  const named = readNamedDay(text, now);
+  if (named) return { date: isoDate(named.date), rest: text.replace(named.match, ' ').replace(/\s+/g, ' ').trim() };
   return { date: null, rest: text };
+}
+
+/** «a las 5» dicho a las 3 de la tarde es a las 5 de la tarde: sin decir cuándo, una hora de hoy que ya pasó no sirve. */
+function comingHour(time, said, date, now) {
+  const today = new Date(now);
+  if (!time || said || (date && date !== isoDate(today))) return time;
+  const [hour, minute] = time.split(':').map(Number);
+  const at = today.getHours() * 60 + today.getMinutes();
+  return hour >= 1 && hour < 12 && hour * 60 + minute <= at && (hour + 12) * 60 + minute > at ? `${hour + 12}:${pad(minute)}` : time;
 }
 
 /**
@@ -109,7 +143,7 @@ function originalWords(input, fragment) {
 }
 
 function cleanTaskText(text) {
-  return text.replace(/^(?:que|de|para|:)\s+/, '').replace(/\s+(?:para|el|la)$/, '').trim();
+  return text.replace(/^(?:que|de|para|:)\s+/, '').replace(/^(?:tengo que|debo|hay que)\s+/, '').replace(/\s+(?:para|el|la)$/, '').trim();
 }
 
 /**
@@ -148,7 +182,7 @@ function parseCommand(input, { now = Date.now() } = {}) {
     const body = cleanTaskText(withDate.rest);
     if (!body) return { action: 'none' };
     const original = originalWords(input, body);
-    return validateAction({ action: 'task', text: original.charAt(0).toUpperCase() + original.slice(1), date: withDate.date, time: withTime.time });
+    return validateAction({ action: 'task', text: original.charAt(0).toUpperCase() + original.slice(1), date: withDate.date, time: comingHour(withTime.time, withTime.said, withDate.date, now) });
   }
 
   const windowCommand = parseWindow(text);

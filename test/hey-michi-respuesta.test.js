@@ -63,7 +63,7 @@ test('la isla enseña lo que hizo Michi y lo que dijiste', async (t) => {
   fake.capture().onTranscript('Hey Michi pon un focus de 25 minutos');
   await tick();
   assert.deepEqual(fake.log.focus, ['start']);
-  assert.deepEqual(fake.log.shown.at(-1), { heard: 'pon un focus de 25 minutos', reply: 'Focus en marcha.', tone: 'ok' });
+  assert.deepEqual(fake.log.shown.at(-1), { heard: 'pon un focus de 25 minutos', reply: 'Focus en marcha.', tone: 'ok', card: { kind: 'timer', title: 'Focus en marcha', sub: [] } });
   assert.equal(hey.describe().state, 'reply');
   assert.equal(fake.log.notices.at(-1).text, 'Focus en marcha.', 'también queda en los avisos');
 });
@@ -81,7 +81,7 @@ test('si la IA dice que no hay nada que hacer, Michi dice que eso no lo hace', a
   const fake = setup(t, { askAi: async () => ({ ok: true, text: '{"action":"none"}' }) });
   fake.capture().onTranscript('Hey Michi cómprame unas zapatillas rojas');
   await tick(); await tick();
-  assert.deepEqual(fake.log.shown.at(-1), { heard: 'cómprame unas zapatillas rojas', reply: 'Eso no lo puedo hacer por voz.', tone: 'warn' });
+  assert.deepEqual(fake.log.shown.at(-1), { heard: 'cómprame unas zapatillas rojas', reply: 'Eso no lo puedo hacer por voz.', tone: 'warn', card: { kind: 'ok', title: 'Eso no lo puedo hacer por voz', sub: [] } });
 });
 
 test('«olvídalo» sí cierra en silencio; «Hey Michi» a secas pide repetir', async (t) => {
@@ -99,7 +99,7 @@ test('sin texto no se cierra en silencio', async (t) => {
   const fake = setup(t);
   fake.capture().onTranscript('');
   await tick();
-  assert.deepEqual(fake.log.shown.at(-1), { heard: '', reply: 'No te oí. Di «Hey Michi» y repite la orden.', tone: 'warn' });
+  assert.deepEqual(fake.log.shown.at(-1), { heard: '', reply: 'No te oí. Di «Hey Michi» y repite la orden.', tone: 'warn', card: { kind: 'ok', title: 'No te oí', sub: ['Di «Hey Michi» y repite la orden'] } });
 });
 
 test('si la IA falla o no contesta a tiempo, lo dice y vuelve a escuchar', async (t) => {
