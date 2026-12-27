@@ -208,6 +208,7 @@ if (!hasSingleInstanceLock) {
 } else {
   // Windows agrupa las notificaciones por este identificador.
   app.setAppUserModelId(APP_ID);
+  require('./main/window-icon').initWindowIcons(app);
 
   app.on('second-instance', (_event, argv = []) => {
     if (!Array.isArray(argv) || !argv.includes('--hidden')) {

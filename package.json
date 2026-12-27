@@ -74,6 +74,10 @@
     ],
     "extraResources": [
       {
+        "from": "assets/michi.ico",
+        "to": "michi.ico"
+      },
+      {
         "from": "out/installer-local-ai",
         "to": "local-ai",
         "filter": ["*.dll", "llama-server.exe", "LICENSE*"]
