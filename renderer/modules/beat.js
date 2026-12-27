@@ -163,6 +163,8 @@ export function setBeatSuspended(suspended, reason = 'manual') {
 if (typeof window !== 'undefined' && window.notch) {
   window.notch.onFullscreenChange?.((fullscreen) => setBeatSuspended(fullscreen, 'fullscreen'));
   window.notch.onPausedChange?.((paused) => setBeatSuspended(paused, 'paused'));
+  // «Copiar texto»: mientras se escanea la isla no se ve, así que no gasta procesador en animarse
+  window.notch.ocr?.onIslandFade?.((faded) => setBeatSuspended(faded === true, 'ocr-scan'));
 }
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

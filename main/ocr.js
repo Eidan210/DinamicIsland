@@ -20,6 +20,8 @@ const preciseClient = require('./ocr-paddle/client');
 // Si el ayudante no abre el selector en este tiempo (se colgó o perdió la orden), Michi deja de
 // esperarlo: antes se quedaba «capturando» y el siguiente atajo cancelaba en vez de abrir.
 const OPEN_TIMEOUT_MS = 6000;
+// la píldora del escaneo (renderer/ocr-select.js, PILL): la isla sale de ella al abrir la tarjeta
+const SCAN_PILL = { w: 372, h: 46, r: 23 };
 let openTimer = null;
 function clearOpenTimer() { if (openTimer) clearTimeout(openTimer); openTimer = null; }
 
@@ -32,7 +34,8 @@ const ocrState = {
   lastResult: null,
 };
 
-function restoreWindowAfterCapture() {
+function restoreWindowAfterCapture({ card = false } = {}) {
+  showFadedIsland({ card });
   if (!ocrState.hiddenForCapture) return;
   ocrState.hiddenForCapture = false;
   try {
@@ -41,6 +44,96 @@ function restoreWindowAfterCapture() {
       win.showInactive?.();
     }
   } catch {}
+}
+
+// La pantalla del escaneo se quita cuando la isla ya pintó su tarjeta (o a los 2,5 s, por si no avisa).
+const CARD_WAIT_MS = 2500;
+let cardWaiters = [];
+function waitCardShown(ms = CARD_WAIT_MS) {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); cardWaiters = cardWaiters.filter((f) => f !== done); resolve(); };
+    const timer = setTimeout(done, ms);
+    timer.unref?.();
+    cardWaiters.push(done);
+  });
+}
+function cardShown() {
+  for (const done of cardWaiters.slice()) done();
+}
+
+// Con el lector preciso la isla se vuelve invisible, su ventana se oculta solo mientras se captura la
+// pantalla (así nunca sale en la imagen) y vuelve enseguida, todavía invisible y sin recibir el ratón.
+// Al copiar, la isla ya está viva y abre su tarjeta al momento, sin pasar por su forma de reposo.
+let islandFaded = Promise.resolve();
+let fadedForScan = false;
+let fadeWaiters = [];
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function fadeIslandForScan() {
+  const { win } = state;
+  if (!win || win.isDestroyed() || (typeof win.isVisible === 'function' && !win.isVisible())) { islandFaded = Promise.resolve(); return; }
+  fadedForScan = true;
+  try { win.setIgnoreMouseEvents(true); } catch {}
+  islandFaded = new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); fadeWaiters = fadeWaiters.filter((f) => f !== done); resolve(); };
+    const timer = setTimeout(done, 300); // por si la página no contesta: la captura no espera más
+    timer.unref?.();
+    fadeWaiters.push(done);
+  });
+  sendToRenderer('ocr:island-fade', true);
+}
+/** La página de la isla ya pintó la isla invisible. */
+function islandFadedOut() {
+  for (const done of fadeWaiters.slice()) done();
+}
+/** Justo antes de capturar: la isla ya invisible, se oculta su ventana (así nunca sale en la captura). */
+async function hideFadedIslandForCapture() {
+  await islandFaded;
+  if (!fadedForScan) return;
+  await pause(40);
+  const { win } = state;
+  if (win && !win.isDestroyed() && typeof win.isVisible === 'function' && win.isVisible()) {
+    ocrState.hiddenForCapture = true;
+    win.hide?.();
+  }
+}
+/** Ya capturada la pantalla, la ventana vuelve (la isla sigue invisible) antes de que salga la pantalla del
+ * escaneo: lo viejo que Windows pueda enseñar de ella sale ahí, donde ya estaba la isla, y al copiar la isla
+ * está viva y abre su tarjeta al momento. */
+function showIslandStillFaded() {
+  if (!fadedForScan || !ocrState.hiddenForCapture) return;
+  ocrState.hiddenForCapture = false;
+  const { win } = state;
+  try { if (win && !win.isDestroyed() && !state.isPaused && !state.fullscreenHidden) win.showInactive?.(); } catch {}
+}
+function showFadedIsland({ card = false } = {}) {
+  if (!fadedForScan) return;
+  fadedForScan = false;
+  // con la tarjeta pedida, la isla sigue invisible hasta que ya tiene la forma de la tarjeta
+  sendToRenderer('ocr:island-fade', card ? 'card' : false);
+  const { win } = state;
+  try { if (win && !win.isDestroyed() && !state.aiQuickOpen && !state.isExpanded) win.setIgnoreMouseEvents(true, { forward: true }); } catch {}
+}
+/** El lector de Windows captura con su ayudante: la ventana sigue oculta y la isla vuelve a verse al terminar. */
+function hideIslandForNativeCapture() {
+  const { win } = state;
+  if (win && !win.isDestroyed() && typeof win.isVisible === 'function' && win.isVisible()) {
+    ocrState.hiddenForCapture = true;
+    win.hide?.();
+  }
+  showFadedIsland();
+}
+
+/** La isla en la pantalla (en puntos): su centro, su borde de arriba y el zoom de la ventana. */
+function islandSpot() {
+  try {
+    const { win } = state;
+    if (!win || win.isDestroyed() || (typeof win.isVisible === 'function' && !win.isVisible()) || state.isPaused) return null;
+    const b = win.getBounds();
+    const k = win.webContents?.getZoomFactor?.() || ((state.settings?.scale || 100) / 100);
+    return { cx: b.x + b.width / 2, top: b.y + 12 * k, k };
+  } catch {
+    return null;
+  }
 }
 
 function getOcrStatus() {
@@ -93,6 +186,8 @@ function startOcrCapture(options = {}) {
     return { ok: false, error: 'helper_not_ready' };
   }
 
+  // dónde está la isla antes de ocultarla: la pantalla de «Copiar texto» pinta ahí su píldora
+  const island = islandSpot();
   // Cerrar superficies abiertas de Notch antes de congelar la pantalla en WinHelper
   try {
     if (state.isExpanded) {
@@ -106,7 +201,8 @@ function startOcrCapture(options = {}) {
     const voice = require('./voice');
     voice.cancelVoice?.();
     const { win } = state;
-    if (win && !win.isDestroyed() && typeof win.isVisible === 'function' && win.isVisible()) {
+    if (precise) fadeIslandForScan();
+    else if (win && !win.isDestroyed() && typeof win.isVisible === 'function' && win.isVisible()) {
       ocrState.hiddenForCapture = true;
       win.hide?.();
     }
@@ -126,7 +222,15 @@ function startOcrCapture(options = {}) {
     select.initIpc();
     sendToRenderer('ocr:status', getOcrStatus());
     void select.open({
-      onDone: (text, action) => handleOcrMessage({ event: 'result', text, then: action, engine: 'paddle' }),
+      island,
+      beforeCapture: hideFadedIslandForCapture,
+      afterCapture: showIslandStillFaded,
+      animations: state.settings?.animations,
+      onDone: (text, action) => {
+        const shown = waitCardShown();
+        handleOcrMessage({ event: 'result', text, then: action, engine: 'paddle', from: island ? SCAN_PILL : null });
+        return shown;
+      },
       onCancel: () => handleOcrMessage({ event: 'cancelled' }),
       onFallback: (why) => {
         if (!ocrState.capturing) return;
@@ -135,9 +239,10 @@ function startOcrCapture(options = {}) {
           return;
         }
         try { require('./diag-log').diag('ocr', `uso el lector de Windows: ${why}`); } catch {}
+        hideIslandForNativeCapture();
         startNativeCapture(requestedLanguage);
       },
-    }).then((opened) => { if (!opened && ocrState.capturing) startNativeCapture(requestedLanguage); });
+    }).then((opened) => { if (!opened && ocrState.capturing) { hideIslandForNativeCapture(); startNativeCapture(requestedLanguage); } });
     return { ok: true };
   }
 
@@ -239,7 +344,6 @@ function handleOcrMessage(msg) {
 
   if (event === 'result') {
     ocrState.capturing = false;
-    restoreWindowAfterCapture();
     const rawText = typeof msg.text === 'string' ? msg.text.trim() : '';
     ocrState.lastText = rawText;
     ocrState.lastError = null;
@@ -263,6 +367,8 @@ function handleOcrMessage(msg) {
       // Traducir o Preguntar desde la pantalla de selección: la isla sigue con eso
       then: msg.then === 'translate' || msg.then === 'ask' ? msg.then : '',
       engine: msg.engine === 'paddle' ? 'paddle' : 'windows',
+      // la isla se abre desde la píldora del escaneo (la que pintó la pantalla de «Copiar texto»)
+      from: msg.from && Number.isFinite(msg.from.w) ? { w: msg.from.w, h: msg.from.h, r: msg.from.r } : null,
       hasVisualContent: msg.hasVisualContent !== false,
       availableLanguages: ocrState.availableLanguages.slice(),
       message: !rawText ? 'No se detectó texto reconocible en el área seleccionada.' : '',
@@ -274,6 +380,8 @@ function handleOcrMessage(msg) {
     try {
       require('./ai-quick').openAiQuick({ mode: 'ocr', ocr: payload });
     } catch {}
+    // la isla vuelve ya con la tarjeta pedida: sale desde la píldora del escaneo, sin pasar por su reposo
+    restoreWindowAfterCapture({ card: true });
     return;
   }
 
@@ -330,6 +438,8 @@ function initOcr() {
 }
 
 module.exports = {
+  cardShown,
+  islandFadedOut,
   initOcr,
   startOcrCapture,
   cancelOcrCapture,

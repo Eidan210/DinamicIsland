@@ -40,7 +40,7 @@ async function handle(msg) {
       engine = await createEngine({ modelDir: msg.modelDir, keysFile: msg.keysFile, threads: msg.threads });
     }
     const data = msg.image.data instanceof Uint8Array ? msg.image.data : new Uint8Array(msg.image.data);
-    const onPartial = msg.partial ? (lines) => send({ type: 'partial', id: msg.id, lines }) : null;
+    const onPartial = msg.partial ? (lines, info) => send({ type: 'partial', id: msg.id, lines, done: info?.done }) : null;
     const result = await engine.read({ data, width: msg.image.width, height: msg.image.height, format: msg.image.format }, { ...(msg.options || {}), onPartial });
     send({ type: 'result', id: msg.id, lines: result.lines, ms: result.ms, timing: result.timing, peakMB: peakMB(), rssMB: Math.round(process.memoryUsage().rss / 1e6) });
   } catch (err) {

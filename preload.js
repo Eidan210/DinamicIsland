@@ -860,6 +860,9 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     openLanguageSettings: () => ipcRenderer.send('ocr:open-language-settings'),
     onStatus: (callback) => subscribe('ocr:status', callback),
     onResult: (callback) => subscribe('ocr:result', callback),
+    cardShown: () => ipcRenderer.send('ocr:card-shown'),
+    onIslandFade: (callback) => subscribe('ocr:island-fade', callback),
+    islandFaded: () => ipcRenderer.send('ocr:island-faded'),
   },
 
   // ---------- Premium: licencia y actualizaciones ----------

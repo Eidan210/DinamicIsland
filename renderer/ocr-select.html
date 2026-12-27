@@ -7,11 +7,16 @@
   <link rel="stylesheet" href="ocr-select.css">
 </head>
 <body data-phase="loading">
-  <img id="shot" alt="" draggable="false">
+  <!-- lo que aún no se leyó, desenfocado; lo leído, nítido (se destapa con la luz que baja) -->
+  <img id="shot-blur" alt="" draggable="false">
+  <div id="reveal"><img id="shot" alt="" draggable="false"></div>
   <div id="veil" aria-hidden="true"></div>
   <canvas id="fx"></canvas>
-  <div id="sweep" aria-hidden="true"></div>
-  <div id="hint" class="pill" role="status"><span class="dot" aria-hidden="true"></span><span id="hint-text">Leyendo la pantalla…</span></div>
+  <div id="band" aria-hidden="true"><div class="tail"></div><div class="beam"><div class="flow"></div></div><div class="core"></div></div>
+  <div id="edge" aria-hidden="true"><div class="spin"></div></div>
+  <!-- la píldora de la isla: dice qué pasa y cuántas líneas lleva -->
+  <canvas id="pill" aria-hidden="true"></canvas>
+  <div id="status" class="sr-only" role="status" aria-live="polite"></div>
   <div id="bar" class="pill bar" hidden>
     <span id="count" class="count"></span>
     <button id="b-copy" class="primary" type="button">Copiar</button>
@@ -20,6 +25,8 @@
     <button id="b-zone" type="button">Zona</button>
   </div>
   <div id="size" class="size" hidden></div>
+  <script src="vendor/michi-gatito.js"></script>
+  <script src="vendor/michi-isla.js"></script>
   <script src="ocr-select.js"></script>
 </body>
 </html>

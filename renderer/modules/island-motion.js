@@ -98,6 +98,13 @@ function selectProfile(from, to, prior, next) {
   return 'resize';
 }
 
+let handoffFrom = null;
+function takeHandoff() {
+  const h = handoffFrom;
+  handoffFrom = null;
+  return h && performance.now() < h.until ? h.values : null;
+}
+
 /** CSS sigue siendo la fuente de dimensiones. Cada objetivo nuevo se mide una vez, antes de pintar. */
 export function initIslandMorph(element, { getMotionScale, onSettled }) {
   if (!element?.animate || typeof MutationObserver !== 'function') return;
@@ -151,7 +158,9 @@ export function initIslandMorph(element, { getMotionScale, onSettled }) {
     }
 
     const current = running && track.at(elapsed);
-    const from = current?.values || target;
+    // «Copiar texto»: la isla sale de la píldora del escaneo (misma medida y sitio), no de su forma de reposo
+    const handoff = takeHandoff();
+    const from = handoff || current?.values || target;
     const type = selectProfile(target, next, shape, nextShape);
     target = next;
     shape = nextShape;
@@ -180,6 +189,10 @@ export function initIslandMorph(element, { getMotionScale, onSettled }) {
   if (battery) observer.observe(battery, { attributes: true, attributeFilter: ['class'] });
   const stage = element.parentElement;
   if (stage) observer.observe(stage, { attributes: true, attributeFilter: ['data-bubble-anchor'] });
+  window.notch?.ocr?.onResult?.((payload) => {
+    const f = payload?.from;
+    if (f && f.w > 0 && f.h > 0) handoffFrom = { values: [f.w, f.h, ...Array(8).fill(f.r || f.h / 2)], until: performance.now() + 1500 };
+  });
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('resize', sync);
   return () => animation !== null;

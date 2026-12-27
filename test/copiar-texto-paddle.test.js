@@ -179,6 +179,8 @@ function loadSelect() {
 }
 
 const tick = () => new Promise(r => setTimeout(r, 120));
+// sin esperas: la pantalla se quita al momento (en la app espera lo justo para animar la luz de vuelta)
+const NOW = { done: 0, cancel: 0, fail: 0 };
 
 describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)', () => {
   const displays = [
@@ -196,7 +198,7 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
       read: async (image) => { reads.push(image); return { lines: [{ text: `pantalla ${reads.length}`, x0: 30, y0: 30, x1: 330, y1: 75, words: [{ text: 'pantalla', x0: 30, x1: 200 }, { text: String(reads.length), x0: 210, x1: 330 }] }], ms: 10 }; },
     };
     let done = null;
-    await select.open({ onDone: (text, action) => { done = { text, action }; } }, { electron: fake.electron, client });
+    await select.open({ onDone: (text, action) => { done = { text, action }; } }, { electron: fake.electron, client, linger: NOW });
     assert.equal(fake.windows.length, 2);
     assert.deepEqual(fake.windows.map(w => w.o.x), [1920, 0], 'primero el monitor del ratón');
     assert.equal(fake.windows[0].shown, 'focus');
@@ -217,7 +219,7 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
     select.initIpc(fake.ipcMain);
     const client = { isAvailable: () => true, stop: () => {}, read: async (img) => ({ lines: [{ text: img.width === 1920 ? 'izquierda' : 'derecha', x0: 10, y0: 10, x1: 200, y1: 40 }], ms: 5 }) };
     let text = null;
-    await select.open({ onDone: (t) => { text = t; } }, { electron: fake.electron, client });
+    await select.open({ onDone: (t) => { text = t; } }, { electron: fake.electron, client, linger: NOW });
     // se elige como lo haría cada pantalla, por su canal
     const { handlers } = fake;
     for (const w of fake.windows) handlers['ocr-select:select']({ sender: w.webContents }, [0]);
@@ -230,7 +232,7 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
     const fake = fakeElectron(displays.slice(0, 1));
     select.initIpc(fake.ipcMain);
     let fallback = null;
-    await select.open({ onFallback: (why) => { fallback = why; } }, { electron: fake.electron, client: { isAvailable: () => true, stop: () => {}, read: async () => { throw new Error('ONNX Runtime no cargó'); } } });
+    await select.open({ onFallback: (why) => { fallback = why; } }, { electron: fake.electron, client: { isAvailable: () => true, stop: () => {}, read: async () => { throw new Error('ONNX Runtime no cargó'); } }, linger: NOW });
     assert.match(fallback, /ONNX Runtime/);
     assert.equal(select.isOpen(), false);
     assert.ok(fake.windows.every(w => w.destroyed));
@@ -249,7 +251,7 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
     select.initIpc(fake.ipcMain);
     let stopped = 0, fallback = 0, cancelled = 0;
     const client = { isAvailable: () => true, stop: () => { stopped++; }, read: () => new Promise((_, rej) => setTimeout(() => rej(new Error('Lector detenido.')), 60)) };
-    const opening = select.open({ onFallback: () => { fallback++; }, onCancel: () => { cancelled++; } }, { electron: fake.electron, client });
+    const opening = select.open({ onFallback: () => { fallback++; }, onCancel: () => { cancelled++; } }, { electron: fake.electron, client, linger: NOW });
     await tick();
     select.close('cancel');
     await opening;
@@ -259,11 +261,53 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
     assert.equal(fallback, 0);
   });
 
+  it('la píldora del escaneo va en la pantalla de la isla, a su altura', async () => {
+    const select = loadSelect();
+    const fake = fakeElectron(displays, { cursor: { x: 2500, y: 300 } });
+    select.initIpc(fake.ipcMain);
+    const client = { isAvailable: () => true, stop: () => {}, read: async () => ({ lines: [], ms: 1 }) };
+    await select.open({ island: { cx: 960, top: 12, k: 1 } }, { electron: fake.electron, client, linger: NOW });
+    const inits = fake.windows.map(w => w.sent.find(([ch]) => ch === 'ocr-select:init')[1]);
+    assert.deepEqual(inits.map(i => i.pill), [null, { x: 960, y: 12, k: 1 }], 'solo en la pantalla de la isla (la de la izquierda)');
+    assert.ok(inits.every(i => i.firstStrip > 0 && i.firstStrip <= 1));
+    assert.ok(fake.windows.every(w => w.sent.some(([ch]) => ch === 'ocr-select:reading')), 'cada pantalla sabe cuándo empieza su lectura');
+    select.close('cancel');
+  });
+
+  it('el lector dice hasta dónde va leído en cada franja (la luz baja a ese ritmo)', async () => {
+    const select = loadSelect();
+    const fake = fakeElectron(displays.slice(0, 1));
+    select.initIpc(fake.ipcMain);
+    const client = { isAvailable: () => true, stop: () => {}, read: async (_img, o) => { o.onPartial([], { done: 0.3 }); o.onPartial([{ x0: 10, y0: 400, x1: 90, y1: 420 }], { done: 1 }); return { lines: [], ms: 1 }; } };
+    await select.open({}, { electron: fake.electron, client, linger: NOW });
+    const parts = fake.windows[0].sent.filter(([ch]) => ch === 'ocr-select:partial').map(([, d]) => d);
+    assert.deepEqual(parts.map(p => [p.done, p.lines.length]), [[0.3, 0], [1, 1]]);
+    select.close('cancel');
+  });
+
+  it('Esc: la luz vuelve a la isla y luego se quita la pantalla (el lector se para al momento)', async () => {
+    const select = loadSelect();
+    const fake = fakeElectron(displays.slice(0, 1));
+    select.initIpc(fake.ipcMain);
+    let stopped = 0, cancelled = 0;
+    const client = { isAvailable: () => true, stop: () => { stopped++; }, read: () => new Promise(() => {}) };
+    void select.open({ onCancel: () => { cancelled++; } }, { electron: fake.electron, client, linger: { done: 0, cancel: 60, fail: 0 } });
+    await tick();
+    select.close('cancel');
+    assert.equal(stopped, 1);
+    assert.ok(fake.windows[0].sent.some(([ch]) => ch === 'ocr-select:closing'));
+    assert.equal(fake.windows[0].destroyed, false, 'aún anima la vuelta');
+    assert.equal(select.isOpen(), false, 'el atajo puede volver a abrir enseguida');
+    await tick();
+    assert.equal(fake.windows[0].destroyed, true);
+    assert.equal(cancelled, 1);
+  });
+
   it('cerrar antes de que se abra (atajo dos veces seguidas) no deja ventanas', async () => {
     const select = loadSelect();
     const fake = fakeElectron(displays);
     const client = { isAvailable: () => true, stop: () => {}, read: async () => ({ lines: [], ms: 1 }) };
-    const opening = select.open({}, { electron: fake.electron, client });
+    const opening = select.open({}, { electron: fake.electron, client, linger: NOW });
     select.close('cancel');
     await opening;
     assert.ok(fake.windows.every(w => w.destroyed));
@@ -272,11 +316,11 @@ describe('pantalla de «Copiar texto» con varios monitores (Electron simulado)'
 });
 
 describe('«Copiar texto» en Michi (main/ocr.js) con el lector preciso', () => {
-  function loadOcr(selectFake) {
+  function loadOcr(selectFake, win = null) {
     const sent = { helper: [], renderer: [], quick: [] };
     const fakes = {
       electron: { clipboard: { writeText: (t) => { sent.clip = t; } }, shell: {} },
-      './state': { state: { settings: {}, win: null } },
+      './state': { state: { settings: {}, win } },
       './bridge': { sendToRenderer: (channel, data) => sent.renderer.push([channel, data]) },
       './helper': { sendToHelper: line => sent.helper.push(line), onHelperMessage: () => {}, onHelperStatus: () => {}, getHelperStatus: () => 'ok' },
       './notices': { addNotice: () => {}, clearNotice: () => {} },
@@ -309,6 +353,33 @@ describe('«Copiar texto» en Michi (main/ocr.js) con el lector preciso', () => 
     assert.equal(result.then, 'translate');
     assert.equal(result.engine, 'paddle');
     assert.equal(ocr.getOcrStatus().capturing, false);
+  });
+
+  it('la isla se vuelve invisible, se oculta solo para la captura y vuelve ya con la tarjeta', async () => {
+    const calls = [];
+    const win = {
+      visible: true, isDestroyed: () => false, isVisible() { return this.visible; },
+      hide() { this.visible = false; calls.push('hide'); }, showInactive() { this.visible = true; calls.push('show'); },
+      setIgnoreMouseEvents: (on, o) => calls.push(`ratón ${on}${o?.forward ? ' (pasa)' : ''}`), focus: () => {},
+    };
+    let hooks = null;
+    const { ocr, sent } = loadOcr({ initIpc: () => {}, isOpen: () => false, close: () => {}, open: async (h) => { hooks = h; return true; } }, win);
+    ocr.startOcrCapture();
+    await tick();
+    const fades = () => sent.renderer.filter(([ch]) => ch === 'ocr:island-fade').map(([, d]) => d);
+    assert.deepEqual(fades(), [true], 'primero la isla se vuelve invisible');
+    assert.equal(win.visible, true, 'su ventana aún no se oculta');
+    const capturing = hooks.beforeCapture();
+    ocr.islandFadedOut(); // la página avisa de que ya la pintó invisible
+    await capturing;
+    assert.equal(win.visible, false, 'oculta mientras se captura: nunca sale en la imagen');
+    hooks.afterCapture();
+    assert.equal(win.visible, true, 'vuelve enseguida, todavía invisible');
+    const shown = hooks.onDone('Hola', 'copy');
+    assert.deepEqual(fades(), [true, 'card'], 'se deja ver cuando ya tiene la forma de la tarjeta');
+    ocr.cardShown();
+    await shown;
+    assert.deepEqual(calls.filter(c => c === 'hide' || c === 'show'), ['hide', 'show']);
   });
 
   it('si falla, abre el selector de Windows', async () => {

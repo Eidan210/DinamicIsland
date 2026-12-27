@@ -186,8 +186,9 @@ async function detect(det, image, region, stripPixels = STRIP_PIXELS, onStrip = 
       fresh.push(box);
     }
     kept.push(...fresh);
-    // cada franja se reconoce en cuanto está: los renglones se iluminan de arriba abajo mientras lee
-    if (onStrip && fresh.length) await onStrip(fresh);
+    // cada franja se reconoce en cuanto está: los renglones se iluminan de arriba abajo mientras lee.
+    // También sin renglones: la pantalla de «Copiar texto» sabe hasta dónde va leído (la luz que baja)
+    if (onStrip) await onStrip(fresh, (y + h - start) / Math.max(1, total));
     if (last) break;
   }
   return kept;
@@ -321,7 +322,8 @@ async function readImage({ det, rec, chars }, image, options = {}) {
   }
   const lines = [];
   let recMs = 0;
-  const onStrip = async (boxes) => {
+  const onStrip = async (boxes, done) => {
+    if (!boxes.length) { if (options.onPartial) options.onPartial([], { done }); return; }
     const tr = Date.now();
     const results = await recognize(rec, img, boxes, chars);
     recMs += Date.now() - tr;
@@ -335,7 +337,7 @@ async function readImage({ det, rec, chars }, image, options = {}) {
       fresh.push(line);
     });
     lines.push(...fresh);
-    if (options.onPartial && fresh.length) options.onPartial(fresh);
+    if (options.onPartial) options.onPartial(fresh, { done });
   };
   await detect(det, img, null, options.stripPixels, onStrip);
   lines.sort((a, b) => (a.y0 - b.y0) || (a.x0 - b.x0));

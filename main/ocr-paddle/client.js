@@ -46,7 +46,7 @@ function onMessage(msg) {
   if (msg.peakMB) lastPeakMB = Math.max(lastPeakMB, msg.peakMB);
   if (msg.type === 'partial') {
     const p = pending.get(msg.id);
-    try { p?.onPartial?.(msg.lines || []); } catch {}
+    try { p?.onPartial?.(msg.lines || [], { done: Number.isFinite(msg.done) ? msg.done : null }); } catch {}
     return;
   }
   if (msg.type === 'result' || msg.type === 'error') {

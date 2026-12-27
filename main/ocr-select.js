@@ -21,6 +21,8 @@ const PAGE = path.join(__dirname, '..', 'renderer', 'ocr-select.html');
 const PRELOAD = path.join(__dirname, 'ocr-select-preload.js');
 
 let session = null;
+// cuánto espera la pantalla antes de quitarse: lo justo para que se vea la luz volver a la isla
+const LINGER = { done: 60, cancel: 240, fail: 700 };
 
 const diag = (msg) => { try { require('./diag-log').diag('ocr', msg); } catch {} };
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -72,13 +74,15 @@ async function open(hooks = {}, deps = {}) {
   const client = deps.client || require('./ocr-paddle/client');
   if (!client.isAvailable()) return false;
 
-  const me = { hooks, entries: [], closed: false, reading: false, client };
+  const me = { hooks, entries: [], closed: false, reading: false, client, linger: deps.linger ?? LINGER };
   session = me;
   try {
     const tOpen = Date.now();
+    await hooks.beforeCapture?.(); // la isla se vuelve invisible y se oculta su ventana
     await wait(90); // la isla ya se ocultó: Windows necesita un momento para quitarla de la imagen
     const shots = await captureDisplays(electron);
     const tShot = Date.now();
+    hooks.afterCapture?.(); // la isla ya no hace falta oculta: vuelve invisible, debajo de esta pantalla
     if (me.closed) return true;
     if (!shots.length) throw new Error('Windows no permitió capturar la pantalla.');
 
@@ -87,6 +91,9 @@ async function open(hooks = {}, deps = {}) {
     // primero el monitor del ratón: es el que se lee antes
     shots.sort((a, b) => (b.display.id === here.id) - (a.display.id === here.id));
 
+    // la píldora que lleva el escaneo va donde está la isla (oculta para la captura): parece la isla misma
+    const pillOn = pillSpot(electron, shots, hooks.island, here);
+    const animations = ['off', 'system', 'always'].includes(hooks.animations) ? hooks.animations : 'system';
     for (const shot of shots) {
       const win = makeWindow(electron, shot.display);
       const entry = { ...shot, win, prepared: null, selected: [], loaded: null, painted: null };
@@ -97,6 +104,13 @@ async function open(hooks = {}, deps = {}) {
         win.webContents.send('ocr-select:init', {
           image: shot.image.toDataURL(), width: shot.display.bounds.width, height: shot.display.bounds.height,
           main: shot.display.id === here.id,
+          pill: pillOn && pillOn.display === shot.display.id ? pillOn.spot : null,
+          animations,
+          // sin aceleración gráfica (el compositor va por procesador) se usa la versión ligera desde el principio
+          lite: process.env.MICHI_OCR_FX === 'full' ? false : softwareCompositing(electron),
+          fx: process.env.MICHI_OCR_FX === 'full' ? 'full' : '',
+          // hasta dónde llega la primera franja del lector (la luz baja hasta ahí mientras la lee)
+          firstStrip: firstStrip(shot.image.getSize()),
         });
       });
       win.on('closed', () => { if (!me.closed) close('cancel'); });
@@ -119,11 +133,13 @@ async function open(hooks = {}, deps = {}) {
       const size = e.image.getSize();
       const t0 = Date.now();
       me.reading = true;
+      if (!e.win.isDestroyed()) e.win.webContents.send('ocr-select:reading');
       const scale = e.display.scaleFactor || size.width / e.display.bounds.width;
-      const onPartial = (lines) => {
+      const onPartial = (lines, info) => {
         if (me.closed || e.win.isDestroyed()) return;
         const r = (v) => Math.round(v / scale * 10) / 10;
-        e.win.webContents.send('ocr-select:partial', lines.map(l => ({ x0: r(l.x0), y0: r(l.y0), x1: r(l.x1), y1: r(l.y1) })));
+        const done = Number.isFinite(info?.done) ? Math.max(0, Math.min(1, info.done)) : null;
+        e.win.webContents.send('ocr-select:partial', { lines: lines.map(l => ({ x0: r(l.x0), y0: r(l.y0), x1: r(l.x1), y1: r(l.y1) })), done });
       };
       const result = await client.read({ data: e.image.toBitmap(), width: size.width, height: size.height, format: 'bgra' }, { onPartial });
       me.reading = false;
@@ -136,6 +152,10 @@ async function open(hooks = {}, deps = {}) {
   } catch (err) {
     if (me.closed) return true; // se cerró a mitad (Esc o el atajo otra vez): no es un fallo
     diag(`lector preciso falló: ${err && err.message}`);
+    // la isla dice «Uso el lector de Windows» un momento y luego sale el selector de siempre
+    me.reading = false;
+    for (const e of me.entries) if (!e.win.isDestroyed()) e.win.webContents.send('ocr-select:failed');
+    if (me.linger.fail) await wait(me.linger.fail);
     close('fallback', String(err && err.message || err));
     return true;
   }
@@ -163,12 +183,55 @@ function close(reason = 'cancel', detail = '', action = 'copy') {
   me.closed = true;
   const text = reason === 'done' ? selectedText() : '';
   session = null;
-  for (const e of me.entries) { if (!e.win.isDestroyed()) e.win.destroy(); e.image = null; }
   // cerrado mientras leía: se para el lector para no gastar procesador en algo que ya no se usa
   if (me.reading) { try { me.client.stop(); } catch {} }
-  if (reason === 'done') me.hooks.onDone?.(text, action);
-  else if (reason === 'fallback') me.hooks.onFallback?.(detail);
-  else me.hooks.onCancel?.();
+  const destroy = () => { for (const e of me.entries) { if (!e.win.isDestroyed()) e.win.destroy(); e.image = null; } };
+  if (reason === 'done') {
+    // la isla se abre en su tarjeta debajo y la pantalla se quita justo después: sin hueco entre las dos
+    // (si la isla avisa cuando ya pintó su tarjeta, se espera a eso: en un PC lento no se ve la isla vieja en medio)
+    const shown = me.hooks.onDone?.(text, action);
+    if (shown && typeof shown.then === 'function') shown.then(() => later(destroy, me.linger.done), () => later(destroy, me.linger.done));
+    else later(destroy, me.linger.done);
+  } else if (reason === 'fallback') {
+    destroy();
+    me.hooks.onFallback?.(detail);
+  } else {
+    // Esc o el atajo otra vez: la luz vuelve a la isla (la pantalla lo anima) y luego se quita
+    for (const e of me.entries) if (!e.win.isDestroyed()) e.win.webContents.send('ocr-select:closing');
+    later(() => { destroy(); me.hooks.onCancel?.(); }, me.linger.cancel);
+  }
+}
+
+/** ¿Chrome compone la pantalla sin la tarjeta gráfica? Entonces cada efecto le quita procesador al lector. */
+function softwareCompositing(electron) {
+  try {
+    const st = electron.app?.getGPUFeatureStatus?.();
+    return Boolean(st && !/^enabled/.test(String(st.gpu_compositing || '')));
+  } catch {
+    return false;
+  }
+}
+
+const later = (fn, ms) => (ms ? setTimeout(fn, ms) : fn());
+
+/** Dónde va la píldora del escaneo: en la pantalla de la isla y a su altura (o arriba en el centro). */
+function pillSpot(electron, shots, island, here) {
+  const inside = (d, x, y) => x >= d.bounds.x && x < d.bounds.x + d.bounds.width && y >= d.bounds.y && y < d.bounds.y + d.bounds.height;
+  const at = island && shots.find(s => inside(s.display, island.cx, island.top));
+  if (at) {
+    const d = at.display;
+    return { display: d.id, spot: { x: island.cx - d.bounds.x, y: island.top - d.bounds.y, k: island.k || 1 } };
+  }
+  const d = (shots.find(s => s.display.id === here.id) || shots[0]).display;
+  const work = d.workArea || d.bounds;
+  return { display: d.id, spot: { x: d.bounds.width / 2, y: work.y - d.bounds.y + 12, k: 1 } };
+}
+
+/** Qué parte de la pantalla lee el lector en su primera franja (la misma cuenta que engine.detect). */
+function firstStrip(size) {
+  const { STRIP_PIXELS = 640 * 1024 } = (() => { try { return require('./ocr-paddle/engine'); } catch { return {}; } })();
+  const h = Math.max(256, Math.min(size.height, Math.floor(STRIP_PIXELS / Math.max(1, size.width) / 32) * 32));
+  return Math.min(1, h / Math.max(1, size.height));
 }
 
 let ipcReady = false;

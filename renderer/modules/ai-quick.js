@@ -663,6 +663,8 @@ function applyOcrPayload(ocrData) {
       ocrTextEl.hidden = false;
       delete ocrTextEl.dataset.empty;
       ocrTextEl.textContent = currentOcrText;
+      // la tarjeta abre arriba del todo y sin nada seleccionado (antes salía todo marcado en azul)
+      freshOcrText();
     }
     // la tarjeta crece con el texto: una palabra no deja un cuadro grande y vacío
     const lines = currentOcrText.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 62)), 0);
@@ -670,6 +672,8 @@ function applyOcrPayload(ocrData) {
     if (isl) isl.dataset.ocrSize = lines <= 1 ? 's' : lines <= 3 ? 'm' : 'l';
     if (ocrStatusEl) ocrStatusEl.textContent = 'Texto copiado';
   }
+  // la pantalla del escaneo espera a que la isla ya se vea con su tarjeta para quitarse
+  tellCardShown();
 
   const metaEl = $('ai-ocr-meta');
   if (metaEl) metaEl.textContent = hasText ? ocrMeta(currentOcrData, currentOcrText) : isError ? (isLangMissing ? 'Se instala gratis en la configuración de Windows' : 'Vuelve a intentarlo en un momento') : 'Prueba con una zona más grande';
@@ -679,6 +683,70 @@ function applyOcrPayload(ocrData) {
   if (ocrAskInputEl) ocrAskInputEl.disabled = !hasText;
 
   setMode('ocr', { focus: hasText });
+}
+
+/** Mientras se escanea la isla no se ve: su ventana se oculta ya vacía y vuelve sin enseñar la isla vieja. */
+function fadeIslandForScan(on) {
+  const root = document.documentElement;
+  if (!root?.dataset) return;
+  if (on === true) {
+    root.dataset.ocrScan = 'true';
+    // dos cuadros: el primero aplica el cambio y el segundo ya está en pantalla
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(() => window.notch?.ocr?.islandFaded?.()));
+    else window.notch?.ocr?.islandFaded?.();
+  } else if (on === 'card' && typeof requestAnimationFrame === 'function') {
+    // vuelve a verse cuando ya tiene la forma de la tarjeta (al volver la ventana, la página tarda un
+    // momento en cambiar de forma y se vería la isla en reposo)
+    const since = Date.now();
+    const check = () => {
+      if (root.dataset.ocrScan !== 'true') return;
+      if ($('island')?.dataset?.shape === 'ai-input' || Date.now() - since > 1500) delete root.dataset.ocrScan;
+      else requestAnimationFrame(check);
+    };
+    check();
+  } else {
+    delete root.dataset.ocrScan;
+  }
+}
+
+function tellCardShown() {
+  // (si la isla aún está invisible por el escaneo, se espera a que vuelva a verse)
+  const say = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (document.documentElement?.dataset?.ocrScan === 'true') { setTimeout(say, 16); return; }
+    window.notch?.ocr?.cardShown?.();
+  }));
+  if (typeof requestAnimationFrame !== 'function') return;
+  if (!document.hidden) { say(); return; }
+  const onVisible = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', onVisible); say(); };
+  document.addEventListener('visibilitychange', onVisible);
+}
+
+/** Texto nuevo en la tarjeta de «Copiar texto»: arriba, sin selección y con su barra fina escondida. */
+function freshOcrText() {
+  const box = ocrTextEl?.parentElement;
+  const sel = window.getSelection?.();
+  if (sel?.rangeCount && typeof ocrTextEl?.contains === 'function' && ocrTextEl.contains(sel.anchorNode)) sel.removeAllRanges();
+  if (document.activeElement === ocrTextEl) ocrTextEl.blur?.();
+  if (box && typeof box.toggleAttribute === 'function') {
+    box.scrollTop = 0;
+    requestAnimationFrame(() => ocrScrollFades(box));
+    setTimeout(() => ocrScrollFades(box), 450);
+  }
+}
+
+/** Arriba o abajo hay más texto: se desvanece en vez de cortarse; al desplazar se ve la barra fina. */
+function ocrScrollFades(box) {
+  const more = box.scrollHeight - box.clientHeight;
+  box.toggleAttribute('data-more-up', box.scrollTop > 2);
+  box.toggleAttribute('data-more-down', more > 2 && box.scrollTop < more - 2);
+}
+let ocrScrollTimer = null;
+function onOcrScroll(e) {
+  const box = e.currentTarget;
+  ocrScrollFades(box);
+  box.setAttribute('data-scrolling', '');
+  clearTimeout(ocrScrollTimer);
+  ocrScrollTimer = setTimeout(() => box.removeAttribute('data-scrolling'), 800);
 }
 
 function sendOcrToTranslator() {
@@ -949,6 +1017,9 @@ export function initAiQuick() {
   ocrTranslateBtnEl = $('ai-ocr-translate-btn');
   ocrAskBtnEl = $('ai-ocr-ask-btn');
   ocrTextEl = $('ai-ocr-text');
+  const ocrBox = ocrTextEl?.parentElement;
+  if (typeof ocrBox?.addEventListener === 'function') ocrBox.addEventListener('scroll', onOcrScroll, { passive: true });
+  window.notch?.ocr?.onIslandFade?.(fadeIslandForScan);
   ocrWarningEl = $('ai-ocr-warning');
   ocrWarningTextEl = $('ai-ocr-warning-text');
   ocrLangSettingsBtnEl = $('ai-ocr-lang-settings');

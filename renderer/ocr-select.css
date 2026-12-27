@@ -1,4 +1,6 @@
-/* Pantalla de «Copiar texto»: la pantalla congelada, un velo suave y los controles. */
+/* Pantalla de «Copiar texto»: la pantalla congelada que Michi escanea y lo que se elige.
+   Todo lo que se mueve mientras lee va por el compositor (transform y opacidad): así el
+   lector no pierde procesador. Con «lite» (PC justo) o «still» (reducir movimiento) se aligera. */
 html, body {
   margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000;
   user-select: none; -webkit-user-select: none; cursor: crosshair;
@@ -7,55 +9,94 @@ html, body {
 }
 body.over-word { cursor: text; }
 body.zone-mode { cursor: crosshair; }
-#shot, #fx, #veil { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-/* brillo que recorre la pantalla mientras se lee: solo se mueve, no se repinta (no le quita procesador al lector) */
-#sweep {
-  position: fixed; left: 0; top: 0; width: 100vw; height: 440px; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.16) 50%, rgba(255,255,255,0) 100%);
-  transform: translateY(-460px); opacity: 0; will-change: transform;
-}
-body.ready[data-phase="reading"] #sweep { opacity: 1; animation: sweep 1500ms linear infinite; }
-/* en cuanto llegan los primeros renglones, ellos marcan el avance y el brillo se apaga (deja el procesador al lector) */
-body.ready.lit #sweep, body.ready[data-phase="ready"] #sweep { opacity: 0; transition: opacity 360ms ease; }
-body.swept #sweep { display: none; }
-@keyframes sweep { from { transform: translateY(-460px); } to { transform: translateY(calc(100vh + 20px)); } }
-/* el velo va aparte: el lienzo solo pinta renglones y selección (menos trabajo mientras lee) */
-#veil { background: rgba(112, 114, 124, 0.34); pointer-events: none; }
+#shot-blur, #reveal, #fx, #veil, #edge { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#shot-blur, #reveal, #veil, #band, #edge, #pill { pointer-events: none; }
+
+/* la pantalla: desenfocada debajo y, encima, la nítida que se va destapando de arriba abajo */
+#shot-blur { object-fit: fill; filter: blur(7px); transform: scale(1.015); opacity: 0; }
+#reveal { overflow: hidden; transform: translateY(-100vh); will-change: transform; opacity: 0; }
+#shot { position: absolute; inset: 0; width: 100vw; height: 100vh; object-fit: fill; transform: translateY(100vh); will-change: transform; }
+body.ready #shot-blur, body.ready #reveal { opacity: 1; }
+body.read #shot-blur, body.still #shot-blur, body.lite #shot-blur { display: none; }
+body.read #reveal, body.still #reveal, body.lite #reveal { transform: none !important; }
+body.read #shot, body.still #shot, body.lite #shot { transform: none !important; }
+
+/* el velo oscuro suave (con una zona, lo pinta el lienzo con su hueco) */
+#veil { background: rgba(6, 8, 14, 0.38); opacity: 0; transition: opacity 180ms ease; }
+body.ready #veil { opacity: 1; }
 body.zone-on #veil { display: none; }
-#shot { object-fit: fill; opacity: 0; }
-body.ready #shot { opacity: 1; }
+
+/* la luz que baja: cola suave, los colores de Michi que corren y un filo blanco */
+#band { position: fixed; left: 0; top: 0; width: 100vw; height: 172px; z-index: 2; transform: translateY(-200px); will-change: transform; opacity: 0; transition: opacity 260ms ease; }
+body.reading #band { opacity: 1; }
+#band .tail { position: absolute; left: 0; right: 0; top: 0; height: 160px; background: linear-gradient(180deg, rgba(90, 120, 255, 0) 0%, rgba(120, 140, 255, 0.2) 100%); }
+#band .beam { position: absolute; left: 0; right: 0; top: 150px; height: 20px; overflow: hidden; }
+#band .flow {
+  width: 300vw; height: 100%; filter: blur(8px);
+  background: linear-gradient(90deg, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c);
+  animation: flow 3.6s linear infinite; will-change: transform;
+}
+#band .core { position: absolute; left: 0; right: 0; top: 159px; height: 2px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.55); }
+body.waiting #band .beam, body.waiting #band .core { animation: breathe 1.2s ease-in-out infinite; }
+@keyframes flow { from { transform: translateX(-200vw); } to { transform: translateX(-100vw); } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+body.still #band, body.lite #band .beam { display: none; }
+body.lite.waiting #band .core { animation: none; }
+
+/* el borde de la pantalla se ilumina (como la isla cuando la IA trabaja) */
+#edge {
+  z-index: 2; opacity: 0; transition: opacity 600ms ease; overflow: hidden;
+  -webkit-mask-image:
+    linear-gradient(180deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px),
+    linear-gradient(0deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px),
+    linear-gradient(90deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px),
+    linear-gradient(270deg, #000 0, rgba(0, 0, 0, 0.55) 3px, rgba(0, 0, 0, 0.18) 22px, transparent 64px);
+}
+#edge .spin {
+  position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
+  background: conic-gradient(from 0deg, #ff9a3c, #ff5e8a, #b36bff, #5b8cff, #36d1e6, #ff9a3c);
+  animation: spin 5s linear infinite; will-change: transform;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+body.ready #edge { opacity: 0.85; transition-duration: 220ms; }
+body.ready.read #edge { opacity: 0.38; transition-duration: 600ms; }
+body.still #edge .spin, body.lite #edge .spin { animation: none; }
+body.still.ready #edge { opacity: 0.45; }
+
+/* al cerrar (Esc, copiar, fallo): todo se apaga junto y la luz vuelve a la isla */
+body.leaving #veil, body.leaving #band, body.leaving #edge, body.leaving #shot-blur, body.leaving #fx, body.leaving #bar, body.leaving #size {
+  opacity: 0 !important; transition: opacity 200ms ease !important;
+}
+body.leaving #reveal, body.leaving #shot { transform: none !important; }
+/* al copiar: se apaga todo menos lo que vuela a la isla */
+body.copying #veil, body.copying #band, body.copying #edge, body.copying #shot-blur, body.copying #bar, body.copying #size {
+  opacity: 0 !important; transition: opacity 200ms ease !important;
+}
+body.copying #reveal, body.copying #shot { transform: none !important; }
+
+#pill { position: fixed; z-index: 4; }
+.sr-only { position: fixed; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .pill {
   position: fixed; z-index: 3; display: flex; align-items: center; gap: 10px;
-  background: rgba(22, 22, 24, 0.9); color: #f5f5f7;
-  border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
-  backdrop-filter: blur(18px) saturate(1.6);
+  background: rgba(14, 14, 16, 0.94); color: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
-#hint {
-  top: 52px; left: 50%; transform: translate(-50%, -8px); opacity: 0;
-  padding: 10px 22px; font-size: 15px; font-weight: 600; letter-spacing: 0.1px; white-space: nowrap;
-  transition: opacity 220ms ease, transform 320ms cubic-bezier(.2, .9, .3, 1.2);
-}
-body.ready #hint { opacity: 1; transform: translate(-50%, 0); }
-body:not([data-main="true"]) #hint { display: none; }
-#hint .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; display: none; }
-body[data-phase="reading"] #hint .dot { display: block; animation: pulse 900ms ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
-
 .bar {
   padding: 6px; gap: 6px; font-size: 15px; font-weight: 600;
   opacity: 0; transform: translateY(6px) scale(.98);
   transition: opacity 160ms ease, transform 260ms cubic-bezier(.2, .9, .3, 1.2);
 }
 .bar.show { opacity: 1; transform: none; }
-.bar .count { padding: 0 8px 0 14px; color: rgba(245, 245, 247, 0.72); font-weight: 500; white-space: nowrap; }
+.bar .count { padding: 0 8px 0 14px; color: rgba(245, 245, 247, 0.62); font-weight: 500; white-space: nowrap; }
 .bar button {
-  font: inherit; color: #f5f5f7; background: rgba(255, 255, 255, 0.10); border: 0; border-radius: 999px;
+  font: inherit; color: #f5f5f7; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 999px;
   padding: 9px 18px; cursor: pointer; transition: background 120ms ease, transform 120ms ease;
 }
-.bar button:hover { background: rgba(255, 255, 255, 0.18); }
-.bar button:active { transform: scale(.96); }
+.bar button:hover { background: rgba(255, 255, 255, 0.2); }
+.bar button:active { transform: scale(.94); }
+.bar button:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55); }
 .bar button.primary { background: #fff; color: #111; }
 .bar button.primary:hover { background: #e9e9ee; }
 .bar button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.28); }

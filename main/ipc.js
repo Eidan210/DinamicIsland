@@ -473,6 +473,8 @@ function registerIpcHandlers() {
   const windowsNotifications = require('./windows-notifications');
   onRendererRequest('ocr:start', (opts) => ocr.startOcrCapture(opts && typeof opts === 'object' ? opts : {}));
   onRendererMessage('ocr:cancel', () => ocr.cancelOcrCapture());
+  onRendererMessage('ocr:card-shown', () => ocr.cardShown());
+  onRendererMessage('ocr:island-faded', () => ocr.islandFadedOut());
   onRendererRequest('ocr:status', () => ocr.getOcrStatus());
   onRendererRequest('ocr:copy', (text) => ocr.copyOcrText(typeof text === 'string' ? text : ''));
   onRendererMessage('ocr:open-language-settings', () => ocr.openOcrLanguageSettings());
