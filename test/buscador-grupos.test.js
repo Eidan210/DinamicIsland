@@ -42,3 +42,9 @@ test('cada acción lleva grupo y la isla crece justo lo que ocupan', () => {
   assert.equal(make('panelInicio', { open: true, dataset: { alto: '260' } }), 260);
   assert.equal(make('iaRapida', { open: true, dataset: { alto: '400' } }), 200);
 });
+
+test('la altura de cada cuadro no se escribe en la isla: recalcularía el panel entero', () => {
+  const lienzo = read('renderer/modules/michi-lienzo.js');
+  assert.doesNotMatch(lienzo, /island\.style\.setProperty\('--michi-lienzo-ahora'/);
+  assert.match(lienzo, /if \(search\?\.open\) search\.style\.setProperty\('--michi-lienzo-ahora'/);
+});

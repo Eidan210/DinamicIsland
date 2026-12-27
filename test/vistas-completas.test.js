@@ -34,3 +34,9 @@ test('Gaming: RAM y disco siempre, y las filas de la gráfica solo si se puede m
   assert.equal(html.match(/class="gaming-metric[^"]*" data-needs-gpu/g).length, 3);
   assert.match(read('renderer/modules/gaming.js'), /\.gaming-metric\[data-needs-gpu\]'\)\) row\.hidden = !g;/);
 });
+
+test('el color de letra no se cambia en el panel entero: cientos de transiciones a la vez trababan medio segundo', () => {
+  const panel = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel]) => /#island#island(?:\[[^\]]+\])*(?: > \.panel)?\s*$/.test(sel));
+  assert.ok(panel.length >= 3);
+  for (const [, sel, body] of panel) assert.doesNotMatch(body, /(?:^|[;\s])(?:color|font[\w-]*)\s*:/, sel);
+});

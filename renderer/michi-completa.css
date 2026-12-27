@@ -14,8 +14,8 @@ html[data-michi-marco="on"]:root #stage #island#island > .panel {
   --mc-3: rgba(255, 255, 255, 0.36);
 }
 html[data-michi-marco="on"]:root #stage #island#island { border-radius: 46px; }
-html[data-michi-marco="on"]:root #stage #island#island > .panel { padding: 0 18px 18px; border-radius: 46px; color: var(--mc-text); }
-html[data-michi-marco="on"]:root #stage #island#island .home-backdrop { display: none; }
+html[data-michi-marco="on"]:root #stage #island#island > .panel { padding: 0 18px 18px; border-radius: 46px; }
+html[data-michi-marco="on"]:root #stage #island#island .home-backdrop { visibility: hidden; }
 html[data-michi-marco="on"]:root #stage #island#island .views { border-radius: 0; }
 html[data-michi-marco="on"]:root #stage #island#island[data-view-tab="music"],
 html[data-michi-marco="on"]:root #stage #island#island[data-view-tab="music"] > .panel { --panel-height: 340px; }

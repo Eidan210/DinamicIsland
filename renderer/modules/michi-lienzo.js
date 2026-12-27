@@ -530,7 +530,7 @@ function setDomSize(s) {
 }
 
 function clearDomSize() {
-  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius', '--michi-lienzo-w', '--michi-lienzo-h', '--michi-lienzo-r', '--michi-lienzo-ahora']) island.style.removeProperty(p);
+  for (const p of ['width', 'height', 'min-width', 'max-width', 'border-radius', '--michi-lienzo-w', '--michi-lienzo-h', '--michi-lienzo-r']) island.style.removeProperty(p);
 }
 
 /** ¿Este gesto es de una ventana abierta sobre el panel (el buscador, Control rápido…)? */
@@ -823,7 +823,9 @@ function frame(ms) {
       if (reduced) isl.snap(shape.w, shape.h, shape.r);
       setDomSize(shape);
     }
-    if (proto.startsWith('panel')) island.style.setProperty('--michi-lienzo-ahora', `${isl.h.x.toFixed(1)}px`); // el buscador crece al mismo paso
+    // el buscador crece al mismo paso. Va en su ventana y solo abierto: puesto en la isla, cada cuadro recalcularía todo el panel
+    const search = proto.startsWith('panel') && document.getElementById('action-palette');
+    if (search?.open) search.style.setProperty('--michi-lienzo-ahora', `${isl.h.x.toFixed(1)}px`);
     // los avisos chicos toman el ancho justo de lo que muestran (Focus con la hora, Claude, teclas, batería…)
     fitShape();
     if (proto.startsWith('panel')) hoverFrame(proto, ctx, isl, isl.data, dt);
