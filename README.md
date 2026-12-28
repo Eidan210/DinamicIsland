@@ -124,7 +124,7 @@ Todo el detalle, plegado por temas. Haz clic en uno para abrirlo.
 - **Node.js 22.12 o superior.** Electron 44 no arranca con versiones más antiguas. Descárgalo en <https://nodejs.org> (la versión LTS) y comprueba con `node --version`.
 - **.NET 8 SDK**, para compilar el helper de Windows (WinHelper). Descárgalo en <https://dotnet.microsoft.com/download/dotnet/8.0> y comprueba con `dotnet --list-sdks` (debe aparecer una versión 8.x).
 - **Git.**
-- **Para la IA (opcional):** el instalador de Windows x64 incluye el motor local. Elige **Local** en Chat o **Nota → Memoria** para descargar Qwen3.5 4B una vez (2,7 GB). También puedes conectar [Claude Code](https://code.claude.com), Antigravity (`agy`), Gemini CLI (`gemini`) o [Codex CLI](https://developers.openai.com/codex/auth) con tu cuenta de ChatGPT.
+- **Para la IA (opcional):** el instalador de Windows x64 incluye el motor local. Elige **Local** en Chat o **Nota → Memoria** para descargar Qwen3.5 4B una vez (2,8 GB). También puedes conectar [Claude Code](https://code.claude.com), Antigravity (`agy`), Gemini CLI (`gemini`) o [Codex CLI](https://developers.openai.com/codex/auth) con tu cuenta de ChatGPT.
 
 ### Instalar
 

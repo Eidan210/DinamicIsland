@@ -5,29 +5,44 @@ const path = require('node:path');
 const net = require('node:net');
 const os = require('node:os');
 const { createHash, randomUUID } = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
 const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { setTimeout: delay } = require('node:timers/promises');
 
-// El modelo de texto: Qwen3.5 4B, Apache 2.0. En un portátil con RTX 3050 acertó 79 de 93 encargos de Michi y
-// Qwen3, 72 (scripts/comparar-modelos.cjs). `args` son sus ajustes del motor:
+// El modelo de texto: Qwen3.5 4B, Apache 2.0. En un portátil con RTX 3050 acertó 77 de 93 encargos de Michi y
+// Qwen3, 71 (scripts/comparar-modelos.cjs). `args` son sus ajustes del motor:
 //   --reasoning off: puede «pensar» antes de contestar, y aquí tiene que responder directo.
 //   --ctx-checkpoints 4: guarda copias de su estado para no releer la charla; el motor dejaría hasta 32, que en
 //   una conversación larga suman cientos de MB de RAM. Con cuatro retoma igual desde el último mensaje.
+// `fast`: este archivo trae además la pieza (MTP) que propone las palabras siguientes; el modelo las comprueba de un
+// golpe y las que acierta salen gratis. En ese portátil escribe 51 tokens por segundo contra 37, y proponer dos ganó
+// a una y a tres (scripts/medir-velocidad.cjs --escritura). Solo con tarjeta dedicada: el procesador iría más lento.
 const model = Object.freeze({
   name: 'Qwen3.5 4B',
-  file: 'Qwen3.5-4B-Q4_K_M.gguf',
-  bytes: 2_740_937_888,
-  hash: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
-  source: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/',
+  file: 'Qwen3.5-4B-MTP-Q4_K_M.gguf',
+  bytes: 2_834_975_040,
+  hash: '3874209241c9a397e2f62cd3f70f80fd2dfbf0dfccb6838416bdb48a714e8630',
+  source: 'https://huggingface.co/unsloth/Qwen3.5-4B-MTP-GGUF/resolve/86835bf9949e4d14d6860f7910b1340ad4f271a9/',
+  remote: 'Qwen3.5-4B-Q4_K_M.gguf', // en el servidor se llama como el que no la trae
+  fast: Object.freeze(['--spec-type', 'draft-mtp', '--spec-draft-n-max', '2']),
   args: Object.freeze(['--reasoning', 'off', '--ctx-checkpoints', '4']),
   // El chat abre ya con sitio para una charla: crecer obliga a cerrar y abrir el modelo a mitad. Aquí cuesta poco,
   // porque solo 8 de sus 32 capas guardan algo por cada palabra (32 KB por token, contra unos 147 de Qwen3).
   chatContext: 4096,
 });
 
-// El de antes. Quien ya lo tiene sigue con él hasta que quiera cambiar, y solo se borra si lo pide.
+// Los de antes. Quien ya tiene uno sigue con él hasta que quiera cambiar, y solo se borran si lo pide.
+const plainModel = Object.freeze({
+  name: model.name,
+  formerly: 'la versión anterior de Qwen3.5',
+  file: 'Qwen3.5-4B-Q4_K_M.gguf',
+  bytes: 2_740_937_888,
+  hash: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+  source: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/',
+  args: model.args,
+  chatContext: model.chatContext,
+});
 const previousModel = Object.freeze({
   name: 'Qwen3 4B',
   file: 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf',
@@ -69,6 +84,17 @@ function timingLine({ asked, ready, first, end, pieces, warm, gpu, context, read
   return `[ia local] ${warm ? 'motor ya abierto' : `abrir el motor ${secs(ready - asked)}`} · leer la pregunta ${secs(first - ready)}`
     + (read === undefined ? '' : ` (${read} tokens, ${reused || 0} ya leídos)`)
     + ` · escribir ${secs(end - first)}${speed ? ` (${speed} trozos por segundo)` : ''} · ${gpu === 'off' ? 'procesador' : 'tarjeta gráfica'} · contexto ${context}`;
+}
+
+/** ¿Hay una tarjeta dedicada en la lista del motor (--list-devices)? Una integrada comparte la RAM, y ahí no está medido. */
+const dedicatedCard = devices => /nvidia|geforce|quadro|\bRTX\b|radeon(?:\(tm\))? (?:rx|pro)|\barc(?:\(tm\))? (?:pro )?[ab]\d/i.test(devices);
+
+/** Se le pregunta al propio motor. Si no contesta, se abre sin la escritura rápida: funciona igual. */
+function findDedicatedCard(executable) {
+  return new Promise(resolve => {
+    execFile(executable, ['--list-devices'], { cwd: path.dirname(executable), windowsHide: true, timeout: 8000 },
+      (error, stdout) => resolve(!error && dedicatedCard(String(stdout))));
+  });
 }
 
 /** GPU: «auto» deja que llama.cpp suba todas las capas que quepan; «off» usa solo el procesador. */
@@ -305,15 +331,19 @@ const PREPARE = Object.freeze([
 ]);
 const PREPARE_SCHEMA = Object.freeze({ type: 'object', additionalProperties: false, required: ['listo'], properties: { listo: { type: 'boolean' } } });
 
-const TEXT_PACKS = Object.freeze({ model, previousModel });
+const TEXT_PACKS = Object.freeze({ model, previous: Object.freeze([plainModel, previousModel]) }); // del mejor al más viejo
 
-function createLocalAi({ directory, executable, packs: { model, previousModel } = TEXT_PACKS, reuse = [], onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now, log = () => {} }) {
+function createLocalAi({ directory, executable, packs: { model, previous } = TEXT_PACKS, reuse = [], onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now, log = () => {} }) {
   const engineMissing = () => !fs.existsSync(executable);
   const text = createDownloader({ directory, pack: model, reuse, onChange: () => onState(getState()) });
-  const previousFiles = [previousModel.file, `${previousModel.file}.part`].map(file => path.join(directory, file));
+  const filesOf = pack => [pack.file, `${pack.file}.part`].map(file => path.join(directory, file));
   const sizeOf = file => fs.statSync(file, { throwIfNoEntry: false })?.size || 0;
-  const previousReady = () => sizeOf(previousFiles[0]) === previousModel.bytes;
-  let fellBack = false; // el nuevo no abre en este PC: se sigue con el de antes hasta cerrar Michi o volver a probar
+  const bytesOf = pack => filesOf(pack).reduce((sum, file) => sum + sizeOf(file), 0);
+  /** Los que están completos en el disco, del mejor al más viejo. */
+  const installed = () => [model, ...previous].filter(pack => sizeOf(filesOf(pack)[0]) === pack.bytes);
+  const broken = new Set(); // los que no abren en este PC: se sigue con uno de antes hasta cerrar Michi o volver a probar
+  let card = null; // ¿hay tarjeta dedicada? Se averigua una vez, la primera que hace falta
+  let slow = false; // la escritura rápida no cupo en la tarjeta: se abre sin ella hasta cerrar Michi o volver a probar
   let preparing = null;
   const vision = createDownloader({ directory, pack: visionModel, onChange: () => onVisionState(getVisionState()) });
   let server;
@@ -325,23 +355,31 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
   let background = null; // un trabajo de fondo en marcha: cede en cuanto alguien pregunta algo
   const until = { section: 0, other: 0 }; // hasta cuándo lo necesita la sección de IA y hasta cuándo las demás funciones
 
-  /** El modelo que responde: el nuevo si está, y si no, el de antes. */
-  function inUse() { return previousReady() && (fellBack || !text.ready()) ? previousModel : model; }
-  const textReady = () => !engineMissing() && (text.ready() || previousReady());
+  /** El modelo que responde: el mejor de los que están y abren. */
+  function inUse() {
+    const there = installed();
+    return there.find(pack => !broken.has(pack.file)) || there[0] || model;
+  }
+  const textReady = () => !engineMissing() && installed().length > 0;
+  /** Los más viejos que el que responde y que siguen ocupando sitio. */
+  const leftovers = () => (textReady() ? previous.slice(previous.indexOf(inUse()) + 1).filter(pack => bytesOf(pack)) : []);
 
   /**
-   * `upgrade`: respondes con el modelo de antes y así va el nuevo (sin bajar, bajando, no abrió…).
-   * `old`: ya usas el nuevo y el de antes sigue ocupando sitio.
+   * `upgrade`: respondes con un modelo de antes y así va el nuevo (sin bajar, bajando, no abrió…). Con `faster`, es el
+   * mismo modelo y solo escribe más rápido: no se ofrece si elegiste usar el procesador, donde no gana nada.
+   * `old`: los de antes que ya no se usan y siguen ocupando sitio.
    */
   function getState() {
     if (engineMissing()) return { name: model.name, total: model.bytes, phase: 'unavailable' };
     const next = text.state();
-    if (inUse() === previousModel) {
-      return { name: previousModel.name, total: previousModel.bytes, phase: 'ready',
-        upgrade: { name: model.name, ...next, ...(next.phase === 'ready' ? { phase: 'failed' } : {}) } };
-    }
-    const left = next.phase === 'ready' ? previousFiles.reduce((sum, file) => sum + sizeOf(file), 0) : 0;
-    return { name: model.name, ...next, ...(left ? { old: { name: previousModel.name, bytes: left } } : {}) };
+    const used = inUse();
+    const left = leftovers();
+    const old = left.length ? { old: { names: left.map(pack => pack.formerly || pack.name), bytes: left.reduce((sum, pack) => sum + bytesOf(pack), 0) } } : {};
+    if (used === model) return { name: model.name, ...next, ...old };
+    const faster = used.name === model.name;
+    const state = { name: used.name, total: used.bytes, phase: 'ready' };
+    if (faster && next.phase === 'missing' && gpu() === 'off') return { ...state, ...old };
+    return { ...state, ...old, upgrade: { name: model.name, faster, ...next, ...(next.phase === 'ready' ? { phase: 'failed' } : {}) } };
   }
 
   function getVisionState() {
@@ -353,7 +391,7 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
   async function download() {
     if (engineMissing()) return { ok: false };
     if (text.ready()) { // ya está: es «probar otra vez» con uno que no abrió
-      if (fellBack) { fellBack = false; onState(getState()); prepare(); }
+      if (broken.size) { broken.clear(); slow = false; onState(getState()); prepare(); }
       return { ok: true };
     }
     const result = await text.download();
@@ -373,15 +411,16 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
       .catch(() => {}).finally(() => { if (preparing === own) preparing = null; });
   }
 
-  /** Borra el modelo de antes, solo cuando lo pides y con el nuevo ya funcionando. */
+  /** Borra los modelos de antes, solo cuando lo pides y nunca el que está respondiendo. */
   async function removePrevious() {
-    if (!text.ready() || inUse() === previousModel) return { ok: false, error: `${previousModel.name} es el que Michi está usando.` };
-    if (server?.pack === previousModel.file) stopServer();
+    const left = leftovers();
+    if (!left.length) return { ok: false, error: `${inUse().name} es el que Michi está usando.` };
+    if (left.some(pack => server?.pack === pack.file)) stopServer();
     try {
-      for (const file of previousFiles) await fs.promises.rm(file, { force: true, maxRetries: 10, retryDelay: 200 });
+      for (const file of left.flatMap(filesOf)) await fs.promises.rm(file, { force: true, maxRetries: 10, retryDelay: 200 });
       return { ok: true };
     } catch {
-      return { ok: false, error: `No se pudo borrar ${previousModel.name}. Reinicia Michi e inténtalo otra vez.` };
+      return { ok: false, error: `No se pudo borrar ${left.map(pack => pack.formerly || pack.name).join(' ni ')}. Reinicia Michi e inténtalo otra vez.` };
     } finally { onState(getState()); }
   }
 
@@ -460,7 +499,9 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
     return true;
   }
 
-  function serverArgs(pack, port, alias, gpuMode, context) {
+  function hasCard() { return card ??= findDedicatedCard(executable); }
+
+  function serverArgs(pack, port, alias, gpuMode, context, fast) {
     const threads = String(Math.max(1, Math.min(6, os.availableParallelism() - 2)));
     return [
       '--model', path.join(directory, pack.file),
@@ -468,17 +509,17 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
       '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
       '--ctx-size', String(context), '--parallel', '1', '--threads', threads, '--no-webui', '--jinja',
       '--cache-ram', '0', // sin copias de las conversaciones anteriores en la RAM (guardaba hasta 8 GB)
-      ...gpuArgs(gpuMode), ...(pack.args || []),
+      ...gpuArgs(gpuMode), ...(pack.args || []), ...(fast ? pack.fast : []),
     ];
   }
 
-  async function startServer(pack, gpuMode, context, signal) {
+  async function startServer(pack, gpuMode, context, signal, fast = false) {
     const port = await portOnLoopback();
     signal.throwIfAborted();
     const key = randomUUID();
     const alias = `notch-${randomUUID()}`;
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
-    const child = spawn(executable, serverArgs(pack, port, alias, gpuMode, context),
+    const child = spawn(executable, serverArgs(pack, port, alias, gpuMode, context, fast),
       { cwd: path.dirname(executable), windowsHide: true, stdio: 'ignore', env: { ...env, LLAMA_API_KEY: key } });
     // En reposo, Michi va con prioridad baja y Windows se la pasa a lo que abre: el motor escribiría más lento hasta cerrarse.
     if (child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_NORMAL); } catch { /* ya se cerró, o ya la tenía */ } }
@@ -507,8 +548,17 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
     const mode = gpu() === 'off' ? 'off' : 'auto';
     if (server?.pack === pack.file && server.requested === mode && server.context >= context) return server;
     stopServer();
+    if (mode !== 'off' && pack.fast && !slow && await hasCard()) {
+      signal.throwIfAborted();
+      const quick = await startServer(pack, mode, context, signal, true);
+      if (quick) return Object.assign(quick, { requested: mode });
+    }
     const started = await startServer(pack, mode, context, signal);
-    if (started) return Object.assign(started, { requested: mode });
+    if (started) {
+      // Sin la pieza rápida sí cabe en la tarjeta: no se vuelve a perder el tiempo probándola.
+      if (mode !== 'off' && pack.fast && !slow && await hasCard()) { slow = true; log(`[ia local] ${pack.name} abrió sin la escritura rápida`); }
+      return Object.assign(started, { requested: mode });
+    }
     // Si la tarjeta gráfica no tiene memoria suficiente, el motor se cierra al
     // cargar: se intenta una vez más solo con el procesador.
     if (mode !== 'off') {
@@ -580,14 +630,15 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
     }
   }
 
-  /** Si el modelo nuevo no abre en este PC y el de antes sigue aquí, contesta el de antes. */
+  /** Si un modelo no abre en este PC y hay otro más viejo, contesta ese. */
   async function generateOrFallBack(messages, onText, cancellation, options) {
     try { return await generateOnce(messages, onText, cancellation, options); } catch (error) {
-      if (error.pack !== model.file || fellBack || !previousReady()) throw error;
-      fellBack = true;
-      log(`[ia local] ${model.name} no abrió: sigue ${previousModel.name}`);
+      const failed = error.pack && installed().find(pack => pack.file === error.pack);
+      if (!failed || !installed().some(pack => pack !== failed && !broken.has(pack.file))) throw error;
+      broken.add(failed.file);
+      log(`[ia local] ${failed.file} no abrió: sigue ${inUse().file}`);
       onState(getState());
-      return generateOnce(messages, onText, cancellation, options);
+      return generateOrFallBack(messages, onText, cancellation, options);
     }
   }
 
@@ -684,4 +735,4 @@ function syncLocalAiSection() {
 }
 
 module.exports = { createLocalAi, timingLine, estimateTokens, contextFor, KEEP, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, syncLocalAiSection,
-  localAiPid: () => notchLocalAi?.pid() || null, testFolder, model, previousModel, visionModel, packFiles, packBytes, gpuArgs };
+  localAiPid: () => notchLocalAi?.pid() || null, testFolder, model, plainModel, previousModel, visionModel, findDedicatedCard, dedicatedCard, packFiles, packBytes, gpuArgs };

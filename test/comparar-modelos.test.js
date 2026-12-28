@@ -106,6 +106,7 @@ test('Una descarga que se corta sigue desde donde iba y se comprueba con su SHA-
 const ENGINE = `#!${process.execPath}
 const http = require('node:http'), fs = require('node:fs');
 const args = process.argv.slice(2), arg = name => args[args.indexOf(name) + 1];
+if (process.argv.includes('--list-devices')) { console.log('Available devices:\\n  Vulkan0: NVIDIA GeForce RTX 3050 6GB Laptop GPU (6144 MiB, 5700 MiB free)'); process.exit(); }
 fs.appendFileSync(__dirname + '/log.jsonl', JSON.stringify({ args }) + '\\n');
 if (fs.existsSync(__dirname + '/sin-tarjeta') && arg('--n-gpu-layers') !== '0') { console.error('ErrorOutOfDeviceMemory'); process.exit(1); }
 if (fs.existsSync(__dirname + '/no-abre')) { console.error('unknown model architecture'); process.exit(1); }
@@ -152,7 +153,7 @@ test('El motor se abre y se le pregunta igual que en la app', unix, async () => 
   delete myAsk.body.seed; // lo único de más: la semilla, para que repetir la prueba dé lo mismo
   assert.deepEqual({ ...myAsk.body, model: '*' }, { ...appAsk.body, model: '*' });
   assert.equal(myAsk.key, true);
-  assert.deepEqual(compare.engineArgs({ pack: compare.MODELS[1], directory: folder }, { port: 1, alias: 'a', context: 2048, gpu: 'auto' }).slice(-4), ['--reasoning', 'off', '--ctx-checkpoints', '4']);
+  assert.deepEqual(compare.engineArgs({ pack: compare.MODELS[1], directory: folder }, { port: 1, alias: 'a', context: 2048, gpu: 'auto', fast: true }).slice(-8), ['--reasoning', 'off', '--ctx-checkpoints', '4', '--spec-type', 'draft-mtp', '--spec-draft-n-max', '2']);
   fs.rmSync(folder, { recursive: true });
 });
 

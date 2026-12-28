@@ -22,7 +22,7 @@ const readline = require('node:readline');
 const { randomUUID } = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const { createDownloader, contextFor, gpuArgs, testFolder, model: current, previousModel } = require('../main/local-ai');
+const { createDownloader, contextFor, gpuArgs, testFolder, findDedicatedCard, model: current, plainModel, previousModel } = require('../main/local-ai');
 const brain = require('../main/plus/know-me-ai-core');
 const memory = require('./probar-memoria.cjs');
 
@@ -38,14 +38,8 @@ const MODELS = Object.freeze([
     source: 'https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/',
   },
 ]);
-// El mismo Qwen3.5 4B, de la misma cuenta y con la misma compresión, pero con la pieza (MTP) que propone las palabras
-// siguientes: el modelo las comprueba de un golpe y las que acierta salen gratis. Lo mide medir-velocidad.cjs --escritura.
-const FAST = Object.freeze({
-  ...current, name: 'Qwen3.5 4B con MTP', file: 'Qwen3.5-4B-MTP-Q4_K_M.gguf', bytes: 2_834_975_040,
-  hash: '3874209241c9a397e2f62cd3f70f80fd2dfbf0dfccb6838416bdb48a714e8630',
-  source: 'https://huggingface.co/unsloth/Qwen3.5-4B-MTP-GGUF/resolve/86835bf9949e4d14d6860f7910b1340ad4f271a9/',
-  remote: 'Qwen3.5-4B-Q4_K_M.gguf',
-});
+// El Qwen3.5 4B de antes, sin la pieza (MTP) que propone palabras: solo lo usa medir-velocidad.cjs --escritura.
+const PLAIN = Object.freeze({ ...plainModel, name: 'Qwen3.5 4B sin MTP' });
 const SEED = 7; // con la misma semilla, repetir la prueba da casi lo mismo
 const windows = process.platform === 'win32';
 
@@ -71,7 +65,7 @@ function locate(pack, folder) {
 function removeModels(folder) {
   const gone = [];
   if (memory.folders.some(place => path.resolve(place) === path.resolve(folder))) throw new Error('Esa es la carpeta de Michi: ahí no borro nada.');
-  for (const pack of [...MODELS, FAST]) {
+  for (const pack of [...MODELS, PLAIN]) {
     for (const name of [pack.file, `${pack.file}.part`]) {
       const file = path.join(folder, name);
       const bytes = sizeOf(file);
@@ -123,21 +117,21 @@ function freePort() {
 }
 
 /** Los mismos argumentos que serverArgs en main/local-ai.js (lo comprueba el test), más los de cada modelo. */
-function engineArgs({ pack, directory }, { port, alias, context, gpu }) {
+function engineArgs({ pack, directory }, { port, alias, context, gpu, fast }) {
   return ['--model', path.join(directory, pack.file), '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
     '--ctx-size', String(context), '--parallel', '1', '--threads', String(Math.max(1, Math.min(6, os.availableParallelism() - 2))),
-    '--no-webui', '--jinja', '--cache-ram', '0', ...gpuArgs(gpu), ...pack.args];
+    '--no-webui', '--jinja', '--cache-ram', '0', ...gpuArgs(gpu), ...pack.args, ...(fast ? pack.fast : [])];
 }
 
-async function openOnce(executable, place, context, gpu) {
+async function openOnce(executable, place, context, gpu, fast = false) {
   const started = Date.now();
   const port = await freePort();
   const key = randomUUID();
   const alias = `prueba-${randomUUID()}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
-  const child = spawn(executable, engineArgs(place, { port, alias, context, gpu }),
+  const child = spawn(executable, engineArgs(place, { port, alias, context, gpu, fast }),
     { cwd: path.dirname(executable), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, LLAMA_API_KEY: key } });
-  const engine = { child, gpu, alive: true, log: '', url: `http://127.0.0.1:${port}`, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, alias };
+  const engine = { child, gpu, fast, alive: true, log: '', url: `http://127.0.0.1:${port}`, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, alias };
   child.stderr.on('data', chunk => { engine.log = (engine.log + chunk).slice(-40_000); });
   const lost = () => { engine.alive = false; };
   child.once('error', lost);
@@ -155,8 +149,12 @@ async function openOnce(executable, place, context, gpu) {
   return engine;
 }
 
-/** Como la app: con la tarjeta gráfica y, si no cabe, otra vez solo con el procesador. */
+/** Como la app: con la tarjeta gráfica (y la escritura rápida, si la tarjeta es dedicada) y, si no cabe, solo con el procesador. */
 async function open(executable, place, context) {
+  if (place.pack.fast && await findDedicatedCard(executable)) {
+    const quick = await openOnce(executable, place, context, 'auto', true);
+    if (quick.loadMs !== undefined || stopNow.stopping) return quick;
+  }
   const first = await openOnce(executable, place, context, 'auto');
   if (first.loadMs !== undefined || stopNow.stopping) return first;
   const second = await openOnce(executable, place, context, 'off');
@@ -361,7 +359,7 @@ async function main(argv) {
   const say = text => console.log(text);
 
   if (argv.includes('borrar')) {
-    const there = [...MODELS, FAST].flatMap(({ file }) => [file, `${file}.part`]).map(name => path.join(folder, name)).filter(file => fs.existsSync(file));
+    const there = [...MODELS, PLAIN].flatMap(({ file }) => [file, `${file}.part`]).map(name => path.join(folder, name)).filter(file => fs.existsSync(file));
     if (!there.length) return say(`No hay modelos de la prueba en ${folder}`);
     there.forEach(file => say(`  ${path.basename(file)}  ${gb(sizeOf(file))}`));
     if (!yes(await question(`¿Borro estos archivos de ${folder}? Los que usa Michi no se tocan. (s/N) `))) return say('No borré nada.');
@@ -418,7 +416,7 @@ async function main(argv) {
   if (picked.some(place => !place.own)) say('Para borrar los modelos de la prueba: node scripts/comparar-modelos.cjs borrar');
 }
 
-module.exports = { MODELS, FAST, yes, question, gb, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
+module.exports = { MODELS, PLAIN, yes, question, gb, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
 
 if (require.main === module) {
   process.on('exit', () => stopNow.engine?.());

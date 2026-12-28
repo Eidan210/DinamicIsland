@@ -13,31 +13,39 @@ const notch = window.notch;
 
 const gb = bytes => (bytes / 1e9).toFixed(1).replace('.', ',') + ' GB';
 
-/** Respondes con el modelo de antes: cómo va el cambio al nuevo. Mientras tanto, todo sigue igual. */
-function describeUpgrade({ name, upgrade }) {
-  const next = upgrade.name.replace(/ \d+B$/, '');
+/** Respondes con un modelo de antes: cómo va el cambio al nuevo. Mientras tanto, todo sigue igual. */
+function describeUpgrade({ name: answering, upgrade }) {
+  // `faster`: es el mismo modelo en una versión que escribe más rápido, así que el nombre no los distingue.
+  const next = upgrade.faster ? 'la versión rápida' : upgrade.name.replace(/ \d+B$/, '');
+  const name = upgrade.faster ? 'la de ahora' : answering;
   switch (upgrade.phase) {
     case 'downloading': {
-      if (upgrade.verifying) return { detail: `Comprobando que ${next} está completo… Mientras, responde ${name}.`, button: null };
+      if (upgrade.verifying) return { detail: `Comprobando que ${next} está ${upgrade.faster ? 'completa' : 'completo'}… Mientras, responde ${name}.`, button: null };
       const percent = upgrade.total ? Math.min(100, Math.floor((Number(upgrade.received) || 0) / upgrade.total * 100)) : 0;
       return { detail: `Descargando ${next}… ${percent} % de ${gb(upgrade.total)}. Mientras, responde ${name}.`, button: 'Detener' };
     }
     case 'error': return { detail: `${upgrade.error || 'No se pudo completar la descarga.'} Mientras, responde ${name}.`, button: 'Reintentar' };
-    case 'failed': return { detail: `${next} no pudo abrirse en este PC, así que responde ${name}.`, button: 'Probar otra vez' };
+    case 'failed': return { detail: upgrade.faster ? `La versión rápida de ${upgrade.name.replace(/ \d+B$/, '')} no pudo abrirse en este PC, así que responde la de antes.` : `${next} no pudo abrirse en este PC, así que responde ${name}.`, button: 'Probar otra vez' };
     default: return {
-      detail: `${next} acertó más en las pruebas de Michi: 79 de 93, contra 72. ${upgrade.reuse ? 'Ya lo bajaste para la prueba de modelos: no hay que descargar nada.' : `Se descarga una vez (${gb(upgrade.total)}).`}`,
+      detail: `${upgrade.faster ? 'Hay una versión de este modelo que escribe más rápido con tarjeta gráfica dedicada: un 40 % más en un portátil con RTX 3050.' : `${next} acertó más en las pruebas de Michi: 77 de 93, contra 71.`} ${upgrade.reuse ? `Ya ${upgrade.faster ? 'la' : 'lo'} bajaste para la prueba de modelos: no hay que descargar nada.` : `Se descarga una vez (${gb(upgrade.total)}).`}`,
       button: `Cambiar a ${next}`,
     };
   }
+}
+
+/** Los de antes que ya no se usan: cuánto ocupan y el botón para borrarlos. */
+function describeOld({ names, bytes }) {
+  const list = names.join(' y ');
+  const text = list[0].toUpperCase() + list.slice(1);
+  if (names.length > 1) return { detail: `Listo. Responde, resume y traduce en tu equipo. ${text} ya no se usan y ocupan ${gb(bytes)}.`, button: 'Borrar los dos' };
+  return { detail: `Listo. Responde, resume y traduce en tu equipo. ${text} ya no se usa y ocupa ${gb(bytes)}.`, button: /^Qwen/.test(list) ? `Borrar ${list}` : 'Borrar la anterior' };
 }
 
 /** Texto y botón de una tarjeta según la fase de su descarga. */
 export function describePack(status, { premium = true, vision = false } = {}) {
   const total = Number(status?.total) || 0;
   if (!vision && status?.phase === 'ready' && status.upgrade) return describeUpgrade(status);
-  if (!vision && status?.phase === 'ready' && status.old) {
-    return { detail: `Listo. Responde, resume y traduce en tu equipo. ${status.old.name} ya no se usa y ocupa ${gb(status.old.bytes)}.`, button: `Borrar ${status.old.name}` };
-  }
+  if (!vision && status?.phase === 'ready' && status.old) return describeOld(status.old);
   if (vision && !premium) return { detail: 'Es parte de Michi Premium. Activa tu licencia para descargarlo.', button: null };
   switch (status?.phase) {
     case 'ready':
@@ -918,6 +926,7 @@ function init() {
     });
   }
   notch.plus.onAi(render);
+  $('setting-localAiGpu')?.addEventListener('change', () => setTimeout(load, 400)); // la versión rápida no se ofrece con «solo el procesador»
   for (const mode of ['subtitles', 'meeting']) {
     $(`btn-plus-listen-${mode}`).addEventListener('click', () => { void notch.plus.toggleListen(mode).then(load).catch(load); });
   }

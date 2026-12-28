@@ -7,8 +7,8 @@
 //  Michi la mandaba antes y como la manda ahora. Mide cuánto tarda en abrir, en
 //  escribir la primera palabra y cuántas palabras escribe por segundo. No descarga
 //  nada, no lee tus chats ni cambia nada de Michi. Ciérralo antes. Tarda unos 3 minutos.
-//    node scripts/medir-velocidad.cjs --escritura   ¿escribe más rápido Qwen3.5 con MTP? Solo mide la escritura.
-//    Descarga 2,83 GB (pregunta antes) a la carpeta de la prueba. Se borra con: comparar-modelos.cjs borrar
+//    node scripts/medir-velocidad.cjs --escritura   ¿cuánto acelera MTP al escribir? Mide Qwen3.5 sin MTP y con él.
+//    Si falta alguno de los dos, lo descarga (pregunta antes) a la carpeta de la prueba. Se borra con: comparar-modelos.cjs borrar
 //  Opciones: --carpeta=<donde están los modelos de la prueba>  --motor=<llama-server.exe>
 // =============================================================================
 
@@ -77,9 +77,9 @@ const WRITING = [
 ];
 const DRAFTS = [1, 2, 3]; // cuántas palabras propone cada vez: más no siempre es mejor
 
-/** Cada forma de abrirlo: el de hoy y el que lleva MTP, proponiendo 1, 2 o 3. */
-const variants = (base, fast) => [{ name: 'Como hoy', place: base },
-  ...DRAFTS.map(count => ({ name: `Con MTP, ${count}`, place: { ...fast, pack: { ...fast.pack, args: [...fast.pack.args, '--spec-type', 'draft-mtp', '--spec-draft-n-max', String(count)] } } }))];
+/** Cada forma de abrirlo: sin MTP y con él, proponiendo 1, 2 o 3. Michi usa 2. */
+const variants = (base, fast) => [{ name: 'Sin MTP', place: base },
+  ...DRAFTS.map(count => ({ name: `Con MTP, ${count}`, place: { ...fast, pack: { ...fast.pack, fast: [...fast.pack.fast.slice(0, -1), String(count)] } } }))];
 
 async function measureWriting(executable, { name, place }, { print, note }) {
   const card = await compare.graphics();
@@ -143,19 +143,20 @@ async function main(argv) {
   const executable = memory.engines.find(file => fs.existsSync(file));
   if (!executable) throw new Error(`No encuentro el motor. Corre antes «npm run prepare:local-ai» o usa --motor=…\n${memory.engines.join('\n')}`);
   const writing = argv.includes('--escritura');
-  const fast = writing && compare.locate(compare.FAST, folder);
-  const places = compare.MODELS.slice(writing ? 1 : 0, 2).map(pack => compare.locate(pack, folder)).filter(place => place.ready);
-  if (!places.length) throw new Error(`No encuentro ${writing ? '' : 'Qwen3 ni '}Qwen3.5 en Michi ni en ${folder}`);
+  const all = (writing ? [compare.PLAIN, compare.MODELS[1]] : compare.MODELS.slice(0, 2)).map(pack => compare.locate(pack, folder));
+  const places = writing ? all : all.filter(place => place.ready);
+  if (!places.length) throw new Error(`No encuentro Qwen3 ni Qwen3.5 en Michi ni en ${folder}`);
   const open = await compare.busy();
   if (open.length) throw new Error(`Está abierto: ${open.join(', ')}. Cierra Michi desde su icono junto al reloj y vuelve a correrlo.`);
   fs.mkdirSync(folder, { recursive: true });
-  if (writing && !fast.ready) {
+  const left = writing ? places.reduce((sum, place) => sum + place.left, 0) : 0;
+  if (left) {
     const disk = fs.statfsSync(folder);
     const free = disk.bavail * disk.bsize;
-    console.log(`Voy a descargar ${compare.gb(fast.left)} de huggingface.co en ${folder}\nTe quedan ${compare.gb(free)} libres en ese disco. Michi no cambia de modelo: es solo para medir.`);
-    if (free < fast.left + 2e9) throw new Error(`No alcanza: libera espacio hasta tener ${compare.gb(fast.left + 2e9)}.`);
+    console.log(`Voy a descargar ${compare.gb(left)} de huggingface.co en ${folder}\nTe quedan ${compare.gb(free)} libres en ese disco. Es solo para medir: no cambia nada de Michi.`);
+    if (free < left + 2e9) throw new Error(`No alcanza: libera espacio hasta tener ${compare.gb(left + 2e9)}.`);
     if (!compare.yes(await compare.question('¿Lo descargo? (s/N) '))) { console.log('No descargué nada.'); return; }
-    await compare.download(fast);
+    for (const place of places) if (!place.ready) await compare.download(place);
   }
   const card = await compare.graphics();
   const file = path.join(folder, `${writing ? 'escritura' : 'velocidad'}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`);
@@ -163,7 +164,7 @@ async function main(argv) {
   console.log('No uses la PC mientras tanto; Ctrl+C lo detiene.');
   const results = [];
   const tell = { print: text => console.log(text), note };
-  if (writing) for (const variant of variants(places[0], fast)) results.push(await measureWriting(executable, variant, tell));
+  if (writing) for (const variant of variants(...places)) results.push(await measureWriting(executable, variant, tell));
   else for (const place of places) results.push(await measure(executable, place, tell));
   const text = (writing ? writingSummary : summary)(results, card ? card.name : 'sin datos de la tarjeta');
   note(`\n${text}\n`);

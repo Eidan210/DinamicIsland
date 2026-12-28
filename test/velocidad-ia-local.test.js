@@ -10,13 +10,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createLocalAi, model, previousModel, timingLine, KEEP } = require('../main/local-ai');
+const { createLocalAi, model, plainModel, previousModel, timingLine, KEEP } = require('../main/local-ai');
 const { localTurns, MAX_CHARS, STEP_CHARS } = require('../main/local-chat');
 const speed = require('../scripts/medir-velocidad.cjs');
 
 const ENGINE = `#!${process.execPath}
 const http = require('node:http'), fs = require('node:fs');
 const arg = name => process.argv[process.argv.indexOf(name) + 1];
+if (process.argv.includes('--list-devices')) { console.log('Available devices:\\n  Vulkan0: NVIDIA GeForce RTX 3050 6GB Laptop GPU (6144 MiB, 5700 MiB free)'); process.exit(); }
 const log = line => fs.appendFileSync(__dirname + '/log', JSON.stringify(line) + '\\n');
 log({ start: Number(arg('--ctx-size')) });
 const cut = text => text.match(/\\s?\\p{L}{1,5}|\\s?\\p{N}|[^\\p{L}\\p{N}]/gu) || [];
@@ -203,20 +204,19 @@ test('El registro dice cuánto leyó, y sin ese dato queda como antes', () => {
   assert.match(timingLine(base), /leer la pregunta 1,0 s · escribir/);
 });
 
-test('Medir la escritura: el de hoy contra el mismo modelo con MTP, sin tocar lo que usa Michi', posix, async t => {
-  const { FAST, MODELS } = require('../scripts/comparar-modelos.cjs');
-  assert.notEqual(FAST.file, model.file, 'no se confunde con el de Michi');
-  assert.match(FAST.source, /^https:\/\/huggingface\.co\/unsloth\/[\w.-]+\/resolve\/[0-9a-f]{40}\/$/);
-  assert.match(FAST.hash, /^[0-9a-f]{64}$/);
-  assert.ok(!MODELS.includes(FAST), 'la otra prueba no lo ofrece');
+test('Medir la escritura: el mismo modelo sin MTP y con él, proponiendo una, dos o tres palabras', posix, async t => {
+  const { PLAIN, MODELS } = require('../scripts/comparar-modelos.cjs');
+  assert.deepEqual([PLAIN.file, MODELS[1].file], [plainModel.file, model.file]);
+  assert.ok(!MODELS.includes(PLAIN), 'la otra prueba no lo ofrece');
   const { directory, executable } = setup(t);
-  const list = speed.variants({ pack: model, directory }, { pack: FAST, directory });
-  assert.deepEqual(list.map(item => item.place.pack.args.slice(4)), [[], ...['1', '2', '3'].map(n => ['--spec-type', 'draft-mtp', '--spec-draft-n-max', n])]);
+  fs.closeSync(fs.openSync(path.join(directory, PLAIN.file), 'w'));
+  const list = speed.variants({ pack: PLAIN, directory }, { pack: model, directory });
+  assert.deepEqual(list.map(item => item.place.pack.fast || []), [[], ...['1', '2', '3'].map(n => ['--spec-type', 'draft-mtp', '--spec-draft-n-max', n])]);
   const results = [];
   for (const item of list.slice(0, 2)) results.push(await speed.measureWriting(executable, item, { print: () => {}, note: () => {} }));
   results[1].speed = 50;
   const text = speed.writingSummary([...results, { name: 'Con MTP, 3', failed: true }], 'PC de prueba');
-  assert.match(text, /Como hoy: 37 tokens por segundo\n/);
+  assert.match(text, /Sin MTP: 37 tokens por segundo\n/);
   assert.match(text, /Con MTP, 1: 50 tokens por segundo \(\+35 %\)/);
   assert.match(text, /Con MTP, 3: el motor no pudo abrirlo/);
 });

@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createLocalAi, model, previousModel } = require('../main/local-ai');
+const { createLocalAi, model, plainModel, previousModel } = require('../main/local-ai');
 const brain = require('../main/plus/know-me-ai-core');
 const phrases = require('../test/memoria-ia-frases.cjs');
 
@@ -39,7 +39,7 @@ function verdict(phrase, ops, facts) {
 
 async function main() {
   const executable = engines.find(file => fs.existsSync(file));
-  const directory = folders.find(folder => [model, previousModel].some(({ file }) => fs.existsSync(path.join(folder, file))));
+  const directory = folders.find(folder => [model, plainModel, previousModel].some(({ file }) => fs.existsSync(path.join(folder, file))));
   if (!executable) throw new Error(`No encuentro el motor. Corre antes «npm run prepare:local-ai» o usa --motor=…\n${engines.join('\n')}`);
   if (!directory) throw new Error(`No encuentro ${model.file}. Descarga Qwen en Michi (Chat › Local) o usa --modelos=…`);
   const ai = createLocalAi({ directory, executable, log: () => {} });
