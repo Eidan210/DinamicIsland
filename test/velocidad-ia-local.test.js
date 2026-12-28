@@ -202,3 +202,35 @@ test('El registro dice cuánto leyó, y sin ese dato queda como antes', () => {
   assert.match(timingLine({ ...base, read: 20, reused: 700 }), /leer la pregunta 1,0 s \(20 tokens, 700 ya leídos\)/);
   assert.match(timingLine(base), /leer la pregunta 1,0 s · escribir/);
 });
+
+test('Medir la escritura: el de hoy contra el mismo modelo con MTP, sin tocar lo que usa Michi', posix, async t => {
+  const { FAST, MODELS } = require('../scripts/comparar-modelos.cjs');
+  assert.notEqual(FAST.file, model.file, 'no se confunde con el de Michi');
+  assert.match(FAST.source, /^https:\/\/huggingface\.co\/unsloth\/[\w.-]+\/resolve\/[0-9a-f]{40}\/$/);
+  assert.match(FAST.hash, /^[0-9a-f]{64}$/);
+  assert.ok(!MODELS.includes(FAST), 'la otra prueba no lo ofrece');
+  const { directory, executable } = setup(t);
+  const list = speed.variants({ pack: model, directory }, { pack: FAST, directory });
+  assert.deepEqual(list.map(item => item.place.pack.args.slice(4)), [[], ...['1', '2', '3'].map(n => ['--spec-type', 'draft-mtp', '--spec-draft-n-max', n])]);
+  const results = [];
+  for (const item of list.slice(0, 2)) results.push(await speed.measureWriting(executable, item, { print: () => {}, note: () => {} }));
+  results[1].speed = 50;
+  const text = speed.writingSummary([...results, { name: 'Con MTP, 3', failed: true }], 'PC de prueba');
+  assert.match(text, /Como hoy: 37 tokens por segundo\n/);
+  assert.match(text, /Con MTP, 1: 50 tokens por segundo \(\+35 %\)/);
+  assert.match(text, /Con MTP, 3: el motor no pudo abrirlo/);
+});
+
+test('La descarga puede llamarse distinto en el servidor y en tu disco', posix, async t => {
+  const http = require('node:http');
+  const { createHash } = require('node:crypto');
+  const { createDownloader } = require('../main/local-ai');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'michi-nombre-'));
+  const asked = [];
+  const server = http.createServer((req, res) => { asked.push(req.url.split('?')[0]); res.end('modelo'); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.close(); fs.rmSync(directory, { recursive: true }); });
+  const pack = { name: 'x', file: 'aqui.gguf', remote: 'alla.gguf', bytes: 6, hash: createHash('sha256').update('modelo').digest('hex'), source: `http://127.0.0.1:${server.address().port}/` };
+  assert.equal((await createDownloader({ directory, pack, onChange() {} }).download()).ok, true);
+  assert.deepEqual([asked, fs.readdirSync(directory)], [['/alla.gguf'], ['aqui.gguf']]);
+});

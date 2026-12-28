@@ -7,6 +7,8 @@
 //  Michi la mandaba antes y como la manda ahora. Mide cuánto tarda en abrir, en
 //  escribir la primera palabra y cuántas palabras escribe por segundo. No descarga
 //  nada, no lee tus chats ni cambia nada de Michi. Ciérralo antes. Tarda unos 3 minutos.
+//    node scripts/medir-velocidad.cjs --escritura   ¿escribe más rápido Qwen3.5 con MTP? Solo mide la escritura.
+//    Descarga 2,83 GB (pregunta antes) a la carpeta de la prueba. Se borra con: comparar-modelos.cjs borrar
 //  Opciones: --carpeta=<donde están los modelos de la prueba>  --motor=<llama-server.exe>
 // =============================================================================
 
@@ -65,6 +67,62 @@ async function measure(executable, place, { print, note }) {
   return result;
 }
 
+// --- ¿Escribe más rápido con MTP? --------------------------------------------
+
+const WRITING = [
+  ['Explicar', 'Explícame qué es la programación orientada a objetos, con ejemplos de la vida diaria.'],
+  ['Código', 'Escribe en Java una clase CuentaBancaria con depositar, retirar y consultar saldo, y un main que la use.'],
+  ['Lista', 'Dame diez ideas de hábitos para estudiar mejor, cada una con una frase que diga por qué sirve.'],
+  ['Correo', 'Escribe un correo formal para pedirle a mi profesor dos días más de plazo para el proyecto final.'],
+];
+const DRAFTS = [1, 2, 3]; // cuántas palabras propone cada vez: más no siempre es mejor
+
+/** Cada forma de abrirlo: el de hoy y el que lleva MTP, proponiendo 1, 2 o 3. */
+const variants = (base, fast) => [{ name: 'Como hoy', place: base },
+  ...DRAFTS.map(count => ({ name: `Con MTP, ${count}`, place: { ...fast, pack: { ...fast.pack, args: [...fast.pack.args, '--spec-type', 'draft-mtp', '--spec-draft-n-max', String(count)] } } }))];
+
+async function measureWriting(executable, { name, place }, { print, note }) {
+  const card = await compare.graphics();
+  const engine = await compare.open(executable, place, 4096);
+  if (engine.loadMs === undefined) {
+    note(`\n================ ${name}\nNo abrió:\n${engine.log.trim().split('\n').slice(-12).join('\n')}\n`);
+    print(`  ${name}: el motor no pudo abrirlo`);
+    return { name, failed: true };
+  }
+  note(`\n================ ${name}\n`);
+  try {
+    // una de calentamiento: la primera vez que la tarjeta ve un modelo prepara sus programas
+    await compare.ask(engine, { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: 'Cuéntame un dato curioso de los gatos.' }], maxTokens: 60, temperature: 0.4 });
+    const speeds = [];
+    const firsts = [];
+    for (const [title, question] of WRITING) {
+      const answer = await compare.ask(engine, { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: question }], maxTokens: 400, temperature: 0.4 });
+      speeds.push(answer.speed);
+      firsts.push(answer.first);
+      note(`\n${title}: ${Math.round(answer.speed)} tokens por segundo\n${answer.text.trim()}\n`);
+    }
+    const now = card && await compare.graphics();
+    const result = { name, speed: speeds.reduce((sum, value) => sum + value, 0) / speeds.length, speeds, first: middle(firsts), gpu: engine.gpu,
+      ram: await compare.peakRam(engine.child.pid), vram: now ? now.used - card.used : null, load: engine.loadMs };
+    print(`  ${name}: ${Math.round(result.speed)} tokens por segundo`);
+    return result;
+  } finally { await compare.close(engine); }
+}
+
+function writingSummary(results, pc) {
+  const base = results[0];
+  const lines = ['----- copia desde aquí -----', `Escritura de Qwen3.5 4B · ${pc}`];
+  for (const result of results) {
+    if (result.failed) { lines.push('', `${result.name}: el motor no pudo abrirlo.`); continue; }
+    const gain = !base.failed && result !== base ? ` (${result.speed >= base.speed ? '+' : '−'}${Math.abs(Math.round((result.speed / base.speed - 1) * 100))} %)` : '';
+    lines.push('', `${result.name}: ${Math.round(result.speed)} tokens por segundo${gain}`,
+      `  ${WRITING.map(([title], index) => `${title} ${Math.round(result.speeds[index])}`).join(' · ')}`,
+      `  Primera palabra ${secs(result.first)} · abre en ${secs(result.load)} · RAM ${result.ram ? compare.gb(result.ram) : 'sin medir'} · tarjeta ${result.gpu === 'off' ? 'no cupo, usó el procesador' : result.vram === null ? 'sin medir' : compare.gb(Math.max(0, result.vram))}`);
+  }
+  lines.push('----- hasta aquí -----');
+  return lines.join('\n');
+}
+
 function summary(results, pc) {
   const lines = ['----- copia desde aquí -----', `Velocidad de la IA local · ${pc}`];
   for (const { name, failed, before: old, now: fresh } of results) {
@@ -84,23 +142,35 @@ async function main(argv) {
   const folder = path.resolve(argv.find(arg => arg.startsWith('--carpeta='))?.slice(10) || compare.defaultFolder());
   const executable = memory.engines.find(file => fs.existsSync(file));
   if (!executable) throw new Error(`No encuentro el motor. Corre antes «npm run prepare:local-ai» o usa --motor=…\n${memory.engines.join('\n')}`);
-  const places = compare.MODELS.slice(0, 2).map(pack => compare.locate(pack, folder)).filter(place => place.ready);
-  if (!places.length) throw new Error(`No encuentro Qwen3 ni Qwen3.5 en Michi ni en ${folder}`);
+  const writing = argv.includes('--escritura');
+  const fast = writing && compare.locate(compare.FAST, folder);
+  const places = compare.MODELS.slice(writing ? 1 : 0, 2).map(pack => compare.locate(pack, folder)).filter(place => place.ready);
+  if (!places.length) throw new Error(`No encuentro ${writing ? '' : 'Qwen3 ni '}Qwen3.5 en Michi ni en ${folder}`);
   const open = await compare.busy();
   if (open.length) throw new Error(`Está abierto: ${open.join(', ')}. Cierra Michi desde su icono junto al reloj y vuelve a correrlo.`);
-  const card = await compare.graphics();
   fs.mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, `velocidad-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`);
+  if (writing && !fast.ready) {
+    const disk = fs.statfsSync(folder);
+    const free = disk.bavail * disk.bsize;
+    console.log(`Voy a descargar ${compare.gb(fast.left)} de huggingface.co en ${folder}\nTe quedan ${compare.gb(free)} libres en ese disco. Michi no cambia de modelo: es solo para medir.`);
+    if (free < fast.left + 2e9) throw new Error(`No alcanza: libera espacio hasta tener ${compare.gb(fast.left + 2e9)}.`);
+    if (!compare.yes(await compare.question('¿Lo descargo? (s/N) '))) { console.log('No descargué nada.'); return; }
+    await compare.download(fast);
+  }
+  const card = await compare.graphics();
+  const file = path.join(folder, `${writing ? 'escritura' : 'velocidad'}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`);
   const note = text => fs.appendFileSync(file, text);
   console.log('No uses la PC mientras tanto; Ctrl+C lo detiene.');
   const results = [];
-  for (const place of places) results.push(await measure(executable, place, { print: text => console.log(text), note }));
-  const text = summary(results, card ? card.name : 'sin datos de la tarjeta');
+  const tell = { print: text => console.log(text), note };
+  if (writing) for (const variant of variants(places[0], fast)) results.push(await measureWriting(executable, variant, tell));
+  else for (const place of places) results.push(await measure(executable, place, tell));
+  const text = (writing ? writingSummary : summary)(results, card ? card.name : 'sin datos de la tarjeta');
   note(`\n${text}\n`);
-  console.log(`\n${text}\n\nLa charla completa está en:\n${file}`);
+  console.log(`\n${text}\n\n${writing ? 'Las respuestas completas están' : 'La charla completa está'} en:\n${file}`);
 }
 
-module.exports = { before, now, talk, measure, summary, QUESTIONS };
+module.exports = { before, now, talk, measure, summary, QUESTIONS, variants, measureWriting, writingSummary };
 
 if (require.main === module) {
   let stop = () => {};

@@ -55,7 +55,7 @@ const visionModel = Object.freeze({
 
 /** Archivos de un paquete (el modelo y, si lo tiene, su codificador de imágenes). */
 function packFiles(pack) {
-  return [pack, ...(pack.projector ? [pack.projector] : [])].map(({ file, bytes, hash, source }) => ({ file, bytes, hash, source }));
+  return [pack, ...(pack.projector ? [pack.projector] : [])].map(({ file, bytes, hash, source, remote }) => ({ file, bytes, hash, source, remote }));
 }
 
 function packBytes(pack) {
@@ -219,7 +219,7 @@ function createDownloader({ directory, pack, onChange, reuse = [] }) {
     if (received < entry.bytes) {
       // The download host may cache signed redirects. A fresh query also keeps
       // the resumed byte range independent of a previous request.
-      const url = `${entry.source}${entry.file}?download=true&request=${randomUUID()}`;
+      const url = `${entry.source}${entry.remote || entry.file}?download=true&request=${randomUUID()}`;
       resetTimeout();
       const response = await fetch(url, { signal, headers: received ? { Range: `bytes=${received}-` } : {} });
       const range = response.headers.get('content-range');
@@ -480,6 +480,8 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
     const child = spawn(executable, serverArgs(pack, port, alias, gpuMode, context),
       { cwd: path.dirname(executable), windowsHide: true, stdio: 'ignore', env: { ...env, LLAMA_API_KEY: key } });
+    // En reposo, Michi va con prioridad baja y Windows se la pasa a lo que abre: el motor escribiría más lento hasta cerrarse.
+    if (child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_NORMAL); } catch { /* ya se cerró, o ya la tenía */ } }
     const instance = { child, pack: pack.file, gpu: gpuMode, context, url: `http://127.0.0.1:${port}`, authorization: `Bearer ${key}`, alias };
     server = instance;
     const lost = () => { if (server === instance) server = null; };

@@ -38,6 +38,14 @@ const MODELS = Object.freeze([
     source: 'https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/',
   },
 ]);
+// El mismo Qwen3.5 4B, de la misma cuenta y con la misma compresión, pero con la pieza (MTP) que propone las palabras
+// siguientes: el modelo las comprueba de un golpe y las que acierta salen gratis. Lo mide medir-velocidad.cjs --escritura.
+const FAST = Object.freeze({
+  ...current, name: 'Qwen3.5 4B con MTP', file: 'Qwen3.5-4B-MTP-Q4_K_M.gguf', bytes: 2_834_975_040,
+  hash: '3874209241c9a397e2f62cd3f70f80fd2dfbf0dfccb6838416bdb48a714e8630',
+  source: 'https://huggingface.co/unsloth/Qwen3.5-4B-MTP-GGUF/resolve/86835bf9949e4d14d6860f7910b1340ad4f271a9/',
+  remote: 'Qwen3.5-4B-Q4_K_M.gguf',
+});
 const SEED = 7; // con la misma semilla, repetir la prueba da casi lo mismo
 const windows = process.platform === 'win32';
 
@@ -63,7 +71,7 @@ function locate(pack, folder) {
 function removeModels(folder) {
   const gone = [];
   if (memory.folders.some(place => path.resolve(place) === path.resolve(folder))) throw new Error('Esa es la carpeta de Michi: ahí no borro nada.');
-  for (const pack of MODELS) {
+  for (const pack of [...MODELS, FAST]) {
     for (const name of [pack.file, `${pack.file}.part`]) {
       const file = path.join(folder, name);
       const bytes = sizeOf(file);
@@ -353,7 +361,7 @@ async function main(argv) {
   const say = text => console.log(text);
 
   if (argv.includes('borrar')) {
-    const there = MODELS.flatMap(({ file }) => [file, `${file}.part`]).map(name => path.join(folder, name)).filter(file => fs.existsSync(file));
+    const there = [...MODELS, FAST].flatMap(({ file }) => [file, `${file}.part`]).map(name => path.join(folder, name)).filter(file => fs.existsSync(file));
     if (!there.length) return say(`No hay modelos de la prueba en ${folder}`);
     there.forEach(file => say(`  ${path.basename(file)}  ${gb(sizeOf(file))}`));
     if (!yes(await question(`¿Borro estos archivos de ${folder}? Los que usa Michi no se tocan. (s/N) `))) return say('No borré nada.');
@@ -410,7 +418,7 @@ async function main(argv) {
   if (picked.some(place => !place.own)) say('Para borrar los modelos de la prueba: node scripts/comparar-modelos.cjs borrar');
 }
 
-module.exports = { MODELS, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
+module.exports = { MODELS, FAST, yes, question, gb, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
 
 if (require.main === module) {
   process.on('exit', () => stopNow.engine?.());
