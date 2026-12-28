@@ -25,6 +25,7 @@
     "build:helper": "dotnet publish helpers/WinHelper -c Release -o helpers/WinHelper/publish",
     "build:helper:dist": "dotnet publish helpers/WinHelper -c Release --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -o out/installer-winhelper",
     "memoria:probar": "node scripts/probar-memoria.cjs",
+    "modelos:comparar": "node scripts/comparar-modelos.cjs",
     "prepare:local-ai": "node scripts/prepare-local-ai.cjs",
     "prepare:ocr": "node scripts/prepare-ocr.cjs",
     "pack": "npm run prepare:local-ai && npm run prepare:ocr && npm run build:helper:dist && electron-builder --win --x64 --dir --publish never",

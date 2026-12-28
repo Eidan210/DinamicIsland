@@ -75,4 +75,6 @@ async function main() {
   if (times.length) console.log(`Cada decisión, con el modelo ya abierto: ${(times[times.length >> 1] / 1000).toFixed(1)} s (la más lenta, ${(times.at(-1) / 1000).toFixed(1)} s)`);
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { verdict, engines, folders };
+
+if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
