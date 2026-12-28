@@ -135,7 +135,7 @@ function summarize(repos, now) {
 
 /** ¿Toca el aviso de la noche? Una vez al día, a partir de su hora y solo si hoy aún no hay commit. */
 function nightDue({ now, hour, told, view }) {
-  return Boolean(view?.show) && hour >= 0 && view.day === dayKey(now) && view.today === 0 && told !== view.day && new Date(now).getHours() >= hour;
+  return Boolean(view?.show) && view.known !== false && hour >= 0 && view.day === dayKey(now) && view.today === 0 && told !== view.day && new Date(now).getHours() >= hour;
 }
 
 /** Cuánto falta para volver a mirar: la vuelta normal o, si llega antes, la hora del aviso o la medianoche. */

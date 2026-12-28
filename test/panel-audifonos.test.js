@@ -114,14 +114,19 @@ describe('sección Audífonos con tres tarjetas', () => {
 });
 
 describe('hojita del modo eficiencia', () => {
-  it('es verde', () => {
+  it('es verde, sale al empezar y a los 3 s se va', () => {
     const isl = new M.Island(500, 6);
     isl.set('reposo'); isl.snap(M.SHAPES.reposo.w, M.SHAPES.reposo.h, M.SHAPES.reposo.r);
     isl.prev = null; isl.t = 40; isl.changedAt = 0;
     Object.assign(isl.data, { eco: 1, clock: '7:11', showClock: true, stateAt: 0 });
-    const { ctx, seen } = fakeCtx();
-    isl.draw(ctx);
-    assert.ok(seen.fills.includes('#30D158'));
-    assert.equal(seen.fills.includes('#0A84FF'), false);
+    const at = (t) => { isl.t = t; const { ctx, seen } = fakeCtx(); isl.draw(ctx); return seen.fills; };
+    at(40);
+    assert.ok(at(41).includes('#30D158'));
+    assert.equal(at(41).includes('#0A84FF'), false);
+    assert.equal(at(44).includes('#30D158'), false, 'el modo sigue, pero la isla queda limpia');
+    isl.data.eco = 0; at(45); isl.data.eco = 1; at(46);
+    assert.ok(at(47).includes('#30D158'), 'la próxima vez vuelve a salir');
+    isl.data.dots = true;
+    assert.equal(at(47.2).includes('#30D158'), false, 'con el micrófono o la cámara en uso mandan sus puntos');
   });
 });

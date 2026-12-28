@@ -210,36 +210,28 @@ describe('clima: Michi y la tarjeta', () => {
     assert.ok(sky({ updatedAt: NOW - 2 * 3_600_000 }));
   });
 
-  it('en reposo los grados van pegados a Michi; la hora, el cuadrito y la hojita a la izquierda, sin pisar nada', () => {
+  it('en reposo solo la hora y Michi en su cielo: el clima, la racha y las señales no cambian el ancho', () => {
     const { ctx } = fakeCtx();
     const base = { clock: '10:42', showClock: true };
     const S = sky({ code: 61, falls: { kind: 'lluvia', until: '18' } });
-    const plain = M.H.restLayout(ctx, base), rain = M.H.restLayout(ctx, { ...base, sky: S }), all = M.H.restLayout(ctx, { ...base, sky: S, eco: 1, streak: { show: true, today: 1 } });
-    assert.deepEqual([plain.temp, plain.moon], [null, null], 'sin clima, sin grados ni luna');
-    // a la medida de lo que lleva, sin huecos: y no cambia de ancho cada minuto (los números se miden como «8»)
-    assert.ok(plain.w < 176 && plain.w === M.H.restLayout(ctx, { ...base, clock: '11:11' }).w);
-    assert.ok(plain.free > plain.left + 6 && plain.free < plain.cat - 17.5 - 6, 'los puntos de micrófono y cámara caben en el hueco del medio');
-    assert.ok(rain.temp > 0 && rain.free > rain.left && rain.free < rain.temp, 'con clima la isla queda a la medida, con el hueco del medio para los puntos');
-    assert.ok(all.square < all.leaf && all.leaf < all.free && all.free + 9.9 < all.temp && all.temp < all.tempR, 'el hueco queda entre lo de la izquierda y los grados');
-    assert.ok(all.cat - all.tempR <= 24 && all.cat - all.tempR >= 14, 'los grados, a unos 6 px de Michi');
-    // el mismo margen a los dos lados: de la orilla a la hora y del borde de Michi (con lo que lleva) a la otra orilla
-    assert.equal(+(rain.w - rain.cat).toFixed(2), 31, 'con el paraguas: 18,5 de margen + 12,5 de paraguas');
-    assert.equal(+(plain.w - plain.cat).toFixed(2), 35.7, 'dormido sin clima: 18,5 de margen + 17,2 de Michi');
-    for (const temp of ['7°', '23°', '−12°']) for (const streak of [undefined, { show: true, today: 0 }]) {
-      const L = M.H.restLayout(ctx, { ...base, streak, sky: { ...S, temp } });
-      assert.ok(L.free > L.left && L.temp > L.left + 20, `${temp} cabe sin pisar la hora`);
-    }
-    const night = sky({ code: 0, night: true });
-    assert.ok(M.H.restLayout(ctx, { ...base, sky: night }).moon > 0);
-    const withDots = M.H.restLayout(ctx, { ...base, sky: night, dots: true }), noDots = M.H.restLayout(ctx, { ...base, sky: night });
-    assert.deepEqual([withDots.w, withDots.moon], [noDots.w, noDots.moon], 'los puntos de micrófono y cámara van en el hueco: la isla no cambia de tamaño y la luna se queda');
-    assert.ok(drawn('reposo', { sky: S }).words.includes('17°'));
+    const plain = M.H.restLayout(ctx, base), night = sky({ code: 0, night: true });
+    for (const extra of [{ sky: S }, { sky: night }, { sky: S, eco: 1, dots: true, streak: { show: true, today: 1 } }, { clock: '11:11' }]) assert.equal(M.H.restLayout(ctx, { ...base, ...extra }).w, plain.w);
+    assert.ok(plain.w < 150 && plain.cat + 20.5 < plain.w, 'más corta que antes, con Michi dentro');
+    // los dos puntos de micrófono y cámara (12,4 px) caben entre la hora y el cielo de Michi
+    const { ctx: c } = fakeCtx(); c.font = '600 15px x';
+    const end = plain.clockX + c.measureText('10:42').width, room = plain.cat - 20.5 - end;
+    assert.ok(room >= 18 && plain.free - 6.2 > end && plain.free + 6.2 < plain.cat - 20.5, `hueco de ${room}`);
+    const alone = M.H.restLayout(ctx, { ...base, showClock: false });
+    assert.deepEqual([alone.clock, alone.cat * 2 === alone.w], [false, true], 'sin la hora, Michi en el centro');
+    // los grados ya no van en la isla cerrada: salen al dejar el puntero encima
+    for (const s of [S, night, sky({}), null]) assert.deepEqual(drawn('reposo', { sky: s, streak: { show: true, today: 0, known: true } }).words.filter((w) => w !== 'z'), ['10:42']);
+    assert.ok(drawn('climaAbierto', { sky: S }).words.includes('17°'));
   });
 
   it('la tarjeta abierta dice lo mismo y cabe', () => {
     const S = sky({ code: 61, label: 'Lluvia', falls: { kind: 'lluvia', until: '18' } });
     const card = drawn('climaAbierto', { sky: S });
-    assert.equal(card.h, 64);
+    assert.equal(card.h, 72);
     assert.ok(card.words.includes('17°') && card.words.includes('Floridablanca · Lluvia') && card.words.includes(S.sub));
     const long = drawn('climaAbierto', { sky: sky({ city: 'San Cristóbal de las Casas de los Altos', label: 'Tormenta con granizo fuerte' }) });
     assert.ok(long.w <= 480 && long.words.some((w) => w.endsWith('…')));
@@ -250,7 +242,11 @@ describe('clima: Michi y la tarjeta', () => {
     let awake = 0; for (let t = 0; t < 24; t += 0.1) if (M.H.skyAwake(t, S)) awake += 0.1;
     assert.ok(awake > 6 && awake < 12, String(awake));
     const lienzo = read('renderer/modules/michi-lienzo.js');
-    assert.match(lienzo, /isl\.data\.sky\.wear \|\| isl\.data\.sky\.snow\) \? M\.H\.skyAwake/);
+    assert.match(lienzo, /awake: M\.H\.skySceneAwake\(isl\.t, isl\.data\.sky\)/);
+    for (const sky of [{ tone: 'noche', moon: true }, { tone: 'sol' }, { tone: 'nubes' }]) {
+      let busy = 0; for (let t = 0; t < 24; t += 0.05) if (M.H.skySceneAwake(t, sky)) busy += 0.05;
+      assert.ok(busy > 0.8 && busy < 4, `en el cielo Michi casi siempre está quieto: ${busy}`);
+    }
     assert.match(lienzo, /proto === 'reposo' \? restHolds\(\)/);
   });
 

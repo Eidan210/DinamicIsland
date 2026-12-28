@@ -104,7 +104,7 @@ const area = { x: 0, y: 0, w: 0, h: 0, calm: false };
 let mode = 'html';
 let proto = '';
 let hoverOpen = false; // el puntero lleva un momento sobre la isla cerrada: la actividad se ve abierta
-let restOpen = ''; // …o, con la isla en reposo, lo que hay debajo (el cuadrito de la racha)
+let restOpen = ''; // …o, con la isla en reposo, lo que hay debajo (el clima con el commit de hoy, o la racha)
 const pointer = { x: -1, y: -1 }; // dónde está, dentro de la isla
 let commitSeen = null, commitAt = 0; // el commit de la tarjeta y desde cuándo
 let prevBox = null;
@@ -513,7 +513,7 @@ function fitShape() {
   setDomSize(S);
 }
 
-const GROWS = new Set(['panelIA', 'panelFocus', 'iaRapida', 'respuesta']);
+const GROWS = new Set(['panelIA', 'panelFocus', 'iaRapida', 'respuesta', 'climaAbierto']);
 const SEARCH_H = 470; // con el buscador (Ctrl+K) abierto, como mucho
 /** Lo que debe medir la isla dibujada ahora mismo. */
 function heightNow() {
@@ -991,7 +991,7 @@ function calmRate(ks, reduced) {
   if (mode !== 'lienzo' || reduced || smart.easing || ghost) return 0;
   if (performance.now() - livelyAt < FULL_AFTER_MS || !isl.settled() || hoverBusy() || ecoMoving() || isl.data.drag) return 0;
   if ([privacy.m, privacy.c].some((d) => d.k !== d.want)) return 0;
-  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: isl.data.sky && (isl.data.sky.wear || isl.data.sky.snow) ? M.H.skyAwake(isl.t, isl.data.sky) : M.H.idleAwake?.(isl.t), lively: isLively(proto, isl.data), resting });
+  return calmFps(proto, { paused: isl.data.paused, onBreak: isl.data.timerBreak, awake: M.H.skySceneAwake(isl.t, isl.data.sky), lively: isLively(proto, isl.data), resting });
 }
 
 // Modo reposo de la RAM: 30 s sin usar la isla (sin puntero, teclas ni cambios) y con la isla
@@ -1158,25 +1158,25 @@ function privacyBox(mode) {
   let x, y, w, h;
   if (mode === 'lienzo' && isl) { w = isl.w.x; h = isl.h.x; x = isl.cx - w / 2; y = isl.top; }
   else { const r = island.getBoundingClientRect(); x = r.left; y = r.top; w = r.width; h = r.height; }
-  // en el hueco del medio de la isla cerrada (entre la hora o la racha y los grados o Michi): la isla
+  // en el hueco de la isla cerrada, entre la hora y el cielo de Michi: la isla
   // le guarda siempre ese sitio, así no cambia de tamaño cuando salen
   const free = mode === 'lienzo' && isl ? (proto === 'pensando' ? M.H.answerLayout : M.H.restLayout)(ctx, isl.data).free : null;
   return { x: x + (free ?? w / 2 + w * 0.13), y: y + Math.min(h, 36) / 2 };
 }
-// Modo eficiencia: una hojita verde pequeña junto a la hora mientras Michi está en reposo.
-// La dibuja la propia isla cerrada (vendor «reposo»), pegada a la hora con su mismo centro, así
+// Modo eficiencia: una hojita verde pequeña junto a la hora al empezar; a los 3 s se va y el modo sigue.
+// La dibuja la propia isla cerrada (vendor «reposo»), en el hueco tras la hora, así
 // nunca queda suelta ni encima de otra cosa: en cualquier otra forma de la isla no se dibuja.
-const eco = { k: 0, at: 0 };
+const eco = { k: 0, at: 0, since: 0 }; // since: cuándo empezó (la hojita entra y sale al ritmo de la pantalla)
 function drawEco(mode) {
   const now = performance.now();
   const dt = Math.min(0.05, (now - (eco.at || now)) / 1000); eco.at = now;
   const show = resting && mode === 'lienzo' && proto === 'reposo';
-  if (!show) eco.k = 0; // fuera del reposo cerrado se quita al instante (antes se desvanecía encima de lo nuevo)
-  else eco.k += (1 - eco.k) * Math.min(1, dt * 5);
+  if (!show) eco.k = eco.since = 0; // fuera del reposo cerrado se quita al instante (antes se desvanecía encima de lo nuevo)
+  else { eco.since ||= now; eco.k += (1 - eco.k) * Math.min(1, dt * 5); }
   if (show && eco.k > 0.996) eco.k = 1;
   if (isl?.data) isl.data.eco = eco.k;
 }
-function ecoMoving() { return resting && mode === 'lienzo' && proto === 'reposo' && eco.k < 1; }
+function ecoMoving() { return resting && mode === 'lienzo' && proto === 'reposo' && (eco.k < 1 || performance.now() - eco.since < (M.H.LEAF_S + 0.2) * 1000); }
 
 function drawPrivacy(mode) {
   const pb = privacyBox(mode);
@@ -1335,6 +1335,14 @@ function onClick(event) {
   // «¡Tiempo!»: tocarla en cualquier sitio la calla
   // y la respuesta de la IA, en cualquier sitio, la abre
   const pressed = act?.id || (proto === 'cuentaFin' ? 'done' : '') || (isAnswer(proto) ? 'open' : '');
+  if (proto === 'climaAbierto' && pressed === 'racha') { // el renglón del commit: la racha entera, con sus semanas
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    restOpen = 'racha';
+    apply();
+    wake();
+    return;
+  }
   if (pressed && (isScene(proto) ? pressScene(proto, pressed, isl.data, isl.t) : pressActivity(proto, pressed))) {
     event.stopImmediatePropagation();
     event.preventDefault();
@@ -1399,7 +1407,7 @@ export function initMichiLienzo() {
   const openLive = () => {
     liveOpen = 0;
     if (proto === 'reposo') {
-      restOpen = restSpot(pointer.x / domScale(), M.H.restLayout(ctx, isl.data).square);
+      restOpen = restSpot();
       if (!restOpen) return;
     } else {
       if (!canOpen(proto)) return;

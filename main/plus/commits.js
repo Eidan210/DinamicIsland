@@ -4,8 +4,9 @@
 //  Cuenta tus commits en las carpetas de proyecto que elegiste en la Casa (las
 //  mismas de «Michi con personalidad») preguntándole a git, en este equipo: sirve
 //  sin internet y con proyectos privados, y nada sale de tu PC. La isla en reposo
-//  lleva un cuadrito junto a la hora, verde si hoy ya hubo commit, y con cada commit
-//  sale una tarjeta con lo que hiciste.
+//  lleva una estrella en el cielo de Michi, encendida si hoy ya hubo commit, y con cada
+//  commit sale una tarjeta con lo que hiciste. Lo que se subió desde otro sitio cuenta
+//  en cuanto llega a este PC con un «pull».
 //
 //  Se mira al arrancar, al hacer un commit (mood.js vigila el registro de git),
 //  cada 10 minutos, al despertar el equipo o la isla y a medianoche. Cada día se
@@ -138,6 +139,8 @@ async function readAll(list, now) {
       seen.add(repo);
     }
     const next = core.summarize([...cache.values()], now);
+    // «hoy no hay» solo vale si se pudieron mirar todas las carpetas: si alguna no contestó, no se sabe
+    next.known = next.today > 0 || list.every((repo) => cache.get(repo)?.readOn === today);
     const wider = core.WINDOWS.find((days) => days > span);
     if (!wider || next.days < span - 2) return withLines(next);
     span = wider;

@@ -163,7 +163,7 @@ const DEFAULT_SETTINGS = {
   gamerMode: true, // mientras juegas, los avisos esperan en el centro de avisos
   gamerLimitMinutes: 0, // avisar tras jugar tantos minutos al día (0 = nunca)
   githubAlerts: true, // avisar de revisiones pedidas y pruebas que fallan
-  githubStreak: true, // racha de commits: el cuadrito junto a la hora (carpetas: personalityRepos)
+  githubStreak: true, // racha de commits: la estrella del día en el cielo de Michi (carpetas: personalityRepos)
   githubStreakEach: true, // una tarjeta con cada commit (si no, solo con el primero del día)
   githubStreakHour: 21, // si a esa hora no hay commit, un aviso en la isla (-1 = sin aviso)
   recorderAudio: true, // el grabador también guarda el sonido del equipo

@@ -269,6 +269,29 @@ describe('racha de GitHub: con git de verdad', () => {
     assert.deepEqual([commits.describe().today, env.asked.length], [1, 0]);
   });
 
+  it('lo que subiste desde otro sitio cuenta en cuanto llega con un «pull»; y «hoy no hay» solo se dice si se pudo mirar', async () => {
+    // GitHub, otra copia (la nube) y la de este PC, con la misma firma
+    const hub = path.join(root, 'hub.git'), nube = make('nube'), pc = path.join(root, 'pc');
+    commit(nube, at(1), 'ayer');
+    execFileSync('git', ['clone', '-q', '--bare', nube, hub]); execFileSync('git', ['clone', '-q', hub, pc]);
+    git(pc, ['config', 'user.email', 'Yo.a+b@casa.test']); git(pc, ['config', 'user.name', 'Yo']);
+    commit(nube, at(0, 9), 'desde la nube'); git(nube, ['push', '-q', hub, 'main']);
+    let view = await start(pc);
+    assert.deepEqual([view.today, view.days, view.known], [0, 1, true], 'este PC todavía no lo tiene');
+    const log = path.join(pc, '.git/logs/HEAD'), before = fs.statSync(log).size;
+    git(pc, ['pull', '-q', '--ff-only']);
+    assert.ok(fs.statSync(log).size > before, 'el pull escribe en el registro que vigila mood.js: se mira al momento');
+    commits.onCommit(); assert.equal(env.jobs.filter((job) => job.ms === 500).length, 1);
+    await commits.refresh(); view = commits.describe();
+    assert.deepEqual([view.today, view.days, view.known], [1, 2, true]);
+    // una carpeta que ya no está: no se sabe si hoy hubo, así que ni se afirma ni se avisa por la noche
+    env.settings.personalityRepos = [path.join(root, 'no-existe')]; env.now = at(0, 21, 30); env.told = '';
+    commits.syncCommits(); await commits.refresh(); view = commits.describe();
+    assert.deepEqual([view.show, view.today, view.known, env.notices.length], [true, 0, false, 0]);
+    env.settings.personalityRepos = [pc, path.join(root, 'no-existe')]; commits.syncCommits(); await commits.refresh();
+    assert.deepEqual([commits.describe().today, commits.describe().known], [1, true], 'con uno visto basta');
+  });
+
   it('se vuelve a mirar al despertar el equipo o la isla, como mucho una vez por minuto', async () => {
     const dir = make('despierta');
     await start(dir);
@@ -302,7 +325,9 @@ describe('racha de GitHub: en la isla', () => {
     const say = (extra) => page.streakData(view(extra)).sub;
     assert.equal(say(), 'Hoy: 3 commits en DinamicIsland');
     assert.equal(say({ today: 1, days: 1, more: 2 }), 'Hoy: 1 commit en DinamicIsland y 2 más');
-    assert.equal(say({ today: 0 }), 'Hoy aún no hay commits');
+    assert.equal(say({ today: 0 }), 'Hoy sin commit en este PC');
+    assert.equal(say({ today: 0, known: false }), 'No pude leer tus commits en este PC');
+    assert.deepEqual([page.streakData(view()).known, page.streakData(view({ known: false })).known], [true, false]);
     assert.equal(page.streakData(null), null);
     assert.equal(page.streakData({ show: false }), null);
     const note = (extra) => page.commitNote({ ...view(), ...extra }).title;
@@ -335,21 +360,41 @@ describe('racha de GitHub: en la isla', () => {
     assert.equal(act.streakFeed(NOON).left, '12 h');
   });
 
-  it('el puntero sobre el cuadrito abre la racha; en el resto de la isla, nada', () => {
-    const { ctx } = fakeCtx();
-    const layout = (d) => M.H.restLayout(ctx, { clock: '4:18', showClock: true, ...d });
-    assert.equal(layout({}).square, null);
+  it('el puntero en cualquier parte de la isla abre el clima, con el commit de hoy dentro; su renglón abre la racha', () => {
+    assert.equal(act.restSpot(), '', 'sin clima ni racha, nada');
     state.commits = page.streakData(view());
-    const x = layout({ streak: state.commits }).square;
-    assert.ok(x > 40 && x < 70);
-    assert.equal(act.restSpot(x + 4, x), 'racha');
-    for (const away of [20, 120]) assert.equal(act.restSpot(away, x), '');
-    assert.equal(act.pickRest('racha'), 'rachaAbierta');
-    assert.equal(act.pickRest(''), 'reposo');
+    assert.equal(act.restSpot(), 'racha', 'sin clima, la racha');
+    state.sky = { temp: '17°', tone: 'nubes', title: 'Floridablanca · Nublado', sub: 'Máx 22° · Mín 15°' };
+    assert.equal(act.restSpot(), 'clima');
+    assert.deepEqual([act.pickRest('clima'), act.pickRest('racha'), act.pickRest('')], ['climaAbierto', 'rachaAbierta', 'reposo']);
     assert.ok(act.OPEN_SHAPES.has('rachaAbierta') && act.enters('rachaAbierta'));
+    const card = (streak) => { const seen = drawn('climaAbierto', { sky: state.sky, streak }); return [seen.h, seen.hits.map((h) => h.id), seen.words.join('|')]; };
+    let [h, hits, words] = card(state.commits);
+    assert.deepEqual([h, hits], [90, ['racha']]); assert.match(words, /17°/); assert.match(words, /Commit de hoy hecho\| · racha de 12 días/);
+    [h, hits, words] = card(page.streakData(view({ today: 0, days: 1 })));
+    assert.deepEqual([h, hits], [90, ['racha']]); assert.match(words, /Hoy sin commit en este PC\| · racha de 1 día/);
+    [h, hits, words] = card(page.streakData(view({ today: 0, known: false })));
+    assert.deepEqual([h, hits], [90, []]); assert.match(words, /No pude leer tus commits/); assert.doesNotMatch(words, /sin commit/);
+    [h, hits, words] = card(null);
+    assert.deepEqual([h, hits], [72, []]); assert.doesNotMatch(words, /commit|racha/, 'sin racha no se inventa nada');
+    assert.match(read('renderer/modules/michi-lienzo.js'), /proto === 'climaAbierto' && pressed === 'racha'/);
     state.commits = null;
     assert.equal(act.pickRest('racha'), 'reposo', 'si se quitan las carpetas se cierra');
-    assert.equal(act.restSpot(x, x), '');
+  });
+
+  it('la estrella del día: llena, solo el contorno o ninguna, y se enciende al volver a la isla cerrada', () => {
+    const look = (streak, before) => {
+      const log = []; const { ctx } = fakeCtx();
+      const spy = new Proxy(ctx, { get: (o, k) => (k === 'fill' ? () => { if (o.fillStyle === '#FFF6DC') log.push('llena'); } : k === 'stroke' ? () => { if (o.strokeStyle === 'rgba(255,255,255,0.74)') log.push('contorno'); } : o[k]), set: (o, k, v) => { o[k] = v; return true; } });
+      const isl = new M.Island(700, 6); Object.assign(isl.data, { clock: '10:42', streak: before === undefined ? streak : before });
+      const run = (n) => { for (let i = 0; i < n; i++) { isl.step(1 / 30); log.length = 0; isl.draw(spy); } return [...new Set(log)].join('+'); };
+      const first = run(60); isl.data.streak = streak; return [first, run(20), run(60)];
+    };
+    const yes = page.streakData(view()), no = page.streakData(view({ today: 0 })), unknown = page.streakData(view({ today: 0, known: false }));
+    assert.deepEqual(look(yes), ['llena', 'llena', 'llena']);
+    assert.deepEqual(look(no), ['contorno', 'contorno', 'contorno']);
+    assert.deepEqual([look(unknown)[2], look(null)[2]], ['', '']);
+    const lit = look(yes, no); assert.deepEqual([lit[0], lit[1], lit[2]], ['contorno', 'contorno+llena', 'llena']);
   });
 
   it('los avisos: el de la noche y el del commit; sin datos, la tarjeta normal', () => {
@@ -367,8 +412,7 @@ describe('racha de GitHub: en la isla', () => {
 
   it('cada momento dice lo suyo, cabe en la isla y el reposo no cambia de ancho', () => {
     const see = (proto, extra, card) => { state.commits = page.streakData(view(extra)); return drawn(proto, { streak: act.streakFeed(at(0, 21, 15)), commit: { ...state.commits, first: true, ...card } }); };
-    // la isla mide lo que lleva: el cuadrito suma su sitio (9 px y 10 de separación), y que haya o no commit hoy no la cambia
-    assert.equal(+(see('reposo').w - drawn('reposo', {}).w).toFixed(2), 19);
+    assert.equal(see('reposo').w, drawn('reposo', {}).w, 'la estrella no ocupa sitio aparte');
     assert.equal(see('reposo').w, see('reposo', { today: 0 }).w);
     const has = (seen, ...parts) => { for (const part of parts) assert.ok(seen.words.join('|').includes(part), `${part} en ${seen.words.join('|')}`); };
     has(see('rachaAbierta'), '12', 'días', 'Hoy: 3 commits en Dinam', 'La isla enseña la racha');

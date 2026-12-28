@@ -24,7 +24,7 @@ const CLOSED = { meeting: 'reunion', pomodoro: 'temporizador', timer: 'cuenta', 
 /** Forma cerrada → la que se abre al dejar el puntero encima. */
 const OPENS = { reunion: 'reunionAbierta', temporizador: 'focoVivo', cuenta: 'cuentaAbierta', actividad: 'actividadAbierta', pensando: 'pensandoAbierta' };
 
-/** Lo que abre la isla en reposo, según dónde esté el puntero (restSpot). */
+/** Lo que abre la isla en reposo (restSpot) y, desde el clima, el renglón del commit de hoy. */
 const REST_OPENS = { racha: 'rachaAbierta', clima: 'climaAbierto' };
 
 /** Las formas abiertas: mientras se ven, la isla no está en reposo. */
@@ -51,17 +51,16 @@ export function pickActivity(kind, open, now = Date.now()) {
 }
 
 /**
- * Con la isla en reposo, qué hay bajo el puntero que se pueda abrir. El cuadrito de la racha mide 9 px:
- * vale también un poco a los lados y toda la altura de la isla. `square`: dónde está dibujado. En el resto
- * de la isla, el clima (si lo hay).
+ * Con la isla en reposo, qué se abre al dejar el puntero encima, en cualquier parte: el clima, que lleva dentro el
+ * commit de hoy. Sin clima, la racha.
  */
-export function restSpot(x, square) {
-  if (state.commits && square != null && x >= square - 9 && x <= square + 18) return 'racha';
-  return state.sky ? 'clima' : '';
+export function restSpot() {
+  if (state.sky) return 'clima';
+  return state.commits ? 'racha' : '';
 }
 
 /** ¿Hay algo que abrir en la isla en reposo? */
-export const restHolds = () => Boolean(state.commits || state.sky);
+export const restHolds = () => Boolean(restSpot());
 
 /** Lo que queda de hoy: «2 h 45 min» y qué parte del día es (el anillo del aviso de la noche). */
 export function dayLeft(now) {
