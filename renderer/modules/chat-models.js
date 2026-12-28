@@ -3,6 +3,7 @@ import { $, animate, cssEasing, getMotionScale, setText, shortModel } from './ut
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
 import { onTabChange } from './tabs.js';
+import { localAiName } from './local-ai.js';
 
 const trigger = $('chat-model-trigger');
 const current = $('chat-model-current');
@@ -90,7 +91,7 @@ function renderCurrent() {
   const provider = state.chat.provider;
   const claudeName = CLAUDE_NAMES[state.chat.claudeModel] || 'Sonnet';
   const geminiName = shortModel(geminiModel()) || 'Gemini automático';
-  const signature = `${provider}|${claudeName}|${geminiName}`;
+  const signature = `${provider}|${provider === 'local' ? localAiName() : ''}|${claudeName}|${geminiName}`;
   if (signature === currentSignature) return;
   currentSignature = signature;
   const parts = [];
@@ -98,14 +99,15 @@ function renderCurrent() {
     const part = document.createElement('span');
     part.className = `model-current-part is-${source}`;
     const label = document.createElement('span');
-    label.textContent = source === 'local' ? 'Qwen3 4B' : source === 'claude' ? claudeName : source === 'chatgpt' ? 'Codex CLI'
+    label.textContent = source === 'local' ? localAiName() : source === 'claude' ? claudeName : source === 'chatgpt' ? 'Codex CLI'
       : provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName;
     part.append(icon({ claude: '#i-claude', chatgpt: '#i-openai', gemini: '#i-gemini', local: '#i-monitor' }[source]), label);
     parts.push(part);
   }
   current.replaceChildren(...parts);
   if (provider === 'local') {
-    trigger.title = 'Modelo local Qwen3 4B';
+    trigger.title = `Modelo local ${localAiName()}`;
+    setText($('model-local-title'), localAiName());
     trigger.setAttribute('aria-label', trigger.title);
     return;
   }

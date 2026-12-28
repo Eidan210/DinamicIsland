@@ -124,7 +124,7 @@ Todo el detalle, plegado por temas. Haz clic en uno para abrirlo.
 - **Node.js 22.12 o superior.** Electron 44 no arranca con versiones más antiguas. Descárgalo en <https://nodejs.org> (la versión LTS) y comprueba con `node --version`.
 - **.NET 8 SDK**, para compilar el helper de Windows (WinHelper). Descárgalo en <https://dotnet.microsoft.com/download/dotnet/8.0> y comprueba con `dotnet --list-sdks` (debe aparecer una versión 8.x).
 - **Git.**
-- **Para la IA (opcional):** el instalador de Windows x64 incluye el motor local. Elige **Local** en Chat o **Nota → Memoria** para descargar Qwen3 4B una vez (2,5 GB). También puedes conectar [Claude Code](https://code.claude.com), Antigravity (`agy`), Gemini CLI (`gemini`) o [Codex CLI](https://developers.openai.com/codex/auth) con tu cuenta de ChatGPT.
+- **Para la IA (opcional):** el instalador de Windows x64 incluye el motor local. Elige **Local** en Chat o **Nota → Memoria** para descargar Qwen3.5 4B una vez (2,7 GB). También puedes conectar [Claude Code](https://code.claude.com), Antigravity (`agy`), Gemini CLI (`gemini`) o [Codex CLI](https://developers.openai.com/codex/auth) con tu cuenta de ChatGPT.
 
 ### Instalar
 
@@ -137,7 +137,7 @@ npm run build:helper
 
 `npm run build:helper` compila el helper de Windows y deja `WinHelper.exe` en `helpers/WinHelper/publish/`. Hay que repetirlo cada vez que cambia el código C# (por ejemplo, al actualizar a una fase que añade algo al helper, como el volumen de la Fase 1 o el portapapeles de la Fase 7). Cierra Notch antes de compilarlo: con Notch abierto, `WinHelper.exe` está en uso y no se puede sobrescribir.
 
-En una copia del código fuente, `npm run prepare:local-ai` prepara el motor para ejecutar Qwen3 con `npm start`. La biblioteca se guarda en `memoria/` dentro de la carpeta de datos de Notch. **Abrir carpeta** muestra los `.md` que puedes editar con Obsidian u otro editor. Usa `[[Título]]` para enlazar notas. Una consulta con un proveedor externo comparte la pregunta y los extractos seleccionados para ese turno.
+En una copia del código fuente, `npm run prepare:local-ai` prepara el motor para ejecutar Qwen3.5 con `npm start`. La biblioteca se guarda en `memoria/` dentro de la carpeta de datos de Notch. **Abrir carpeta** muestra los `.md` que puedes editar con Obsidian u otro editor. Usa `[[Título]]` para enlazar notas. Una consulta con un proveedor externo comparte la pregunta y los extractos seleccionados para ese turno.
 
 `npm install` también hay que repetirlo cuando una fase añade un paquete: la Fase 6 trae **Simple Icons** (los logos de los links). Si no lo haces, Notch funciona igual, pero los links salen con su inicial.
 

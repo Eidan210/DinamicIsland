@@ -439,7 +439,7 @@ async function sendAutoQuickChat(message, options) {
 function startChat(message, options, { quick, tier }) {
   const provider = PROVIDERS.includes(options.provider) ? options.provider : state.settings.chatProvider;
   if (provider === 'local' && getLocalAi().getState().phase !== 'ready') {
-    return { ok: false, error: 'Descarga Qwen3 en Chat → Local para usar la IA en tu equipo.' };
+    return { ok: false, error: 'Descarga Qwen en Chat → Local para usar la IA en tu equipo.' };
   }
   const claudeModel = CLAUDE_MODELS.includes(options.claudeModel) ? options.claudeModel : state.settings.claudeModel;
   const geminiCli = GEMINI_CLI_OPTIONS.includes(options.geminiCli) ? options.geminiCli : state.settings.geminiCli;
@@ -484,7 +484,7 @@ function startChat(message, options, { quick, tier }) {
 }
 
 function createReply(provider, { claudeModel, geminiCli, geminiModel, tier }) {
-  const models = { local: localModel.name, chatgpt: '', claude: claudeModel, gemini: geminiModel };
+  const models = { local: getLocalAi().textName?.() || localModel.name, chatgpt: '', claude: claudeModel, gemini: geminiModel };
   const cli = { local: 'local', chatgpt: 'codex', claude: 'claude', gemini: tier ? geminiCli : '' };
   return { id: `m${nextId++}`, role: 'assistant', provider, cli: cli[provider], model: models[provider],
     computer: false, text: '', steps: [CHAT_STEPS.prepare], status: 'streaming' };

@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Tres hojas que se abren desde Ctrl+K:
 //    • Buscar en tu memoria (main/plus/recall.js): notas, reuniones, lo copiado
-//      y la nota rápida; «Preguntar» deja que Qwen3 responda en tu equipo.
+//      y la nota rápida; «Preguntar» deja que Qwen responda en tu equipo.
 //    • Modo estudio (main/plus/study.js): tarjetas de repaso de tus apuntes y
 //      repaso en cada descanso del Pomodoro.
 //    • Tu día (main/plus/day.js): en qué apps se fue el tiempo hoy.
@@ -130,7 +130,7 @@ function initRecall(bindPanelDialog, trigger) {
     askButton.disabled = true;
     const current = version;
     answer.hidden = false;
-    setText($('recall-answer-text'), 'Qwen3 está leyendo lo que encontró…');
+    setText($('recall-answer-text'), 'Qwen está leyendo lo que encontró…');
     $('recall-sources').replaceChildren();
     const result = await plus.recallAsk(question).catch(() => null);
     asking = false;
@@ -265,7 +265,7 @@ function initStudy(bindPanelDialog, trigger) {
     makeButton.disabled = Boolean(view.making) || !view.aiReady || !select.value;
     makeButton.textContent = view.making ? 'Preparando…' : 'Crear tarjetas';
     if (!view.aiReady && dialog.open && dialog.dataset.view === 'decks' && !status.textContent) {
-      setText(status, 'Para crear tarjetas hace falta Qwen3: descárgalo en Ajustes › Funciones Premium.');
+      setText(status, 'Para crear tarjetas hace falta Qwen: descárgalo en Ajustes › Funciones Premium.');
     }
   }
 
@@ -356,7 +356,7 @@ function initStudy(bindPanelDialog, trigger) {
   makeButton.addEventListener('click', async () => {
     const noteId = select.value;
     if (!noteId) return;
-    setText(status, 'Qwen3 está leyendo tus apuntes y preparando las tarjetas…');
+    setText(status, 'Qwen está leyendo tus apuntes y preparando las tarjetas…');
     const result = await plus.studyMake(noteId).catch(() => null);
     if (result?.error === 'cancelled') { setText(status, ''); return; }
     setText(status, result?.ok

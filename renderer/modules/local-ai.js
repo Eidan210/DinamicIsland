@@ -10,6 +10,9 @@ function update(next) {
 }
 
 export function localAiReady() { return status.phase === 'ready'; }
+/** «Qwen3.5 4B», o el que esté respondiendo. */
+export function localAiName() { return status.name || 'Qwen'; }
+const gb = bytes => `${((bytes || 0) / 1e9).toFixed(1).replace('.', ',')} GB`;
 
 const TYPING_EVERY_MS = 1500;
 let typingAt = -Infinity;
@@ -36,7 +39,8 @@ export function bindLocalSetup(id, visible, onChange) {
   const action = panel.querySelector('[data-local-action]');
 
   const render = () => {
-    const { phase, received = 0, total, verifying } = status;
+    const { phase, received = 0, total, verifying, reuse } = status;
+    const name = localAiName().replace(/ \d+B$/, '');
     panel.hidden = !visible() || phase === 'ready';
     const downloading = phase === 'downloading';
     progress.hidden = !downloading;
@@ -44,14 +48,14 @@ export function bindLocalSetup(id, visible, onChange) {
     progress.value = received;
     action.hidden = ['loading', 'unavailable'].includes(phase);
     action.disabled = false;
-    setText(action, downloading ? 'Pausar' : phase === 'error' || received ? 'Reanudar' : 'Descargar Qwen3');
+    setText(action, downloading ? 'Pausar' : phase === 'error' || received ? 'Reanudar' : reuse ? `Usar ${name}` : `Descargar ${name}`);
     const percentage = Math.min(100, Math.floor(received / (total || 1) * 100));
     const helper = {
       loading: 'Comprobando el modelo…',
-      missing: 'Qwen3 · 2,5 GB · Una sola descarga',
+      missing: reuse ? `${name} · Ya está en tu PC, de la prueba de modelos` : `${name} · ${gb(total)} · Una sola descarga`,
       unavailable: 'El motor local se incluye en el instalador para Windows x64.',
       error: status.error || 'No se pudo completar la descarga.',
-      downloading: verifying ? 'Verificando Qwen3…' : `Descargando Qwen3 · ${percentage} %`,
+      downloading: verifying ? `Verificando ${name}…` : `Descargando ${name} · ${percentage} %`,
     };
     setText(text, helper[phase] || '');
   };

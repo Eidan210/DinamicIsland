@@ -737,7 +737,7 @@ test('M3 Iteration 2 — panel.js mutual exclusion via MutationObserver under ma
   const chatModelsMod = loadModule('renderer/modules/chat-models.js', {
     $: utils.$, animate: utils.animate, cssEasing: utils.cssEasing, getMotionScale: utils.getMotionScale,
     setText: utils.setText, shortModel: utils.shortModel, state: stateMod.state,
-    onPanelChange: panelMod.onPanelChange, onTabChange: tabsMod.onTabChange,
+    onPanelChange: panelMod.onPanelChange, onTabChange: tabsMod.onTabChange, localAiName: () => 'Qwen3.5 4B',
   });
   const agendaMod = loadModule('renderer/modules/agenda.js', {
     $: utils.$, animate: utils.animate, createMotionGroup: utils.createMotionGroup, capitalize: utils.capitalize,

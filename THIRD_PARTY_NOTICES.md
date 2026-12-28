@@ -77,8 +77,9 @@ El instalador incluye `llama-server` de llama.cpp
 (https://github.com/ggml-org/llama.cpp), publicado con licencia MIT, en su
 versión con Vulkan para usar la tarjeta gráfica. Michi no incluye modelos en el
 instalador: los descarga cuando la persona lo pide desde Hugging Face.
-Qwen3-4B-Instruct-2507 y Qwen3-VL-4B-Instruct (con su proyector de visión) son
-de Qwen (Alibaba Cloud) y se publican con licencia Apache 2.0, que permite
+Qwen3.5-4B, Qwen3-4B-Instruct-2507 (el de versiones anteriores) y
+Qwen3-VL-4B-Instruct (con su proyector de visión) son de Qwen (Alibaba Cloud) y
+se publican con licencia Apache 2.0, que permite
 usarlos en una app que se vende.
 
 ## Octicons (el logo de GitHub en los avisos de commits)

@@ -1044,7 +1044,7 @@
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-heyMichiAi" data-key="heyMichiAi" class="toggle-cb">
-          <label for="setting-heyMichiAi">Usar la IA para entender órdenes que no reconozca (Qwen3 en tu equipo si lo descargaste)</label>
+          <label for="setting-heyMichiAi">Usar la IA para entender órdenes que no reconozca (Qwen en tu equipo si lo descargaste)</label>
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-heyMichiSpeak" data-key="heyMichiSpeak" class="toggle-cb">
@@ -1079,7 +1079,7 @@
         </header>
         <h4 class="settings-heading">IA en tu equipo</h4>
         <div class="about-card premium-card plus-ai-card" id="plus-ai-text" data-state="missing">
-          <h4>Qwen3 · texto</h4>
+          <h4 id="plus-ai-text-title">Qwen3.5 · texto</h4>
           <p id="plus-ai-text-detail">Comprobando…</p>
           <div class="setup-actions">
             <button type="button" class="btn-primary" id="btn-plus-ai-text" hidden>Descargar</button>
@@ -1118,7 +1118,7 @@
         <div class="form-group">
           <label for="setting-liveCaptionsTarget">Idioma de los subtítulos</label>
           <select id="setting-liveCaptionsTarget" data-key="liveCaptionsTarget" class="select-field">
-            <option value="es">Español · traduce con Qwen3</option>
+            <option value="es">Español · traduce con Qwen</option>
             <option value="en">Inglés · traduce con Whisper</option>
             <option value="off">Tal como se oye</option>
           </select>
@@ -1366,7 +1366,7 @@
         <p class="field-hint">Solo se cuenta el nombre de la app que tienes delante, y solo mientras usas el PC (tras 2 minutos sin tocar nada deja de contar). Nunca el título de la ventana ni lo que hay dentro. Se guardan los últimos 14 días en este PC. Míralo en la isla: Ctrl+K y «Tu día».</p>
 
         <h4 class="settings-heading">Buscar en tu memoria y modo estudio</h4>
-        <p class="field-hint">En la isla, con Ctrl+K: «Buscar en tu memoria» encuentra lo que dijiste o guardaste en tus notas, reuniones, lo que copiaste y la nota rápida; escribe una pregunta con «?» y Qwen3 te responde citando de dónde lo sacó. «Modo estudio» convierte unos apuntes de Memoria en tarjetas de repaso y te las enseña en cada descanso del Focus. Todo se hace en este PC con Qwen3; la búsqueda funciona aunque no lo hayas descargado.</p>
+        <p class="field-hint">En la isla, con Ctrl+K: «Buscar en tu memoria» encuentra lo que dijiste o guardaste en tus notas, reuniones, lo que copiaste y la nota rápida; escribe una pregunta con «?» y Qwen te responde citando de dónde lo sacó. «Modo estudio» convierte unos apuntes de Memoria en tarjetas de repaso y te las enseña en cada descanso del Focus. Todo se hace en este PC con Qwen; la búsqueda funciona aunque no lo hayas descargado.</p>
 
         <h4 class="settings-heading">Traductor por selección</h4>
         <div class="form-group" data-search-keywords="traducir traductor seleccionar selección idioma inglés">
@@ -1404,9 +1404,9 @@
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-dictationPolish" data-key="dictationPolish" class="toggle-cb">
-          <label for="setting-dictationPolish">Repasar la puntuación con Qwen3 (tarda un poco más)</label>
+          <label for="setting-dictationPolish">Repasar la puntuación con Qwen (tarda un poco más)</label>
         </div>
-        <p class="field-hint">Funciona con el dictado de siempre (Ctrl+Alt+D) en cualquier app. Para que se pegue solo donde está el cursor, enciende «Pegar automáticamente el texto al terminar de dictar» en Voz. Qwen3 solo cambia signos y tildes: si cambia alguna palabra, se pega tu dictado tal cual.</p>
+        <p class="field-hint">Funciona con el dictado de siempre (Ctrl+Alt+D) en cualquier app. Para que se pegue solo donde está el cursor, enciende «Pegar automáticamente el texto al terminar de dictar» en Voz. Qwen solo cambia signos y tildes: si cambia alguna palabra, se pega tu dictado tal cual.</p>
 
         <h4 class="settings-heading">Calendario en la isla</h4>
         <div class="form-group-toggle">
@@ -1434,9 +1434,9 @@
         </div>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-quickReplyAi" data-key="quickReplyAi" class="toggle-cb">
-          <label for="setting-quickReplyAi">Que Qwen3 escriba el borrador</label>
+          <label for="setting-quickReplyAi">Que Qwen escriba el borrador</label>
         </div>
-        <p class="field-hint">Michi solo te propone el texto: lo editas, pulsas «Copiar y abrir» y lo pegas y envías tú en la app. Nada se envía solo. El borrador lo escribe Qwen3 en este PC; sin él tienes tres respuestas rápidas.</p>
+        <p class="field-hint">Michi solo te propone el texto: lo editas, pulsas «Copiar y abrir» y lo pegas y envías tú en la app. Nada se envía solo. El borrador lo escribe Qwen en este PC; sin él tienes tres respuestas rápidas.</p>
 
         <h4 class="settings-heading">Avisos del teléfono</h4>
         <div class="form-group-toggle">
@@ -1567,7 +1567,7 @@
         <h4 class="settings-heading">Escribe por ti</h4>
         <div class="form-group-toggle">
           <input type="checkbox" id="setting-writeForYou" data-key="writeForYou" class="toggle-cb">
-          <label for="setting-writeForYou">Escribir correos y mensajes, o mejorar tus textos, con Qwen3 en tu PC</label>
+          <label for="setting-writeForYou">Escribir correos y mensajes, o mejorar tus textos, con Qwen en tu PC</label>
         </div>
         <p class="field-hint">Ábrelo con Ctrl+K: «Escribe por ti» o «Mejorar mi texto». Te deja un borrador para editar y copiar; Michi nunca lo pega ni lo envía.</p>
 
@@ -1617,7 +1617,7 @@
           <input type="text" class="input-text" id="know-me-input" maxlength="160" autocomplete="off" placeholder="Prefiero respuestas cortas y con ejemplos" aria-label="Algo que Michi debe recordar">
           <button type="submit" class="btn-secondary" id="btn-know-me-add">Recordar</button>
         </form>
-        <p class="field-hint" id="know-me-status" role="status">La IA de tu equipo (Qwen3) decide qué vale la pena recordar de lo que cuentas en el chat, aunque lo digas a tu manera; si no la descargaste, Michi reconoce frases como «me llamo…» o «prefiero…». También recuerda lo que escribes aquí. Nunca aprende de lo que lees, de lo que pegas ni de temas de salud, dinero o creencias. Para que olvide algo, toca «Olvidar» o dile en el chat «olvida que…». Se guarda en este PC; la IA de tu equipo siempre lo ve, y las IAs en la nube solo si enciendes la última opción.</p>
+        <p class="field-hint" id="know-me-status" role="status">La IA de tu equipo (Qwen) decide qué vale la pena recordar de lo que cuentas en el chat, aunque lo digas a tu manera; si no la descargaste, Michi reconoce frases como «me llamo…» o «prefiero…». También recuerda lo que escribes aquí. Nunca aprende de lo que lees, de lo que pegas ni de temas de salud, dinero o creencias. Para que olvide algo, toca «Olvidar» o dile en el chat «olvida que…». Se guarda en este PC; la IA de tu equipo siempre lo ve, y las IAs en la nube solo si enciendes la última opción.</p>
 
         <h4 class="settings-heading">Línea de tiempo</h4>
         <div class="form-group-toggle">

@@ -12,7 +12,7 @@
 //      para abrir el modelo lo menos posible; al terminar se suelta.
 //    • Con un juego, a pantalla completa, en reposo o con poca RAM, espera.
 //    • Nada sale de tu PC: ni a Claude, ni a Gemini, ni a ChatGPT.
-//    • Sin Qwen3, o si falla, valen las frases fijas de siempre.
+//    • Sin Qwen, o si falla, valen las frases fijas de siempre.
 // =============================================================================
 
 const brain = require('./know-me-ai-core');
@@ -22,7 +22,7 @@ const CLOUD_PAUSE = 12_000; // el reposo llega a los 30 s sin uso; antes de eso 
 const RETRY_MS = 60_000; // juego, reposo, poca RAM: se vuelve a mirar más tarde
 const MAX_PENDING = 6; // mensajes por decisión; los que no caben van con las frases fijas
 const MAX_TRIES = 2;
-const MIN_FREE_BYTES = 3.2e9; // lo que pide abrir el modelo sin ahogar al resto del equipo
+const MIN_FREE_BYTES = 3.9e9; // lo que pide abrir el modelo sin ahogar al resto del equipo
 const TIMEOUT_MS = 90_000;
 
 function defaultDeps() {
@@ -63,7 +63,7 @@ function plan(ms) {
 
 const pause = () => (lastLocal ? LOCAL_PAUSE : CLOUD_PAUSE);
 
-/** Las frases fijas para un mensaje (sin Qwen3, si falla o si la IA no sacó nada de un «recuerda que…»). */
+/** Las frases fijas para un mensaje (sin Qwen, si falla o si la IA no sacó nada de un «recuerda que…»). */
 function fallback(entry) {
   const change = d().know().learnFrom(entry.text);
   if (change) entry.onChange(change);

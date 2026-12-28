@@ -41,8 +41,8 @@ let commandCapture = null; // { onLevel, onTranscript, onError }
 // Hey Michi ya oyó la orden: la tarjeta sigue abierta con lo que dijiste mientras Michi la entiende,
 // y luego con lo que hizo (estado 'answer'). Antes se cerraba al llegar el texto y no se veía nada.
 let commandHold = null; // { heard, onDismiss }
-let polishRun = 0; // cuenta los repasos de Qwen3 (Premium)
-let polishing = false; // Qwen3 está repasando un dictado
+let polishRun = 0; // cuenta los repasos de Qwen (Premium)
+let polishing = false; // Qwen está repasando un dictado
 const stateListeners = new Set();
 
 // Configuración y variables de caché para la comprobación de privacidad del micrófono
@@ -379,7 +379,7 @@ function initVoice() {
           const text = smart ? smart.format(msg.text) : String(msg.text || '').trim();
           const durationMs = Number(msg.durationMs || 0);
           if (text && smart?.wantsPolish()) {
-            // Qwen3 repasa la puntuación; la tarjeta sigue en «transcribiendo» mientras tanto.
+            // Qwen repasa la puntuación; la tarjeta sigue en «transcribiendo» mientras tanto.
             const run = ++polishRun;
             polishing = true;
             setVoiceState('transcribing');
@@ -399,7 +399,7 @@ function initVoice() {
         if (msg.status === 'idle' && ['done', 'error'].includes(voiceState)) break;
         // Ni mientras se ve lo que dijiste a Hey Michi y lo que hizo Michi.
         if (commandHold) break;
-        // Ni mientras Qwen3 repasa el dictado (Premium).
+        // Ni mientras Qwen repasa el dictado (Premium).
         if (msg.status === 'idle' && voiceState === 'transcribing' && polishing) break;
         if (msg.status === 'recording' || msg.status === 'transcribing' || msg.status === 'idle') {
           setVoiceState(msg.status);
@@ -605,7 +605,7 @@ function cancelVoice() {
     return true;
   }
   if (voiceState === 'recording' || voiceState === 'transcribing') {
-    polishRun += 1; // un repaso de Qwen3 en curso ya no se pega
+    polishRun += 1; // un repaso de Qwen en curso ya no se pega
     polishing = false;
     sendToHelper('voice cancel');
     setVoiceState('idle');

@@ -138,7 +138,7 @@ test('escribe por ti: solo copia, nunca pega ni envía', async () => {
     assert.equal(clipboard, result.text);
     assert.equal(Object.keys(mod).some(name => /paste|send/i.test(name)), false, 'no hay forma de pegar ni enviar');
     mod.configureForTests({ premium: () => true, settings: () => ({}), localAi: () => ({ textReady: () => false }) });
-    assert.match((await mod.write({ ask: 'x' })).error, /descarga Qwen3/);
+    assert.match((await mod.write({ ask: 'x' })).error, /descarga Qwen/);
   } finally { mod.configureForTests(null); }
 });
 

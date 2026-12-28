@@ -1,7 +1,7 @@
 // =============================================================================
 //  main/plus/know-me-ai-core.js — Michi te conoce: la IA decide qué recordar
 // -----------------------------------------------------------------------------
-//  La IA de tu equipo (Qwen3) lee lo que escribiste en el chat y propone qué
+//  La IA de tu equipo (Qwen) lee lo que escribiste en el chat y propone qué
 //  guardar, qué cambiar y qué olvidar, aunque lo digas a tu manera. Aquí está
 //  todo lo que no es el modelo: cuándo vale la pena preguntarle, qué se le pide
 //  y, sobre todo, qué se le acepta. Un modelo pequeño se equivoca, así que cada

@@ -1,7 +1,7 @@
 // =============================================================================
 //  main/plus/study.js — Modo estudio (Premium)
 // -----------------------------------------------------------------------------
-//  Pomodoro + tarjetas de repaso. Eliges una nota de Memoria, Qwen3 (en tu
+//  Pomodoro + tarjetas de repaso. Eliges una nota de Memoria, Qwen (en tu
 //  equipo) saca las tarjetas y se guardan en estudio.json. Al empezar a
 //  estudiar arranca el Focus; en cada descanso Michi abre el repaso de las
 //  tarjetas que tocan. La lógica, en study-core.js.
@@ -76,13 +76,13 @@ function broadcast(extra = {}) {
   d().send('plus:study', { ...describe(), ...extra });
 }
 
-/** Saca las tarjetas de una nota con Qwen3 y guarda el mazo (sustituye al de la misma nota). */
+/** Saca las tarjetas de una nota con Qwen y guarda el mazo (sustituye al de la misma nota). */
 async function makeDeck(noteId) {
   if (!d().premium()) return { ok: false, error: 'El modo estudio es parte de Michi Premium.' };
   if (making) return { ok: false, error: 'Ya estoy preparando unas tarjetas. Espera un momento.' };
   const id = typeof noteId === 'string' ? noteId.slice(0, 200) : '';
   const ai = d().localAi();
-  if (!ai.textReady()) return { ok: false, error: 'Para sacar las tarjetas hace falta Qwen3: descárgalo en Ajustes › Funciones Premium.' };
+  if (!ai.textReady()) return { ok: false, error: 'Para sacar las tarjetas hace falta Qwen: descárgalo en Ajustes › Funciones Premium.' };
   const note = await d().readNote(id);
   if (!note || note.error || !note.text?.trim()) return { ok: false, error: 'No pude leer esa nota de Memoria.' };
   let request;
@@ -94,7 +94,7 @@ async function makeDeck(noteId) {
     const raw = await ai.complete(request.messages, controller.signal, { maxTokens: request.maxTokens, temperature: 0.3, keepWarmMs: 90_000 });
     if (controller.signal.aborted) return { ok: false, error: 'cancelled' };
     const cards = core.parseCards(raw);
-    if (cards.length < 2) return { ok: false, error: 'Qwen3 no devolvió tarjetas que se puedan usar. Prueba otra vez o con una nota más larga.' };
+    if (cards.length < 2) return { ok: false, error: 'Qwen no devolvió tarjetas que se puedan usar. Prueba otra vez o con una nota más larga.' };
     const decks = load().decks.filter(deck => deck.noteId !== id);
     const deck = core.newDeck({ id: d().newId(), noteId: id, title: note.title, cards, now: d().now() });
     store.decks = [deck, ...decks].slice(0, core.MAX_DECKS);

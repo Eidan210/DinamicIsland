@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  main/voice.js le pasa cada dictado antes de enseñarlo o pegarlo en la app
 //  donde estabas. Las órdenes habladas y los arreglos son al instante; el
-//  repaso con Qwen3 es opcional y, si tarda más de 8 s, se pega el texto sin
+//  repaso con Qwen es opcional y, si tarda más de 8 s, se pega el texto sin
 //  repasar. La lógica, en dictation-core.js.
 // =============================================================================
 
@@ -31,7 +31,7 @@ function active() {
   return d().premium() && d().settings().dictationSmart !== false;
 }
 
-/** ¿Además lo repasa Qwen3? (opción apagada por defecto y modelo listo). */
+/** ¿Además lo repasa Qwen? (opción apagada por defecto y modelo listo). */
 function wantsPolish() {
   if (!active() || d().settings().dictationPolish !== true) return false;
   try { return d().localAi().textReady() === true; } catch { return false; }
@@ -44,7 +44,7 @@ function format(raw) {
   return core.formatDictation(raw, { language: settings.voiceLanguage || 'es', commands: settings.dictationCommands !== false });
 }
 
-/** Repaso con Qwen3; si falla o tarda, devuelve el texto tal cual. */
+/** Repaso con Qwen; si falla o tarda, devuelve el texto tal cual. */
 async function polish(text) {
   if (!text || !wantsPolish()) return text;
   const controller = new AbortController();

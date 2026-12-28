@@ -32,14 +32,14 @@ const PLACEHOLDERS = {
   gemini: 'Escribe a Gemini…',
   claude: 'Escribe a Claude…',
   chatgpt: 'Escribe a ChatGPT…',
-  local: 'Escribe a Qwen3…',
+  local: 'Escribe a Qwen…',
   both: 'Envía el mismo mensaje a Gemini y Claude…',
 };
 const EMPTY_COPIES = {
   gemini: 'Pregunta a Gemini o adjunta un archivo de texto.',
   claude: 'Pregunta a Claude o adjunta un archivo de texto.',
   chatgpt: 'Habla con ChatGPT a través de Codex o adjunta un archivo de texto.',
-  local: 'Conversa con Qwen3 gratis, en tu equipo.',
+  local: 'Conversa con Qwen gratis, en tu equipo.',
   both: 'Gemini y Claude responden al mismo mensaje, lado a lado.',
 };
 const ERRORS = {

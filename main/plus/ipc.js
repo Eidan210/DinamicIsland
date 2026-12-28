@@ -26,6 +26,8 @@ function registerPlusIpc() {
     else if (pack === 'text') getLocalAi().cancelDownload();
   }, { casa: true });
 
+  onRendererRequest('plus:ai-remove-old', () => getLocalAi().removePrevious(), { casa: true });
+
   // Portapapeles inteligente: solo la isla.
   onRendererRequest('plus:clip-ai', (id, action) => require('./clip-ai').runClipAi(String(id), String(action)));
   onRendererMessage('plus:clip-ai-cancel', () => require('./clip-ai').cancelClipAi());

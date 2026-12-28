@@ -6,7 +6,7 @@
 //  Guarda en conoce.json lo que le pides a Michi que recuerde de ti y lo que
 //  aprende sola de lo que le cuentas en el chat («knowMeAuto», encendido de
 //  serie), y se lo recuerda al chat. Qué vale la pena recordar lo decide la IA
-//  de tu equipo (know-me-decide.js); si no está descargada, unas frases fijas. Con la IA de tu equipo (Qwen3) siempre; con las IAs en la
+//  de tu equipo (know-me-decide.js); si no está descargada, unas frases fijas. Con la IA de tu equipo (Qwen) siempre; con las IAs en la
 //  nube solo si lo permites («knowMeCloud», apagado de serie), porque ahí el
 //  texto sale de tu PC con tu mensaje.
 // =============================================================================

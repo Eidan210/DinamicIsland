@@ -2,7 +2,7 @@
 //  renderer/modules/plus-write.js — «Escribe por ti» y «Rellenar este
 //  formulario» (Premium)
 // -----------------------------------------------------------------------------
-//  La hoja escribe un texto nuevo o mejora uno tuyo con Qwen3 en tu PC; el
+//  La hoja escribe un texto nuevo o mejora uno tuyo con Qwen en tu PC; el
 //  borrador sale en su propia vista, con versiones y «Original / Mejorado»;
 //  se edita aquí y «Copiar» lo deja en el portapapeles.
 //  «Rellenar este formulario» deja la petición escrita en el chat, con «Usar
@@ -57,7 +57,7 @@ export function initPlusWrite(bindPanelDialog, trigger) {
   const compare = $('write-compare');
   const tones = radioGroup($('write-tones'));
   const actions = radioGroup($('write-actions'));
-  const IDLE = 'Qwen3 escribe en tu PC. Tú decides dónde pegarlo: Michi no envía nada.';
+  const IDLE = 'Qwen escribe en tu PC. Tú decides dónde pegarlo: Michi no envía nada.';
   let mode = 'write';
   let variant = 0;
   let busy = false;

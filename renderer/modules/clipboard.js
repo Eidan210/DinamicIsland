@@ -69,7 +69,7 @@ let filter = 'all';
 let detailId = '';
 let detailGeneration = 0;
 let detailCopiedTimer = null;
-// Portapapeles inteligente (Premium): resumen o traducción de Qwen3 en el equipo.
+// Portapapeles inteligente (Premium): resumen o traducción de Qwen en el equipo.
 let clipAiEnabled = false;
 let detailAi = null; // { action, label, text } mientras se ve el resultado
 let clipAiWorking = false;
@@ -585,7 +585,7 @@ async function runClipAi(action) {
   }
   detailAi = { action, label: result.label, text: result.text };
   setText($('clip-detail-title'), result.label);
-  setText($('clip-detail-meta'), result.truncated ? 'Qwen3 · solo el principio del texto' : 'Qwen3 · en tu equipo');
+  setText($('clip-detail-meta'), result.truncated ? 'Qwen · solo el principio del texto' : 'Qwen · en tu equipo');
   $('clip-detail-text').textContent = result.text;
   setText($('clip-detail-copy'), AI_COPY[action]);
   renderClipAi(true);

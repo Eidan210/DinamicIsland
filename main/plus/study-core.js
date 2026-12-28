@@ -1,7 +1,7 @@
 // =============================================================================
 //  main/plus/study-core.js — Modo estudio (Premium): la lógica
 // -----------------------------------------------------------------------------
-//  Qwen3 (en tu equipo) convierte una nota de Memoria en tarjetas de repaso
+//  Qwen (en tu equipo) convierte una nota de Memoria en tarjetas de repaso
 //  (pregunta y respuesta). En cada descanso del Pomodoro, Michi te enseña las
 //  que tocan. Cada tarjeta sube de caja si la sabías y vuelve a la 1 si no
 //  (cajas de Leitner): la 1 se repasa ya, la 5 en dos semanas.
@@ -20,7 +20,7 @@ const PER_BREAK = 5;
 const clean = (value, max) => typeof value === 'string'
   ? value.replace(/<[^>]*>/g, '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, max) : '';
 
-/** Mensajes para que Qwen3 escriba las tarjetas en JSON. */
+/** Mensajes para que Qwen escriba las tarjetas en JSON. */
 function buildCardsRequest(title, text) {
   const body = String(text || '').replace(/\r\n?/g, '\n').trim();
   if (!body) throw new Error('La nota está vacía.');

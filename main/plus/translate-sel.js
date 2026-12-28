@@ -4,7 +4,7 @@
 //  Seleccionas un texto en cualquier app y pulsas el atajo (Ctrl+Alt+R): la
 //  isla se abre con la traducción. «Reemplazar» la pega en lugar del texto
 //  seleccionado y «Copiar» la deja en el portapapeles. Traduce con el mismo
-//  proveedor que el traductor de Notch (Qwen3 en tu equipo, si lo elegiste).
+//  proveedor que el traductor de Notch (Qwen en tu equipo, si lo elegiste).
 //  Tu portapapeles se restaura después de leer la selección.
 // =============================================================================
 

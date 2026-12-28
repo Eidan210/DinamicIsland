@@ -381,7 +381,7 @@ function cancelCapture(ticket) {
 }
 
 /**
- * Reglas primero; si no encajan y está permitido, la IA del equipo (Qwen3,
+ * Reglas primero; si no encajan y está permitido, la IA del equipo (Qwen,
  * con un esquema que solo admite la lista de acciones) y, si no está
  * descargada, la IA rápida de siempre.
  */
@@ -440,7 +440,7 @@ async function runRoutine(heard) {
   return routines.replyFor(routine, results);
 }
 
-/** Resume con Qwen3 en el equipo si está descargado; si no, con la IA rápida. */
+/** Resume con Qwen en el equipo si está descargado; si no, con la IA rápida. */
 async function summarizeText(prompt) {
   const local = d().localAi?.();
   if (local?.textReady?.()) {

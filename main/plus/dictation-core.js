@@ -7,7 +7,7 @@
 //    • quita muletillas sueltas («eh», «em», «mmm»);
 //    • arregla espacios, mayúsculas al empezar cada frase y los signos de
 //      apertura ¿ ¡ que falten.
-//  Opcional: Qwen3 repasa la puntuación y las tildes sin cambiar palabras.
+//  Opcional: Qwen repasa la puntuación y las tildes sin cambiar palabras.
 // =============================================================================
 
 'use strict';
@@ -126,7 +126,7 @@ function formatDictation(raw, { language = 'es', commands = true, fillers = true
   return capitalizeSentences(text);
 }
 
-/** Mensajes para que Qwen3 repase la puntuación sin cambiar las palabras. */
+/** Mensajes para que Qwen repase la puntuación sin cambiar las palabras. */
 function buildPolishRequest(text) {
   const clean = String(text || '').trim().slice(0, MAX_POLISH);
   return {
@@ -145,7 +145,7 @@ function buildPolishRequest(text) {
 
 const words = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[\p{L}\p{N}]+/gu) || [];
 
-/** La respuesta de Qwen3, o el texto original si cambió palabras o se pasó. */
+/** La respuesta de Qwen, o el texto original si cambió palabras o se pasó. */
 function cleanPolish(output, original) {
   let text = String(output || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
   text = text.replace(/^```\w*\n?|```$/g, '').trim().replace(/^["«“](.*)["»”]$/s, '$1').trim();

@@ -5,7 +5,7 @@
 //    • De qué app de chat viene un aviso (WhatsApp, Discord, Telegram…).
 //    • Si viene del teléfono a través de Enlace Móvil (Phone Link), Intel Unison
 //      o KDE Connect, y de qué app del teléfono.
-//    • El borrador: lo que se le pide a Qwen3 y cómo se limpia lo que devuelve.
+//    • El borrador: lo que se le pide a Qwen y cómo se limpia lo que devuelve.
 //  Michi solo propone el texto: nunca lo envía ni lo pega en el chat.
 // =============================================================================
 
@@ -144,7 +144,7 @@ const VARIANTS = {
 };
 
 /**
- * Lo que se le pide a Qwen3. Los mensajes recibidos van como datos entre
+ * Lo que se le pide a Qwen. Los mensajes recibidos van como datos entre
  * etiquetas: son de otra persona y no son órdenes para Michi.
  */
 function buildDraftRequest({ sender = '', app = '', lines = [], variant = 'auto' } = {}) {

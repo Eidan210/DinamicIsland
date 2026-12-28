@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Sin Electron: limpia lo que transcribe Whisper, arma las líneas de los
 //  subtítulos, decide cómo traducir y prepara la transcripción y el resumen de
-//  una reunión para Qwen3 en el equipo.
+//  una reunión para Qwen en el equipo.
 // =============================================================================
 
 'use strict';
@@ -100,7 +100,7 @@ function meetingTranscript(segments) {
     .join('\n');
 }
 
-/** Parte la transcripción en trozos que caben en el contexto de Qwen3 (sin cortar líneas). */
+/** Parte la transcripción en trozos que caben en el contexto de Qwen (sin cortar líneas). */
 function splitTranscript(transcript, size = CHUNK_CHARS) {
   const chunks = [];
   let current = '';

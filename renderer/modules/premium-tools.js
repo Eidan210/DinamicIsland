@@ -404,7 +404,7 @@ function initActionPalette() {
 const DRAFT_ERRORS = {
   busy: 'Espera a que termine la respuesta actual y vuelve a intentarlo.',
   empty: 'Hace falta una respuesta en el chat para preparar la nota.',
-  draft: 'Qwen3 no devolvió un borrador utilizable. Puedes volver a intentarlo.',
+  draft: 'Qwen no devolvió un borrador utilizable. Puedes volver a intentarlo.',
   title: 'Usa un título válido para un archivo. Evita dos puntos, barras y corchetes.',
   exists: 'Ya hay una nota con ese título. Cámbialo y vuelve a guardar.',
   invalid: 'Añade un título y algo de contenido a la nota.',
@@ -453,7 +453,7 @@ function initChatNoteDraft() {
     request = id;
     generateButton.hidden = true;
     renderSetup();
-    setText(status, 'Qwen3 está preparando el borrador…');
+    setText(status, 'Qwen está preparando el borrador…');
     const result = await api.suggestNote(id).catch(() => null);
     if (request !== id || !dialog.open) return;
     request = null;

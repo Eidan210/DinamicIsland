@@ -201,7 +201,7 @@ test('respuesta rápida con dependencias falsas: propone, copia y abre; nunca en
   assert.equal(noAi.ok, true);
   assert.equal(noAi.ai, false);
   assert.equal(noAi.draft, '');
-  assert.match(noAi.note, /Qwen3/);
+  assert.match(noAi.note, /Qwen/);
 
   settings.quickReplyAi = false;
   ready = true;

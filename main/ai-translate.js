@@ -176,7 +176,7 @@ function providerDisplayName(kind) {
   if (kind === 'agy') return 'Antigravity';
   if (kind === 'claude') return 'Claude';
   if (kind === 'codex') return 'ChatGPT';
-  if (kind === 'local') return 'Qwen3 · Local';
+  if (kind === 'local') return 'Qwen · Local';
   return 'Gemini';
 }
 

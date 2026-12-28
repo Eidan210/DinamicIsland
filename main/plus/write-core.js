@@ -3,7 +3,7 @@
 // =============================================================================
 //  main/plus/write-core.js — «Escribe por ti» (lógica pura)
 // -----------------------------------------------------------------------------
-//  Arma lo que se le pide a Qwen3 (en tu PC) para escribir un texto desde cero
+//  Arma lo que se le pide a Qwen (en tu PC) para escribir un texto desde cero
 //  o mejorar uno tuyo, y limpia lo que devuelve. Lo que Michi no sabe (fechas,
 //  nombres, cifras) lo deja entre [corchetes] para que lo completes tú.
 // =============================================================================

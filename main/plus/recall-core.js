@@ -4,7 +4,7 @@
 //  Preguntas como «¿qué dijo el profe sobre JPA?» se buscan a la vez en tus
 //  notas de Memoria, en las notas de reunión, en lo que copiaste y en la nota
 //  rápida. Aquí se ordenan los resultados, se recorta el trozo que se enseña y
-//  se prepara la pregunta para Qwen3 (la IA de tu equipo; nunca sale de él).
+//  se prepara la pregunta para Qwen (la IA de tu equipo; nunca sale de él).
 //  Sin Electron: lo prueba test/plus-tanda-b.test.js.
 // =============================================================================
 
@@ -124,7 +124,7 @@ function rank(docs, query, { now = Date.now(), limit = 12 } = {}) {
   return { terms, results: results.slice(0, limit) };
 }
 
-/** Mensajes para Qwen3: responde solo con los extractos y cita [1], [2]… */
+/** Mensajes para Qwen: responde solo con los extractos y cita [1], [2]… */
 function buildAskRequest(question, docs, ranked) {
   const terms = keywords(question);
   const byKey = new Map((Array.isArray(docs) ? docs : []).map(doc => [`${doc.kind}:${doc.id}`, doc]));

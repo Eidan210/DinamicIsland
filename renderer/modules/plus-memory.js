@@ -78,12 +78,12 @@ export function knowStatus(view) {
   if (!view.enabled) return 'Está apagado: el chat no lo usa. Enciéndelo en Ajustes › Funciones Premium.';
   return view.cloud
     ? 'Como lo permitiste, también va con tus mensajes a Claude, Gemini y ChatGPT.'
-    : 'Lo usa Qwen3 en tu equipo. Con Claude, Gemini o ChatGPT, solo si lo permites en Ajustes.';
+    : 'Lo usa Qwen en tu equipo. Con Claude, Gemini o ChatGPT, solo si lo permites en Ajustes.';
 }
 
 export function knowLead(view) {
   if (view && view.auto === false) return 'Apagado: solo recuerda lo que añades a mano. Se queda en este PC.';
-  if (view?.decides === 'phrases') return 'Descarga Qwen3 en Chat › Local y la IA decidirá qué recordar. Por ahora, Michi reconoce frases como «me llamo…».';
+  if (view?.decides === 'phrases') return 'Descarga Qwen en Chat › Local y la IA decidirá qué recordar. Por ahora, Michi reconoce frases como «me llamo…».';
   return 'La IA de tu equipo decide qué vale la pena recordar de lo que cuentas. Se queda en este PC.';
 }
 

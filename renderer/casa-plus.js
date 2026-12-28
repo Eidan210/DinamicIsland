@@ -1,7 +1,7 @@
 // =============================================================================
 //  renderer/casa-plus.js — Casa › Funciones Premium
 // -----------------------------------------------------------------------------
-//  Pinta el estado de los modelos de IA en el equipo (Qwen3 y Qwen3-VL) que
+//  Pinta el estado de los modelos de IA en el equipo (Qwen y Qwen3-VL) que
 //  devuelve main/plus/ipc.js y deja descargarlos o detener la descarga.
 //  También enciende y apaga los subtítulos en vivo y las notas de reunión.
 // =============================================================================
@@ -13,9 +13,31 @@ const notch = window.notch;
 
 const gb = bytes => (bytes / 1e9).toFixed(1).replace('.', ',') + ' GB';
 
+/** Respondes con el modelo de antes: cómo va el cambio al nuevo. Mientras tanto, todo sigue igual. */
+function describeUpgrade({ name, upgrade }) {
+  const next = upgrade.name.replace(/ \d+B$/, '');
+  switch (upgrade.phase) {
+    case 'downloading': {
+      if (upgrade.verifying) return { detail: `Comprobando que ${next} está completo… Mientras, responde ${name}.`, button: null };
+      const percent = upgrade.total ? Math.min(100, Math.floor((Number(upgrade.received) || 0) / upgrade.total * 100)) : 0;
+      return { detail: `Descargando ${next}… ${percent} % de ${gb(upgrade.total)}. Mientras, responde ${name}.`, button: 'Detener' };
+    }
+    case 'error': return { detail: `${upgrade.error || 'No se pudo completar la descarga.'} Mientras, responde ${name}.`, button: 'Reintentar' };
+    case 'failed': return { detail: `${next} no pudo abrirse en este PC, así que responde ${name}.`, button: 'Probar otra vez' };
+    default: return {
+      detail: `${next} acertó más en las pruebas de Michi: 79 de 93, contra 72. ${upgrade.reuse ? 'Ya lo bajaste para la prueba de modelos: no hay que descargar nada.' : `Se descarga una vez (${gb(upgrade.total)}).`}`,
+      button: `Cambiar a ${next}`,
+    };
+  }
+}
+
 /** Texto y botón de una tarjeta según la fase de su descarga. */
 export function describePack(status, { premium = true, vision = false } = {}) {
   const total = Number(status?.total) || 0;
+  if (!vision && status?.phase === 'ready' && status.upgrade) return describeUpgrade(status);
+  if (!vision && status?.phase === 'ready' && status.old) {
+    return { detail: `Listo. Responde, resume y traduce en tu equipo. ${status.old.name} ya no se usa y ocupa ${gb(status.old.bytes)}.`, button: `Borrar ${status.old.name}` };
+  }
   if (vision && !premium) return { detail: 'Es parte de Michi Premium. Activa tu licencia para descargarlo.', button: null };
   switch (status?.phase) {
     case 'ready':
@@ -41,13 +63,17 @@ export function describePack(status, { premium = true, vision = false } = {}) {
 function renderCard(pack, status, premium) {
   const card = $(`plus-ai-${pack}`);
   if (!card || !status) return;
-  card.dataset.state = status.phase || 'missing';
+  card.dataset.state = (status.phase === 'ready' && status.upgrade?.phase) || status.phase || 'missing';
   const { detail, button } = describePack(status, { premium, vision: pack === 'vision' });
   $(`plus-ai-${pack}-detail`).textContent = detail;
   const action = $(`btn-plus-ai-${pack}`);
   action.hidden = !button;
   if (button) action.textContent = button;
-  action.className = button === 'Detener' ? 'btn-secondary' : 'btn-primary';
+  action.className = /^(?:Detener|Borrar)/.test(button) ? 'btn-secondary' : 'btn-primary';
+  if (pack !== 'text') return;
+  $('plus-ai-text-title').textContent = `${status.name} · texto`;
+  if (action.dataset.sure) action.textContent = 'Sí, borrar';
+  action.dataset.act = status.old && !status.upgrade ? 'remove' : '';
 }
 
 let premium = false;
@@ -70,7 +96,7 @@ export function describeListen(status, mode, now = Date.now()) {
     const last = status?.note ? ` Última: «${status.note}».` : '';
     return { detail: `Escucha la llamada y tu micrófono, y al terminar guarda en Memoria el resumen, las tareas y la transcripción.${last}`, button: 'Empezar', state: 'idle', disabled: busyElsewhere(status, mode) };
   }
-  if (status.phase === 'saving') return { detail: 'Resumiendo con Qwen3 y guardando en Memoria…', button: 'Guardando…', state: 'saving', disabled: true };
+  if (status.phase === 'saving') return { detail: 'Resumiendo con Qwen y guardando en Memoria…', button: 'Guardando…', state: 'saving', disabled: true };
   const count = Number(status.segments) || 0;
   return { detail: `Tomando notas · ${minutes} min · ${count} ${count === 1 ? 'frase' : 'frases'}.`, button: 'Terminar y guardar', state: 'running' };
 }
@@ -873,7 +899,20 @@ function load() {
 function init() {
   if (!$('sec-plus') || !notch?.plus) return;
   for (const pack of ['text', 'vision']) {
-    $(`btn-plus-ai-${pack}`).addEventListener('click', () => {
+    $(`btn-plus-ai-${pack}`).addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      if (button.dataset.act === 'remove') {
+        // Borrar pide un segundo clic: son gigas que habría que volver a bajar.
+        if (!button.dataset.sure) {
+          button.dataset.sure = '1';
+          button.textContent = 'Sí, borrar';
+          setTimeout(() => { delete button.dataset.sure; void load(); }, 5000);
+          return;
+        }
+        button.disabled = true;
+        void notch.plus.removeOldAi().catch(() => {}).then(() => { button.disabled = false; delete button.dataset.sure; load(); });
+        return;
+      }
       if ($(`plus-ai-${pack}`).dataset.state === 'downloading') notch.plus.cancelAi(pack);
       else void notch.plus.downloadAi(pack).then(load).catch(load);
     });

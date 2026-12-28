@@ -27,7 +27,7 @@ import { initOcrCard, showOcrCard, hideOcrCard, ocrCardCopyText, ocrCardTranslat
 const TRANSLATE_MAX_CHARS = 800;
 const TRANSLATE_FROM_STORAGE_KEY = 'notch.translate.from';
 const TRANSLATE_TO_STORAGE_KEY = 'notch.translate.to';
-const PROVIDER_LABELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', local: 'Qwen3 local', both: 'Gemini + Claude' };
+const PROVIDER_LABELS = { gemini: 'Gemini', claude: 'Claude', chatgpt: 'ChatGPT', local: 'Qwen local', both: 'Gemini + Claude' };
 
 let quickViewEl;
 let appChipEl;
@@ -1657,7 +1657,7 @@ function updateModelBadge() {
     if (currentMode === 'ask') {
       if (provider === 'both') label = PROVIDER_LABELS.both;
       else if (provider === 'chatgpt') label = 'Codex';
-      else if (provider === 'local') label = 'Qwen3';
+      else if (provider === 'local') label = 'Qwen';
       else if (queryRoute?.model) label = modelLabel(provider, queryRoute.model);
       else if (quickProvider === 'claude') label = modelLabel(provider, state.settings.claudeModel || 'sonnet');
       else if (quickProvider === 'gemini') label = modelLabel(provider, state.settings.geminiModel) || 'Gemini';

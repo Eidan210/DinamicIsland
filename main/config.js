@@ -185,12 +185,12 @@ const DEFAULT_SETTINGS = {
   translateTarget: 'auto', // 'auto': lo que está en español va al inglés y lo demás al español
   dictationSmart: true, // dictado con puntuación: órdenes habladas, mayúsculas y ¿¡
   dictationCommands: true, // «coma», «punto y aparte», «nueva línea»… (solo en español)
-  dictationPolish: false, // además, Qwen3 repasa la puntuación y las tildes (más lento)
+  dictationPolish: false, // además, Qwen repasa la puntuación y las tildes (más lento)
   meetingIsland: true, // calendario en la isla: cuenta atrás y botón «Unirse»
   meetingLeadMinutes: 10, // cuántos minutos antes aparece (5, 10, 15 o 30)
   // Premium · 12 funciones más, tanda D
   quickReplyDrafts: true, // «Borrador» en avisos de WhatsApp, Discord… (Michi nunca envía: lo copias y lo envías tú)
-  quickReplyAi: true, // el borrador lo escribe Qwen3 en este PC; si no, solo respuestas rápidas
+  quickReplyAi: true, // el borrador lo escribe Qwen en este PC; si no, solo respuestas rápidas
   phoneNotices: true, // los avisos del teléfono (Enlace Móvil, Intel Unison, KDE Connect) bajan a la isla
   gestureDown: 'palette', // deslizar hacia abajo sobre la isla: 'palette' (Ctrl+K), 'expand' (abrirla) u 'off'
   gestureHold: 'off', // mantener pulsada la isla: 'dictate' (dictar mientras la sujetas), 'palette' u 'off'
@@ -212,7 +212,7 @@ const DEFAULT_SETTINGS = {
   // Premium · tanda H
   agentSteps: true, // la isla enseña cada paso cuando una IA usa tu PC
   agentAskBeforeClick: true, // cada clic, texto o tecla de la IA espera tu «Permitir»
-  writeForYou: true, // «Escribe por ti»: borradores con Qwen3 que copias tú
+  writeForYou: true, // «Escribe por ti»: borradores con Qwen que copias tú
   formProfile: null, // tus datos para formularios (solo en este PC); se limpia en validateSettings
   // 12 funciones más · tanda I: memoria y privacidad (todo en este PC)
   knowMe: true, // «Michi te conoce»: el chat recuerda lo que le pides recordar de ti
@@ -222,7 +222,7 @@ const DEFAULT_SETTINGS = {
   // 12 funciones más · tanda J: diseño y asistente de inicio
   springBounce: 'normal', // rebote de las animaciones: 'suave' | 'normal' | 'vivo'
   setupDone: false, // el asistente de inicio de la Casa ya se vio (o se saltó)
-  liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen3) o 'en' (Whisper)
+  liveCaptionsTarget: 'es', // subtítulos en vivo: 'off' (tal cual), 'es' (Qwen) o 'en' (Whisper)
   // Fase 16: Pulido y ajustes
   // Fase E: acabado visual
   islandStyle: 'floating', // 'floating' (píldora flotante, por defecto), 'attached' (integrada al borde) o 'notch' (clásica)

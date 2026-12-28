@@ -2,7 +2,7 @@
 //  main/plus/quick-reply.js — Respuesta rápida a avisos de chat (Premium)
 // -----------------------------------------------------------------------------
 //  En un aviso de WhatsApp, Discord, Telegram… (o del teléfono), «Borrador»
-//  pide a Qwen3, en este PC, una respuesta corta. Tú la editas y «Copiar y
+//  pide a Qwen, en este PC, una respuesta corta. Tú la editas y «Copiar y
 //  abrir» la deja en el portapapeles y abre la app: la pegas y la envías tú.
 //  Michi nunca envía el mensaje ni lo pega en el chat. La lógica, en
 //  quick-reply-core.js.
@@ -72,7 +72,7 @@ async function draft(noticeId, { variant = 'auto' } = {}) {
   if (!aiReady()) {
     const note = d().settings().quickReplyAi === false
       ? 'Elige una respuesta rápida o escribe la tuya.'
-      : 'Para que Michi escriba el borrador, descarga Qwen3 en Ajustes › Funciones Premium.';
+      : 'Para que Michi escriba el borrador, descarga Qwen en Ajustes › Funciones Premium.';
     return { ...base, draft: '', ai: false, note };
   }
 
@@ -89,7 +89,7 @@ async function draft(noticeId, { variant = 'auto' } = {}) {
     return { ...base, draft: text, ai: true };
   } catch {
     if (mine !== draftRun) return { ok: false, cancelled: true };
-    return { ...base, draft: '', ai: false, note: 'Qwen3 tardó demasiado. Elige una respuesta rápida o escribe la tuya.' };
+    return { ...base, draft: '', ai: false, note: 'Qwen tardó demasiado. Elige una respuesta rápida o escribe la tuya.' };
   } finally {
     clearTimeout(timer);
   }

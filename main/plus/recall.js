@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Junta lo que ya guarda Michi en este PC (notas de Memoria y de reunión, lo
 //  último que copiaste y la nota rápida) y lo ordena con recall-core.js. Si
-//  pides una respuesta, la escribe Qwen3 en tu equipo con esos extractos:
+//  pides una respuesta, la escribe Qwen en tu equipo con esos extractos:
 //  nada de esto sale del PC.
 // =============================================================================
 
@@ -60,13 +60,13 @@ async function search(query) {
   return { ok: true, query: text, terms, results, total: docs.length };
 }
 
-/** Respuesta corta de Qwen3 con las fuentes que cita. */
+/** Respuesta corta de Qwen con las fuentes que cita. */
 async function ask(question) {
   if (!d().premium()) return { ok: false, error: 'Buscar en tu memoria es parte de Michi Premium.' };
   const text = typeof question === 'string' ? question.trim().slice(0, 200) : '';
   if (core.keywords(text).length === 0) return { ok: false, error: 'Escribe qué quieres encontrar, por ejemplo «qué dijo el profe sobre JPA».' };
   const ai = d().localAi();
-  if (!ai.textReady()) return { ok: false, error: 'Para responder hace falta Qwen3: descárgalo en Ajustes › Funciones Premium. La búsqueda funciona sin él.' };
+  if (!ai.textReady()) return { ok: false, error: 'Para responder hace falta Qwen: descárgalo en Ajustes › Funciones Premium. La búsqueda funciona sin él.' };
   const docs = await gather();
   const { results } = core.rank(docs, text, { now: d().now() });
   if (!results.length) return { ok: true, answer: 'No encontré nada sobre eso en tus notas, reuniones ni en lo que copiaste.', sources: [] };

@@ -4,7 +4,7 @@
 //  main/plus/write.js — «Escribe por ti» (Premium)
 // -----------------------------------------------------------------------------
 //  Le dices qué quieres escribir (o le das un texto tuyo para mejorarlo) y
-//  Qwen3, en este PC, te deja un borrador. Tú lo editas y «Copiar» lo pone en
+//  Qwen, en este PC, te deja un borrador. Tú lo editas y «Copiar» lo pone en
 //  el portapapeles. Michi nunca lo pega ni lo envía por ti.
 // =============================================================================
 
@@ -32,7 +32,7 @@ function aiReady() {
 function notReady() {
   if (!d().premium()) return { ok: false, error: 'Escribe por ti es parte de Michi Premium.' };
   if (d().settings().writeForYou === false) return { ok: false, error: 'Activa «Escribe por ti» en Ajustes › Funciones Premium.' };
-  if (!aiReady()) return { ok: false, error: 'Para que Michi escriba, descarga Qwen3 en Ajustes › Funciones Premium.' };
+  if (!aiReady()) return { ok: false, error: 'Para que Michi escriba, descarga Qwen en Ajustes › Funciones Premium.' };
   return null;
 }
 
@@ -49,7 +49,7 @@ async function ask(messages, maxTokens) {
     return { ok: true, text, missing: core.placeholders(text) };
   } catch {
     if (mine !== runId) return { ok: false, cancelled: true };
-    return { ok: false, error: 'Qwen3 tardó demasiado. Inténtalo otra vez.' };
+    return { ok: false, error: 'Qwen tardó demasiado. Inténtalo otra vez.' };
   } finally {
     clearTimeout(timer);
     if (mine === runId) controller = null;

@@ -3,7 +3,7 @@ import { renderNotePreview } from './note-format.js';
 import { renderMarkdown } from './chat-markdown.js';
 import { bindLocalSetup, localAiReady } from './local-ai.js';
 
-const LABELS = { local: 'Qwen3', claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT' };
+const LABELS = { local: 'Qwen', claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT' };
 const ERRORS = {
   title: 'Elige un título válido sin signos reservados.', exists: 'Ya existe una nota con ese título.',
   conflict: 'El archivo cambió fuera de Michi. Puedes copiar tu borrador o cargar el archivo.',
@@ -11,7 +11,7 @@ const ERRORS = {
   read: 'No se pudo leer el archivo.', write: 'No se pudo guardar. El borrador sigue abierto.',
   busy: 'Hay otra consulta en curso. Espera a que termine o detenla.',
   'no-sources': 'No encontré notas para responder. Prueba con un título o una palabra de la nota.',
-  download: 'Descarga Qwen3 para consultar la memoria en tu equipo.',
+  download: 'Descarga Qwen para consultar la memoria en tu equipo.',
 };
 
 const pane = $('note-pane-memory');

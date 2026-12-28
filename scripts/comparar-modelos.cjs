@@ -21,20 +21,15 @@ const readline = require('node:readline');
 const { randomUUID } = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const { createDownloader, contextFor, gpuArgs, model: qwen3 } = require('../main/local-ai');
+const { createDownloader, contextFor, gpuArgs, testFolder, model: current, previousModel } = require('../main/local-ai');
 const brain = require('../main/plus/know-me-ai-core');
 const memory = require('./probar-memoria.cjs');
 
-// Todos en 4 bits (Q4_K_M), de la misma cuenta que el Qwen3 de Michi, con la versión y el SHA-256 fijados. Licencia Apache 2.0.
-// `args`: Qwen3.5 y Gemma 4 pueden «pensar» antes de contestar; se apaga para que respondan directo, como Qwen3.
+// Todos en 4 bits (Q4_K_M), de la misma cuenta que los de Michi, con la versión y el SHA-256 fijados. Licencia Apache 2.0.
+// `args`: Qwen3.5 y Gemma 4 pueden «pensar» antes de contestar; se apaga para que respondan directo, como en la app.
 const MODELS = Object.freeze([
-  { ...qwen3, name: 'Qwen3 4B', args: [], current: true },
-  {
-    name: 'Qwen3.5 4B', args: ['--reasoning', 'off'],
-    file: 'Qwen3.5-4B-Q4_K_M.gguf', bytes: 2_740_937_888,
-    hash: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
-    source: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/',
-  },
+  { ...previousModel, args: [] },
+  { ...current, current: true },
   {
     name: 'Gemma 4 E4B', args: ['--reasoning', 'off'],
     file: 'gemma-4-E4B-it-Q4_K_M.gguf', bytes: 4_977_171_584,
@@ -49,21 +44,21 @@ const comma = (value, digits = 1) => value.toFixed(digits).replace('.', ',');
 const gb = bytes => `${comma(bytes / 1e9, bytes < 1e10 ? 2 : 0)} GB`;
 const secs = ms => `${comma(ms / 1000)} s`;
 const sizeOf = file => fs.statSync(file, { throwIfNoEntry: false })?.size || 0;
-const defaultFolder = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.cache'), 'Michi-prueba-modelos');
+const defaultFolder = () => testFolder() || path.join(os.homedir(), '.cache', 'Michi-prueba-modelos');
 
 function run(command, args) {
   return new Promise(resolve => execFile(command, args, { windowsHide: true, timeout: 10_000 }, (error, stdout, stderr) => resolve(error ? '' : `${stdout}\n${stderr}`.trim())));
 }
 
-/** Dónde está cada modelo: el de Michi se usa desde su carpeta, sin copiarlo ni tocarlo. */
+/** Dónde está cada modelo: los que ya tiene Michi se usan desde su carpeta, sin copiarlos ni tocarlos. */
 function locate(pack, folder) {
-  const own = pack.current && memory.folders.find(place => sizeOf(path.join(place, pack.file)) === pack.bytes);
+  const own = memory.folders.find(place => sizeOf(path.join(place, pack.file)) === pack.bytes);
   const directory = own || folder;
   const ready = sizeOf(path.join(directory, pack.file)) === pack.bytes;
   return { pack, directory, own: Boolean(own), ready, left: ready ? 0 : pack.bytes - Math.min(pack.bytes, sizeOf(path.join(directory, `${pack.file}.part`))) };
 }
 
-/** Borra solo los archivos de esta prueba, por su nombre exacto. El Qwen3 que usa Michi está en otra carpeta. */
+/** Borra solo los archivos de esta prueba, por su nombre exacto. Los que usa Michi están en otra carpeta. */
 function removeModels(folder) {
   const gone = [];
   if (memory.folders.some(place => path.resolve(place) === path.resolve(folder))) throw new Error('Esa es la carpeta de Michi: ahí no borro nada.');
@@ -348,7 +343,7 @@ async function main(argv) {
     const there = MODELS.flatMap(({ file }) => [file, `${file}.part`]).map(name => path.join(folder, name)).filter(file => fs.existsSync(file));
     if (!there.length) return say(`No hay modelos de la prueba en ${folder}`);
     there.forEach(file => say(`  ${path.basename(file)}  ${gb(sizeOf(file))}`));
-    if (!yes(await question(`¿Borro estos archivos de ${folder}? El Qwen3 que usa Michi no se toca. (s/N) `))) return say('No borré nada.');
+    if (!yes(await question(`¿Borro estos archivos de ${folder}? Los que usa Michi no se tocan. (s/N) `))) return say('No borré nada.');
     const gone = removeModels(folder);
     return say(`Borrado: ${gone.length} ${gone.length === 1 ? 'archivo' : 'archivos'}, ${gb(gone.reduce((sum, item) => sum + item.bytes, 0))} libres.`);
   }

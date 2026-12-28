@@ -3,8 +3,8 @@
 // -----------------------------------------------------------------------------
 //  Usa la escucha continua del WinHelper (LiveAudioModule.cs, Whisper en el
 //  equipo). Subtítulos: audio del sistema → texto (traducido con Whisper al
-//  inglés o con Qwen3 al español) en una franja encima de todo. Reunión: audio
-//  del sistema («Otros») + micrófono («Tú») → transcripción → resumen con Qwen3
+//  inglés o con Qwen al español) en una franja encima de todo. Reunión: audio
+//  del sistema («Otros») + micrófono («Tú») → transcripción → resumen con Qwen
 //  → nota en Memoria. El audio nunca se guarda; solo el texto.
 // =============================================================================
 
@@ -122,7 +122,7 @@ function toggle(mode) {
       text: mode === 'meeting'
         ? 'Michi escucha la llamada y tu micrófono. Avisa a los demás de que tomas notas. Termínala en Ctrl+K para guardarlas en Memoria.'
         : result.plan?.target === 'es' && !result.plan.qwen
-          ? 'Los subtítulos salen abajo cuando suena algo. Descarga Qwen3 en Ajustes para verlos traducidos al español.'
+          ? 'Los subtítulos salen abajo cuando suena algo. Descarga Qwen en Ajustes para verlos traducidos al español.'
           : 'Los subtítulos salen abajo cuando suena algo.',
     });
   }
@@ -165,7 +165,7 @@ function pushCaption(line) {
 }
 
 function translate(text) {
-  // Si Qwen3 se queda atrás, se muestra el original en vez de acumular retraso.
+  // Si Qwen se queda atrás, se muestra el original en vez de acumular retraso.
   if (pendingTranslations >= 2) { pushCaption({ text }); return; }
   pendingTranslations++;
   translating = translating.then(async () => {
@@ -243,7 +243,7 @@ async function saveMeeting() {
   const title = result.note?.title || note.title;
   d().addNotice({
     key: 'plus-listen', title: 'Notas de reunión',
-    text: summary ? `Guardé «${title}» en Memoria con el resumen y las tareas.` : `Guardé «${title}» en Memoria (solo la transcripción: descarga Qwen3 para el resumen).`,
+    text: summary ? `Guardé «${title}» en Memoria con el resumen y las tareas.` : `Guardé «${title}» en Memoria (solo la transcripción: descarga Qwen para el resumen).`,
     kind: 'info', tone: 'info',
   });
   publish({ ...IDLE, note: title });

@@ -269,7 +269,7 @@ function buildAiPrompt(heard, { now = Date.now() } = {}) {
 }
 
 /**
- * Esquema JSON para la IA en el equipo (Qwen3): el motor solo puede devolver
+ * Esquema JSON para la IA en el equipo (Qwen): el motor solo puede devolver
  * un objeto con estos campos, y luego validateAction decide si vale.
  */
 function aiSchema() {

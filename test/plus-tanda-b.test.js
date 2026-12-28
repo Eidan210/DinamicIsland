@@ -132,7 +132,7 @@ test('sin Qwen3 o sin Premium no responde, pero lo dice claro', async () => {
     notes: async () => [], clips: () => [], quickNote: async () => ({ text: '' }),
     localAi: () => ({ textReady: () => false }),
   });
-  assert.match((await recall.ask('jpa')).error, /hace falta Qwen3.*La búsqueda funciona sin él/);
+  assert.match((await recall.ask('jpa')).error, /hace falta Qwen.*La búsqueda funciona sin él/);
   recall.configureForTests({ premium: () => false });
   assert.match((await recall.search('jpa')).error, /Michi Premium/);
   assert.match((await recall.ask('jpa')).error, /Michi Premium/);
@@ -283,7 +283,7 @@ test('modo estudio: errores claros y sin repaso si no estudias', async () => {
   assert.equal(env.notices.length, 0, 'sin mazo activo no hay aviso');
   assert.match(study.startStudy('nope').error, /ya no existe/);
   studyDeps({ localAi: () => ({ textReady: () => false }) });
-  assert.match((await study.makeDeck('JPA.md')).error, /hace falta Qwen3/);
+  assert.match((await study.makeDeck('JPA.md')).error, /hace falta Qwen/);
   studyDeps({ premium: () => false });
   assert.match((await study.makeDeck('JPA.md')).error, /Michi Premium/);
 });

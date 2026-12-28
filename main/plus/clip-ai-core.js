@@ -1,7 +1,7 @@
 // =============================================================================
 //  main/plus/clip-ai-core.js — Portapapeles inteligente (sin Electron)
 // -----------------------------------------------------------------------------
-//  Resumir o traducir lo que copiaste con Qwen3 en tu equipo. Aquí viven los
+//  Resumir o traducir lo que copiaste con Qwen en tu equipo. Aquí viven los
 //  mensajes para el modelo y los límites; main/plus/clip-ai.js los ejecuta.
 // =============================================================================
 
@@ -24,7 +24,7 @@ const ACTIONS = Object.freeze({
   }),
 });
 
-// Qwen3 corre con 8192 tokens de contexto: ~12 000 caracteres de entrada dejan
+// Qwen corre con 8192 tokens de contexto: ~12 000 caracteres de entrada dejan
 // sitio para la respuesta.
 const MAX_INPUT = 12_000;
 

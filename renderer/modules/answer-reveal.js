@@ -7,7 +7,7 @@
 //  llega de una vez, igual entra progresiva (como mucho en 1,2 s).
 // =============================================================================
 
-export const INK = { Claude: '#E8835A', Gemini: '#5B8CFF', ChatGPT: '#3FCF8E', Local: '#C8C8D2', 'Qwen3 local': '#C8C8D2', 'Gemini + Claude': '#B36BFF' };
+export const INK = { Claude: '#E8835A', Gemini: '#5B8CFF', ChatGPT: '#3FCF8E', Local: '#C8C8D2', 'Qwen local': '#C8C8D2', 'Gemini + Claude': '#B36BFF' };
 
 function reducedMotion() {
   return document.documentElement.dataset.reduceMotion === 'true'

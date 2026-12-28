@@ -10,8 +10,23 @@ const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { setTimeout: delay } = require('node:timers/promises');
 
+// El modelo de texto: Qwen3.5 4B, Apache 2.0. En un portátil con RTX 3050 acertó 79 de 93 encargos de Michi y
+// Qwen3, 72 (scripts/comparar-modelos.cjs). `args` son sus ajustes del motor:
+//   --reasoning off: puede «pensar» antes de contestar, y aquí tiene que responder directo.
+//   --ctx-checkpoints 4: guarda copias de su estado para no releer la charla; el motor dejaría hasta 32, que en
+//   una conversación larga suman cientos de MB de RAM. Con cuatro retoma igual desde el último mensaje.
 const model = Object.freeze({
-  name: 'Qwen3 4B Instruct',
+  name: 'Qwen3.5 4B',
+  file: 'Qwen3.5-4B-Q4_K_M.gguf',
+  bytes: 2_740_937_888,
+  hash: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+  source: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/',
+  args: Object.freeze(['--reasoning', 'off', '--ctx-checkpoints', '4']),
+});
+
+// El de antes. Quien ya lo tiene sigue con él hasta que quiera cambiar, y solo se borra si lo pide.
+const previousModel = Object.freeze({
+  name: 'Qwen3 4B',
   file: 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf',
   bytes: 2_497_281_120,
   hash: '3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597',
@@ -142,11 +157,21 @@ async function streamReply(response, onText, signal) {
   if (!ended || !hasText) throw new Error('El modelo local no devolvió una respuesta completa.');
 }
 
-function createDownloader({ directory, pack, onChange }) {
+/** Donde scripts/comparar-modelos.cjs deja los modelos: si ya lo bajaste para la prueba, no hay que bajarlo otra vez. */
+function testFolder() { return process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Michi-prueba-modelos') : ''; }
+
+/** `reuse`: carpetas donde mirar si el archivo ya está en el equipo antes de descargarlo. */
+function createDownloader({ directory, pack, onChange, reuse = [] }) {
   const files = packFiles(pack);
   const total = packBytes(pack);
   let controller = null;
   let progress = null;
+  const rejected = new Set(); // copias que no pasaron la comprobación: la próxima vez se descarga
+
+  function copyOf(entry) {
+    return reuse.map(folder => path.join(folder, entry.file))
+      .find(file => !rejected.has(file) && fs.statSync(file, { throwIfNoEntry: false })?.size === entry.bytes);
+  }
 
   function ready() {
     return files.every(({ file, bytes }) => fs.statSync(path.join(directory, file), { throwIfNoEntry: false })?.size === bytes);
@@ -154,7 +179,8 @@ function createDownloader({ directory, pack, onChange }) {
 
   function state() {
     if (progress) return { total, ...progress };
-    return { total, phase: ready() ? 'ready' : 'missing' };
+    if (ready()) return { total, phase: 'ready' };
+    return { total, phase: 'missing', ...(files.every(entry => copyOf(entry)) ? { reuse: true } : {}) };
   }
 
   function publish(next) {
@@ -173,6 +199,15 @@ function createDownloader({ directory, pack, onChange }) {
     if (received > entry.bytes) {
       await fs.promises.rm(partial, { force: true });
       received = 0;
+    }
+    const copy = received < entry.bytes && copyOf(entry);
+    if (copy) {
+      // Un enlace al mismo archivo: no ocupa más disco y el de la prueba sigue en su sitio. En otro disco, se copia.
+      await fs.promises.rm(partial, { force: true });
+      publish({ phase: 'downloading', received: before + entry.bytes, verifying: true });
+      await fs.promises.link(copy, partial).catch(() => fs.promises.copyFile(copy, partial));
+      received = entry.bytes;
+      resetTimeout();
     }
     if (received < entry.bytes) {
       // The download host may cache signed redirects. A fresh query also keeps
@@ -205,9 +240,10 @@ function createDownloader({ directory, pack, onChange }) {
     }
     publish({ phase: 'downloading', received: before + received, verifying: true });
     const hash = createHash('sha256');
-    for await (const chunk of fs.createReadStream(partial, { signal })) hash.update(chunk);
+    for await (const chunk of fs.createReadStream(partial, { signal })) { hash.update(chunk); resetTimeout(); }
     signal.throwIfAborted();
     if (hash.digest('hex') !== entry.hash) {
+      if (copy) rejected.add(copy);
       await fs.promises.rm(partial, { force: true });
       throw new Error('La verificación falló. Puedes descargar el modelo de nuevo.');
     }
@@ -254,9 +290,24 @@ function createDownloader({ directory, pack, onChange }) {
   return { state, download, cancel() { controller?.abort(); }, ready };
 }
 
-function createLocalAi({ directory, executable, onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now, log = () => {} }) {
+// Lo primero que lee un modelo recién descargado, solo para prepararlo (ver prepare). Tan largo como una orden de
+// verdad: la tarjeta usa programas distintos para leer textos largos y para escribir.
+const PREPARE = Object.freeze([
+  { role: 'system', content: 'Eres Michi. ' + 'Lee estas líneas y contesta solo con el objeto que se te pide, sin nada más alrededor. '.repeat(36) },
+  { role: 'user', content: 'Di que estás listo.' },
+]);
+const PREPARE_SCHEMA = Object.freeze({ type: 'object', additionalProperties: false, required: ['listo'], properties: { listo: { type: 'boolean' } } });
+
+const TEXT_PACKS = Object.freeze({ model, previousModel });
+
+function createLocalAi({ directory, executable, packs: { model, previousModel } = TEXT_PACKS, reuse = [], onState = () => {}, onVisionState = () => {}, onRelease = () => {}, gpu = () => 'auto', now = Date.now, log = () => {} }) {
   const engineMissing = () => !fs.existsSync(executable);
-  const text = createDownloader({ directory, pack: model, onChange: () => onState(getState()) });
+  const text = createDownloader({ directory, pack: model, reuse, onChange: () => onState(getState()) });
+  const previousFiles = [previousModel.file, `${previousModel.file}.part`].map(file => path.join(directory, file));
+  const sizeOf = file => fs.statSync(file, { throwIfNoEntry: false })?.size || 0;
+  const previousReady = () => sizeOf(previousFiles[0]) === previousModel.bytes;
+  let fellBack = false; // el nuevo no abre en este PC: se sigue con el de antes hasta cerrar Michi o volver a probar
+  let preparing = null;
   const vision = createDownloader({ directory, pack: visionModel, onChange: () => onVisionState(getVisionState()) });
   let server;
   let idleTimer;
@@ -267,10 +318,23 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
   let background = null; // un trabajo de fondo en marcha: cede en cuanto alguien pregunta algo
   const until = { section: 0, other: 0 }; // hasta cuándo lo necesita la sección de IA y hasta cuándo las demás funciones
 
+  /** El modelo que responde: el nuevo si está, y si no, el de antes. */
+  function inUse() { return previousReady() && (fellBack || !text.ready()) ? previousModel : model; }
+  const textReady = () => !engineMissing() && (text.ready() || previousReady());
+
+  /**
+   * `upgrade`: respondes con el modelo de antes y así va el nuevo (sin bajar, bajando, no abrió…).
+   * `old`: ya usas el nuevo y el de antes sigue ocupando sitio.
+   */
   function getState() {
-    const metadata = { name: model.name };
-    if (engineMissing()) return { ...metadata, total: model.bytes, phase: 'unavailable' };
-    return { ...metadata, ...text.state() };
+    if (engineMissing()) return { name: model.name, total: model.bytes, phase: 'unavailable' };
+    const next = text.state();
+    if (inUse() === previousModel) {
+      return { name: previousModel.name, total: previousModel.bytes, phase: 'ready',
+        upgrade: { name: model.name, ...next, ...(next.phase === 'ready' ? { phase: 'failed' } : {}) } };
+    }
+    const left = next.phase === 'ready' ? previousFiles.reduce((sum, file) => sum + sizeOf(file), 0) : 0;
+    return { name: model.name, ...next, ...(left ? { old: { name: previousModel.name, bytes: left } } : {}) };
   }
 
   function getVisionState() {
@@ -281,7 +345,37 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
 
   async function download() {
     if (engineMissing()) return { ok: false };
-    return text.download();
+    if (text.ready()) { // ya está: es «probar otra vez» con uno que no abrió
+      if (fellBack) { fellBack = false; onState(getState()); prepare(); }
+      return { ok: true };
+    }
+    const result = await text.download();
+    if (result.ok && text.ready()) prepare();
+    return result;
+  }
+
+  /**
+   * La primera vez que la tarjeta gráfica ve un modelo tiene que compilar los programas que usa, y eso puede tardar
+   * más de 10 s; el controlador los guarda para las siguientes. Se hace al terminar la descarga, con una pregunta de
+   * mentira que cede el paso a las tuyas, y el motor se cierra al acabar.
+   */
+  function prepare() {
+    preparing?.abort();
+    const own = preparing = new AbortController();
+    void generate(PREPARE, () => {}, own.signal, { background: true, maxTokens: 8, temperature: 0, schema: PREPARE_SCHEMA })
+      .catch(() => {}).finally(() => { if (preparing === own) preparing = null; });
+  }
+
+  /** Borra el modelo de antes, solo cuando lo pides y con el nuevo ya funcionando. */
+  async function removePrevious() {
+    if (!text.ready() || inUse() === previousModel) return { ok: false, error: `${previousModel.name} es el que Michi está usando.` };
+    if (server?.pack === previousModel.file) stopServer();
+    try {
+      for (const file of previousFiles) await fs.promises.rm(file, { force: true, maxRetries: 10, retryDelay: 200 });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: `No se pudo borrar ${previousModel.name}. Reinicia Michi e inténtalo otra vez.` };
+    } finally { onState(getState()); }
   }
 
   async function downloadVision() {
@@ -321,12 +415,13 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     if (jobs || warming || !sectionOpen) return false;
     const context = contextFor(messages, options);
     until.section = Math.max(until.section, now() + KEEP.typing);
-    if (server?.pack === model.file && server.context >= context) { planRelease(); return false; }
-    if (engineMissing() || text.state().phase !== 'ready') return false;
+    const pack = inUse();
+    if (server?.pack === pack.file && server.context >= context) { planRelease(); return false; }
+    if (!textReady()) return false;
     const own = new AbortController();
     warming = own;
     clearTimeout(idleTimer);
-    generation = generation.then(() => ensureServer(model, context, own.signal))
+    generation = generation.then(() => ensureServer(pack, context, own.signal))
       .then(() => { until.section = Math.max(until.section, now() + (sectionOpen ? KEEP.typing : KEEP.closed)); }, stopServer)
       .finally(() => { warming = null; planRelease(); });
     return true;
@@ -340,7 +435,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
       '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
       '--ctx-size', String(context), '--parallel', '1', '--threads', threads, '--no-webui', '--jinja',
       '--cache-ram', '0', // sin copias de las conversaciones anteriores en la RAM (guardaba hasta 8 GB)
-      ...gpuArgs(gpuMode),
+      ...gpuArgs(gpuMode), ...(pack.args || []),
     ];
   }
 
@@ -385,16 +480,16 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
       const cpu = await startServer(pack, 'off', context, signal);
       if (cpu) return Object.assign(cpu, { requested: mode });
     }
-    throw new Error('No se pudo iniciar el motor local de Michi.');
+    signal.throwIfAborted();
+    throw Object.assign(new Error('No se pudo iniciar el motor local de Michi.'), { pack: pack.file });
   }
 
   async function generateOnce(messages, onText, cancellation, options) {
     cancellation.throwIfAborted();
-    const pack = options.vision ? visionModel : model;
-    const downloader = options.vision ? vision : text;
-    if (engineMissing() || downloader.state().phase !== 'ready') {
+    const pack = options.vision ? visionModel : inUse();
+    if (options.vision ? engineMissing() || vision.state().phase !== 'ready' : !textReady()) {
       throw new Error(options.vision ? 'Descarga Qwen3-VL en Ajustes para que Michi vea tu pantalla.'
-        : 'Descarga Qwen3 desde la opción Local para responder en tu equipo.');
+        : 'Descarga Qwen desde la opción Local para responder en tu equipo.');
     }
     const giveWay = options.background?.pass.signal;
     if (giveWay?.aborted) throw yielded(); // ya había otra pregunta esperando: ni se abre
@@ -448,6 +543,17 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     }
   }
 
+  /** Si el modelo nuevo no abre en este PC y el de antes sigue aquí, contesta el de antes. */
+  async function generateOrFallBack(messages, onText, cancellation, options) {
+    try { return await generateOnce(messages, onText, cancellation, options); } catch (error) {
+      if (error.pack !== model.file || fellBack || !previousReady()) throw error;
+      fellBack = true;
+      log(`[ia local] ${model.name} no abrió: sigue ${previousModel.name}`);
+      onState(getState());
+      return generateOnce(messages, onText, cancellation, options);
+    }
+  }
+
   /**
    * Con `background: true` es un trabajo que nadie espera (decidir qué recordar): si llega otra pregunta,
    * se corta con un YieldError y no alarga lo que el motor sigue en memoria.
@@ -460,7 +566,7 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     const own = options.background ? { pass: new AbortController(), close: new AbortController() } : null;
     if (own) { background = own; options = { ...options, background: own, keepWarmMs: 0 }; }
     jobs += 1;
-    const job = generation.then(() => generateOnce(messages, onText, cancellation, options))
+    const job = generation.then(() => generateOrFallBack(messages, onText, cancellation, options))
       .finally(() => { jobs -= 1; if (background === own) background = null; planRelease(); });
     generation = job.catch(() => {});
     return job;
@@ -478,13 +584,15 @@ function createLocalAi({ directory, executable, onState = () => {}, onVisionStat
     getState, download, cancelDownload: () => text.cancel(), generate, complete,
     getVisionState, downloadVision, cancelVisionDownload: () => vision.cancel(),
     visionReady: () => !engineMissing() && vision.state().phase === 'ready',
-    textReady: () => !engineMissing() && text.state().phase === 'ready',
+    textReady, removePrevious,
+    /** El nombre del modelo de texto que responde ahora. */
+    textName: () => inUse().name,
     warm, setSectionOpen,
     /** El proceso del motor, si está abierto (para medir cuánto gasta). */
     pid: () => server?.child?.pid || null,
     /** ¿El modelo de texto ya está en memoria? Entonces decidir algo de fondo no cuesta abrirlo. */
-    isWarm: () => server?.pack === model.file,
-    stop() { text.cancel(); vision.cancel(); warming?.abort(); stopServer(); },
+    isWarm: () => Boolean(server) && server.pack === inUse().file,
+    stop() { text.cancel(); vision.cancel(); warming?.abort(); preparing?.abort(); stopServer(); },
   };
 }
 
@@ -496,7 +604,7 @@ function getLocalAi() {
     const directory = path.join(app.getPath('userData'), 'local-ai');
     const runtime = app.isPackaged ? path.join(process.resourcesPath, 'local-ai')
       : path.join(__dirname, '..', 'out', 'installer-local-ai');
-    notchLocalAi = createLocalAi({ directory, executable: path.join(runtime, 'llama-server.exe'),
+    notchLocalAi = createLocalAi({ directory, executable: path.join(runtime, 'llama-server.exe'), reuse: [testFolder()].filter(Boolean),
       onState: status => { sendToRenderer('local-ai:status', status); sendToRenderer('plus:ai', aiSnapshot()); },
       onVisionState: () => sendToRenderer('plus:ai', aiSnapshot()),
       onRelease: () => { try { require('./memory-rest').trimAfterWork(); } catch {} },
@@ -529,4 +637,4 @@ function syncLocalAiSection() {
 }
 
 module.exports = { createLocalAi, timingLine, estimateTokens, contextFor, KEEP, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, syncLocalAiSection,
-  localAiPid: () => notchLocalAi?.pid() || null, model, visionModel, packFiles, packBytes, gpuArgs };
+  localAiPid: () => notchLocalAi?.pid() || null, testFolder, model, previousModel, visionModel, packFiles, packBytes, gpuArgs };

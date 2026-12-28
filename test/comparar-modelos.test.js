@@ -14,7 +14,7 @@ const { createHash } = require('node:crypto');
 const compare = require('../scripts/comparar-modelos.cjs');
 const groups = require('./modelos-casos.cjs');
 const orders = require('../main/hey-michi-core');
-const { createLocalAi, model } = require('../main/local-ai');
+const { createLocalAi, model, previousModel } = require('../main/local-ai');
 
 const temporary = () => fs.mkdtempSync(path.join(os.tmpdir(), 'michi-modelos-'));
 const quiet = { print: () => {}, note: () => {} };
@@ -46,11 +46,14 @@ test('Las órdenes de la prueba son de las que Michi le pregunta al modelo, y se
   assert.equal(cases.find(item => item.heard.startsWith('borra')).judge('{"action":"borrar"}').ok, false, 'una acción inventada no vale');
 });
 
-test('Son 53 frases de memoria y 40 encargos más, y el Qwen3 es exactamente el de la app', () => {
+test('Son 53 frases de memoria y 40 encargos más, y los de Michi son exactamente los de la app', () => {
   assert.deepEqual(compare.allTasks().map(task => [task.id, task.cases.length]), [['memoria', 53], ['ordenes', 19], ['traducir', 8], ['resumir', 5], ['dictado', 8]]);
-  const [current, ...others] = compare.MODELS;
-  for (const key of ['file', 'bytes', 'hash', 'source']) assert.equal(current[key], model[key]);
-  for (const pack of others) {
+  const [before, current] = compare.MODELS;
+  for (const key of ['file', 'bytes', 'hash', 'source']) {
+    assert.equal(before[key], previousModel[key]);
+    assert.equal(current[key], model[key]);
+  }
+  for (const pack of compare.MODELS) {
     assert.match(pack.hash, /^[0-9a-f]{64}$/);
     assert.match(pack.source, /^https:\/\/huggingface\.co\/unsloth\/[\w.-]+\/resolve\/[0-9a-f]{40}\/$/, 'versión fijada, no «main»');
   }
@@ -139,7 +142,7 @@ test('El motor se abre y se le pregunta igual que en la app', unix, async () => 
   const app = createLocalAi({ directory: folder, executable });
   await app.complete(messages, AbortSignal.timeout(20_000), { schema, maxTokens: 220, temperature: 0 });
   app.stop();
-  const mine = await compare.open(executable, { pack: compare.MODELS[0], directory: folder }, 2048);
+  const mine = await compare.open(executable, { pack: compare.MODELS[1], directory: folder }, 2048);
   await compare.ask(mine, { messages, schema, maxTokens: 220, temperature: 0 });
   await compare.close(mine);
   const [appStart, appAsk, myStart, myAsk] = log();
@@ -148,7 +151,7 @@ test('El motor se abre y se le pregunta igual que en la app', unix, async () => 
   delete myAsk.body.seed; // lo único de más: la semilla, para que repetir la prueba dé lo mismo
   assert.deepEqual({ ...myAsk.body, model: '*' }, { ...appAsk.body, model: '*' });
   assert.equal(myAsk.key, true);
-  assert.deepEqual(compare.engineArgs({ pack: compare.MODELS[1], directory: folder }, { port: 1, alias: 'a', context: 2048, gpu: 'auto' }).slice(-2), ['--reasoning', 'off']);
+  assert.deepEqual(compare.engineArgs({ pack: compare.MODELS[1], directory: folder }, { port: 1, alias: 'a', context: 2048, gpu: 'auto' }).slice(-4), ['--reasoning', 'off', '--ctx-checkpoints', '4']);
   fs.rmSync(folder, { recursive: true });
 });
 
