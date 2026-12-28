@@ -32,7 +32,27 @@ const ocrState = {
   lastText: '',
   lastError: null,
   lastResult: null,
+  lastActions: [],
 };
+
+/** La captura que viajó a la isla, revisada: solo una imagen JPEG/PNG en data: y renglones con cajas de 0 a 1. */
+function cleanCapture(cap) {
+  if (!cap || typeof cap !== 'object' || typeof cap.src !== 'string') return null;
+  if (!/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(cap.src) || cap.src.length > 2_500_000) return null;
+  const n = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
+  const lines = Array.isArray(cap.lines) ? cap.lines.slice(0, 40).map((l) => ({ t: String(l?.t || '').slice(0, 400), x: n(l?.x), y: n(l?.y), w: n(l?.w), h: n(l?.h) })) : [];
+  return { src: cap.src, width: Math.max(1, Math.round(Number(cap.width) || 1)), height: Math.max(1, Math.round(Number(cap.height) || 1)), lines, zone: cap.zone === true };
+}
+
+/** Fechas, teléfonos, correos y enlaces del texto: los botones de la tarjeta. */
+function actionsFor(text) {
+  try {
+    return require('./ocr-acciones').detect(text, { now: Date.now(), hour12: state.settings?.hour12 === true });
+  } catch (err) {
+    try { require('./diag-log').diag('ocr', `no se pudieron leer las acciones: ${err && err.message}`); } catch {}
+    return [];
+  }
+}
 
 function restoreWindowAfterCapture({ card = false } = {}) {
   showFadedIsland({ card });
@@ -257,12 +277,12 @@ function startOcrCapture(options = {}) {
       onClosed: endOwnScreen,
       afterCapture: showIslandStillFaded,
       animations: state.settings?.animations,
-      onDone: (text, action) => {
+      onDone: (text, action, capture) => {
         // con la isla oculta a propósito (o en pantalla completa) no hay tarjeta que esperar
         const { win } = state;
         const showing = win && !win.isDestroyed() && !state.isPaused && !(state.fullscreenHidden && fullscreenAtStart);
         const shown = showing ? waitCardShown() : null;
-        handleOcrMessage({ event: 'result', text, then: action, engine: 'paddle', from: island ? SCAN_PILL : null });
+        handleOcrMessage({ event: 'result', text, then: action, engine: 'paddle', from: island ? SCAN_PILL : null, capture });
         return shown;
       },
       onCancel: () => handleOcrMessage({ event: 'cancelled' }),
@@ -331,6 +351,22 @@ function copyOcrText(text) {
   }
 }
 
+/** Abre el enlace número `index` de la última lectura (la dirección la saca main del texto, no la página). */
+function openOcrLink(index) {
+  const links = ocrState.lastActions.filter((a) => a.kind === 'link');
+  const link = links[Number(index)];
+  if (!link) return { ok: false };
+  let url;
+  try { url = new URL(link.url); } catch { return { ok: false }; }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { ok: false };
+  try {
+    shell?.openExternal?.(url.href);
+    return { ok: true, host: url.hostname };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function openOcrLanguageSettings() {
   try {
     shell?.openExternal?.('ms-settings:regionlanguage');
@@ -394,6 +430,9 @@ function handleOcrMessage(msg) {
       } catch {}
     }
 
+    const actions = rawText ? actionsFor(rawText) : [];
+    ocrState.lastActions = actions;
+    const capture = cleanCapture(msg.capture);
     const payload = {
       ok: true,
       empty: !rawText,
@@ -403,7 +442,10 @@ function handleOcrMessage(msg) {
       languageName: msg.languageName || '',
       fallbackLanguageUsed: Boolean(msg.fallbackLanguageUsed),
       // Traducir o Preguntar desde la pantalla de selección: la isla sigue con eso
-      then: msg.then === 'translate' || msg.then === 'ask' ? msg.then : '',
+      then: ['translate', 'ask', 'explain'].includes(msg.then) ? msg.then : '',
+      // la captura de verdad (lo elegido, recortado) y lo que Michi reconoce en el texto
+      capture,
+      actions,
       engine: msg.engine === 'paddle' ? 'paddle' : 'windows',
       // la isla se abre desde la píldora del escaneo (la que pintó la pantalla de «Copiar texto»)
       from: msg.from && Number.isFinite(msg.from.w) ? { w: msg.from.w, h: msg.from.h, r: msg.from.r } : null,
@@ -484,6 +526,7 @@ module.exports = {
   cancelOcrCapture,
   getOcrStatus,
   copyOcrText,
+  openOcrLink,
   openOcrLanguageSettings,
   handleOcrMessage,
 };

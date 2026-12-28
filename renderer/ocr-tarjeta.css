@@ -1,0 +1,336 @@
+/* =============================================================================
+   ocr-tarjeta.css — La tarjeta de «Leer pantalla» en la isla (como el borrador)
+   -----------------------------------------------------------------------------
+   Resultado (474 px): tu captura con su check, «Texto copiado», ver completo y
+   cerrar (con el aro de los 8 s); debajo, los botones de lo que leyó.
+   Completo (592 px): la captura y su texto lado a lado, la respuesta y la pregunta.
+   Sin texto (420 px): la captura y «Explicar la imagen» / «Elegir otra zona».
+   ============================================================================= */
+
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"][data-ocr-view] {
+  width: 474px !important;
+  height: var(--ocr-h, 132px) !important;
+  border-radius: 30px !important;
+  transition: width 500ms cubic-bezier(.22, 1.18, .36, 1), height 500ms cubic-bezier(.22, 1.18, .36, 1), border-radius 400ms ease !important;
+}
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"][data-ocr-view="full"] { width: 592px !important; }
+:root #stage #island[data-shape="ai-input"][data-ai-mode="ocr"][data-ocr-view="none"] { width: 420px !important; }
+
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: flex-start;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  box-sizing: border-box;
+  color: #fff;
+  font: 400 14px/1.4 Inter, "Segoe UI", sans-serif;
+  animation: ocr-entra 340ms 80ms both;
+}
+@keyframes ocr-entra { from { opacity: 0; transform: translateY(-5px) scale(.985); } }
+
+/* lo de antes que ya no se ve: el texto entero queda guardado (para copiar), pero escondido */
+#ai-ocr-pane[data-card] .ocr-text-src,
+#ai-ocr-pane[data-card] .ocr-hidden-btn { display: none !important; }
+
+/* ---------- la fila de arriba ---------- */
+#ai-ocr-pane[data-card] .ocr-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#ai-ocr-pane[data-card] .ocr-thumb {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 48px;
+  border-radius: 10px;
+  background: #1f1f22;
+  animation: ocr-pop 420ms cubic-bezier(.22, 1.3, .36, 1) both;
+}
+@keyframes ocr-pop { from { transform: scale(.86); opacity: 0; } }
+#ai-ocr-pane[data-card] .ocr-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left center; border-radius: 10px; }
+#ai-ocr-pane[data-card]:not([data-shot]) .ocr-thumb img { display: none; }
+#ai-ocr-pane[data-card] .ocr-ok {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #30D158;
+  border: 3px solid #000;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-sizing: content-box;
+  animation: ocr-check 380ms 320ms cubic-bezier(.22, 1.5, .36, 1) both;
+}
+@keyframes ocr-check { from { transform: scale(0); } }
+#ai-ocr-pane[data-card] .ocr-ok svg { width: 11px; height: 11px; }
+#ai-ocr-pane[data-card][data-view="none"] .ocr-ok,
+#ai-ocr-pane[data-card][data-view="full"] .ocr-thumb { display: none; }
+/* Michi con gafas (lo pinta el lienzo encima de este hueco) en la vista completa */
+#ai-ocr-pane[data-card] .ocr-cat { display: none; flex: none; width: 40px; height: 40px; }
+#ai-ocr-pane[data-card][data-view="full"] .ocr-cat { display: block; }
+#ai-ocr-pane[data-card] .ocr-head { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; text-align: left; }
+#ai-ocr-pane[data-card] .ocr-head > * { text-align: left !important; align-self: stretch; justify-self: auto; position: static; order: 0; float: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card]:focus,
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card]:focus-visible { outline: none !important; box-shadow: none !important; }
+#ai-ocr-pane[data-card] .ocr-head b,
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-status {
+  grid-area: auto;
+  font: 600 14px/1.35 Inter, "Segoe UI", sans-serif;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 !important;
+  margin: 0;
+  background: none;
+  letter-spacing: 0;
+  display: block;
+  align-self: stretch;
+  text-align: left;
+}
+#ai-ocr-pane[data-card][data-view="none"] .ocr-head b,
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card][data-view="none"] #ai-ocr-status { white-space: normal; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-meta {
+  grid-area: auto;
+  font: 400 13px/1.35 Inter, "Segoe UI", sans-serif;
+  color: #9b9ba3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 !important;
+  margin: 0;
+  display: block;
+  align-self: stretch;
+  text-align: left;
+}
+
+/* botones redondos (ver completo, cerrar) */
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib {
+  grid-area: auto;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #1f1f22;
+  color: #fff;
+  font-size: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib::before,
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib::after { content: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib[hidden] { display: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib:hover { background: #2f2f33; }
+#ai-ocr-pane[data-card] .ocr-ib svg { width: 16px; height: 16px; }
+#ai-ocr-pane[data-card] .ocr-ib svg.ocr-ring { position: absolute; inset: 0; width: 36px; height: 36px; rotate: -90deg; display: none; }
+#ai-ocr-pane[data-card][data-auto] .ocr-ib svg.ocr-ring { display: block; }
+#ai-ocr-pane[data-card] .ocr-ring circle { fill: none; stroke: #8e8e96; stroke-width: 2; stroke-dasharray: 107; stroke-dashoffset: 0; }
+#ai-ocr-pane[data-card][data-auto] .ocr-ring circle { animation: ocr-ring var(--ocr-auto, 8000ms) linear both; }
+#ai-ocr-pane[data-card][data-auto-paused] .ocr-ring circle { animation-play-state: paused; }
+@keyframes ocr-ring { to { stroke-dashoffset: 107; } }
+
+/* ---------- fichas (como las del borrador) ---------- */
+#ai-ocr-pane[data-card] .ocr-chips,
+#ai-ocr-pane[data-card] .ocr-sugg { display: flex; flex-wrap: wrap; gap: 8px; }
+#ai-ocr-pane[data-card] .ocr-chips:empty,
+#ai-ocr-pane[data-card] .ocr-chips[hidden],
+#ai-ocr-pane[data-card] .ocr-sugg[hidden],
+#ai-ocr-pane[data-card] .ocr-sugg:empty { display: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip {
+  grid-area: auto;
+  min-height: 36px;
+  height: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: #1f1f22;
+  color: #fff;
+  font: 500 14px/1 Inter, "Segoe UI", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip[hidden] { display: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip::after { content: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip:hover { background: #2f2f33; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip.main { background: #fff; color: #000; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip.main:hover { background: #e4e4e8; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-chip[aria-pressed="true"] { background: #ffb45e; color: #231400; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-copy[data-copied] { background: #30D158; color: #000; }
+#ai-ocr-pane[data-card] .ocr-chip svg { width: 15px; height: 15px; flex: none; }
+#ai-ocr-pane[data-card] .ocr-chip span { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- la vista completa: la captura y su texto ---------- */
+#ai-ocr-pane[data-card] .ocr-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; }
+#ai-ocr-pane[data-card] .ocr-cols[hidden] { display: none; }
+#ai-ocr-pane[data-card]:not([data-shot]) .ocr-cols { grid-template-columns: minmax(0, 1fr); }
+#ai-ocr-pane[data-card] .ocr-big {
+  position: relative;
+  align-self: start;
+  height: 178px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #111113;
+  display: grid;
+  place-items: center;
+}
+#ai-ocr-pane[data-card] .ocr-big[hidden] { display: none; }
+/* la imagen entera (no recortada), y las cajas de cada línea encima, en el mismo sitio */
+#ai-ocr-pane[data-card] .ocr-pic { position: relative; display: inline-block; max-width: 100%; max-height: 178px; line-height: 0; }
+#ai-ocr-pane[data-card] .ocr-big img { display: block; max-width: 100%; max-height: 178px; width: auto; height: auto; }
+#ai-ocr-pane[data-card] .ocr-boxes { position: absolute; inset: 0; pointer-events: none; line-height: normal; }
+#ai-ocr-pane[data-card] .ocr-box {
+  position: absolute;
+  border-radius: 3px;
+  background: rgba(255, 180, 94, 0);
+  outline: 1.5px solid rgba(255, 180, 94, 0.55);
+  outline-offset: 1px;
+  transition: background-color 150ms ease;
+}
+#ai-ocr-pane[data-card] .ocr-box.on { background: rgba(255, 180, 94, 0.45); }
+#ai-ocr-pane[data-card] .ocr-box.tr {
+  background: var(--ocr-tr-bg, #101012);
+  outline: 0;
+  color: #f6efe2;
+  font: 600 11px/1.15 Inter, "Segoe UI", sans-serif;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#ai-ocr-pane[data-card] .ocr-box.tr.on { box-shadow: 0 0 0 2px rgba(255, 180, 94, 0.8); }
+#ai-ocr-pane[data-card] .ocr-box.tr span { padding: 0 1px; }
+#ai-ocr-pane[data-card] .ocr-lines {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  max-height: 178px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ln {
+  grid-area: auto;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  text-align: left;
+  border: 0;
+  border-radius: 9px;
+  padding: 6px 9px;
+  background: transparent;
+  color: #fff;
+  font: 400 14px/1.35 Inter, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  cursor: pointer;
+  scale: none;
+  box-shadow: none;
+  filter: none;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ln:hover { background: #1d1d20; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ln[aria-pressed="true"] { background: rgba(255, 180, 94, 0.2); }
+#ai-ocr-pane[data-card] .ocr-ln-all,
+#ai-ocr-pane[data-card] .ocr-ln-wait { margin: 0; padding: 6px 9px; white-space: pre-wrap; }
+#ai-ocr-pane[data-card] .ocr-ln-wait { color: #9b9ba3; }
+
+/* la respuesta, con Michi que saluda a la izquierda (lo pinta el lienzo) */
+#ai-ocr-pane[data-card] .ocr-ans { background: #17171a; border-radius: 16px; padding: 11px 14px; display: flex; gap: 11px; align-items: center; }
+#ai-ocr-pane[data-card] .ocr-ans[hidden] { display: none; }
+#ai-ocr-pane[data-card] .ocr-ans-cat { flex: none; width: 34px; height: 34px; }
+#ai-ocr-pane[data-card] .ocr-ans-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; }
+#ai-ocr-pane[data-card] .ocr-ans[data-error] .ocr-ans-text { color: #FFD08A; }
+
+/* la pregunta y Copiar (solo en la vista completa) */
+#ai-ocr-pane[data-card] .ocr-askrow { display: none; gap: 8px; align-items: center; }
+#ai-ocr-pane[data-card][data-view="full"] .ocr-askrow { display: flex; }
+#ai-ocr-pane[data-card] .ocr-q { flex: 1; position: relative; min-width: 0; display: block; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-ask-input {
+  grid-area: auto;
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: #1a1a1d;
+  color: #fff;
+  padding: 0 48px 0 18px;
+  font: 400 15px Inter, "Segoe UI", sans-serif;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-ask-input:focus { background: #1f1f22; box-shadow: inset 0 0 0 1.5px #ffb45e; outline: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-ask-input::placeholder { color: #8b8b93; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-send {
+  grid-area: auto;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #34343a;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+#ai-ocr-pane[data-card] .ocr-send svg { width: 18px; height: 18px; fill: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ai-ocr-copy-wrap { grid-area: auto; position: relative; display: block; flex: none; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] #ai-ocr-copy { min-height: 44px; height: 44px; width: auto; min-width: 0; padding: 0 18px; font-weight: 600; }
+
+/* ---------- agendar: confirmas qué, el día y la hora antes de guardar ---------- */
+#ai-ocr-pane[data-card] .ocr-agenda { display: flex; flex-direction: column; gap: 10px; background: #141416; border-radius: 18px; padding: 12px; }
+#ai-ocr-pane[data-card] .ocr-agenda[hidden] { display: none; }
+#ai-ocr-pane[data-card] .ocr-ag-head { display: flex; align-items: center; gap: 8px; }
+#ai-ocr-pane[data-card] .ocr-ag-head svg { width: 16px; height: 16px; color: #ffb45e; flex: none; }
+#ai-ocr-pane[data-card] .ocr-ag-head b { font-weight: 600; }
+#ai-ocr-pane[data-card] .ocr-ag-head small { margin-left: auto; color: #9b9ba3; font-size: 12.5px; }
+#ai-ocr-pane[data-card] .ocr-agenda label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#ai-ocr-pane[data-card] .ocr-agenda label span { color: #9b9ba3; font-size: 12px; }
+#ai-ocr-pane[data-card] .ocr-ag-when { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-agenda input {
+  height: 38px;
+  border: 0;
+  border-radius: 12px;
+  background: #1f1f22;
+  color: #fff;
+  padding: 0 12px;
+  font: 400 14px Inter, "Segoe UI", sans-serif;
+  color-scheme: dark;
+  box-sizing: border-box;
+  width: 100%;
+}
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-agenda input:focus { outline: none; box-shadow: inset 0 0 0 1.5px #ffb45e; }
+#ai-ocr-pane[data-card] .ocr-ag-warn { margin: 0; color: #FFD08A; font-size: 13px; }
+#ai-ocr-pane[data-card] .ocr-ag-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* el aviso del lector de Windows (falta el idioma) se queda como estaba */
+:root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ai-ocr-warning:not([hidden]) { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+#ai-ocr-pane[data-card][data-state="error"] .ocr-thumb,
+#ai-ocr-pane[data-card][data-state="error"] .ocr-chips,
+#ai-ocr-pane[data-card][data-state="error"] .ocr-askrow { display: none; }
+
+/* sin movimiento: nada entra ni salta, y la tarjeta no se va sola */
+html[data-reduce-motion="true"] #ai-ocr-pane[data-card],
+html[data-reduce-motion="true"] #ai-ocr-pane[data-card] * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #ai-ocr-pane[data-card], #ai-ocr-pane[data-card] * { animation: none !important; }
+}

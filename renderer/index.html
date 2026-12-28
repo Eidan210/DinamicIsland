@@ -45,6 +45,7 @@
   <link rel="stylesheet" href="weather-scenes.css" />
   <link rel="stylesheet" href="michi-luces.css" />
   <link rel="stylesheet" href="michi-completa.css" />
+  <link rel="stylesheet" href="ocr-tarjeta.css" />
   <link rel="stylesheet" href="island-call.css" />
   <link rel="stylesheet" href="island-drop.css" />
   <link rel="stylesheet" href="music-mesh.css" />
@@ -1146,32 +1147,33 @@
         </div>
 
         <div class="ai-ocr-pane" id="ai-ocr-pane" hidden>
-          <div class="ai-ocr-bar">
-            <span class="ai-ocr-eyes" aria-hidden="true"><i></i><i></i></span>
-            <input id="ai-ocr-ask-input" class="ai-ocr-ask-input" type="text" placeholder="Pregunta sobre este texto" aria-label="Pregunta sobre este texto" maxlength="1000" autocomplete="off" />
-            <button id="ai-ocr-translate-btn" class="ai-ocr-action-btn is-pill" type="button" title="Enviar directo al Traductor" aria-label="Enviar directo al Traductor">文A</button>
-            <button id="ai-ocr-ask-btn" class="ai-ocr-action-btn is-search" type="button" title="Consultar con IA" aria-label="Consultar con IA">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"></use></svg>
-            </button>
+          <!-- Leer pantalla: tu captura de verdad, «Texto copiado» y lo que sigue (como el borrador) -->
+          <div class="ocr-row">
+            <span class="ocr-thumb" id="ai-ocr-thumb" aria-hidden="true"><img id="ai-ocr-shot" alt="" draggable="false" /><i class="ocr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></i></span>
+            <span class="ocr-cat" id="ai-ocr-cat" aria-hidden="true"></span>
+            <div class="ocr-head"><b id="ai-ocr-status" class="ai-ocr-status" role="status">Texto copiado</b><small id="ai-ocr-meta" class="ai-ocr-meta"></small></div>
+            <button id="ai-ocr-tr" class="ocr-chip ocr-tr" type="button" aria-pressed="false" hidden>Traducir</button>
+            <button id="ai-ocr-size" class="ocr-ib" type="button" aria-label="Ver completo" title="Ver completo"></button>
+            <button id="ai-ocr-close" class="ocr-ib ai-ocr-btn" type="button" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ocr-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </div>
-          <div class="ai-ocr-body">
-            <div id="ai-ocr-text" class="ai-ocr-text" data-selectable="true" tabindex="0" aria-live="polite"></div>
-            <div id="ai-ocr-warning" class="ai-ocr-warning" role="alert" hidden>
-              <span id="ai-ocr-warning-text"></span>
-              <button id="ai-ocr-lang-settings" class="ai-ocr-lang-btn" type="button">Configurar idioma OCR en Windows</button>
-            </div>
+          <div class="ocr-chips" id="ai-ocr-chips"></div>
+          <div class="ocr-agenda" id="ai-ocr-agenda" hidden></div>
+          <div class="ocr-cols" id="ai-ocr-cols" hidden>
+            <div class="ocr-big" id="ai-ocr-big"><div class="ocr-pic"><img id="ai-ocr-big-img" alt="Lo que leyó" draggable="false" /><div class="ocr-boxes" id="ai-ocr-boxes"></div></div></div>
+            <div class="ocr-lines" id="ai-ocr-lines" aria-label="Texto leído, toca una línea para elegirla"></div>
           </div>
-          <footer class="ai-ocr-foot">
-            <span id="ai-ocr-status" class="ai-ocr-status" role="status">Texto copiado</span>
-            <span id="ai-ocr-meta" class="ai-ocr-meta"></span>
-            <div class="ai-ocr-actions">
-              <span class="ai-ocr-copy-wrap">
-                <button id="ai-ocr-copy" class="ai-ocr-btn" type="button">Copiar</button>
-                <span id="ai-ocr-copy-tip" class="ai-ocr-copy-tip" role="status"></span>
-              </span>
-              <button id="ai-ocr-close" class="ai-ocr-btn" type="button">Cerrar</button>
-            </div>
-          </footer>
+          <div class="ocr-ans" id="ai-ocr-ans" hidden><span class="ocr-ans-cat" id="ai-ocr-ans-cat" aria-hidden="true"></span><span class="ocr-ans-text" id="ai-ocr-ans-text" aria-live="polite"></span></div>
+          <div class="ocr-sugg" id="ai-ocr-sugg" hidden></div>
+          <div class="ocr-askrow" id="ai-ocr-askrow">
+            <label class="ocr-q"><input id="ai-ocr-ask-input" class="ai-ocr-ask-input" type="text" placeholder="Pregunta algo" aria-label="Pregunta sobre lo que leyó" maxlength="1000" autocomplete="off" /><button id="ai-ocr-ask-btn" class="ocr-send" type="button" aria-label="Preguntar" title="Preguntar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></label>
+            <span class="ai-ocr-copy-wrap"><button id="ai-ocr-copy" class="ocr-chip main ai-ocr-btn" type="button"><span id="ai-ocr-copy-label">Copiar todo</span></button><span id="ai-ocr-copy-tip" class="ai-ocr-copy-tip" role="status"></span></span>
+          </div>
+          <button id="ai-ocr-translate-btn" class="ocr-hidden-btn" type="button" tabindex="-1" aria-hidden="true" title="Traducir">Traducir</button>
+          <div class="ai-ocr-body ocr-text-src"><div id="ai-ocr-text" class="ai-ocr-text" data-selectable="true" tabindex="-1"></div></div>
+          <div id="ai-ocr-warning" class="ai-ocr-warning" role="alert" hidden>
+            <span id="ai-ocr-warning-text"></span>
+            <button id="ai-ocr-lang-settings" class="ai-ocr-lang-btn" type="button">Configurar idioma OCR en Windows</button>
+          </div>
         </div>
 
         <div class="ai-input-status" id="ai-input-status" hidden>

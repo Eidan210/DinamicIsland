@@ -52,7 +52,7 @@ describe('«Copiar texto» · Una luz', () => {
 
   it('lo copiado se junta en una sola gota antes de subir a la isla, y la tarjeta se pide una vez', () => {
     assert.match(js, /const GATHER = 0\.42;/);
-    assert.match(js, /if \(u >= 0\.62 && !f\.sent\) \{ f\.sent = true; api\.done\(f\.action\); \}/);
+    assert.match(js, /if \(u >= 0\.62 && !f\.sent\) \{ f\.sent = true; api\.done\(f\.action, f\.zone\); \}/);
     assert.equal((js.match(/api\.done\(/g) || []).length, 2, 'una al volar y otra sin animación');
   });
 
@@ -65,7 +65,7 @@ describe('«Copiar texto» · Una luz', () => {
   it('se mantienen la versión ligera y «reducir movimiento»', () => {
     assert.match(css, /body\.still #band, body\.lite #band \.beam \{ display: none; \}/);
     assert.match(js, /if \(slow > 12\) body\.classList\.add\('lite'\)/);
-    assert.match(js, /if \(still \|\| !items\.length \|\| !pillSpot\) \{ api\.done\(action\); return; \}/);
+    assert.match(js, /if \(still \|\| !items\.length \|\| !pillSpot\) \{ api\.done\(action, zoneBox\); return; \}/);
   });
 
   it('se mantienen Copiar, Traducir, Preguntar, Zona, Esc y elegir por bloques o palabras', () => {

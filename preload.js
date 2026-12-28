@@ -858,6 +858,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     cancel: () => ipcRenderer.send('ocr:cancel'),
     getStatus: () => ipcRenderer.invoke('ocr:status'),
     copy: (text) => ipcRenderer.invoke('ocr:copy', String(text || '')),
+    /** Abre el enlace número `index` de lo último que leyó (main saca la dirección del texto). */
+    openLink: (index) => ipcRenderer.invoke('ocr:open-link', Number(index)),
     openLanguageSettings: () => ipcRenderer.send('ocr:open-language-settings'),
     onStatus: (callback) => subscribe('ocr:status', callback),
     onResult: (callback) => subscribe('ocr:result', callback),

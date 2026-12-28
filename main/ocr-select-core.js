@@ -97,4 +97,45 @@ function joinDisplays(parts) {
     .join('\n\n');
 }
 
-module.exports = { prepare, textFor, wordsInRect, wordsBetween, joinDisplays };
+/**
+ * La captura que viaja a la isla: el recuadro de lo elegido (o de la zona, si no había texto) con un
+ * margen, y cada renglón elegido con su caja dentro de la captura (de 0 a 1), para la vista completa.
+ * size: { width, height } de la pantalla en puntos. Devuelve null si no hay nada que recortar.
+ */
+const MAX_CAPTURE_LINES = 40;
+function captureFor(prepared, wordIds, zone, size, pad = 14) {
+  const W = size && size.width > 0 ? size.width : 0;
+  const H = size && size.height > 0 ? size.height : 0;
+  if (!W || !H) return null;
+  const chosen = new Set((Array.isArray(wordIds) ? wordIds : []).filter(id => Number.isInteger(id) && prepared && prepared.words[id]));
+  let hull = null;
+  const lines = [];
+  if (chosen.size && prepared) {
+    for (const line of prepared.lines) {
+      const ws = line.words.filter(id => chosen.has(id)).map(id => prepared.words[id]);
+      if (!ws.length) continue;
+      const whole = ws.length === line.words.length;
+      const box = { x0: whole ? line.x0 : ws[0].x0, x1: whole ? line.x1 : ws[ws.length - 1].x1, y0: line.y0, y1: line.y1 };
+      hull = hull ? { x0: Math.min(hull.x0, box.x0), y0: Math.min(hull.y0, box.y0), x1: Math.max(hull.x1, box.x1), y1: Math.max(hull.y1, box.y1) } : { ...box };
+      lines.push({ t: whole ? line.text : ws.map(w => w.text).join(' '), box });
+    }
+  } else if (zone && [zone.x0, zone.y0, zone.x1, zone.y1].every(Number.isFinite)) {
+    hull = { x0: Math.min(zone.x0, zone.x1), y0: Math.min(zone.y0, zone.y1), x1: Math.max(zone.x0, zone.x1), y1: Math.max(zone.y0, zone.y1) };
+    pad = 0;
+  }
+  if (!hull) return null;
+  const x0 = Math.max(0, Math.floor(hull.x0 - pad)), y0 = Math.max(0, Math.floor(hull.y0 - pad));
+  const x1 = Math.min(W, Math.ceil(hull.x1 + pad)), y1 = Math.min(H, Math.ceil(hull.y1 + pad));
+  const w = x1 - x0, h = y1 - y0;
+  if (w < 8 || h < 8) return null;
+  const f = (v) => Math.round(v * 10000) / 10000;
+  return {
+    rect: { x: x0, y: y0, width: w, height: h },
+    lines: lines.slice(0, MAX_CAPTURE_LINES).map(l => ({
+      t: String(l.t || '').slice(0, 400),
+      x: f((l.box.x0 - x0) / w), y: f((l.box.y0 - y0) / h), w: f((l.box.x1 - l.box.x0) / w), h: f((l.box.y1 - l.box.y0) / h),
+    })),
+  };
+}
+
+module.exports = { prepare, textFor, wordsInRect, wordsBetween, joinDisplays, captureFor };

@@ -177,11 +177,39 @@ function selectedText() {
   })));
 }
 
+// La captura que viaja a la isla: lo elegido (o la zona sin texto) recortado de la pantalla congelada.
+// Como mucho 720 × 480 en JPEG: se ve nítida en la tarjeta y pesa poco.
+const CAPTURE_MAX = { width: 720, height: 480 };
+function selectedCapture() {
+  if (!session) return null;
+  const withWords = session.entries.filter(e => e.prepared && e.selected.length).sort((a, b) => b.selected.length - a.selected.length)[0];
+  const e = withWords || session.entries.find(x => x.zone);
+  if (!e || !e.image) return null;
+  try {
+    const cap = core.captureFor(e.prepared, withWords ? e.selected : [], withWords ? null : e.zone, e.display.bounds);
+    if (!cap) return null;
+    const size = e.image.getSize();
+    const k = size.width / e.display.bounds.width;
+    const r = cap.rect;
+    const px = { x: Math.round(r.x * k), y: Math.round(r.y * k), width: Math.max(1, Math.round(r.width * k)), height: Math.max(1, Math.round(r.height * k)) };
+    px.width = Math.min(px.width, size.width - px.x); px.height = Math.min(px.height, size.height - px.y);
+    let img = e.image.crop(px);
+    const fit = Math.min(1, CAPTURE_MAX.width / px.width, CAPTURE_MAX.height / px.height);
+    if (fit < 1) img = img.resize({ width: Math.max(1, Math.round(px.width * fit)), height: Math.max(1, Math.round(px.height * fit)), quality: 'best' });
+    const out = img.getSize();
+    return { src: `data:image/jpeg;base64,${img.toJPEG(84).toString('base64')}`, width: out.width, height: out.height, lines: cap.lines, zone: !withWords };
+  } catch (err) {
+    diag(`no se pudo recortar la captura: ${err && err.message}`);
+    return null;
+  }
+}
+
 function close(reason = 'cancel', detail = '', action = 'copy') {
   const me = session;
   if (!me || me.closed) return;
   me.closed = true;
   const text = reason === 'done' ? selectedText() : '';
+  const capture = reason === 'done' ? selectedCapture() : null;
   session = null;
   // cerrado mientras leía: se para el lector para no gastar procesador en algo que ya no se usa
   if (me.reading) { try { me.client.stop(); } catch {} }
@@ -192,7 +220,7 @@ function close(reason = 'cancel', detail = '', action = 'copy') {
   if (reason === 'done') {
     // la isla se abre en su tarjeta debajo y la pantalla se quita justo después: sin hueco entre las dos
     // (si la isla avisa cuando ya pintó su tarjeta, se espera a eso: en un PC lento no se ve la isla vieja en medio)
-    const shown = me.hooks.onDone?.(text, action);
+    const shown = me.hooks.onDone?.(text, action, capture);
     if (shown && typeof shown.then === 'function') shown.then(() => later(destroy, me.linger.done), () => later(destroy, me.linger.done));
     else later(destroy, me.linger.done);
   } else if (reason === 'fallback') {
@@ -243,9 +271,13 @@ function initIpc(ipcMain = require('electron').ipcMain) {
   ipcReady = true;
   const fromOverlay = (event) => Boolean(session?.entries.some(e => !e.win.isDestroyed() && e.win.webContents === event.sender));
   ipcMain.on('ocr-select:select', (event, words) => { if (fromOverlay(event)) onSelect(event.sender, words); });
-  ipcMain.on('ocr-select:done', (event, action) => {
+  ipcMain.on('ocr-select:done', (event, action, zone) => {
     if (!fromOverlay(event)) return;
-    close('done', '', ['copy', 'translate', 'ask'].includes(action) ? action : 'copy');
+    // una zona sin texto: va a la isla para que Michi te cuente qué se ve
+    const e = session.entries.find(x => !x.win.isDestroyed() && x.win.webContents === event.sender);
+    const z = zone && typeof zone === 'object' ? zone : null;
+    if (e && z && ['x0', 'y0', 'x1', 'y1'].every(k => Number.isFinite(z[k]))) e.zone = { x0: z.x0, y0: z.y0, x1: z.x1, y1: z.y1 };
+    close('done', '', ['copy', 'translate', 'ask', 'explain'].includes(action) ? action : 'copy');
   });
   ipcMain.on('ocr-select:cancel', (event) => { if (fromOverlay(event)) close('cancel'); });
   ipcMain.on('ocr-select:painted', (event) => {

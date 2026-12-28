@@ -291,16 +291,17 @@
   bar.addEventListener('mousedown', (e) => e.stopPropagation());
 
   // Copiar / Traducir / Preguntar: lo elegido se junta en una gota de luz que entra en la isla, y luego sigue
-  function finish(action) {
-    if ((!selected.size && !otherTotal) || flight || leaving) return;
-    const items = flightItems();
-    if (still || !items.length || !pillSpot) { api.done(action); return; }
+  function finish(action, zoneBox = null) {
+    if ((!selected.size && !otherTotal && !zoneBox) || flight || leaving) return;
+    // una zona sin texto viaja entera (Michi te ofrece contarte qué se ve)
+    const items = zoneBox ? [{ box: zoneBox, r: 10 }] : flightItems();
+    if (still || !items.length || !pillSpot) { api.done(action, zoneBox); return; }
     // el punto donde todo se junta: el centro de lo elegido, un poco más arriba
     let ax = 0, ay = 0, aw = 0;
     for (const it of items) { const a = (it.box.x1 - it.box.x0) * (it.box.y1 - it.box.y0); ax += a * (it.box.x0 + it.box.x1) / 2; ay += a * (it.box.y0 + it.box.y1) / 2; aw += a; }
     const k = pillSpot.k || 1;
     const gather = { x: ax / aw, y: Math.max(pillSpot.y + 120 * k, ay / aw - 24), w: 120 * k, h: 14 * k };
-    flight = { at: performance.now(), items, gather, action, sent: false };
+    flight = { at: performance.now(), items, gather, action, zone: zoneBox, sent: false };
     bar.classList.remove('show');
     body.classList.add('copying');
     setLabel('Copiando', {});
@@ -366,9 +367,14 @@
     const d = drag; drag = null;
     if (!data) { zone = null; sizeTag.hidden = true; draw(); return; }
     if (d.moved) {
+      const z = d.zone && zone ? { x0: Math.min(zone.x0, zone.x1), y0: Math.min(zone.y0, zone.y1), x1: Math.max(zone.x0, zone.x1), y1: Math.max(zone.y0, zone.y1) } : null;
       if (d.zone) { zone = null; sizeTag.hidden = true; }
       setSelection([...selected]);
-      if (d.zone && !selected.size) flashLabel('No hay texto en esa zona');
+      // una zona sin texto (una foto, un dibujo): va a la isla y Michi te ofrece contarte qué se ve
+      if (d.zone && !selected.size) {
+        if (z && z.x1 - z.x0 >= ZONE_MIN.w && z.y1 - z.y0 >= ZONE_MIN.h) finish('explain', z);
+        else flashLabel('No hay texto en esa zona');
+      }
       return;
     }
     if (d.word >= 0) {
@@ -398,6 +404,7 @@
     sizeTag.style.left = `${Math.min(W - 110, x - 90)}px`; sizeTag.style.top = `${Math.min(H - 30, y + 12)}px`;
   }
 
+  const ZONE_MIN = { w: 48, h: 36 }; // más chica que esto es un arrastre sin querer
   let flashTimer = null;
   function flashLabel(text) {
     setLabel(text, { dot: '#FF9F0A' });
@@ -413,7 +420,10 @@
       if (drag) { drag = null; zone = null; sizeTag.hidden = true; selected = new Set(base); draw(); return; }
       api.cancel();
     } else if (e.key === 'Enter') {
-      e.preventDefault(); finish('copy');
+      // sin nada elegido, Enter copia todo lo que hay en la pantalla
+      e.preventDefault();
+      if (!selected.size && data && !otherTotal) setSelection(order);
+      finish('copy');
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
       e.preventDefault(); finish('copy');
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
@@ -552,6 +562,7 @@
     if (!still) { const gl = Math.max(0, Math.sin(t * 2.4 + 0.6)); pctx.fillStyle = `rgba(255,255,255,${0.5 * gl})`; pctx.fillRect(kx - 4, cy - 6, 2, 1.5); }
     // lo que dice: el viejo se va y luego entra el nuevo
     const n = pill.labels.length;
+    let labelEnd = 0;
     pill.labels.forEach((l, i) => {
       const last = i === n - 1;
       const fadeIn = n > 1 ? clamp((now - l.at - 120) / 130, 0, 1) : clamp((now - l.at) / 160, 0, 1);
@@ -572,11 +583,14 @@
         pctx.fillStyle = g;
       } else pctx.fillStyle = '#fff';
       pctx.fillText(label, x, cy + dy);
+      labelEnd = Math.max(labelEnd, x + pctx.measureText(label).width);
       pctx.restore();
     });
     const right = pill.right || (!data && found ? `${found} ${found === 1 ? 'línea' : 'líneas'}` : '');
-    if (right) {
-      pctx.font = `500 13px ${FONT}`; pctx.textAlign = 'right'; pctx.textBaseline = 'middle'; pctx.fillStyle = 'rgba(255,255,255,0.5)';
+    pctx.font = `500 13px ${FONT}`;
+    // un texto largo («Arrastra para marcar una zona») no se monta encima del de la derecha
+    if (right && labelEnd + 14 < b.x + b.w - 20 - pctx.measureText(right).width - (pill.check ? 22 : 0)) {
+      pctx.textAlign = 'right'; pctx.textBaseline = 'middle'; pctx.fillStyle = 'rgba(255,255,255,0.5)';
       pctx.fillText(right, b.x + b.w - 20, cy);
       if (pill.check) {
         const ck = clamp((now - pill.check - 120) / 350, 0, 1);
@@ -754,7 +768,7 @@
       ctx.restore();
     }
     // la isla empieza a abrir su tarjeta mientras la gota llega (abrirla tarda un momento): así no queda esperando
-    if (u >= 0.62 && !f.sent) { f.sent = true; api.done(f.action); }
+    if (u >= 0.62 && !f.sent) { f.sent = true; api.done(f.action, f.zone); }
     return u < 1;
   }
   const lerp = (a, b, t) => a + (b - a) * t;

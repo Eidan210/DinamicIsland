@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('michiOcr', {
   onClosing: (cb) => ipcRenderer.on('ocr-select:closing', () => cb()),
   painted: () => ipcRenderer.send('ocr-select:painted'),
   select: (words) => ipcRenderer.send('ocr-select:select', Array.isArray(words) ? words.filter(Number.isInteger) : []),
-  done: (action) => ipcRenderer.send('ocr-select:done', String(action || 'copy')),
+  done: (action, zone) => ipcRenderer.send('ocr-select:done', String(action || 'copy'), zone && typeof zone === 'object'
+    ? { x0: Number(zone.x0), y0: Number(zone.y0), x1: Number(zone.x1), y1: Number(zone.y1) } : null),
   cancel: () => ipcRenderer.send('ocr-select:cancel'),
 });

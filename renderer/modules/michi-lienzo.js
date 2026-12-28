@@ -784,8 +784,14 @@ function glowTarget() {
   if (proto === 'dictado') return mode === 'mixto' && performance.now() - (glow.since || 0) < 1200 ? 0.8 : 0.3;
   // aviso de juego: la misma luz que Texto copiado y Preguntar mientras se ve
   if (proto === 'juego') return 1;
-  // Texto copiado: la misma luz que «pensando» mientras la tarjeta está abierta
-  if (proto === 'lectura') return 1;
+  // Leer pantalla (como el borrador): la luz pasa al llegar y la isla queda quieta (no gasta);
+  // vuelve mientras Michi piensa una respuesta, traduce o mira la imagen
+  if (proto === 'lectura') {
+    const pane = document.getElementById('ai-ocr-pane');
+    if (pane?.hasAttribute('data-busy')) return 1;
+    const since = pane?._ocrShownAt || 0;
+    return since && performance.now() - since < 1100 ? 1 : 0;
+  }
   if (proto === 'panel') {
     const panel = document.querySelector('.panel');
     const busy = state.chat?.busy || document.getElementById('ai')?.dataset.chatBusy === 'true';
@@ -1081,65 +1087,52 @@ function drawMarco() {
 }
 
 // -----------------------------------------------------------------------------
-//  Copiar texto de una zona: la captura que se escanea, el check y Michi con gafas
+//  Leer pantalla: la tarjeta pone tu captura de verdad (en HTML); el lienzo pinta a
+//  Michi con gafas en la vista completa y a Michi que saluda junto a la respuesta.
 // -----------------------------------------------------------------------------
-const lectura = { key: '', since: 0 };
+const lectura = { key: '', since: 0, ans: '', ansSince: 0 };
+
+function catSpot(el, b) {
+  if (!el || !el.offsetParent) return null;
+  const ir = island.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  return { x: b.x + (r.left - ir.left) + r.width / 2, y: b.y + (r.top - ir.top) + r.height / 2, h: r.height };
+}
 
 function drawLectura(t, b) {
   const H = M.H;
   const pane = document.getElementById('ai-ocr-pane');
-  const st = pane?.dataset.state || 'ready';
-  const key = `${st}:${document.getElementById('ai-ocr-text')?.textContent?.length || 0}`;
+  const view = pane?.dataset.view || 'done';
   const now = performance.now();
-  if (key !== lectura.key) { lectura.key = key; lectura.since = now; }
+  if (view !== lectura.key) { lectura.key = view; lectura.since = now; }
   const age = (now - lectura.since) / 1000;
-  const ac = H.AIC?.Gemini || [71, 150, 227];
-  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  // la captura, con sus esquinas de recorte y una línea que la recorre una vez
-  const ix = b.x + 22, iy = b.y + 20, iw = 50, ih = 36;
-  const pop = H.easeOut(H.clamp(age / 0.45, 0, 1));
-  ctx.save();
-  ctx.translate(ix + iw / 2, iy + ih / 2);
-  ctx.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
-  ctx.translate(-(ix + iw / 2), -(iy + ih / 2));
-  ctx.globalAlpha = pop;
-  H.screenThumb(ctx, ix, iy, iw, ih);
-  const scan = H.clamp(age / 0.9, 0, 1);
-  if (scan < 1) {
-    const sy = iy + ih * H.smooth(scan);
-    ctx.save(); H.rrect(ctx, ix, iy, iw, ih, 10); ctx.clip();
-    const g = ctx.createLinearGradient(0, sy - 12, 0, sy + 1);
-    g.addColorStop(0, rgba(ac, 0)); g.addColorStop(1, rgba(ac, 0.6));
-    ctx.fillStyle = g; ctx.fillRect(ix, sy - 12, iw, 13);
-    ctx.fillStyle = rgba(ac, 1); ctx.fillRect(ix, sy, iw, 1.4);
+  // Michi con gafas, arriba a la izquierda en la vista completa: mira el texto y el brillo del lente pasa
+  const top = view === 'full' ? catSpot(document.getElementById('ai-ocr-cat'), b) : null;
+  if (top) {
+    const kh = top.h * 1.02, kx = top.x, ky = top.y + 2 + Math.sin(t * 2.4) * 0.6;
+    const look = Math.sin(t * 1.3) > 0 ? -1 : 1;
+    ctx.save();
+    ctx.globalAlpha = H.clamp((age - 0.12) / 0.35, 0, 1);
+    H.kitten(ctx, 'sentado', kx, ky, kh, 0, { look, breathe: 0.6 });
+    H.glasses(ctx, kx, ky, kh, '#1c1c1f');
+    const gl = Math.max(0, Math.sin(t * 2.4 + 0.6));
+    ctx.fillStyle = `rgba(255,255,255,${0.5 * gl})`; ctx.fillRect(kx - 6, ky - 10, 2, 1.5);
     ctx.restore();
   }
-  H.stroke(ctx, 1.8, 'rgba(255,255,255,0.9)');
-  for (const [qx, qy, sx, sy] of [[ix, iy, 1, 1], [ix + iw, iy, -1, 1], [ix, iy + ih, 1, -1], [ix + iw, iy + ih, -1, -1]]) {
-    ctx.beginPath(); ctx.moveTo(qx + sx * 8, qy); ctx.lineTo(qx, qy); ctx.lineTo(qx, qy + sy * 8); ctx.stroke();
-  }
-  ctx.restore();
-  // el check verde (o el aviso ámbar) salta cuando termina de leer
-  const ck = H.clamp((age - 0.75) / 0.35, 0, 1);
-  if (ck > 0) {
-    const s = H.easeOut(ck) * (1 + 0.18 * Math.sin(Math.PI * ck));
-    const cx = ix + iw - 1, cy = iy + ih - 1;
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fill();
-    if (st === 'ready') H.check(ctx, 0, 0, 8.5, '#30D158', 1);
-    else { ctx.fillStyle = '#FF9F0A'; ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(-1, -4.5, 2, 5.5); ctx.fillRect(-1, 2.5, 2, 2); }
+  // junto a la respuesta: Michi te saluda con lo que encontró
+  const ansEl = document.getElementById('ai-ocr-ans');
+  const ans = ansEl && !ansEl.hidden ? catSpot(document.getElementById('ai-ocr-ans-cat'), b) : null;
+  const ansKey = ans ? document.getElementById('ai-ocr-ans-text')?.textContent || '' : '';
+  if (ansKey !== lectura.ans) { lectura.ans = ansKey; lectura.ansSince = now; }
+  if (ans) {
+    const p = (now - lectura.ansSince) / 1000;
+    ctx.save();
+    ctx.globalAlpha = H.clamp(p / 0.3, 0, 1);
+    const kh = ans.h * 1.05;
+    if (p < 1.2) H.kitten(ctx, 'saludando', ans.x, ans.y + 2, kh, 0, {});
+    else H.kitten(ctx, 'sentado', ans.x, ans.y + 2, kh, 0, { look: 1, breathe: 0.6 });
     ctx.restore();
   }
-  // Michi con gafas, sentado a la izquierda de la x: mira el texto y el brillo del lente pasa
-  const kh = 40, kx = b.x + b.w - 24 - 30 - 10 - 52, ky = b.y + 38 + Math.sin(t * 2.4) * 0.6;
-  const look = Math.sin(t * 1.3) > 0 ? -1 : 1;
-  ctx.save();
-  ctx.globalAlpha = H.clamp((age - 0.2) / 0.4, 0, 1);
-  H.kitten(ctx, 'sentado', kx, ky, kh, 0, { look, breathe: 0.6 });
-  H.glasses(ctx, kx, ky, kh, '#1c1c1f');
-  const gl = Math.max(0, Math.sin(t * 2.4 + 0.6));
-  ctx.fillStyle = `rgba(255,255,255,${0.5 * gl})`; ctx.fillRect(kx - 6, ky - 10, 2, 1.5);
-  ctx.restore();
 }
 
 /** IA rápida en HTML: Michi se sienta en el hueco libre de la fila de arriba, sin tapar ningún botón. */

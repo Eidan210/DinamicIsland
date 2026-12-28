@@ -665,8 +665,15 @@ describe('Hito 2 · Renderer: Smart OCR en Ask Notch y Píldora de Notificacione
     env.makeEl('ai-ocr-copy').emit('click');
     assert.equal(env.copiedTexts[0], menuText);
 
-    // 2. Botón 文A envía el texto directo al Traductor, y una consulta en modo ask pone isWorking=true
+    // 2. Traducir (como el borrador de Leer pantalla): la vista completa con la traducción, en la misma tarjeta
     env.makeEl('ai-ocr-translate-btn').emit('click');
+    assert.equal(viewEl.dataset.mode, 'ocr');
+    assert.equal(ocrPane.dataset.view, 'full');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(env.translatedCalls.at(-1)?.text, menuText.split('\n').map((l) => l.trim()).filter(Boolean).join('\n'));
+
+    // el traductor de siempre sigue a mano: Tab lo abre con el texto, y una consulta en modo ask pone isWorking=true
+    env.makeEl('ai-input-view').emit('keydown', { key: 'Tab', preventDefault() {}, stopPropagation() {} });
     assert.equal(viewEl.dataset.mode, 'translate');
     assert.equal(env.makeEl('ai-translate-source').value, menuText);
 
@@ -693,8 +700,11 @@ describe('Hito 2 · Renderer: Smart OCR en Ask Notch y Píldora de Notificacione
     env.callbacks.editAction?.('redo');
     assert.equal(ocrAskInput.value, '¿Cuál es el producto más barato?');
     env.makeEl('ai-ocr-ask-btn').emit('click');
+    await new Promise((resolve) => setImmediate(resolve));
 
-    assert.equal(viewEl.dataset.mode, 'ask');
+    // la respuesta sale en la misma tarjeta (vista completa), no en otra vista
+    assert.equal(viewEl.dataset.mode, 'ocr');
+    assert.equal(ocrPane.dataset.view, 'full');
     assert.equal(env.chatSent.length, 2);
     assert.match(env.chatSent[1].text, /¿Cuál es el producto más barato\?/);
     assert.match(env.chatSent[1].text, /Butter croissant 15K/);

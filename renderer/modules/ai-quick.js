@@ -22,6 +22,7 @@ import { createUndoHistory } from './undo-history.js';
 import { createFocusKeeper } from './quick-focus.js';
 import { playClipboardMotion, stopClipboardMotion } from './clipboard-motion.js';
 import { showPasteHandoff } from './key-cue.js';
+import { initOcrCard, showOcrCard, hideOcrCard, ocrCardCopyText, ocrCardTranslate, ocrCardAsk, ocrCardShowing } from './ocr-tarjeta.js';
 
 const TRANSLATE_MAX_CHARS = 800;
 const TRANSLATE_FROM_STORAGE_KEY = 'notch.translate.from';
@@ -682,7 +683,9 @@ function applyOcrPayload(ocrData) {
   if (ocrAskBtnEl) ocrAskBtnEl.disabled = !hasText;
   if (ocrAskInputEl) ocrAskInputEl.disabled = !hasText;
 
-  setMode('ocr', { focus: hasText });
+  setMode('ocr', { focus: false });
+  // la tarjeta del borrador: la captura de verdad, lo que sigue (agendar, copiar, abrir) y la vista completa
+  showOcrCard(currentOcrData);
 }
 
 /** Mientras se escanea la isla no se ve: su ventana se oculta ya vacía y vuelve sin enseñar la isla vieja. */
@@ -1027,6 +1030,29 @@ export function initAiQuick() {
   ocrCopyBtnEl = $('ai-ocr-copy');
   ocrCopyTipEl = $('ai-ocr-copy-tip');
   ocrCloseBtnEl = $('ai-ocr-close');
+  initOcrCard({
+    close: () => closeQuick(),
+    copy: async (text) => {
+      let ok = false;
+      try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); ok = true; } } catch {}
+      if (!ok) { try { ok = (await window.notch?.ocr?.copy?.(text))?.ok === true; } catch {} }
+      return ok;
+    },
+    // «Elegir otra zona»: la tarjeta se cierra y vuelve la pantalla de «Copiar texto»
+    pickAgain: () => { closeQuick(); setTimeout(() => window.notch?.ocr?.start?.(), 260); },
+    chatOptions: () => ({
+      provider: quickProvider,
+      claudeModel: state.settings.claudeModel,
+      geminiModel: state.settings.geminiModel,
+      geminiCli: state.settings.geminiCli,
+      computer: false,
+    }),
+    translateProvider: () => {
+      const selection = selectedProvider();
+      return selection === 'auto' && state.settings.chatProvider === 'local' ? 'local' : selection;
+    },
+    hour12: () => state.settings?.hour12 === true,
+  });
 
   if (!quickViewEl) return;
   askHeadEl = quickViewEl.querySelector('.ai-input-head') || null;
@@ -1176,12 +1202,14 @@ export function initAiQuick() {
     window.notch?.ocr?.start?.();
   });
 
+  // Traducir: sobre la misma imagen, en su sitio (el traductor de siempre sigue con Tab)
   ocrTranslateBtnEl?.addEventListener('click', () => {
-    sendOcrToTranslator();
+    ocrCardTranslate();
   });
 
+  // Preguntar: la respuesta sale en la tarjeta y señala la línea de donde salió
   ocrAskBtnEl?.addEventListener('click', () => {
-    askAboutOcrText();
+    ocrCardAsk();
   });
 
   ocrAskInputEl?.addEventListener('keydown', (e) => {
@@ -1194,12 +1222,13 @@ export function initAiQuick() {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       e.stopPropagation();
-      askAboutOcrText();
+      ocrCardAsk();
     }
   });
 
   ocrCopyBtnEl?.addEventListener('click', async () => {
-    const text = currentOcrText;
+    // las líneas que elegiste (o la traducción, si la estás viendo); si no, todo
+    const text = ocrCardCopyText() || currentOcrText;
     const ok = await copyQuickResult(text, ocrCopyBtnEl, ocrCopyTipEl, window.notch?.ocr?.copy);
     if (ok && currentMode === 'ocr' && text === currentOcrText && ocrStatusEl) {
       ocrStatusEl.textContent = 'Texto copiado';
@@ -1281,10 +1310,8 @@ export function initAiQuick() {
 
     if (data?.mode === 'ocr' || data?.ocr) {
       updateModelBadge();
+      // elegido en la pantalla de «Copiar texto»: Traducir o Preguntar siguen en la tarjeta (vista completa)
       applyOcrPayload(data.ocr || {});
-      // elegido en la pantalla de «Copiar texto»: Traducir o Preguntar sigue aquí
-      if (data.ocr?.then === 'translate') sendOcrToTranslator();
-      else if (data.ocr?.then === 'ask') askAboutOcrText();
     } else if (restored) {
       quickProvider = restored.selection || 'auto';
       queryRoute = restored.route;
@@ -1476,7 +1503,8 @@ export function initAiQuick() {
     });
   }
 
-  setQuickAnswers({ open: openQuickAnswer, showing: group => isWorking ? !queryGroup || queryGroup === group : [...quickReplies.values()].some(reply => reply.group === group) });
+  // (también la respuesta que sale en la tarjeta de Leer pantalla: la estás viendo, no hace falta avisarla)
+  setQuickAnswers({ open: openQuickAnswer, showing: group => ocrCardShowing(group) || (isWorking ? !queryGroup || queryGroup === group : [...quickReplies.values()].some(reply => reply.group === group)) });
 
   // Escuchar streaming del chat
   window.notch.chat.onUpdate(({ message: msg, busy }) => {
@@ -1680,6 +1708,7 @@ function resetQueryUI() {
   lastDetectedCode = null;
   currentOcrData = null;
   currentOcrText = '';
+  hideOcrCard();
   if ($('island')) delete $('island').dataset.ocrSize;
   if (calcCardEl) calcCardEl.hidden = true;
   if (ocrPaneEl) ocrPaneEl.hidden = true;

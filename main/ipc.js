@@ -477,6 +477,7 @@ function registerIpcHandlers() {
   onRendererMessage('ocr:island-faded', () => ocr.islandFadedOut());
   onRendererRequest('ocr:status', () => ocr.getOcrStatus());
   onRendererRequest('ocr:copy', (text) => ocr.copyOcrText(typeof text === 'string' ? text : ''));
+  onRendererRequest('ocr:open-link', (index) => ocr.openOcrLink(Number.isInteger(index) ? index : -1));
   onRendererMessage('ocr:open-language-settings', () => ocr.openOcrLanguageSettings());
   onRendererRequest('notifications:status', () => windowsNotifications.getNotificationsStatus());
 
