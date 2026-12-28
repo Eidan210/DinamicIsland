@@ -42,7 +42,8 @@ test('Las órdenes de la prueba son de las que Michi le pregunta al modelo, y se
   const task = cases.find(item => item.heard.includes('internet'));
   const blank = { command: null, app: null, query: null, seconds: null };
   assert.equal(task.judge(JSON.stringify({ ...blank, action: 'task', text: 'Pagar el internet', date: '2026-12-15', time: '10:00' })).ok, true);
-  assert.equal(task.judge(JSON.stringify({ ...blank, action: 'task', text: 'Pagar el internet', date: '2026-12-14', time: '10:00' })).ok, false);
+  assert.equal(task.judge(JSON.stringify({ ...blank, action: 'task', text: 'Pagar el internet', date: '2026-12-15', time: '22:00' })).ok, false);
+  assert.equal(task.judge(JSON.stringify({ ...blank, action: 'task', text: 'Pagar el internet', date: '2026-12-14', time: '10:00' })).ok, true, 'el día lo cuenta Michi, como en la app');
   assert.equal(cases.find(item => item.heard.startsWith('borra')).judge('{"action":"borrar"}').ok, false, 'una acción inventada no vale');
 });
 
@@ -168,6 +169,19 @@ test('Mide, cuenta los aciertos y deja un resumen para copiar', unix, async () =
   const text = compare.summary([report, { name: 'Otro', failed: true }], 'PC de prueba');
   assert.match(text, /Qwen3\.5 4B: 3 de 5 aciertos\n {2}Eco 3\/5\n.*40 tokens por segundo/);
   assert.match(text, /Otro: el motor no pudo abrirlo\./);
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('Pide otra vez cuando la app lo haría y apunta la respuesta cruda del modelo', unix, async () => {
+  const { folder, executable, log } = engine();
+  const notes = [];
+  const again = raw => (raw === 'eco uno' ? say('dos') : null);
+  const tasks = [{ id: 'a', name: 'Eco', cases: [{ ...say('uno'), again, judge: raw => ({ ok: raw === 'eco dos', said: raw, why: '' }) },
+    { ...say('tres'), schema: orders.aiSchema(), judge: raw => ({ ok: true, said: 'siguiente', why: '', raw }) }] }];
+  const report = await compare.measure(executable, { pack: compare.MODELS[1], directory: folder }, tasks, { print: () => {}, note: text => notes.push(text) });
+  assert.equal(report.tasks[0].ok, 2);
+  assert.equal(log().filter(entry => entry.body).length, 3);
+  assert.match(notes.join(''), /→ siguiente\n {5}= \{"action":"media","command":"next"\}/);
   fs.rmSync(folder, { recursive: true });
 });
 

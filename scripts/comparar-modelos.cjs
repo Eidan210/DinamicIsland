@@ -10,6 +10,7 @@
 //  carpeta. Antes de descargar dice cuánto pesa y pregunta.
 //    node scripts/comparar-modelos.cjs            comparar
 //    node scripts/comparar-modelos.cjs borrar     borrar los modelos de la prueba
+//    node scripts/comparar-modelos.cjs --cambios  solo lo que cambió desde la última prueba y casos nuevos
 //  Opciones: --cuales=1,2  --carpeta=<dónde guardarlos>  --motor=<llama-server.exe>
 // =============================================================================
 
@@ -216,8 +217,8 @@ async function busy() {
 
 // --- Los casos ---------------------------------------------------------------
 
-function memoryCases() {
-  return require('../test/memoria-ia-frases.cjs').map(phrase => {
+function memoryCases(phrases = require('../test/memoria-ia-frases.cjs')) {
+  return phrases.map(phrase => {
     const facts = phrase.facts.map((text, index) => ({ id: `ka${index}`, text, at: index, source: 'auto' }));
     return { name: phrase.m, skip: !brain.worthAsking(phrase.m), // la app ni le pregunta al modelo
       messages: brain.buildMessages([phrase.m], facts), schema: brain.buildSchema(1, facts.length), maxTokens: 480, temperature: 0,
@@ -229,7 +230,10 @@ function memoryCases() {
       } };
   });
 }
-const allTasks = () => [{ id: 'memoria', name: 'Memoria', cases: memoryCases() }, ...require('../test/modelos-casos.cjs')];
+const allTasks = () => [{ id: 'memoria', name: 'Memoria', changed: true, cases: memoryCases() }, ...require('../test/modelos-casos.cjs')];
+/** `--cambios`: solo lo que el modelo recibe distinto desde la última prueba, y los casos nuevos, que no se usaron para ajustar nada. */
+const changedTasks = () => [...allTasks().filter(task => task.changed),
+  { id: 'nuevos', name: 'Casos nuevos', cases: [...memoryCases(require('../test/memoria-ia-frases.cjs').fresh), ...require('../test/modelos-casos.cjs').fresh] }];
 
 const middle = list => list.slice().sort((a, b) => a - b)[list.length >> 1] || 0;
 
@@ -258,12 +262,16 @@ async function measure(executable, place, tasks, { print, note }) {
         if (process.stdout.isTTY) process.stdout.write(`\r  ${task.name}: ${index + 1} de ${task.cases.length}   `);
         let verdict;
         let took = '';
+        let raw = '';
         try {
           if (item.skip) verdict = item.judge(null);
           else {
             if (!engine.alive) engine = await open(executable, place, context);
             if (engine.loadMs === undefined) throw Object.assign(new Error('El motor se cerró y no volvió a abrir.'), { fatal: true });
-            const answer = await ask(engine, item);
+            let answer = await ask(engine, item);
+            const again = item.again?.(answer.text); // la app también lo pide otra vez
+            if (again) { const second = await ask(engine, again); answer = { ...second, ms: answer.ms + second.ms, thought: answer.thought || second.thought }; }
+            if (item.schema) raw = answer.text;
             took = ` [${secs(answer.ms)}]`;
             if (!report.first) report.first = answer.ms; // la primera calienta el motor: va aparte
             else { score.times.push(answer.ms); report.times.push(answer.ms); }
@@ -279,7 +287,7 @@ async function measure(executable, place, tasks, { print, note }) {
           verdict = { ok: false, said: '', why: error instanceof SyntaxError ? 'la respuesta quedó cortada' : error.message };
         }
         if (verdict.ok) score.ok += 1;
-        note(`${verdict.ok ? '✅' : '❌'}${took} ${item.name}\n     → ${verdict.said.replace(/\n/g, '\n       ')}${verdict.ok ? '' : `\n     (${verdict.why})`}\n`);
+        note(`${verdict.ok ? '✅' : '❌'}${took} ${item.name}\n     → ${verdict.said.replace(/\n/g, '\n       ')}${verdict.ok ? '' : `\n     (${verdict.why})`}${raw ? `\n     = ${raw.replace(/\s+/g, ' ').trim()}` : ''}\n`);
       }
       print(`${process.stdout.isTTY ? '\r' : ''}  ${task.name}: ${score.ok} de ${score.all}${score.times.length ? ` · ${secs(middle(score.times))} cada una` : ''}          `);
       const now = before && await graphics();
@@ -387,7 +395,7 @@ async function main(argv) {
   const pc = [`${os.cpus()[0]?.model.trim()}`, `${Math.round(os.totalmem() / 2 ** 30)} GB de RAM`, card ? `${card.name} de ${Math.round(card.total / 2 ** 30)} GB` : 'sin datos de la tarjeta', version && `motor b${version}`].filter(Boolean).join(' · ');
   note(`Prueba de modelos de Michi · ${pc}\n`);
 
-  const tasks = allTasks();
+  const tasks = argv.includes('--cambios') ? changedTasks() : allTasks();
   say(`\nCada modelo hace ${tasks.reduce((sum, task) => sum + task.cases.length, 0)} pruebas. No uses la PC mientras tanto; Ctrl+C lo detiene.`);
   const reports = [];
   for (const place of picked) reports.push(await measure(executable, place, tasks, { print: say, note }));
@@ -397,7 +405,7 @@ async function main(argv) {
   if (picked.some(place => !place.own)) say('Para borrar los modelos de la prueba: node scripts/comparar-modelos.cjs borrar');
 }
 
-module.exports = { MODELS, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, memoryCases };
+module.exports = { MODELS, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
 
 if (require.main === module) {
   process.on('exit', () => stopNow.engine?.());

@@ -25,7 +25,10 @@ async function runClipAi(id, action, deps = {}) {
   const controller = new AbortController();
   current = controller;
   try {
-    const answer = core.cleanAnswer(await ai.complete(request.messages, controller.signal, { maxTokens: request.maxTokens, temperature: 0.2 }));
+    const options = { maxTokens: request.maxTokens, temperature: 0.2 };
+    let answer = core.cleanAnswer(await ai.complete(request.messages, controller.signal, options));
+    const again = core.translateAgain(request, answer);
+    if (again) answer = core.unquote(await ai.complete(again, controller.signal, options)) || answer;
     if (controller.signal.aborted) return { ok: false, error: 'cancelled' };
     if (!answer) return { ok: false, error: 'El modelo local no devolvió nada. Inténtalo otra vez.' };
     return { ok: true, action, label: core.ACTIONS[action].label, text: answer, truncated: request.truncated };

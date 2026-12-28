@@ -33,7 +33,7 @@ function verdict(phrase, ops, facts) {
   const ok = phrase.want === 'none' ? said === 'nada'
     : phrase.want === 'save' ? has
       : phrase.want === 'change' ? has && gone.includes(phrase.facts[phrase.n - 1])
-        : gone.includes(phrase.facts[phrase.n - 1]);
+        : gone.includes(phrase.facts[phrase.n - 1]) && !wrote.length; // «Vendió su guitarra» no es olvidar, es guardar otra cosa
   return { ok, said };
 }
 

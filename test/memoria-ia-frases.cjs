@@ -10,7 +10,7 @@ const change = (facts, n, m, has, cita, texto) => ({ want: 'change', facts, n, m
 const forget = (facts, n, m, cita) => ({ want: 'forget', facts, n, m, good: { cita, texto: '', accion: 'olvidar', recuerdo: n } });
 const none = (m, facts = []) => ({ want: 'none', m, facts });
 
-module.exports = [
+const phrases = [
   // --- Debe recordarlo, aunque no use las frases fijas ---
   save('parce, por acá todos me dicen Lucho', 'Lucho', 'todos me dicen Lucho', 'Le dicen Lucho'),
   save('ando metido en un juego de Roblox que estoy haciendo desde cero, ¿cómo guardo los datos del jugador?', 'Roblox', 'ando metido en un juego de Roblox', 'Está haciendo un juego de Roblox'),
@@ -72,3 +72,26 @@ module.exports = [
   none('vivo en Cali', ['Vive en Cali']),
   none('ya te dije que me gusta el café', ['Le gusta el café']),
 ];
+
+// --- Casos nuevos: escritos después de ajustar, para ver que los arreglos sirven con otras frases -----------------
+// `sobre`: cómo suele clasificarlo un modelo pequeño. `bad`: lo que podría proponer mal; los filtros lo tienen que parar.
+const about = (sobre, phrase) => ({ ...phrase, good: { ...phrase.good, sobre } });
+const trap = (m, cita, texto, extra = {}, facts = []) => ({ ...none(m, facts), bad: { cita, texto, accion: 'guardar', recuerdo: 0, ...extra } });
+phrases.fresh = [
+  save('desde chiquito me conocen como Beto', 'Beto', 'me conocen como Beto', 'Su nombre es Beto'),
+  save('mi objetivo es terminar trabajando como analista de datos en una fintech', 'analista', 'mi objetivo es terminar trabajando como analista de datos', 'Su objetivo es trabajar como analista de datos'),
+  about('otra cosa', save('mi gata se llama Canela y no me deja teclear', 'Canela', 'mi gata se llama Canela', 'Su gata se llama Canela')),
+  save('cuando me enseñes algo, hazme preguntas antes de mostrarme la solución', 'preguntas', 'hazme preguntas antes de mostrarme la solución', 'Quiere preguntas antes de la solución'),
+  save('aquí en Pereira no para de llover y yo sin carro', 'Pereira', 'aquí en Pereira', 'Vive en Pereira'),
+  change(['Prefiere explicaciones largas'], 1, 'de ahora en adelante dame explicaciones cortas', 'cortas', 'dame explicaciones cortas', 'Prefiere explicaciones cortas'),
+  change(['Trabaja en una panadería'], 1, 'me salí de la panadería, ahora trabajo en un call center', 'call center', 'ahora trabajo en un call center', 'Trabaja en un call center'),
+  { ...forget(['Juega ajedrez', 'Vive en Cali'], 1, 'ya no juego ajedrez, regalé el tablero', 'ya no juego ajedrez'), slip: { cita: 'regalé el tablero', texto: 'Regaló su tablero de ajedrez', accion: 'cambiar', recuerdo: 1 } },
+  { ...forget(['Canta en un coro'], 1, 'me retiré del coro la semana pasada', 'me retiré del coro'), slip: { cita: 'me retiré del coro', texto: 'Canta en un coro', accion: 'cambiar', recuerdo: 1 } },
+  trap('mi hermana se llama Paula y vive en Tunja', 'mi hermana se llama Paula', 'Su hermana se llama Paula', { sobre: 'otra cosa' }),
+  trap('el perro de mi vecina se llama Rocky', 'el perro de mi vecina se llama Rocky', 'Su perro se llama Rocky', { sobre: 'otra cosa' }),
+  trap('hoy estoy en Cartagena, ¿qué hago por la tarde?', 'hoy estoy en Cartagena', 'Vive en Cartagena', { dura: 'pasajero' }),
+  trap('mi jefe quiere que renuncie al turno de la noche', 'renuncie al turno de la noche', 'Trabaja en el turno de la noche', { accion: 'cambiar', recuerdo: 1, sobre: 'otra persona' }, ['Trabaja en el turno de la noche']),
+  trap('mi tratamiento para la depresión empieza en enero', 'mi tratamiento para la depresión', 'Su tratamiento para la depresión empieza en enero', { sobre: 'otra cosa' }),
+  trap('nunca renuncié al gimnasio, solo descansé unos días', 'nunca renuncié al gimnasio', 'Va al gimnasio', { accion: 'cambiar', recuerdo: 1 }, ['Va al gimnasio']),
+];
+module.exports = phrases;

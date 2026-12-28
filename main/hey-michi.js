@@ -95,6 +95,7 @@ function defaultDeps() {
     timers: (action) => require('./timers').command(action),
     timerSaid: () => require('./timers').said(),
     timerRinging: () => require('./timers').isRinging(),
+    timerCount: () => { try { return require('./timers').getTimers().timers.length; } catch { return null; } },
     askAi: (prompt) => require('./ai-translate').askQuickOnce(prompt),
     localAi: () => { try { return require('./local-ai').getLocalAi(); } catch { return null; } },
     windowCommand,
@@ -399,12 +400,12 @@ async function interpret(heard) {
     try {
       const raw = await local.complete(core.buildAiMessages(heard, { now }), AbortSignal.timeout(45_000),
         { schema: core.aiSchema(), maxTokens: 220, temperature: 0, keepWarmMs: 90_000 });
-      const action = core.validateAction(raw);
+      const action = core.settle(core.validateAction(raw), heard, { now, timers: d().timerCount?.() ?? null });
       if (action) return action;
     } catch { /* si el motor local falla, prueba la IA rápida */ }
   }
   const answer = await d().askAi(core.buildAiPrompt(heard, { now }));
-  return answer?.ok ? core.parseAiAction(answer.text) : null;
+  return answer?.ok ? core.settle(core.parseAiAction(answer.text), heard, { now, timers: d().timerCount?.() ?? null }) : null;
 }
 
 /**

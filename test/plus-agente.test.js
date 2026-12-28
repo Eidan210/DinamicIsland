@@ -130,6 +130,19 @@ test('agente escrito: usa Qwen3 en el equipo antes que la IA rápida', async (t)
   assert.equal(fake.log.notices.at(-1).text, 'Ventana minimizada.');
 });
 
+test('agente escrito: «párala» pausa la música si no hay temporizador, y el temporizador si lo hay', async (t) => {
+  const sent = [];
+  const fake = fakeDeps({ media: (command) => { sent.push(`música ${command}`); return { ok: true }; }, timers: (action) => { sent.push(`temporizador ${action.command}`); return { ok: true, reply: 'Listo.' }; }, timerCount: () => 0 });
+  fake.deps.localAi = () => ({ textReady: () => true, complete: async () => ({ action: 'timer', command: 'pause', label: 'Llamada' }) });
+  t.after(() => hey.configureForTests(null));
+  hey.configureForTests(fake.deps);
+  await hey.askMichi('me están llamando, párala un momento');
+  fake.deps.timerCount = () => 1;
+  hey.configureForTests(fake.deps);
+  await hey.askMichi('me están llamando, párala un momento');
+  assert.deepEqual(sent, ['música pause', 'temporizador pause']);
+});
+
 test('agente escrito: si la IA del equipo inventa una acción, prueba la IA rápida', async (t) => {
   const fake = fakeDeps({ askAi: async () => ({ ok: true, text: '{"action":"none"}' }) });
   fake.deps.localAi = () => ({ textReady: () => true, complete: async () => ({ action: 'shell', command: 'del' }) });

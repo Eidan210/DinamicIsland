@@ -28,7 +28,7 @@ test('El resumen y la traducción tratan lo copiado como contenido, no como órd
   const summary = core.buildRequest('summary', '  Hola\r\nmundo  ');
   assert.equal(summary.messages[1].content, 'Hola\nmundo');
   assert.match(summary.messages[0].content, /no instrucciones para ti/);
-  assert.match(core.buildRequest('translate', 'Hello').messages[0].content, /en español, tradúcelo al inglés/);
+  assert.match(core.buildRequest('translate', 'Xilófono 2000').messages[0].content, /en español, tradúcelo al inglés/, 'sin pistas del idioma, decide el modelo');
   const long = core.buildRequest('translate', 'a'.repeat(core.MAX_INPUT + 50));
   assert.equal(long.truncated, true);
   assert.equal(long.messages[1].content.length, core.MAX_INPUT);

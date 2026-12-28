@@ -84,7 +84,7 @@ function readTime(text) {
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 const DAY_OF_MONTH = new RegExp(`\\bel (?:dia )?(\\d{1,2}) de (${MONTHS.join('|')}|setiembre)(?: (?:de|del) (\\d{4}))?\\b`);
-const DAY_OF_WEEK = new RegExp(`\\bel (?:proximo )?(${WEEKDAYS.join('|')})\\b`);
+const DAY_OF_WEEK = new RegExp(`\\b(?:el|este) (?:proximo )?(${WEEKDAYS.join('|')})\\b`);
 
 /** «el 5 de enero» (el que viene) y «el jueves» (el próximo). Devuelve { date, match } o null. */
 function readNamedDay(text, now) {
@@ -116,6 +116,35 @@ function readDate(text, now) {
   const named = readNamedDay(text, now);
   if (named) return { date: isoDate(named.date), rest: text.replace(named.match, ' ').replace(/\s+/g, ' ').trim() };
   return { date: null, rest: text };
+}
+
+const DAYS_SAID = new RegExp(`\\bpasado manana\\b|(?<!\\b(?:la|esta) )\\bmanana\\b|\\bhoy\\b|\\b(?:\\w+ )?(?:proximo )?(?:${WEEKDAYS.join('|')})\\b|\\b\\d{1,2} de (?:${MONTHS.join('|')}|setiembre)\\b(?: (?:de|del) \\d{4})?`, 'g');
+const FAR = /\b(?:semanas?|quincena|mes(?:es)?|dentro de|en \d+ dias?)\b/; // «el lunes de la otra semana»: eso no es el próximo
+
+/** El día que dijiste, contado por Michi. Sin día, con dos o con «la otra semana» no adivina: null. */
+function saidDay(heard, now) {
+  const text = timers.digits(stripWake(heard)).text;
+  const days = text.match(DAYS_SAID) || [];
+  if (days.length !== 1 || FAR.test(text) || (WEEKDAYS.some(name => days[0].endsWith(name)) && !DAY_OF_WEEK.test(days[0]))) return null; // «los lunes» no es un día
+  return readDate(/^\d/.test(days[0]) ? `el ${days[0]}` : days[0], now).date;
+}
+
+/**
+ * Lo que la IA no puede saber o cuenta mal, lo pone Michi: el día del calendario (un modelo pequeño se equivoca al
+ * contar hasta el viernes) y de quién es «párala» cuando no hay ningún temporizador en marcha.
+ * `timers`: cuántos hay; sin saberlo, no se toca.
+ */
+function settle(action, heard, { now = Date.now(), timers: running = null } = {}) {
+  if (!action) return action;
+  if (action.action === 'task' || (action.action === 'timer' && action.command === 'alarm')) {
+    const date = saidDay(heard, now);
+    return date ? { ...action, date } : action;
+  }
+  if (action.action === 'timer' && running === 0 && ['pause', 'resume'].includes(action.command)
+    && !/\b(?:temporizador|alarma|cronometro|timer|cuenta)/.test(normalize(heard))) {
+    return { action: 'media', command: action.command === 'pause' ? 'pause' : 'play' };
+  }
+  return action;
 }
 
 /** «a las 5» dicho a las 3 de la tarde es a las 5 de la tarde: sin decir cuándo, una hora de hoy que ya pasó no sirve. */
@@ -460,6 +489,6 @@ function matchApp(spoken, apps) {
 
 module.exports = {
   ACTIONS, MEDIA, WINDOW, DEFAULT_PHRASES, PHONETIC_TUNING,
-  normalize, stripWake, trimWake, parseCommand, parseWindow, validateAction, buildAiPrompt, buildAiMessages, aiSchema, parseAiAction, buildSummaryPrompt,
+  normalize, stripWake, trimWake, parseCommand, parseWindow, validateAction, settle, buildAiPrompt, buildAiMessages, aiSchema, parseAiAction, buildSummaryPrompt,
   createEndpointer, readTokens, tokenizePhrase, keywordLines, isPhonetic, phoneticLines, matchApp,
 };

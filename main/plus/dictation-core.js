@@ -145,6 +145,17 @@ function buildPolishRequest(text) {
 
 const words = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[\p{L}\p{N}]+/gu) || [];
 
+// Las tildes que más se le escapan al modelo y que no dependen del sentido: delante de «se», «me», «te» o «le» nunca va
+// el artículo «el», y delante de un verbo en segunda persona nunca va el posesivo «tu».
+const YOU_VERBS = 'eres|estas|tienes|sabes|puedes|quieres|debes|vas|vienes|haces|dices|crees|piensas|ves|conoces|necesitas|prefieres|entiendes|recuerdas|sigues|vives|trabajas|estudias|usas|llegas|sales|pones|tenias|sabias|podias|querias|eras|ibas|fuiste|hiciste|dijiste|tuviste|pudiste|seras|tendras|podras|has|habias|hubieras|podrias|deberias|querrias';
+const SAID_ACCENTS = [
+  // «el te verde» es la bebida: con «te» hace falta que siga un pronombre o un pasado («él te lo dijo», «él te llamó»)
+  [/(?<![\p{L}])([Ee])l(?! me gusta)(?= (?:(?:se|me|le|les|nos) \p{L}|te (?:l[oa]s? |ha |va |dijo|\p{L}+ó(?![\p{L}]))))/gu, (match, e) => (e === 'E' ? 'Él' : 'él')],
+  [new RegExp(`(?<![\\p{L}])([Tt])u(?= (?:(?:no|ya|nunca|siempre|tambi[eé]n) )?(?:(?:me|lo|le|les|nos|se) \\p{L}|te (?:l[oa]s? |\\p{L}+s(?![\\p{L}]))|(?:${YOU_VERBS.replace(/a/g, '[aá]').replace(/i/g, '[ií]')})(?![\\p{L}])))`, 'gu'), (match, t) => `${t}ú`],
+  [/(?<![\p{L}])([Aa]) mi(?= (?:(?:no|ya|nunca|siempre|tambi[eé]n) )?me )/gu, (match, a) => `${a} mí`],
+];
+const accents = text => SAID_ACCENTS.reduce((result, [pattern, fix]) => result.replace(pattern, fix), text);
+
 /** La respuesta de Qwen, o el texto original si cambió palabras o se pasó. */
 function cleanPolish(output, original) {
   let text = String(output || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
@@ -154,7 +165,7 @@ function cleanPolish(output, original) {
   const after = words(text);
   if (before.length !== after.length) return original;
   const changed = before.filter((word, index) => word !== after[index]).length;
-  return changed <= Math.max(1, Math.floor(before.length * 0.05)) ? text : original;
+  return changed <= Math.max(1, Math.floor(before.length * 0.05)) ? accents(text) : original;
 }
 
 module.exports = {
