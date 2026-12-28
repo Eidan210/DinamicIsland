@@ -22,6 +22,9 @@ const model = Object.freeze({
   hash: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
   source: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/',
   args: Object.freeze(['--reasoning', 'off', '--ctx-checkpoints', '4']),
+  // El chat abre ya con sitio para una charla: crecer obliga a cerrar y abrir el modelo a mitad. Aquí cuesta poco,
+  // porque solo 8 de sus 32 capas guardan algo por cada palabra (32 KB por token, contra unos 147 de Qwen3).
+  chatContext: 4096,
 });
 
 // El de antes. Quien ya lo tiene sigue con él hasta que quiera cambiar, y solo se borra si lo pide.
@@ -60,10 +63,11 @@ function packBytes(pack) {
 }
 
 /** Dónde se fue el tiempo de una respuesta, para el registro: solo tiempos y tamaños, nunca lo que se escribió. */
-function timingLine({ asked, ready, first, end, pieces, warm, gpu, context }) {
+function timingLine({ asked, ready, first, end, pieces, warm, gpu, context, read, reused }) {
   const secs = ms => `${(Math.max(0, ms) / 1000).toFixed(1).replace('.', ',')} s`;
   const speed = pieces > 1 && end > first ? Math.round((pieces - 1) / ((end - first) / 1000)) : 0;
   return `[ia local] ${warm ? 'motor ya abierto' : `abrir el motor ${secs(ready - asked)}`} · leer la pregunta ${secs(first - ready)}`
+    + (read === undefined ? '' : ` (${read} tokens, ${reused || 0} ya leídos)`)
     + ` · escribir ${secs(end - first)}${speed ? ` (${speed} trozos por segundo)` : ''} · ${gpu === 'off' ? 'procesador' : 'tarjeta gráfica'} · contexto ${context}`;
 }
 
@@ -133,6 +137,7 @@ async function streamReply(response, onText, signal) {
   let buffer = '';
   let ended = false;
   let hasText = false;
+  let timings = null;
   const decoder = new TextDecoder();
   function readLine(line) {
     if (!line.startsWith('data:')) return;
@@ -140,6 +145,7 @@ async function streamReply(response, onText, signal) {
     if (data === '[DONE]') { ended = true; return; }
     const packet = JSON.parse(data);
     if (packet.error) throw new Error('El motor local interrumpió la respuesta.');
+    timings = packet.timings || timings;
     const text = packet.choices?.[0]?.delta?.content;
     if (typeof text === 'string' && text) {
       hasText = true;
@@ -155,6 +161,7 @@ async function streamReply(response, onText, signal) {
   }
   readLine(buffer + decoder.decode());
   if (!ended || !hasText) throw new Error('El modelo local no devolvió una respuesta completa.');
+  return timings;
 }
 
 /** Donde scripts/comparar-modelos.cjs deja los modelos: si ya lo bajaste para la prueba, no hay que bajarlo otra vez. */
@@ -409,19 +416,45 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
     planRelease();
   }
 
-  /** Estás escribiendo una pregunta: el motor se va abriendo, y así soltarlo pronto no se nota. */
+  /** El contexto que hace falta. Si hay que abrir el motor para el chat, con sitio para seguir la charla. */
+  function contextNeeded(pack, messages, options) {
+    const least = contextFor(messages, options);
+    if (!options.section || (server?.pack === pack.file && server.context >= least)) return least;
+    return Math.max(least, pack.chatContext || 0);
+  }
+
+  // Lo que va antes de tu última pregunta: si el motor ya lo leyó, al enviarla solo le queda leer la pregunta.
+  const prefixOf = messages => JSON.stringify(messages.slice(0, -1));
+
+  /** Lee la charla mientras escribes. Nunca falla hacia fuera: si no se pudo, se lee al preguntar, como siempre. */
+  async function readAhead(engine, messages, signal) {
+    if (!engine || engine.read === prefixOf(messages)) return;
+    try {
+      const response = await fetch(`${engine.url}/v1/chat/completions`, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+        headers: { 'Content-Type': 'application/json', Authorization: engine.authorization },
+        body: JSON.stringify({ model: engine.alias, messages, stream: false, max_tokens: 1, temperature: 0 }),
+      });
+      await response.text();
+      if (response.ok) engine.read = prefixOf(messages);
+    } catch { /* cerraste la IA, llegó otro encargo o el motor se cerró */ }
+  }
+
+  /** Estás escribiendo una pregunta: el motor se va abriendo y leyendo la charla, y así soltarlo pronto no se nota. */
   function warm(messages, options = {}) {
     if (background && sectionOpen) until.section = Math.max(until.section, now() + KEEP.typing); // ya está abierto: que no se suelte
-    if (jobs || warming || !sectionOpen) return false;
-    const context = contextFor(messages, options);
-    until.section = Math.max(until.section, now() + KEEP.typing);
+    if (jobs > (background ? 1 : 0) || warming || !sectionOpen) return false;
     const pack = inUse();
-    if (server?.pack === pack.file && server.context >= context) { planRelease(); return false; }
+    const context = contextNeeded(pack, messages, { ...options, section: true });
+    until.section = Math.max(until.section, now() + KEEP.typing);
+    if (server?.pack === pack.file && server.context >= context && server.read === prefixOf(messages)) { planRelease(); return false; }
     if (!textReady()) return false;
-    const own = new AbortController();
+    const own = Object.assign(new AbortController(), { reading: new AbortController() });
     warming = own;
     clearTimeout(idleTimer);
+    background?.pass.abort(); // decidir qué recordar puede esperar; el motor sigue abierto
     generation = generation.then(() => ensureServer(pack, context, own.signal))
+      .then(engine => readAhead(engine, messages, AbortSignal.any([own.signal, own.reading.signal])))
       .then(() => { until.section = Math.max(until.section, now() + (sectionOpen ? KEEP.typing : KEEP.closed)); }, stopServer)
       .finally(() => { warming = null; planRelease(); });
     return true;
@@ -504,6 +537,7 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
         const { url, authorization, alias } = engine;
         Object.assign(times, { ready: Date.now(), warm: before === engine, gpu: engine.gpu, context: engine.context });
         giveWay?.throwIfAborted(); // el motor ya quedó abierto para quien pidió paso
+        engine.read = options.section ? prefixOf(messages) : null; // otro encargo ocupa el sitio de la charla
         const body = {
           model: alias, messages, stream: true,
           max_tokens: maxTokens,
@@ -518,18 +552,19 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
         if (!response.ok) await response.body?.cancel();
         return response;
       };
-      let response = await ask(contextFor(messages, { maxTokens, vision: options.vision === true }));
+      let response = await ask(contextNeeded(pack, messages, { maxTokens, vision: options.vision === true, section: options.section && !options.vision }));
       // No cupo pese al margen: se reabre con el contexto entero, el de siempre, antes de darlo por perdido.
       if (response.status === 400 && server && server.context < MAX_CONTEXT) response = await ask(MAX_CONTEXT);
       if (!response.ok) {
         throw new Error(response.status === 400 ? 'El mensaje supera el contexto local. Acórtalo e inténtalo de nuevo.' : 'El modelo local no pudo responder.');
       }
-      await streamReply(response, text => {
+      const timings = await streamReply(response, text => {
         if (!times.pieces) times.first = Date.now();
         times.pieces += 1;
         onText(text);
       }, signal);
       times.end = Date.now();
+      if (timings) Object.assign(times, { read: timings.prompt_n, reused: timings.cache_n });
       log(timingLine(times));
       if (options.section) until.section = now() + (sectionOpen ? KEEP.open : KEEP.closed);
       else until.other = Math.max(until.other, now() + (options.keepWarmMs ?? KEEP.other));
@@ -563,8 +598,18 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
       if (options.vision) background.close.abort(); // le toca al otro modelo: no hay nada que aprovechar
       background.pass.abort();
     }
+    if (!options.section) warming?.reading.abort(); // no va a seguir la charla: que no espere a que se lea
     const own = options.background ? { pass: new AbortController(), close: new AbortController() } : null;
-    if (own) { background = own; options = { ...options, background: own, keepWarmMs: 0 }; }
+    if (own) {
+      background = own;
+      options = { ...options, background: own, keepWarmMs: 0 };
+      // Quien lo pidió lo deja para luego: se corta la respuesta, pero el motor sigue abierto. Cerrarlo obligaba a
+      // cargar el modelo otra vez justo cuando estás preguntando. Si se quedó colgado (tiempo agotado), sí se cierra.
+      const asked = cancellation;
+      const leave = () => (asked.reason?.name === 'TimeoutError' ? own.close : own.pass).abort();
+      if (asked.aborted) leave(); else asked.addEventListener('abort', leave, { once: true });
+      cancellation = own.close.signal;
+    }
     jobs += 1;
     const job = generation.then(() => generateOrFallBack(messages, onText, cancellation, options))
       .finally(() => { jobs -= 1; if (background === own) background = null; planRelease(); });
@@ -592,7 +637,7 @@ function createLocalAi({ directory, executable, packs: { model, previousModel } 
     pid: () => server?.child?.pid || null,
     /** ¿El modelo de texto ya está en memoria? Entonces decidir algo de fondo no cuesta abrirlo. */
     isWarm: () => Boolean(server) && server.pack === inUse().file,
-    stop() { text.cancel(); vision.cancel(); warming?.abort(); preparing?.abort(); stopServer(); },
+    stop() { text.cancel(); vision.cancel(); warming?.abort(); preparing?.abort(); background?.close.abort(); stopServer(); },
   };
 }
 

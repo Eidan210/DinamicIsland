@@ -173,14 +173,19 @@ async function ask(engine, { messages, maxTokens, temperature, schema }) {
   let text = '';
   let thought = '';
   let speed = 0;
+  let first = 0;
+  let timings = null;
   let buffer = '';
   const decoder = new TextDecoder();
   const read = line => {
     if (!line.startsWith('data:') || line.includes('[DONE]')) return;
     const packet = JSON.parse(line.slice(5));
     if (packet.error) throw new Error(`el motor falló: ${packet.error.message || ''}`);
-    text += packet.choices?.[0]?.delta?.content || '';
+    const piece = packet.choices?.[0]?.delta?.content || '';
+    if (piece && !first) first = Date.now() - started;
+    text += piece;
     thought += packet.choices?.[0]?.delta?.reasoning_content || '';
+    timings = packet.timings || timings;
     speed = packet.timings?.predicted_per_second || speed;
   };
   for await (const chunk of response.body) {
@@ -190,7 +195,7 @@ async function ask(engine, { messages, maxTokens, temperature, schema }) {
     lines.forEach(read);
   }
   read(buffer);
-  return { text, thought, speed, ms: Date.now() - started };
+  return { text, thought, speed, ms: Date.now() - started, first, read: timings?.prompt_n, reused: timings?.cache_n };
 }
 
 // --- Lo que gasta ------------------------------------------------------------
@@ -405,7 +410,7 @@ async function main(argv) {
   if (picked.some(place => !place.own)) say('Para borrar los modelos de la prueba: node scripts/comparar-modelos.cjs borrar');
 }
 
-module.exports = { MODELS, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
+module.exports = { MODELS, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
 
 if (require.main === module) {
   process.on('exit', () => stopNow.engine?.());

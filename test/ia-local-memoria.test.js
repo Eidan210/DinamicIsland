@@ -88,7 +88,7 @@ const posix = { skip: process.platform === 'win32' };
 test('El motor arranca con lo justo, crece solo si hace falta y no guarda copias en la RAM', posix, async t => {
   const { ai, ask, events, starts } = setup(t);
   ai.setSectionOpen(true);
-  assert.equal(await ask('hola', { section: true }), 'Hola 2048');
+  assert.equal(await ask('hola'), 'Hola 2048');
   assert.equal(await ask('otra corta', { section: true }), 'Hola 2048');
   assert.deepEqual(starts(), [2048], 'la segunda pregunta usa el mismo motor');
   assert.equal(await ask('Usuario: cuéntame algo del mar y de los barcos. '.repeat(100), { section: true }), 'Hola 4096');
@@ -134,11 +134,11 @@ test('Al escribir, el motor se abre antes de enviar y la pregunta usa ese mismo'
   ai.setSectionOpen(true);
   assert.equal(ai.warm(user('hol')), true);
   assert.equal(ai.warm(user('hola')), false, 'mientras se abre no se abre otro');
-  assert.equal(await ask('hola', { section: true }), 'Hola 2048');
-  assert.deepEqual(starts(), [2048]);
+  assert.equal(await ask('hola', { section: true }), 'Hola 4096');
+  assert.deepEqual(starts(), [4096], 'el chat abre con sitio para una charla');
 
   // escribir algo largo lo prepara ya con más contexto
-  assert.equal(ai.warm(user('Usuario: cuéntame algo del mar y de los barcos. '.repeat(100))), true);
+  assert.equal(ai.warm(user('Usuario: cuéntame algo del mar y de los barcos. '.repeat(240))), true);
   await until(() => starts().length === 2);
   ai.setSectionOpen(false); // cerraste sin enviar
   await until(() => !ai.pid(), KEEP.closed + 1500);
@@ -150,7 +150,7 @@ test('Mientras responde, cerrar la IA no corta la respuesta ni deja el motor abi
   const reply = ask('lenta por favor', { section: true });
   await until(() => ai.pid());
   ai.setSectionOpen(false);
-  assert.equal(await reply, 'Hola 2048');
+  assert.equal(await reply, 'Hola 4096');
   await until(() => !ai.pid(), KEEP.closed + 1500);
 });
 

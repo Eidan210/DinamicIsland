@@ -40,6 +40,7 @@ const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./a
 const { friendlyAiError, isErrorText } = require('./ai-errores');
 const { classifyQuickTask, quickModel, quickBackendOrder } = require('./quick-ai-models');
 const { createChatMemory, MAX_MESSAGES } = require('./chat-memory');
+const { localTurns } = require('./local-chat');
 const { getLocalAi, stopLocalAi, model: localModel, visionModel } = require('./local-ai');
 const explainCore = require('./plus/explain-core');
 const { captureForExplain } = require('./plus/explain');
@@ -312,9 +313,10 @@ function emitMessage(message, { now = false } = {}) {
 const memoryDecision = () => require('./plus/know-me-decide');
 
 /** Premium · Michi te conoce: lo que le pediste recordar va delante (con IAs en la nube, solo si lo permites). */
-function withKnowMe(prompt, provider) {
+function withKnowMe(prompt, provider, after = false) {
   let note = '';
   try { note = require('./plus/know-me').promptFor(provider); } catch { note = ''; }
+  if (after && note) return `${prompt}\n\n${note}`;
   return note ? `${note}\n\n${prompt}` : prompt;
 }
 
@@ -338,6 +340,11 @@ function buildPrompt(provider) {
     `Esta es la conversación hasta ahora (tú eres ${LABELS[provider]}; puede que otro asistente también haya respondido):\n\n` +
     `${kept.join('\n\n')}\n\nResponde al último mensaje del usuario.`
   );
+}
+
+/** La conversación para la IA de tu equipo, turno por turno. `next`: lo que estás escribiendo y aún no mandas. */
+function localMessages(next = '') {
+  return [{ role: 'system', content: withKnowMe(SYSTEM_PROMPT, 'local', true) }, ...localTurns(history, { next, labels: LABELS })];
 }
 
 /**
@@ -376,12 +383,11 @@ function readImage(value) {
   return match ? { base64: match[1] } : null;
 }
 
-/** Escribes con «Local» elegido: el motor se va abriendo, para que la respuesta no espere a que cargue. */
+/** Escribes con «Local» elegido: el motor se va abriendo y leyendo la charla, para que la respuesta no espere. */
 function prepareLocal(text, quick = false) {
   if (!text.trim() || running.size || pendingQuickRoute || switchingConversation) return false;
   try { memoryDecision().hold(); } catch { } // estás escribiendo: decidir qué recordar puede esperar
-  const before = quick || !history.some(message => !message.quick) ? '' : withKnowMe(buildPrompt('local'), 'local');
-  return getLocalAi().warm([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${before}${text}` }]);
+  return getLocalAi().warm(quick ? [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: text }] : localMessages(text));
 }
 
 /** «¿Qué es esto?» (Premium): captura la pantalla y la explica Qwen3-VL en el equipo. */
@@ -475,8 +481,9 @@ function startChat(message, options, { quick, tier }) {
     reply.group = userMessage.id; // con "Ambos", las dos respuestas van juntas
     if (quick) reply.quick = true;
     history.push(reply);
-    const prompt = quick ? message : withKnowMe(buildPrompt(target), target);
-    runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier, image: computer ? null : options.image });
+    const messages = target === 'local' && !quick ? localMessages() : undefined;
+    const prompt = quick || messages ? message : withKnowMe(buildPrompt(target), target);
+    runReply(reply, prompt, { messages, claudeModel, geminiCli, geminiModel, tier, image: computer ? null : options.image });
   }
   trimHistory(quick);
   if (!quick) saveConversation();

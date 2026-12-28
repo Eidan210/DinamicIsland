@@ -1,0 +1,204 @@
+'use strict';
+
+// Que la IA de tu equipo no pierda tiempo: ni se cierra cuando estás preguntando, ni relee la charla entera.
+// El motor es de mentira, pero reaprovecha lo leído con las mismas reglas que llama.cpp b12758 con un modelo como
+// Qwen3.5 (server-context.cpp y server-slot-sched.cpp): no puede retroceder a mitad de un texto, solo volver a una
+// copia de su estado, y deja copias al empezar tu última pregunta y 4 y 516 tokens antes del final.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createLocalAi, model, previousModel, timingLine, KEEP } = require('../main/local-ai');
+const { localTurns, MAX_CHARS, STEP_CHARS } = require('../main/local-chat');
+const speed = require('../scripts/medir-velocidad.cjs');
+
+const ENGINE = `#!${process.execPath}
+const http = require('node:http'), fs = require('node:fs');
+const arg = name => process.argv[process.argv.indexOf(name) + 1];
+const log = line => fs.appendFileSync(__dirname + '/log', JSON.stringify(line) + '\\n');
+log({ start: Number(arg('--ctx-size')) });
+const cut = text => text.match(/\\s?\\p{L}{1,5}|\\s?\\p{N}|[^\\p{L}\\p{N}]/gu) || [];
+let held = [], copies = [];
+function read(messages) {
+  const tokens = []; let last = 0;
+  for (const { role, content } of messages) {
+    if (role === 'user') last = tokens.length;
+    tokens.push('<s>', role, '\\n', ...cut(content), '<e>', '\\n');
+  }
+  tokens.push('<s>', 'assistant', '\\n', '<think>', '\\n\\n', '</think>', '\\n\\n');
+  let same = 0; while (same < held.length && same < tokens.length && held[same] === tokens[same]) same++;
+  let past = same === held.length && same < tokens.length ? same : Math.max(0, ...copies.filter(at => at <= same));
+  copies = copies.filter(at => at <= past);
+  for (const at of [last, tokens.length - 516, tokens.length - 4]) if (at > past && at < tokens.length) copies.push(at);
+  copies = copies.sort((a, b) => a - b).slice(-4);
+  held = tokens;
+  return { prompt_n: tokens.length - past, cache_n: past };
+}
+http.createServer((req, res) => {
+  if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: arg('--alias') }] }));
+  let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => {
+    const body = JSON.parse(raw), last = body.messages.at(-1).content;
+    const timings = read(body.messages);
+    log({ ask: last, stream: body.stream, max: body.max_tokens, ...timings });
+    if (last.startsWith('lenta')) { const timer = setTimeout(() => res.end('data: [DONE]\\n\\n'), 5000); res.write(' '); return res.on('close', () => { clearTimeout(timer); log({ cut: last }); }); }
+    const answer = body.max_tokens === 1 ? 'x' : 'Una clase es un molde para crear objetos con sus datos y sus acciones. '.repeat(12).trim();
+    held = held.concat(cut(answer));
+    if (!body.stream) return res.end(JSON.stringify({ choices: [{ message: { content: answer } }], timings }));
+    res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: answer } }] }) + '\\n\\n');
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: {} }], timings: { ...timings, predicted_per_second: 37 } }) + '\\n\\ndata: [DONE]\\n\\n');
+  });
+}).listen(Number(arg('--port')), '127.0.0.1');
+`;
+const posix = { skip: process.platform === 'win32' && 'el motor de mentira es un script de Node con #!' };
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const until = async check => { const end = Date.now() + 4000; while (!check()) { if (Date.now() > end) throw new Error('no pasó'); await wait(10); } };
+const user = content => ({ role: 'user', content });
+
+function setup(t, pack = model) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'michi-velocidad-'));
+  const executable = path.join(directory, 'llama-server');
+  fs.writeFileSync(executable, ENGINE, { mode: 0o755 });
+  fs.writeFileSync(path.join(directory, 'log'), '');
+  fs.closeSync(fs.openSync(path.join(directory, pack.file), 'w'));
+  fs.truncateSync(path.join(directory, pack.file), pack.bytes); // archivo hueco: solo aparenta el tamaño
+  const lines = [];
+  const ai = createLocalAi({ directory, executable, log: line => lines.push(line) });
+  t.after(() => { ai.stop(); fs.rmSync(directory, { recursive: true, force: true }); });
+  const events = () => fs.readFileSync(path.join(directory, 'log'), 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+  return { ai, lines, directory, executable, events, asks: () => events().filter(event => event.ask), starts: () => events().filter(event => event.start).map(event => event.start) };
+}
+const never = () => new AbortController().signal;
+
+test('Preguntar o escribir mientras decide qué recordar no cierra el modelo', posix, async t => {
+  const { ai, events, starts } = setup(t);
+  ai.setSectionOpen(true);
+  await ai.complete([user('hola')], never(), { section: true });
+  const decision = new AbortController();
+  const job = assert.rejects(ai.complete([user('lenta decisión')], AbortSignal.any([decision.signal, AbortSignal.timeout(20_000)]), { background: true }), { name: 'YieldError' });
+  await until(() => events().some(event => event.ask?.startsWith('lenta')));
+  const pid = ai.pid();
+  decision.abort(); // lo que hace know-me-decide al ver que escribes
+  assert.equal(ai.warm([user('hola'), { role: 'assistant', content: 'x' }, user('y')]), true);
+  await job;
+  await ai.complete([user('hola'), { role: 'assistant', content: 'x' }, user('y otra')], never(), { section: true });
+  assert.equal(ai.pid(), pid);
+  assert.equal(starts().length, 1, 'el modelo se abrió una sola vez');
+  assert.ok(events().some(event => event.cut?.startsWith('lenta')), 'la decisión se cortó');
+});
+
+test('Si la decisión se queda colgada, el motor sí se cierra; y salir de Michi lo cierra siempre', posix, async t => {
+  const { ai, events } = setup(t);
+  ai.setSectionOpen(true);
+  await ai.complete([user('hola')], never(), { section: true });
+  await assert.rejects(ai.complete([user('lenta')], AbortSignal.timeout(200), { background: true }));
+  assert.equal(ai.pid(), null);
+  const job = assert.rejects(ai.complete([user('lenta otra')], never(), { background: true }));
+  await until(() => events().some(event => event.ask === 'lenta otra'));
+  ai.stop();
+  await job;
+  assert.equal(ai.pid(), null);
+});
+
+test('Mientras escribes lee la charla, y al enviar solo le queda la pregunta', posix, async t => {
+  const { ai, asks, starts, lines } = setup(t);
+  const history = [{ role: 'user', status: 'done', text: 'cuéntame qué es una clase' }, { role: 'assistant', provider: 'local', status: 'done', text: 'Es un molde. '.repeat(200) }];
+  const messages = next => [{ role: 'system', content: 'Eres Michi.' }, ...localTurns(history, { next })];
+  ai.setSectionOpen(true);
+  assert.equal(ai.warm(messages('y')), true);
+  await until(() => asks().length === 1);
+  await wait(60);
+  assert.deepEqual([asks()[0].stream, asks()[0].max], [false, 1]);
+  assert.equal(ai.warm(messages('y un obj')), false, 'ya la leyó: no la repite con cada tecla');
+  await ai.complete(messages('y un objeto?'), never(), { section: true });
+  const [ahead, asked] = asks();
+  assert.ok(ahead.prompt_n > 600, `${ahead.prompt_n}`);
+  assert.ok(asked.prompt_n < 30, `al enviar leyó ${asked.prompt_n}`);
+  assert.deepEqual(starts(), [4096]);
+  assert.match(lines.at(-1), new RegExp(`\\(${asked.prompt_n} tokens, ${asked.cache_n} ya leídos\\)`));
+  // otro encargo ocupa el sitio: al volver a escribir se lee otra vez
+  await ai.complete([user('traduce esto')], never(), {});
+  assert.equal(ai.warm(messages('y')), true);
+});
+
+test('Leer por adelantado no estorba: otro encargo lo corta sin cerrar el modelo, y cerrar la IA lo suelta', posix, async t => {
+  const { ai, events, asks, starts } = setup(t);
+  ai.setSectionOpen(true);
+  assert.equal(ai.warm([user('charla'), { role: 'assistant', content: 'x' }, user('lenta de leer')]), true);
+  await until(() => asks().length === 1);
+  await ai.complete([user('traduce esto')], never(), {});
+  assert.deepEqual([starts().length, events().some(event => event.cut === 'lenta de leer')], [1, true]);
+  ai.warm([user('otra charla'), { role: 'assistant', content: 'x' }, user('lenta')]);
+  await until(() => asks().length === 3);
+  ai.setSectionOpen(false);
+  await until(() => events().filter(event => event.cut).length === 2);
+});
+
+test('El chat abre con sitio para una charla solo con Qwen3.5; lo demás, con lo justo', posix, async t => {
+  const now = setup(t);
+  now.ai.setSectionOpen(true);
+  await now.ai.complete([user('hola')], never(), { section: true });
+  assert.deepEqual(now.starts(), [4096]);
+  const old = setup(t, previousModel);
+  old.ai.setSectionOpen(true);
+  await old.ai.complete([user('hola')], never(), { section: true });
+  assert.deepEqual(old.starts(), [2048], 'en Qwen3 el sitio de más sí cuesta');
+  const other = setup(t);
+  await other.ai.complete([user('dictado')], never(), {});
+  assert.deepEqual(other.starts(), [2048]);
+  other.ai.setSectionOpen(true);
+  await other.ai.complete([user('hola')], never(), { section: true });
+  assert.deepEqual(other.starts(), [2048], 'si ya cabe, no se reabre');
+  assert.equal(KEEP.open, 10_000, 'la RAM se suelta igual de pronto que antes');
+});
+
+test('La charla va turno por turno y cada pregunta solo añade al final', () => {
+  const labels = { claude: 'Claude' };
+  const history = [
+    { role: 'user', status: 'done', text: 'uno' }, { role: 'assistant', provider: 'local', status: 'done', text: 'r1' },
+    { role: 'user', status: 'done', text: 'dos' }, { role: 'assistant', provider: 'claude', status: 'done', text: 'r2' },
+    { role: 'user', status: 'done', text: 'tres' }, { role: 'assistant', provider: 'local', status: 'error', text: 'a medias' },
+    { role: 'user', status: 'done', text: 'rápida', quick: true }, { role: 'user', status: 'done', text: 'cuatro' },
+  ];
+  assert.deepEqual(localTurns(history, { labels }), [user('uno'), { role: 'assistant', content: 'r1' },
+    user('dos\n\n(Claude respondió: r2)\n\ntres\n\ncuatro')]);
+  assert.deepEqual(localTurns([], { next: 'hola' }), [user('hola')]);
+  assert.deepEqual(localTurns(history.slice(0, 2), { next: 'y' }).at(-1), user('y'));
+
+  // una charla larga: nunca menos de lo que se mandaba, siempre empieza por ti y el principio casi nunca cambia
+  const long = [];
+  let changes = 0;
+  let head = '';
+  for (let i = 0; i < 120; i++) {
+    long.push({ role: 'user', status: 'done', text: `pregunta ${i} ${'x'.repeat(100)}` });
+    const turns = localTurns(long);
+    const size = turns.reduce((sum, turn) => sum + turn.content.length, 0);
+    const total = long.reduce((sum, message) => sum + message.text.length, 0);
+    assert.equal(turns[0].role, 'user');
+    assert.equal(turns.at(-1).content, long.at(-1).text);
+    assert.ok(size <= MAX_CHARS + STEP_CHARS && size >= Math.min(total, MAX_CHARS - 600), `${size}`);
+    if (i && turns[0].content !== head) changes += 1;
+    head = turns[0].content;
+    long.push({ role: 'assistant', provider: 'local', status: 'done', text: 'r'.repeat(300) });
+  }
+  assert.ok(changes <= 13 && changes >= 8, `${changes}`);
+});
+
+test('Medición: antes releía la charla en cada turno; ahora, casi nada', posix, async t => {
+  const { directory, executable } = setup(t);
+  const said = [];
+  const result = await speed.measure(executable, { pack: model, directory }, { print: () => {}, note: text => said.push(text) });
+  assert.ok(result.before.read > result.now.read * 10, `${result.before.read} → ${result.now.read}`);
+  const text = speed.summary([result, { name: 'Otro', failed: true }], 'PC de prueba');
+  t.diagnostic(`tokens leídos tras enviar, 4 turnos: antes ${result.before.read}, ahora ${result.now.read}`);
+  assert.match(text, /Qwen3\.5 4B \(abre en .*37 tokens por segundo\)[\s\S]*Primera palabra en la charla: antes .* ahora/);
+  assert.match(text, /Otro: el motor no pudo abrirlo/);
+  assert.match(said.join(''), /mientras escribías/);
+});
+
+test('El registro dice cuánto leyó, y sin ese dato queda como antes', () => {
+  const base = { asked: 0, ready: 0, first: 1000, end: 2000, pieces: 11, warm: true, gpu: 'auto', context: 4096 };
+  assert.match(timingLine({ ...base, read: 20, reused: 700 }), /leer la pregunta 1,0 s \(20 tokens, 700 ya leídos\)/);
+  assert.match(timingLine(base), /leer la pregunta 1,0 s · escribir/);
+});
