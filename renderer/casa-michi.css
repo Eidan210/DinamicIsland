@@ -718,3 +718,64 @@ html[data-michi-skin="on"][data-michi-skin] .claude-by-hand[open] > summary { ma
 html[data-michi-skin="on"][data-michi-skin] .appearance-card .mi-group { margin-top: 18px; }
 html[data-michi-skin="on"][data-michi-skin] #page-shortcuts-hint { margin-inline: 16px; }
 html[data-michi-skin="on"][data-michi-skin] .mi-row-button { display: flex; flex: none; justify-content: flex-end; width: auto; }
+
+/* ---------------- Chat e IA: «Tus IAs», una fila por cada una (casa-ias.js) ---------------- */
+html[data-michi-skin="on"][data-michi-skin] .ia-rows {
+  min-height: 146px;
+  margin: 0 0 18px;
+  border: 1px solid var(--mi-group-line);
+  border-radius: 14px;
+  background: var(--mi-group);
+  overflow: hidden;
+}
+html[data-michi-skin="on"][data-michi-skin] .ia-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 8px 14px 8px 16px;
+  overflow: hidden;
+}
+html[data-michi-skin="on"][data-michi-skin] .ia-row + .ia-row::before { content: ""; position: absolute; top: 0; left: 70px; right: 0; height: 1px; background: var(--mi-line); }
+html[data-michi-skin="on"][data-michi-skin] .ia-logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: rgba(91, 140, 255, 0.2); color: #8fb4ff; }
+html[data-michi-skin="on"][data-michi-skin] :is([data-ia="chatgpt"], .ia-sheet) .ia-logo { background: rgba(255, 255, 255, 0.12); color: #fff; }
+html[data-michi-skin="on"][data-michi-skin] .ia-defs { position: absolute; }
+html[data-michi-skin="on"][data-michi-skin] .ia-logo svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+html[data-michi-skin="on"][data-michi-skin] :is([data-ia="agy"], [data-ia="gemini"]) .ia-logo { --icon-fill: url(#ia-google); }
+html[data-michi-skin="on"][data-michi-skin] .ia-copy { position: relative; min-width: 0; }
+html[data-michi-skin="on"][data-michi-skin] .ia-name { margin: 0 0 2px; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--mi-t1); }
+html[data-michi-skin="on"][data-michi-skin] .ia-text p { margin: 0; font-size: 12px; font-weight: 500; line-height: 17px; color: var(--mi-t2); }
+html[data-michi-skin="on"][data-michi-skin] .ia-row[data-tone="ok"] .ia-text > p:first-child { color: #30d158; }
+html[data-michi-skin="on"][data-michi-skin] .ia-row[data-tone="error"] .ia-text p { color: #ff9f6b; }
+html[data-michi-skin="on"][data-michi-skin] .ia-check { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; }
+html[data-michi-skin="on"][data-michi-skin] .ia-check circle { fill: #30d158; stroke: none; }
+html[data-michi-skin="on"][data-michi-skin] .ia-check path { fill: none; stroke: #06250e; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-michi-skin="on"][data-michi-skin] .ia-done { display: grid; margin-right: 2px; }
+html[data-michi-skin="on"][data-michi-skin] .ia-done .ia-check { width: 20px; height: 20px; margin: 0; }
+html[data-michi-skin="on"][data-michi-skin] .ia-text .ia-more { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-michi-skin="on"][data-michi-skin] .ia-link { padding: 0; border: 0; border-radius: 4px; background: none; font: inherit; font-weight: 600; color: #6cb6ff; cursor: pointer; }
+html[data-michi-skin="on"][data-michi-skin] .ia-link:hover { text-decoration: underline; }
+html[data-michi-skin="on"][data-michi-skin] .ia-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+html[data-michi-skin="on"][data-michi-skin] :is(.ia-actions, .ia-sheet footer) button { min-height: 32px; height: 32px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: none; }
+html[data-michi-skin="on"][data-michi-skin] .ia-ghost { position: absolute; margin: 0; pointer-events: none; }
+html[data-michi-skin="on"][data-michi-skin] .ia-spin { width: 18px; height: 18px; margin-right: 6px; border: 2px solid rgba(255, 255, 255, 0.18); border-top-color: #fff; border-radius: 50%; animation: ia-spin 1.2s linear infinite; }
+html[data-michi-skin="on"][data-michi-skin] .ia-bar { display: block; position: relative; width: min(230px, 100%); height: 4px; margin-top: 7px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+html[data-michi-skin="on"][data-michi-skin] .ia-bar::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: #fff; animation: ia-bar 1.25s linear infinite; }
+html[data-michi-skin="on"][data-michi-skin] .ia-glow { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 20%, rgba(48, 209, 88, 0.18) 50%, transparent 80%); pointer-events: none; opacity: 0; }
+@keyframes ia-spin { to { rotate: 360deg; } }
+@keyframes ia-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet { width: 400px; max-width: calc(100vw - 300px); inset: 0 0 0 252px; margin: auto; padding: 18px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: #2c2c2f; color: var(--mi-t1); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet[open] { animation: ia-sheet 300ms var(--mi-out) both; }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet::backdrop { background: rgba(0, 0, 0, 0.5); }
+@keyframes ia-sheet { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet header { display: flex; align-items: center; gap: 12px; }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet .ia-logo { width: 36px; height: 36px; border-radius: 10px; }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet h2 { margin: 0; font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0; }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet p { margin: 14px 0 18px; font-size: 12.5px; font-weight: 500; line-height: 19px; color: var(--mi-t2); }
+html[data-michi-skin="on"][data-michi-skin] .ia-sheet footer { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-michi-skin="on"][data-michi-skin] .ia-sheet[open] { animation: none; }
+  html[data-michi-skin="on"][data-michi-skin] :is(.ia-spin, .ia-bar::after) { animation-duration: 3s; }
+}

@@ -17,6 +17,7 @@ const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseCodexLine } = requi
 const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
 const { quickModel, quickBackendOrder } = require('./quick-ai-models');
 const { getLocalAi, model: localModel } = require('./local-ai');
+const chatgptAccount = require('./chatgpt-cuenta');
 
 const MAX_TRANSLATE_CHARS = 800;
 const TRANSLATE_TIMEOUT_MS = 30_000;
@@ -116,7 +117,11 @@ function quoteForCmd(arg) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+const ACCOUNT = 'cuenta de ChatGPT'; // en vez de la ruta de Codex, cuando la conectaste en Ajustes
+
 function findCliExecutable(kind) {
+  if ((kind === 'agy' || kind === 'gemini') && state?.settings?.antigravityOff === true) return null;
+  if (kind === 'codex' && chatgptAccount.connected()) return ACCOUNT;
   if (kind === 'codex') return findCodex().then(result => result?.file || null);
   const envMap = {
     claude: process.env.NOTCH_CLAUDE_CMD,
@@ -342,7 +347,23 @@ function spawnCliForTranslate(kind, exePath, prompt) {
   return child;
 }
 
+async function askAccountOnce(prompt, reqId) {
+  const controller = new AbortController();
+  localTranslation = controller;
+  let rawText = '';
+  let model = '';
+  try {
+    await chatgptAccount.ask({ instructions: 'Responde exactamente en el formato pedido.', prompt, onDelta: text => { rawText += text; }, onModel: name => { model = name; },
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TRANSLATE_TIMEOUT_MS)]) });
+    return { rawText, code: 0, model };
+  } catch (error) {
+    if (reqId !== requestSeq) return { cancelled: true };
+    throw error.problem ? error : new Error('Tiempo agotado al traducir');
+  } finally { if (localTranslation === controller) localTranslation = null; }
+}
+
 function runCliOnce(kind, exePath, prompt, reqId) {
+  if (exePath === ACCOUNT) return askAccountOnce(prompt, reqId);
   return new Promise((resolve, reject) => {
     let child;
     try {
@@ -513,7 +534,7 @@ async function translateText(payload = {}, hooks = {}) {
     ? CODEX_MISSING : 'No se encontró un CLI instalado para el proveedor de traducción seleccionado.' };
   return {
     ok: false,
-    error: lastBackend === 'codex' ? codexErrorMessage(lastError?.message)
+    error: lastBackend === 'codex' && !lastError?.problem ? codexErrorMessage(lastError?.message)
       : lastError?.message || 'No se pudo traducir el texto.',
     provider: lastBackend,
     providerLabel: providerDisplayName(lastBackend),

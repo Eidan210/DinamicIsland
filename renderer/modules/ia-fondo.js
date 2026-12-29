@@ -121,7 +121,8 @@ function tell() {
   run.text = plainAnswer(run.phase === 'ready' ? (good || replies()[0])?.text || 'Listo.' : failed.error || 'No se pudo responder.').slice(0, 400);
   run.title = run.phase === 'ready' ? `${name} ${many ? 'respondieron' : 'respondió'}` : `${name} no pudo responder`;
   // con «Usar mi PC» no se repite sola: una acción a medias no se hace dos veces
-  run.canRetry = run.phase === 'error' && !run.computer && (run.quick ? Boolean(run.request?.text) : Boolean(panel.failure()?.retry && !panel.failure()?.needsAgent));
+  // sin conectar o en el límite, repetir no sirve: «Ver» abre el chat, con el botón que lo arregla
+  run.canRetry = run.phase === 'error' && !run.computer && !['connect', 'usage'].includes(failed?.errorCode) && (run.quick ? Boolean(run.request?.text) : Boolean(panel.failure()?.retry && !panel.failure()?.needsAgent));
   run.key = `chat:${run.group}`;
   const { key, title, text, phase } = run;
   clearTimeout(dropTimer);

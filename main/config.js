@@ -93,6 +93,7 @@ const DEFAULT_SETTINGS = {
   claudeModel: 'sonnet', // modelo de Claude en el chat: "opus", "sonnet", "haiku" o "fable"
   geminiModel: '', // vacío = el que traiga tu Antigravity o tu Gemini CLI
   geminiCli: 'auto', // 'auto' (Antigravity y, si falla o no está, Gemini CLI), 'agy' o 'gemini'
+  antigravityOff: false, // pulsaste «Desconectar» en Ajustes: Michi no usa Antigravity ni Gemini (siguen en tu PC)
   aiUseComputer: false, // «Usar mi PC»: apagado al instalar; se queda como lo dejes
   // Fase 9: La ventana
   startWithWindows: false, // iniciar con Windows
@@ -478,6 +479,7 @@ function validateSettings(data) {
   else if (['gemini-1.5-flash-8b', 'gemini-3.8-flash-high', 'gemini-4-hydrogen-xhigh'].includes(result.geminiModel)) result.geminiModel = OLD_DEFAULTS.geminiModel; // ya retirados
   result.aiUseComputer = result.aiUseComputer === true;
   if (!GEMINI_CLIS.includes(result.geminiCli)) result.geminiCli = DEFAULT_SETTINGS.geminiCli;
+  result.antigravityOff = result.antigravityOff === true;
 
   // Fase 9: La ventana
   result.startWithWindows = result.startWithWindows === true;

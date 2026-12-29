@@ -437,7 +437,8 @@ function renderComposer({ animateProvider = false } = {}) {
   sendButton.title = busy ? 'Parar la respuesta' : 'Enviar (Enter)';
   input.placeholder = PLACEHOLDERS[provider] || PLACEHOLDERS.gemini;
   if (emptyCopy) setText(emptyCopy, provider === 'chatgpt' && state.chat.available?.codex === false
-    ? 'Configura Codex CLI y entra con tu cuenta de ChatGPT.'
+    ? (state.chat.accountOffered ? 'Conecta ChatGPT en Ajustes › Chat e IA.' : 'Configura Codex CLI y entra con tu cuenta de ChatGPT.')
+    : provider === 'chatgpt' && state.chat.account ? 'Habla con ChatGPT o adjunta un archivo de texto.'
     : EMPTY_COPIES[provider] || EMPTY_COPIES.gemini);
 
   providerButtons.forEach((segment) => {
@@ -591,6 +592,8 @@ export function loadChat(initial) {
   state.chat.geminiCli = initial.geminiCli || state.chat.geminiCli || 'auto';
   state.chat.geminiModel = initial.geminiModel ?? state.chat.geminiModel ?? '';
   if (initial.available) state.chat.available = initial.available;
+  state.chat.account = initial.account === true;
+  state.chat.accountOffered = initial.accountOffered === true;
   resetLog();
   state.chat.messages = (initial.messages || []).filter(message => !message.quick).slice(-MESSAGE_LIMIT);
   setBusy(initial.busy === true);
@@ -726,6 +729,8 @@ export function chatFailure() {
     prompt: messages[asked].text || '',
     retry: Boolean(messages[asked].text),
     needsAgent: replies[0].errorCode === 'needs-agent',
+    usage: replies[0].errorCode === 'usage', // límite de tu plan de ChatGPT
+    connect: replies[0].errorCode === 'connect', // se arregla en Ajustes › Chat e IA
   };
 }
 
@@ -866,6 +871,12 @@ export function initChat() {
 
   autosize();
   window.notch.chat.onUpdate(onUpdate);
+  // conectaste o desconectaste una IA en Ajustes: lo que se puede elegir cambia sin reiniciar
+  window.notch.ia?.onChange((ia) => {
+    state.chat.available = ia.available;
+    state.chat.account = ia.chatgpt?.step === 'on';
+    renderComposer();
+  });
   window.notch.chat.onClear(onClear);
   window.notch.chat.onRestore?.(loadChat);
   document.addEventListener('visibilitychange', syncChatVisibility);

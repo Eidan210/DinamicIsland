@@ -5,7 +5,7 @@
 //  sesión iniciada:
 //    • Claude → `claude -p` (Claude Code, con tu suscripción)
 //    • Gemini → `agy -p` (Antigravity) y, si no está o falla, `gemini` (Gemini CLI)
-//    • ChatGPT → `codex exec` (Codex CLI)
+//    • ChatGPT → tu cuenta, si la conectaste en Ajustes (chatgpt-cuenta.js); si no, `codex exec` (Codex CLI)
 //  Lo que escribes va al proveedor seleccionado.
 //  Notch no manda nada por su cuenta.
 //
@@ -38,6 +38,7 @@ const { saveSetting } = require('./config');
 const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseAgyError, parseCodexLine, CHAT_STEPS, MAX_CHAT_STEPS } = require('./ai-chat-parse');
 const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
 const { friendlyAiError, isErrorText } = require('./ai-errores');
+const chatgptAccount = require('./chatgpt-cuenta');
 const { classifyQuickTask, quickModel, quickBackendOrder } = require('./quick-ai-models');
 const { createChatMemory, MAX_MESSAGES } = require('./chat-memory');
 const { localTurns } = require('./local-chat');
@@ -180,12 +181,18 @@ async function forgetChat(id) {
  * NOTCH_CLAUDE_CMD / NOTCH_AGY_CMD / NOTCH_GEMINI_CMD sirven para las pruebas.
  */
 function findExecutable(name) {
+  if ((name === 'agy' || name === 'gemini') && state.settings?.antigravityOff === true) return Promise.resolve(null); // «Desconectar» en Ajustes
+  return findInstalled(name);
+}
+
+/** ¿Está en el equipo? Sin mirar si lo desconectaste. `fresh`: buscar otra vez aunque hace poco no estuviera. */
+function findInstalled(name, { fresh = false } = {}) {
   if (name === 'codex') return findCodex();
   const override = process.env[`NOTCH_${name.toUpperCase()}_CMD`];
   if (override) return Promise.resolve({ file: override, isCmd: /\.(cmd|bat)$/i.test(override) });
   const cached = executables.get(name);
   if (cached?.file) return Promise.resolve(cached);
-  if (cached && Date.now() < cached.missingUntil) return Promise.resolve(null);
+  if (!fresh && cached && Date.now() < cached.missingUntil) return Promise.resolve(null);
 
   const isWindows = process.platform === 'win32';
   return new Promise((resolve) => {
@@ -278,6 +285,8 @@ function getChatState() {
     gemini: geminiOverride !== undefined ? Boolean(geminiOverride) : cachedAvailability.gemini,
     codex: codexOverride !== undefined ? Boolean(codexOverride) : cachedAvailability.codex,
   };
+  if (chatgptAccount.connected()) available.codex = true;
+  if (state.settings?.antigravityOff === true) available.agy = available.gemini = false;
 
   return {
     messages: history.map((message) => ({ ...message })),
@@ -287,6 +296,8 @@ function getChatState() {
     geminiCli: state.settings.geminiCli || 'auto',
     geminiModel: state.settings.geminiModel || DEFAULT_AGY_MODEL,
     available,
+    account: chatgptAccount.connected(), // ChatGPT con tu cuenta (Ajustes); si no, Codex
+    accountOffered: chatgptAccount.offered(),
   };
 }
 
@@ -428,7 +439,7 @@ async function sendAutoQuickChat(message, options) {
   const tier = options.image && asked === 'fast' ? 'balanced' : asked; // «¿qué es esto?» es corta, pero hay que leer una pantalla
   const order = quickBackendOrder(tier, { ...state.settings, computer, image: Boolean(options.image) });
   try {
-    const installed = await Promise.all(order.map(findExecutable));
+    const installed = await Promise.all(order.map(name => (name === 'codex' && chatgptAccount.connected() ? { account: true } : findExecutable(name))));
     if (pendingQuickRoute !== request) return { ok: false, error: 'cancelled' };
     const backend = order.find((name, index) => installed[index] && (name !== 'agy' || !installed[index].isCmd));
     if (!backend) return { ok: false, error: computer ? 'No se encontró Antigravity ni Claude para usar el computador.' : 'No se encontró un CLI de Gemini, Antigravity, Claude o ChatGPT.' };
@@ -500,12 +511,12 @@ function createReply(provider, { claudeModel, geminiCli, geminiModel, tier }) {
 function runReply(reply, prompt, { claudeModel, geminiCli, geminiModel, tier, messages, vision, image }) {
   const target = reply.provider;
   const job = { child: null, cancelled: false, computer: null, dir: null, memory: reply.memory,
-    controller: target === 'local' ? new AbortController() : null };
+    controller: target === 'local' || target === 'chatgpt' ? new AbortController() : null };
   running.set(reply.id, job);
   try { memoryDecision().hold(); } catch { }
   emitMessage(reply, { now: true });
   const response = target === 'local' ? runLocal(reply, prompt, job.controller.signal, { messages, vision })
-    : target === 'chatgpt' ? runCodex(reply, prompt, image)
+    : target === 'chatgpt' ? (chatgptAccount.connected() ? runChatGpt(reply, prompt, image, job.controller.signal) : runCodex(reply, prompt, image))
       : target === 'claude' ? runClaude(reply, prompt, claudeModel, image)
         : runGemini(reply, prompt, { cli: geminiCli, model: geminiModel, quickTier: tier, image });
   void response.catch(error => {
@@ -906,6 +917,27 @@ async function runClaude(reply, prompt, model, image = null) {
   applyResult(reply, result);
 }
 
+/** ChatGPT con tu cuenta (Ajustes › Chat e IA): sin programas de por medio. */
+async function runChatGpt(reply, prompt, image, signal) {
+  reply.cli = 'chatgpt';
+  try {
+    await chatgptAccount.ask({
+      instructions: image ? IMAGE_PROMPT : SYSTEM_PROMPT, prompt, image, signal,
+      onModel: (model) => { reply.model = model; emitMessage(reply); },
+      onDelta: (text) => {
+        if (!reply.text) addStep(reply, CHAT_STEPS.write);
+        reply.text += text;
+        emitMessage(reply);
+      },
+    });
+    applyResult(reply, { ok: true });
+  } catch (error) {
+    applyResult(reply, signal.aborted ? { cancelled: true } : { ok: false, error: error.message });
+    // el panel ofrece ver el uso, o ir a Ajustes a conectar
+    if (!signal.aborted) reply.errorCode = { limit: 'usage', plan: 'connect', session: 'connect' }[error.problem];
+  }
+}
+
 async function runCodex(reply, prompt, image = null) {
   const executable = await findCodex();
   if (!executable) {
@@ -989,6 +1021,11 @@ async function prepareGeminiCapture(job, image) {
 /** Gemini: Antigravity (agy) o Gemini CLI, según "geminiCli" (auto = agy y, si falla, Gemini CLI). */
 async function runGemini(reply, prompt, options = {}) {
   let choice = options.cli || state.settings.geminiCli;
+  if (state.settings.antigravityOff === true) {
+    applyResult(reply, { ok: false, error: 'Desconectaste Gemini. Vuelve a conectarlo en Ajustes › Chat e IA.' });
+    reply.errorCode = 'connect';
+    return;
+  }
   const model = typeof options.model === 'string' && options.model ? options.model : (state.settings.geminiModel || DEFAULT_AGY_MODEL);
   const job = running.get(reply.id);
   const capture = options.image && job ? await prepareGeminiCapture(job, options.image) : null;
@@ -1026,15 +1063,17 @@ async function runGemini(reply, prompt, options = {}) {
     return;
   }
   if (choice === 'agy') {
-    applyResult(reply, { ok: false, error: 'No encuentro Antigravity en tu PC, y Gemini lo necesita. Instálalo o elige otra IA.' });
+    applyResult(reply, { ok: false, error: 'No encuentro Antigravity en tu PC, y Gemini lo necesita. Conéctalo en Ajustes › Chat e IA o elige otra IA.' });
+    reply.errorCode = 'connect';
     return;
   }
   const gemini = await findExecutable('gemini');
   if (!gemini) {
     applyResult(reply, {
       ok: false,
-      error: reply.note || 'No encuentro Antigravity ni Gemini CLI en tu PC. Instala uno de los dos o elige otra IA.',
+      error: reply.note || 'No encuentro Antigravity ni Gemini CLI en tu PC. Conecta Gemini en Ajustes › Chat e IA o elige otra IA.',
     });
+    reply.errorCode = 'connect';
     return;
   }
   reply.cli = 'gemini';
@@ -1091,5 +1130,5 @@ function stopChat() {
 
 module.exports = { getChatDir, getChatState, isAnswering, sendChat, prepareLocal, cancelChat, clearChat, copyMessage, stopChat,
   initChatMemory, listChatMemory, resumeChat, forgetChat, refreshAvailability, sendMemoryChat, cancelMemoryChat,
-  suggestChatNote, cancelChatDraft,
+  suggestChatNote, cancelChatDraft, findInstalled,
   buildAgyComputerSettings, CLAUDE_MODELS, GEMINI_CLI_OPTIONS };

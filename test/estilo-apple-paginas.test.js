@@ -122,7 +122,8 @@ describe('estilo Apple: Casa de Clawd', () => {
       assert.ok(idSet.has(usedId), `falta el símbolo ${usedId} usado en HTML`);
       usedIds.add(usedId);
     }
-    for (const [, usedId] of js.matchAll(/['"`]#?(i-[a-z0-9-]+)['"`]/g)) {
+    const ias = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'casa-ias.js'), 'utf8'); // «Tus IAs»: pone su logo a cada fila
+    for (const [, usedId] of `${js}${ias}`.matchAll(/['"`]#?(i-[a-z0-9-]+)['"`]/g)) {
       assert.ok(idSet.has(usedId), `falta el símbolo ${usedId} usado en JS`);
       usedIds.add(usedId);
     }

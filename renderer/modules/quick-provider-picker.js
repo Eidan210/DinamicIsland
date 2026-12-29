@@ -9,6 +9,8 @@
 //  (MIT, ver THIRD_PARTY_NOTICES.md); el código y los textos son propios.
 // =============================================================================
 
+import { state } from './state.js';
+
 const PROVIDERS = {
   auto: { icon: 'i-nav-ai', hint: 'Elige la mejor por ti' },
   gemini: { icon: 'i-gemini', hint: 'Rápida y ve tu pantalla' },
@@ -70,6 +72,7 @@ export function syncQuickProviderPicker() {
   triggerEl.disabled = selectEl.disabled;
   if (selectEl.disabled && isQuickProviderMenuOpen()) closeMenu({ focus: false });
   for (const button of options()) {
+    if (button.dataset.value === 'chatgpt') button.querySelector('small').textContent = state.chat.account ? 'Con tu plan' : PROVIDERS.chatgpt.hint;
     const source = [...selectEl.options].find(option => option.value === button.dataset.value);
     button.hidden = !source || source.hidden || source.disabled;
     const selected = button.dataset.value === value;

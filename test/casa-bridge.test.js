@@ -57,8 +57,8 @@ describe('bridge: remitentes permitidos', () => {
 
   it('la Casa puede abrir la bandeja y las operaciones de archivos son exclusivas de la isla', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'main', 'ipc.js'), 'utf8');
-    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 45);
-    for (const canal of ['welcome:show', 'ai:claude-status', 'ai:claude-connect', 'ai:claude-disconnect', 'casa:record-shortcut', 'casa:island-picture', 'license:get', 'license:activate', 'license:deactivate', 'license:start-trial', 'update:get', 'update:check', 'update:install', 'notifications:apps', 'calendar-accounts:get', 'calendar-accounts:connect', 'calendar-accounts:disconnect', 'calendar-accounts:sync', 'focus:get-insights', 'store:get', 'store:refresh', 'store:buy', 'store:equip', 'store:open-terms', 'hey:status', 'hey:download-model', 'voice:download-model', 'island:background-pick', 'island:background-clear', 'weather:set-city', 'weather:set-place']) {
+    assert.equal((src.match(/\{ casa: true \}/g) || []).length, 52);
+    for (const canal of ['welcome:show', 'ai:claude-status', 'ai:claude-connect', 'ai:claude-disconnect', 'ia:get', 'ia:connect', 'ia:install', 'ia:cancel', 'ia:disconnect', 'ia:intro-seen', 'ia:usage', 'casa:record-shortcut', 'casa:island-picture', 'license:get', 'license:activate', 'license:deactivate', 'license:start-trial', 'update:get', 'update:check', 'update:install', 'notifications:apps', 'calendar-accounts:get', 'calendar-accounts:connect', 'calendar-accounts:disconnect', 'calendar-accounts:sync', 'focus:get-insights', 'store:get', 'store:refresh', 'store:buy', 'store:equip', 'store:open-terms', 'hey:status', 'hey:download-model', 'voice:download-model', 'island:background-pick', 'island:background-clear', 'weather:set-city', 'weather:set-place']) {
       assert.match(src, new RegExp(`onRendererRequest\\('${canal}',[^]+?\\{ casa: true \\}\\);`));
     }
     assert.match(src, /onRendererRequest\('settings:displays:get',[^\n]+\{ casa: true \}/);

@@ -129,9 +129,9 @@ function registerIpcHandlers() {
     return true;
   }, { casa: true });
   onRendererRequest('casa:island-picture', () => require('./island-picture').islandPicture(), { casa: true });
-  onRendererMessage('casa:open', () => {
+  onRendererMessage('casa:open', (section) => {
     const casaClawd = require('./casa-clawd');
-    casaClawd.openCasaClawd();
+    casaClawd.openCasaClawd(section === 'sec-ia' ? section : '');
   });
   onRendererMessage('casa:open-tray', () => notchWindow.openTab('clipboard', { files: true }), { casa: true });
   // la isla lleva 30 s sin usarse: Michi suelta la RAM que no está tocando
@@ -355,6 +355,14 @@ function registerIpcHandlers() {
   onRendererRequest('ai:claude-status', () => require('./claude-connect').getStatus(), { casa: true });
   onRendererRequest('ai:claude-connect', () => require('./claude-connect').connect(), { casa: true });
   onRendererRequest('ai:claude-disconnect', () => require('./claude-connect').disconnect(), { casa: true });
+  // «Conectar» de ChatGPT, Antigravity y Gemini. Instalar solo tras la pregunta «Falta el programa de Google»
+  onRendererRequest('ia:get', () => require('./ia-conexion').refresh(), { casa: true });
+  onRendererRequest('ia:connect', (who) => require('./ia-conexion').connect(who), { casa: true });
+  onRendererRequest('ia:install', () => require('./ia-conexion').install(), { casa: true });
+  onRendererRequest('ia:cancel', (who) => require('./ia-conexion').cancel(who), { casa: true });
+  onRendererRequest('ia:disconnect', (who) => require('./ia-conexion').disconnect(who === 'chatgpt' ? 'chatgpt' : 'agy'), { casa: true });
+  onRendererRequest('ia:intro-seen', () => require('./ia-conexion').introSeen(), { casa: true });
+  onRendererRequest('ia:usage', () => require('./ia-conexion').openUsage(), { casa: true });
   onRendererRequest('ai:setup-preview', (kind) => aiServer.getSetupPreview(kind === 'agy' ? 'agy' : 'claude'), { casa: true });
 
   // Clawd: ¿está dormido? (llevas un rato sin tocar el PC o está bloqueado)

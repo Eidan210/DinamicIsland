@@ -53,10 +53,10 @@ export const PANEL_OF = {
 };
 // La IA falló: qué pasó, ahí mismo, y los botones que lo resuelven (delante de las ideas de siempre)
 const IA_CHIPS = ['Resumir', 'Explicar', 'Mejorar texto', 'Crear pasos'];
-const IA_FIX = { 'Sin usar mi PC': () => retryChat({ computer: false }), Reintentar: () => retryChat() };
+const IA_FIX = { 'Ver uso': () => window.notch.ia.openUsage(), Conectar: () => window.notch.openCasaDeClawd('sec-ia'), 'Sin usar mi PC': () => retryChat({ computer: false }), Reintentar: () => retryChat() };
 function iaChips(failed) {
   if (!failed) return IA_CHIPS;
-  return [...(failed.needsAgent ? ['Sin usar mi PC'] : []), ...(failed.retry ? ['Reintentar'] : []), ...IA_CHIPS];
+  return [...(failed.usage ? ['Ver uso'] : []), ...(failed.connect ? ['Conectar'] : []), ...(failed.needsAgent ? ['Sin usar mi PC'] : []), ...(failed.retry ? ['Reintentar'] : []), ...IA_CHIPS];
 }
 const PAGE_LABEL = { home: 'Inicio', music: 'Música', focus: 'Focus', ai: 'IA', gaming: 'Gaming', note: 'Notas', clipboard: 'Portapapeles', agenda: 'Agenda' };
 const BAR_PAGES = 4; // las demás van en «Más»
@@ -1027,7 +1027,8 @@ function providerButton(key) {
 }
 
 function modelRows() {
-  return MODEL_ROWS.filter(([key]) => providerButton(key));
+  return MODEL_ROWS.filter(([key]) => providerButton(key))
+    .map((row) => (row[0] === 'chatgpt' && state.chat.account ? ['chatgpt', 'ChatGPT', 'Con tu plan'] : row));
 }
 
 function modelGeometry() {

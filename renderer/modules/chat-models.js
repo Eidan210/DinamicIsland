@@ -91,7 +91,7 @@ function renderCurrent() {
   const provider = state.chat.provider;
   const claudeName = CLAUDE_NAMES[state.chat.claudeModel] || 'Sonnet';
   const geminiName = shortModel(geminiModel()) || 'Gemini automático';
-  const signature = `${provider}|${provider === 'local' ? localAiName() : ''}|${claudeName}|${geminiName}`;
+  const signature = `${provider}|${provider === 'local' ? localAiName() : ''}|${claudeName}|${geminiName}|${state.chat.account === true}`;
   if (signature === currentSignature) return;
   currentSignature = signature;
   const parts = [];
@@ -99,7 +99,7 @@ function renderCurrent() {
     const part = document.createElement('span');
     part.className = `model-current-part is-${source}`;
     const label = document.createElement('span');
-    label.textContent = source === 'local' ? localAiName() : source === 'claude' ? claudeName : source === 'chatgpt' ? 'Codex CLI'
+    label.textContent = source === 'local' ? localAiName() : source === 'claude' ? claudeName : source === 'chatgpt' ? (state.chat.account ? 'ChatGPT' : 'Codex CLI')
       : provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName;
     part.append(icon({ claude: '#i-claude', chatgpt: '#i-openai', gemini: '#i-gemini', local: '#i-monitor' }[source]), label);
     parts.push(part);
@@ -170,6 +170,9 @@ export function renderChatModels() {
   $('chat-gemini-unavailable').hidden = !noGemini;
   const codexUnavailable = $('chat-codex-unavailable');
   if (codexUnavailable) codexUnavailable.hidden = available?.codex !== false;
+  const viaAccount = state.chat.account === true;
+  if ($('chat-chatgpt-via')) setText($('chat-chatgpt-via'), viaAccount ? 'Tu cuenta' : 'Codex CLI');
+  if ($('chat-chatgpt-how')) setText($('chat-chatgpt-how'), viaAccount ? 'Conectado con tu plan de ChatGPT. Se cambia en Ajustes › Chat e IA.' : 'Codex elige el modelo automáticamente. Inicia sesión en Codex con tu cuenta de ChatGPT.');
   renderGeminiOptions(noGemini);
   customInput.disabled = noGemini;
   customApply.disabled = noGemini || !customInput.value.trim();

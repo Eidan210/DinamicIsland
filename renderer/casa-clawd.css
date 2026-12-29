@@ -140,7 +140,7 @@ body {
 }
 
 .icon-solid {
-  fill: currentColor;
+  fill: var(--icon-fill, currentColor);
   stroke: none;
 }
 

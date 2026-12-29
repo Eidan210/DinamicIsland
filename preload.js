@@ -165,7 +165,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   /** Ajustes: grabar un atajo (los globales descansan) y la foto de la isla de verdad. */
   recordShortcut: (on) => ipcRenderer.invoke('casa:record-shortcut', on === true),
   getIslandPicture: () => ipcRenderer.invoke('casa:island-picture'),
-  openCasaDeClawd: () => ipcRenderer.send('casa:open'),
+  openCasaDeClawd: (section) => ipcRenderer.send('casa:open', section === 'sec-ia' ? section : ''), // 'sec-ia': en Chat e IA
   onCasaSection: (callback) => subscribe('casa:section', callback),
   /** Fondo del panel abierto: tu foto (Casa › Apariencia). */
   islandBackground: {
@@ -649,6 +649,21 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     claudeDisconnect: () => ipcRenderer.invoke('ai:claude-disconnect'),
     /** El mismo bloque para enseñarlo, con la clave tapada. */
     setupPreview: (kind) => ipcRenderer.invoke('ai:setup-preview', String(kind)),
+  },
+
+  // ---------- Conectar ChatGPT, Antigravity y Gemini ----------
+  ia: {
+    /** (Promise) { chatgpt: { step, error, email, intro } | false, agy: { step, error }, gemini, available }. */
+    getState: () => ipcRenderer.invoke('ia:get'),
+    onChange: (callback) => subscribe('ia:state', callback),
+    /** who: 'chatgpt' | 'agy' | 'gemini'. Abre tu navegador en la página oficial. */
+    connect: (who) => ipcRenderer.invoke('ia:connect', String(who)),
+    /** Baja e instala Antigravity; solo vale justo después de preguntártelo. */
+    install: () => ipcRenderer.invoke('ia:install'),
+    cancel: (who) => ipcRenderer.invoke('ia:cancel', String(who)),
+    disconnect: (who) => ipcRenderer.invoke('ia:disconnect', String(who)),
+    introSeen: () => ipcRenderer.invoke('ia:intro-seen'),
+    openUsage: () => ipcRenderer.invoke('ia:usage'),
   },
 
   // ---------- Chat (Claude y Gemini) ----------

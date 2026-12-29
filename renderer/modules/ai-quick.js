@@ -1656,7 +1656,7 @@ function updateModelBadge() {
     let label = '';
     if (currentMode === 'ask') {
       if (provider === 'both') label = PROVIDER_LABELS.both;
-      else if (provider === 'chatgpt') label = 'Codex';
+      else if (provider === 'chatgpt') label = state.chat?.account ? 'ChatGPT' : 'Codex';
       else if (provider === 'local') label = 'Qwen';
       else if (queryRoute?.model) label = modelLabel(provider, queryRoute.model);
       else if (quickProvider === 'claude') label = modelLabel(provider, state.settings.claudeModel || 'sonnet');
