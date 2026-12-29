@@ -30,7 +30,7 @@
 import { QUICK_BASE, closeQuickRow, hideSheet, quickRow, quickRowHit, quickRowWheel, quickSheet } from './michi-rapida.js';
 import { state } from './state.js';
 import { onShapeChange } from './island.js';
-import { getMediaArt, getMediaPosition, toggleMedia, skipTrack } from './music.js';
+import { getMediaArt, getMediaPosition, toggleMedia, skipTrack, seekTo, trackKey } from './music.js';
 import { dragFileOut, getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
@@ -55,11 +55,15 @@ const HITS = {
     { x: w - 40, y: h / 2, r: 24, id: 'call-open' },
   ],
   llamadaActiva: (w, h) => [{ x: w / 2, y: h / 2, r: Math.max(w, h), id: 'call-open' }],
-  musicaAbierta: (w) => [
-    { x: w / 2 - 57, y: 128, r: 20, fn: () => skipTrack(-1) },
-    { x: w / 2, y: 128, r: 22, fn: () => toggleMedia() },
-    { x: w / 2 + 57, y: 128, r: 20, fn: () => skipTrack(1) },
-  ],
+  // los mismos círculos que dibuja la tarjeta (TJ en michi-isla.js); el clic agarra 5 px más alrededor
+  musicaAbierta: (w) => {
+    const T = M?.H?.MUSIC_TJ || { CY: 127, BR: 16, BX: 57 };
+    return [
+      { x: w / 2 - T.BX, y: T.CY, r: T.BR, pad: 5, fn: () => skipTrack(-1) },
+      { x: w / 2, y: T.CY, r: T.BR, pad: 5, fn: () => toggleMedia() },
+      { x: w / 2 + T.BX, y: T.CY, r: T.BR, pad: 5, fn: () => skipTrack(1) },
+    ];
+  },
   // Focus abierto: Pausar/Reanudar y Terminar dentro de la isla; un clic en el resto abre el panel de Focus (panel.js)
   focoVivo: (w, h) => {
     // las mismas medidas con que la isla los dibuja (FOCO en michi-isla.js)
@@ -122,6 +126,9 @@ let clockText = '';
 let clockAt = 0;
 let artSrc = null;
 let accentSrc = '';
+// Música: la canción que se ve, el cambio que espera a su carátula y la barra que se arrastra en la tarjeta
+const song = { key: undefined, paused: null, pending: null, title: '', artist: '', seen: -9 };
+const scrub = { on: false, id: null, frac: 0, over: false, eatClick: 0 };
 let buds = null; // el último estado de los audífonos (batería de cada uno y del estuche)
 
 // -----------------------------------------------------------------------------
@@ -241,7 +248,10 @@ function syncArt(d) {
   const accent = document.documentElement.style.getPropertyValue('--music-accent');
   if (accent !== accentSrc) {
     accentSrc = accent;
-    d.tint = parseColor(accent);
+    const next = parseColor(accent);
+    // el color pasa al de la canción nueva en medio segundo (michi-isla.js, mmColor)
+    if (d.tint && next && !d.still) { d.tintWas = d.tint; d.tintAt = isl ? isl.t : null; }
+    d.tint = next;
   }
 }
 
@@ -290,13 +300,7 @@ function feed(d, t, now, dt = 1 / 60) {
   }
   const { media, pomodoro } = state;
   if (proto === 'musica' || proto === 'musicaAbierta') {
-    d.title = media.title;
-    d.artist = media.artist;
-    syncArt(d);
-    d.paused = media.status !== 'playing';
-    d.songPos = getMediaPosition(now);
-    d.songLen = media.duration || 1;
-    d.live = !(media.duration > 0); // sin duración (radio, directo): «En vivo»
+    feedSong(d, media, now, dt);
   }
   if (proto === 'temporizador' || proto === 'focoVivo') {
     const left = pomodoro.status === 'running' && pomodoro.endsAt ? Math.max(0, pomodoro.endsAt - now) : pomodoro.remainingMs;
@@ -400,6 +404,46 @@ function feed(d, t, now, dt = 1 / 60) {
 }
 
 const quickK = { pc: null, pcV: 0, glow: 0, glowV: 0 };
+// La canción que se ve en la isla y en la tarjeta. Al cambiar de canción se sostienen el título y la carátula
+// de antes hasta que llega la nueva (como mucho 0,7 s) y entonces la carátula da la vuelta; al empezar a sonar
+// o al cambiar, la luz brilla una vez («Calma»).
+function feedSong(d, media, now, dt) {
+  const t = isl.t, key = trackKey(media), playing = media.status === 'playing';
+  const prevArt = M.H.getArt();
+  // la música vuelve a verse después de un rato (o por primera vez): empieza sin dar la vuelta, con su brillo
+  if (song.key === undefined || t - song.seen > 1.5 || t < song.seen) { song.key = key; song.title = media.title; song.artist = media.artist; song.pending = null; song.paused = null; d.artHold = null; if (!d.still) d.startAt = t; }
+  else if (key !== song.key && !song.pending) {
+    if (d.still || !song.key) { song.key = key; song.title = media.title; song.artist = media.artist; if (!d.still) d.startAt = t; }
+    else song.pending = { at: t, was: { title: song.title, artist: song.artist, songKey: song.key }, art: prevArt, src: getMediaArt() };
+  }
+  syncArt(d);
+  if (song.pending) {
+    const p = song.pending, art = M.H.getArt(), src = getMediaArt();
+    // la carátula nueva ya cargó, la canción no tiene, o ya esperó bastante
+    if ((art && art !== p.art) || !src || t - p.at > 0.7) {
+      d.was = p.was; d.artWas = p.art; d.songAt = t; d.hopAt = t; d.artHold = null;
+      song.key = trackKey(media); song.title = media.title; song.artist = media.artist; song.pending = null;
+    } else d.artHold = p.art;
+  } else { song.title = media.title; song.artist = media.artist; }
+  d.songKey = song.key;
+  d.title = song.title;
+  d.artist = song.artist;
+  // en pausa se apaga despacio; al volver a sonar, la luz brilla otra vez
+  if (song.paused !== null && song.paused === playing && !d.still) { d.pauseAt = t; d.hopAt = t; if (playing) d.startAt = t; }
+  song.paused = !playing;
+  d.paused = !playing;
+  d.songLen = media.duration || 1;
+  d.live = !(media.duration > 0); // sin duración (radio, directo): «En vivo»
+  // la barra se arrastra solo si la app deja mover la canción y no es un directo
+  d.canSeek = Boolean(media.canSeek) && media.duration > 0;
+  if (!d.canSeek && scrub.on) scrub.on = false;
+  d.songPos = scrub.on ? scrub.frac * d.songLen : getMediaPosition(now);
+  d.scrub = scrub.on;
+  const want = proto !== 'musicaAbierta' ? 0 : scrub.on ? 1 : scrub.over && d.canSeek ? 0.5 : 0;
+  song.seen = t;
+  d.scrubK = d.still ? want : (d.scrubK || 0) + (want - (d.scrubK || 0)) * Math.min(1, dt * 14);
+}
+
 function feedQuick(d, t) {
   M.SHAPES.iaRapida.h = quickSheet(isl.state === 'iaRapida' ? isl.h.x : QUICK_BASE);
   const input = document.getElementById('ai-quick-input');
@@ -1350,7 +1394,7 @@ function onClick(event) {
     return;
   }
   const hits = HITS[proto]?.(rect.width / ks, rect.height / ks) || [];
-  const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r);
+  const hit = hits.find((h) => Math.hypot(x - h.x, y - h.y) <= h.r + (h.pad || 0));
   if (hit) {
     // el clic es del botón: que el panel no se abra también (escucha en la misma isla)
     event.stopImmediatePropagation();
@@ -1361,6 +1405,53 @@ function onClick(event) {
     return;
   }
   if (NO_OPEN.has(proto)) event.stopPropagation();
+}
+
+// La barra de la tarjeta de música: se toca o se arrastra para mover la canción (si la app lo deja).
+// Mientras se arrastra, la isla no se abre ni se cierra y el clic de al soltar no cuenta.
+function initScrub() {
+  const at = (event) => { const r = island.getBoundingClientRect(), ks = domScale(); return { x: (event.clientX - r.left) / ks, y: (event.clientY - r.top) / ks }; };
+  const fracAt = (p) => { const b = isl.data.tjBar; return b ? Math.max(0, Math.min(1, (p.x - b.x) / b.w)) : 0; };
+  const onBar = (p) => { const b = isl.data.tjBar; return Boolean(b) && p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && Math.abs(p.y - b.y) <= 11; };
+  const canSeek = () => Boolean(state.media.canSeek) && state.media.duration > 0;
+  const end = (event, commit) => {
+    if (!scrub.on || (event && scrub.id !== null && event.pointerId !== scrub.id)) return;
+    if (commit && event) scrub.frac = fracAt(at(event));
+    scrub.on = false;
+    try { if (event && island.hasPointerCapture?.(event.pointerId)) island.releasePointerCapture(event.pointerId); } catch {}
+    scrub.id = null;
+    delete island.dataset.scrubbing;
+    scrub.eatClick = Date.now() + 350;
+    if (commit && canSeek()) seekTo(scrub.frac * state.media.duration);
+    wake();
+  };
+  // se escucha antes que nadie (ventana, fase de captura): ni el deslizar para cambiar de canción,
+  // ni mantener pulsado, ni el salto de Michi, ni abrir el panel se enteran del arrastre
+  window.addEventListener('pointerdown', (event) => {
+    if (mode !== 'lienzo' || proto !== 'musicaAbierta' || event.button !== 0 || event.target !== island || !canSeek()) return;
+    const p = at(event);
+    if (!onBar(p)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    scrub.on = true; scrub.id = event.pointerId; scrub.frac = fracAt(p);
+    try { island.setPointerCapture(event.pointerId); } catch {}
+    island.dataset.scrubbing = 'true';
+    wake();
+  }, true);
+  island.addEventListener('pointermove', (event) => {
+    if (scrub.on && event.pointerId === scrub.id) { scrub.frac = fracAt(at(event)); wake(); return; }
+    const over = mode === 'lienzo' && proto === 'musicaAbierta' && onBar(at(event));
+    if (over !== scrub.over) { scrub.over = over; wake(); }
+  });
+  island.addEventListener('pointerleave', () => { if (scrub.over) { scrub.over = false; wake(); } });
+  island.addEventListener('pointerup', (event) => end(event, true));
+  island.addEventListener('pointercancel', (event) => end(event, false));
+  island.addEventListener('lostpointercapture', (event) => end(event, false));
+  window.addEventListener('click', (event) => {
+    if (Date.now() >= scrub.eatClick || event.target !== island) return;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
 }
 
 export function initMichiLienzo() {
@@ -1399,6 +1490,7 @@ export function initMichiLienzo() {
   window.notch?.privacy?.onChange?.(onPrivacy);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (privacy.mic || privacy.cam) wake(); }).observe(island);
   island.addEventListener('click', onClick, true);
+  initScrub();
   // Focus, descargas, reuniones…: al dejar el puntero sobre la isla cerrada se abre con sus detalles; al salir, vuelve
   let liveOpen = 0, liveClose = 0;
   // con el puntero en un botón de la isla cerrada («Unirse») no se abre: el botón se movería justo al ir a pulsarlo

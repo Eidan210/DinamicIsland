@@ -31,9 +31,15 @@ test('la canción larga espera, pasa sin saltos y vuelve a empezar', () => {
   assert.equal(S.slideOffset(lap + 1, width), 0);
 });
 
-test('la canción y el artista se desplazan en el Inicio, en Música y en el aviso de canción nueva', () => {
-  for (const key of ['banner-t', 'banner-a', 'hero-t', 'hero-a', 'music-t', 'music-a']) assert.ok(isla.includes(`slideText(ctx, '${key}'`), key);
+test('la canción y el artista se desplazan en el Inicio y en Música', () => {
+  for (const key of ['hero-t', 'hero-a', 'music-t', 'music-a']) assert.ok(isla.includes(`slideText(ctx, '${key}'`), key);
   assert.match(isla, /if \(still\) \{ text\(ctx, fit\(/, 'con «reducir movimiento», quieto y con puntos suspensivos');
+});
+
+test('en la tarjeta de música el título y el autor van por páginas de palabras enteras, sin cortar palabras', () => {
+  assert.doesNotMatch(isla, /slideText\(ctx, 'banner-/);
+  assert.match(isla, /tjPaged\(ctx, 'tj-t-'/);
+  assert.match(isla, /tjPaged\(ctx, 'tj-a-'/);
 });
 
 test('las casillas del Inicio dicen cosas que caben', () => {

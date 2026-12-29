@@ -28,7 +28,7 @@
   // Tamaños (px lógicos) de cada estado.
   const SHAPES = {
     reposo: { w: 176, h: 36, r: 18 },
-    musica: { w: 176, h: 36, r: 18 }, // mismo ancho que en reposo: no se ve estirada
+    musica: { w: 152, h: 36, r: 18 }, // mide lo que lleva (FIT.musica), con el mismo margen en las dos orillas
     // los avisos chicos se ajustan a lo que muestran (FIT, más abajo); estos son sus tamaños de siempre
     temporizador: { w: 184, h: 36, r: 18 },
     focoVivo: { w: 264, h: 64, r: 32 },
@@ -1404,8 +1404,283 @@
     const tx = clamp(Math.max(tw(ctx, a.title || '', 13.5, 600), ...lines.map((l) => tw(ctx, l, 13, 450))), 120, BG_TEXT);
     return (a.fit = { of: a.text + a.title, lines, tx, w: Math.ceil(BG_X + tx + right), h: lines.length > 1 ? 82 : 64 });
   }
+  // ================= Michi con música: «Calma» (isla cerrada y tarjeta con controles) =================
+  // Michi lleva audífonos del color de la canción y es lo único que sigue el ritmo, con un cabeceo suave.
+  // La carátula, su luz, el fondo y la luz a sus pies se quedan quietos: la luz brilla una vez al empezar
+  // o cambiar de canción y baja despacio hasta quedar fija. Las barritas suben y bajan sin golpes.
+  const MM_BPM = 112, MM_PAUSE = [150, 150, 154];
+  const mmMix = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k)));
+  // 1 sonando, 0 en pausa, con medio segundo de paso
+  function mmPlay(d, t) { if (d.still || d.pauseAt == null) return d.paused ? 0 : 1; const k = smooth((t - d.pauseAt) / 0.45); return d.paused ? 1 - k : k; }
+  // dónde queda el centro de lo que se ve (Michi + audífonos) respecto al punto donde se dibuja, y cuánto mide
+  function mmCatBox(h) { const bb = bounds('sentado'), px = h / bb.h, ox = -(bb.w * px) / 2, X = (c) => ox + (c - bb.x0) * px, cw = px * 2.6; return [Math.min(ox, X(8) - cw * 0.55), Math.max(ox + bb.w * px, X(22) + cw * 0.55)]; }
+  const mmCatDx = (h) => { const [l, r] = mmCatBox(h); return (l + r) / 2; };
+  const mmCatW = (h) => { const [l, r] = mmCatBox(h); return r - l; };
+  // la carátula de ahora (ART) o la que se está yendo al cambiar de canción
+  function mmCover(ctx, img, x, y, s, r) {
+    if (!img) return albumArt(ctx, x, y, s, r);
+    ctx.save(); rrect(ctx, x, y, s, s, r); ctx.clip(); ctx.drawImage(img, x, y, s, s); ctx.restore();
+  }
+  // la luz brilla una vez al empezar o cambiar de canción (sube en 0,3 s y baja en ~1,4 s)
+  function mmEnv(d, t) {
+    if (d.still) return 0;
+    const at = Math.max(d.songAt != null ? d.songAt : -1e9, d.startAt != null ? d.startAt : -1e9), u = t - at;
+    return u < 0 || u > 12 ? 0 : clamp(u / 0.3, 0, 1) * Math.exp(-Math.max(0, u - 0.3) / 1.4);
+  }
+  // cuánto se mueve cada cosa: luz fija (con su brillo al empezar) y Michi que cabecea suave
+  function mmFeel(d, t, ph, pk) {
+    const env = mmEnv(d, t);
+    if (d.still) return { env: 0, lt: 0, nod: 0, wp: 0, sc: 0 };
+    return { env, lt: (0.45 + 0.55 * env) * pk, nod: (0.5 - 0.5 * Math.cos(ph * Math.PI * 2)) * 0.55 * pk, wp: 0.6 * env * pk, sc: env * pk };
+  }
+  // el color de la canción pasa al nuevo en medio segundo (la app avisa con d.tintAt; el borrador, con d.songAt)
+  function mmColor(d, t) {
+    const tint = d.tint || [242, 121, 90], at = d.tintAt != null ? d.tintAt : d.songAt;
+    if (d.still || at == null || !d.tintWas) return tint;
+    const k = smooth((t - at - (d.tintAt != null ? 0 : 0.22)) / 0.55);
+    return k >= 1 ? tint : mmMix(d.tintWas, tint, k);
+  }
+  // cambio de canción: 0 → 1 en 1,1 s
+  const mmChange = (d, t) => (d.songAt == null || d.still ? 1 : clamp((t - d.songAt) / 1.1, 0, 1));
+  // ¿el color de la canción se parece al naranja de las manchas de Michi (#ec9248)?
+  function mmNearFur(c) { const [r, g, b2] = c.map((v) => v / 255), mx = Math.max(r, g, b2), mn = Math.min(r, g, b2); if (mx - mn < 0.15) return false; let h = mx === r ? ((g - b2) / (mx - mn)) % 6 : mx === g ? (b2 - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; h = (h * 60 + 360) % 360; return h > 5 && h < 52; }
+  // los audífonos del panel de Música, del color de la canción (en pausa, grises)
+  function mmPhones(ctx, kx, ky, h, c, lit) {
+    const bb = bounds('sentado'), px = h / bb.h, ox = kx - (bb.w * px) / 2, oy = ky - (bb.h * px) / 2;
+    const X = (k) => ox + (k - bb.x0) * px, Y = (r) => oy + (r - bb.y0) * px;
+    const hx = X(15), left = X(8), right = X(22), cupY = Y(7.6), cw = px * 2.6, ch = px * 4.6, rr = px * 1.2;
+    // con carátulas de tonos naranjas el audífono se perdía en las manchas de Michi: se oscurece y lleva un filo oscuro
+    const cup = mmNearFur(c) ? mmMix(c, [26, 20, 24], 0.58) : mmMix(c, [30, 30, 34], 0.25);
+    const band = () => { ctx.beginPath(); ctx.ellipse(hx, cupY - ch * 0.35, (right - left) / 2 + px * 0.2, cupY - ch * 0.35 - Y(0.9), 0, Math.PI, Math.PI * 2); ctx.stroke(); };
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(14,10,12,0.9)'; ctx.lineWidth = px * 2.1; band();
+    ctx.strokeStyle = rgbs(mmMix(c, [20, 20, 24], 0.55)); ctx.lineWidth = px * 1.35; band();
+    [[left - cw * 0.55, -1], [right - cw * 0.45, 1]].forEach(([x, side]) => {
+      ctx.fillStyle = 'rgba(14,10,12,0.9)'; rrect(ctx, x - px * 0.4, cupY - ch / 2 - px * 0.4, cw + px * 0.8, ch + px * 0.8, rr + px * 0.4); ctx.fill();
+      ctx.fillStyle = rgbs(cup); rrect(ctx, x, cupY - ch / 2, cw, ch, rr); ctx.fill();
+      ctx.fillStyle = `rgba(255,255,255,${0.18 + 0.3 * lit})`; rrect(ctx, x + (side < 0 ? cw * 0.18 : cw * 0.52), cupY - ch / 2 + px * 0.5, cw * 0.3, ch - px, rr * 0.6); ctx.fill();
+    });
+    ctx.restore();
+  }
+  // la carátula que se ve: la que se va (al dar la vuelta), la que se sostiene mientras carga la nueva, o la de ahora
+  function mmImg(d, ch) {
+    const now = d.art !== undefined ? d.art : d.artHold || ART;
+    if (ch >= 1) return { fx: 1, img: now };
+    const f = smooth(ch / 0.62);
+    return { fx: Math.abs(Math.cos(f * Math.PI)), img: f < 0.5 ? d.artWas : now };
+  }
+  // Isla cerrada: carátula, hora, Michi con audífonos y barritas, con el mismo margen (8 px) en las dos orillas
+  const MM_E = 8, MM_G = 16, MM_BARS = 21, MM_CAT = 22;
+  function mmClosedW(ctx, d) { const on = d.showClock !== false; return MM_E + 24 + (on ? 7 + tw(ctx, clockRef(d.clock || '7:11'), 14, 600) : 0) + MM_G + mmCatW(MM_CAT) + MM_G + MM_BARS + MM_E; }
+  function mmClosed(ctx, b, t, d) {
+    const cy = b.y + b.h / 2, st = !!d.still, pk = mmPlay(d, t), ch = mmChange(d, t), col = mmColor(d, t);
+    const ph = t * MM_BPM / 60, FE = mmFeel(d, t, ph, pk);
+    // el fondo de siempre, del color de la carátula; al empezar brilla una vez
+    compactWash(ctx, b, col);
+    if (FE.wp > 0.02) { ctx.save(); ctx.globalAlpha *= 0.4 * FE.wp; compactWash(ctx, b, col); ctx.restore(); }
+    // la carátula con una luz quieta de su color detrás; da la vuelta al cambiar de canción
+    const ax = b.x + MM_E, ay = b.y + 6, as = 24, cxA = ax + as / 2, cyA = ay + as / 2;
+    if (!st && pk > 0.02) {
+      const g = ctx.createRadialGradient(cxA, cyA, 6, cxA, cyA, 24);
+      g.addColorStop(0, rgbs(col, 0.42 * (0.3 + 0.7 * FE.lt) * pk)); g.addColorStop(1, rgbs(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(b.x, b.y, 56, b.h);
+    }
+    const { fx, img } = mmImg(d, ch), sc = 1 + 0.045 * FE.sc;
+    ctx.save(); ctx.translate(cxA, cyA); ctx.scale(sc * Math.max(0.03, fx), sc); ctx.translate(-cxA, -cyA);
+    mmCover(ctx, img, ax, ay, as, 7);
+    if (ch < 1 && fx < 0.9) { ctx.fillStyle = `rgba(255,255,255,${0.35 * (1 - fx)})`; rrect(ctx, ax, ay, as, as, 7); ctx.fill(); }
+    if (pk < 1) { ctx.fillStyle = `rgba(0,0,0,${0.3 * (1 - pk)})`; rrect(ctx, ax, ay, as, as, 7); ctx.fill(); }
+    ctx.restore();
+    // la hora (se puede apagar en Ajustes)
+    const on = d.showClock !== false, clk = d.clock || '7:11';
+    if (on) text(ctx, clk, b.x + MM_E + 31, cy + 0.5, 14, 600, C.text, 'left');
+    // Michi justo en el centro del hueco entre la hora (o la carátula) y las barritas
+    const left = on ? b.x + MM_E + 31 + tw(ctx, clk, 14, 600) : ax + as, barsX = b.x + b.w - MM_E - MM_BARS, H = MM_CAT;
+    const mx = (left + barsX) / 2 - mmCatDx(H);
+    const hk = st || d.hopAt == null ? 1 : clamp((t - d.hopAt) / 0.55, 0, 1), up = hk < 1 && hk > 0 ? Math.sin(hk * Math.PI) : 0;
+    const land = hk > 0.82 && hk < 1 ? Math.sin((hk - 0.82) / 0.18 * Math.PI) : 0;
+    const sq = st ? 0 : 0.07 * FE.nod + 0.1 * land - 0.06 * up, sway = st ? 0 : Math.sin(ph * Math.PI) * 0.03 * pk;
+    const ky = cy + 1 - up * 4, foot = ky + H / 2, pz = d.paused && !st && d.pauseAt != null ? t - d.pauseAt : -1;
+    const bliss = !st && pk > 0.6 && Math.floor(ph) % 8 >= 6; // cierra los ojos y lo disfruta
+    const look = pz > 0.5 && pz < 2.3 ? -1 : 0;              // en pausa mira la carátula…
+    const rest = pz >= 2.5;                                  // …y la espera con los ojos cerrados
+    // un poco de luz quieta de la canción a sus pies, como en un escenario
+    if (!st && pk > 0.02) {
+      const fx0 = mx + mmCatDx(H), g = ctx.createRadialGradient(fx0, cy + 11, 1, fx0, cy + 11, 17);
+      g.addColorStop(0, rgbs(col, 0.34 * (0.45 + 0.55 * FE.lt) * pk)); g.addColorStop(1, rgbs(col, 0));
+      ctx.save(); ctx.translate(0, cy + 11); ctx.scale(1, 0.42); ctx.translate(0, -(cy + 11)); ctx.fillStyle = g; ctx.fillRect(mx - 30, cy - 10, 60, 42); ctx.restore();
+    }
+    ctx.save(); ctx.translate(mx, foot); ctx.rotate(sway); ctx.scale(1 + sq * 0.5, 1 - sq); ctx.translate(-mx, -foot);
+    kitten(ctx, 'sentado', mx, ky, H, 0, { breathe: pk > 0.5 ? 0 : 1, blink: bliss || rest ? true : undefined, look });
+    mmPhones(ctx, mx, ky, H, mmMix(MM_PAUSE, col, pk), pk * FE.env);
+    ctx.restore();
+    // una nota sale de Michi cada ocho tiempos (y tres al cambiar de canción)
+    if (!st && pk > 0.05) {
+      const per = 8 * 60 / MM_BPM, q = ((t + per * 0.3) % per) / 1.7;
+      if (q < 1) { ctx.save(); ctx.globalAlpha *= Math.sin(q * Math.PI) * pk; note(ctx, mx + 10 + q * 7, cy - 4 - q * 9, 3.1, rgbs(col)); ctx.restore(); }
+    }
+    if (!st && ch < 1) for (let i = 0; i < 3; i++) {
+      const q = clamp((ch - 0.25 - i * 0.08) / 0.6, 0, 1); if (q <= 0 || q >= 1) continue;
+      ctx.save(); ctx.globalAlpha *= Math.sin(q * Math.PI); note(ctx, mx - 6 + i * 8 + (i - 1) * q * 6, cy - 2 - q * 11, 2.8, rgbs(col)); ctx.restore();
+    }
+    // las barritas suben y bajan sin golpes; en pausa las del medio se vuelven el ‖ de siempre
+    const barC = mmMix(col, [255, 255, 255], 0.35), q = 1 - pk, STILL_H = [9, 14, 11, 7];
+    for (let i = 0; i < 4; i++) {
+      const v = clamp(0.2 + 0.8 * (0.5 + 0.5 * Math.sin(t * (1.7 + i * 0.5) + i * 1.9)) * (0.75 + 0.25 * Math.sin(t * 0.8 + i * 2.3)), 0, 1);
+      const ph0 = st ? STILL_H[i] : 5 + 11 * v;
+      const mid = i === 1 || i === 2, px0 = barsX + i * 6, px1 = mid ? barsX + (i === 1 ? 2 : 9) : px0 + 1.5;
+      const w = lerp(3, mid ? 3.5 : 0, q), hh = lerp(ph0, mid ? 12 : 0, q), x = lerp(px0, px1, q);
+      if (w < 0.2 || hh < 0.2) continue;
+      ctx.fillStyle = rgbs(mmMix(barC, MM_PAUSE, q), mid ? 1 : 1 - q);
+      rrect(ctx, x, cy - hh / 2, w, hh, Math.min(w, hh) / 2); ctx.fill();
+    }
+  }
+
+  // Tarjeta con controles (372 × 152): carátula, título por partes, Michi con audífonos, barra y botones centrados
+  const TJ = { P: 20, A: 60, G: 14, CAT: 34, PY: 101, CY: 127, BR: 16, BX: 57 };
+  // la hora de una canción o de un video largo: 3:07, 47:10 o 1:19:37
+  const hms = (sec) => { sec = Math.max(0, Math.floor(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = String(sec % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
+  // Títulos y autores largos: nunca se deslizan (una palabra partida a los lados se lee mal). Se reparten en
+  // páginas de palabras enteras: el título en dos renglones, el autor en uno; si no cabe todo, la página termina
+  // en «…», a los 4,5 s pasa a la siguiente con un fundido corto y vuelve a empezar.
+  const TJ_PAGE = 4.5, TJ_FADE = 0.5, tjStart = new Map(), tjCache = new Map();
+  function tjWrap(ctx, words, w, size, weight) {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    const lines = []; let a = '';
+    for (const wd of words) { const n = a ? a + ' ' + wd : wd; if (a && ctx.measureText(n).width > w) { lines.push(a); a = wd; } else a = n; }
+    if (a) lines.push(a);
+    return lines;
+  }
+  function tjPagesRaw(ctx, s, w, size, weight, rows) {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    if (ctx.measureText(s).width <= w * rows || rows > 1) { const L = tjWrap(ctx, s.split(' '), w, size, weight); if (L.length <= rows) return [L]; }
+    const ell = ctx.measureText('… ').width, words = s.split(' '), pages = [];
+    let i = 0;
+    while (i < words.length) {
+      const first = pages.length === 0, page = [];
+      for (let r = 0; r < rows && i < words.length; r++) {
+        let line = first || r ? '' : '…'; const lim = w - (r === rows - 1 ? ell : 0) - (!first && !r ? ell : 0);
+        let j = i;
+        while (j < words.length) { const n = (line && line !== '…' ? line + ' ' : line) + words[j]; ctx.font = `${weight} ${size}px ${FONT}`; if (line && line !== '…' && ctx.measureText(n).width > lim) break; line = n; j++; if (ctx.measureText(line).width > lim) break; }
+        if (j === i) { line += words[j]; j++; }
+        i = j; page.push(line);
+      }
+      if (i < words.length) page[page.length - 1] += '…';
+      pages.push(page);
+    }
+    // la última página no se queda a medias: se llena con las últimas palabras que quepan
+    const last = pages[pages.length - 1];
+    if (pages.length > 1 && last.length < rows) {
+      let best = null;
+      for (let k = 1; k <= words.length; k++) { const L = tjWrap(ctx, ('… ' + words.slice(-k).join(' ')).split(' ').filter(Boolean).reduce((a, b) => (a.length && a[a.length - 1] === '…' ? (a[a.length - 1] = '…' + b, a) : (a.push(b), a)), []), w, size, weight); if (L.length > rows) break; best = L; }
+      if (best) pages[pages.length - 1] = best;
+    }
+    return pages;
+  }
+  // se mide una vez por texto (no en cada cuadro)
+  function tjPages(ctx, s, w, size, weight, rows) {
+    const k = `${s}|${Math.round(w)}|${size}|${weight}|${rows}`;
+    let p = tjCache.get(k);
+    if (!p) { if (tjCache.size > 24) tjCache.clear(); tjCache.set(k, (p = tjPagesRaw(ctx, s, w, size, weight, rows))); }
+    return p;
+  }
+  function tjPaged(ctx, key, s, x, y, w, size, weight, color, rows, lh, t, still) {
+    const P = tjPages(ctx, s, w, size, weight, rows);
+    const draw = (pg, a) => { if (a <= 0.01) return; ctx.save(); ctx.globalAlpha *= a; pg.forEach((l, r) => text(ctx, l, x, y + r * lh, size, weight, color, 'left')); ctx.restore(); };
+    if (P.length < 2 || still) return draw(P[0], 1);
+    // otra canción, o llevaba un rato sin verse: empieza por la primera página
+    let m = tjStart.get(key); if (!m || t - m.seen > 0.6 || t < m.seen) { if (tjStart.size > 8) tjStart.clear(); tjStart.set(key, (m = { at: t })); } m.seen = t;
+    const u = Math.max(0, t - m.at), n = Math.floor(u / TJ_PAGE), f = u - n * TJ_PAGE, cur = P[n % P.length], nxt = P[(n + 1) % P.length];
+    const k = smooth((f - (TJ_PAGE - TJ_FADE)) / TJ_FADE);
+    // primero se va una página y luego entra la otra: nunca se ven dos textos encima
+    draw(cur, 1 - smooth(k * 2)); draw(nxt, smooth(k * 2 - 1));
+  }
+  function tjText(ctx, d, x, cy, w, t, k, dy) {
+    const demo = !(typeof window !== 'undefined' && window.MICHI_REAL);
+    const title = d.title || (demo ? 'Luz de la tarde' : 'Nada sonando'), artist = d.artist || (demo && !d.title ? 'Michi Band' : '');
+    ctx.font = `600 16px ${FONT}`;
+    const one = ctx.measureText(title).width <= w, size = one ? 16 : 15, lh = 19;
+    const rows = one ? 1 : 2, y0 = cy + (rows > 1 ? (artist ? -18 : -9.5) : artist ? -9 : 0) + dy;
+    ctx.save(); ctx.globalAlpha *= k;
+    tjPaged(ctx, 'tj-t-' + d.songKey, title, x, y0, w, size, 600, C.text, rows, lh, t, d.still);
+    if (artist) tjPaged(ctx, 'tj-a-' + d.songKey, artist, x, y0 + (rows > 1 ? 40 : 21), w, 13.5, 500, C.text2, 1, 0, t, d.still);
+    ctx.restore();
+  }
+  // atrás, play/pausa y adelante, cada dibujo centrado en su círculo (el círculo al pasar el puntero lo pinta la app)
+  function tjIcons(ctx, cx, cy, pk, hov, prs) {
+    const tri = (x, y, dir, s) => { ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + dir * s * 1.25, y); ctx.lineTo(x, y + s); ctx.closePath(); ctx.fill(); };
+    const sk = (i) => 1 + 0.06 * (hov[i] || 0) - 0.1 * (prs[i] || 0);
+    if (!(typeof window !== 'undefined' && window.MICHI_REAL)) [-TJ.BX, 0, TJ.BX].forEach((dx, i) => { const h = hov[i] || 0; if (h > 0.01) { ctx.fillStyle = `rgba(255,255,255,${0.12 * h})`; ctx.beginPath(); ctx.arc(cx + dx, cy, TJ.BR, 0, 7); ctx.fill(); } });
+    ctx.fillStyle = C.text;
+    ctx.save(); ctx.translate(cx - TJ.BX, cy); ctx.scale(sk(0), sk(0)); tri(9.375, 0, -1, 7); tri(-0.625, 0, -1, 7); ctx.restore(); // de -9,4 a 9,4: centrado de verdad
+    ctx.save(); ctx.translate(cx + TJ.BX, cy); ctx.scale(sk(2), sk(2)); tri(-9.375, 0, 1, 7); tri(0.625, 0, 1, 7); ctx.restore();
+    // pausa ↔ play con un cruce corto
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(sk(1), sk(1));
+    if (pk > 0.01) { ctx.save(); ctx.globalAlpha *= pk; ctx.scale(0.7 + 0.3 * pk, 0.7 + 0.3 * pk); rrect(ctx, -8, -10, 5.5, 20, 1.6); ctx.fill(); rrect(ctx, 2.5, -10, 5.5, 20, 1.6); ctx.fill(); ctx.restore(); }
+    if (pk < 0.99) { ctx.save(); ctx.globalAlpha *= 1 - pk; const s = 0.7 + 0.3 * (1 - pk); ctx.scale(s, s); tri(-6.1, 0, 1, 11); ctx.restore(); } // el triángulo pesa a la izquierda: se corre 0,7 px a la derecha, como el play de Apple
+    ctx.restore();
+  }
+  function tjCard(ctx, b, t, d) {
+    const st = !!d.still, pk = mmPlay(d, t), P = TJ.P, ch = mmChange(d, t), col = mmColor(d, t);
+    const ph = t * MM_BPM / 60, FE = mmFeel(d, t, ph, pk);
+    // el fondo de siempre (color de la carátula); al empezar brilla una vez
+    artWash(ctx, b, 1, col);
+    if (FE.wp > 0.02) { ctx.save(); ctx.globalAlpha *= 0.22 * FE.wp; artWash(ctx, b, 1, col); ctx.restore(); }
+    // carátula con una luz quieta de su color detrás; da la vuelta al cambiar de canción
+    const ax = b.x + P, ay = b.y + P, A = TJ.A, cxA = ax + A / 2, cyA = ay + A / 2;
+    if (!st && pk > 0.02) { const g = ctx.createRadialGradient(cxA, cyA, 10, cxA, cyA, 58); g.addColorStop(0, rgbs(col, 0.4 * (0.35 + 0.65 * FE.lt) * pk)); g.addColorStop(1, rgbs(col, 0)); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, 130, 110); }
+    const { fx, img } = mmImg(d, ch), sc = 1 + 0.025 * FE.sc;
+    ctx.save(); ctx.translate(cxA, cyA); ctx.scale(sc * Math.max(0.03, fx), sc); ctx.translate(-cxA, -cyA);
+    if (d.noArt) { ctx.fillStyle = '#2A2A2D'; rrect(ctx, ax, ay, A, A, 14); ctx.fill(); note(ctx, ax + A * 0.4, ay + A * 0.68, A * 0.24, 'rgba(255,255,255,0.6)'); }
+    else mmCover(ctx, img, ax, ay, A, 14);
+    if (ch < 1 && fx < 0.9) { ctx.fillStyle = `rgba(255,255,255,${0.3 * (1 - fx)})`; rrect(ctx, ax, ay, A, A, 14); ctx.fill(); }
+    if (pk < 1) { ctx.fillStyle = `rgba(0,0,0,${0.28 * (1 - pk)})`; rrect(ctx, ax, ay, A, A, 14); ctx.fill(); }
+    ctx.restore();
+    // Michi a la derecha, a la altura de la carátula, con sus audífonos
+    const H = TJ.CAT, W = mmCatW(H), cyR = cyA, vcx = b.x + b.w - P - W / 2, mx = vcx - mmCatDx(H);
+    const hv = d.hov || {}, pr = d.prs || {}, hov = d.tjHov || [hv['c:0'], hv['c:1'], hv['c:2']], prs = d.tjPrs || [pr['c:0'], pr['c:1'], pr['c:2']];
+    const hk = st || d.hopAt == null ? 1 : clamp((t - d.hopAt) / 0.55, 0, 1), up = hk < 1 && hk > 0 ? Math.sin(hk * Math.PI) : 0;
+    const land = hk > 0.82 && hk < 1 ? Math.sin((hk - 0.82) / 0.18 * Math.PI) : 0;
+    const sq = st ? 0 : 0.06 * FE.nod + 0.1 * land - 0.06 * up, sway = st ? 0 : Math.sin(ph * Math.PI) * 0.028 * pk;
+    const ky = cyR - up * 7, foot = ky + H / 2, pz = d.paused && !st && d.pauseAt != null ? t - d.pauseAt : -1;
+    // mira lo que vas a tocar: el botón de atrás o el de adelante
+    const lookAt = d.scrub ? 0 : (hov[0] || 0) > 0.5 ? -1 : (hov[2] || 0) > 0.5 ? 1 : 0;
+    const look = lookAt || (pz > 0.5 && pz < 2.3 ? -1 : 0);
+    const bliss = !st && pk > 0.6 && !lookAt && Math.floor(ph) % 8 >= 6, rest = pz >= 2.5 && !lookAt;
+    if (!st && pk > 0.02) { const g = ctx.createRadialGradient(vcx, foot, 1, vcx, foot, 26); g.addColorStop(0, rgbs(col, 0.32 * (0.45 + 0.55 * FE.lt) * pk)); g.addColorStop(1, rgbs(col, 0)); ctx.save(); ctx.translate(0, foot); ctx.scale(1, 0.38); ctx.translate(0, -foot); ctx.fillStyle = g; ctx.fillRect(vcx - 40, foot - 30, 80, 60); ctx.restore(); }
+    ctx.save(); ctx.translate(mx, foot); ctx.rotate(sway); ctx.scale(1 + sq * 0.5, 1 - sq); ctx.translate(-mx, -foot);
+    kitten(ctx, 'sentado', mx, ky, H, 0, { breathe: pk > 0.5 ? 0 : 1, blink: bliss || rest ? true : undefined, look });
+    mmPhones(ctx, mx, ky, H, mmMix(MM_PAUSE, col, pk), pk * FE.env);
+    ctx.restore();
+    // una nota cada ocho tiempos, hacia arriba y hacia dentro (la esquina redonda no la corta)
+    if (!st && pk > 0.05) { const per = 8 * 60 / MM_BPM, q = ((t + per * 0.3) % per) / 1.7; if (q < 1) { ctx.save(); ctx.globalAlpha *= Math.sin(q * Math.PI) * pk; note(ctx, vcx - 8 - q * 10, cyR - 20 - q * 12, 4, rgbs(col)); ctx.restore(); } }
+    if (!st && ch < 1) for (let i = 0; i < 3; i++) { const q = clamp((ch - 0.25 - i * 0.08) / 0.6, 0, 1); if (q <= 0 || q >= 1) continue; ctx.save(); ctx.globalAlpha *= Math.sin(q * Math.PI); note(ctx, vcx - 14 + i * 12 + (i - 1) * q * 8, cyR - 16 - q * 16, 3.6, rgbs(col)); ctx.restore(); }
+    // título y autor entre la carátula y Michi; al cambiar de canción el viejo sube y el nuevo entra
+    const tx = ax + A + TJ.G, tw2 = vcx - W / 2 - TJ.G - tx;
+    if (ch < 1 && d.was) { const q = smooth(ch / 0.45), q2 = smooth((ch - 0.2) / 0.45); tjText(ctx, d.was, tx, cyA, tw2, t, 1 - q, -8 * q); tjText(ctx, d, tx, cyA, tw2, t, q2, 8 * (1 - q2)); }
+    else tjText(ctx, d, tx, cyA, tw2, t, 1, 0);
+    // la barra: tiempos a los lados, del color de la canción; en un video largo se ven las horas
+    const py = b.y + TJ.PY, live = !!d.live, pos = d.songPos || 0, len = d.songLen || 1, left = hms(pos), right = live ? 'En vivo' : '-' + hms(Math.max(0, len - pos));
+    const lw = numWidth(ctx, left, 11, 500), rw = live ? tw(ctx, right, 11, 600) + 11 : numWidth(ctx, right, 11, 500), side = Math.max(lw, rw, 26);
+    num(ctx, left, b.x + P, py, 11, 500, C.text3, 'left');
+    if (live) { const on = st ? 1 : 0.55 + 0.45 * Math.cos(t * 3); ctx.fillStyle = `rgba(255,69,58,${on})`; ctx.beginPath(); ctx.arc(b.x + b.w - P - rw + 3, py, 3, 0, 7); ctx.fill(); text(ctx, right, b.x + b.w - P, py, 11, 600, C.text2, 'right'); }
+    else num(ctx, right, b.x + b.w - P, py, 11, 500, C.text3, 'right');
+    const bx = b.x + P + side + 10, bw = b.w - 2 * (P + side + 10), frac = live ? 1 : clamp(pos / len, 0, 1), fw = bw * frac, sk = clamp(d.scrubK || 0, 0, 1), bh = 4 + 2 * sk;
+    d.tjBar = { x: bx - b.x, w: bw, y: TJ.PY };
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; rrect(ctx, bx, py - bh / 2, bw, bh, bh / 2); ctx.fill();
+    ctx.save(); rrect(ctx, bx, py - bh / 2, Math.max(bh, fw), bh, bh / 2); ctx.clip();
+    const fg = ctx.createLinearGradient(bx, 0, bx + Math.max(1, fw), 0); fg.addColorStop(0, rgbs(mmMix(col, [255, 255, 255], 0.25))); fg.addColorStop(1, rgbs(mmMix(col, [255, 255, 255], 0.7)));
+    ctx.fillStyle = pk > 0.01 ? fg : 'rgba(255,255,255,0.6)'; ctx.fillRect(bx, py - bh / 2, fw, bh);
+    if (live && !st) { const sx = bx + ((t * 0.35) % 1.3 - 0.15) * bw, g = ctx.createLinearGradient(sx - 40, 0, sx + 40, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(bx, py - bh / 2, bw, bh); }
+    ctx.restore();
+    // la bolita no late: su luz es la de la canción, quieta
+    if (!live) { const kr = 4.5 + 2.5 * sk; ctx.save(); ctx.shadowColor = rgbs(col, 0.5 + 0.5 * FE.lt); ctx.shadowBlur = 6 + 8 * FE.lt; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx + fw, py, kr, 0, 7); ctx.fill(); ctx.restore(); }
+    tjIcons(ctx, b.x + b.w / 2, b.y + TJ.CY, pk, hov, prs);
+  }
+
   const FIT = {
     pensando: (ctx, d) => FIT_L.pensando(ctx, d).w,
+    musica: (ctx, d) => mmClosedW(ctx, d),
     respuesta: (ctx, d) => answerFit(ctx, d).w,
     temporizador: (ctx, d) => FIT_L.temporizador(ctx, d).w,
     actividad: (ctx, d) => FIT_L.actividad(ctx, d).w,
@@ -1753,16 +2028,8 @@
       if (g.rest) { const r = fit(ctx, ` · ${g.rest}`, Math.max(0, room - DAY_X - mw - 14), 12, 500); wipeText(ctx, r, end, y, 12, 500, [255, 255, 255], 0.6, k); end += tw(ctx, r, 12, 500); }
       if (g.state !== 'nose' && k > 0) { ctx.save(); ctx.globalAlpha *= clamp(k, 0, 1) * (0.45 + 0.5 * h); stroke(ctx, 1.5, '#fff'); const cx = end + 8 + 1.5 * h; ctx.beginPath(); ctx.moveTo(cx - 1.8, y - 3.4); ctx.lineTo(cx + 1.8, y); ctx.lineTo(cx - 1.8, y + 3.4); ctx.stroke(); ctx.restore(); }
     },
-    musica(ctx, b, t, d) {
-      compactWash(ctx, b, d.tint);
-      albumArt(ctx, b.x + 7, b.y + 6, 24, 7);
-      // la hora junto a la carátula (se puede apagar en Ajustes)
-      // portada, hora, Michi y barras con espacios parejos
-      if (d.showClock !== false) text(ctx, d.clock || '7:11', b.x + 38, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'left');
-      kitten(ctx, 'sentado', b.x + (d.showClock !== false ? 108 : b.w / 2), b.y + b.h / 2 + 1 + bob(t, 4.4, 1.6), 22);
-      if (d.paused) { ctx.fillStyle = C.text2; rrect(ctx, b.x + b.w - 30, b.y + b.h / 2 - 6, 3.5, 12, 1.5); ctx.fill(); rrect(ctx, b.x + b.w - 23, b.y + b.h / 2 - 6, 3.5, 12, 1.5); ctx.fill(); }
-      else waveBars(ctx, b.x + b.w - 32, b.y + b.h / 2, t, d.tint ? rgbs(d.tint.map((v) => Math.round(v + (255 - v) * 0.35))) : C.music, 4, 3, 3, 16);
-    },
+    // Michi con música, «Calma»: solo Michi lleva el ritmo (más arriba, mmClosed)
+    musica(ctx, b, t, d) { mmClosed(ctx, b, t, d); },
     // Focus abierto como Actividad en vivo: anillo a la izquierda, etiqueta y tiempo, Michi y los botones a la derecha.
     // Las partes entran escalonadas con un pequeño rebote (d.liveT: segundos desde que se abrió).
     focoVivo(ctx, b, t, d) {
@@ -1835,22 +2102,8 @@
       burst(ctx, kx, b.y + b.h / 2 - 4, 30, (t - (d.stateAt != null ? d.stateAt : -9) - 0.25) / 0.9, C.green);
       num(ctx, fmt(d.claudeElapsed), b.x + b.w - 15, b.y + b.h / 2 + 0.5, 14, 600, C.text, 'right');
     },
-    musicaAbierta(ctx, b, t, d) {
-      const x = b.x + 22, y = b.y + 22;
-      artWash(ctx, b, 1, d.tint);
-      albumArt(ctx, x, y, 58, 14);
-      const tw = b.w - (x - b.x) - 72 - 64;
-      const demo = !(typeof window !== 'undefined' && window.MICHI_REAL); // la canción de ejemplo, solo en el borrador
-      slideText(ctx, 'banner-t', d.title || (demo ? 'Luz de la tarde' : ''), x + 72, y + 18, tw, 16, 600, C.text, t, d.still);
-      slideText(ctx, 'banner-a', d.artist || (demo ? 'Michi Band' : ''), x + 72, y + 40, tw, 14, 450, C.text2, t, d.still);
-      kitten(ctx, 'sentado', b.x + b.w - 42, y + 22 + (d.paused ? 0 : bob(t, 4.4, 2)), 30);
-      if (!d.title) waveBars(ctx, x + 72 + 118, y + 18, t, C.music, 4, 2.5, 2.5, 12);
-      const py = b.y + 101, px = b.x + 64, pw = b.w - 128;
-      num(ctx, fmt(d.songPos), b.x + 22, py, 11, 500, C.text3, 'left');
-      (d.live ? text : num)(ctx, d.live ? 'En vivo' : '-' + fmt(Math.max(0, d.songLen - d.songPos)), b.x + b.w - 22, py, 11, 500, C.text3, 'right');
-      progressBar(ctx, px, py - 2, pw, d.live ? 1 : d.songPos / d.songLen, t);
-      playerIcons(ctx, b.x + b.w / 2, b.y + 128, !d.paused);
-    },
+    // la tarjeta con controles, de la misma familia (más arriba, tjCard)
+    musicaAbierta(ctx, b, t, d) { tjCard(ctx, b, t, d); },
     permiso(ctx, b, t, d) {
       const x = b.x + 20, P = d.perm || null;
       const ag = agentOf(d);
@@ -5102,7 +5355,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, skySceneAwake, LEAF_S, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, getArt: () => ART, MUSIC_TJ: TJ, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, skySceneAwake, LEAF_S, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);
