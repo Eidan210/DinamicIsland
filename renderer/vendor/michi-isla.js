@@ -62,6 +62,7 @@
     // Hey Michi terminó: lo que hizo (hasta 2 líneas) y, debajo, lo que dijiste
     heyEscucha: { w: 316, h: 116, r: 40 },
     heyRespuesta: { w: 340, h: 120, r: 40 },
+    avisoJuego: { w: 476, h: 92, r: 46 }, // mide lo que lleva (FIT.avisoJuego)
     iaRapida: { w: 452, h: 150, r: 38 },
     leyendo: { w: 400, h: 96, r: 34 },
     controlPC: { w: 384, h: 40, r: 20 },
@@ -4525,7 +4526,7 @@
     avisoAgua: { w: 372, h: 76, r: 38 }, bateria: { w: 372, h: 76, r: 38 }, avisoVista: { w: 392, h: 76, r: 38 }, avisoPostura: { w: 372, h: 84, r: 42 },
     avisoTarea: { w: 340, h: 72, r: 36 }, avisoAgenda: { w: 400, h: 76, r: 38 }, avisoSimple: { w: 320, h: 68, r: 34 },
   });
-  const VIVOS = new Set(['saludo', 'avisoTarde', 'avisoDia', 'avisoAgua', 'bateria', 'avisoVista', 'avisoPostura', 'avisoTarea', 'avisoAgenda', 'avisoSimple', 'heyRespuesta']);
+  const VIVOS = new Set(['saludo', 'avisoTarde', 'avisoDia', 'avisoAgua', 'bateria', 'avisoVista', 'avisoPostura', 'avisoTarea', 'avisoAgenda', 'avisoSimple', 'avisoJuego', 'heyRespuesta']);
   // Los datos de cada aviso (michi-avisos.js) van por separado: el que se va conserva los suyos mientras se apaga.
   const AV_DEMO = {
     avisoTarde: { title: 'Ya es tarde', sub: '¿Lo dejamos por hoy?' },
@@ -4923,6 +4924,118 @@
     L.S.forEach((o, i) => { const k = still ? 1 : seg(p, 0.32 + i * 0.07, 0.42), w = tw(ctx, o.l, 13, 500), x = i ? 0 : L.ic / 2; line(o.l, b.y + o.y + (1 - easeOut(k)) * 6, 13, 500, 'rgba(255,255,255,0.84)', k, 1, x); if (!i && L.ic && out > 0.5) heyIcon(ctx, n, cx - (w + L.ic) / 2 + 7, b.y + o.y - 0.5, c, still ? 1 : up(p, 0.4, 0.55), Math.max(0, p - 0.5)); });
     if (L.heard) { const k = still ? 1 : easeInOut(seg(p, 0.02, 0.5)), y = lerp(76, L.heard.y, k), a = still ? 1 : smooth(p / 0.25), z = lerp(1.14, 1, k); ctx.save(); ctx.globalAlpha *= a * out; ctx.translate(cx, b.y + y); ctx.scale(z, z); text(ctx, L.heard.l, 0, 0, 12.5, 500, C.text2, 'center'); ctx.restore(); }
   }
+  // ---------- Juego detectado: ¿Modo Bestia? ----------
+  // Una sola escena que cambia de fase sin cerrarse: te pregunta, espera el permiso de Windows y te dice si quedó activo.
+  const JG = { idle: [150, 104, 255], beast: [255, 106, 52], warn: [255, 159, 10] }, JG_BTN = 134, JG_MIN = 400, JG_MAX = 530;
+  const JG_DEMO = { name: 'Roblox', phase: 'offer', at: 0, left: 1 };
+  const JG_SAY = {
+    offer: (n) => [`¿Modo Bestia para ${n.name}?`, 'Más prioridad, menos cosas de fondo'],
+    permiso: () => ['Falta el permiso de Windows', 'Elige «Sí» en la ventana que se abrió'],
+    starting: () => ['Preparando Bestia…', 'Un momento'],
+    active: () => ['Modo Bestia activo', 'Al terminar, tus ajustes vuelven'],
+    error: (n) => ['Bestia no se activó', n.why || 'No se dio el permiso de Windows'],
+  };
+  const jgOf = (d) => (AS_PREV && d.avPrev && d.avPrev.avisoJuego) || (d.av && d.av.avisoJuego) || JG_DEMO;
+  // el círculo de Michi es concéntrico con la punta de la isla: su centro es el de la curva y deja el mismo aire arriba, abajo y a la izquierda
+  const jgR = (h) => h * 0.37, jgText = (h) => h / 2 + jgR(h) + 17;
+  // el nombre va en la pregunta; si no cabe, baja a su propio renglón y solo él se recorta
+  function jgLay(ctx, n) {
+    if (n.lay && n.lay.k === n.phase) return n.lay;
+    const [t1, sub] = JG_SAY[n.phase](n), offer = n.phase === 'offer', side = offer ? JG_BTN + 36 : 32, wide = (h) => JG_MAX - jgText(h) - side, H1 = offer ? 92 : 80, one = tw(ctx, t1, 16.5, 600) <= wide(H1), h = one ? H1 : 104, max = wide(h);
+    let T = [t1]; if (!one) { ctx.font = `600 16.5px ${FONT}`; const ws = offer ? wrap(ctx, t1, max) : [t1]; T = ws.length > 1 ? [fit(ctx, ws[0], max, 16.5, 600), ws.length === 2 && tw(ctx, ws[1], 16.5, 600) <= max ? ws[1] : `${fit(ctx, ws.slice(1).join(' ').replace(/\?$/, '') + '\u2009', max - 10, 16.5, 600)}?`] : [fit(ctx, t1, max, 16.5, 600)]; }
+    const s = fit(ctx, sub, max, 13, 500), w = Math.ceil(clamp(jgText(h) + Math.max(...T.map((l) => tw(ctx, l, 16.5, 600)), tw(ctx, s, 13, 500)) + side + 2, offer ? JG_MIN : 270, JG_MAX));
+    const L = { k: n.phase, T, sub: s, w, h }; if (n !== JG_DEMO) n.lay = L; return L;
+  }
+  FIT.avisoJuego = (ctx, d) => { const L = jgLay(ctx, jgOf(d)); SHAPES.avisoJuego.h = L.h; SHAPES.avisoJuego.r = L.h / 2; return L.w; };
+  ACT_BTN.avisoJuego = (w, h, d) => { const y = Math.round((h - 68) / 2); return jgOf(d).phase !== 'offer' ? [] : [{ id: 'game:yes', x: w - 19 - JG_BTN, y, w: JG_BTN, h: 34 }, { id: 'game:no', x: w - 19 - JG_BTN, y: y + 40, w: JG_BTN, h: 28 }]; };
+  // el mando, en los mismos cuadritos que Michi, con sus patitas encima
+  const PAD = ['..DDDDDDDDDDD..', '.DAWAAAAAAYAAD.', 'DAWWWADDDRAGAAD', 'DAAWAAAAAABAAAD', 'DAAADDDDDDDAAAD', '.DDD.......DDD.'];
+  function gamePad(ctx, g, dy, tap, c, lit) {
+    const px = g.px, [x0, y0] = g.at(7.5, 13.2), P = { D: '#2A2140', A: rgbs(c.map((v) => Math.round(lerp(v, 255, 0.2)))), W: '#fff', R: '#FF6B8B', Y: '#FFD257', G: '#63E08B', B: '#6BC1FF' };
+    ctx.save(); ctx.translate(0, dy);
+    if (lit > 0) glowDot(ctx, x0 + 7.5 * px, y0 + 2.6 * px, 13 * px, c, 0.5 * lit);
+    PAD.forEach((r, y) => [...r].forEach((q, x) => { if (q === '.') return; ctx.fillStyle = P[q]; ctx.fillRect(x0 + x * px - 0.2, y0 + y * px - 0.2, px + 0.4, px + 0.4); }));
+    for (let s = 0; s < 2; s++) { // las patitas
+      const x = x0 + (s ? 12.6 : -0.6) * px, y = y0 + (2.2 + 0.45 * Math.max(0, s ? tap : -tap)) * px;
+      ctx.fillStyle = '#3a2c28'; ctx.fillRect(x + 0.4 * px, y, 2.2 * px, 3.2 * px); ctx.fillRect(x, y + 0.5 * px, 3 * px, 2.2 * px); ctx.fillStyle = '#f6f2ec'; ctx.fillRect(x + 0.6 * px, y + 0.5 * px, 1.8 * px, 2.2 * px);
+    }
+    ctx.restore();
+  }
+  // Michi de frente para jugar: el mismo dibujo, con la cola guardada detrás. Así pesa igual a los dos lados
+  const TAIL = [[11, 21, '.OO'], [12, 21, 'OBSO'], [13, 21, 'OBSBO'], [14, 21, 'OBBSO'], [15, 21, 'OBBO'], [16, 19, 'BBBBBO'], [17, 18, 'BBBBBO']].map(([y, x, r]) => [y, x, r.replace('.', '')]);
+  function playPose() {
+    const P = kit().poses; if (P.jugando) return;
+    P.jugando = P.sentado.map((r, y) => (y === 16 ? '..........OBBBBBBBBO..........' : y === 17 ? '...........OLLBBLLO...........' : y === 18 ? '............OOOOOO............' : y === 13 || y === 14 ? '.........OBSBLLLLBSBO.........' : y > 10 && y < 16 ? (r.slice(0, 21) + '.........').slice(0, 30) : r));
+  }
+  // la figura completa, siempre sobre el eje del círculo: (x, y) es su centro de verdad
+  function jgMichi(ctx, x, y, h, o) {
+    playPose(); const px = h / 19, sx = x + 2 * px, g = seatGrid(sx, y, h), K = kit().palette; // «sentado» tiene la cola a un lado: su caja va dos cuadritos corrida
+    if (o.tail < 1 && o.tail >= 0) { const m = easeInOut(o.tail) * 7 * px; for (const [ty, tx, r] of TAIL) [...r].forEach((q, i) => { const [X, Y] = g.at(tx + i, ty); ctx.fillStyle = K[q]; ctx.fillRect(X - m - 0.2, Y - 0.2, px + 0.4, px + 0.4); }); }
+    kitten(ctx, 'jugando', x, y, h, 0, { look: o.look || 0, squash: o.squash || 0, breathe: o.breathe, blink: o.blink });
+    if (o.wear > 0) { ctx.save(); ctx.globalAlpha *= o.wear; ctx.translate(0, -(1 - easeOut(o.wear)) * 7); headphones(ctx, sx, y, h, rgbs(o.c)); ctx.restore(); }
+    beastFace(ctx, g, o.beast);
+    if (o.pad > 0) { ctx.save(); ctx.globalAlpha *= o.padA; gamePad(ctx, g, (1 - o.pad) * -22, o.tap, o.c, o.lit); ctx.restore(); }
+  }
+  function beastFire(ctx, g, k, t, still) {
+    if (k <= 0.01) return; const px = g.px, tt = still ? 3 : t, n2 = (c, sp, f) => 0.5 + 0.5 * Math.sin(c * f + tt * sp) * Math.cos(c * 1.7 - tt * sp * 0.63);
+    // lenguas de fuego: la silueta de Michi un poco más grande, con la punta que baila (tres capas, de fuera a dentro)
+    [['#D8362B', 3.4, 5.4, 0], ['#FF7A3C', 2.1, 3.7, 1], ['#FFC94D', 0.9, 2.0, 2.4]].forEach(([col, grow, tall, ph]) => {
+      ctx.fillStyle = col;
+      for (let c = 4; c <= 26; c += 0.5) {
+        const u = (c - 15.25) / (7.4 + grow), dome = 1 - u * u; if (dome <= 0) continue;
+        const top = 13 - (11.4 + grow * 0.55) * Math.sqrt(dome) - tall * k * Math.pow(n2(c + ph, 11, 1.55), 1.6) * (0.45 + 0.55 * dome), y = Math.round(top * 2) / 2, y1 = 13 + 5 * Math.sqrt(dome); const [X, Y] = g.at(c, lerp(y1, y, k)); ctx.fillRect(X - 0.2, Y, px * 0.5 + 0.4, (y1 - y) * k * px);
+      }
+    });
+    for (let i = 0; i < 12; i++) { const q = still ? 0.3 + rnd(i, 7) * 0.4 : ((t * (0.55 + rnd(i, 3) * 0.6) + rnd(i, 1)) % 1), c = 15 + (rnd(i, 5) - 0.5) * 20.5 + Math.sin(q * 6 + i) * 0.7, [X, Y] = g.at(Math.round(c * 2) / 2, Math.round(lerp(9, -5.5, q) * 2) / 2), s = (1 - q * 0.5) * px; ctx.save(); ctx.globalAlpha *= k * Math.sin(q * Math.PI); ctx.fillStyle = q < 0.5 ? '#FFD36B' : '#FF7A3C'; ctx.fillRect(X, Y, s, s); ctx.restore(); }
+  }
+  // la mirada: ojos encendidos y cejas en cuadritos, sin manchar la cara
+  function beastFace(ctx, g, k) {
+    if (k <= 0.01) return; const px = g.px, box = (c, f, w, h, col) => { const [x, y] = g.at(c, f); ctx.fillStyle = col; ctx.fillRect(x - 0.15, y - 0.15, w * px + 0.3, h * px + 0.3); };
+    ctx.save(); ctx.globalAlpha *= k; for (const c of [12, 17]) { const [x, y] = g.at(c + 1, 8); glowDot(ctx, x, y, 2.5 * px, [255, 120, 40], 0.7); box(c, 7, 2, 2, '#F0441F'); box(c + 0.5, 7, 1, 2, '#FFC23D'); }
+    [[11, 5.4], [12, 6], [13, 6.6], [19, 5.4], [18, 6], [17, 6.6]].forEach(([c, f]) => box(c, f, 1, 0.9, '#3a2c28')); ctx.restore();
+  }
+  CONTENT.avisoJuego = (ctx, b0, t, d) => {
+    // de una fase a otra la isla cambia de tamaño: todo va pegado a su borde de verdad en este cuadro
+    const n = jgOf(d), still = d.still, L = jgLay(ctx, n), e = d.edge && !still && !AS_PREV && pAt(d, t) > 0.6 ? d.edge : b0, b = { x: e.x, y: e.y, w: e.w, h: e.h, r: e.r }, p = pAt(d, t), T = tAt(d, t), out = leaving(d), q = still ? 9 : t - (n.at == null ? -9 : n.at), ph = n.phase, was = n.from, first = ph === 'offer', wait = ph === 'permiso' || ph === 'starting', on = ph === 'active' ? (still ? 1 : easeOut(seg(q, 0.02, 0.4))) : 0;
+    const cy = b.y + b.h / 2, kx = b.x + b.h / 2, R = jgR(b.h), h = R * 1.42; // Michi, el círculo y la punta de la isla comparten el centro
+    // la luz: violeta mientras pregunta; al decir que sí se va calentando hasta el fuego
+    const heat = ph === 'active' ? (still ? 1 : easeOut(seg(q, 0, 0.35))) : wait ? 0.45 * (still ? 1 : smooth(seg(q, was === 'permiso' ? -1 : 0.3, 0.5))) : 0;
+    const c = ph === 'error' ? JG.warn : JG.idle.map((v, i) => Math.round(lerp(v, JG.beast[i], heat))), flash = ph === 'active' && !still ? Math.exp(-q * 4) : 0, came = still ? 1 : up(p, 0.34, 0.55), inn = came * out;
+    ambient(ctx, b, kx, cy, 215 + 60 * flash, c, (0.4 + 0.06 * heat + 0.34 * flash) * smooth(p / 0.6));
+    if (ph === 'active' && !still) for (let i = 0; i < 2; i++) { const w = seg(q, i * 0.14, 0.8); if (w > 0 && w < 1) { stroke(ctx, 2.4 * (1 - w), rgbs([255, 170, 90], 0.8 * (1 - w))); ctx.beginPath(); ctx.arc(kx, cy, R + 130 * easeOut(w), 0, 7); ctx.stroke(); } }
+    // el círculo: su fondo, y un aro que lo cuenta todo (lo que falta para irse, la espera y el sí)
+    const RR = R * clamp(came, 0, 1.06) * (1 + (ph === 'active' && !still ? 0.05 * Math.sin(seg(q, 0, 0.45) * Math.PI) : 0));
+    if (RR > 1) {
+      ctx.save(); ctx.globalAlpha *= clamp(came * 1.5, 0, 1) * out; const gr = ctx.createRadialGradient(kx, cy, 0, kx, cy, RR); gr.addColorStop(0, rgbs(c.map((v) => Math.round(v * lerp(0.78, 0.46, heat))))); gr.addColorStop(1, rgbs(c.map((v) => Math.round(v * lerp(0.3, 0.17, heat))))); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(kx, cy, RR, 0, 7); ctx.fill();
+      stroke(ctx, 2.4, 'rgba(255,255,255,0.14)'); ctx.beginPath(); ctx.arc(kx, cy, RR, 0, 7); ctx.stroke(); const arc = (a, z, col) => { if (z - a < 0.01) return; stroke(ctx, 2.4, col); ctx.beginPath(); ctx.arc(kx, cy, RR, a, z); ctx.stroke(); }, top = -Math.PI / 2, all = Math.PI * 2, tint = rgbs(c.map((v) => Math.round(lerp(v, 255, 0.28)))), left = n.left == null ? 1 : n.left;
+      if (first) arc(top, top + all * clamp(left, 0, 1) * (still ? 1 : easeInOut(seg(p, 0.5, 0.6))), tint);
+      else if (wait) { const k = still ? 1 : easeInOut(seg(q, was === 'permiso' ? -1 : 0, 0.4)), a = still ? top : top + T * 3.4; arc(a, a + lerp(all * left, 1.7, k), tint); }
+      else arc(top, top + all * (still ? 1 : lerp(0.27, 1, easeInOut(seg(q, 0, 0.3)))), tint);
+      ctx.restore();
+    }
+    const g = seatGrid(kx + 2 * h / 19, cy, h); if (on > 0) { ctx.save(); ctx.globalAlpha *= out; beastFire(ctx, g, on * out * out, T, still); ctx.restore(); }
+    // Michi: guarda la cola, se pone los audífonos, atrapa el mando y juega. No se mueve de su centro
+    const playing = first ? !still && p > 1.2 && p < 3.2 : ph === 'active' && !still && q > 0.6 && q < 2.4, gone = ph === 'error' ? (still ? 1 : seg(q, 0.05, 0.25)) : 0;
+    jgMichi(ctx, kx, cy, h, { c, tail: still ? 1 : easeInOut(clamp((p - 0.03) / 0.52, 0, 1)) < 0.97 || AS_PREV ? -1 : seg(p, 0.55, 0.22), look: ph === 'permiso' ? 1 : 0, squash: ph === 'active' && !still ? -0.07 * Math.sin(seg(q, 0.02, 0.4) * Math.PI) : 0, breathe: playing ? 0 : 0.7, blink: on > 0.3 ? false : ph === 'error' && !still && q > 0.15 && q < 0.5 ? true : undefined, wear: still ? 1 : out * clamp((p - 0.6) / 0.22, 0, 1), beast: on * out, pad: still ? 1 - gone : up(p, 0.64, 0.5), padA: out * (1 - gone) * (still ? 1 : clamp((p - 0.64) / 0.1, 0, 1)), tap: playing ? Math.sin(T * 17) : 0, lit: Math.max(on * 0.7, playing ? 0.35 : 0.12, first ? 0 : seg(q, 0.3, 0.2) * Math.exp(-Math.max(0, q - 0.4) * 2.5)) });
+    if (ph === 'error') { ctx.save(); ctx.globalAlpha *= out; heyBadge(ctx, kx + R * 0.72, cy + R * 0.72, 9, JG.warn, true, still ? 9 : q - 0.12); ctx.restore(); }
+    // las letras; al cambiar de fase, las de antes se apagan primero y las nuevas entran
+    const words = (L2, a, k0) => { const tx = b.x + jgText(b.h), two = L2.T.length > 1, y1 = cy - (two ? 21 : 11.5); ctx.save(); ctx.globalAlpha *= a * out; const W = (dl) => (still ? 1 : (k0 - dl) / 0.55); L2.T.forEach((l, i) => wipeText(ctx, l, tx, y1 + i * 21, 16.5, 600, [255, 255, 255], 1, W(i * 0.06))); wipeText(ctx, L2.sub, tx, y1 + (two ? 21 : 0) + 23, 13, 500, [255, 255, 255], 0.74, W(0.14)); ctx.restore(); };
+    if (!first && n.old && q < 0.16 && !still) words(n.old, 1 - smooth(q / 0.14), 9);
+    words(L, 1, first ? p - 0.36 : q - 0.2);
+    // los botones: el sí, blanco; el no, del mismo ancho y apagado
+    const B = ACT_BTN.avisoJuego(b.w, b.h, { av: { avisoJuego: { phase: 'offer' } } });
+    if (first) {
+      ctx.save(); ctx.globalAlpha *= out; const hv = clamp((d.hov || {})['c:1'] || 0, 0, 1);
+      actButton(ctx, b, B[0], 0, d, still ? 1 : up(p, 0.36, 0.5), '#fff', () => { bolt(ctx, 7 - tw(ctx, 'Activar Bestia', 13.5, 600) / 2 - 9.77, 0, 15, '#000'); text(ctx, 'Activar Bestia', 7, 0.5, 13.5, 600, '#000', 'center'); });
+      actButton(ctx, b, B[1], 1, d, still ? 1 : up(p, 0.45, 0.5), 'rgba(255,255,255,0.11)', () => text(ctx, 'Ahora no', 0, 0.5, 12.5, 600, `rgba(255,255,255,${0.78 + 0.22 * hv})`, 'center'));
+      if (B[n.focus]) { const r = B[n.focus]; stroke(ctx, 1.8, rgbs(JG.idle)); rrect(ctx, b.x + r.x - 3, b.y + r.y - 3, r.w + 6, r.h + 6, r.h / 2 + 3); ctx.stroke(); } // el foco del teclado
+      ctx.restore();
+    } else if (!still && was === 'offer' && q < 0.42) { // el sí se vuelve una chispa que le llega a Michi
+      const r = B[0], bx = (n.btn || {}).x || b.x + b.w - 83, by = (n.btn || {}).y || cy - 15, m = easeInOut(seg(q, 0.1, 0.3)), s = easeInOut(seg(q, 0, 0.14)), w = lerp(r.w, 12, s), hh = lerp(r.h, 12, s), x = lerp(bx, kx, m), y = lerp(by, cy + R * 0.35, m) - Math.sin(m * Math.PI) * 12;
+      glowDot(ctx, x, y, 30 + 10 * m, [255, 170, 100], 0.8 * s); ctx.fillStyle = '#fff'; rrect(ctx, x - w / 2, y - hh / 2, w, hh, hh / 2); ctx.fill();
+    }
+  };
+
   // ---------- La isla ----------
   function Island(opts) {
     opts = opts || {};
@@ -5086,7 +5199,7 @@
         kin = Math.min(kin, easeOut(clamp((0.45 - left) / 0.4, 0, 1)));
       }
     }
-    if (this.prev === 'heyRespuesta' && this.state !== 'heyEscucha' && !this.data.still) kin = Math.min(kin, clamp((since - 0.3) / 0.25, 0, 1)); // la hora espera a que Michi pase por delante
+    if ((this.prev === 'avisoJuego' || (this.prev === 'heyRespuesta' && this.state !== 'heyEscucha')) && !this.data.still) kin = Math.min(kin, clamp((since - (this.prev === 'avisoJuego' ? 0.44 : 0.3)) / (this.prev === 'avisoJuego' ? 0.22 : 0.25), 0, 1)); // la hora espera a que Michi pase por delante
     if (swap) { const e = backOut(kin); this.drawContent(ctx, this.state, easeOut(kin), lerp(0.985, 1, easeOut(kin)), 4 * (1 - easeOut(kin)), 30 * this.tabDir * (1 - e)); }
     else this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
     if (roam) { CAT_MUTE = MOON_MUTE = false; this.roam(ctx, since); }
@@ -5106,6 +5219,12 @@
         ctx.fillStyle = '#fff'; stroke(ctx, 1.2, '#000'); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 16); ctx.lineTo(4.5, 12); ctx.lineTo(8, 19); ctx.lineTo(10.5, 18); ctx.lineTo(7, 11); ctx.lineTo(12.5, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
       } }
+  };
+
+  // «Juego detectado»: de una fase a la siguiente sin cerrar el aviso (el ancho nuevo lo toma quien lo dibuja, con fitWidth)
+  Island.prototype.gamePhase = function (ctx, phase, extra) {
+    const d = this.data, a = d.av.avisoJuego, r = ACT_BTN.avisoJuego(this.w.x, this.h.x, { av: { avisoJuego: { phase: 'offer' } } })[0], x0 = this.cx - this.w.x / 2;
+    d.av = { ...d.av, avisoJuego: { ...a, ...(extra || {}), phase, from: a.phase, at: this.t, old: jgLay(ctx, a), lay: null, btn: { x: x0 + r.x + r.w / 2, y: this.top + r.y + r.h / 2 } } };
   };
 
   // Michi viaja: sale de donde estaba, da un salto (o unos pasos si es lejos) y cae donde lo espera lo nuevo.

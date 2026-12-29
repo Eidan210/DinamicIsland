@@ -292,7 +292,7 @@ function computeShape(activities, now) {
   if (now < volumeUntil) return 'volume';
   // Los avisos no se van mientras tengas el ratón encima (para que te dé tiempo a leerlos).
   if (now < alertUntil || (state.shape === 'alert' && state.mouseInteractive && !alertDone)) return 'alert';
-  if (state.gaming?.prompt && now < state.gaming.prompt.expiresAt) return 'game-prompt';
+  if ((state.gaming?.prompt && now < state.gaming.prompt.expiresAt) || (state.gaming?.follow?.phase && now < (state.gaming.follow.until ?? Infinity))) return 'game-prompt';
   if (now < bannerUntil || (state.shape === 'banner' && state.mouseInteractive)) return 'banner';
   // Debajo de los avisos y la decisión: una tecla nunca los tapa.
   if (now < keysUntil) return 'keys';
@@ -437,7 +437,7 @@ function updateBubbles(activities) {
 /** Revisa la forma justo cuando caduque el saludo, un aviso, la celebración... */
 function scheduleShapeTimer(activities = getActivities(), now = Date.now()) {
   // isFinite: un aviso congelado por el cursor tiene alertUntil = Infinity y setTimeout(Infinity) salta al instante.
-  const upcoming = [keepAwakeUntil, greetingUntil, greetingUntil - GREETING_EXIT_MS, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt].filter(
+  const upcoming = [keepAwakeUntil, greetingUntil, greetingUntil - GREETING_EXIT_MS, chargingUntil, keysUntil, volumeUntil, bannerUntil, alertUntil, dropUntil, state.celebrateUntil, state.musicGraceUntil, state.aiDoneUntil, state.gaming?.prompt?.expiresAt, state.gaming?.follow?.until].filter(
     (time) => Number.isFinite(time) && time > now
   );
   if (state.settings.autoHideIdle && !activities.length && !state.isExpanded && !awake) {

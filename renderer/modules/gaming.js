@@ -32,6 +32,7 @@ function syncPrompt() {
   }
   if (!visible) return;
   text('gaming-invitation-name', offer?.name || 'Juego detectado');
+  el('gaming-invitation-accept').setAttribute('aria-label', `Activar modo Bestia para ${offer.name || 'este juego'}`);
   for (const id of ['gaming-invitation-accept', 'gaming-invitation-decline']) el(id).disabled = pendingAction;
 }
 
@@ -164,7 +165,7 @@ export function setGamingState(value) {
     el('island').dataset.gamingPhase = phase;
   }
   if (shown) render();
-  if (previous.phase !== value.phase || previous.prompt?.id !== value.prompt?.id) updateShape();
+  if (previous.phase !== value.phase || previous.prompt?.id !== value.prompt?.id || previous.follow?.phase !== value.follow?.phase) updateShape();
 }
 function syncVisibility() {
   const visible = state.isExpanded && getCurrentTab() === 'gaming' && !document.hidden && !fullscreenHidden && !appPaused;

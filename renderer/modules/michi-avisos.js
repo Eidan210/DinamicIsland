@@ -13,6 +13,7 @@
 import { state } from './state.js';
 import { showAlert, updateShape } from './island.js';
 import { drawSymbol } from './michi-simbolos.js';
+import { pressGame } from './michi-juego.js';
 
 const POUR_MS = 1500; // lo que tarda en verse caer el vaso y subir el nivel
 const AFTER_DRINK_MS = 2600;
@@ -134,6 +135,7 @@ export const pourLeft = (now = Date.now()) => Math.max(0, pourUntil - now);
 
 /** Un botón de la escena. `t`: el reloj del dibujo. Devuelve true si ya hizo su trabajo. */
 export function pressScene(proto, id, d, t) {
+  if (proto === 'avisoJuego') return pressGame(id);
   if (id.startsWith('aviso:')) {
     alertButtons()[Number(id.slice(6))]?.click();
     return true;

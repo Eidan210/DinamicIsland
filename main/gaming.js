@@ -8,6 +8,8 @@ const { spawn } = require('node:child_process');
 
 const BUSY = new Set(['starting', 'active', 'restoring']);
 const PROFILE = Object.freeze({ menu: 1, cpuProfile: 3, name: 'Alto FPS CPU + Anti-Picos', pCoreMHz: 3500, eCoreMHz: 2700, gpuTargetW: 50 });
+// La invitación del juego: lo que espera tu respuesta y, si dices que sí, cuánto se ve cómo terminó
+const OFFER_MS = 30000, DONE_MS = 3300, FAIL_MS = 3000;
 const num = (value, max = 100000) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : null;
 const clean = (value, length = 160) => typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').slice(0, length) : '';
 const gameName = value => clean(value, 80).trim().replace(/\.exe$/i, '').toLowerCase();
@@ -120,7 +122,10 @@ function createGamingController(options) {
   let poll = null;
   let lastCpu = os.cpus();
   let lastStatusAt = 0;
+  let denied = false; // Windows preguntó y no se le dio el permiso
   let promptTimer = null;
+  let follow = null; // la invitación aceptada: la isla cuenta el permiso de Windows y si Bestia quedó activo
+  let followTimer = null;
   const seenLaunches = new Set();
   const probes = new Set();
   let latestForeground = '';
@@ -131,6 +136,25 @@ function createGamingController(options) {
     if (promptTimer) cancelLater(promptTimer);
     promptTimer = null;
     status.prompt = null;
+  }
+  function endFollow() {
+    if (followTimer) cancelLater(followTimer);
+    followTimer = follow = null;
+  }
+  /** En qué va lo que aceptaste desde la isla: permiso → starting → active o error. Si se cancela, se deja de contar. */
+  function syncFollow() {
+    if (!follow) return;
+    const phase = status.phase === 'starting' && !lastStatusAt ? 'permiso' : status.phase;
+    if (phase === follow.phase) return;
+    if (!['permiso', 'starting', 'active', 'error'].includes(phase) || follow.phase === 'error') { endFollow(); return; }
+    if (followTimer) cancelLater(followTimer);
+    followTimer = null;
+    follow = { ...follow, phase, why: phase === 'error' ? (denied ? 'No se dio el permiso de Windows' : status.message) : '' };
+    if (phase !== 'active' && phase !== 'error') return;
+    const ms = phase === 'active' ? DONE_MS : FAIL_MS;
+    follow.until = clock() + ms;
+    followTimer = later(() => { endFollow(); publish(); }, ms);
+    followTimer?.unref?.();
   }
   async function probe(name) {
     if (options.probeGame) return options.probeGame(name);
@@ -168,33 +192,35 @@ function createGamingController(options) {
     seenLaunches.add(key);
     if (seenLaunches.size > 128) seenLaunches.delete(seenLaunches.values().next().value);
     clearPrompt();
+    endFollow();
     status.prompt = {
       id: crypto.randomBytes(12).toString('hex'), name: clean(message.title, 64).trim() || raw,
-      processName: raw, pid: running.pid, expiresAt: clock() + 30000,
+      processName: raw, pid: running.pid, expiresAt: clock() + OFFER_MS, lasts: OFFER_MS,
     };
-    promptTimer = later(() => { clearPrompt(); publish(); }, 30000);
+    promptTimer = later(() => { clearPrompt(); publish(); }, OFFER_MS);
     promptTimer?.unref?.();
     publish();
   }
   function respondToPrompt(id, accept) {
     if (!status.prompt || typeof id !== 'string' || id !== status.prompt.id) return getState();
     if (clock() >= status.prompt.expiresAt) { clearPrompt(); publish(); return getState(); }
+    const { name } = status.prompt;
     clearPrompt();
-    if (accept) return start();
+    if (accept) { endFollow(); follow = { id, name, phase: '', why: '', until: null }; return start(); }
     publish();
     return getState();
   }
 
   function getState() {
     return {
-      ...status, profile: { ...PROFILE }, source: {
+      ...status, follow: follow && { ...follow }, profile: { ...PROFILE }, source: {
         available: source.available, name: 'MODO BESTIA PRO', version: source.version || '',
         path: source.batPath, configuredGames: source.configuredGames, recoveryNeeded: source.recoveryNeeded,
         error: source.error || '', missing: source.missing === true,
       },
     };
   }
-  function publish() { if (!disposed) emit(getState()); }
+  function publish() { if (disposed) return; syncFollow(); emit(getState()); }
   function withSystem(sample) {
     const next = os.cpus();
     let total = 0; let idle = 0;
@@ -308,6 +334,7 @@ function createGamingController(options) {
     if (!job || job.child !== child) return;
     tick();
     const wasBusy = BUSY.has(status.phase);
+    denied = wasBusy && code === 1223;
     job = null;
     if (poll) timers.clearInterval(poll);
     poll = null;
@@ -334,6 +361,7 @@ function createGamingController(options) {
     io.writeFileSync(requestPath + '.pulse', String(clock()), 'utf8');
     status = { ...status, phase: action === 'restore' ? 'restoring' : 'starting', message: 'Autoriza MODO BESTIA en la ventana de Windows…', startedAt: null, events: [], warnings: [] };
     lastStatusAt = 0;
+    denied = false;
     const child = launch(options.powershell || 'powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', options.bridgePath,
       '-Mode', 'Launch', '-RequestPath', requestPath,
@@ -367,7 +395,7 @@ function createGamingController(options) {
       const checked = inspectSource(value, io);
       if (!checked.available) throw new Error(checked.error);
       stopObserver(); selectedPath = value; source = checked;
-      clearPrompt(); seenLaunches.clear();
+      clearPrompt(); endFollow(); seenLaunches.clear();
       io.mkdirSync(options.dataDir, { recursive: true });
       io.writeFileSync(preferencePath, JSON.stringify({ path: value }), 'utf8');
       status.phase = 'idle'; status.message = ''; publish(); startObserver();
@@ -378,6 +406,7 @@ function createGamingController(options) {
       if (job) { try { stop(); } catch { /* Missing heartbeat still triggers the worker's restoration watchdog. */ } }
       disposed = true; stopObserver();
       clearPrompt();
+      endFollow();
       if (poll) timers.clearInterval(poll);
       poll = null; // Worker watchdog independently restores on parent exit.
     },
@@ -386,6 +415,8 @@ function createGamingController(options) {
 
 let controller;
 let nativeGaming;
+let hidePrompt = null;
+const EXIT_MS = 900; // sobre un juego en pantalla completa, lo que tarda el aviso en recogerse antes de esconder la ventana
 
 function connectGamingHelper(helper) {
   let nextId = 0;
@@ -425,7 +456,10 @@ function getController() {
       native: nativeGaming,
       canOffer: () => { const { state } = require('./state'); return !state.isPaused && !state.isQuitting; },
       emit: value => {
-        require('./window').setGamingPromptVisible(Boolean(value.prompt));
+        const { setGamingPromptVisible } = require('./window');
+        clearTimeout(hidePrompt);
+        if (value.prompt || value.follow?.phase) setGamingPromptVisible(true);
+        else hidePrompt = setTimeout(() => setGamingPromptVisible(false), EXIT_MS);
         sendToRenderer('gaming:state', value);
       },
     });

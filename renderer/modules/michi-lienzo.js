@@ -42,6 +42,7 @@ import { onSegmentChange } from './clip-page.js';
 import { drawDropOver } from './michi-bandeja.js';
 import { OPEN_SHAPES, canOpen, enters, feedActivity, isAnswer, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { feedScene, isScene, pickScene, pressScene } from './michi-avisos.js';
+import { feedGame } from './michi-juego.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { drawLineField } from './campo-dibujado.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu, drawOutputButton } from './michi-panel.js';
@@ -84,7 +85,7 @@ const HITS = {
   heyRespuesta: (w) => [{ x: w - 26, y: 24, r: 16, id: 'voice-cancel' }],
 };
 // Estados en los que un clic fuera de los botones no abre el panel
-const NO_OPEN = new Set(['llamada', 'dictado', 'heyEscucha', 'heyRespuesta']);
+const NO_OPEN = new Set(['llamada', 'dictado', 'heyEscucha', 'heyRespuesta', 'avisoJuego']);
 
 let canvas = null;
 let ctx = null;
@@ -159,8 +160,8 @@ function pick() {
     return scene ? ['lienzo', scene] : ['html', ''];
   }
   if (shape === 'charging') return ['lienzo', 'bateria'];
-  // juego detectado: la tarjeta de HTML con una vuelta de luz al aparecer
-  if (shape === 'game-prompt') return ['mixto', 'juego'];
+  // juego detectado: Michi pregunta y luego cuenta si Bestia quedó activo (michi-juego.js)
+  if (shape === 'game-prompt') return ['lienzo', 'avisoJuego'];
   if (shape === 'volume') return ['lienzo', 'nivel'];
   if (shape === 'keys') return ['lienzo', 'aviso'];
   if (shape === 'drop') return ['lienzo', 'soltar'];
@@ -358,7 +359,7 @@ function feed(d, t, now, dt = 1 / 60) {
     d.budsHasCase = document.getElementById('alert')?.dataset.kind === 'airpods';
   }
   if (isScene(proto)) {
-    const old = feedScene(proto, d);
+    const old = proto === 'avisoJuego' ? feedGame(isl, ctx, now) : feedScene(proto, d);
     if (old && isl.state === proto && isl.t - isl.changedAt > 0.1 && !d.still) isl.again(old); // otro aviso de la misma clase: entra como nuevo
   }
   if (proto === 'nivel') {
@@ -616,7 +617,7 @@ function syncSmart() {
   const stage = document.getElementById('stage');
   if (!stage || !island) return;
   const want = state.settings?.smartIsland === true && !state.isExpanded && !state.aiQuickOpen
-    && !['voice', 'decision', 'call', 'timer'].includes(state.shape)
+    && !['voice', 'decision', 'call', 'timer', 'game-prompt'].includes(state.shape)
     && (smart.fullscreen || state.gaming?.phase === 'active' || smart.idle);
   // con un juego o pantalla completa un poco más chiquita que tras un rato sin usarla
   const scale = smart.fullscreen || state.gaming?.phase === 'active' ? SMART_SCALE : 0.84;
@@ -826,8 +827,6 @@ function glowTarget() {
   }
   // dictado listo: una vuelta de luz al terminar y luego queda suave en el borde
   if (proto === 'dictado') return mode === 'mixto' && performance.now() - (glow.since || 0) < 1200 ? 0.8 : 0.3;
-  // aviso de juego: la misma luz que Texto copiado y Preguntar mientras se ve
-  if (proto === 'juego') return 1;
   // Leer pantalla (como el borrador): la luz pasa al llegar y la isla queda quieta (no gasta);
   // vuelve mientras Michi piensa una respuesta, traduce o mira la imagen
   if (proto === 'lectura') {
@@ -1252,7 +1251,7 @@ function drawMixed(t) {
     const energy = proto === 'dictado' ? 0.2 : glow.target >= 1 ? 0.45 : 0;
     // el muelle puede pasarse un poco de 1: brilla un instante de más, como un latido
     const k = Math.max(0, glow.k);
-    if (proto === 'iaRapida' || proto === 'lectura' || proto === 'juego' || proto === 'panel') {
+    if (proto === 'iaRapida' || proto === 'lectura' || proto === 'panel') {
       // IA rápida en todas sus formas (preguntar, pantalla, texto copiado, traductor): la misma luz
       // del panel de IA y del borrador, un 15 % más brillante
       // exactamente como la IA rápida compacta: allí la luz se pinta recortada a la forma de la isla
@@ -1583,7 +1582,7 @@ export function initMichiLienzo() {
   document.addEventListener('pointerdown', () => hovered?.classList.add('mi-press'), { passive: true });
   window.addEventListener('pointerup', () => hovered?.classList.remove('mi-press'), { passive: true });
   document.addEventListener('pointerleave', () => { markHover(null); closeSoon(); });
-  onShapeChange(() => { apply(); alreadyIn(); });
+  onShapeChange(() => { apply(); alreadyIn(); if (proto === 'avisoJuego') wake(); });
   // lo copiado, la bandeja, sus fotos y lo que escribes en «Buscar»: con «reducir movimiento» la isla
   // no pinta sola, así que cada cambio pide su cuadro
   onTrayChange?.(() => wake());

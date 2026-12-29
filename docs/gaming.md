@@ -10,7 +10,7 @@ Cuando el script confirma una sesión activa, la tarjeta Bestia, sus controles, 
 
 Notch utiliza el seguimiento de ventanas de WinHelper para reconocer un juego de `games_config.json` al entrar en primer plano. Solo entonces consulta su proceso y hora de inicio, sin activar la telemetría de GPU ni solicitar privilegios.
 
-La isla muestra **Activar Bestia** y **Ahora no**. La invitación dura 30 segundos; aceptar inicia tu perfil 1 → 3 y solicita UAC. Rechazar, dejarla vencer o cambiar a otra aplicación cierra el aviso. No se repite para esa ejecución del juego. Si lo cierras y vuelves a abrir, puede ofrecerlo de nuevo. Los cambios en la lista se detectan sin reiniciar Notch.
+La isla muestra **Activar Bestia** y **Ahora no**. La invitación dura 30 segundos (el aro de Michi se va gastando); aceptar inicia tu perfil 1 → 3 y solicita UAC. Después del sí, el mismo aviso espera el permiso de Windows y dice si Bestia quedó activo o por qué no, y se va solo a los 3 segundos. Rechazar, dejarla vencer o cambiar a otra aplicación cierra el aviso. No se repite para esa ejecución del juego. Si lo cierras y vuelves a abrir, puede ofrecerlo de nuevo. Los cambios en la lista se detectan sin reiniciar Notch.
 
 El aviso respeta la pausa de la isla y puede mostrarse sobre pantalla completa sin tomar el foco ni abrir el panel. Dictado, llamadas, decisiones de IA y alertas importantes conservan prioridad. Los lanzadores cuyo nombre termina en `Launcher` no generan invitaciones.
 
