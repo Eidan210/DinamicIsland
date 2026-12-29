@@ -50,6 +50,7 @@ import { state } from './state.js';
 import { initIsland, keepAwakeFor, startLaunchGreeting, onLaunchGreeting, updateShape, onShapeChange } from './island.js';
 import { initPanel, onPanelChange } from './panel.js';
 import { initWelcome, startWelcome, welcomePending } from './bienvenida.js';
+import { initTour } from './recorrido.js';
 import { initAutoCollapse } from './auto-collapse.js';
 import { initTabs, moveTabIndicator, applyTabShortcuts, getCurrentTab, onTabChange } from './tabs.js';
 import { initTopbarActions, applyTopbarShortcuts } from './topbar-actions.js';
@@ -148,6 +149,7 @@ async function init() {
   onShapeChange(syncBottomLightState);
   initPanel();
   initWelcome();
+  initTour();
   initAutoCollapse({ island: document.getElementById('island'), state, onPanelChange, collapse: () => window.notch.collapse() });
   initTabs();
   initStudio();

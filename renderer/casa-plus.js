@@ -882,7 +882,8 @@ function initTandaJ() {
   notch.onSettingsChange?.((settings) => renderDesign(settings));
   void Promise.all([notch.getSettings?.(), notch.plus.knowMe?.()]).then(([settings, view]) => {
     renderDesign(settings);
-    if (view?.premium && settings && settings.setupDone !== true) openSetup();
+    // con el recorrido de la isla ya visto (modules/recorrido.js) no salta solo: sigue en su botón
+    if (view?.premium && settings && settings.setupDone !== true && settings.premiumTourDone !== true) openSetup();
   }).catch(() => {});
 }
 

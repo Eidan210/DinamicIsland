@@ -1717,3 +1717,41 @@ html[data-michi-marco="on"] #island .panel .composer::before { display: none; }
 
 /* «Copiar texto»: mientras se escanea la isla no se ve ni recibe el ratón (la pantalla del escaneo pinta su píldora) */
 :root[data-ocr-scan="true"] body { opacity: 0 !important; transition: none !important; pointer-events: none !important; }
+
+/* =============================================================================
+   El recorrido de Premium (modules/recorrido.js): mismo sitio y tamaño que la bienvenida.
+   Lo dibuja el lienzo; los botones de encima son de verdad y transparentes.
+   ============================================================================= */
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[open] {
+  position: fixed;
+  inset: var(--island-gap) auto auto 50%;
+  display: block;
+  width: var(--michi-dialog-width);
+  max-width: none;
+  height: var(--michi-dialog-height);
+  max-height: none;
+  margin: 0 0 0 calc(var(--michi-dialog-width) / -2);
+  padding: 0;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: var(--michi-lienzo-r, 46px) !important;
+  outline: 0;
+  background: #000 !important;
+  backdrop-filter: none;
+  box-shadow: none !important;
+  animation: welcome-in 220ms ease-out both;
+}
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-over="true"]::backdrop { animation: none; background: transparent; }
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-grows="now"] { clip-path: var(--grow-clip); opacity: var(--grow-cover, 1); }
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-grows="now"]::backdrop { animation: none; background: transparent; }
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-grows] { animation: none; }
+.michi-tour > :is(.tour-canvas, .tour-buttons) { position: absolute; top: 0; left: 50%; width: 640px; height: 300px; margin-left: -320px; }
+.michi-tour[data-grows="now"] > .tour-canvas { opacity: var(--grow-in, 1); transform: translateY(var(--grow-y, 0)) scale(var(--grow-scale, 1)); }
+.michi-tour .tour-buttons button { position: absolute; padding: 0; border: 0; border-radius: 18px; background: transparent; box-shadow: none; cursor: pointer; }
+/* el dibujo ya enciende y hunde sus botones: aquí solo hay sitio donde pulsar */
+:root #stage #island .michi-tour .tour-buttons button { filter: none; scale: none; box-shadow: none; }
+:root #stage #island .michi-tour .tour-buttons button:is(:focus, :focus-visible) { outline: 0 !important; }
+:root #stage #island .michi-tour[data-tabbing="true"] .tour-buttons button:focus { outline: 2px solid rgba(255, 255, 255, 0.6) !important; outline-offset: 2px; }
+.michi-tour .tour-live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tour-farewell { position: fixed; inset: 0; z-index: 60; width: 100vw; height: 100vh; pointer-events: none; }
+:root[data-reduce-motion="true"] .michi-dialog.michi-tour { animation: none !important; }

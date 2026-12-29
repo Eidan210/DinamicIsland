@@ -71,7 +71,7 @@ function iconFor(notice) {
 }
 
 /** Revisa lo que llega (de main.js o de esta página) para no fiarnos de nada raro. */
-const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file', 'show-window', 'weather-city'];
+const ACTION_TYPES = ['battery-saver', 'open-file', 'show-file', 'show-window', 'weather-city', 'tour-start', 'tour-later'];
 
 /** Botones del aviso (main/notice-actions-core.js decide qué hacen): hasta 2. */
 export function cleanNoticeActions(list) {
@@ -228,6 +228,8 @@ export function getAlertDuration(variant, notice = null) {
   if (notice?.duration) return notice.duration;
   if (notice?.kind === 'live' && notice.tone !== 'info') return LIVE_ALERT_MS;
   if (notice?.kind === 'chat') return 7000; // el comienzo de la respuesta: da tiempo a leerlo
+  if (notice?.key === 'premium-tour') return 12_000; // pregunta algo y sale una sola vez
+  if (notice?.key === 'tour-local') return 6000; // trae el atajo para probarla
   if (notice?.kind === 'commits') return 5200; // «Aún no hay commit hoy»
   if (['battery', 'calendar', 'schedule'].includes(notice?.kind)) return SCENE_MS;
   if (variant === 'accessory') return 4500;
@@ -1148,7 +1150,8 @@ export function initNotices() {
     // (y así el mismo clic que abrió el panel no la cierra al llegar al documento).
     if (expanded && openOnExpand) {
       setTimeout(() => {
-        if (state.isExpanded) openList();
+        // («Empezar», del aviso de Premium, abre el recorrido: la lista asomaba por detrás)
+        if (state.isExpanded && !$('tour')?.open) openList();
       }, OPEN_LIST_DELAY);
     } else if (!expanded) {
       closeList();

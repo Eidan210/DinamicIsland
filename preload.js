@@ -181,6 +181,15 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   openWelcome: () => ipcRenderer.send('notch:open-welcome'),
   showWelcome: () => ipcRenderer.invoke('welcome:show'),
   onShowWelcome: (callback) => subscribe('welcome:show', () => callback()),
+  /** El recorrido de Premium: qué hay descargado, empezar descargas, qué paso se ve y volver a él. */
+  tour: {
+    get: () => ipcRenderer.invoke('tour:get'),
+    download: (want) => ipcRenderer.invoke('tour:download', { voice: want?.voice === true, local: want?.local === true }),
+    view: (view, hold) => ipcRenderer.send('tour:view', String(view || ''), hold === true),
+    back: () => ipcRenderer.invoke('tour:back'),
+    onState: (callback) => subscribe('tour:state', callback),
+    onShow: (callback) => subscribe('tour:show', () => callback()),
+  },
   waitForLaunchWindow: () => ipcRenderer.invoke('notch:wait-launch-window'),
   finishLaunchGreeting: () => ipcRenderer.send('notch:launch-greeting-finished'),
 

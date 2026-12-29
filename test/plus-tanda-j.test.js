@@ -86,7 +86,7 @@ test('asistente: se abre una vez en Premium, se puede saltar y guarda setupDone'
     assert.ok(key in config.DEFAULT_SETTINGS);
   }
   const src = read('renderer/casa-plus.js');
-  assert.match(src, /view\?\.premium && settings && settings\.setupDone !== true\) openSetup\(\)/);
+  assert.match(src, /view\?\.premium && settings && settings\.setupDone !== true && settings\.premiumTourDone !== true\) openSetup\(\)/, 'con el recorrido de la isla ya visto no salta solo');
   assert.match(src, /setupDone: true/);
   assert.match(src, /'setup-skip'\)\?\.addEventListener\('click', \(\) => closeSetup\(true\)\)/);
 });

@@ -682,7 +682,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
     getState, download, cancelDownload: () => text.cancel(), generate, complete,
     getVisionState, downloadVision, cancelVisionDownload: () => vision.cancel(),
     visionReady: () => !engineMissing() && vision.state().phase === 'ready',
-    textReady, removePrevious,
+    textReady, removePrevious, hasCard,
     /** El nombre del modelo de texto que responde ahora. */
     textName: () => inUse().name,
     warm, setSectionOpen,

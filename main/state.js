@@ -33,6 +33,7 @@ const state = {
   isQuitting: false, // pasa a true cuando el usuario elige "Salir"
   isSystemShutdown: false, // pasa a true cuando Windows apaga o cierra sesión (conserva relaunch)
   dialogOpen: false,
+  tourHold: false, // el recorrido de Premium espera a que pruebes algo: un clic fuera no cierra el panel
   aiQuickOpen: false, // hay una ventana de Windows abierta (elegir archivos): el panel no se cierra
 };
 

@@ -154,6 +154,12 @@ function registerIpcHandlers() {
   onRendererRequest('notch:wait-launch-window', () => notchWindow.waitForLaunchWindow());
   onRendererMessage('notch:open-welcome', () => notchWindow.setExpanded(true));
   onRendererRequest('welcome:show', () => { sendToRenderer('welcome:show'); notchWindow.setExpanded(true); return true; }, { casa: true });
+  // El recorrido de Premium (main/recorrido.js)
+  const { getTour } = require('./recorrido');
+  onRendererRequest('tour:get', () => getTour().getState());
+  onRendererRequest('tour:download', (want) => getTour().download({ voice: want?.voice === true, local: want?.local === true }));
+  onRendererRequest('tour:back', () => getTour().back());
+  onRendererMessage('tour:view', (view, hold) => getTour().show(typeof view === 'string' ? view : '', hold === true));
   onRendererMessage('notch:launch-greeting-finished', () => notchWindow.finishLaunchGreeting());
   onRendererMessage('notch:set-mouse-interactive', (interactive) => notchWindow.setMouseInteractive(interactive === true));
   onRendererMessage('notch:expand', () => notchWindow.setExpanded(true));

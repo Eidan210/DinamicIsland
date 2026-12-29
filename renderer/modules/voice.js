@@ -306,7 +306,12 @@ export function initVoice() {
 
   // Conexión con los eventos IPC desde preload
   if (window.notch.voice) {
-    window.notch.voice.onStatus(payload => { statusGeneration++; handleVoiceStatus(payload); });
+    window.notch.voice.onStatus(payload => {
+      statusGeneration++;
+      // el recorrido de Premium ya explica que no hay micrófono (recorrido.js): sin tarjeta de error por delante
+      if (state.tourMic && ['mic_permission_denied', 'no_microphone'].includes(payload?.error)) return;
+      handleVoiceStatus(payload);
+    });
     window.notch.voice.onLevel(handleVoiceLevel);
     window.notch.voice.onTranscript(handleVoiceTranscript);
     window.notch.voice.onPartial?.(handleVoicePartial);

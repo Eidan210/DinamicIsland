@@ -652,7 +652,8 @@ const GHOST_MS = 210;
 const GHOST_IN_MS = 90; // dentro de la tarjeta nueva el cuadro viejo se va mucho antes
 let ghost = null;
 const GROW_S = 0.9;
-let follower = null; // la ventana que crece con la isla (followIsland)
+let follower = null; // la ventana que crece con la isla (followIsland; con data-soon, lo suyo entra casi al momento)
+let seenBox = null; // lo que medía la isla de HTML la última vez que se vio
 const QUICK_GLOW_BOOST = 1.15; // la luz de la IA rápida, un 15 % más que la del panel
 let closeTrim = 0;
 let lastUse = performance.now(), resting = false; // modo reposo de la RAM (ver checkRest)
@@ -710,8 +711,10 @@ function apply() {
   if (nextMode === 'lienzo') {
     if (!wasLienzo) {
       // la isla de HTML tenía otro tamaño: el dibujo arranca desde ahí y se estira con su muelle
-      const rect = island.getBoundingClientRect();
-      if (rect.width > 4) isl.snap(rect.width, rect.height, radiusOf(rect));
+      // (lo último que se vio: al abrir el panel, el HTML ya mide de golpe lo del panel grande y la isla daba un salto)
+      const rect = seenBox || island.getBoundingClientRect();
+      if (rect.width > 4) isl.snap(rect.width, rect.height, seenBox?.r ?? radiusOf(rect));
+      seenBox = null;
       isl.state = 'controlPC';
     }
     if ((nextProto === 'dictado' || nextProto === 'heyEscucha') && proto !== nextProto && proto !== 'dictado' && proto !== 'heyEscucha') { voiceStart = Date.now(); words.list = []; words.text = ''; }
@@ -1487,7 +1490,10 @@ export function initMichiLienzo() {
   };
   window.notch?.privacy?.getState?.().then(onPrivacy).catch(() => {});
   window.notch?.privacy?.onChange?.(onPrivacy);
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (privacy.mic || privacy.cam) wake(); }).observe(island);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    if (mode !== 'lienzo') { const { width, height } = island.getBoundingClientRect(); seenBox = { width, height, r: radiusOf({ width, height }) }; }
+    if (privacy.mic || privacy.cam) wake();
+  }).observe(island);
   island.addEventListener('click', onClick, true);
   initScrub();
   // Focus, descargas, reuniones…: al dejar el puntero sobre la isla cerrada se abre con sus detalles; al salir, vuelve
@@ -1655,6 +1661,19 @@ export function followIsland(dialog) {
   setTimeout(() => { if (follower === dialog) releaseFollower(); }, GROW_S * 1000 + 300);
 }
 
+/**
+ * Una tarjeta tapa el panel: Inicio, que está debajo, no se asoma mientras la isla cambia de tamaño.
+ * Al cerrarse, lo que se desvanece es la tarjeta (`canvas`, de w × h); al abrirse, sin `canvas`, no se pinta nada.
+ */
+export function veilIsland(canvas = null, w = 0, h = 0) {
+  if (!isl) return;
+  const image = canvas && Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+  image?.getContext('2d').drawImage(canvas, 0, 0);
+  const veil = isl.veil = { image, w, h };
+  setTimeout(() => { if (isl.veil === veil) isl.veil = null; }, 700);
+  wake();
+}
+
 /** Ya es del tamaño del panel. Queda en 'done': sin la marca, volvería a correr su animación de entrada. */
 function releaseFollower() {
   follower.dataset.grows = 'done';
@@ -1666,14 +1685,15 @@ function placeFollower() {
   if (!follower) return;
   const opening = isl.state.startsWith('panel'), q = opening ? isl.t - isl.changedAt : 0;
   const { w, h } = M.SHAPES[opening ? isl.state : 'panelInicio'];
-  const { smooth } = M.H, style = follower.style;
+  const { smooth } = M.H, style = follower.style, soon = follower.dataset.soon === 'true';
   if (!follower.open || q > GROW_S || (mode !== 'lienzo' && opening)) { releaseFollower(); return; }
   const W = Math.min(w, isl.w.x), H = Math.min(h, isl.h.x), side = ((w - W) / 2).toFixed(1);
   style.setProperty('--grow-clip', `inset(0 ${side}px ${(h - H).toFixed(1)}px round ${Math.min(isl.r.x, H / 2).toFixed(1)}px)`);
-  style.setProperty('--grow-cover', Math.min(1, q / 0.09).toFixed(3));
-  style.setProperty('--grow-in', smooth((q - 0.14) / 0.26).toFixed(3));
+  style.setProperty('--grow-cover', (soon ? 1 : Math.min(1, q / 0.09)).toFixed(3)); // ya desde el primer cuadro: si tarda, la isla no se ve vacía
+  style.setProperty('--grow-in', (soon ? 0.45 + 0.55 * smooth(q / 0.14) : smooth((q - 0.14) / 0.26)).toFixed(3));
   style.setProperty('--grow-y', `${((isl.h.x - h) / 2).toFixed(1)}px`);
-  style.setProperty('--grow-scale', (0.94 + 0.06 * smooth(q / 0.45)).toFixed(4));
+  // si se ve desde el principio, crece al paso de la isla: Michi nunca sale cortado por el borde
+  style.setProperty('--grow-scale', (soon ? Math.min(1, W / w, Math.max(0.6, H / h)) : 0.94 + 0.06 * smooth(q / 0.45)).toFixed(4));
 }
 
 /** La isla del instalador llegó con Michi lavándose: la de la app sigue por ahí, no dormido. */

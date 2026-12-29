@@ -5,12 +5,15 @@
 //  estás (para el clima) y cómo se abre. Todo se puede saltar y sale una vez:
 //  quien ya usaba Michi no la ve (main/config.js, `welcomeDone`).
 //  Ajustes › General › «Bienvenida de Michi» la abre otra vez.
+//  Con Premium, el tercer paso es el recorrido (recorrido.js): prepara la IA y
+//  la prueba de verdad, en vez de la lista de atajos.
 // =============================================================================
 
 import { $ } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange, claimPanelPopover, releasePanelPopover } from './panel.js';
 import { followIsland } from './michi-lienzo.js';
+import { prepareTour, startTour } from './recorrido.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 const FIRST_LOOK_MS = 900; // deja ver la isla cerrada antes de abrirse
@@ -43,6 +46,7 @@ let step = 0;
 let wanted = false; // queda por enseñar: sale en cuanto se abra el panel
 let busy = false;
 let raf = 0;
+let premium = false;
 
 const save = (key, value) => window.notch.saveSetting(key, value).catch(() => {});
 
@@ -60,6 +64,7 @@ function paint() {
 }
 
 function go(next) {
+  if (next === LAST && premium) { intoTour(); return; }
   step = next;
   paint();
   const target = step === 0 ? $('welcome-name') : step === 1 ? $('welcome-city') : $('welcome-next');
@@ -125,6 +130,13 @@ function close() {
   releasePanelPopover(close);
 }
 
+/** Con Premium sigue el recorrido, en el mismo sitio: esta tarjeta se va cuando él ya la tapa. */
+function intoTour() {
+  wanted = false;
+  void save('welcomeDone', true);
+  startTour({ closeWelcome: close });
+}
+
 function finish() {
   wanted = false;
   void save('welcomeDone', true);
@@ -164,6 +176,7 @@ function open({ growing = false } = {}) {
   $('welcome-tip-search').hidden = !search;
   if (search) $('welcome-key-voice').closest('li').hidden = true;
   busy = false;
+  if (premium) prepareTour(); // saber si hay tarjeta gráfica tarda un poco
   claimPanelPopover(close);
   delete dialog.dataset.grows;
   dialog.showModal();
@@ -187,7 +200,7 @@ export function initWelcome() {
   dialog = $('welcome');
   if (!dialog) return;
   $('welcome-form').addEventListener('submit', (event) => { event.preventDefault(); void next(); });
-  $('welcome-skip').addEventListener('click', () => { if (step === 0) finish(); else skipCity(); });
+  $('welcome-skip').addEventListener('click', () => { if (step > 0) skipCity(); else if (premium) intoTour(); else finish(); });
   $('welcome-city').addEventListener('input', () => { say(cityNote()); pickPlace([]); });
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(); }); // Esc: no insiste
   // la isla no debe leer estas teclas como suyas
@@ -197,5 +210,8 @@ export function initWelcome() {
   });
   // cerraste el panel a medias: vuelve la próxima vez que lo abras
   onPanelChange((expanded) => { if (expanded && wanted) open({ growing: true }); });
+  const learn = (edition) => { premium = edition === 'premium'; };
+  void window.notch.getEdition?.().then(learn).catch(() => {});
+  window.notch.onEditionChange?.(learn);
   window.notch.onShowWelcome?.(() => { wanted = true; if (state.isExpanded) open(); });
 }

@@ -315,6 +315,7 @@ if (!hasSingleInstanceLock) {
     store.initStore();
     // Hey Michi: escucha local de la palabra de activación (apagado hasta que se encienda en la Casa).
     require('./main/hey-michi').initHeyMichi();
+    require('./main/recorrido').initTour(); // Premium: ofrece el recorrido una vez a quien ya usaba Michi
     updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
     helper.onHelperMessage('fullscreen', (msg) => {
       const active = Boolean(msg && msg.active);

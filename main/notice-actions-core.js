@@ -11,12 +11,13 @@
 //    • show-file: lo enseña en el Explorador sin abrirlo.
 //    • show-window: trae al frente la terminal donde lanzaste un comando.
 //    • weather-city: abre Ajustes en la ciudad del clima.
+//    • tour-start y tour-later: el recorrido de Premium, ahora o nunca más.
 //  Sin Electron: lo prueba test/ideas-tanda-a.test.js.
 // =============================================================================
 
 'use strict';
 
-const TYPES = Object.freeze(['battery-saver', 'open-file', 'show-file', 'show-window', 'weather-city']);
+const TYPES = Object.freeze(['battery-saver', 'open-file', 'show-file', 'show-window', 'weather-city', 'tour-start', 'tour-later']);
 const NEEDS_FILE = new Set(['open-file', 'show-file']);
 const NEEDS_TOKEN = new Set([...NEEDS_FILE, 'show-window']);
 const MAX_TOKENS = 40;
@@ -78,6 +79,8 @@ function createActionRegistry({ randomToken, now = () => Date.now(), ttlMs = 6 *
     if (!TYPES.includes(type)) return { ok: false, error: 'Acción no válida.' };
     if (type === 'battery-saver') return handlers.batterySaver();
     if (type === 'weather-city') return handlers.weatherCity();
+    if (type === 'tour-start') return handlers.tourStart();
+    if (type === 'tour-later') return handlers.tourLater();
     const entry = typeof token === 'string' ? tokens.get(token) : null;
     if (!entry || entry.type !== type) return { ok: false, error: 'Este aviso ya no tiene esa acción.' };
     if (type === 'open-file') {

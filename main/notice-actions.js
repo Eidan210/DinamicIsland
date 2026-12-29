@@ -25,6 +25,8 @@ function handlers() {
       require('./casa-clawd').openCasaClawd('sec-widgets');
       return { ok: true };
     },
+    async tourStart() { return require('./recorrido').getTour().start(); },
+    async tourLater() { return require('./recorrido').getTour().dismiss(); },
     async openFile(file) {
       if (!fs.existsSync(file)) return { ok: false, error: 'El archivo ya no está.' };
       const error = await shell.openPath(file);

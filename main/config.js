@@ -76,6 +76,7 @@ const DEFAULT_SETTINGS = {
   christmasDecor: false, // detalles navideños discretos en la isla y la Casa
   greeting: true, // saludo de buenos días, tardes o noches al abrir Michi
   welcomeDone: true, // false: falta la bienvenida de la primera vez (lo pone keepOldDefaultsOnce)
+  premiumTourDone: false, // el recorrido de Premium ya se ofreció o se vio (main/recorrido.js)
   greetingName: '', // cómo te llama Michi en el saludo (vacío = sin nombre)
   islandClock: true, // hora junto a Clawd en la isla compacta; false vuelve a centrarlo
   closedIslandContent: 'auto', // 'auto', 'mascot', 'clock', 'date' o 'both' en la isla cerrada
@@ -645,6 +646,7 @@ function validateSettings(data) {
   result.springBounce = ['suave', 'normal', 'vivo'].includes(result.springBounce) ? result.springBounce : 'normal';
   result.setupDone = result.setupDone === true;
   result.welcomeDone = result.welcomeDone !== false;
+  result.premiumTourDone = result.premiumTourDone === true;
   result.desktopWidgetItems = require('./plus/widgets-core').cleanItems(result.desktopWidgetItems);
   result.desktopWidgetCorner = require('./plus/widgets-core').cleanCorner(result.desktopWidgetCorner);
   for (const key of ['focusBlockApps', 'focusBlockSites']) {
