@@ -1,10 +1,11 @@
 import { playClipboardMotion } from './clipboard-motion.js';
 
+const INLINE = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*/g;
+
 // Responses are provider-controlled. Build DOM nodes and insert their contents as text.
 function appendInline(parent, text) {
-  const tokens = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*/g;
   let last = 0;
-  for (const match of text.matchAll(tokens)) {
+  for (const match of text.matchAll(INLINE)) {
     if (match.index > last) parent.append(text.slice(last, match.index));
     const [, code, bold, boldAlt, emphasis] = match;
     const element = document.createElement(code ? 'code' : emphasis ? 'em' : 'strong');
@@ -182,3 +183,6 @@ export function renderMarkdown(text) {
   }
   return fragment;
 }
+
+// La conversación dibujada (michi-texto.js) lee las respuestas con estas mismas reglas.
+export { INLINE, FENCE, HEADING, LIST_ITEM, QUOTE, tableCells, tableHeaders };

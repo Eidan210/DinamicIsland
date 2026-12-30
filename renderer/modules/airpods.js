@@ -18,6 +18,38 @@ const isAirPods = device => /airpods/i.test(device?.name || '') && !/airpods\s*m
 
 export function setAirPodsState(next) { telemetry = next && typeof next === 'object' ? next : {};render(); }
 
+/** Cuándo se leyó la batería, en pocas palabras. */
+function batteryAge(updatedAt, source, now = Date.now()) {
+  const minutes = Math.floor((now - (updatedAt || 0)) / 60000);
+  if (!(updatedAt > 0) || minutes < 0) return 'Sin lectura reciente';
+  const when = minutes < 1 ? 'ahora' : minutes < 60 ? `hace ${minutes} min` : `hace ${Math.floor(minutes / 60)} h`;
+  return `${source === 'nearby' ? 'Batería aprox.' : 'Batería'} · ${when}`;
+}
+
+/** Lo mismo que enseña esta página, para la pantalla dibujada (michi-audifonos.js). */
+export function getAirPodsView() {
+  const devices = state.audio?.devices || [], device = devices.find(item => isAirPods(item) && item.isDefault) || devices.find(isAirPods);
+  const connected = Boolean(device || telemetry.connected), status = telemetry.controlStatus || 'unavailable';
+  const recent = Date.now() - (telemetry.updatedAt || 0) < 120000;
+  const nearby = !connected && telemetry.source === 'nearby' && recent;
+  return {
+    name: telemetry.name || device?.name || 'AirPods Pro 2',
+    connected, nearby, status,
+    isOutput: Boolean(device?.isDefault),
+    otherOutput: Boolean(device && !device.isDefault),
+    output: devices.find(item => item.isDefault)?.name || '',
+    switching: Boolean(state.audio?.pendingId),
+    ambiguous: telemetry.status === 'ambiguous',
+    canControl: telemetry.connected === true && telemetry.canControlNoise === true,
+    canRepair: !$('airpods-repair').hidden,
+    needsSetup: !$('airpods-setup').hidden,
+    allowOff: telemetry.allowOff === true,
+    mode: telemetry.mode || '', pending: pendingMode, failure, refreshing, repairing,
+    battery: telemetry.battery || null,
+    age: refreshing || telemetry.status === 'scanning' ? 'Buscando…' : connected || nearby ? batteryAge(telemetry.updatedAt, telemetry.source) : 'Sin lectura reciente',
+  };
+}
+
 function render() {
   const previousMode = pane.dataset.mode;
   const previouslyConnected = pane.dataset.connected === 'true';

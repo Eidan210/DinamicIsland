@@ -220,6 +220,34 @@ function extractDiff(toolName, input = {}, cwd = '') {
   };
 }
 
+/**
+ * El número de línea de cada renglón del cambio, si la herramienta lo cuenta al terminar (Claude Code manda
+ * `structuredPatch` con dónde empieza cada trozo). Si no viene, el cambio se queda sin números.
+ */
+function numberLines(diff, patch) {
+  if (!diff || !Array.isArray(patch)) return diff;
+  const rows = [];
+  for (const hunk of patch) {
+    let before = Number(hunk?.oldStart), after = Number(hunk?.newStart);
+    if (!Number.isFinite(before) || !Number.isFinite(after) || !Array.isArray(hunk.lines)) continue;
+    for (const raw of hunk.lines) {
+      const line = String(raw), kind = line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : line[0] === ' ' ? 'ctx' : '';
+      if (!kind) continue; // «\\ No newline at end of file»
+      rows.push({ kind, text: clip(line.slice(1).replace(/\r$/, ''), MAX_DIFF_LINE_LEN), n: kind === 'del' ? before : after });
+      if (kind !== 'add') before += 1;
+      if (kind !== 'del') after += 1;
+    }
+  }
+  let at = 0;
+  for (const line of diff.lines) {
+    const found = rows.findIndex((row, i) => i >= at && row.kind === line.kind && row.text === line.text);
+    if (found < 0) continue;
+    line.n = rows[found].n;
+    at = found + 1;
+  }
+  return diff;
+}
+
 /** Las líneas de error interesantes de una compilación que falló (máximo 3). */
 function errorLines(text) {
   return String(text || '')
@@ -470,7 +498,7 @@ function applyEvent(session, payload, now = Date.now()) {
       let diff = null;
       if (EDIT_TOOLS.has(toolName)) {
         addFile(session, input.file_path || input.notebook_path || input.path, session.cwd);
-        diff = extractDiff(toolName, input, session.cwd);
+        diff = numberLines(extractDiff(toolName, input, session.cwd), payload.tool_response?.structuredPatch);
         if (diff) upsertDiff(session, diff);
       }
       if (SHELL_TOOLS.has(toolName)) {
@@ -836,6 +864,7 @@ module.exports = {
   stepOf,
   describeTool,
   extractDiff,
+  numberLines,
   errorLines,
   createSession,
   applyEvent,

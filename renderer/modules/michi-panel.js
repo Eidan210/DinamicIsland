@@ -37,6 +37,9 @@ import { closeList, drawList, drawOutputButton, feedList, hasNotices, initLists,
 import { agendaField, agendaHits, agendaList, agendaMoving, agendaWheel } from './michi-agenda.js';
 import { syncPanelSkin } from './michi-fondo.js';
 import { setPageOpener } from './notices.js';
+import { closeDetail, connecting, detailOpen, feedSessions, filtered, openDetail, otherField, resetSessions, sessionsHits, sessionsKey, sessionsMoving, sessionsWheel, setConnecting } from './michi-sesiones.js';
+import { budsHits, explainOff, feedBuds, offLocked, resetBuds } from './michi-audifonos.js';
+import { CHARLA_H, charlaField, charlaHits, charlaMenu, charlaMoving, charlaOpen, charlaShift, charlaWheel, closeCharla, closePlus, dropCharla, feedCharla, openCharla, resetCharla } from './michi-charla.js';
 import { HERO, pileData, pileHits, pileMoving, pileOnClock, pileWheel } from './michi-pila.js';
 
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
@@ -111,8 +114,9 @@ const IA_LINE = 22, IA_MAX_EXTRA = 4;
 const iaScroll = { y: 0, target: 0, max: 0, id: '' };
 let iaMeasure = null;
 const IA_BASE_H = 362; // con la fila de atajos (antes 300)
-export function iaGrow() { return M?.SHAPES?.panelIA ? M.SHAPES.panelIA.h - IA_BASE_H : 0; }
-export function iaScrolling() { return Math.abs(iaScroll.target - iaScroll.y) > 0.3 || Math.abs(memTarget - memK) > 0.003; }
+let iaMore = 0; // lo que la respuesta hace crecer la vista corta
+export function iaGrow() { return iaMore; }
+export function iaScrolling() { return charlaMoving() || Math.abs(iaScroll.target - iaScroll.y) > 0.3 || Math.abs(memTarget - memK) > 0.003; }
 /** La rueda sobre la respuesta del panel de IA: baja o sube el texto. Devuelve si la usó. */
 function iaWheel(dy) {
   if (iaScroll.max <= 0) return false;
@@ -129,7 +133,8 @@ export function panelWheel(proto, event) {
     const rect = $('island').getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
     return x > HERO.x && x < HERO.x + HERO.w && y > HERO.y && pileWheel(event.deltaY);
   }
-  if (proto === 'panelIA') return iaWheel(event.deltaY);
+  if (proto === 'panelIA') return charlaOpen() ? (event.target === $('chat-input') && noteWheel(event.target, event.deltaY)) || charlaWheel(event.deltaY) : iaWheel(event.deltaY);
+  if (proto === 'panelSesiones' && sessionsWheel(event)) return true;
   if (proto === 'panelSesiones') return permWheel(event.deltaY);
   if (proto === 'panelNotas') return noteWheel($('note-text'), event.deltaY);
   if (proto === 'panelAgenda') return agendaWheel(event.deltaY);
@@ -190,7 +195,7 @@ export function panelProto() {
   if (tab !== lastTab) { lastTab = tab; fullView = ''; menu.open = false; models.open = false; closeList(); }
   // la lista de avisos (al pulsar un aviso o con la campana) está en la página: dibujado encima, el panel la tapaba
   if ($('notices')?.classList.contains('is-open')) return '';
-  if (state.airpodsOpen) return fullView === 'airpods' ? '' : 'panelAudifonos';
+  if (state.airpodsOpen) return 'panelAudifonos';
   if (tab === 'note' && notePart() !== 'note') fullView = 'note';
   if (fullView === tab) return '';
   // Formularios y detalles que el borrador no dibuja: se ven con su página de siempre
@@ -198,12 +203,15 @@ export function panelProto() {
   if (tab === 'clipboard' && $('clip-detail') && !$('clip-detail').hidden) return '';
   if (tab === 'clipboard' && getSegment() === 'files') return 'panelBandeja';
   // Sesiones de Claude Code: dibujadas como el borrador («Ver detalles» abre la página completa)
-  if (tab === 'ai' && $('ai')?.dataset.mode === 'sessions') return state.ai.sessions.length ? 'panelSesiones' : 'panelSesionesVacio';
+  if (tab === 'ai' && $('ai')?.dataset.mode === 'sessions') return state.ai.sessions.length && !connecting() ? 'panelSesiones' : 'panelSesionesVacio';
   return PANEL_OF[tab] || '';
 }
 
 export function resetPanel() {
   fullView = '';
+  resetCharla(true);
+  closeDetail();
+  setConnecting(false);
   menu.open = false;
   models.open = false;
   closeList();
@@ -228,7 +236,7 @@ export function hoverBusy(still = false) {
 export function menuOpen() {
   // también el menú de modelos de la IA: mientras se ve, los campos de texto no van encima
   // (si no, el puntero mostraba el cursor de escribir y el clic caía en el cuadro de abajo)
-  return menu.open || menu.k > 0.01 || models.open || models.k > 0.01 || listOpen();
+  return menu.open || menu.k > 0.01 || models.open || models.k > 0.01 || listOpen() || charlaMenu();
 }
 
 // -----------------------------------------------------------------------------
@@ -387,7 +395,7 @@ let memK = 0;
 let memTarget = 0;
 let iaClock = 0;
 
-function aiData(d, t, dt) {
+function aiData(d, t, dt, extra) {
   iaClock = t;
   const provider = $('ai')?.dataset.provider || state.chat.provider || 'gemini';
   const msgs = state.chat.messages || [];
@@ -439,19 +447,22 @@ function aiData(d, t, dt) {
     iaMeasure.font = '450 13.5px Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
     lines = M.H.wrap(iaMeasure, ansText, 640 - 44 - 24).length;
   }
-  const extra = clamp(lines - 2, 0, IA_MAX_EXTRA);
-  if (M?.SHAPES?.panelIA) M.SHAPES.panelIA.h = IA_BASE_H + extra * IA_LINE;
+  const more = clamp(lines - 2, 0, IA_MAX_EXTRA);
+  iaMore = more * IA_LINE;
   if (answer?.id !== iaScroll.id) { iaScroll.id = answer?.id || ''; iaScroll.y = iaScroll.target = 0; }
   iaScroll.max = Math.max(0, (lines - 2 - IA_MAX_EXTRA) * IA_LINE);
   iaScroll.target = clamp(iaScroll.target, 0, iaScroll.max);
   iaScroll.y += (iaScroll.target - iaScroll.y) * Math.min(1, dt * 14);
-  d.ia.grow = extra * IA_LINE;
+  d.ia.grow = more * IA_LINE;
   d.ia.lines = lines;
   d.ia.scroll = iaScroll.y;
   d.ia.scrollMax = iaScroll.max;
   d.ia.tools = iaTools();
   d.ia.revealAt = answer ? reveal.at : null;
   d.ia.revealFrom = answer ? reveal.from : 0;
+  // la conversación entera, dentro del mismo panel (michi-charla.js)
+  feedCharla(d, t, dt, { ctx: extra.ctx, isl: extra.isl, still: d.still, grow: iaMore, failed: failed?.id, fix: d.ia.chips.filter((c) => c in IA_FIX) });
+  if (M?.SHAPES?.panelIA) M.SHAPES.panelIA.h = charlaOpen() ? CHARLA_H : IA_BASE_H + iaMore;
 }
 
 // -----------------------------------------------------------------------------
@@ -490,6 +501,13 @@ function orderedSessions() {
   return [...state.ai.sessions].sort((a, b) => (rank[a.status] ?? 5) - (rank[b.status] ?? 5) || (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
+/** Con el detalle abierto las tarjetas no cambian de sitio bajo el puntero, salvo que la que te necesita no se vea. */
+function steadyOrder(list) {
+  const old = ss.order || [], place = new Map(old.map((id, i) => [id, i]));
+  if (detailOpen() && old.length && !list.some((s) => s.status === 'waiting' && (place.get(s.id) ?? 9) > 3)) list = [...list].sort((a, b) => (place.get(a.id) ?? 99) - (place.get(b.id) ?? 99));
+  ss.order = list.map((s) => s.id);
+  return list;
+}
 function pendingOf(session) {
   return state.ai.pending.find((p) => p.sessionId === session.id) || null;
 }
@@ -538,13 +556,13 @@ function permWheel(dy) {
   permScroll.target = clamp(permScroll.target + dy * 0.6, 0, permScroll.max);
   return true;
 }
-export function permScrolling() { return Math.abs(permScroll.target - permScroll.y) > 0.3; }
+export function permScrolling() { return sessionsMoving() || Math.abs(permScroll.target - permScroll.y) > 0.3; }
 
 function sessionsData(d, dt) {
   permScroll.y += (permScroll.target - permScroll.y) * Math.min(1, dt * 14);
   const now = Date.now();
-  const list = orderedSessions();
-  if (!list.length) {
+  const list = steadyOrder(orderedSessions());
+  if (!list.length || connecting()) {
     const count = (src) => state.ai.sessions.filter((s) => s.source === src).length;
     const copied = ss.copied && now - ss.copied.at < 6000 ? ss.copied : null;
     const C = claudeLink.view();
@@ -560,27 +578,31 @@ function sessionsData(d, dt) {
       agents: [row('Claude', 'Claude Code', 'claude'), ['ChatGPT', 'Codex', 'soon', 'Muy pronto'], ['Gemini', 'Gemini CLI', 'soon', 'Muy pronto'], row('Antigravity', 'Antigravity', 'agy')],
       foot: C.phase === 'ask' ? 'Añade sus avisos a tu settings.json; lo demás no se toca.' : C.phase === 'error' || C.blocked ? 'Más detalles en Ajustes › Agentes' : C.phase === 'done' ? (C.saved ? 'Hecho. Guardé una copia de lo que tenías.' : 'Hecho.') : copied?.ok ? 'Pégalo en ~/.gemini/config/hooks.json' : '',
       footOk: Boolean(copied?.ok) || C.phase === 'done',
+      back: connecting(), // «Conectar otro»: la flecha vuelve a tus sesiones
       rects: d.ss?.rects || [],
     };
     return;
   }
-  if (!list.some((s) => s.id === ss.selId)) { ss.selId = list[0].id; ss.selAt = now; }
-  const sel = Math.max(0, Math.min(2, list.findIndex((s) => s.id === ss.selId)));
+  const shown = filtered(list);
+  if (!(shown.length ? shown : list).some((s) => s.id === ss.selId)) { ss.selId = (shown[0] || list[0]).id; ss.selAt = now; }
+  const sel = list.findIndex((s) => s.id === ss.selId);
   const cur = list[sel];
   const p = pendingOf(cur);
   const steps = (cur.events || []).slice(-3).map((ev) => {
     const k = ev.status === 'ok' ? 'ok' : ev.status === 'error' ? 'err' : ev.status === 'waiting' ? 'wait' : 'run';
     const diff = ev.added || ev.removed ? `  +${ev.added || 0} −${ev.removed || 0}` : '';
-    return [k, `${ev.verb || ''} ${ev.target || ''}`.trim() + diff];
+    return [k, (ev.status === 'waiting' && p?.kind === 'question' ? 'Te hace una pregunta' : `${ev.verb || ''} ${ev.target || ''}`.trim()) + diff];
   });
   if (cur.status === 'done' && cur.summary && steps.length < 3) steps.push(['ok', String(cur.summary).split('\n')[0]]);
   d.ss = {
+    order: list,
     list: list.map((s) => {
       const pp = pendingOf(s);
       const live = s.status === 'working' || s.status === 'waiting';
       return {
         ag: AGENT_OF[s.source] || 'Claude',
         proj: projectName(s),
+        path: sessionPath(s),
         st: s.status === 'waiting' ? 'permiso' : s.status === 'working' ? 'trabaja' : s.status === 'error' ? 'error' : 'listo',
         txt: sessionLine(s, pp),
         time: ago(now - (live ? s.startedAt || s.updatedAt : s.endedAt || s.updatedAt || now)),
@@ -596,6 +618,15 @@ function sessionsData(d, dt) {
       note: cur.status === 'error' ? cur.error?.text || 'Revisa la terminal' : cur.status === 'working' ? 'Sigue trabajando en tu terminal' : p ? 'Respóndele en Ver detalles' : 'Pídele algo más en tu terminal',
     },
     rects: d.ss?.rects || [],
+  };
+}
+
+function sessionsFeed(d, extra) {
+  const all = d.ss.order;
+  return {
+    still: d.still, isl: extra.isl, ctx: extra.ctx, all, list: filtered(all), selId: ss.selId, pendingOf,
+    choose: (id) => { if (id !== ss.selId) { ss.selId = id; ss.selAt = Date.now(); } },
+    ss: { detail: d.ss.detail, items: new Map(all.map((s, i) => [s.id, d.ss.list[i]])) },
   };
 }
 
@@ -627,8 +658,12 @@ async function copyAgentSetup(kind) {
 
 // La respuesta en una o dos líneas: sin viñetas, asteriscos ni títulos de Markdown
 function cleanAnswer(text) {
-  return String(text || '')
+  const all = String(text || ''), words = all.replace(/^\s*(```|~~~)[\s\S]*?(?:^\s*\1.*$|$(?![\s\S]))/gm, '');
+  // el código se ve entero en la conversación: aquí van las palabras (si la respuesta es solo código, el código)
+  return (words.trim() ? words : all.replace(/^\s*(```|~~~).*$/gm, ''))
     .split('\n')
+    .filter((l) => !/^\s*\|?\s*:?-{3,}/.test(l))
+    .map((l) => (/^\s*\|.*\|\s*$/.test(l) ? l.trim().slice(1, -1).split('|').map((c) => c.trim()).join(' · ') : l.replace(/^\s*>\s?/, '')))
     .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/^#+\s*/, '').trim())
     .filter(Boolean)
     .join(' ')
@@ -738,23 +773,6 @@ function agendaData(d, t, dt) {
   d.a = A;
 }
 
-function budsData(d, buds, dt) {
-  const pane = $('airpods-panel');
-  const bat = buds?.battery;
-  const lv = (k) => (Number.isFinite(bat?.[k]?.level) ? bat[k].level : null);
-  d.budsName = buds?.name || textOf($('airpods-title')) || 'Tus audífonos';
-  d.budsText = textOf($('airpods-live')) || 'Conectados';
-  d.budsL = lv('left');
-  d.budsR = lv('right');
-  d.budsCase = lv('case');
-  d.budsCaseCharging = bat?.case?.charging === true;
-  const mode = buds?.mode || document.querySelector('[data-airpods-mode][aria-pressed="true"], [data-airpods-mode].is-active')?.dataset.airpodsMode || '';
-  // sin el modo leído de los audífonos no se marca ninguno (antes salía «Cancelación» aunque no hubiera nada conectado)
-  const known = ANC_MODES.indexOf(mode);
-  d.anc = pane?.dataset.controllable === 'false' ? -1 : known;
-  d.ancHint = d.anc >= 0 ? '' : pane?.dataset.connected === 'true' ? 'Toca aquí para activar el control de ruido' : 'Conecta tus audífonos para cambiar el modo';
-}
-
 // el último acceso es la nota; si la ocultaste, queda Gaming
 const onlyGaming = (el) => el.dataset.coucouPill === 'more' && !getVisibleTabs().includes('note');
 /** Los accesos del Inicio, sin los de las páginas que ocultaste. */
@@ -792,14 +810,15 @@ export function feedPanel(proto, d, t, dt, extra = {}) {
   } else if (!keep('panelInicio')) d.p = null;
   if (proto === 'panelMusica') { musicData(d); lyricsData(d, t, dt); }
   if (proto === 'panelFocus') focusData(d, dt); else if (!keep('panelFocus')) d.f = null;
-  if (proto === 'panelIA') aiData(d, t, dt); else if (!keep('panelIA')) d.ia = null;
+  if (proto === 'panelIA') aiData(d, t, dt, extra); else if (!keep('panelIA')) { d.ia = d.cv = null; if (charlaOpen()) { resetCharla(); M.SHAPES.panelIA.h = IA_BASE_H; } }
   if (proto === 'panelGaming') gamingData(d, dt); else if (!keep('panelGaming')) d.g = null;
   if (proto === 'panelNotas') notesData(d, dt); else if (!keep('panelNotas')) d.n = null;
   if (proto === 'panelPortapapeles') clipboardData(d, t, dt, extra.ctx); else if (!keep('panelPortapapeles')) d.c = null;
   if (proto === 'panelBandeja') trayData(d, t, dt, extra.ctx); else if (!keep('panelBandeja')) d.tr = null;
   if (proto === 'panelAgenda') agendaData(d, t, dt); else if (!keep('panelAgenda')) d.a = null;
-  if (proto === 'panelAudifonos') budsData(d, extra.buds, dt);
-  if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else if (!keep('panelSesiones') && !keep('panelSesionesVacio')) d.ss = null;
+  if (proto === 'panelAudifonos') feedBuds(d, t, dt); else if (d.au && !keep('panelAudifonos')) { d.au = null; resetBuds(); }
+  if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') sessionsData(d, dt); else if (!keep('panelSesiones') && !keep('panelSesionesVacio')) { if (d.s2) resetSessions(); d.ss = d.s2 = null; }
+  if (proto === 'panelSesiones' && d.ss?.list) feedSessions(d, t, dt, sessionsFeed(d, extra));
   // «Más» con la sección secundaria que se ve
   menu.k = Math.max(0, spring('menu', menu.open ? 1 : 0, dt, 340, 0.8));
   if (proto !== 'panelIA') models.open = false;
@@ -823,8 +842,10 @@ function openSection(key) {
   flushTab();
   if (key === 'full') {
     // otra vez «Vista completa» (o «Volver a la vista compacta») regresa al dibujo
-    const tab = state.airpodsOpen ? 'airpods' : getCurrentTab();
+    const tab = getCurrentTab();
     if (fullView === tab) leaveFull(tab);
+    else if (tab === 'ai' && $('ai')?.dataset.mode === 'sessions' && state.ai.sessions.length) { if (detailOpen()) closeDetail(); else openDetail(); }
+    else if (tab === 'ai' && $('ai')?.dataset.mode !== 'sessions') { if (charlaOpen()) closeCharla(); else openCharla(); }
     else fullView = tab;
     return;
   }
@@ -862,6 +883,7 @@ function tabBarHits(ctx, isl, b) {
       menu.open = false;
       if (state.airpodsOpen) $('airpods-close')?.click();
       if (fullView) fullView = '';
+      if (bar[i] === 'ai') closeCharla();
       goTab(bar[i]);
       // la pestaña IA vuelve al chat (las sesiones se abren desde «Más»)
       if (bar[i] === 'ai' && $('ai')?.dataset.mode === 'sessions') $('ai-mode-chat')?.click();
@@ -877,6 +899,9 @@ function tabBarHits(ctx, isl, b) {
   return { hits, more: rs[rs.length - 1] };
 }
 
+
+/** Lo que sale en «Más»: los audífonos ya se ven enteros, no tienen otra vista. */
+const menuItems = () => moreItems().filter(([key]) => key !== 'full' || !state.airpodsOpen);
 function menuGeometry(more) {
   return { x: more.x - 6, y: 58, w: 236, row: 28, pad: 6 };
 }
@@ -888,7 +913,7 @@ export function panelHits(proto, ctx, isl, d) {
   const { hits, more } = tabBarHits(ctx, isl, b);
   if (menu.open) {
     const g = menuGeometry(more);
-    const items = moreItems().map(([key], i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `menu:${key}`, fn: () => openSection(key) }));
+    const items = menuItems().map(([key], i) => ({ x: g.x, y: g.y + g.pad + i * g.row, w: g.w, h: g.row, key: `menu:${key}`, fn: () => openSection(key) }));
     // con el menú abierto, un clic fuera lo cierra
     return [...items, ...hits, { x: 0, y: 0, w: b.w, h: b.h, fn: () => { menu.open = false; } }];
   }
@@ -949,11 +974,13 @@ export function panelHits(proto, ctx, isl, d) {
       if (q.pause) hits.push({ x: x2 - 29 - 13, y: cy - 13, w: 26, h: 26, key: `fo:pause:${q.id}`, hl: 'circle', fn: () => timerAction(q.id, 'toggle') });
       hits.push({ x: x2 - 13, y: cy - 13, w: 26, h: 26, key: `fo:stop:${q.id}`, hl: 'circle', fn: () => timerAction(q.id, 'stop') });
     });
+  } else if (proto === 'panelIA' && charlaOpen()) {
+    hits.push(...charlaHits(b, { model: toggleModels, pc: click('#chat-computer'), send: sendOrStop, tool: runTool, write: writeDraft, fix: (label) => IA_FIX[label] }));
   } else if (proto === 'panelIA') {
     const x = 22;
     const w = b.w - 44;
     const g = iaGrow();
-    hits.push({ x, y: top, w: 112, h: 30, key: 'ia:model', hl: 'pill', fn: () => { models.open = !models.open; if (models.open && $('island')?.contains(document.activeElement)) document.activeElement.blur(); } });
+    hits.push({ x, y: top, w: 112, h: 30, key: 'ia:model', hl: 'pill', fn: toggleModels });
     hits.push({ x: x + w - 130, y: top, w: 130, h: 34, fn: click('#chat-computer') });
     let cx = x;
     const ctxw = ctx;
@@ -972,7 +999,7 @@ export function panelHits(proto, ctx, isl, d) {
     const tools = iaTools(), tgap = 8, tw = (w - tgap * (tools.length - 1)) / tools.length;
     tools.forEach(([key], i) => hits.push({ x: x + i * (tw + tgap), y: top + 182 + g + 38 + 12, w: tw, h: 44, key: `ia:tool:${i}`, fn: () => runTool(key) }));
     // la respuesta: abre la conversación completa
-    hits.push({ x, y: top + 84, w, h: 52 + g, fn: () => { fullView = 'ai'; } });
+    hits.push({ x, y: top + 38, w, h: 98 + g, fn: openCharla });
   } else if (proto === 'panelGaming') {
     const lx = 18;
     const lw = 222;
@@ -1001,6 +1028,8 @@ export function panelHits(proto, ctx, isl, d) {
     for (const cell of A?.cells || []) hits.push({ x: cell.x, y: cell.y, w: cell.w, h: cell.h, fn: () => selectAgendaDay(cell.day) });
     const openFull = () => { fullView = 'agenda'; };
     hits.push(...agendaHits(b, openFull), { x: lx + lw + 14, y: top, w: b.w - 18 - (lx + lw + 14) - 40, h: 30, fn: openFull });
+  } else if (proto === 'panelSesiones' && d.s2) {
+    hits.push(...sessionsHits({ plan: () => { fullView = 'ai'; } }));
   } else if (proto === 'panelSesiones' || proto === 'panelSesionesVacio') {
     const S = d.ss;
     for (const r of S?.rects || []) {
@@ -1008,16 +1037,18 @@ export function panelHits(proto, ctx, isl, d) {
       if (r.key.startsWith('item:')) { const i = Number(r.key.slice(5)); fn = () => { const s = orderedSessions()[i]; if (s && s.id !== ss.selId) { ss.selId = s.id; ss.selAt = Date.now(); } }; }
       else if (r.key === 'allow' || r.key === 'deny' || r.key === 'terminal') fn = () => { const id = S.detail?.perm?.id; if (id) window.notch?.ai?.decide?.(id, r.key).catch?.(() => {}); };
       else if (r.key === 'more') fn = () => { fullView = 'ai'; };
+      else if (r.key === 'back') fn = () => setConnecting(false);
       else if (r.key.startsWith('connect:') && r.kind) fn = () => { if (r.kind === 'claude') void claudeLink.press(); else copyAgentSetup(r.kind); };
       if (fn) hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `ss:${r.key}`, fn });
     }
   } else if (proto === 'panelAudifonos') {
     // las mismas medidas con que se dibuja (audLayout en michi-isla.js)
     const L = M.H.audLayout(b.w, isl.data.ancK ?? isl.data.anc ?? 1);
+    if (offLocked(isl.data)) hits.push({ ...L.segs[0], key: 'aud:mode:0', fn: explainOff });
     if (isl.data.anc >= 0) L.segs.forEach((r, i) => hits.push({ x: r.x, y: r.y, w: r.w, h: r.h, key: `aud:mode:${i}`, fn: click(`[data-airpods-mode="${ANC_MODES[i]}"]`) }));
-    // sin control de ruido: la página completa dice qué falta y tiene «Configurar» y «Reconectar»
-    else hits.push({ ...L.seg, h: L.seg.h + 26, key: 'aud:setup', fn: () => { fullView = 'airpods'; } });
     hits.push({ ...L.bt, key: 'aud:bt', fn: click('#airpods-bluetooth') });
+    // buscar otra vez y, si algo impide cambiar el modo, los botones que lo arreglan (michi-audifonos.js)
+    hits.push(...budsHits());
   }
   return hits;
 }
@@ -1027,27 +1058,40 @@ function providerButton(key) {
 }
 
 function modelRows() {
-  return MODEL_ROWS.filter(([key]) => providerButton(key))
+  const rows = MODEL_ROWS.filter(([key]) => providerButton(key))
     .map((row) => (row[0] === 'chatgpt' && state.chat.account ? ['chatgpt', 'ChatGPT', 'Con tu plan'] : row));
+  // elegir la versión exacta o comparar dos IA sigue en su menú de siempre
+  return charlaOpen() ? [...rows, ['version', 'Versión y comparar', 'Elige el modelo exacto o dos a la vez']] : rows;
+}
+
+function toggleModels() {
+  models.open = !models.open;
+  closePlus();
+  if (models.open && $('island')?.contains(document.activeElement)) document.activeElement.blur();
 }
 
 function modelGeometry() {
-  return { x: 22, y: 66 + 36, w: 258, row: 44, pad: 6 };
+  return { x: 22 + charlaShift(), y: 66 + 36, w: 258, row: 44, pad: 6 };
 }
 
 function pickModel(key) {
   models.open = false;
+  if (key === 'version') { fullView = 'ai'; setTimeout(() => $('chat-model-trigger')?.click(), 260); return; }
   const btn = providerButton(key);
   if (btn && !btn.disabled) btn.click();
 }
 
-function useChip(label) {
+function writeDraft(text) {
   const input = $('chat-input');
   if (!input) return;
-  const prompts = { Resumir: 'Resume esto: ', Explicar: 'Explícame: ', 'Mejorar texto': 'Mejora este texto: ', 'Crear pasos': 'Crea los pasos para: ' };
-  input.value = prompts[label] || `${label}: `;
+  input.value = text;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.focus();
+}
+
+function useChip(label) {
+  const prompts = { Resumir: 'Resume esto: ', Explicar: 'Explícame: ', 'Mejorar texto': 'Mejora este texto: ', 'Crear pasos': 'Crea los pasos para: ' };
+  writeDraft(prompts[label] || `${label}: `);
 }
 
 function sendOrStop() {
@@ -1172,7 +1216,10 @@ export function drawModelMenu(ctx, isl, b) {
     ctx.save();
     ctx.globalAlpha *= ik * (dis ? 0.45 : 1);
     ctx.translate(0, (1 - ik) * -4);
-    if (key === 'local') {
+    if (key === 'version') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      ctx.beginPath(); for (const [dy, kx] of [[17, 29], [25, 21]]) { ctx.moveTo(16, y + dy); ctx.lineTo(34, y + dy); ctx.moveTo(kx + 2.4, y + dy); ctx.arc(kx, y + dy, 2.4, 0, Math.PI * 2); } ctx.stroke();
+    } else if (key === 'local') {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; M.H.rrect(ctx, 16, y + 15, 18, 12, 3); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(25, y + 27); ctx.lineTo(25, y + 31); ctx.moveTo(21, y + 31); ctx.lineTo(29, y + 31); ctx.stroke();
     } else M.H.aiLogo(ctx, MODELS[key], 16, y + 13, 18);
@@ -1197,7 +1244,7 @@ export function drawMenu(ctx, isl, b) {
   const { more } = tabBarHits(ctx, isl, { x: 0, y: 0, w: b.w, h: b.h });
   const g = menuGeometry(more);
   const k = clamp(menu.k, 0, 1.1);
-  const items = moreItems(), head = items.length - (items.some(([key]) => key === 'sessions') ? 2 : 1);
+  const items = menuItems(), head = items.length - items.filter(([key]) => key === 'sessions' || key === 'full').length;
   const H = items.length * g.row + g.pad * 2;
   ctx.save();
   ctx.translate(b.x + g.x + 30, b.y + g.y);
@@ -1230,7 +1277,7 @@ export function drawMenu(ctx, isl, b) {
       ctx.beginPath(); ctx.moveTo(g.w - 30, y + g.row / 2); ctx.lineTo(g.w - 26.5, y + g.row / 2 + 3.5); ctx.lineTo(g.w - 19, y + g.row / 2 - 4); ctx.stroke();
     }
     if (i === head) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(16, y - 1, g.w - 32, 1); }
-    const shown = key === 'full' && fullView ? 'Volver a la vista compacta' : label;
+    const shown = key === 'full' && (fullView || (tab === 'ai' && (charlaOpen() || detailOpen()))) ? 'Volver a la vista compacta' : label;
     M.H.text(ctx, shown, 18, y + g.row / 2 + 0.5, 13, on ? 600 : 500, i >= head ? 'rgba(255,255,255,0.6)' : '#fff', 'left');
     ctx.restore();
   });
@@ -1242,7 +1289,8 @@ export function drawMenu(ctx, isl, b) {
 // -----------------------------------------------------------------------------
 const OVERLAYS = {
   iaRapida: () => [{ id: 'ai-quick-input', x: 34, y: 50, w: 452 - 36 - 52, h: 36, size: 13.5 }],
-  panelIA: (b) => [{ id: 'chat-input', x: 22 + 2, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 46, h: 30, size: 13.5 }],
+  panelIA: (b) => charlaOpen() ? [charlaField(b)] : [{ id: 'chat-input', x: 22 + 2, y: 66 + 182 + 4 + iaGrow(), w: b.w - 44 - 46, h: 30, size: 13.5 }],
+  panelSesiones: () => otherField(),
   panelNotas: (b) => [{ id: 'note-text', x: 18 + 200 + 14 + 12, y: 66 + 14, w: b.w - 18 - (18 + 200 + 14) - 24, h: b.h - 66 - 18 - 20, size: 13.5, area: true }],
   panelPortapapeles: () => [clipboardField()],
   panelAgenda: (b) => agendaField(b),
@@ -1253,6 +1301,7 @@ function clearOverlays() {
   for (const el of placed) {
     for (const p of ['visibility', 'pointer-events', 'position', 'caret-color', 'left', 'top', 'width', 'height', 'background', 'border', 'box-shadow', 'color', 'font-size', 'padding', 'margin', 'z-index', 'opacity', 'transition', 'outline', 'resize', 'caret-color', 'line-height', 'font-family', 'transform', 'white-space', 'overflow']) el.style.removeProperty(p);
     delete el.dataset.michiOverlay;
+    delete el.dataset.michiField;
   }
   placed = [];
 }
@@ -1282,14 +1331,19 @@ export function syncOverlays(proto, rect, visible) {
       set('color', 'transparent');
       set('caret-color', 'transparent');
       set('font-family', 'Inter, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif');
-      set('padding', o.area ? '0' : '0 2px');
       set('margin', '0');
       set('resize', 'none');
       set('z-index', '2147483001');
       set('transform', 'none');
-      if (!o.area) { set('white-space', 'pre'); set('overflow', 'hidden'); } // una sola línea: Inicio y Fin van a sus puntas
-      set('line-height', o.area ? '1.6' : `${o.h}px`);
       set('transition', 'opacity 200ms ease');
+      delete el.dataset.michiField;
+    }
+    const kind = o.area ? 'area' : 'line';
+    if (el.dataset.michiField !== kind) { // la caja de la IA pasa de una línea a varias al abrir la conversación
+      el.dataset.michiField = kind;
+      set('padding', o.area ? '0' : '0 2px');
+      if (o.area) { st.removeProperty('white-space'); st.removeProperty('overflow'); } else { set('white-space', 'pre'); set('overflow', 'hidden'); } // una sola línea: Inicio y Fin van a sus puntas
+      set('line-height', o.row ? `${o.row}px` : o.area ? '1.6' : `${o.h}px`);
     }
     set('font-size', `${o.size}px`);
     set('width', `${o.w}px`);
@@ -1318,7 +1372,7 @@ export function drawFieldText(ctx, proto, b, t) {
   const still = isMotionReduced();
   if (proto === 'panelIA') {
     const el = $('chat-input');
-    if (!el) return;
+    if (!el || charlaMoving() || charlaOpen()) return; // la conversación pinta su propia caja
     const o = { x: b.x + 22 + 18, w: b.w - 44 - 60, cy: b.y + 66 + 182 + 19.5 + iaGrow() };
     const busy = state.chat.busy === true || $('ai')?.dataset.chatBusy === 'true';
     if (!el.value && !busy) M.H.text(ctx, 'Pregúntale a Michi', o.x, o.cy, 13.5, 450, 'rgba(255,255,255,0.32)', 'left');
@@ -1337,9 +1391,12 @@ if (typeof document !== 'undefined') {
   initLists(() => $('island')?.dataset.michiCanvas === 'on');
   // Esc cierra primero lo que está abierto encima (lista o menú) y no el panel (panel.js lo respeta)
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !(menu.open || models.open || listOpen())) return;
+    // Y y N responden al permiso que tienes delante en el detalle de la sesión
+    if (state.isExpanded && $('island')?.dataset.michiDraw === 'panelSesiones' && !menuOpen() && sessionsKey(event)) { event.preventDefault(); event.stopPropagation(); return; }
+    if (event.key !== 'Escape' || !(menu.open || models.open || listOpen() || charlaMenu())) return;
     event.preventDefault();
     menu.open = models.open = false;
+    closePlus();
     closeList();
     askRepaint();
   }, true);
@@ -1360,4 +1417,5 @@ export function marcoState() {
 /** La isla lleva un rato sin usarse: suelta las fotos que tenía abiertas (se vuelven a abrir al verlas). */
 export function dropPanelCaches() {
   dropPictures();
+  dropCharla();
 }

@@ -27,7 +27,7 @@ import { createClaudeLink } from '../claude-link.js';
 
 const DONE_MS = 6000; // al terminar, la isla enseña "Hecho" estos milisegundos
 const MODES = ['sessions', 'chat'];
-const SESSION_GROUP = { working: 'working', waiting: 'waiting', done: 'finished', error: 'finished' };
+export const SESSION_GROUP = { working: 'working', waiting: 'waiting', done: 'finished', error: 'finished' };
 export const SOURCE = {
   claude: { name: 'Claude', icon: '#i-claude' },
   agy: { name: 'Antigravity', icon: '#i-antigravity' },
@@ -199,7 +199,7 @@ function getIslandSession() {
 }
 
 /** Cuánto lleva (o cuánto duró) el turno, en "2:13". */
-function elapsedText(session, now = Date.now()) {
+export function elapsedText(session, now = Date.now()) {
   if (!session?.startedAt) return '';
   const end = session.endedAt && session.status !== 'working' && session.status !== 'waiting' ? session.endedAt : now;
   return formatTime((end - session.startedAt) / 1000);
@@ -215,7 +215,7 @@ export function verbOf(session) {
 }
 
 /** Nombre corto y legible del modelo ("claude-opus-4-6[1m]" → "Opus 4.6"). */
-function shortModelName(rawModel, sourceKey) {
+export function shortModelName(rawModel, sourceKey) {
   const raw = String(rawModel || '').trim();
   if (!raw) return sourceKey === 'agy' ? 'Antigravity' : '';
   const clean = raw.replace(/\[.*?\]/g, '').replace(/-\d{8}$/, '');

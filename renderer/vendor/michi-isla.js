@@ -1756,7 +1756,7 @@
   // Medidas de la sección Audífonos (las comparte michi-panel.js para los clics). k: el modo elegido con su resorte.
   function audLayout(W, k) {
     const x = 22, w = W - 44, head = 64, btLabel = 'Bluetooth de Windows';
-    const btW = 160, cw = (w - 20) / 3, cy = head + 32, ch = 100, sy = cy + ch + 10, sh = 46, wide = 2.2;
+    const btW = 172, cw = (w - 20) / 3, cy = head + 32, ch = 100, sy = cy + ch + 10, sh = 46, wide = 2.2;
     const grow = [0, 1, 2, 3].map((i) => 1 + (wide - 1) * Math.max(0, 1 - Math.abs(k - i)));
     const unit = w / grow.reduce((a, g) => a + g, 0);
     let px = x; const segs = grow.map((g, i) => { const r = { x: px, y: sy, w: unit * g, h: sh, on: Math.max(0, 1 - Math.abs(k - i)) }; px += r.w; return r; });
@@ -3561,6 +3561,7 @@
       musicSwitch(ctx, b, k);
     },
     panelIA(ctx, b, t, d) {
+      if (d.cv) return d.cv.draw(ctx, b, t, d, d.cv); // la conversación entera: michi-charla.js
       const A = d.ia || null;
       const x = b.x + 22, w = b.w - 44, top = b.y + 66;
       // arriba: modelo y «Usar mi PC»
@@ -3798,9 +3799,10 @@
         const bw = 54, bx = cx + r.w - 18 - bw, by = cy + 74;
         ctx.fillStyle = 'rgba(255,255,255,0.10)'; rrect(ctx, bx, by, bw, 6, 3); ctx.fill();
         if (v != null) { ctx.fillStyle = low ? C.red : '#2BC653'; rrect(ctx, bx, by, Math.max(6, bw * (v / 100) * clamp(fk, 0, 1)), 6, 3); ctx.fill(); }
-        if (kind === 'case' && d.budsCaseCharging) bolt(ctx, bx - 10, by + 3, 11);
+        if (kind === 'case' ? d.budsCaseCharging : v != null && d.budsCharging && d.budsCharging[kind]) bolt(ctx, bx - 10, by + 3, 11);
         ctx.restore();
       });
+      if (d.au) { d.au.draw(ctx, b, t, d, L, p); return; } // con tus audífonos de verdad: michi-audifonos.js
       // modos de ruido: el elegido se ensancha (con resorte) y muestra su nombre
       const ks = easeOut(clamp((p - 0.3) / 0.4, 0, 1));
       ctx.save(); ctx.globalAlpha *= ks; ctx.translate(0, rise(ks));
@@ -3916,6 +3918,7 @@
     // Sesiones de Claude Code y Antigravity: a la izquierda tus sesiones, a la derecha lo que hace la elegida.
     // En la app, d.ss trae los datos de verdad; sin ellos se ve el ejemplo del borrador.
     panelSesiones(ctx, b, t, d) {
+      if (d.s2) return d.s2.draw(ctx, b, t, d, d.s2); // el detalle, dentro de la misma tarjeta: michi-sesiones.js
       const top = b.y + 66, bh = b.h - 66 - 18, lx = b.x + 18, lw = 214;
       const SS = d.ss && d.ss.list ? d.ss : null, R = SS ? (SS.rects = []) : [];
       const S = SS ? SS.list : [
@@ -4052,6 +4055,7 @@
         }
       });
       const foot = SS && SS.foot ? SS.foot : 'Se conecta aquí y se quita en Ajustes cuando quieras.';
+      if (SS && SS.back) { const hv = clamp(HV['ss:back'] || 0, 0, 1), cx = lx + 15, cy = top + 15; ctx.fillStyle = `rgba(255,255,255,${0.09 + 0.11 * hv})`; ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.fill(); stroke(ctx, 1.8, `rgba(255,255,255,${0.8 + 0.2 * hv})`); ctx.beginPath(); ctx.moveTo(cx + 2, cy - 4.6); ctx.lineTo(cx - 2.6, cy); ctx.lineTo(cx + 2, cy + 4.6); ctx.stroke(); R.push({ key: 'back', x: lx - b.x, y: top - b.y, w: 30, h: 30 }); }
       text(ctx, fit(ctx, foot, rw, 11, 450), rx + rw / 2, top + A.length * 54 + 1, 11, 450, SS && SS.footOk ? C.green : C.text3, 'center');
     },
     panelAgenda(ctx, b, t, d) {
@@ -5352,7 +5356,7 @@
     const b = this.box(shape);
     // La IA crece renglón a renglón mientras responde: ya abierta, se dibuja al alto que la isla lleva en ese
     // cuadro. Así lo de arriba no da saltos con cada renglón y la luz va siempre pegada al borde.
-    if ((shape === 'panelIA' || shape === 'iaRapida') && shape === this.state && this.t - this.changedAt > 0.6 && Math.abs(this.h.target - b.h) < 1) b.h = this.h.x;
+    if ((shape === 'panelIA' || shape === 'iaRapida' || shape === 'panelAudifonos' || shape === 'panelSesiones') && shape === this.state && this.t - this.changedAt > 0.6 && Math.abs(this.h.target - b.h) < 1) b.h = this.h.x;
     // el borde de verdad en este cuadro: la luz de la IA de fondo lo sigue mientras la isla cambia de tamaño
     this.data.edge = { x: b.x + (b.w - this.w.x) / 2, y: b.y + (b.h - this.h.x) / 2, w: this.w.x, h: this.h.x, r: this.r.x };
     // centra la caja final en la isla actual (el contenido «crece» con ella)
@@ -5553,7 +5557,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, getArt: () => ART, MUSIC_TJ: TJ, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, skySceneAwake, LEAF_S, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, glowDot, starField, sparkle, dayStar, ambient, wipeText, up, rnd, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { toolIcon, ancIcon, aiDot, agentBadge, warnDot, memoryLine, pageCanvas, LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, getArt: () => ART, MUSIC_TJ: TJ, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, skySceneAwake, LEAF_S, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, glowDot, starField, sparkle, dayStar, ambient, wipeText, up, rnd, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

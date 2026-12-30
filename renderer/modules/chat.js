@@ -25,9 +25,9 @@ import { announceTyping, announceOpening, stopTyping, bindLocalSetup, localAiRea
 import { showComputerOutcome } from './computer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const NAMES = { claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT', local: 'IA local' };
+export const NAMES = { claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT', local: 'IA local' };
 const ICONS = { claude: '#i-claude', gemini: '#i-gemini', chatgpt: '#i-openai', local: '#i-monitor' };
-const CLI_NAMES = { agy: 'Antigravity', gemini: 'Gemini CLI', codex: 'Codex CLI' };
+export const CLI_NAMES = { agy: 'Antigravity', gemini: 'Gemini CLI', codex: 'Codex CLI' };
 const PLACEHOLDERS = {
   gemini: 'Escribe a Gemini…',
   claude: 'Escribe a Claude…',
@@ -255,12 +255,7 @@ function messageNode(message, withMotion) {
     reuse.setAttribute('aria-label', 'Insertar mensaje en el borrador');
     reuse.append(createSvgIcon('#i-reuse', ''));
     reuse.addEventListener('click', () => {
-      const original = state.chat.messages.find((item) => item.id === message.id);
-      if (original) {
-        const computer = $('chat-computer');
-        if (computer) computer.checked = false;
-        insertDraft(original.text);
-      }
+      reuseMessage(message.id);
     });
     node.append(bubble, reuse);
     log.append(node);
@@ -625,6 +620,28 @@ function autosize() {
   const needed = input.scrollHeight;
   input.style.height = `${Math.min(needed, maxHeight)}px`;
   input.style.overflowY = needed > maxHeight + 2 ? 'auto' : 'hidden';
+}
+
+/** Vuelve a poner uno de tus mensajes en el cuadro de escribir (sin «Usar mi PC»). */
+export function reuseMessage(id) {
+  const original = state.chat.messages.find((item) => item.id === id);
+  if (!original) return;
+  const computer = $('chat-computer');
+  if (computer) computer.checked = false;
+  insertDraft(original.text);
+}
+
+/** Lo que el cuadro de escribir está avisando, para la conversación dibujada (michi-charla.js). */
+export function composerView() {
+  const length = input.value.trim().length + (attachment?.suffix.length || 0);
+  return {
+    notice: length > MAX_MESSAGE_CHARS ? ERRORS['too-long'] : composerNotice,
+    failed: sendFailed || length > MAX_MESSAGE_CHARS,
+    file: attachment?.name || '',
+    budget: length >= 7200 || attachment ? `${length}/${MAX_MESSAGE_CHARS}` : '',
+    locked: state.chat.busy || submitting || readingFile,
+    canSend: state.chat.busy || !sendButton.disabled,
+  };
 }
 
 function insertDraft(text) {

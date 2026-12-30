@@ -11,7 +11,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 
 /** Un módulo de la página sin sus imports: lo que necesita llega en `given`. */
 function pageModule(file, given, out) {
-  const source = read(file).replace(/^import [^;]*;\n/gm, '').replace(/^export (?=async function|function|const)/gm, '');
+  const source = read(file).replace(/^import [^;]*;\n/gm, '').replace(/^export (?=async function|function|const)/gm, '').replace(/^export \{[^}]*\};\n?/gm, '');
   return new Function(...Object.keys(given), `${source}\nreturn { ${out.join(', ')} };`)(...Object.values(given));
 }
 

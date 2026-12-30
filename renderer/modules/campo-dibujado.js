@@ -195,7 +195,7 @@ export function drawNoteField(ctx, el, t, o) {
   }
   view.target = clamp(view.target, 0, view.max);
   view.y = o.still || view.y > view.max || Math.abs(view.target - view.y) < 0.3 ? view.target : view.y + (view.target - view.y) * Math.min(1, dt * 16);
-  Object.assign(view, { kind: 'note', x: o.x, w: o.w, titleY: o.titleY, top: o.top, h: o.h });
+  Object.assign(view, { kind: 'note', x: o.x, w: o.w, titleY: o.titleY, top: o.top, h: o.h, row: ROW });
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const a = el.selectionStart, b = el.selectionEnd, selecting = o.focused && a !== b;
@@ -270,6 +270,57 @@ export function drawNoteField(ctx, el, t, o) {
   ctx.restore();
 }
 
+/** Cuántos renglones pide un campo que crece al escribir. */
+export function areaRows(ctx, el, w, font) {
+  const measure = (s) => { ctx.font = `450 13.5px ${font}`; return ctx.measureText(s).width; };
+  return el.value.split('\n').reduce((n, line) => n + wrapRanges(measure, line, w).length, 0);
+}
+
+/**
+ * Un campo de varios renglones que crece al escribir (la conversación de la IA). Si no caben, sigue al cursor.
+ * @param o { x, w, top, h, row (alto del renglón), font, color, select, focused, still }
+ */
+export function drawAreaField(ctx, el, t, o) {
+  const view = viewOf(el);
+  const { moved, dt, blink } = track(view, el, t);
+  const font = `450 13.5px ${o.font}`, measure = (s) => { ctx.font = font; return ctx.measureText(s).width; };
+  const key = `${o.w}|area|${el.value}`;
+  ctx.save();
+  if (view.key !== key) {
+    view.key = key;
+    let at = 0;
+    view.rows = el.value.split('\n').flatMap((line) => {
+      const from = at, parts = wrapRanges(measure, line, o.w);
+      at += line.length + 1;
+      return parts.map(([a, b], n) => ({ kind: 'body', from: from + a, s: from + a, e: from + b, text: line.slice(a, b), indent: 0, last: n === parts.length - 1, measure }));
+    });
+  }
+  const rows = view.rows, n = rowAt(rows, caretIndex(el)), a = el.selectionStart, b = el.selectionEnd;
+  view.max = Math.max(0, rows.length * o.row - o.h);
+  if (moved && o.focused) {
+    if (n * o.row < view.target) view.target = n * o.row;
+    else if ((n + 1) * o.row > view.target + o.h) view.target = (n + 1) * o.row - o.h;
+  }
+  view.target = clamp(view.target, 0, view.max);
+  view.y = o.still || view.y > view.max || Math.abs(view.target - view.y) < 0.3 ? view.target : view.y + (view.target - view.y) * Math.min(1, dt * 16);
+  Object.assign(view, { kind: 'note', x: o.x, w: o.w, titleY: o.top, top: o.top, h: o.h, row: o.row });
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.beginPath(); ctx.rect(o.x - 3, o.top - 1, o.w + 8, o.h + 2); ctx.clip();
+  rows.forEach((row, i) => {
+    const y = o.top + o.row / 2 + i * o.row - view.y;
+    if (y < o.top - o.row || y > o.top + o.h + o.row) return;
+    if (o.focused && a !== b && b >= row.s && a <= row.e) {
+      const from = xIn(row, a), to = xIn(row, b) + (b > row.e && row.last ? 5 : 0);
+      if (to - from > 0.5) { ctx.fillStyle = o.select; ctx.beginPath(); ctx.roundRect(o.x + from - 0.5, y - o.row / 2, to - from + 1, o.row, 4); ctx.fill(); }
+    }
+    ctx.font = font; ctx.fillStyle = '#fff';
+    ctx.fillText(row.text, o.x, y + 0.5);
+    if (o.focused && a === b && i === n && (o.still || blink)) { ctx.fillStyle = o.color; ctx.fillRect(o.x + xIn(row, a) - (el.value ? 0.3 : 2), y - 9, 1.6, 18); }
+  });
+  ctx.restore();
+}
+
 /** ¿El cursor o la selección tocan el título? Entonces se pinta entero aquí, con su cursor. */
 export function noteTitleLive(el) {
   const title = views.get(el)?.rows[0];
@@ -297,7 +348,7 @@ function indexAtPoint(view, px, py) {
   if (py < view.top - 2) return indexIn(rows[0], px - view.x + (view.tx || 0));
   const body = rows.filter((row) => row.kind === 'body');
   if (!body.length) return rows[0].e;
-  const i = Math.floor((py - view.top + view.y) / ROW);
+  const i = Math.floor((py - view.top + view.y) / (view.row || ROW));
   if (i >= body.length) return body.at(-1).e;
   return indexIn(body[Math.max(0, i)], px - view.x);
 }
@@ -345,7 +396,7 @@ function bind(el, view) {
     const here = caretIndex(el), n = rowAt(rows, here), row = rows[n];
     let to;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'PageUp' || event.key === 'PageDown') {
-      const step = event.key.startsWith('Page') ? Math.max(1, Math.floor(view.h / ROW) - 1) : 1;
+      const step = event.key.startsWith('Page') ? Math.max(1, Math.floor(view.h / (view.row || ROW)) - 1) : 1;
       const next = n + (event.key.endsWith('Up') ? -step : step);
       if (view.goal === null) view.goal = xIn(row, here);
       const goal = view.goal;
