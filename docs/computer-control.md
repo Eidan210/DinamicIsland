@@ -8,9 +8,14 @@
    en automático, el que tengas puesto en Antigravity.
 3. Pide una tarea concreta, por ejemplo abrir una aplicación. El panel se contrae
    cuando comienza la primera acción para dejar el escritorio a la vista.
-4. La banda de estado identifica al proveedor y la acción. **Detener** y
-   **Ctrl+Alt+Esc** cancelan la tarea. Si retomas el mouse durante un movimiento
-   de la IA, también se interrumpe.
+4. Mientras la usa, una luz recorre el borde del monitor, el cursor se vuelve de
+   colores con el nombre de la IA y la isla dice qué hace. **Terminar** y
+   **Ctrl+Alt+Esc** cierran la tarea y su programa, y la isla solo dice «ya está
+   cerrado» cuando se comprobó.
+5. Si coges el mouse, vuelve a ser tuyo y la IA espera. Al soltarlo (1,2 s sin
+   moverlo ni pulsar) toma otra captura y sigue.
+6. Si pasan 30 s sin una señal del programa, la luz se pone ámbar, el mouse es
+   tuyo y la isla pregunta: **Esperar** o **Cerrar**.
 
 Gemini CLI y Ambos siguen disponibles para conversar. Su opción de control está
 deshabilitada: solo una IA puede usar el cursor a la vez. Las conversaciones sin
@@ -33,6 +38,15 @@ acciones de escritorio no necesitan capturas.
   y el asistente recibe instrucciones de limitarse a la petición del usuario.
 - Ventanas elevadas o protegidas pueden rechazar la entrada. El error se muestra
   en el chat; no se simula que la acción haya ocurrido.
+
+- El cursor de colores es el de Windows, cambiado por WinHelper (`AiCursor.cs`).
+  El tuyo vuelve al soltar el mouse, al terminar, al cerrarse WinHelper y, si se
+  cayó a medias, al volver a arrancar.
+- La luz es una ventana aparte (`main/computer-overlay.js`) que deja pasar los
+  clics, no toma el foco y no sale en las capturas que ve la IA.
+- El programa de la IA queda apuntado en `chat/pc-abierto.json` mientras corre. Si
+  Michi se cierra a medias, al volver a abrir se cierra solo si coinciden su
+  nombre y su hora de inicio.
 
 ## Dictado y escenas
 

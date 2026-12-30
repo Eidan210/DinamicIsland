@@ -66,6 +66,12 @@
     iaRapida: { w: 452, h: 150, r: 38 },
     leyendo: { w: 400, h: 96, r: 34 },
     controlPC: { w: 384, h: 40, r: 20 },
+    // «Usar mi PC»: usándolo, cerrando, cerrado, sin responder y «no pude cerrarlo»
+    pcVivo: { w: 412, h: 56, r: 28 },
+    pcCierra: { w: 300, h: 56, r: 28 },
+    pcListo: { w: 312, h: 56, r: 28 },
+    pcColgado: { w: 420, h: 132, r: 36 },
+    pcFalla: { w: 420, h: 132, r: 36 },
     // actividades (borradores de docs/borradores/ideas-isla): todas miden lo que muestran (FIT)
     actividad: { w: 184, h: 36, r: 18 },
     actividadAbierta: { w: 340, h: 64, r: 32 },
@@ -5035,6 +5041,70 @@
       glowDot(ctx, x, y, 30 + 10 * m, [255, 170, 100], 0.8 * s); ctx.fillStyle = '#fff'; rrect(ctx, x - w / 2, y - hh / 2, w, hh, hh / 2); ctx.fill();
     }
   };
+
+  // ---------- «Usar mi PC» ----------
+  // Una IA lleva tu mouse: qué hace en cada paso, «Terminar» siempre a mano y, al cerrar, solo dice que
+  // cerró cuando ya se comprobó. Los datos los pone michi-pc.js en d.pc: { name, line, held, moving, reason }.
+  const PC_DEMO = { name: 'Claude', line: 'Moviendo el mouse', held: false, moving: 1 };
+  const PC_AMBER = '#FFD08A';
+  const pcOf = (d) => d.pc || PC_DEMO;
+  // cada escena cuenta desde que entró ella: la que se va no vuelve a empezar
+  const pcAt = (d, t, state) => { const at = (pcOf(d).at || {})[state]; return d.still ? 9 : t - (at == null ? -9 : at); };
+  ACT_BTN.pcVivo = (w) => [{ id: 'pc:stop', label: 'Terminar', x: w - 104, y: 11, w: 92, h: 34 }];
+  ACT_BTN.pcColgado = (w) => [{ id: 'pc:wait', label: 'Esperar', x: w - 246, y: 82, w: 104, h: 34 }, { id: 'pc:stop', label: 'Cerrar', main: true, x: w - 134, y: 82, w: 118, h: 34 }];
+  ACT_BTN.pcFalla = (w) => [{ id: 'pc:leave', label: 'Dejarlo así', x: w - 246, y: 82, w: 104, h: 34 }, { id: 'pc:retry', label: 'Reintentar', main: true, x: w - 134, y: 82, w: 118, h: 34 }];
+  const pcButton = (ctx, b, r, i, d, k, label, main) => actButton(ctx, b, r, i, d, k, main ? '#fff' : 'rgba(255,255,255,0.15)', () => text(ctx, label, 0, 0.5, 13, 650, main ? '#000' : '#fff', 'center'));
+  // dos renglones junto al icono
+  function pcLines(ctx, b, title, sub, room) {
+    const cy = b.y + 28;
+    text(ctx, fit(ctx, title, room, 13.5, 650), b.x + 56, cy - 8.5, 13.5, 650, '#fff', 'left');
+    if (sub) text(ctx, fit(ctx, sub, room, 12, 500), b.x + 56, cy + 9.5, 12, 500, 'rgba(255,255,255,0.62)', 'left');
+  }
+  CONTENT.pcVivo = (ctx, b, t, d) => {
+    const n = pcOf(d), still = d.still, cy = b.y + 28, x = b.x, ink = BG_INK[n.name] || BG_INK.Claude, p = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 3), room = 206;
+    ctx.fillStyle = rgbs(ink, 0.13 + 0.1 * p); ctx.beginPath(); ctx.arc(x + 30, cy, 15.5 + 1.6 * p, 0, 7); ctx.fill();
+    aiDot(ctx, x + 30, cy, 9.5, n.name, ink);
+    pcLines(ctx, b, `${n.name} está usando tu PC`, '', room);
+    // el paso: el de antes sube y se va, el nuevo llega de abajo
+    const m = n.step || (n.step = { line: n.line, held: n.held, was: null, at: -9 });
+    if (m.line !== n.line) { m.was = { line: m.line, held: m.held }; m.line = n.line; m.held = n.held; m.at = t; }
+    const k = still ? 1 : clamp((t - m.at) / 0.32, 0, 1), row = (s, held, dy, a) => { ctx.save(); ctx.globalAlpha *= a; text(ctx, fit(ctx, s, room, 12, 500), x + 56, cy + 9.5 + dy, 12, 500, held ? PC_AMBER : 'rgba(255,255,255,0.62)', 'left'); ctx.restore(); };
+    if (m.was && k < 1) row(m.was.line, m.was.held, -7 * easeOut(k), 1 - smooth(clamp(k * 1.8, 0, 1)));
+    row(m.line, m.held, 8 * (1 - easeOut(k)), smooth(clamp((k - 0.2) / 0.8, 0, 1)));
+    // Michi con su ratón: lo mueve cuando la IA mueve el tuyo, y lo suelta si lo coges
+    const kx = x + b.w - 132, ky = cy + 2, mv = still ? 0 : n.moving || 0, mx = Math.sin(t * 5.2) * 3 * mv, my = Math.sin(t * 4.1 + 1) * 1.1 * mv;
+    kitten(ctx, 'sentado', kx, ky, 30, 0, { look: n.held ? 0 : mx > 0 ? 1 : -1 });
+    ctx.fillStyle = '#E8E8EE'; ctx.beginPath(); ctx.ellipse(kx + 17 + mx, ky + 10.5 + my, 4.4, 5.8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = rgbs(ink); ctx.fillRect(kx + 16.4 + mx, ky + 5.8 + my, 1.2, 3.2);
+    if (!n.held) { ctx.fillStyle = '#f6f2ec'; rrect(ctx, kx + 10.5 + mx, ky + 5.2 + my, 6.4, 4.2, 2.1); ctx.fill(); }
+    pcButton(ctx, b, ACT_BTN.pcVivo(b.w)[0], 0, d, 1, 'Terminar', true);
+  };
+  CONTENT.pcCierra = (ctx, b, t, d) => {
+    const n = pcOf(d), cy = b.y + 28, x = b.x + 30, q = d.still ? 0.3 : pcAt(d, t, 'pcCierra');
+    stroke(ctx, 2.6, 'rgba(255,255,255,0.16)'); ctx.beginPath(); ctx.arc(x, cy, 11, 0, 7); ctx.stroke();
+    stroke(ctx, 2.6, '#fff'); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, cy, 11, q * 7 - 1.57, q * 7 - 1.57 + Math.PI * (0.5 + 0.9 * (0.5 + 0.5 * Math.sin(q * 4)))); ctx.stroke();
+    pcLines(ctx, b, `Cerrando ${n.name}…`, n.reason || 'Y lo que corre por detrás', b.w - 74);
+  };
+  CONTENT.pcListo = (ctx, b, t, d) => {
+    const n = pcOf(d), cy = b.y + 28, x = b.x, q = pcAt(d, t, 'pcListo'), s = q < 0.5 ? 1 + 0.22 * Math.sin(clamp(q / 0.5, 0, 1) * Math.PI) : 1;
+    ctx.save(); ctx.translate(x + 30, cy); ctx.scale(s, s); check(ctx, 0, 0, 12, '#30D158', clamp((q - 0.12) / 0.35, 0, 1), 2.2); ctx.restore();
+    burst(ctx, x + 30, cy, 24, clamp((q - 0.1) / 0.7, 0, 1), '#30D158');
+    pcLines(ctx, b, `${n.name} ya está cerrado`, n.reason || 'No sigue nada por detrás', b.w - 118);
+    michiHop(ctx, 'sentado', x + b.w - 34, cy + 2, 31, clamp((q - 0.25) / 0.7, 0, 1));
+  };
+  // la grande: Michi preocupado, lo que pasa y dos botones
+  function pcAsk(ctx, b, t, d, state, title, sub, main) {
+    const x = b.x, y = b.y, still = d.still, q = pcAt(d, t, state), B = ACT_BTN[state](b.w);
+    kitten(ctx, 'sentado', x + 42, y + 44, 44, 0, { look: still || Math.sin(t * 1.1) > 0 ? 1 : -1, tilt: still ? 0 : Math.sin(t * 1.6) * 0.05 });
+    const wk = easeOut(clamp((q - 0.25) / 0.4, 0, 1));
+    if (wk > 0) { ctx.save(); ctx.translate(x + 63, y + 25); ctx.scale(wk, wk); warnDot(ctx, 0, 0, 8.5); ctx.restore(); }
+    text(ctx, title, x + 82, y + 31, 15.5, 680, '#fff', 'left');
+    text(ctx, fit(ctx, sub, b.w - 98, 12.5, 500), x + 82, y + 53, 12.5, 500, 'rgba(255,255,255,0.62)', 'left');
+    pcButton(ctx, b, B[0], 0, d, easeOut(clamp((q - 0.2) / 0.35, 0, 1)), B[0].label, false);
+    pcButton(ctx, b, B[1], 1, d, easeOut(clamp((q - 0.28) / 0.35, 0, 1)), main || B[1].label, true);
+  }
+  CONTENT.pcColgado = (ctx, b, t, d) => { const n = pcOf(d); pcAsk(ctx, b, t, d, 'pcColgado', `${n.name} no responde`, 'Lleva 30 segundos quieto. El mouse ya es tuyo.', `Cerrar ${n.name}`); };
+  CONTENT.pcFalla = (ctx, b, t, d) => { const n = pcOf(d); pcAsk(ctx, b, t, d, 'pcFalla', `No pude cerrar ${n.name}`, 'Windows no me dejó. El mouse ya es tuyo.'); };
 
   // ---------- La isla ----------
   function Island(opts) {

@@ -317,8 +317,13 @@ if (!hasSingleInstanceLock) {
     require('./main/hey-michi').initHeyMichi();
     require('./main/recorrido').initTour(); // Premium: ofrece el recorrido una vez a quien ya usaba Michi
     updater.initUpdater({ enabled: () => state.settings?.autoUpdate !== false });
+    const pcLight = require('./main/computer-overlay');
+    let fullscreen = false;
     helper.onHelperMessage('fullscreen', (msg) => {
-      const active = Boolean(msg && msg.active);
+      const active = fullscreen = Boolean(msg && msg.active);
+      // Mientras la IA usa tu PC la isla no se esconde: la luz tapa el monitor sin ser un juego y, si la IA
+      // pone algo a pantalla completa, «Terminar» tiene que seguir a la vista. Al acabar se mira otra vez.
+      if (active && pcLight.getWindow()) { pcLight.onceGone(() => notchWindow.setFullscreenHidden(fullscreen)); return; }
       // la pantalla de «Copiar texto» tapa el monitor, pero es de Michi: no esconde la isla
       if (active && require('./main/ocr').ownScreenUp()) return;
       notchWindow.setFullscreenHidden(active);
@@ -330,6 +335,16 @@ if (!hasSingleInstanceLock) {
     // vengan de la carpeta del chat de Notch no son sesiones tuyas: se ignoran.
     aiSessions.setIgnoredDirs([aiChat.getChatDir()]);
     aiServer.startAiServer();
+    // Si Michi se cerró mientras la IA usaba el equipo, su programa pudo quedar abierto: se cierra y se avisa.
+    let leftovers = false;
+    const closeLeftovers = async (status) => {
+      if (status !== 'ok' || leftovers) return;
+      leftovers = true;
+      const who = await require('./main/computer-process').closeLeftovers();
+      if (who) require('./main/notices').addNotice({ key: 'usar-mi-pc:resto', kind: 'ai', tone: 'success', alert: true, title: 'Cerré lo que quedó abierto', text: `${who} seguía activo de antes` });
+    };
+    helper.onHelperStatus(closeLeftovers);
+    void closeLeftovers(helper.getHelperStatus());
 
     // Clawd se duerme si llevas un rato sin tocar el PC (o lo bloqueas).
     idle.startIdleWatch();

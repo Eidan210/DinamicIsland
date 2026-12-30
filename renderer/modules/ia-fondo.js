@@ -119,7 +119,8 @@ function tell() {
   run.phase = good || !failed ? 'ready' : 'error';
   run.endedAt = Date.now();
   run.text = plainAnswer(run.phase === 'ready' ? (good || replies()[0])?.text || 'Listo.' : failed.error || 'No se pudo responder.').slice(0, 400);
-  run.title = run.phase === 'ready' ? `${name} ${many ? 'respondieron' : 'respondió'}` : `${name} no pudo responder`;
+  run.title = run.computer ? (run.phase === 'ready' ? `${name} terminó en tu PC` : `${name} no pudo terminar`)
+    : run.phase === 'ready' ? `${name} ${many ? 'respondieron' : 'respondió'}` : `${name} no pudo responder`;
   // con «Usar mi PC» no se repite sola: una acción a medias no se hace dos veces
   // sin conectar o en el límite, repetir no sirve: «Ver» abre el chat, con el botón que lo arregla
   run.canRetry = run.phase === 'error' && !run.computer && !['connect', 'usage'].includes(failed?.errorCode) && (run.quick ? Boolean(run.request?.text) : Boolean(panel.failure()?.retry && !panel.failure()?.needsAgent));
@@ -128,8 +129,8 @@ function tell() {
   clearTimeout(dropTimer);
   dropTimer = setTimeout(() => { if (run?.key === key) { older.set(key, run); forget(); } }, KEEP_MS);
   publish();
-  // usando tu PC ya sale su propia tarjeta al terminar (computer.js): aquí solo queda guardada
-  panel.notify({ kind: 'chat', key, title, text: text.slice(0, 180), tone: phase === 'ready' ? 'success' : 'danger', alert: !run.computer });
+  // sin la isla dibujada, usando tu PC ya sale su propia tarjeta al terminar (computer.js): aquí solo queda guardada
+  panel.notify({ kind: 'chat', key, title, text: text.slice(0, 180), tone: phase === 'ready' ? 'success' : 'danger', alert: !run.computer || window.MICHI_REAL === true });
 }
 
 function onUpdate({ message, busy } = {}) {

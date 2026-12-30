@@ -125,7 +125,7 @@ function syncSound() {
 // -----------------------------------------------------------------------------
 
 /** La isla puede enseñar la confirmación si no está haciendo otra cosa. */
-const islandFree = () => !state.isExpanded && !['voice', 'ai-input', 'call', 'drop', 'timer', 'decision', 'game-prompt'].includes(state.shape);
+const islandFree = () => !state.isExpanded && !['voice', 'ai-input', 'call', 'drop', 'timer', 'decision', 'game-prompt', 'pc'].includes(state.shape);
 
 function endNote() {
   clearTimeout(noteTimer);

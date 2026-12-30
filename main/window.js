@@ -411,11 +411,33 @@ function setMouseInteractive(interactive) {
   if (!win || win.isDestroyed()) return;
   mouseInteractive = interactive === true;
   pointerMuted = false; // desde aquí manda la página; si sigue en reposo, la vigilancia vuelve a decidir
+  if (aiHasMouse) return;
   if (interactive) {
     win.setIgnoreMouseEvents(false);
   } else {
     win.setIgnoreMouseEvents(true, { forward: true });
   }
+}
+
+/**
+ * «Usar mi PC»: mientras el mouse lo lleva la IA, la isla no existe para él. Ella no la ve en sus capturas,
+ * y un clic suyo a lo que hay detrás no puede pulsar «Terminar». En cuanto lo coges tú, vuelve a escuchar.
+ */
+let aiHasMouse = false;
+function setAiMouse(on) {
+  const { win } = state;
+  if (aiHasMouse === on) return;
+  aiHasMouse = on;
+  if (!win || win.isDestroyed()) return;
+  if (on) {
+    win.setIgnoreMouseEvents(true);
+    win.webContents.sendInputEvent({ type: 'mouseLeave', x: 0, y: 0 });
+    return;
+  }
+  setMouseInteractive(mouseInteractive);
+  // si ya está encima de la isla, la página se entera sin tener que salir y volver a entrar
+  const point = screen.getCursorScreenPoint(), b = win.getBounds(), x = point.x - b.x, y = point.y - b.y;
+  if (x >= 0 && y >= 0 && x < b.width && y < b.height) win.webContents.sendInputEvent({ type: 'mouseMove', x, y });
 }
 
 // En reposo la página no necesita cada movimiento del ratón. La ventana es mucho más grande que la isla:
@@ -440,7 +462,7 @@ function pointerNearIsland(point, bounds, scale = 1) {
 
 function checkPointer() {
   const { win } = state;
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed() || aiHasMouse) return;
   // con la isla en uso, los clics y los movimientos los decide la página
   if (mouseInteractive || state.isExpanded || state.aiQuickOpen) { pointerMuted = false; return; }
   const point = screen.getCursorScreenPoint();
@@ -485,7 +507,7 @@ function setPointerResting(resting) {
     return;
   }
   const { win } = state;
-  if (pointerMuted && win && !win.isDestroyed() && !mouseInteractive && !state.isExpanded && !state.aiQuickOpen) win.setIgnoreMouseEvents(true, { forward: true });
+  if (pointerMuted && !aiHasMouse && win && !win.isDestroyed() && !mouseInteractive && !state.isExpanded && !state.aiQuickOpen) win.setIgnoreMouseEvents(true, { forward: true });
   pointerMuted = false;
 }
 
@@ -624,6 +646,7 @@ module.exports = {
   openTab,
   togglePage,
   setMouseInteractive,
+  setAiMouse,
   setPointerResting,
   pointerNearIsland,
   showContextMenu,

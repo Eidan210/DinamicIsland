@@ -704,6 +704,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
   computer: {
     getState: () => ipcRenderer.invoke('computer:get'),
     stop: () => ipcRenderer.send('computer:stop'),
+    /** Un botón de su tarjeta en la isla: 'stop', 'wait', 'retry' o 'leave'. */
+    press: (id) => ipcRenderer.send('computer:press', String(id)),
     onStatus: callback => subscribe('computer:status', callback),
   },
 

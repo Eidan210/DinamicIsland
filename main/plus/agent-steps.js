@@ -34,6 +34,11 @@ function asksFirst() {
   return enabled() && d().settings().agentAskBeforeClick !== false;
 }
 
+/** ¿Este paso va a esperar tu «Permitir»? */
+function waits(args = {}) {
+  return asksFirst() && core.needsOk(args.action);
+}
+
 function view() {
   return { active: run.active, asks: asksFirst(), steps: run.steps.map(step => ({ ...step })), waiting: waiting ? waiting.id : null };
 }
@@ -104,4 +109,4 @@ function configureForTests(overrides) {
   waiting = null;
 }
 
-module.exports = { skippedReply: core.skippedReply, gate, decide, begin, end, view, enabled, asksFirst, configureForTests };
+module.exports = { skippedReply: core.skippedReply, gate, decide, begin, end, view, enabled, asksFirst, waits, configureForTests };

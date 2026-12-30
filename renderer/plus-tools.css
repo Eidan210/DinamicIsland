@@ -608,6 +608,8 @@
 }
 #agent-steps[hidden] { display: none !important; }
 .stage[data-shape="expanded"] #agent-steps { top: calc(100% + 62px); }
+/* con la tarjeta de «Usar mi PC» en la isla ya no hay otro aviso en medio */
+.stage[data-shape="pc"] #agent-steps { top: calc(100% + 12px); }
 .agent-steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .agent-steps-title { font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; }
 .agent-steps-mode { color: var(--text-dim, rgba(245, 245, 247, .55)); font-size: 11px; }

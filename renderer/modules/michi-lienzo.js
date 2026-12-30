@@ -43,6 +43,7 @@ import { drawDropOver } from './michi-bandeja.js';
 import { OPEN_SHAPES, canOpen, enters, feedActivity, isAnswer, isLively, pickActivity, pickAlert, pickRest, pressActivity, restHolds, restSpot, shake, streakFeed } from './michi-actividades.js';
 import { feedScene, isScene, pickScene, pressScene } from './michi-avisos.js';
 import { feedGame } from './michi-juego.js';
+import { feedPc, pcScene, pressPc } from './michi-pc.js';
 import { FULL_AFTER_MS, calmBox, calmFps, canShrink, isDue, learnRefresh, nextDue, untilTick, waitFor } from './lienzo-ritmo.js';
 import { drawLineField } from './campo-dibujado.js';
 import { panelProto, flushTab, feedPanel, panelHits, panelWheel, dropPanelCaches, drawMenu, drawFieldText, syncOverlays, hideOverlays, fieldScrolling, seekFromHit, resetPanel, menuOpen, marcoState, setPointer, hoverBusy, hoverFrame, hoverHits, drawHover, drawModelMenu, drawOutputButton } from './michi-panel.js';
@@ -85,7 +86,7 @@ const HITS = {
   heyRespuesta: (w) => [{ x: w - 26, y: 24, r: 16, id: 'voice-cancel' }],
 };
 // Estados en los que un clic fuera de los botones no abre el panel
-const NO_OPEN = new Set(['llamada', 'dictado', 'heyEscucha', 'heyRespuesta', 'avisoJuego']);
+const NO_OPEN = new Set(['llamada', 'dictado', 'heyEscucha', 'heyRespuesta', 'avisoJuego', 'pcVivo', 'pcCierra', 'pcListo', 'pcColgado', 'pcFalla']);
 
 let canvas = null;
 let ctx = null;
@@ -162,6 +163,8 @@ function pick() {
   if (shape === 'charging') return ['lienzo', 'bateria'];
   // juego detectado: Michi pregunta y luego cuenta si Bestia quedó activo (michi-juego.js)
   if (shape === 'game-prompt') return ['lienzo', 'avisoJuego'];
+  // una IA usa tu PC: su tarjeta, con «Terminar» (michi-pc.js)
+  if (shape === 'pc') return ['lienzo', pcScene() || (proto.startsWith('pc') ? proto : 'reposo')];
   if (shape === 'volume') return ['lienzo', 'nivel'];
   if (shape === 'keys') return ['lienzo', 'aviso'];
   if (shape === 'drop') return ['lienzo', 'soltar'];
@@ -362,6 +365,7 @@ function feed(d, t, now, dt = 1 / 60) {
     const old = proto === 'avisoJuego' ? feedGame(isl, ctx, now) : feedScene(proto, d);
     if (old && isl.state === proto && isl.t - isl.changedAt > 0.1 && !d.still) isl.again(old); // otro aviso de la misma clase: entra como nuevo
   }
+  if (proto.startsWith('pc')) feedPc(d, t, dt);
   if (proto === 'nivel') {
     const vol = document.getElementById('volume');
     d.levelKind = vol?.dataset.device === 'brightness' ? 'brillo' : 'volumen';
@@ -617,7 +621,7 @@ function syncSmart() {
   const stage = document.getElementById('stage');
   if (!stage || !island) return;
   const want = state.settings?.smartIsland === true && !state.isExpanded && !state.aiQuickOpen
-    && !['voice', 'decision', 'call', 'timer', 'game-prompt'].includes(state.shape)
+    && !['voice', 'decision', 'call', 'timer', 'game-prompt', 'pc'].includes(state.shape)
     && (smart.fullscreen || state.gaming?.phase === 'active' || smart.idle);
   // con un juego o pantalla completa un poco más chiquita que tras un rato sin usarla
   const scale = smart.fullscreen || state.gaming?.phase === 'active' ? SMART_SCALE : 0.84;
@@ -1389,7 +1393,7 @@ function onClick(event) {
     wake();
     return;
   }
-  if (pressed && (isScene(proto) ? pressScene(proto, pressed, isl.data, isl.t) : pressActivity(proto, pressed))) {
+  if (pressed && (proto.startsWith('pc') ? pressPc(pressed) : isScene(proto) ? pressScene(proto, pressed, isl.data, isl.t) : pressActivity(proto, pressed))) {
     event.stopImmediatePropagation();
     event.preventDefault();
     wake();
@@ -1588,7 +1592,7 @@ export function initMichiLienzo() {
   document.addEventListener('pointerdown', () => hovered?.classList.add('mi-press'), { passive: true });
   window.addEventListener('pointerup', () => hovered?.classList.remove('mi-press'), { passive: true });
   document.addEventListener('pointerleave', () => { markHover(null); closeSoon(); });
-  onShapeChange(() => { apply(); alreadyIn(); if (proto === 'avisoJuego') wake(); });
+  onShapeChange(() => { apply(); alreadyIn(); if (proto === 'avisoJuego' || proto.startsWith('pc')) wake(); });
   // lo copiado, la bandeja, sus fotos y lo que escribes en «Buscar»: con «reducir movimiento» la isla
   // no pinta sola, así que cada cambio pide su cuadro
   onTrayChange?.(() => wake());

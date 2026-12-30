@@ -69,6 +69,11 @@ function supportsGamingTelemetry() {
   return helper.status === 'ok' && helper.gamingTelemetry === true;
 }
 
+/** ¿Este ayudante cambia el cursor cuando la IA lleva el mouse y avisa si lo coges tú? (uno sin compilar de nuevo, no) */
+function supportsAiCursor() {
+  return helper.status === 'ok' && helper.aiCursor === true;
+}
+
 function setStatus(status) {
   const previous = helper.status;
   helper.status = status;
@@ -243,6 +248,7 @@ function handleHelperLine(line) {
   if (message.type === 'ready') {
     helper.restartDelay = RESTART_MIN_MS; // arrancó bien: la próxima espera vuelve a ser corta
     helper.gamingTelemetry = message.gamingTelemetry === true;
+    helper.aiCursor = message.aiCursor === true;
     setStatus('ok');
     console.log('[helper] Listo.');
     const payload = getRelaunchPayload();
@@ -254,4 +260,4 @@ function handleHelperLine(line) {
   }
 }
 
-module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus, getHelperPid, supportsGamingTelemetry };
+module.exports = { startHelper, stopHelper, waitForHelperStop, hasPendingStop, sendToHelper, onHelperMessage, onHelperStatus, getHelperStatus, getHelperPid, supportsGamingTelemetry, supportsAiCursor };

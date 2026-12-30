@@ -1532,7 +1532,7 @@ export function initAiQuick() {
       }
       if (msg.role !== 'assistant') return;
       if (detachedRun.group && msg.group !== detachedRun.group) return;
-      if (!detachedRun.computer) { // el aviso lo da la isla (ia-fondo.js); aquí se guarda para retomarla si la abres
+      if (!detachedRun.computer || window.MICHI_REAL) { // el aviso lo da la isla (ia-fondo.js); aquí se guarda para retomarla si la abres
         detachedRun.replies.set(msg.provider || 'assistant', msg);
         if (busy === false) detachedRun = null;
         return;

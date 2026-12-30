@@ -46,6 +46,7 @@ const { createChatMemory, MAX_MESSAGES } = require('./chat-memory');
 const { localTurns } = require('./local-chat');
 const { getLocalAi, stopLocalAi, model: localModel, visionModel } = require('./local-ai');
 const explainCore = require('./plus/explain-core');
+const computerProcess = require('./computer-process');
 const { captureForExplain } = require('./plus/explain');
 const { conversationExcerpt, createChatDraft } = require('./chat-draft');
 
@@ -625,22 +626,31 @@ function rememberPrefs(provider, claudeModel, geminiCli, geminiModel) {
 }
 
 /** El botón de parar: corta las respuestas que se estén escribiendo. */
-function cancelChat() {
+function cancelChat(reason) {
   pendingQuickRoute = null;
-  cancelJobs(job => !job.memory);
+  cancelJobs(job => !job.memory, typeof reason === 'string' ? reason : undefined);
+}
+
+/**
+ * Cierra el programa de una respuesta. Con «Usar mi PC» se espera a comprobar que se cerró, con lo que
+ * haya abierto, y la isla lo cuenta; si Windows no deja, `again` es para «Reintentar».
+ */
+function closeJob(job, reason) {
+  if (!job.computer) { killTree(job.child); return; }
+  const attempt = () => computerProcess.close(job.child).then(ok => ({ ok, again: attempt }));
+  job.computer.close(reason, attempt());
 }
 
 function cancelMemoryChat(request) {
   cancelJobs(job => Boolean(job.memory) && (!request || request === job.memory));
 }
 
-function cancelJobs(matches) {
+function cancelJobs(matches, reason = 'Detenido por ti') {
   for (const [id, job] of running) {
     if (!matches(job)) continue;
     job.cancelled = true;
     job.controller?.abort();
-    job.computer?.close('Detenido por ti');
-    killTree(job.child);
+    closeJob(job, reason);
     job.finish?.(-1);
     running.delete(id);
   }
@@ -681,6 +691,8 @@ function runProcess(reply, executable, args, { stdin, parseLine, label, env }) {
       return;
     }
     if (job) job.child = child;
+    // con «Usar mi PC»: queda apuntado, por si Michi se cierra a medias (computer-process.js)
+    if (reply.computer) computerProcess.remember(child, executable.isCmd ? process.env.ComSpec || 'cmd.exe' : executable.file, reply.provider);
 
     const decoder = new StringDecoder('utf8');
     let buffer = '';
@@ -691,14 +703,12 @@ function runProcess(reply, executable, args, { stdin, parseLine, label, env }) {
 
     const firstTimer = setTimeout(() => {
       error = `${label} no respondió en ${FIRST_OUTPUT_TIMEOUT / 1000} s`;
-      job.computer?.close(error);
-      killTree(child);
+      closeJob(job, error);
       finish(-1);
     }, FIRST_OUTPUT_TIMEOUT);
     const totalTimer = setTimeout(() => {
       error = `${label} tardó demasiado`;
-      job.computer?.close(error);
-      killTree(child);
+      closeJob(job, error);
       finish(-1);
     }, reply.computer ? 10 * 60 * 1000 : TOTAL_TIMEOUT);
 
@@ -729,6 +739,7 @@ function runProcess(reply, executable, args, { stdin, parseLine, label, env }) {
     child.stdout.on('data', (chunk) => {
       if (finished || job.cancelled) return;
       clearTimeout(firstTimer);
+      job.computer?.beat?.();
       buffer += decoder.write(chunk);
       const lines = buffer.split('\n');
       buffer = lines.pop();
@@ -873,7 +884,7 @@ async function prepareComputer(reply) {
       addStep(reply, CHAT_STEPS.computer);
       emitMessage(reply, { now: true });
     },
-    onStop: () => cancelChat(),
+    onStop: reason => cancelChat(reason),
   });
   job.computer = control;
   if (job.cancelled) { control.close();return null; }

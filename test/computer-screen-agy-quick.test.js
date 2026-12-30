@@ -129,9 +129,9 @@ test('agy-settings permite leer capturas en ~/.gemini/antigravity-cli/brain y bl
 
 test('main/computer-control.js publica las acciones y el motivo de finalización', () => {
   const src = readProjectFile('main/computer-control.js');
-  assert.match(src, /screenshot:\s*'Viendo tu pantalla'/);
-  assert.match(src, /publish\(\{\s*active:\s*true,\s*provider:\s*session\.provider,\s*action,\s*detail/);
-  assert.match(src, /endedReason:\s*reason\s*\|\|\s*''/);
+  assert.equal(require('../main/computer-protocol').stepLine({ action: 'screenshot' }), 'Viendo tu pantalla');
+  assert.match(src, /publish\(\{\s*active:\s*true,\s*phase:[^}]*provider,\s*action:\s*session\.action,\s*detail/);
+  assert.match(src, /endedReason:\s*reason/);
 });
 
 test('computer.js y ai-quick.js muestran "Gemini está viendo tu pantalla", recuperan resultados y permiten "Ver respuesta"', async () => {

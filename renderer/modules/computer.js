@@ -1,6 +1,11 @@
 import { $ } from './utils.js';
 import { state } from './state.js';
-import { setMouseInteractive } from './island.js';
+import { setMouseInteractive, updateShape } from './island.js';
+import { pcStep } from './michi-pc.js';
+
+// Con la isla dibujada, su tarjeta va en la isla (michi-pc.js) y la respuesta llega con el aviso de siempre
+// (ia-fondo.js). La de aquí queda para cuando el dibujo no pudo arrancar.
+const drawn = () => typeof window !== 'undefined' && window.MICHI_REAL === true;
 
 const ACTION_COPY = {
   screenshot: { verb: 'está viendo tu pantalla', eyebrow: 'Visión de pantalla · En vivo' },
@@ -77,7 +82,7 @@ export function showComputerOutcome({
   onAction = null,
 } = {}) {
   const { banner, eyebrowEl, detailEl, shortcutEl, actionBtn, stopBtn, providerUseEl } = getElements();
-  if (!banner || state.computer?.active) return;
+  if (!banner || drawn() || state.computer?.active) return;
 
   const providerKey = provider === 'claude' ? 'claude' : 'gemini';
   const providerName = providerKey === 'claude' ? 'Claude' : 'Gemini';
@@ -140,6 +145,14 @@ export function initComputer() {
   const render = status => {
     if (!status) return;
     state.computer = status;
+    pcStep(status);
+    updateShape();
+    if (drawn()) {
+      banner.hidden = true;
+      const chatStatus = $('chat-status');
+      if (status.active && chatStatus) chatStatus.textContent = status.detail || '';
+      return;
+    }
 
     if (status.active) {
       clearOutcomeTimer();

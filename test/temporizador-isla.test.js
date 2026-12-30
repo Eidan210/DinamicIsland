@@ -345,7 +345,7 @@ describe('temporizador: el panel, la burbuja y los ajustes', () => {
     const ring = at("if (state.ringing && !(state.ringing.quiet && state.ai.pending.length)) return 'timer'");
     assert.ok(at("return 'call'") < ring && at("return 'drop'") < ring);
     assert.ok(ring < at("return 'decision'") && ring < at("return 'alert'"));
-    assert.match(island, /\['mini', 'bar', 'game-prompt', 'timer'\]\.includes\(state\.shape\)/, 'al acercar el puntero no se abre el panel: son sus botones');
+    assert.match(island, /\['mini', 'bar', 'game-prompt', 'timer', 'pc'\]\.includes\(state\.shape\)/, 'al acercar el puntero no se abre el panel: son sus botones');
   });
 
   it('el sonido se puede quitar en la Casa', () => {

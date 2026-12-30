@@ -398,6 +398,7 @@ function registerIpcHandlers() {
   onRendererRequest('chat:forget', id => typeof id === 'string' ? aiChat.forgetChat(id) : { ok: false }, { casa: true });
   onRendererRequest('computer:get', () => require('./computer-control').getComputerState());
   onRendererMessage('computer:stop', () => require('./computer-control').stopComputer());
+  onRendererMessage('computer:press', (id) => { if (['stop', 'wait', 'retry', 'leave'].includes(id)) require('./computer-control').press(id); });
 
   // Tareas (Fase 12 + Hito 3: edición en Agenda)
   onRendererRequest('tasks:get', () => tasks.getTasksState());

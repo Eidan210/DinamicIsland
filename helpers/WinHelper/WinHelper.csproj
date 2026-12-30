@@ -43,6 +43,11 @@
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.12.*" />
   </ItemGroup>
 
+  <!-- El cursor de colores de «Usar mi PC» (se genera con node scripts/cursor-ia.cjs) -->
+  <ItemGroup>
+    <EmbeddedResource Include="ai-cursor.bin" LogicalName="ai-cursor.bin" />
+  </ItemGroup>
+
   <Target Name="CopyWhisperRuntimesToPublish" AfterTargets="Publish">
     <ItemGroup>
       <WhisperNativeDlls Include="$(TargetDir)runtimes\**\*.*" />

@@ -36,7 +36,7 @@ const bubblePomodoro = $('bubble-pomodoro');
 const timerPill = $('timer-pill'); // «¡Tiempo!» debajo de la isla cuando está ocupada (timers.js)
 
 // De menor a mayor, para elegir el ritmo al cambiar de forma.
-const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'game-prompt', 'alert', 'timer', 'drop', 'decision', 'call', 'ai-input', 'voice', 'expanded'];
+const SHAPE_ORDER = ['bar', 'mini', 'pill', 'activity', 'volume', 'charging', 'keys', 'banner', 'game-prompt', 'alert', 'timer', 'drop', 'pc', 'decision', 'call', 'ai-input', 'voice', 'expanded'];
 let lastInteractionTime = Date.now();
 let hoverOpenTimer = null;
 let hoverCloseTimer = null;
@@ -286,6 +286,8 @@ function computeShape(activities, now) {
   const calling = ['ringing', 'active'].includes(state.call?.status) && !state.call.dismissed;
   // (una llamada en curso le deja el sitio a «¡Tiempo!»; una que está entrando, no)
   if (calling && (state.call.status === 'ringing' || !state.ringing)) return 'call';
+  // Una IA usa tu PC (o se está cerrando): qué hace y «Terminar» van por delante de lo demás
+  if (window.MICHI_REAL && state.computer?.phase) return 'pc';
   // Arrastrando archivos encima (o recién soltados): eso es lo que estás haciendo ahora
   if (state.fileDrag || now < dropUntil) return 'drop';
   // Un temporizador llegó a cero: se queda hasta que lo tocas. Si ya calló solo, un permiso va antes.
@@ -404,7 +406,7 @@ export function updateShape() {
     if (next === 'ai-input' || next === 'voice') {
       setMouseInteractive(true);
     }
-    if (previous === 'game-prompt' && next !== 'expanded' && !isPointerOnIsland()) setMouseInteractive(false);
+    if ((previous === 'game-prompt' || previous === 'pc') && next !== 'expanded' && !isPointerOnIsland()) setMouseInteractive(false);
     if (next === 'mini' || next === 'bar') {
       setMouseInteractive(false); // la mini y la bar dejan pasar los clics
       resetLook();
@@ -616,7 +618,7 @@ export function initIsland() {
 
       // con «¡Tiempo!» en la isla, acercar el puntero es para tocar sus botones
       // y con el dictado, una decisión o la IA rápida, para leer y pulsar: abrir el panel las taparía
-      if (state.settings.hoverToOpen && element !== timerPill && !state.isExpanded && !hasOwnControls() && !['mini', 'bar', 'game-prompt', 'timer'].includes(state.shape)) {
+      if (state.settings.hoverToOpen && element !== timerPill && !state.isExpanded && !hasOwnControls() && !['mini', 'bar', 'game-prompt', 'timer', 'pc'].includes(state.shape)) {
         clearTimeout(hoverOpenTimer);
         hoverOpenTimer = setTimeout(() => {
           if (!state.isExpanded && !hasOwnControls() && isPointerOnIsland() && !state.fileDrag) {

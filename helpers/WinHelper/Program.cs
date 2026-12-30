@@ -51,6 +51,7 @@ internal static class Program
 
         Microsoft.Win32.SystemEvents.SessionEnding += (_, _) =>
         {
+            AiCursor.Restore();
             OcrModule.Stop();
             NotificationsModule.Stop();
             CallsModule.Stop();
@@ -70,13 +71,15 @@ internal static class Program
         OcrModule.Start();
         NotificationsModule.Start();
         PrivacyModule.Start();
+        AiCursor.Start();
 
-        Send(new { type = "ready", gamingTelemetry = true });
+        Send(new { type = "ready", gamingTelemetry = true, aiCursor = true });
         if (mediaStarted) MediaModule.RequestFullRefresh();
 
         // Leemos órdenes hasta que Electron cierre stdin (al salir de Notch):
         // entonces Main termina y el helper se cierra con él.
         await ReadCommandsAsync();
+        AiCursor.Restore(); // lo primero: tu cursor vuelve aunque lo demás tarde en cerrar
         OcrModule.Stop();
         NotificationsModule.Stop();
         CallsModule.Stop();
@@ -109,6 +112,7 @@ internal static class Program
                     && !WindowsModule.TryRunCommand(command, argument)
                     && !GamingModule.TryRunCommand(command, argument)
                     && !ComputerModule.TryRunCommand(command, argument)
+                    && !CloseModule.TryRunCommand(command, argument)
                     && !OcrModule.TryRunCommand(command, argument)
                     && !FullscreenModule.TryRunCommand(command, argument)
                     && !NotificationsModule.TryRunCommand(command, argument)
