@@ -27,6 +27,13 @@ export function announceTyping(text, quick = false) {
   else typingTimer = setTimeout(tell, wait);
 }
 
+/** Vas a preguntarle: Michi abre el motor ya, sin esperar a la primera letra. Si no preguntas, lo cierra solo. */
+export function announceOpening(quick = false) {
+  if (!localAiReady() || performance.now() - typingAt < TYPING_EVERY_MS) return;
+  typingAt = performance.now();
+  window.notch.chat?.typing?.('', quick);
+}
+
 /** Ya la mandaste: un aviso pendiente no debe volver a abrir el motor. */
 export function stopTyping() { clearTimeout(typingTimer); }
 

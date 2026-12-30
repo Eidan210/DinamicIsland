@@ -89,6 +89,24 @@ function timingLine({ asked, ready, first, end, pieces, warm, gpu, context, read
 /** ¿Hay una tarjeta dedicada en la lista del motor (--list-devices)? Una integrada comparte la RAM, y ahí no está medido. */
 const dedicatedCard = devices => /nvidia|geforce|quadro|\bRTX\b|radeon(?:\(tm\))? (?:rx|pro)|\barc(?:\(tm\))? (?:pro )?[ab]\d/i.test(devices);
 
+// Preguntarle al motor por la tarjeta es abrirlo una vez de más. Lo que dijo se guarda junto a los modelos y vale una
+// semana, mientras el motor sea el mismo: así la primera pregunta tras abrir Michi no lo espera.
+const CARD_FILE = 'tarjeta.json';
+const CARD_LASTS = 7 * 24 * 3600_000;
+const engineMark = executable => { const { size, mtimeMs } = fs.statSync(executable); return `${size}-${Math.round(mtimeMs)}`; };
+async function rememberedCard(directory, executable) {
+  const file = path.join(directory, CARD_FILE);
+  try {
+    const { engine, dedicated, at } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const age = Date.now() - at;
+    if (typeof dedicated === 'boolean' && engine === engineMark(executable) && age >= 0 && age < CARD_LASTS) return dedicated;
+  } catch { /* aún no se sabe */ }
+  const dedicated = await findDedicatedCard(executable);
+  // Un «no» puede ser que el motor no contestó: ese no se guarda.
+  try { if (dedicated) fs.writeFileSync(file, JSON.stringify({ engine: engineMark(executable), dedicated, at: Date.now() })); } catch { /* se pregunta otra vez */ }
+  return dedicated;
+}
+
 /** Se le pregunta al propio motor. Si no contesta, se abre sin la escritura rápida: funciona igual. */
 function findDedicatedCard(executable) {
   return new Promise(resolve => {
@@ -499,7 +517,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
     return true;
   }
 
-  function hasCard() { return card ??= findDedicatedCard(executable); }
+  function hasCard() { return card ??= rememberedCard(directory, executable); }
 
   function serverArgs(pack, port, alias, gpuMode, context, fast) {
     const threads = String(Math.max(1, Math.min(6, os.availableParallelism() - 2)));
@@ -508,6 +526,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
       ...(pack.projector ? ['--mmproj', path.join(directory, pack.projector.file)] : []),
       '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
       '--ctx-size', String(context), '--parallel', '1', '--threads', threads, '--no-webui', '--jinja',
+      '--fit', 'off', // las capas y el contexto ya van puestos: sin esto carga el modelo una vez de más solo para calcularlos, y no cambia nada
       '--cache-ram', '0', // sin copias de las conversaciones anteriores en la RAM (guardaba hasta 8 GB)
       ...gpuArgs(gpuMode), ...(pack.args || []), ...(fast ? pack.fast : []),
     ];
@@ -539,7 +558,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
         const data = await response.json();
         if (response.ok && data.data?.some(entry => entry.id === alias) && server === instance) return instance;
       } catch { /* El servidor puede tardar en abrir el puerto y cargar el modelo. */ }
-      await delay(120, undefined, { signal: loading });
+      await delay(40, undefined, { signal: loading });
     }
     return null;
   }
@@ -651,7 +670,8 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
       if (options.vision) background.close.abort(); // le toca al otro modelo: no hay nada que aprovechar
       background.pass.abort();
     }
-    if (!options.section) warming?.reading.abort(); // no va a seguir la charla: que no espere a que se lea
+    if (options.vision) warming?.abort(); // se estaba abriendo el de texto y hace falta el otro: que no se espere
+    else if (!options.section) warming?.reading.abort(); // no va a seguir la charla: que no espere a que se lea
     const own = options.background ? { pass: new AbortController(), close: new AbortController() } : null;
     if (own) {
       background = own;
@@ -707,7 +727,8 @@ function getLocalAi() {
       onVisionState: () => sendToRenderer('plus:ai', aiSnapshot()),
       onRelease: () => { try { require('./memory-rest').trimAfterWork(); } catch {} },
       gpu: () => require('./state').state.settings?.localAiGpu,
-      log: line => console.log(line) });
+      // Al registro también: solo tiempos y tamaños, y es lo que dice en qué se va la espera en un PC de verdad.
+      log: line => { console.log(line); require('./diag-log').diag('ia local', line.replace(/^\[ia local\] /, '')); } });
   }
   return notchLocalAi;
 }

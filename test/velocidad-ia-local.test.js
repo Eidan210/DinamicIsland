@@ -234,3 +234,105 @@ test('La descarga puede llamarse distinto en el servidor y en tu disco', posix, 
   assert.equal((await createDownloader({ directory, pack, onChange() {} }).download()).ok, true);
   assert.deepEqual([asked, fs.readdirSync(directory)], [['/alla.gguf'], ['aqui.gguf']]);
 });
+
+// --- Más rápida (30 dic): abrir antes, abrir en menos pasos y medirlo todo con un comando ---
+
+const list = root => { try { return fs.readFileSync(path.join(root, 'miradas'), 'utf8').length; } catch { return 0; } };
+const counting = ENGINE.replace("if (process.argv.includes('--list-devices')) {", "if (process.argv.includes('--list-devices')) { fs.appendFileSync(__dirname + '/miradas', 'x');");
+
+test('Lo que dijo el motor de la tarjeta se guarda: al volver a abrir Michi no se le pregunta otra vez', posix, async t => {
+  const first = setup(t);
+  fs.writeFileSync(first.executable, counting, { mode: 0o755 });
+  await first.ai.complete([user('hola')], never(), {});
+  first.ai.stop();
+  const again = () => { const ai = createLocalAi({ directory: first.directory, executable: first.executable }); t.after(() => ai.stop()); return ai; };
+  assert.equal(await again().hasCard(), true);
+  assert.equal(list(first.directory), 1);
+  const file = path.join(first.directory, 'tarjeta.json');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const old of [{ ...saved, at: saved.at - 8 * 24 * 3600_000 }, { ...saved, engine: 'otro motor' }, 'roto']) {
+    fs.writeFileSync(file, typeof old === 'string' ? old : JSON.stringify(old));
+    const before = list(first.directory);
+    assert.equal(await again().hasCard(), true);
+    assert.equal(list(first.directory), before + 1, 'con otro motor, tras una semana o si no se lee, se pregunta');
+  }
+});
+
+test('Un «no hay tarjeta» no se guarda: pudo ser que el motor no contestó', posix, async t => {
+  const { directory, executable, ai } = setup(t);
+  fs.writeFileSync(executable, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.equal(await ai.hasCard(), false);
+  assert.equal(fs.existsSync(path.join(directory, 'tarjeta.json')), false);
+});
+
+test('Tocar el campo ya abre el motor, y la pregunta lo encuentra abierto y con la charla leída', posix, async t => {
+  const { ai, events, starts, asks } = setup(t);
+  ai.setSectionOpen(true);
+  const system = { role: 'system', content: 'Eres Michi. '.repeat(40) };
+  assert.equal(ai.warm([system, user('…')]), true);
+  await until(() => asks().length === 1);
+  await wait(50);
+  assert.equal(ai.warm([system, user('hola')]), false, 'al escribir no hace falta nada más');
+  await ai.complete([system, user('hola, ¿qué es una clase?')], never(), { section: true });
+  assert.deepEqual([starts().length, asks().at(-1).cache_n > 100], [1, true]);
+  assert.ok(events().length);
+});
+
+test('Si estaba abriendo el de texto y pides mirar la pantalla, no se espera a que termine', posix, async t => {
+  const { ai, directory, starts } = setup(t);
+  const { visionModel, packFiles } = require('../main/local-ai');
+  for (const { file, bytes } of packFiles(visionModel)) { fs.closeSync(fs.openSync(path.join(directory, file), 'w')); fs.truncateSync(path.join(directory, file), bytes); }
+  fs.writeFileSync(path.join(directory, 'llama-server'), ENGINE.replace("}).listen(", "}); const open = () => server.listen(").replace('http.createServer((req, res)', 'const server = http.createServer((req, res)')
+    .replace("'127.0.0.1');", "'127.0.0.1'); setTimeout(open, arg('--model').includes('VL') ? 0 : 2500);"), { mode: 0o755 });
+  ai.setSectionOpen(true);
+  ai.warm([user('…')]);
+  await until(() => starts().length === 1);
+  const asked = Date.now();
+  await ai.complete([user('¿qué es esto?')], never(), { vision: true });
+  assert.ok(Date.now() - asked < 1500, `esperó ${Date.now() - asked} ms`);
+});
+
+test('El motor se abre sin cargar el modelo una vez de más', posix, async t => {
+  const { ai, directory, executable } = setup(t);
+  fs.writeFileSync(executable, ENGINE.replace("log({ start:", "log({ args: process.argv.slice(2), start:"), { mode: 0o755 });
+  await ai.complete([user('hola')], never(), {});
+  const { args } = JSON.parse(fs.readFileSync(path.join(directory, 'log'), 'utf8').split('\n')[0]);
+  assert.equal(args[args.indexOf('--fit') + 1], 'off');
+});
+
+test('--todo mide cómo abre y cómo escribe, y lo resume', posix, async t => {
+  const { directory, executable } = setup(t);
+  const result = await speed.measureAll(executable, { pack: model, directory }, { print: () => {}, note: () => {} });
+  assert.equal(result.card, true);
+  assert.deepEqual(result.openings.map(item => [item.failed, item.load > 0, item.fast]), speed.OPENINGS.map(() => [undefined, true, true]));
+  assert.deepEqual(result.writing.map(item => Math.round(item.speed)), [37, 37, 37]);
+  const log = path.join(directory, '..', 'logs');
+  fs.mkdirSync(log, { recursive: true });
+  t.after(() => fs.rmSync(log, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(log, 'michi.log'), `2026-12-30T05:00:00.000Z [voz] algo privado\n2026-12-30T05:00:01.000Z [ia local] ${timingLine({ asked: 0, ready: 3000, first: 3200, end: 5000, pieces: 90, warm: false, gpu: 'auto', context: 4096 }).slice(11)}\n`);
+  const real = speed.realTimes([directory]);
+  assert.equal(real.length, 1);
+  const text = speed.allSummary(result, { pc: 'PC de prueba', model: 'Qwen3.5 4B', real, score: '80 de 88' });
+  assert.match(text, /3 si está segura: 37 tokens por segundo/);
+  assert.match(text, /abrir el motor 3,0 s/);
+  assert.doesNotMatch(text, /privado/);
+});
+
+test('La isla avisa que vas a preguntar: una vez, solo con el modelo listo, y sin estorbar a lo que escribes', async t => {
+  const sent = [];
+  let tell;
+  const node = { querySelector: () => ({ addEventListener() {} }), addEventListener() {} };
+  Object.assign(globalThis, { window: { notch: { chat: { typing: (...args) => sent.push(args) }, localAi: { onStatus: callback => { tell = callback; }, getState: async () => null } } }, document: { getElementById: () => node } });
+  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  const page = await import('../renderer/modules/local-ai.js');
+  page.announceOpening(true);
+  assert.deepEqual(sent, [], 'sin modelo no hay nada que abrir');
+  page.bindLocalSetup('x', () => false);
+  tell({ phase: 'ready', name: 'Qwen3.5 4B' });
+  page.announceOpening(true);
+  page.announceOpening(true);
+  assert.deepEqual(sent, [['', true]]);
+  page.announceTyping('hola', true);
+  await wait(1700);
+  assert.deepEqual(sent.at(-1), ['hola', true]);
+});

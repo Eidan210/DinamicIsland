@@ -394,10 +394,14 @@ function readImage(value) {
   return match ? { base64: match[1] } : null;
 }
 
-/** Escribes con «Local» elegido: el motor se va abriendo y leyendo la charla, para que la respuesta no espere. */
+/**
+ * Escribes con «Local» elegido, o vas a hacerlo (`text` vacío: tocaste el campo o abriste la IA rápida): el motor se
+ * va abriendo y leyendo la charla, para que la respuesta no espere.
+ */
 function prepareLocal(text, quick = false) {
-  if (!text.trim() || running.size || pendingQuickRoute || switchingConversation) return false;
-  try { memoryDecision().hold(); } catch { } // estás escribiendo: decidir qué recordar puede esperar
+  if (running.size || pendingQuickRoute || switchingConversation) return false;
+  if (text.trim()) { try { memoryDecision().hold(); } catch { } } // estás escribiendo: decidir qué recordar puede esperar
+  else text = '…'; // aún no hay pregunta: se lee lo que va antes de ella
   return getLocalAi().warm(quick ? [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: text }] : localMessages(text));
 }
 

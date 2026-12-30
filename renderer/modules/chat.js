@@ -21,7 +21,7 @@ import { initChatModels, renderChatModels, closeChatModels } from './chat-models
 import { playClipboardMotion } from './clipboard-motion.js';
 import { renderMarkdown } from './chat-markdown.js';
 import { learnedNode } from './plus-learned.js';
-import { announceTyping, stopTyping, bindLocalSetup, localAiReady } from './local-ai.js';
+import { announceTyping, announceOpening, stopTyping, bindLocalSetup, localAiReady } from './local-ai.js';
 import { showComputerOutcome } from './computer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -806,6 +806,9 @@ export function initChat() {
       event.preventDefault();
       if (!state.chat.busy) submit();
     }
+  });
+  input.addEventListener('pointerdown', () => {
+    if (state.chat.provider === 'local' && !state.chat.busy) announceOpening();
   });
   input.addEventListener('input', () => {
     if (state.chat.provider === 'local') announceTyping(input.value);

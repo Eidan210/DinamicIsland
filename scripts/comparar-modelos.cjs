@@ -120,7 +120,7 @@ function freePort() {
 function engineArgs({ pack, directory }, { port, alias, context, gpu, fast }) {
   return ['--model', path.join(directory, pack.file), '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
     '--ctx-size', String(context), '--parallel', '1', '--threads', String(Math.max(1, Math.min(6, os.availableParallelism() - 2))),
-    '--no-webui', '--jinja', '--cache-ram', '0', ...gpuArgs(gpu), ...pack.args, ...(fast ? pack.fast : [])];
+    '--no-webui', '--jinja', '--fit', 'off', '--cache-ram', '0', ...gpuArgs(gpu), ...pack.args, ...(fast ? pack.fast : [])];
 }
 
 async function openOnce(executable, place, context, gpu, fast = false) {
@@ -143,7 +143,7 @@ async function openOnce(executable, place, context, gpu, fast = false) {
       const data = await response.json();
       if (response.ok && data.data?.some(entry => entry.id === alias)) return Object.assign(engine, { loadMs: Date.now() - started });
     } catch { /* todavía está cargando */ }
-    await delay(120);
+    await delay(40);
   }
   await close(engine);
   return engine;
@@ -416,7 +416,7 @@ async function main(argv) {
   if (picked.some(place => !place.own)) say('Para borrar los modelos de la prueba: node scripts/comparar-modelos.cjs borrar');
 }
 
-module.exports = { MODELS, PLAIN, yes, question, gb, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
+module.exports = { MODELS, PLAIN, run, yes, question, gb, defaultFolder, busy, graphics, peakRam, locate, removeModels, download, engineArgs, open, close, ask, measure, summary, choose, allTasks, changedTasks, memoryCases };
 
 if (require.main === module) {
   process.on('exit', () => stopNow.engine?.());

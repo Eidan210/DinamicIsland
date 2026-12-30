@@ -15,7 +15,7 @@ import { runOnBeat, stopOnBeat } from './beat.js';
 import { showComputerOutcome, clearComputerOutcome } from './computer.js';
 import { quickRequestFailed, setQuickAnswers } from './ia-fondo.js';
 import { evaluateQuickExpression } from './quick-eval.js';
-import { announceTyping, stopTyping } from './local-ai.js';
+import { announceTyping, announceOpening, stopTyping } from './local-ai.js';
 import { revealWords, INK } from './answer-reveal.js';
 import { TRANSLATE_LANGUAGES, languageLabelByCode } from './translate-langs.js';
 import { createUndoHistory } from './undo-history.js';
@@ -111,6 +111,7 @@ let queryPrompt = '';
 let detachedRun = null;
 let pendingRestoreResult = null;
 
+let openingTimer = null;
 let currentMode = 'ask'; // 'ask' | 'translate' | 'ocr'
 let focusKeeper = null;
 let askUndo = null;
@@ -345,6 +346,12 @@ function activeQuickProvider() {
 
 function selectedProvider() {
   return currentMode === 'translate' && quickProvider === 'both' ? 'auto' : quickProvider;
+}
+
+/** ¿La pregunta la contestaría la IA de tu equipo? */
+function asksLocal() {
+  const selection = selectedProvider();
+  return selection === 'local' || (selection === 'auto' && state.settings?.chatProvider === 'local');
 }
 
 function syncProviderSelect() {
@@ -1115,8 +1122,7 @@ export function initAiQuick() {
   });
   inputEl?.addEventListener('input', syncQuickInput);
   inputEl?.addEventListener('input', () => {
-    const selection = selectedProvider();
-    if (currentMode === 'ask' && (selection === 'local' || (selection === 'auto' && state.settings.chatProvider === 'local'))) announceTyping(inputEl.value, true);
+    if (currentMode === 'ask' && asksLocal()) announceTyping(inputEl.value, true);
   });
   $('ai-quick-retry')?.addEventListener('click', () => {
     if (isWorking || quickViewEl.dataset.phase !== 'error') return;
@@ -1339,6 +1345,11 @@ export function initAiQuick() {
 
       updateModelBadge();
       syncQuickInput();
+      // La abriste para preguntar: el modelo se va cargando, cuando ya terminó la animación de abrir.
+      clearTimeout(openingTimer);
+      openingTimer = setTimeout(() => {
+        if (state.aiQuickOpen && !isWorking && currentMode !== 'ocr' && asksLocal()) announceOpening(true);
+      }, 350);
     }
     const islandEl = $('island');
     if (islandEl && islandEl.scrollTop) islandEl.scrollTop = 0;
