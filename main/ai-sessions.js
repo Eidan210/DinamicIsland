@@ -73,6 +73,16 @@ function isIgnored(cwd) {
   return Boolean(dir) && ignoredDirs.includes(dir);
 }
 
+/**
+ * Las carpetas de un solo turno dentro de una ignorada: «Usar mi PC» (computer-…), «Pantalla» (captura-…) y
+ * Memoria. Tampoco son sesiones tuyas. Si se contaran, al detener una se quedaría «trabajando»: el programa se
+ * cierra a la fuerza y nunca avisa de que terminó.
+ */
+function isTurnDir(cwd) {
+  const dir = normalizeDir(cwd);
+  return ignoredDirs.some((ignored) => ignored && dir.startsWith(`${ignored}/`));
+}
+
 /** La sesión con este id (la crea si no existe) y reinicia su temporizador de olvido. */
 function getSession(id, payload, source) {
   let entry = sessions.get(id);
@@ -115,7 +125,7 @@ function removeSession(id) {
  */
 async function handleClaudeEvent(payload, signal) {
   const id = String(payload.session_id || '');
-  if (!id || isIgnored(payload.cwd)) return null;
+  if (!id || isIgnored(payload.cwd) || isTurnDir(payload.cwd)) return null;
   lastEventAt = Date.now();
 
   if (payload.hook_event_name === 'SessionEnd') {
@@ -265,12 +275,20 @@ async function handleAgyEvent(eventName, payload, signal) {
   if (isIgnored(cwd)) {
     return eventName === 'PreToolUse' ? { decision: 'deny', reason: 'El chat de Michi no usa herramientas.' } : {};
   }
-  lastEventAt = Date.now();
+  const turnDir = isTurnDir(cwd);
+  if (!turnDir) lastEventAt = Date.now();
 
   const rawTool = toolCall ? String(toolCall.name || '') : String(payload.tool_name || '');
   const args = (toolCall && typeof toolCall.args === 'object' && toolCall.args ? toolCall.args : payload.tool_input) || {};
   const normalizedRawTool = rawTool.replace(/^default_api:/, '');
   const toolName = AGY_TOOLS[normalizedRawTool] || normalizedRawTool;
+  if (turnDir) {
+    // aquí sí usa herramientas (el control del equipo, leer la captura): deciden sus permisos de este turno
+    if (eventName !== 'PreToolUse') return {};
+    return logic.needsAgyPermission(toolName)
+      ? { decision: 'deny', reason: 'Esta tarea de Michi no usa comandos ni cambia archivos.' }
+      : { decision: 'ask' };
+  }
   const input = {
     command: firstString(args, ['CommandLine', 'command', 'commandLine', 'cmd']),
     description: firstString(args, ['toolSummary', 'description', 'Description', 'Role']),

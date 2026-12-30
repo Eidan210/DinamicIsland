@@ -248,14 +248,23 @@ function launch(executable, args, cwd, env) {
   return spawn(executable.file, args, options);
 }
 
-/** Cierra el programa y todo lo que haya abierto (en Windows, con taskkill /T). */
-function killTree(child) {
-  if (!child || child.exitCode !== null || child.killed) return;
+/**
+ * Cierra el programa y todo lo que haya abierto (en Windows, con taskkill /T) y comprueba que se cerró:
+ * si sigue vivo lo intenta otra vez, y si no puede lo deja anotado en el registro.
+ */
+const KILL_CHECK_MS = 1500;
+function killTree(child, attempt = 1) {
+  if (!child || child.exitCode !== null || child.signalCode || (attempt === 1 && child.killed)) return;
   if (process.platform === 'win32' && child.pid) {
     execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, error => { if (error) child.kill(); });
   } else {
-    child.kill('SIGTERM');
+    child.kill(attempt === 1 ? 'SIGTERM' : 'SIGKILL');
   }
+  setTimeout(() => {
+    if (child.exitCode !== null || child.signalCode) return;
+    if (attempt < 2) return killTree(child, attempt + 1);
+    try { require('./diag-log').diag('ia', `no se pudo cerrar el programa de la IA (proceso ${child.pid})`); } catch {}
+  }, KILL_CHECK_MS).unref?.();
 }
 
 // -----------------------------------------------------------------------------

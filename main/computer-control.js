@@ -19,6 +19,11 @@ function agentSteps() {
   try { return require('./plus/agent-steps'); } catch { return null; }
 }
 
+/** Para saber después qué pasó: cuándo empezó y por qué terminó. Nunca lo que se ve ni lo que se escribe. */
+function note(text) {
+  try { require('./diag-log').diag('usar-mi-pc', text); } catch {}
+}
+
 function publish(value) {
   lastState = value;
   sendToRenderer('computer:status', value);
@@ -71,7 +76,7 @@ async function createComputerSession({ provider, onActivity, onStop }) {
   if (active) throw new Error('Ya hay una IA usando el computador.');
   if (getHelperStatus() !== 'ok') throw new Error('El control del equipo necesita WinHelper conectado.');
   const token = randomBytes(32).toString('hex');
-  const session = { id: randomUUID(), provider, onStop, closed: false, snapshot: null, acting: false };
+  const session = { id: randomUUID(), provider, onStop, closed: false, snapshot: null, acting: false, actions: 0 };
   let watchdog;
   let cancelStartup;
   const server = http.createServer(async (req, res) => {
@@ -130,6 +135,7 @@ async function createComputerSession({ provider, onActivity, onStop }) {
     server.closeAllConnections();
     if (active === session) {
       active = null;
+      note(`terminó ${provider}: ${reason || 'Tarea finalizada'} · ${session.actions} acciones`);
       agentSteps()?.end(reason || 'Tarea finalizada');
       publish({ active: false, provider, endedReason: reason || '', detail: reason || 'Tarea finalizada' });
     }
@@ -196,6 +202,7 @@ async function captureDisplay(session, display) {
 }
 
 function reportActivity(session, action, onActivity) {
+  if (session.actions++ === 0) note(`${session.provider} empezó a usar el equipo`);
   const detail = LABELS[action];
   publish({ active: true, provider: session.provider, action, detail, stopShortcut: 'Ctrl+Alt+Esc' });
   onActivity?.(detail);
