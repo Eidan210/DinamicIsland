@@ -81,9 +81,17 @@ function onnxMetadata(file) {
 }
 
 /** Abre los dos modelos. modelDir: la carpeta con los .onnx. */
+/**
+ * Cuántos hilos usa el lector: en un PC de 8 hilos o más, todos menos dos (hasta 6), y así la pantalla
+ * y Windows siempre tienen dónde correr; en uno más chico, hasta 4, como antes.
+ */
+function defaultThreads(cores = require('node:os').availableParallelism?.() || 2) {
+  return cores >= 8 ? Math.min(6, cores - 2) : Math.max(1, Math.min(4, cores));
+}
+
 async function createEngine({ modelDir, keysFile, threads } = {}) {
   const { InferenceSession } = runtime();
-  const n = Math.max(1, Math.min(4, threads || require('node:os').availableParallelism?.() || 2));
+  const n = Math.max(1, Math.min(6, threads || defaultThreads()));
   const det = await InferenceSession.create(path.join(modelDir, 'PP-OCRv6_det_small.onnx'), sessionOptions(n));
   const rec = await InferenceSession.create(path.join(modelDir, 'PP-OCRv6_rec_small.onnx'), sessionOptions(n));
   const recFile = path.join(modelDir, 'PP-OCRv6_rec_small.onnx');
@@ -358,4 +366,4 @@ function padImage(image, pad) {
   return { data: out, width: W, height: H, format: image.format };
 }
 
-module.exports = { createEngine, onnxMetadata, dedupe, boxesFromMap, decode, toLine, padImage, STRIP_PIXELS, STRIP_OVERLAP };
+module.exports = { createEngine, defaultThreads, onnxMetadata, dedupe, boxesFromMap, decode, toLine, padImage, STRIP_PIXELS, STRIP_OVERLAP };

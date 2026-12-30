@@ -58,7 +58,11 @@
   let leaving = 0;            // al cerrar: la luz vuelve a la isla
 
   // la luz que baja: hasta dónde va (frontier) y dónde está (beam), en puntos
-  const scan = { started: 0, frontier: 0, beam: -40, speed: 0, lastDone: 0, lastAt: 0, firstFrac: 0.3, finished: 0, failed: 0 };
+  // v: a qué velocidad va ahora (cambia suave: nunca se para de golpe ni salta); lastT: hora del lector
+  // step/took: lo que mide y tarda una franja (para que la luz siga avanzando despacio por la franja que el
+  // lector está leyendo, en vez de pararse a esperarla)
+  const scan = { started: 0, frontier: 0, beam: -40, speed: 0, v: 0, lastDone: 0, lastAt: 0, lastT: 0, step: 0, took: 0.9, firstFrac: 0.3, finished: 0, failed: 0 };
+  const BRAKE = 2400; // px/s²: cómo frena la luz al llegar a lo que el lector aún no leyó (sin pararse en seco)
 
   // ---------- tamaño ----------
   function resize() {
@@ -71,17 +75,35 @@
   window.addEventListener('resize', resize);
 
   // ---------- datos ----------
+  // la pantalla congelada llega tal cual (BGRA) y se pinta en su lienzo; sin pasar por PNG
+  function paintShot(init) {
+    const w = init.bw | 0, h = init.bh | 0, src = init.bitmap;
+    if (src && w > 0 && h > 0 && src.byteLength >= w * h * 4) {
+      shot.width = w; shot.height = h;
+      const img = new ImageData(w, h);
+      const from = new Uint32Array(src.buffer, src.byteOffset, w * h), to = new Uint32Array(img.data.buffer);
+      // BGRA → RGBA (cambia el rojo por el azul) y opaca
+      for (let i = 0; i < from.length; i++) { const v = from[i]; to[i] = (v & 0x0000ff00) | ((v & 0xff) << 16) | ((v >>> 16) & 0xff) | 0xff000000; }
+      shot.getContext('2d').putImageData(img, 0, 0);
+      return Promise.resolve();
+    }
+    if (!init.image) return Promise.resolve();
+    // por si llega como imagen (pruebas o una versión vieja)
+    const im = new Image(); im.src = init.image;
+    return im.decode().then(() => { shot.width = im.naturalWidth; shot.height = im.naturalHeight; shot.getContext('2d').drawImage(im, 0, 0); });
+  }
+
   api.onInit((init) => {
-    shot.src = init.image;
     body.dataset.main = init.main ? 'true' : 'false';
     pillSpot = init.pill && Hh ? init.pill : null;
     const sys = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     still = init.animations === 'off' || (init.animations !== 'always' && Boolean(sys));
     body.classList.toggle('still', still);
-    if (init.lite) body.classList.add('lite');
+    // sin tarjeta gráfica: versión ligera (y la luz salta por franjas, cada cuadro movido le cuesta al procesador)
+    if (init.lite) body.classList.add('lite', 'soft');
     if (init.fx) body.dataset.fx = init.fx; // pruebas: siempre la versión completa
     scan.firstFrac = Number.isFinite(init.firstStrip) ? init.firstStrip : 0.3;
-    shot.decode().catch(() => {}).finally(() => {
+    paintShot(init).catch(() => {}).finally(() => {
       body.classList.add('ready');
       body.dataset.phase = 'reading';
       resize();
@@ -94,11 +116,14 @@
     });
   });
 
+  // la ventana ya se ve: la píldora crece desde la isla a partir de ahora (antes crecía sin verse)
+  api.onShown?.(() => { if (!still && !data) { pill.openAt = performance.now(); pill.dirty = true; startPill(); } });
+
   // el lector empezó con esta pantalla: la luz baja hasta el final de su primera franja
-  api.onReading?.(() => {
+  api.onReading?.((msg) => {
     const now = performance.now();
-    scan.started = now; scan.lastAt = now; scan.lastDone = 0;
-    scan.frontier = H * scan.firstFrac * AHEAD;
+    scan.started = now; scan.lastAt = now; scan.lastDone = 0; scan.lastT = Number.isFinite(msg?.t) ? msg.t : 0;
+    scan.frontier = H * scan.firstFrac * AHEAD; scan.step = H * scan.firstFrac; scan.took = 0.9;
     scan.speed = Math.min(scan.frontier / 0.55, maxSpeed()); // la primera franja tarda un poco más (arranca el lector)
     body.classList.add('reading');
     startBeam();
@@ -113,14 +138,17 @@
     if (!scan.started) { scan.started = now; scan.lastAt = now; body.classList.add('reading'); startBeam(); }
     const y0 = scan.lastDone * H;
     if (Number.isFinite(done)) {
-      // la franja siguiente mide lo mismo: la luz sigue bajando a la velocidad de la última
-      const took = Math.max(0.12, (now - scan.lastAt) / 1000), step = (done - scan.lastDone) * H;
-      scan.speed = Math.min(step > 0 ? step / took : scan.speed, maxSpeed());
-      scan.lastDone = done; scan.lastAt = now;
-      // la luz solo se adelanta un poco a lo leído; si el lector tarda, espera ahí respirando
+      // la franja siguiente mide lo mismo: la luz sigue bajando a la velocidad del lector (con la hora del
+      // lector: lo que llegó junto mientras la pantalla se abría no parece instantáneo)
+      const t = Number.isFinite(msg?.t) ? msg.t : null;
+      const took = Math.max(0.12, (t != null ? t - scan.lastT : now - scan.lastAt) / 1000), step = (done - scan.lastDone) * H;
+      const pace = step > 0 ? step / took : scan.speed;
+      // el paso se promedia con el anterior: una franja con más texto no hace que la luz dé tirones
+      scan.speed = Math.min(scan.lastDone > 0 && scan.speed ? (scan.speed + pace) / 2 : pace, maxSpeed());
+      scan.lastDone = done; scan.lastAt = now; if (t != null) scan.lastT = t;
+      if (step > 0) { scan.step = step; scan.took = took; }
+      // la luz solo se adelanta un poco a lo leído; si el lector tarda, frena suave y espera ahí respirando
       scan.frontier = done >= 0.999 ? H : Math.min(H, done * H + step * AHEAD);
-      // si la luz iba por detrás, alcanza el borde leído enseguida
-      if (scan.beam < done * H) scan.beam = Math.max(scan.beam, done * H - 60);
     }
     // cada renglón se enciende al llegar, en cascada de arriba abajo dentro de su franja
     const span = Math.max(1, (Number.isFinite(done) ? done * H : H) - y0);
@@ -447,7 +475,7 @@
     const step = (now) => {
       // PC justo (o sin tarjeta gráfica): la luz salta al borde de lo ya leído cuando llega cada franja,
       // sin moverse entre medias (cada cuadro movido le quitaría procesador al lector)
-      if (body.classList.contains('lite')) {
+      if (body.classList.contains('soft')) {
         const y = data ? H + 60 : scan.lastDone * H;
         if (Math.abs(y - scan.beam) > 1) { scan.beam = y; applyBeam(); passed(); }
         if (scan.beam < H + 59 && !leaving && !scan.failed) beamRaf = requestAnimationFrame(step); else { beamRaf = 0; beamDone(); }
@@ -461,10 +489,19 @@
         const slow = frames.filter(f => f > 0.034).length;
         if (slow > 12) body.classList.add('lite');
       }
-      const target = Math.min(scan.frontier, H + 60);
+      // mientras el lector lee la franja siguiente, la luz sigue entrando en ella despacio (sin pasar de su final):
+      // así nunca se queda parada esperando ni salta cuando llega la franja
+      // (cada vez más despacio si el lector tarda más de lo normal, pero sin pararse del todo)
+      const into = data || scan.frontier >= H ? 0 : scan.step * (1 - AHEAD) * (1 - Math.exp(-(now - scan.lastAt) / 1000 / (1.1 * scan.took)));
+      const target = Math.min(scan.frontier + into, H + 60);
       const gap = target - scan.beam;
-      if (gap > 0) scan.beam += Math.min(gap, Math.min(scan.speed, maxSpeed()) * dt);
-      body.classList.toggle('waiting', !data && gap <= 1 && Boolean(scan.started));
+      // a qué velocidad quiere ir: la del lector; si va muy por detrás de lo leído, un poco más (nunca salta);
+      // y frena con tiempo para llegar al borde sin pararse en seco
+      const behind = Math.max(0, (scan.lastDone * H - scan.beam) / Math.max(1, H));
+      const want = Math.min(Math.min(scan.speed, maxSpeed()) * (1 + Math.min(0.8, behind * 4)), maxSpeed(), Math.sqrt(2 * BRAKE * Math.max(0, gap)));
+      scan.v += (want - scan.v) * (1 - Math.exp(-dt / 0.18));
+      if (gap > 0) scan.beam += Math.min(gap, Math.max(0, scan.v) * dt);
+      body.classList.toggle('waiting', !data && gap <= 2 && Boolean(scan.started));
       applyBeam();
       passed();
       if (scan.beam < H + 59 && !leaving && !scan.failed) beamRaf = requestAnimationFrame(step);
@@ -544,7 +581,8 @@
     pctx.save(); pctx.shadowColor = 'rgba(0,0,0,0.35)'; pctx.shadowBlur = 18; pctx.shadowOffsetY = 6;
     M.squirclePath(pctx, b.x, b.y, b.w, b.h, r, 0.6); pctx.fillStyle = '#000'; pctx.fill(); pctx.restore();
     pctx.save(); M.squirclePath(pctx, b.x, b.y, b.w, b.h, r, 0.6); pctx.clip();
-    pillContent(b, t, now, sm((now - pill.openAt - 100) / 200) * (1 - back));
+    // lo que dice entra mientras la píldora crece (antes se veía vacía casi un cuarto de segundo)
+    pillContent(b, t, now, sm((now - pill.openAt) / 90) * (1 - back));
     pctx.restore();
     // sigue animando mientras lee o mientras algo se mueve; quieta, a ratos (Michi respira)
     if (reading || flight || (leaving && back < 1) || now - pill.openAt < 900) return true;
@@ -657,10 +695,10 @@
   }
 
   function cut(box, r, alpha, tint, stroke, lw) {
-    const sx = shot.naturalWidth / Math.max(1, W), sy = shot.naturalHeight / Math.max(1, H);
+    const sx = shot.width / Math.max(1, W), sy = shot.height / Math.max(1, H);
     const { x0, y0, x1, y1 } = box;
     ctx.save(); rr(x0, y0, x1, y1, r); ctx.clip(); ctx.globalAlpha = alpha;
-    if (shot.naturalWidth) ctx.drawImage(shot, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, x0, y0, x1 - x0, y1 - y0);
+    if (shot.width > 1) ctx.drawImage(shot, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, x0, y0, x1 - x0, y1 - y0);
     ctx.fillStyle = tint; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     ctx.restore();
     if (stroke) { ctx.save(); ctx.globalAlpha = alpha; rr(x0 + 0.5, y0 + 0.5, x1 - 0.5, y1 - 0.5, r); ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); ctx.restore(); }

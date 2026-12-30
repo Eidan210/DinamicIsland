@@ -700,9 +700,13 @@ function fadeIslandForScan(on) {
   if (!root?.dataset) return;
   if (on === true) {
     root.dataset.ocrScan = 'true';
-    // dos cuadros: el primero aplica el cambio y el segundo ya está en pantalla
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(() => window.notch?.ocr?.islandFaded?.()));
-    else window.notch?.ocr?.islandFaded?.();
+    // dos cuadros: el primero aplica el cambio y el segundo ya está en pantalla. Si la ventana no está
+    // pintando (Windows la cree tapada o la frena el modo de eficiencia), avisa igual a los 50 ms: antes la
+    // captura esperaba 300 ms de más
+    let told = false;
+    const tell = () => { if (told) return; told = true; window.notch?.ocr?.islandFaded?.(); };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(tell));
+    setTimeout(tell, typeof requestAnimationFrame === 'function' ? 50 : 0);
   } else if (on === 'card' && typeof requestAnimationFrame === 'function') {
     // vuelve a verse cuando ya tiene la forma de la tarjeta (al volver la ventana, la página tarda un
     // momento en cambiar de forma y se vería la isla en reposo)

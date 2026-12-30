@@ -79,6 +79,7 @@ async function open(hooks = {}, deps = {}) {
   try {
     const tOpen = Date.now();
     await hooks.beforeCapture?.(); // la isla se vuelve invisible y se oculta su ventana
+    const tFaded = Date.now();
     await wait(90); // la isla ya se ocultó: Windows necesita un momento para quitarla de la imagen
     const shots = await captureDisplays(electron);
     const tShot = Date.now();
@@ -96,13 +97,17 @@ async function open(hooks = {}, deps = {}) {
     const animations = ['off', 'system', 'always'].includes(hooks.animations) ? hooks.animations : 'system';
     for (const shot of shots) {
       const win = makeWindow(electron, shot.display);
-      const entry = { ...shot, win, prepared: null, selected: [], loaded: null, painted: null };
+      // queue: lo que el lector manda antes de que la pantalla se vea (lee desde la captura, no desde que se ve)
+      const entry = { ...shot, win, prepared: null, selected: [], loaded: null, painted: null, live: false, queue: [] };
       // se muestra cuando la pantalla congelada ya está pintada (o a los 800 ms, por si acaso)
       entry.painted = new Promise((resolve) => { entry.onPainted = resolve; setTimeout(resolve, 800); });
+      const size = shot.image.getSize();
       entry.loaded = win.loadFile(PAGE).then(() => {
         if (win.isDestroyed()) return;
         win.webContents.send('ocr-select:init', {
-          image: shot.image.toDataURL(), width: shot.display.bounds.width, height: shot.display.bounds.height,
+          // la imagen tal cual (BGRA): sin pasarla a PNG, que en 4K tardaba casi medio segundo
+          bitmap: shot.image.toBitmap(), bw: size.width, bh: size.height,
+          width: shot.display.bounds.width, height: shot.display.bounds.height,
           main: shot.display.id === here.id,
           pill: pillOn && pillOn.display === shot.display.id ? pillOn.spot : null,
           animations,
@@ -110,12 +115,15 @@ async function open(hooks = {}, deps = {}) {
           lite: process.env.MICHI_OCR_FX === 'full' ? false : softwareCompositing(electron),
           fx: process.env.MICHI_OCR_FX === 'full' ? 'full' : '',
           // hasta dónde llega la primera franja del lector (la luz baja hasta ahí mientras la lee)
-          firstStrip: firstStrip(shot.image.getSize()),
+          firstStrip: firstStrip(size),
         });
       });
       win.on('closed', () => { if (!me.closed) close('cancel'); });
       me.entries.push(entry);
     }
+    // el lector empieza ya, a la vez que se abre la pantalla
+    const reading = readAll(me);
+    reading.catch(() => {});
     await Promise.all(me.entries.map(e => e.loaded));
     await Promise.all(me.entries.map(e => e.painted));
     if (me.closed) return true;
@@ -123,31 +131,14 @@ async function open(hooks = {}, deps = {}) {
       if (e.win.isDestroyed()) continue;
       e.win.setBounds(e.display.bounds); // con varios escalados, Windows a veces lo coloca mal la primera vez
       if (e.display.id === here.id) { e.win.show(); e.win.focus(); } else e.win.showInactive();
+      e.win.webContents.send('ocr-select:shown');
+      // lo que el lector ya mandó, en orden y con su hora: la luz sigue al lector desde donde va
+      e.live = true;
+      for (const [ch, data] of e.queue.splice(0)) e.win.webContents.send(ch, data);
     }
     hooks.onOpen?.();
-    diag(`pantalla de Copiar texto: captura ${tShot - tOpen} ms, abierta en ${Date.now() - tOpen} ms (${me.entries.length} monitor(es))`);
-
-    // leer cada monitor, uno tras otro
-    for (const e of me.entries) {
-      if (me.closed) return true;
-      const size = e.image.getSize();
-      const t0 = Date.now();
-      me.reading = true;
-      if (!e.win.isDestroyed()) e.win.webContents.send('ocr-select:reading');
-      const scale = e.display.scaleFactor || size.width / e.display.bounds.width;
-      const onPartial = (lines, info) => {
-        if (me.closed || e.win.isDestroyed()) return;
-        const r = (v) => Math.round(v / scale * 10) / 10;
-        const done = Number.isFinite(info?.done) ? Math.max(0, Math.min(1, info.done)) : null;
-        e.win.webContents.send('ocr-select:partial', { lines: lines.map(l => ({ x0: r(l.x0), y0: r(l.y0), x1: r(l.x1), y1: r(l.y1) })), done });
-      };
-      const result = await client.read({ data: e.image.toBitmap(), width: size.width, height: size.height, format: 'bgra' }, { onPartial });
-      me.reading = false;
-      if (me.closed) return true;
-      e.prepared = core.prepare(result.lines, scale);
-      diag(`lector preciso: ${result.lines.length} renglones en ${result.ms} ms (total ${Date.now() - t0} ms, proceso ${result.rssMB} MB, pico ${result.peakMB} MB)`);
-      if (!e.win.isDestroyed()) e.win.webContents.send('ocr-select:lines', { words: e.prepared.words, lines: e.prepared.lines, blocks: e.prepared.blocks });
-    }
+    diag(`pantalla de Copiar texto: captura ${tShot - tOpen} ms (isla ${tFaded - tOpen} ms), abierta en ${Date.now() - tOpen} ms (${me.entries.length} monitor(es))`);
+    await reading;
     return true;
   } catch (err) {
     if (me.closed) return true; // se cerró a mitad (Esc o el atajo otra vez): no es un fallo
@@ -158,6 +149,38 @@ async function open(hooks = {}, deps = {}) {
     if (me.linger.fail) await wait(me.linger.fail);
     close('fallback', String(err && err.message || err));
     return true;
+  }
+}
+
+/** Manda a una pantalla, o lo guarda hasta que se vea. */
+function post(e, ch, data) {
+  if (e.win.isDestroyed()) return;
+  if (e.live) e.win.webContents.send(ch, data);
+  else e.queue.push([ch, data]);
+}
+
+/** Lee cada monitor, uno tras otro, desde que está la captura. */
+async function readAll(me) {
+  for (const e of me.entries) {
+    if (me.closed) return;
+    const size = e.image.getSize();
+    const t0 = Date.now();
+    me.reading = true;
+    post(e, 'ocr-select:reading', { t: 0 });
+    const scale = e.display.scaleFactor || size.width / e.display.bounds.width;
+    const onPartial = (lines, info) => {
+      if (me.closed || e.win.isDestroyed()) return;
+      const r = (v) => Math.round(v / scale * 10) / 10;
+      const done = Number.isFinite(info?.done) ? Math.max(0, Math.min(1, info.done)) : null;
+      // t: ms desde que empezó a leer este monitor (la pantalla calcula el paso del lector con esto)
+      post(e, 'ocr-select:partial', { lines: lines.map(l => ({ x0: r(l.x0), y0: r(l.y0), x1: r(l.x1), y1: r(l.y1) })), done, t: Date.now() - t0 });
+    };
+    const result = await me.client.read({ data: e.image.toBitmap(), width: size.width, height: size.height, format: 'bgra' }, { onPartial });
+    me.reading = false;
+    if (me.closed) return;
+    e.prepared = core.prepare(result.lines, scale);
+    diag(`lector preciso: ${result.lines.length} renglones en ${result.ms} ms (total ${Date.now() - t0} ms, arranque ${result.startMs ?? '?'} ms, modelos ${result.timing?.engine ?? '?'} ms, det ${result.timing?.det} ms, rec ${result.timing?.rec} ms, proceso ${result.rssMB} MB, pico ${result.peakMB} MB)`);
+    post(e, 'ocr-select:lines', { words: e.prepared.words, lines: e.prepared.lines, blocks: e.prepared.blocks });
   }
 }
 

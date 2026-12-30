@@ -217,6 +217,8 @@ function startOcrCapture(options = {}) {
   }
 
   const precise = preciseReader();
+  // el lector se abre ya, mientras la isla se aparta y se captura la pantalla (no después)
+  if (precise) { try { require('./ocr-paddle/client').warm?.(); } catch {} }
   const helperStatus = getHelperStatus();
   if (helperStatus !== 'ok' && !precise) {
     const message =

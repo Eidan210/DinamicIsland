@@ -54,7 +54,7 @@ function onMessage(msg) {
     if (!p) return;
     pending.delete(msg.id);
     clearTimeout(p.timer);
-    if (msg.type === 'result') p.resolve({ lines: msg.lines || [], ms: msg.ms, timing: msg.timing, peakMB: msg.peakMB, rssMB: msg.rssMB });
+    if (msg.type === 'result') p.resolve({ startMs: p.startMs, lines: msg.lines || [], ms: msg.ms, timing: msg.timing, peakMB: msg.peakMB, rssMB: msg.rssMB });
     else p.reject(new Error(msg.message || 'El lector no pudo leer.'));
   } else if (msg.type === 'bye') {
     try { require('../diag-log').diag('ocr', `lector preciso cerrado, pico ${msg.peakMB} MB`); } catch {}
@@ -94,7 +94,9 @@ function start() {
 async function read(image, options = {}) {
   const dir = modelDir();
   if (!dir) throw new Error('Faltan los modelos del lector preciso.');
+  const tStart = Date.now();
   await start();
+  const startMs = Date.now() - tStart;
   const id = ++seq;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -102,10 +104,10 @@ async function read(image, options = {}) {
       reject(new Error('El lector tardó demasiado.'));
       stop(); // un proceso colgado no se deja vivo
     }, options.timeoutMs || READ_TIMEOUT_MS);
-    pending.set(id, { resolve, reject, timer, onPartial: options.onPartial });
+    pending.set(id, { resolve, reject, timer, onPartial: options.onPartial, startMs });
     try {
       child.postMessage({
-        type: 'read', id, modelDir: dir, partial: typeof options.onPartial === 'function',
+        type: 'read', id, sentAt: Date.now(), modelDir: dir, partial: typeof options.onPartial === 'function',
         image: { data: image.data, width: image.width, height: image.height, format: image.format || 'bgra' },
         options: { region: options.region, minConf: options.minConf },
       });
@@ -117,6 +119,17 @@ async function read(image, options = {}) {
   });
 }
 
+/**
+ * Al pulsar el atajo: abre el proceso y los modelos mientras la isla se aparta y se captura la pantalla,
+ * así el lector ya está listo cuando llega la imagen. Si algo falla aquí, la lectura lo intenta igual.
+ */
+function warm() {
+  const dir = modelDir();
+  if (!dir || process.env.MICHI_OCR_ENGINE === 'windows') return false;
+  start().then(() => { try { child?.postMessage({ type: 'warm', modelDir: dir }); } catch {} }, () => {});
+  return true;
+}
+
 function stop() {
   const proc = child;
   child = null; ready = null;
@@ -124,4 +137,4 @@ function stop() {
   fail(new Error('Lector detenido.'));
 }
 
-module.exports = { read, stop, isAvailable, modelDir, peakMB: () => lastPeakMB, running: () => Boolean(child) };
+module.exports = { read, warm, stop, isAvailable, modelDir, peakMB: () => lastPeakMB, running: () => Boolean(child) };

@@ -32,7 +32,11 @@ describe('«Copiar texto» · Una luz', () => {
     assert.match(js, /const MIN_SWEEP = 0\.9;/);
     assert.match(js, /const AHEAD = 0\.35;/);
     assert.match(js, /function maxSpeed\(\) \{ return \(H \+ 60\) \/ MIN_SWEEP; \}/);
-    assert.match(js, /Math\.min\(scan\.speed, maxSpeed\(\)\) \* dt/);
+    // la velocidad nunca pasa de maxSpeed(), cambia suave (sin tirones) y frena antes de llegar a lo no leído
+    assert.match(js, /const want = Math\.min\(Math\.min\(scan\.speed, maxSpeed\(\)\) \* \(1 \+ Math\.min\(0\.8, behind \* 4\)\), maxSpeed\(\), Math\.sqrt\(2 \* BRAKE \* Math\.max\(0, gap\)\)\);/);
+    assert.match(js, /scan\.v \+= \(want - scan\.v\) \* \(1 - Math\.exp\(-dt \/ 0\.18\)\);/);
+    // ya no salta hasta el borde leído cuando llega una franja (se veía trabado)
+    assert.doesNotMatch(js, /scan\.beam = Math\.max\(scan\.beam, done \* H - 60\)/);
     // al terminar de leer, la luz sigue a su paso (antes corría hasta abajo en 0,28 s)
     assert.match(js, /scan\.frontier = H \+ 60; scan\.speed = maxSpeed\(\);/);
     assert.doesNotMatch(js, /\/ 0\.28\)/);
