@@ -79,3 +79,21 @@ test('si la isla se abre sola, la bienvenida crece con ella y no se llega a ver 
   assert.match(css, /\.michi-welcome\[data-grows=\"now\"\] \{[^}]*clip-path: var\(--grow-clip\)/);
   assert.match(css, /\.michi-welcome\[data-grows=\"now\"\]::backdrop \{ animation: none; background: transparent; \}/);
 });
+
+test('con el puntero encima, «Seguir» recibe el clic aunque la isla se estuviera abriendo', () => {
+  const code = read('renderer/modules/island.js');
+  const body = /function isPointerOnIsland\(\) \{([\s\S]*?)\n\}/.exec(code)[1];
+  // un diálogo abierto va en su propia capa: la isla no queda en :hover aunque lo contenga
+  const over = new Function('$', 'state', 'timerPill', 'island', 'bubbleEls', 'isBubbleVisible', body);
+  const island = (hover, dialog) => ({ matches: () => hover, querySelector: (query) => (query === 'dialog[open]:hover' && dialog ? {} : null) });
+  const ask = (hover, dialog) => over(() => null, { shape: 'expanded' }, null, island(hover, dialog), [], () => false);
+  assert.equal(ask(false, true), true, 'sobre la bienvenida o el recorrido');
+  assert.equal(ask(true, false), true, 'sobre el panel de siempre');
+  assert.equal(ask(false, false), false, 'fuera: los clics pasan a tu ventana');
+});
+
+test('buscar la ciudad no deja «Seguir» apagado para siempre', () => {
+  const code = read('renderer/modules/bienvenida.js');
+  assert.match(code, /CITY_WAIT_MS = 5000/);
+  assert.match(code, /if \(result === 'late'\) \{ go\(2\); return; \}/);
+});

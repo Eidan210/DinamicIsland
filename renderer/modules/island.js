@@ -207,7 +207,10 @@ function isPointerOnIsland() {
   if (state.shape === 'mini') return false; // la mini-muesca nunca "atrapa" el ratón
   if (state.shape === 'ai-input' || state.shape === 'voice') return true;
   if (timerPill && !timerPill.hidden && timerPill.matches(':hover')) return true;
-  return island.matches(':hover') || bubbleEls.some((bubble) => isBubbleVisible(bubble) && bubble.matches(':hover'));
+  // Un diálogo abierto (la bienvenida, el recorrido, el buscador…) vive en su propia capa: con el puntero
+  // encima, la isla no está en :hover aunque lo contenga. Sin mirarlo, al terminar de abrirse se soltaba
+  // el ratón y los clics de «Seguir» caían en la ventana de abajo.
+  return island.matches(':hover') || Boolean(island.querySelector('dialog[open]:hover')) || bubbleEls.some((bubble) => isBubbleVisible(bubble) && bubble.matches(':hover'));
 }
 
 function isBubbleVisible(bubble) {

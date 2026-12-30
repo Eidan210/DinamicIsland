@@ -18,6 +18,7 @@ import { prepareTour, startTour } from './recorrido.js';
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
 const FIRST_LOOK_MS = 900; // deja ver la isla cerrada antes de abrirse
 const SEEN_LOOK_MS = 450; // si la puso el instalador, ya se vio llegar
+const CITY_WAIT_MS = 5000; // sin respuesta en este rato, se sigue: la ciudad se guarda sola cuando llegue
 const LAST = 2;
 
 /** «Control+Alt+T» → ['Ctrl', 'Alt', 'T'] */
@@ -100,11 +101,14 @@ async function next() {
   if (!city) { skipCity(); return; }
   busy = true;
   paint();
-  let result = null;
-  try { result = await window.notch.weather.setCity(city); } catch { result = null; }
+  const result = await Promise.race([
+    window.notch.weather.setCity(city).catch(() => null),
+    new Promise((resolve) => { setTimeout(resolve, CITY_WAIT_MS, 'late'); }),
+  ]);
   busy = false;
-  if (!dialog.open) return;
+  if (!dialog.open || step !== 1) return; // la cerraste, o seguiste sin esperar
   paint();
+  if (result === 'late') { go(2); return; }
   if (!result?.ok) {
     say(result?.reason === 'unknown' ? 'No encuentro esa ciudad. Prueba a escribirla de otra forma.' : 'Ahora no hay internet. Puedes ponerla después en Ajustes, en Widgets de Inicio.');
     $('welcome-city').select();
