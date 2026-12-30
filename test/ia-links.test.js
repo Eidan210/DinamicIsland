@@ -32,6 +32,15 @@ test('instalar se pregunta antes, y Gemini espera a Antigravity', async () => {
   assert.deepEqual([gemini.text, labels(gemini)], ['Se conecta junto con Antigravity.', []]);
 });
 
+test('mientras mira si ya está, lo dice; y si es antiguo, ofrece actualizarlo', async () => {
+  const { rowsOf } = await load();
+  const [, agy, gemini] = rowsOf({ ...base, agy: { ...off, checking: true } });
+  assert.deepEqual([agy.text, labels(agy), gemini.key], ['Mirando si ya está en tu PC…', [], 'check']);
+  const [, old] = rowsOf({ ...base, agy: { step: 'ask', error: '', old: true }, gemini: { step: 'wait', error: '' } });
+  assert.match(old.text, /versión antigua/);
+  assert.deepEqual(labels(old), ['Ahora no', 'Actualizar']);
+});
+
 test('conectado: se ve con qué cuenta y se puede desconectar, preguntando antes', async () => {
   const { rowsOf } = await load();
   const state = { chatgpt: { step: 'on', error: '', email: 'ana@example.com', kept: true }, agy: { step: 'on', error: '' }, gemini: { step: 'on', error: '' } };

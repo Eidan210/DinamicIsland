@@ -371,13 +371,12 @@ function asksToUseComputer(text, attached = false) {
 }
 
 function modelLabel(provider, model) {
-  const name = shortModel(model);
+  const name = (provider === 'claude' && state.chat?.models?.claude?.[model]) || shortModel(model);
   if (!name) return '';
   if (provider === 'claude') return `Claude ${name[0].toUpperCase()}${name.slice(1)}`;
   if (model === 'flash-lite') return 'Gemini Flash-Lite';
   if (model === 'flash') return 'Gemini Flash';
   if (model === 'pro') return 'Gemini Pro';
-  if (/^gemini-4-(hydrogen|helium)-(low|medium)$/.test(model)) return `${/helium/.test(model) ? 'Helium' : 'Hydrogen'} · ${model.endsWith('-low') ? 'Bajo' : 'Medio'}`;
   return name;
 }
 

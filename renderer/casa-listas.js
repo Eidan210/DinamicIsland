@@ -8,6 +8,8 @@
 //   · atajos que se graban pulsando las teclas.
 // =============================================================================
 
+import { geminiName } from './modelos.js';
+
 const $ = (id) => document.getElementById(id);
 
 /** Llama a `run` cada vez que el código escribe en el campo (al cargar tus ajustes). */
@@ -44,16 +46,18 @@ const LANGS = ['es', 'en', 'pt', 'fr', 'it', 'de'];
 export const LISTS = {
   'setting-geminiModel': () => [
     ['', 'Automático'],
-    ['gemini-4-helium-low', 'Gemini 4 Helium, rápido'],
-    ['gemini-4-helium-medium', 'Gemini 4 Helium, equilibrado'],
-    ['gemini-4-helium-xhigh', 'Gemini 4 Helium, a fondo'],
-    ['flash-lite', 'Gemini Flash Lite'],
-    ['flash', 'Gemini Flash'],
-    ['pro', 'Gemini Pro'],
+    ['flash-lite', 'Gemini CLI: Flash Lite'],
+    ['flash', 'Gemini CLI: Flash'],
+    ['pro', 'Gemini CLI: Pro'],
   ],
   'setting-ocrLanguage': () => [['auto', 'Automático, el de tu Windows'], ...LANGS.map((code) => [code, languageName(code)])],
   'setting-voiceLanguage': () => LANGS.map((code) => [code, languageName(code)]),
   'setting-locale': () => ['es-CO', 'es-ES', 'es-MX', 'es-AR', 'es-CL', 'es-PE', 'es-US', 'en-US', 'en-GB', 'pt-BR', 'fr-FR', 'it-IT', 'de-DE'].map((code) => [code, languageName(code)]),
+};
+/** Los de tu Antigravity (main/agy-modelos.js), con nombres que se entienden. */
+export const geminiChoices = (models = []) => {
+  const [auto, ...cli] = LISTS['setting-geminiModel']();
+  return [auto, ...models.map(({ id }) => [id, geminiName(id)]).filter(([, name]) => name), ...cli];
 };
 const OTHER = '\u0000otro';
 
@@ -73,8 +77,9 @@ function buildList(id, options, { other = true } = {}) {
   const sync = () => {
     if (document.activeElement === input && !input.hidden) return; // lo estás escribiendo
     const value = input.value;
+    const shown = id === 'setting-geminiModel' ? geminiName(value) || value : id === 'setting-locale' ? languageName(value) : value;
     if (![...select.options].some((o) => o.value === value)) {
-      const o = el('option', '', id === 'setting-locale' ? languageName(value) : value); // lo que ya tenías puesto se queda
+      const o = el('option', '', shown); // lo que ya tenías puesto se queda
       o.value = value;
       if (custom) custom.before(o); else select.append(o);
     }
@@ -91,6 +96,29 @@ function buildList(id, options, { other = true } = {}) {
   });
   input.addEventListener('blur', () => { if (!input.hidden) requestAnimationFrame(sync); });
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+  /** Otra lista de opciones, sin tocar lo elegido. */
+  return (next) => {
+    for (const option of [...select.options]) if (option !== custom) option.remove();
+    for (const [value, text] of next) { const o = el('option', '', text); o.value = value; if (custom) custom.before(o); else select.append(o); }
+    sync();
+  };
+}
+
+/** Los modelos de Gemini y de Claude, al día (llegan con el estado de «Tus IAs»). */
+function followModels(setGemini) {
+  const claude = $('setting-claudeModel');
+  let last = '';
+  const learn = (ia) => {
+    const text = JSON.stringify(ia?.models || null);
+    if (!ia?.models || text === last) return;
+    last = text;
+    setGemini?.(geminiChoices(ia.models.gemini));
+    if (!claude) return;
+    for (const option of claude.options) if (ia.models.claude[option.value]) option.textContent = `Claude ${ia.models.claude[option.value]}`;
+    claude.value = claude.value; // el botón que se ve copia el texto al ponerle valor
+  };
+  window.notch?.ia?.onChange(learn);
+  void window.notch?.ia?.getState().then(learn).catch(() => {});
 }
 
 // -----------------------------------------------------------------------------
@@ -304,7 +332,9 @@ function buildShortcuts() {
 }
 
 export function initCasaListas() {
-  for (const [id, options] of Object.entries(LISTS)) buildList(id, options(), { other: id !== 'setting-locale' });
+  const update = {};
+  for (const [id, options] of Object.entries(LISTS)) update[id] = buildList(id, options(), { other: id !== 'setting-locale' });
+  followModels(update['setting-geminiModel']);
   buildClocks();
   buildShortcuts();
 }

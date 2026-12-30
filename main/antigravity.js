@@ -17,6 +17,7 @@ const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { parseModels } = require('./agy-modelos');
 
 const INSTALLER_URL = 'https://antigravity.google/cli/install.ps1';
 const STATUS_TIMEOUT_MS = 12 * 1000;
@@ -34,7 +35,7 @@ function killTree(child) {
 }
 
 /** Lanza un programa oculto. { code } al salir; null si se cortó (tiempo o cancelar). */
-function run(file, args, { signal, timeout, cwd = os.tmpdir() }) {
+function run(file, args, { signal, timeout, cwd = os.tmpdir(), keep: limit = 4000 }) {
   return new Promise((resolve) => {
     if (signal?.aborted) { resolve({ code: null, output: '' }); return; }
     let output = '';
@@ -49,7 +50,7 @@ function run(file, args, { signal, timeout, cwd = os.tmpdir() }) {
     const stop = () => { killTree(child); done(null); };
     const timer = setTimeout(stop, timeout);
     signal?.addEventListener('abort', stop, { once: true });
-    const keep = (chunk) => { output = (output + chunk.toString('utf8')).slice(-4000); };
+    const keep = (chunk) => { output = (output + chunk.toString('utf8')).slice(-limit); };
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
     child.on('error', () => done(-1));
@@ -57,14 +58,41 @@ function run(file, args, { signal, timeout, cwd = os.tmpdir() }) {
   });
 }
 
+const LOGIN_SINCE = [1, 5, 28]; // la primera versión con `agy login`
+const isOld = (text) => {
+  const version = /(\d+)\.(\d+)\.(\d+)/.exec(text)?.slice(1).map(Number);
+  if (!version) return false;
+  const i = version.findIndex((part, k) => part !== LOGIN_SINCE[k]);
+  return i >= 0 && version[i] < LOGIN_SINCE[i];
+};
+
+/** Los modelos de tu Antigravity ([] si no hay sesión o no contesta). */
+async function listModels() {
+  const agy = await find(false);
+  if (!agy || agy.isCmd) return [];
+  const { code, output } = await run(agy.file, ['models'], { timeout: STATUS_TIMEOUT_MS, keep: 20000 });
+  return code === 0 ? parseModels(output) : [];
+}
+
 /** 'on' | 'off' (falta entrar) | 'old' (no conoce `login`) | 'missing' | 'unknown' (no contestó) */
-async function getStatus({ fresh = false } = {}) {
+async function getStatus(options) {
+  const status = await readStatus(options);
+  if (status !== lastStatus) console.info(`[antigravity] ${lastStatus = status}`); // sin rutas ni cuentas
+  return status;
+}
+let lastStatus = '';
+
+async function readStatus({ fresh = false } = {}) {
   const agy = await find(fresh);
   if (!agy || agy.isCmd) return 'missing';
   const { code, output } = await run(agy.file, ['login', '--status'], { timeout: STATUS_TIMEOUT_MS });
   if (code === 0) return 'on';
+  // Las versiones anteriores a la 1.5.28 no tienen `login`: si enseñan sus modelos, hay sesión.
+  const models = await listModels();
+  if (models.length) { require('./agy-modelos').learn(models); return 'on'; }
   if (code === null || code < 0) return 'unknown';
-  return /unknown (?:command|option|flag)|unrecognized|unexpected argument/i.test(output) ? 'old' : 'off';
+  if (/unknown (?:command|option|flag)|unrecognized|unexpected argument/i.test(output)) return 'old';
+  return isOld((await run(agy.file, ['--version'], { timeout: STATUS_TIMEOUT_MS })).output) ? 'old' : 'off';
 }
 
 /** Abre la página de Google con el propio Antigravity y espera. */
@@ -123,4 +151,4 @@ async function install(signal) {
   return { ok: false, error: 'install' };
 }
 
-module.exports = { INSTALLER_URL, getStatus, login, install };
+module.exports = { INSTALLER_URL, listModels, getStatus, login, install };

@@ -92,6 +92,7 @@ const DEFAULT_SETTINGS = {
   aiPort: 47823, // su puerto (si lo cambias, cambia también la URL en la configuración de Claude Code)
   chatProvider: 'gemini', // "gemini", "claude", "chatgpt", "local" o "both" (Gemini y Claude)
   claudeModel: 'sonnet', // modelo de Claude en el chat: "opus", "sonnet", "haiku" o "fable"
+  claudeSeen: {}, // qué versión respondió la última vez con cada nombre (lo anota Michi)
   geminiModel: '', // vacío = el que traiga tu Antigravity o tu Gemini CLI
   geminiCli: 'auto', // 'auto' (Antigravity y, si falla o no está, Gemini CLI), 'agy' o 'gemini'
   antigravityOff: false, // pulsaste «Desconectar» en Ajustes: Michi no usa Antigravity ni Gemini (siguen en tu PC)
@@ -478,6 +479,9 @@ function validateSettings(data) {
   // El modelo de Gemini va a la línea de comandos: solo letras, números y . _ : -
   if (typeof result.geminiModel !== 'string' || !/^[A-Za-z0-9._:-]{0,60}$/.test(result.geminiModel)) result.geminiModel = DEFAULT_SETTINGS.geminiModel;
   else if (['gemini-1.5-flash-8b', 'gemini-3.8-flash-high', 'gemini-4-hydrogen-xhigh'].includes(result.geminiModel)) result.geminiModel = OLD_DEFAULTS.geminiModel; // ya retirados
+  else result.geminiModel = result.geminiModel.replace(/^gemini-4-helium(?=-|$)/, 'gemini-helium'); // así se llama de verdad
+  result.claudeSeen = Object.fromEntries(Object.entries(result.claudeSeen && typeof result.claudeSeen === 'object' ? result.claudeSeen : {})
+    .filter(([alias, id]) => CLAUDE_MODELS.includes(alias) && /^claude-[a-z0-9.[\]-]{1,60}$/.test(String(id))));
   result.aiUseComputer = result.aiUseComputer === true;
   if (!GEMINI_CLIS.includes(result.geminiCli)) result.geminiCli = DEFAULT_SETTINGS.geminiCli;
   result.antigravityOff = result.antigravityOff === true;
@@ -748,7 +752,7 @@ function applyDraftLookOnce() {
  */
 const OLD_DEFAULTS = Object.freeze({
   countdownDate: '2026-12-31', countdownTitle: 'Fin de Campuslands', weatherCity: 'Bucaramanga', weatherLat: 7.1193, weatherLon: -73.1227,
-  geminiModel: 'gemini-4-helium-xhigh', geminiCli: 'agy', worldClockCities: Object.freeze(['America/Bogota', 'Europe/Madrid']), aiUseComputer: true,
+  geminiModel: 'gemini-helium-xhigh', geminiCli: 'agy', worldClockCities: Object.freeze(['America/Bogota', 'Europe/Madrid']), aiUseComputer: true,
 });
 const OLD_DEFAULTS_MARK = 'michiEmptyDefaults';
 const OLD_TASTES_MARK = 'michiCleanDefaults';

@@ -736,7 +736,7 @@ test('M3 Iteration 2 — panel.js mutual exclusion via MutationObserver under ma
   });
   const chatModelsMod = loadModule('renderer/modules/chat-models.js', {
     $: utils.$, animate: utils.animate, cssEasing: utils.cssEasing, getMotionScale: utils.getMotionScale,
-    setText: utils.setText, shortModel: utils.shortModel, state: stateMod.state,
+    setText: utils.setText, shortModel: utils.shortModel, state: stateMod.state, CLAUDE_NAMES: {}, geminiName: () => '', geminiPicks: () => [],
     onPanelChange: panelMod.onPanelChange, onTabChange: tabsMod.onTabChange, localAiName: () => 'Qwen3.5 4B',
   });
   const agendaMod = loadModule('renderer/modules/agenda.js', {
@@ -1418,7 +1418,7 @@ test('M3 Iteration 3 — panel.js prevents focus theft to triggers & hardens [no
     });
     const chatModelsMod = loadMod('renderer/modules/chat-models.js', {
       $: utils.$, animate: utils.animate, cssEasing: utils.cssEasing, getMotionScale: utils.getMotionScale,
-      setText: utils.setText, shortModel: utils.shortModel, state: stateMod.state,
+      setText: utils.setText, shortModel: utils.shortModel, state: stateMod.state, CLAUDE_NAMES: {}, geminiName: () => '', geminiPicks: () => [],
       onPanelChange: panelMod.onPanelChange, onTabChange: tabsMod.onTabChange,
     });
     const agendaMod = loadMod('renderer/modules/agenda.js', {

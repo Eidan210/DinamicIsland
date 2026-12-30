@@ -50,7 +50,7 @@ test('una instalación nueva no trae los gustos de nadie y «Usar mi PC» viene 
 });
 
 test('quien ya usaba Michi conserva su IA, sus relojes y «Usar mi PC» como estaban', () => {
-  const old = { geminiModel: 'gemini-4-helium-xhigh', geminiCli: 'agy', worldClockCities: ['America/Bogota', 'Europe/Madrid'], aiUseComputer: true };
+  const old = { geminiModel: 'gemini-helium-xhigh', geminiCli: 'agy', worldClockCities: ['America/Bogota', 'Europe/Madrid'], aiUseComputer: true };
   assert.deepEqual(tastes(start({ michiRedesignLook: 1 }).settings), old);
   assert.deepEqual(tastes(start({ michiEmptyDefaults: 1, countdownTitle: '' }).settings), old, 'también desde la etapa 1');
   const chosen = { geminiModel: 'gemini-3-pro', geminiCli: 'gemini', worldClockCities: ['Asia/Tokyo'], aiUseComputer: false };

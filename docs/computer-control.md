@@ -4,7 +4,8 @@
 
 1. Reinicia Notch después de actualizar el código y WinHelper.
 2. Abre IA → Chat o la caja de IA rápida. Selecciona Agy o Claude y deja marcada
-   **Usar mi PC**. Agy usa `gemini-4-hydrogen-xhigh` con esfuerzo `xhigh` por defecto.
+   **Usar mi PC**. Agy usa el modelo elegido en Ajustes › Chat e IA o,
+   en automático, el que tengas puesto en Antigravity.
 3. Pide una tarea concreta, por ejemplo abrir una aplicación. El panel se contrae
    cuando comienza la primera acción para dejar el escritorio a la vista.
 4. La banda de estado identifica al proveedor y la acción. **Detener** y

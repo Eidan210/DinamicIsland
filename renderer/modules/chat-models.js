@@ -1,4 +1,5 @@
 // Selector de modelos configurados y estado de la conexión con Codex.
+import { CLAUDE_NAMES, geminiName, geminiPicks } from '../modelos.js';
 import { $, animate, cssEasing, getMotionScale, setText, shortModel } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange } from './panel.js';
@@ -18,7 +19,6 @@ const customApply = customForm.querySelector('button');
 const customError = $('chat-gemini-model-error');
 const backend = $('chat-model-gemini');
 const MODEL_ID = /^[A-Za-z0-9._:-]{1,60}$/;
-const CLAUDE_NAMES = { sonnet: 'Sonnet 5.5', opus: 'Opus 5.5', haiku: 'Haiku 5.5', fable: 'Fable 5.2' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let changed = () => {};
 let previousProvider = '';
@@ -37,6 +37,7 @@ function icon(href) {
   return svg;
 }
 
+const claudeNames = () => state.chat.models?.claude || CLAUDE_NAMES;
 function geminiModel() { return state.chat.geminiModel || state.settings.geminiModel || ''; }
 
 function clearError() {
@@ -89,7 +90,7 @@ function selectGemini(value) {
 
 function renderCurrent() {
   const provider = state.chat.provider;
-  const claudeName = CLAUDE_NAMES[state.chat.claudeModel] || 'Sonnet';
+  const claudeName = claudeNames()[state.chat.claudeModel] || 'Sonnet';
   const geminiName = shortModel(geminiModel()) || 'Gemini automático';
   const signature = `${provider}|${provider === 'local' ? localAiName() : ''}|${claudeName}|${geminiName}|${state.chat.account === true}`;
   if (signature === currentSignature) return;
@@ -100,7 +101,7 @@ function renderCurrent() {
     part.className = `model-current-part is-${source}`;
     const label = document.createElement('span');
     label.textContent = source === 'local' ? localAiName() : source === 'claude' ? claudeName : source === 'chatgpt' ? (state.chat.account ? 'ChatGPT' : 'Codex CLI')
-      : provider === 'both' ? geminiName.replace(/^Gemini\s+/i, '') : geminiName;
+      : provider === 'both' ? geminiName.replace(/^Gemini\s+| · .*$/gi, '') : geminiName;
     part.append(icon({ claude: '#i-claude', chatgpt: '#i-openai', gemini: '#i-gemini', local: '#i-monitor' }[source]), label);
     parts.push(part);
   }
@@ -124,7 +125,7 @@ function renderCurrent() {
 function renderGeminiOptions(unavailable) {
   const value = geminiModel();
   if (MODEL_ID.test(value) && !recentGemini.includes(value)) recentGemini = [...recentGemini, value].slice(-3);
-  const ids = [...new Set([state.settings.geminiModel, ...recentGemini, value])].filter(id => MODEL_ID.test(id || ''));
+  const ids = [...new Set([...geminiPicks(state.chat.models?.gemini), state.settings.geminiModel, ...recentGemini, value])].filter(id => MODEL_ID.test(id || ''));
   const signature = ids.join('|');
   if (signature !== choicesSignature) {
     choicesSignature = signature;
@@ -136,7 +137,7 @@ function renderGeminiOptions(unavailable) {
       option.setAttribute('role', 'radio');
       option.title = id;
       const name = document.createElement('span');
-      name.textContent = shortModel(id) || id;
+      name.textContent = geminiName(id) || shortModel(id) || id;
       option.append(name, icon('#i-check-mark'));
       option.addEventListener('click', () => selectGemini(id));
       return option;
@@ -165,6 +166,8 @@ export function renderChatModels() {
     option.setAttribute('aria-checked', String(selected));
     option.tabIndex = selected ? 0 : -1;
     option.disabled = noClaude;
+    const label = option.querySelector?.('span');
+    if (label) setText(label, claudeNames()[option.dataset.claudeModel]);
   }
   $('chat-claude-unavailable').hidden = !noClaude;
   $('chat-gemini-unavailable').hidden = !noGemini;

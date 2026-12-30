@@ -219,7 +219,7 @@ function shortModelName(rawModel, sourceKey) {
   const raw = String(rawModel || '').trim();
   if (!raw) return sourceKey === 'agy' ? 'Antigravity' : '';
   const clean = raw.replace(/\[.*?\]/g, '').replace(/-\d{8}$/, '');
-  const claudeMatch = /^claude-(opus|sonnet|haiku)-(\d+)(?:-(\d+))?/i.exec(clean);
+  const claudeMatch = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?/i.exec(clean);
   if (claudeMatch) {
     const family = claudeMatch[1].charAt(0).toUpperCase() + claudeMatch[1].slice(1).toLowerCase();
     const ver = claudeMatch[3] ? `${claudeMatch[2]}.${claudeMatch[3]}` : claudeMatch[2];

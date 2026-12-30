@@ -39,6 +39,8 @@ const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseAgyError, parseCode
 const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
 const { friendlyAiError, isErrorText } = require('./ai-errores');
 const chatgptAccount = require('./chatgpt-cuenta');
+const agyModels = require('./agy-modelos');
+const claudeModels = require('./claude-modelos');
 const { classifyQuickTask, quickModel, quickBackendOrder } = require('./quick-ai-models');
 const { createChatMemory, MAX_MESSAGES } = require('./chat-memory');
 const { localTurns } = require('./local-chat');
@@ -57,9 +59,6 @@ const FIRST_OUTPUT_TIMEOUT = 60 * 1000; // si en 60 s no escribe nada, lo damos 
 const TOTAL_TIMEOUT = 5 * 60 * 1000; // ninguna respuesta puede tardar más de 5 minutos
 const UPDATE_DELAY = 50; // ms: juntamos los trozos de texto antes de mandarlos a la página
 const DEFAULT_AGY_MODEL = ''; // sin elegir: el que tenga puesto tu Antigravity o tu Gemini CLI
-// Claude Code recibe el modelo exacto (Sonnet 5.5 y Haiku 5.5 por defecto en Michi)
-const CLAUDE_IDS = { sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' };
-const claudeId = (model) => CLAUDE_IDS[model] || model;
 const SYSTEM_PROMPT =
   'Eres el asistente de chat de Michi, una app de escritorio. Responde en el idioma del usuario, ' +
   'de forma clara y breve (usa listas cortas cuando ayuden). No tienes herramientas: no puedes leer ' +
@@ -201,8 +200,8 @@ function findInstalled(name, { fresh = false } = {}) {
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter(Boolean);
-      const exe = lines.find((line) => /\.exe$/i.test(line));
-      const cmd = lines.find((line) => /\.(cmd|bat)$/i.test(line));
+      const exe = isWindows && name === 'agy' ? chooseAgy(lines) : lines.find((line) => /\.exe$/i.test(line));
+      const cmd = name === 'agy' ? '' : lines.find((line) => /\.(cmd|bat)$/i.test(line)); // agy solo sirve como .exe
       let found = null;
       if (!isWindows && !error && lines[0]) found = { file: lines[0], isCmd: false };
       else if (exe) found = { file: exe, isCmd: false };
@@ -210,8 +209,7 @@ function findInstalled(name, { fresh = false } = {}) {
       // Installers can update the user PATH after Electron has started. Resolve
       // their documented per-user locations without requiring a shell profile.
       if (!found && isWindows) {
-        const candidates = name === 'agy' ? [path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe')]
-          : name === 'claude' ? [path.join(os.homedir(), '.local', 'bin', 'claude.exe')] : [];
+        const candidates = name === 'claude' ? [path.join(os.homedir(), '.local', 'bin', 'claude.exe')] : [];
         const installed = candidates.find(file => fs.existsSync(file));
         if (installed) found = { file: installed, isCmd: false };
       }
@@ -221,6 +219,14 @@ function findInstalled(name, { fresh = false } = {}) {
     });
   });
 }
+
+/** Donde Google instala Antigravity CLI (y donde lo dejan otras instalaciones suyas). */
+function agyFiles() {
+  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  return [path.join(local, 'agy', 'bin', 'agy.exe'), path.join(os.homedir(), '.local', 'bin', 'agy.exe')];
+}
+/** El editor Antigravity también pone un `agy.cmd` en el PATH, a veces por delante: no es el que responde. */
+const chooseAgy = (lines, exists = fs.existsSync) => agyFiles().find(file => exists(file)) || lines.find((line) => /\.exe$/i.test(line));
 
 /** Entrecomilla un argumento para cmd.exe (todos los argumentos son nuestros, nunca tu texto). */
 function quoteForCmd(arg) {
@@ -296,6 +302,7 @@ function getChatState() {
     geminiCli: state.settings.geminiCli || 'auto',
     geminiModel: state.settings.geminiModel || DEFAULT_AGY_MODEL,
     available,
+    models: { claude: claudeModels.getNames(), gemini: agyModels.getModels() },
     account: chatgptAccount.connected(), // ChatGPT con tu cuenta (Ajustes); si no, Codex
     accountOffered: chatgptAccount.offered(),
   };
@@ -508,7 +515,7 @@ function startChat(message, options, { quick, tier }) {
 function createReply(provider, { claudeModel, geminiCli, geminiModel, tier }) {
   const models = { local: getLocalAi().textName?.() || localModel.name, chatgpt: '', claude: claudeModel, gemini: geminiModel };
   const cli = { local: 'local', chatgpt: 'codex', claude: 'claude', gemini: tier ? geminiCli : '' };
-  return { id: `m${nextId++}`, role: 'assistant', provider, cli: cli[provider], model: models[provider],
+  return { id: `m${nextId++}`, role: 'assistant', provider, cli: cli[provider], model: models[provider], ...(provider === 'claude' ? { alias: claudeModel } : {}),
     computer: false, text: '', steps: [CHAT_STEPS.prepare], status: 'streaming' };
 }
 
@@ -689,7 +696,10 @@ function runProcess(reply, executable, args, { stdin, parseLine, label, env }) {
     const handleLine = (line) => {
       const result = parseLine(line);
       if (!result) return;
-      if (result.model) reply.model = result.model;
+      if (result.model) {
+        if (reply.cli === 'claude' && claudeModels.learn(reply.alias, result.model)) sendToRenderer('settings:changed', state.settings);
+        reply.model = result.model;
+      }
       if (result.step) addStep(reply, result.step);
       if (result.retry) addStep(reply, CHAT_STEPS.recover);
       const firstText = !gotText;
@@ -903,7 +913,7 @@ async function runClaude(reply, prompt, model, image = null) {
   const args = [
     '-p',
     '--model',
-    claudeId(model),
+    model, // el nombre corto: Claude Code pone el último de esa familia
     '--tools',
     '',
     '--output-format',
@@ -1022,6 +1032,28 @@ async function prepareGeminiCapture(job, image) {
   return { file, agySettings };
 }
 
+/**
+ * Pregunta a Antigravity con un modelo que exista en él. Si aun así lo rechaza (Google lo retiró hoy), lo
+ * intenta una vez más con el que tengas puesto en Antigravity y vuelve a pedir la lista.
+ */
+async function runAgy(reply, agy, wanted, settings, prompt) {
+  const run = (model) => {
+    reply.model = model;
+    emitMessage(reply);
+    return runProcess(reply, agy, ['--output-format', 'stream-json', '--disable-slash-commands',
+      ...(model ? ['--model', model] : []), ...(settings ? ['--settings', settings] : []), `-p=${prompt}`], { parseLine: parseAgyLine, label: 'Antigravity' });
+  };
+  const model = agyModels.resolve(wanted);
+  let result = await run(model);
+  if (model && !result.ok && !result.gotText && agyModels.isUnknownModel(result.error)) {
+    console.warn(`[antigravity] No conoce el modelo ${model}; responde el que tenga puesto`);
+    void agyModels.refresh({ force: true });
+    reply.note = 'Ese modelo ya no está en tu Antigravity: responde el que tienes puesto en él.';
+    result = await run('');
+  } else void agyModels.refresh();
+  return result;
+}
+
 /** Gemini: Antigravity (agy) o Gemini CLI, según "geminiCli" (auto = agy y, si falla, Gemini CLI). */
 async function runGemini(reply, prompt, options = {}) {
   let choice = options.cli || state.settings.geminiCli;
@@ -1046,13 +1078,7 @@ async function runGemini(reply, prompt, options = {}) {
     control = await prepareComputer(reply);
     reply.cli = 'agy';
     emitMessage(reply);
-    const args = ['--output-format', 'stream-json', '--disable-slash-commands'];
-    if (model) args.push('--model', model);
-    if (/^gemini-4-[a-z]+-xhigh$/.test(model || '')) args.push('--effort', 'xhigh');
-    if (control) args.push('--settings', control.settingsFile);
-    else if (privateSettings) args.push('--settings', privateSettings);
-    args.push(`-p=${fullPrompt}`);
-    const result = await runProcess(reply, agy, args, { parseLine: parseAgyLine, label: 'Antigravity' });
+    const result = await runAgy(reply, agy, model, control?.settingsFile || privateSettings, fullPrompt);
     if (result.ok || result.cancelled || result.gotText || choice === 'agy' || reply.computer) {
       applyResult(reply, result);
       return;
@@ -1085,7 +1111,7 @@ async function runGemini(reply, prompt, options = {}) {
   emitMessage(reply);
   const args = ['--output-format', 'stream-json'];
   if (privateSettings) args.push('--approval-mode', 'default', '--extensions', 'none', '--allowed-mcp-server-names', 'notch-no-mcp');
-  const validGeminiModel = model && model !== 'auto' && model !== 'gemini-2.0' && !/^gemini-4-(hydrogen|helium|argon)-/.test(model) && /^[a-zA-Z0-9_.-]+$/.test(model);
+  const validGeminiModel = model && model !== 'auto' && model !== 'gemini-2.0' && !/-(?:low|medium|high|xhigh|max)$/.test(model) && /^[a-zA-Z0-9_.-]+$/.test(model);
   if (validGeminiModel) args.push('-m', model);
   const result = await runProcess(reply, gemini, args, {
     stdin: fullPrompt, parseLine: parseGeminiLine, label: 'Gemini CLI',
@@ -1097,16 +1123,8 @@ async function runGemini(reply, prompt, options = {}) {
       addStep(reply, CHAT_STEPS.fallback);
       const agyModel = options.quickTier ? quickModel('agy', options.quickTier) : model;
       reply.cli = 'agy';
-      reply.model = agyModel;
       reply.text = '';
-      emitMessage(reply);
-      const agyArgs = ['--output-format', 'stream-json', '--disable-slash-commands'];
-      if (control) agyArgs.push('--settings', control.settingsFile);
-      else if (privateSettings) agyArgs.push('--settings', privateSettings);
-      if (agyModel) agyArgs.push('--model', agyModel);
-      if (/^gemini-4-[a-z]+-xhigh$/.test(agyModel || '')) agyArgs.push('--effort', 'xhigh');
-      agyArgs.push(`-p=${fullPrompt}`);
-      const agyResult = await runProcess(reply, agyFallback, agyArgs, { parseLine: parseAgyLine, label: 'Antigravity' });
+      const agyResult = await runAgy(reply, agyFallback, agyModel, control?.settingsFile || privateSettings, fullPrompt);
       applyResult(reply, agyResult);
       return;
     }
@@ -1134,5 +1152,5 @@ function stopChat() {
 
 module.exports = { getChatDir, getChatState, isAnswering, sendChat, prepareLocal, cancelChat, clearChat, copyMessage, stopChat,
   initChatMemory, listChatMemory, resumeChat, forgetChat, refreshAvailability, sendMemoryChat, cancelMemoryChat,
-  suggestChatNote, cancelChatDraft, findInstalled,
+  suggestChatNote, cancelChatDraft, findInstalled, chooseAgy,
   buildAgyComputerSettings, CLAUDE_MODELS, GEMINI_CLI_OPTIONS };

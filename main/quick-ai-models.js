@@ -2,8 +2,7 @@
 
 const MODELS = {
   gemini: { fast: 'flash-lite', balanced: 'flash', deep: 'pro' },
-  claude: { fast: 'haiku', balanced: 'sonnet', deep: 'sonnet' }, // Haiku 5.5 y Sonnet 5.5
-  agy: { fast: 'gemini-4-helium-low', balanced: 'gemini-4-helium-medium', deep: 'gemini-4-helium-xhigh' },
+  claude: { fast: 'haiku', balanced: 'sonnet', deep: 'sonnet' }, // nombres cortos: siempre el último de cada uno
 };
 
 const TEXT_EDIT = /^(?:(?:por favor|puedes|podrias|ayudame a|necesito|quiero que|please|could you|can you)\s+)*(?:traduc(?:e|ir|eme|elo)|traduzcas?|traduccion|translate|resume(?:me|lo)?|resumir|summari[sz]e|condense|corrige|corregir|revisa la ortografia|mejora la redaccion|proofread|rephrase|reescribe|reformula|parafrasea)\b/;
@@ -22,6 +21,7 @@ function classifyQuickTask(text, source) {
 }
 
 function quickModel(backend, tier) {
+  if (backend === 'agy') return require('./agy-modelos').quick(tier); // los que tenga tu Antigravity
   return MODELS[backend]?.[tier] || '';
 }
 

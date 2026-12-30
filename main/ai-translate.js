@@ -16,6 +16,7 @@ const { state } = require('./state');
 const { parseClaudeLine, parseGeminiLine, parseAgyLine, parseCodexLine } = require('./ai-chat-parse');
 const { CODEX_ARGS, CODEX_MISSING, findCodex, codexErrorMessage } = require('./ai-codex');
 const { quickModel, quickBackendOrder } = require('./quick-ai-models');
+const agyModels = require('./agy-modelos');
 const { getLocalAi, model: localModel } = require('./local-ai');
 const chatgptAccount = require('./chatgpt-cuenta');
 
@@ -304,7 +305,7 @@ function buildCliLaunchSpec(kind, exePath, prompt) {
       throw new Error('Antigravity (.cmd) no admite ejecución segura sin .exe directo.');
     }
     // agy.exe recibe el prompt en `-p=<texto>` (igual que main/ai-chat.js), sin `--print`.
-    args = ['--output-format', 'stream-json', '--disable-slash-commands', '--model', quickModel(kind, 'fast'), `-p=${prompt}`];
+    args = ['--output-format', 'stream-json', '--disable-slash-commands', ...(quickModel(kind, 'fast') ? ['--model', quickModel(kind, 'fast')] : []), `-p=${prompt}`];
     stdinText = null;
   } else {
     args = ['--output-format', 'stream-json', '-m', quickModel(kind, 'fast')];
@@ -527,6 +528,8 @@ async function translateText(payload = {}, hooks = {}) {
     } catch (err) {
       if (mySeq !== requestSeq) return { ok: false, cancelled: true };
       lastError = err;
+      // el nombre ya no existe: se renueva la lista para la próxima (esta la hace otra IA)
+      if (kind === 'agy' && agyModels.isUnknownModel(err?.message)) void agyModels.refresh({ force: true });
     }
   }
 

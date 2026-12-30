@@ -366,8 +366,8 @@ Usa `curl.exe` (viene con Windows) y solo el evento de *después* de cada herram
 
 No necesita API keys: usa tus programas con su sesión iniciada.
 
-- **Claude**: `claude -p`, sin guardar la conversación (`--no-session-persistence`). Con «Usar mi PC» puede operar el escritorio mediante la herramienta de Notch; al desmarcarlo se ejecuta sin esa herramienta.
-- **Gemini**: Antigravity (`agy -p`) usa Hydrogen xhigh (`gemini-4-hydrogen-xhigh`) como modelo predeterminado. En conversación puede recurrir a Gemini CLI (`gemini`); el control del equipo requiere Agy o Claude y no cambia de proveedor durante una tarea. Lo eliges con `geminiCli`.
+- **Claude**: `claude -p`, sin guardar la conversación (`--no-session-persistence`). Recibe el nombre corto (`sonnet`, `opus`, `haiku`, `fable`), que siempre es el último de cada uno; para tener los más nuevos, `claude update`. Con «Usar mi PC» puede operar el escritorio mediante la herramienta de Notch; al desmarcarlo se ejecuta sin esa herramienta.
+- **Gemini**: Antigravity (`agy -p`) usa el modelo que elijas entre los de tu `agy models` (Michi guarda la lista y la renueva sola, `main/agy-modelos.js`); en automático, el que tengas puesto en él. Si un modelo ya no existe, usa el mismo con el nivel más parecido o el que tengas puesto. En conversación puede recurrir a Gemini CLI (`gemini`); el control del equipo requiere Agy o Claude y no cambia de proveedor durante una tarea. Lo eliges con `geminiCli`.
 - **Conectarlas**: en Ajustes › Chat e IA, cada una con su botón. Antigravity (y con él Gemini) abre la página de Google con el propio `agy login`; si falta, Michi lo instala desde la página oficial, solo si pulsas «Instalar».
 - **ChatGPT con tu cuenta** está en prueba: sale con `npm start` o con la variable `MICHI_CHATGPT_PRUEBA=1`, y no en el instalador, hasta que OpenAI apruebe a Michi (`main/chatgpt-cuenta.js`).
 - **ChatGPT**, sin esa cuenta conectada, usa `codex exec` con el modelo automático de Codex. Puedes seleccionarlo en Chat, IA Rápida y Traductor. [Inicio de sesión de Codex](https://developers.openai.com/codex/auth)
@@ -447,7 +447,7 @@ No hace falta copiar todo: basta con las claves que quieras cambiar.
 | `aiPort` | `47823` | Puerto de ese servidor (de 1024 a 65535). Si lo cambias, cambia también las URLs de tu configuración de Claude Code. |
 | `chatProvider` | `"gemini"` | Con quién habla el chat al abrirlo: `"gemini"`, `"claude"` o `"both"` (los dos). También lo cambia el selector de la página IA. |
 | `claudeModel` | `"sonnet"` | Modelo de Claude en el chat: `"opus"`, `"sonnet"`, `"haiku"` o `"fable"`. |
-| `geminiModel` | `""` | Modelo de Gemini en el chat (`""` = el que use por defecto agy o Gemini CLI), p. ej. `"gemini-2.5-flash"`. |
+| `geminiModel` | `""` | Modelo de Gemini en el chat (`""` = el que use por defecto agy o Gemini CLI), p. ej. `"gemini-helium-xhigh"`. Los de tu cuenta: `agy models`. |
 | `geminiCli` | `"auto"` | `"auto"`: Antigravity y, si falla, Gemini CLI. `"agy"`: solo Antigravity. `"gemini"`: solo Gemini CLI. |
 | `islandStyle` | `"notch"` | Clásica (`"notch"`) respeta la separación superior. Integrada (`"attached"`) se une al borde. Flotante (`"floating"`) añade 14 px. La silueta se conserva al cerrar el panel. |
 | `closedIslandContent` | `"auto"` | Muestra la mascota (`"mascot"`), la hora (`"clock"`) o ambas (`"both"`) al reducir la isla. El modo automático sigue el ajuste de la píldora. |

@@ -59,7 +59,9 @@ select.mi-select-native {
 .mi-menu.is-up { transform-origin: bottom right; transform: translateY(4px) scale(0.96); }
 .mi-menu.is-open { opacity: 1; transform: none; }
 .mi-menu.is-closing { opacity: 0; transform: scale(0.97); transition: opacity 120ms ease, transform 120ms ease; }
-.mi-menu-list { position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mi-menu-list { position: relative; overflow: auto; overscroll-behavior: contain; }
+.mi-menu-list::-webkit-scrollbar { width: 6px; }
+.mi-menu-list::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, currentColor 28%, transparent); }
 .mi-menu-hl {
   position: absolute;
   left: 0;

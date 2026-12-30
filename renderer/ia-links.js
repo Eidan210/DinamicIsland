@@ -17,6 +17,7 @@ const PROBLEMS = {
   },
   google: {
     session: ['Tu sesión de Google se cerró. Entra otra vez y sigues donde ibas.', b('connect', 'Entrar', true)],
+    slow: ['Antigravity no contestó. Prueba otra vez.', b('connect', AGAIN, true)],
     install: ['No se pudo instalar. Revisa tu internet y prueba otra vez.', b('connect', AGAIN, true)],
   },
   any: {
@@ -52,8 +53,12 @@ export function rowsOf(state, asking = '') {
   }
 
   let google;
-  if (agy.step === 'ask') google = face('ask', 'Falta el programa de Google. Michi lo baja de la página oficial y lo instala.', [b('cancel', 'Ahora no'), b('install', 'Instalar', true)]);
-  else if (agy.step === 'install') google = face('install', 'Instalando Antigravity…', [b('cancel', 'Cancelar')], { extra: 'bar' });
+  const looking = agy.checking === true && agy.step === 'off';
+  if (looking) google = face('check', 'Mirando si ya está en tu PC…', [], { extra: 'spin' });
+  else if (agy.step === 'ask' && agy.old) google = face('ask', 'Tu Antigravity es de una versión antigua. Michi baja la nueva de la página oficial.', [b('cancel', 'Ahora no'), b('install', 'Actualizar', true)]);
+  else if (agy.step === 'ask') google = face('ask', 'Falta el programa de Google. Michi lo baja de la página oficial y lo instala.', [b('cancel', 'Ahora no'), b('install', 'Instalar', true)]);
+  else if (agy.step === 'install') google = face('install', `${agy.old ? 'Actualizando' : 'Instalando'} Antigravity…`, [b('cancel', 'Cancelar')], { extra: 'bar' });
+  else if (agy.step === 'web' && agy.checking) google = face('seek', 'Mirando si ya está en tu PC…', [b('cancel', 'Cancelar')], { extra: 'spin' });
   else if (agy.step === 'web') google = face('web', 'Entra con Google en la página que se abrió.', [b('cancel', 'Cancelar')], { extra: 'spin' });
   else if (agy.step === 'on' && asking === 'agy') google = face('bye', 'También se va Gemini. Antigravity sigue en tu PC con tu cuenta.', [b('keep', 'Ahora no'), b('disconnect', 'Desconectar')], { title: '¿Dejar de usarlo en Michi?' });
   else if (agy.step === 'on') google = face('on', 'Conectado con tu cuenta de Google', [b('ask', 'Desconectar')], { tone: 'ok', extra: 'check' });
@@ -63,7 +68,7 @@ export function rowsOf(state, asking = '') {
 
   let gem;
   if (gemini.step === 'on') gem = face('on', 'Conectado por Antigravity', [], { tone: 'ok', extra: 'check' });
-  else if (gemini.step === 'wait') gem = face('wait', 'Se conecta junto con Antigravity.');
+  else if (gemini.step === 'wait' || looking) gem = face(looking ? 'check' : 'wait', 'Se conecta junto con Antigravity.');
   else if (gemini.error) { const [text, button] = problem('google', gemini.error); gem = face(`error-${gemini.error}`, text, [button], { tone: 'error' }); }
   else gem = face('off', 'Se conecta por Antigravity: entras una sola vez.', [b('connect', 'Conectar', true)]);
   rows.push({ id: 'gemini', name: 'Gemini', ...gem });

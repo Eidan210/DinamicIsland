@@ -123,7 +123,8 @@ test('agy-settings permite leer capturas en ~/.gemini/antigravity-cli/brain y bl
   }
 
   const aiChatSrc = readProjectFile('main/ai-chat.js');
-  assert.match(aiChatSrc, /agyFallback[\s\S]{0,420}if\s*\(control\)\s*agyArgs\.push\('--settings',\s*control\.settingsFile\)/);
+  assert.match(aiChatSrc, /runAgy\(reply, agyFallback, agyModel, control\?\.settingsFile \|\| privateSettings, fullPrompt\)/);
+  assert.match(aiChatSrc, /\.\.\.\(settings \? \['--settings', settings\] : \[\]\)/);
 });
 
 test('main/computer-control.js publica las acciones y el motivo de finalización', () => {

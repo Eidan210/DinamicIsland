@@ -286,8 +286,8 @@ export function shortModel(raw) {
   }
   const gemini = /^gemini-(.+)$/i.exec(clean);
   if (gemini) {
-      const named = /^4-(hydrogen|helium)-(low|medium|high|xhigh)$/i.exec(gemini[1]);
-      if (named) return `${capitalize(named[1].toLowerCase())} · ${{ low: 'Bajo', medium: 'Medio', high: 'Alto', xhigh: 'XHigh' }[named[2].toLowerCase()]}`;
+      const named = /^(?:4-)?(hydrogen|helium|neon|carbon)-(low|medium|high|xhigh)$/i.exec(gemini[1]);
+      if (named) return `${capitalize(named[1].toLowerCase())} · ${{ low: 'rápido', medium: 'equilibrado', high: 'alto', xhigh: 'a fondo' }[named[2].toLowerCase()]}`;
     // el último trozo "high/medium/low" es el nivel de esfuerzo, no parte del nombre
     const parts = gemini[1].split('-').filter((w, i, all) => !(i === all.length - 1 && all.length > 1 && /^(low|medium|high|xhigh)$/i.test(w)));
     return `Gemini ${parts.map(capitalize).join(' ')}`;

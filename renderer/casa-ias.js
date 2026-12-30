@@ -131,7 +131,7 @@ export function initIaRows() {
       node.actions.animate(enter, timing);
       const shift = before - node.title.offsetTop;
       if (shift) node.title.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' });
-      if (view.key === 'on' && node.face !== 'bye' && !node.face.startsWith('error')) {
+      if (view.key === 'on' && !/^(?:bye|check|error)/.test(node.face)) {
         const glow = el('span', 'ia-glow');
         node.row.append(glow);
         glow.animate([{ transform: 'translateX(-60%)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'translateX(60%)', opacity: 0 }], { duration: 1100, easing: 'cubic-bezier(.22,1,.36,1)' }).finished.finally(() => glow.remove());
@@ -151,7 +151,7 @@ export function initIaRows() {
       const node = nodes.get(view.id);
       clearTimeout(node.later);
       // Gemini se conecta con Antigravity: su luz sale justo después
-      if (view.key === 'on' && node.face === 'wait') node.later = setTimeout(paint, 350, node, view);
+      if (view.key === 'on' && node.face === 'wait' && nodes.get('agy')?.row.querySelector('.ia-glow')) node.later = setTimeout(paint, 350, node, view);
       else paint(node, view);
     }
     if (hint) hint.hidden = Boolean(state.chatgpt);

@@ -592,6 +592,7 @@ export function loadChat(initial) {
   state.chat.geminiCli = initial.geminiCli || state.chat.geminiCli || 'auto';
   state.chat.geminiModel = initial.geminiModel ?? state.chat.geminiModel ?? '';
   if (initial.available) state.chat.available = initial.available;
+  state.chat.models = initial.models;
   state.chat.account = initial.account === true;
   state.chat.accountOffered = initial.accountOffered === true;
   resetLog();
@@ -877,6 +878,7 @@ export function initChat() {
   // conectaste o desconectaste una IA en Ajustes: lo que se puede elegir cambia sin reiniciar
   window.notch.ia?.onChange((ia) => {
     state.chat.available = ia.available;
+    state.chat.models = ia.models;
     state.chat.account = ia.chatgpt?.step === 'on';
     renderComposer();
   });

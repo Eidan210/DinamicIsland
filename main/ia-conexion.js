@@ -3,7 +3,8 @@
 // -----------------------------------------------------------------------------
 //  Dice en qué paso va cada fila y avisa a Ajustes y a la isla ('ia:state').
 //    step:  'off' | 'ask' (falta el programa) | 'install' | 'web' | 'on'
-//    error: '' | 'limit' | 'plan' | 'session' | 'closed' | 'install' | 'net' | 'failed'
+//    error: '' | 'limit' | 'plan' | 'session' | 'closed' | 'install' | 'net' | 'slow' | 'failed'
+//    checking: mirando si ya hay sesión · old: hay programa, pero hay que actualizarlo
 //  Gemini no tiene conexión propia: usa la de Antigravity.
 //  «Desconectar» Antigravity solo cambia Michi (ajuste antigravityOff): el
 //  programa y tu cuenta de Google siguen en tu PC.
@@ -17,24 +18,28 @@ const { saveSetting } = require('./config');
 const { addNotice } = require('./notices');
 const chatgpt = require('./chatgpt-cuenta');
 const antigravity = require('./antigravity');
+const agyModels = require('./agy-modelos');
 
 let chatgptError = '';
-const google = { step: 'off', error: '', who: 'agy', job: null, installed: null };
+const google = { step: 'off', error: '', who: 'agy', job: null, checking: false, old: false };
 
 const isOff = () => state.settings?.antigravityOff === true;
 
 function getState() {
   const account = chatgpt.getStatus();
   const step = google.step;
+  const chat = require('./ai-chat').getChatState();
   return {
     chatgpt: account.offered && {
       step: account.waiting ? 'web' : account.on ? 'on' : 'off',
       error: account.waiting ? '' : account.on ? account.problem : chatgptError,
       email: account.email, intro: account.intro, kept: account.kept,
     },
-    agy: { step, error: google.who === 'agy' ? google.error : '' },
+    agy: { step, error: google.who === 'agy' ? google.error : '',
+      ...(google.checking ? { checking: true } : {}), ...(['ask', 'install'].includes(step) && google.old ? { old: true } : {}) },
     gemini: { step: step === 'on' || step === 'off' ? step : 'wait', error: google.who === 'gemini' ? google.error : '' },
-    available: require('./ai-chat').getChatState().available,
+    available: chat.available,
+    models: { ...chat.models, real: agyModels.isReal() },
   };
 }
 
@@ -58,14 +63,23 @@ function setOff(value) {
 }
 const notify = (key, title, text) => addNotice({ key, title, text, kind: 'info', tone: 'success', alert: true });
 
-/** Mira de nuevo cómo está Antigravity (al abrir Ajustes). No abre nada. */
-async function refresh() {
+/** Mira de nuevo cómo está Antigravity (al abrir Ajustes). No abre nada; si ya está mirando, espera a esa. */
+let looking = null;
+function refresh() {
+  looking ||= look().finally(() => { looking = null; });
+  return looking;
+}
+async function look() {
   if (google.job || google.step === 'ask') return getState();
-  const status = isOff() ? 'off' : await antigravity.getStatus();
-  if (status !== 'unknown' && !google.job && google.step !== 'ask') {
+  // la primera vez puede tardar unos segundos: se dice, en vez de enseñar «Conectar»
+  if (google.step === 'off' && !google.error && !isOff()) { google.checking = true; emit(); }
+  const status = isOff() ? 'off' : await antigravity.getStatus().finally(() => { if (!google.job) google.checking = false; });
+  if (status === 'on') void agyModels.refresh().then(emit);
+  if (status === 'unknown' && google.step === 'off' && !google.job) setGoogle('off', 'slow');
+  else if (status !== 'unknown' && !google.job && google.step !== 'ask') {
     // Estaba conectado y Google cerró la sesión: se dice; si no, un «Conectar» normal
     const lost = google.step === 'on' && status === 'off' && !isOff();
-    setGoogle(status === 'on' ? 'on' : 'off', lost ? 'session' : status === 'on' ? '' : google.error);
+    setGoogle(status === 'on' ? 'on' : 'off', lost ? 'session' : status === 'on' || google.error === 'slow' ? '' : google.error);
   }
   return getState();
 }
@@ -91,10 +105,11 @@ async function connectGoogle(who, mayInstall) {
       const installed = await antigravity.install(job.signal);
       if (!mine()) return;
       if (!installed.ok) { setGoogle('off', installed.error === 'cancelled' ? '' : installed.error); return; }
-    } else if (google.step !== 'on') setGoogle('web');
+    } else if (google.step !== 'on') { google.checking = true; setGoogle('web'); } // aún no hay página: primero se mira
     const status = await antigravity.getStatus({ fresh: true });
     if (!mine()) return;
-    if (status === 'missing' || status === 'old') { setGoogle(mayInstall ? 'off' : 'ask', mayInstall ? 'install' : ''); return; }
+    google.checking = false;
+    if (status === 'missing' || status === 'old') { google.old = status === 'old'; setGoogle(mayInstall ? 'off' : 'ask', mayInstall ? 'install' : ''); return; }
     if (status !== 'on') {
       setGoogle('web');
       const entered = await antigravity.login(job.signal);
@@ -105,9 +120,10 @@ async function connectGoogle(who, mayInstall) {
     setGoogle('on');
     notify('ia-google', 'Antigravity y Gemini conectados', 'Un solo inicio de sesión para los dos');
     void emitAvailable();
+    void agyModels.refresh({ force: true }).then(emit);
   } catch (error) {
     console.warn(`[ia] No se pudo conectar Antigravity: ${error.code || error.message}`);
-    if (mine()) setGoogle('off', 'failed');
+    if (mine()) { google.checking = false; setGoogle('off', 'failed'); }
   } finally { if (mine()) google.job = null; }
 }
 
@@ -125,6 +141,7 @@ function cancel(who) {
   else {
     google.job?.abort();
     google.job = null;
+    google.checking = false;
     if (google.step !== 'on') setGoogle('off');
   }
   return getState();
