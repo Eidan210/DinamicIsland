@@ -180,6 +180,21 @@ async function setCity(text) {
   return { ...setPlace(places[0]), places };
 }
 
+/**
+ * La bienvenida enseña tu ciudad y su clima mientras la escribes. No guarda nada: eso pasa al darle a «Seguir» (setPlace).
+ * @param {string|object} query lo escrito, o una de las ciudades ya encontradas
+ * @returns {Promise<{ok:boolean, reason?:'offline'|'unknown', places?:object[], weather?:object|null}>}
+ */
+async function peek(query) {
+  let places = [core.cleanPlace(query)].filter(Boolean);
+  if (!places.length) {
+    try { places = await searchPlaces(String(query ?? '').slice(0, 80)); } catch { return { ok: false, reason: 'offline' }; }
+  }
+  if (!places.length) return { ok: false, reason: 'unknown' };
+  const weather = await fetchWithRetry(forecastUrl(places[0].lat, places[0].lon), 1).then(readForecast).catch(() => null);
+  return { ok: true, places, weather };
+}
+
 // ---------- El clima ----------
 
 /**
@@ -196,6 +211,23 @@ async function getWeather() {
   const mine = { key, promise: readWeather(settings).finally(() => { if (pending === mine) pending = null; }) };
   pending = mine;
   return mine.promise;
+}
+
+const forecastUrl = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+
+/** Lo que se enseña de una respuesta de Open-Meteo: ahora, el mínimo y el máximo de hoy y las próximas horas. */
+function readForecast(data) {
+  const temp = Math.round(data?.current?.temperature_2m ?? 0);
+  const code = Number(data?.current?.weather_code ?? 0);
+  return {
+    temp,
+    min: Math.round(data?.daily?.temperature_2m_min?.[0] ?? temp),
+    max: Math.round(data?.daily?.temperature_2m_max?.[0] ?? temp),
+    code,
+    ...describeWeatherCode(code),
+    night: data?.current?.is_day === 0,
+    hours: parseHours(data),
+  };
 }
 
 const noData = (city, label, error) => ({ enabled: true, error, city, temp: '--', min: '--', max: '--', label, icon: 'cloud', updatedAt: 0 });
@@ -222,29 +254,11 @@ async function readWeather(settings) {
     return { enabled: true, ...cachedWeather, cached: true };
   }
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code&forecast_hours=12&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+  const url = forecastUrl(lat, lon);
 
   try {
     const data = await fetchWithRetry(url, 1);
-    const temp = Math.round(data?.current?.temperature_2m ?? 0);
-    const code = Number(data?.current?.weather_code ?? 0);
-    const min = Math.round(data?.daily?.temperature_2m_min?.[0] ?? temp);
-    const max = Math.round(data?.daily?.temperature_2m_max?.[0] ?? temp);
-    const { label, icon } = describeWeatherCode(code);
-
-    cachedWeather = {
-      city,
-      temp,
-      min,
-      max,
-      code,
-      label,
-      icon,
-      night: data?.current?.is_day === 0,
-      falls: core.outlook(data),
-      hours: parseHours(data),
-      updatedAt: now,
-    };
+    cachedWeather = { city, ...readForecast(data), falls: core.outlook(data), updatedAt: now };
     lastFetchTime = now;
     return { enabled: true, ...cachedWeather, cached: false };
   } catch (error) {
@@ -350,6 +364,7 @@ function stopWeather() {
 module.exports = {
   getWeather,
   searchPlaces,
+  peek,
   setCity,
   setPlace,
   startWeather,

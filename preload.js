@@ -782,6 +782,8 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('notch', {
     // Ajustes: la ciudad que escribiste, o una de las que se llaman igual
     setCity: (text) => ipcRenderer.invoke('weather:set-city', String(text ?? '')),
     setPlace: (place) => ipcRenderer.invoke('weather:set-place', { name: String(place?.name ?? ''), where: String(place?.where ?? ''), lat: Number(place?.lat), lon: Number(place?.lon) }),
+    // la bienvenida: lo escrito, o una ciudad ya encontrada, con su clima y sin guardar nada
+    peek: (query) => ipcRenderer.invoke('weather:peek', typeof query === 'string' ? query.slice(0, 80) : { name: String(query?.name ?? ''), where: String(query?.where ?? ''), lat: Number(query?.lat), lon: Number(query?.lon) }),
   },
 
   // ---------- IA Rápida (Fase 14 + Hito 1) ----------

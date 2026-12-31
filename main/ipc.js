@@ -454,6 +454,7 @@ function registerIpcHandlers() {
   onRendererRequest('weather:get', () => weather.getWeather());
   onRendererRequest('weather:set-city', (text) => weather.setCity(String(text ?? '').slice(0, 80)), { casa: true });
   onRendererRequest('weather:set-place', (place) => weather.setPlace(place), { casa: true });
+  onRendererRequest('weather:peek', (query) => weather.peek(query)); // la bienvenida: enseña tu ciudad sin guardarla
 
   // IA Rápida (Fase 14 + Hito 1: Divisas y Traductor paralelo)
   const aiQuick = require('./ai-quick');

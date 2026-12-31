@@ -186,6 +186,8 @@ function pick() {
     return quickOnCanvas() ? ['lienzo', 'iaRapida'] : ['mixto', 'iaRapida'];
   }
   if (shape === 'expanded') {
+    // la bienvenida o el recorrido (michi-tarjeta.js) ocupan la isla entera, salvo que ya haya otra ventana abierta
+    if (state.card && !document.querySelector('dialog[open]:not(.michi-tarjeta)')) return ['lienzo', 'bienvenida'];
     // el panel abierto, dibujado como el borrador (con «Vista completa» vuelve la página de siempre)
     const p = panelProto();
     // «Vista completa» y lo que el borrador no dibuja: la página de siempre con la barra nueva encima
@@ -655,8 +657,6 @@ const GHOST_HOLD = 170; // la tarjeta de HTML tarda un poco en pintar su fondo
 const GHOST_MS = 210;
 const GHOST_IN_MS = 90; // dentro de la tarjeta nueva el cuadro viejo se va mucho antes
 let ghost = null;
-const GROW_S = 0.9;
-let follower = null; // la ventana que crece con la isla (followIsland; con data-soon, lo suyo entra casi al momento)
 let seenBox = null; // lo que medía la isla de HTML la última vez que se vio
 const QUICK_GLOW_BOOST = 1.15; // la luz de la IA rápida, un 15 % más que la del panel
 let closeTrim = 0;
@@ -707,7 +707,7 @@ function apply() {
   markUse();
   // al cerrar el panel o la IA rápida, Chrome suelta lo que guardó para pintarlos (cientos de MB):
   // se hace un momento después, cuando la isla ya se cerró, y solo si sigue cerrada
-  if ((proto.startsWith('panel') || proto === 'iaRapida' || mode === 'marco') && !nextProto.startsWith('panel') && nextProto !== 'iaRapida') {
+  if ((proto.startsWith('panel') || proto === 'iaRapida' || proto === 'bienvenida' || mode === 'marco') && !nextProto.startsWith('panel') && nextProto !== 'iaRapida') {
     clearTimeout(closeTrim);
     closeTrim = setTimeout(() => { if (quietIsland()) { finishHiddenAnimations(); M.H.dropCaches?.(); window.notch?.trimMemory?.(); } }, 1600);
   }
@@ -990,7 +990,6 @@ function drawFrame(ms) {
     }
     drawEco(mode);
     isl.draw(ctx);
-    placeFollower();
     if (!proto.startsWith('panel') && isl.data.hits?.length && M.SHAPES[proto] && isl.t - isl.changedAt > 0.2) {
       const S = M.SHAPES[proto];
       drawHover(ctx, { x: isl.cx - S.w / 2, y: isl.top, w: S.w, h: S.h }, isl.data);
@@ -1650,62 +1649,13 @@ export function getLienzoState() {
   return { mode, proto, w: isl?.w.x, h: isl?.h.x, running: Boolean(raf || rest), calm: area.calm, hits, privacy: privacyBox(mode), privacyK: [privacy.m.k, privacy.c.k], quickCat: { ...quickCat } };
 }
 
-/** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */
-/**
- * La bienvenida sale a la vez que la isla se abre: va encima del dibujo, recortada en cada cuadro al
- * tamaño que lleva la isla, y lo de dentro aparece cuando ya hay sitio. Así Inicio no se llega a ver.
- */
-export function followIsland(dialog) {
-  if (!island || isMotionReduced()) return;
-  follower = dialog;
-  dialog.dataset.grows = 'now';
-  placeFollower();
-  wake();
-  // al quedarse quieta la isla deja de pintar cuadros: el final no puede depender de ellos
-  setTimeout(() => { if (follower === dialog) releaseFollower(); }, GROW_S * 1000 + 300);
-}
-
-/**
- * Una tarjeta tapa el panel: Inicio, que está debajo, no se asoma mientras la isla cambia de tamaño.
- * Al cerrarse, lo que se desvanece es la tarjeta (`canvas`, de w × h); al abrirse, sin `canvas`, no se pinta nada.
- */
-export function veilIsland(canvas = null, w = 0, h = 0) {
-  if (!isl) return;
-  const image = canvas && Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
-  image?.getContext('2d').drawImage(canvas, 0, 0);
-  const veil = isl.veil = { image, w, h };
-  setTimeout(() => { if (isl.veil === veil) isl.veil = null; }, 700);
-  wake();
-}
-
-/** Ya es del tamaño del panel. Queda en 'done': sin la marca, volvería a correr su animación de entrada. */
-function releaseFollower() {
-  follower.dataset.grows = 'done';
-  for (const name of ['--grow-clip', '--grow-cover', '--grow-in', '--grow-y', '--grow-scale']) follower.style.removeProperty(name);
-  follower = null;
-}
-
-function placeFollower() {
-  if (!follower) return;
-  const opening = isl.state.startsWith('panel'), q = opening ? isl.t - isl.changedAt : 0;
-  const { w, h } = M.SHAPES[opening ? isl.state : 'panelInicio'];
-  const { smooth } = M.H, style = follower.style, soon = follower.dataset.soon === 'true';
-  if (!follower.open || q > GROW_S || (mode !== 'lienzo' && opening)) { releaseFollower(); return; }
-  const W = Math.min(w, isl.w.x), H = Math.min(h, isl.h.x), side = ((w - W) / 2).toFixed(1);
-  style.setProperty('--grow-clip', `inset(0 ${side}px ${(h - H).toFixed(1)}px round ${Math.min(isl.r.x, H / 2).toFixed(1)}px)`);
-  style.setProperty('--grow-cover', (soon ? 1 : Math.min(1, q / 0.09)).toFixed(3)); // ya desde el primer cuadro: si tarda, la isla no se ve vacía
-  style.setProperty('--grow-in', (soon ? 0.45 + 0.55 * smooth(q / 0.14) : smooth((q - 0.14) / 0.26)).toFixed(3));
-  style.setProperty('--grow-y', `${((isl.h.x - h) / 2).toFixed(1)}px`);
-  // si se ve desde el principio, crece al paso de la isla: Michi nunca sale cortado por el borde
-  style.setProperty('--grow-scale', (soon ? Math.min(1, W / w, Math.max(0.6, H / h)) : 0.94 + 0.06 * smooth(q / 0.45)).toFixed(4));
-}
-
 /** La isla del instalador llegó con Michi lavándose: la de la app sigue por ahí, no dormido. */
 export function keepAwake() {
   isl.t = 82;
   isl.changedAt = isl.data.stateAt = 72;
 }
 
+/** Vuelve a elegir qué se dibuja (cuando algo cambia por fuera de un clic). */
 export function refreshLienzo() {
   if (!isl) return;
   apply();

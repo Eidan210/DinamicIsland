@@ -64,6 +64,7 @@
     heyRespuesta: { w: 340, h: 120, r: 40 },
     avisoJuego: { w: 476, h: 92, r: 46 }, // mide lo que lleva (FIT.avisoJuego)
     iaRapida: { w: 452, h: 150, r: 38 },
+    bienvenida: { w: 680, h: 340, r: 46 }, // la bienvenida y el recorrido Premium (los dibuja modules/michi-tarjeta.js)
     leyendo: { w: 400, h: 96, r: 34 },
     controlPC: { w: 384, h: 40, r: 20 },
     // «Usar mi PC»: usándolo, cerrando, cerrado, sin responder y «no pude cerrarlo»
@@ -5256,19 +5257,12 @@
     const swap = isPanel(this.prev) && isPanel(this.state);
     // entre pestañas, como en iOS: la vieja se desliza y se desvanece mientras la nueva llega
     // desde el otro lado con un pequeño rebote; se cruzan muy poco (sin cuadros vacíos ni pisarse)
-    const out = swap ? [0.24, 0.17] : VIVOS.has(this.prev) ? [0.3, 0.28] : [0.2, 0.11]; // una escena se apaga más despacio
-    // una tarjeta que tapa el panel (el recorrido): al cerrarlo se va ella, y al abrirlo tampoco se asoma Inicio
-    const veil = this.veil && (isPanel(this.state) || (isPanel(this.prev) && since < out[0])) ? this.veil : null;
-    if (veil?.image) {
-      const k = isPanel(this.state) ? 0 : clamp(since / out[1], 0, 1), z = lerp(1, 0.94, k);
-      ctx.save(); ctx.globalAlpha *= 1 - easeOut(k);
-      ctx.drawImage(veil.image, this.cx - veil.w * z / 2, y + veil.h * (1 - z) / 2, veil.w * z, veil.h * z);
-      ctx.restore();
-    }
-    if (this.prev && since < out[0] && !(veil && isPanel(this.prev))) {
+    // la bienvenida llena la isla con su paisaje: se queda mientras encoge, y al abrirse llega entera (nunca se ve negra)
+    const full = this.prev === 'bienvenida', out = full ? [0.36, 0.34] : swap ? [0.24, 0.17] : VIVOS.has(this.prev) ? [0.3, 0.28] : [0.2, 0.11]; // una escena se apaga más despacio
+    if (this.prev && since < out[0]) {
       const k = clamp(since / out[1], 0, 1);
       if (swap) this.drawContent(ctx, this.prev, 1 - easeOut(k), lerp(1, 0.985, k), 3 * k, -26 * this.tabDir * easeOut(k));
-      else { AS_PREV = VIVOS.has(this.prev); this.drawContent(ctx, this.prev, AS_PREV ? 1 - smooth(k) : 1 - easeOut(k), lerp(1, 0.94, k), 5 * k); AS_PREV = false; }
+      else { AS_PREV = VIVOS.has(this.prev); this.drawContent(ctx, this.prev, AS_PREV ? 1 - smooth(k) : 1 - easeOut(k), full ? 1 : lerp(1, 0.94, k), 5 * k); AS_PREV = false; }
     }
     let kin = clamp((since - (this.prev ? (swap ? 0.05 : 0.07) : 0)) / (swap ? 0.38 : 0.3), 0, 1);
     // Al encogerse (de un panel grande a la píldora) el contenido nuevo no aparece flotando en
@@ -5284,14 +5278,15 @@
     }
     if ((this.prev === 'avisoJuego' || (this.prev === 'heyRespuesta' && this.state !== 'heyEscucha')) && !this.data.still) kin = Math.min(kin, clamp((since - (this.prev === 'avisoJuego' ? 0.44 : 0.3)) / (this.prev === 'avisoJuego' ? 0.22 : 0.25), 0, 1)); // la hora espera a que Michi pase por delante
     if (swap) { const e = backOut(kin); this.drawContent(ctx, this.state, easeOut(kin), lerp(0.985, 1, easeOut(kin)), 4 * (1 - easeOut(kin)), 30 * this.tabDir * (1 - e)); }
-    else if (!veil || !isPanel(this.state)) this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
+    else if (this.state === 'bienvenida') this.drawContent(ctx, this.state, easeOut(clamp(since / 0.16, 0, 1)), 1, 0);
+    else this.drawContent(ctx, this.state, easeOut(kin), lerp(0.9, 1, easeOut(kin)), 6 * (1 - easeOut(kin)));
     if (roam) { CAT_MUTE = MOON_MUTE = false; this.roam(ctx, since); }
     else if (stays) { if (!roamPad) roamPad = pageCanvas().getContext('2d'); CONTENT.heyRespuesta(roamPad, this.box(this.state), this.t, this.data); CAT_MUTE = false; if (CAT) kitten(ctx, CAT.pose, CAT.x, CAT.y, CAT.h, 0, { ...CAT.o, travel: true }); this.catLast = CAT && { ...CAT }; }
     else { this.catLast = CAT && { ...CAT }; this.moonLast = MOON && { ...MOON }; }
     // el dibujo de una escena llega hasta el borde: un trazo negro lo deja limpio
     if (VIVOS.has(this.state) || (VIVOS.has(this.prev) && since < 0.2)) { squirclePath(ctx, x, y, W, H, R, 0.6); ctx.lineWidth = 3.4; ctx.strokeStyle = C.island; ctx.stroke(); }
     // barra de pestañas: fija entre pestañas, entra y sale con el panel
-    if (veil) { /* va con la tarjeta */ } else if (isPanel(this.state)) drawTabBar(ctx, this, isPanel(this.prev) ? 1 : easeOut(clamp((since - 0.1) / 0.3, 0, 1)));
+    if (isPanel(this.state)) drawTabBar(ctx, this, isPanel(this.prev) ? 1 : easeOut(clamp((since - 0.1) / 0.3, 0, 1)));
     else if (isPanel(this.prev) && since < 0.2) drawTabBar(ctx, this, 1 - easeOut(clamp(since / 0.12, 0, 1)));
     ctx.restore();
 
@@ -5557,7 +5552,7 @@
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  const api = { Island, SHAPES, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { toolIcon, ancIcon, aiDot, agentBadge, warnDot, memoryLine, pageCanvas, LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, getArt: () => ART, MUSIC_TJ: TJ, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, skySceneAwake, LEAF_S, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, glowDot, starField, sparkle, dayStar, ambient, wipeText, up, rnd, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
+  const api = { Island, SHAPES, setContent: (name, draw) => { CONTENT[name] = draw; }, FOCO, fitWidth, SCRIPT, SCRIPT_LEN, runScript, SCRIPT_PANEL, SCRIPT_PANEL_LEN, runPanelScript, SCRIPT_IA, SCRIPT_IA_LEN, runIAScript, SCRIPT_AUD, SCRIPT_AUD_LEN, runAudScript, SCRIPT_DROP, SCRIPT_DROP_LEN, runDropScript, SCRIPT_AVISOS, SCRIPT_AVISOS_LEN, runAvisosScript, SCRIPT_SALUDO, SCRIPT_SALUDO_LEN, runSaludoScript, wallpaper, squirclePath, C, H: { toolIcon, ancIcon, aiDot, agentBadge, warnDot, memoryLine, pageCanvas, LYRICS_RETRY, memoryButtons, slideText, slideOffset, aiLogo, drawTabBar, get SURF() { return SURF; }, setSkin, MONO, text, sleepZ, easeSpring, trayIcon, docTile, folderTile, num, numWidth, fmt, rrect, stroke, kitten, kittenBuds, check, clamp, easeOut, smooth, FONT, GLOW, ICON, budsPair, budOne, budsCase, budsCaseOpen, setBuds, tabRects, tabLabels, setTabs, tabIndex, tileRects, fit, wrap, ANC, kittenLaptop, screenThumb, draftGlow, assistantGlow, dropCaches, michiHop, glasses, voiceRibbons, burst, glowEnv, NOTE_ROW, AIC, AGENTS, setArt, getArt: () => ART, MUSIC_TJ: TJ, fitWidth, audLayout, setNow: (t) => { NOW = t; }, idleAwake, skyAwake, skySceneAwake, LEAF_S, restLayout: (ctx, d) => FIT_L.reposo(ctx, d), answerLayout: (ctx, d) => FIT_L.pensando(ctx, d), actButtons, timerChips, CHIPS_H, ACT, long, daysText, progressRing, hourglass, camGlyph, GIT_DEMO, heatWidth, ACT_ICON, TEAL, glowDot, starField, sparkle, dayStar, ambient, moonGlyph, catBounds: bounds, wipeText, up, rnd, setIdleCalm: (v) => { IDLE_CALM = Boolean(v); } } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MichiIsla = api;
 })(typeof window !== 'undefined' ? window : globalThis);

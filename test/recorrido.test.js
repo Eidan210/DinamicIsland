@@ -14,7 +14,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const SOURCE = read('renderer/modules/recorrido.js');
 
 /** Las funciones que no tocan la pantalla: van entre estos dos títulos. */
-const NAMES = ['sizeText', 'keyCaps', 'progressOf', 'firstChoice', 'prepCard', 'geminiRow', 'pickAi', 'viewFor', 'nextStep', 'goingOn', 'VOICE_BYTES'];
+const NAMES = ['sizeText', 'keyCaps', 'progressOf', 'firstChoice', 'prepCard', 'geminiRow', 'pickAi', 'viewFor', 'nextStep', 'goingOn', 'heyResult', 'plainText', 'VOICE_BYTES'];
 const pure = new Function(`${SOURCE.slice(SOURCE.indexOf('const ORDER ='), SOURCE.indexOf('//  Lo que pasa en la isla')).replace(/^export /gm, '')}\nreturn { ${NAMES.join(', ')} };`)();
 
 const GB = 2_834_975_040;
@@ -34,6 +34,9 @@ test('primera vez: las dos marcadas y un botón con la suma', () => {
   assert.equal(card.go, 'Descargar 3,3 GB');
   assert.equal(card.skip, 'Ahora no');
   assert.deepEqual(card.want, BOTH);
+  assert.deepEqual(card.rows.map((row) => row.size), ['490 MB', '2,8 GB', undefined]);
+  assert.match(card.sub, /Bajo dos cosas/);
+  assert.match(pure.prepCard(info, { voice: true, local: false }).sub, /Bajo una cosa/);
   const none = pure.prepCard(info, { voice: false, local: false });
   assert.equal(none.go, 'Seguir');
   assert.equal(none.action, 'next');
@@ -61,7 +64,7 @@ test('sin internet lo dice, cuenta por dónde iba y deja seguir', () => {
   const info = fresh({ voice: { error: 'x', net: true }, local: { error: 'x', net: true, received: GB * 0.345 } });
   const card = pure.prepCard(info, BOTH);
   assert.equal(card.title, 'No hay internet');
-  assert.match(card.rows[1].sub, /Sigue desde donde iba, 34 %/);
+  assert.match(card.rows[1].sub, /Sigue desde el 34 %/);
   assert.match(card.rows[0].sub, /Empieza de nuevo/);
   assert.deepEqual([card.go, card.skip, card.action], ['Reintentar', 'Seguir así', 'download']);
   assert.equal(pure.prepCard(fresh({ local: { error: 'No hay espacio en el disco.' } }), BOTH).title, 'La descarga se detuvo');
@@ -115,11 +118,21 @@ test('la IA de la prueba es la que elegiste, y siempre dice a dónde va lo que e
   const ready = fresh({ local: { ready: true } });
   assert.equal(pure.pickAi(ready, { chatProvider: 'claude' }, { claude: true }, true).provider, 'local', 'la acabas de bajar aquí');
   assert.equal(pure.pickAi(ready, { chatProvider: 'claude' }, { claude: true }).provider, 'claude', 'la que ya usabas se respeta');
-  assert.match(pure.pickAi(ready, { chatProvider: 'local' }).line, /no sale de aquí/);
+  assert.match(pure.pickAi(ready, { chatProvider: 'local' }).line, /nada sale de aquí/);
   assert.match(pure.pickAi(fresh(), { chatProvider: 'chatgpt' }, { codex: true }).line, /OpenAI/);
   assert.match(pure.pickAi(fresh(), {}, { agy: true }).line, /Google/);
   assert.equal(pure.pickAi(fresh({ local: { phase: 'download' } }), { chatProvider: 'claude' }, { claude: true }, true), null, 'viene en camino');
   assert.equal(pure.pickAi(fresh(), {}, {}), null);
+});
+
+test('al volver enseña lo que de verdad conseguiste', () => {
+  const today = new Date(2026, 11, 30), task = (when, day) => pure.heyResult({ kind: 'task', title: 'Comprar boletas', sub: [`Tarea para ${when}`], day }, today);
+  assert.deepEqual(task('el viernes 1 a las 5:00 p. m.', 1), { icon: 'dia', head: 'Tarea del viernes', lines: ['Comprar boletas', '5:00 p. m.'], day: 1, weekday: 'VIE' });
+  assert.deepEqual([task('mañana', 31).head, task('mañana', 31).weekday, task('mañana', 31).lines[1]], ['Tarea de mañana', 'JUE', 'Todo el día']);
+  assert.deepEqual([task('el 5 de enero a la 1:00', 5).head, task('el 5 de enero a la 1:00', 5).weekday], ['Tarea del 5 de enero', 'MAR']);
+  assert.equal(task('el sábado 2', 2).weekday, 'SAB');
+  assert.deepEqual(pure.heyResult({ kind: 'timer', title: 'Pasta', sub: ['10 minutos'] }).lines, ['Pasta', '10 minutos']);
+  assert.equal(pure.plainText('**Hola**\n\n- `uno`  dos'), 'Hola - uno dos');
 });
 
 test('la línea de abajo cuenta lo que sigue bajando', () => {
@@ -233,34 +246,13 @@ test('los botones del aviso llegan a la isla y hacen lo suyo', async () => {
 test('la bienvenida de Premium sigue con el recorrido y Esc no insiste', () => {
   const welcome = read('renderer/modules/bienvenida.js');
   assert.match(welcome, /startTour\(\{ closeWelcome: close \}\)/);
+  assert.match(SOURCE, /if \(walking\) setStage\('prep', \{ carry \}\);/, 'Michi camina de una a la otra');
   assert.match(SOURCE, /addEventListener\('cancel', \(event\) => \{ event\.preventDefault\(\); finish\(\); \}\)/);
   assert.match(read('main/window.js'), /tourHold/);
 });
 
 test('el dibujo no usa el realce de los botones de la isla: ya tiene el suyo', () => {
-  assert.match(read('renderer/michi-luces.css'), /:root #stage #island \.michi-tour \.tour-buttons button \{ filter: none; scale: none; box-shadow: none; \}/);
-});
-
-test('al cerrarse o abrirse la isla no se asoma Inicio: se va y llega la tarjeta', () => {
-  const M = require('../renderer/vendor/michi-isla.js');
-  const drawn = [];
-  const isl = new M.Island({ cx: 500, top: 14 });
-  const real = isl.drawContent;
-  isl.drawContent = function (ctx, name, alpha, ...rest) { if (alpha > 0) drawn.push(name); return real.call(this, ctx, name, 0, ...rest); };
-  const images = [];
-  const ctx = new Proxy({}, { get: (o, key) => o[key] ?? (key === 'drawImage' ? (image) => images.push(image) : key === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(String(key)) ? () => ({ addColorStop() {} }) : () => {}), set: (o, key, value) => { o[key] = value; return true; } });
-  const image = {};
-  isl.set('panelInicio'); for (let i = 0; i < 60; i++) isl.step(1 / 60);
-  isl.veil = { image, w: 640, h: 300 };
-  isl.draw(ctx);
-  assert.deepEqual([drawn, images], [[], [image]]);
-  isl.set('reposo'); isl.step(1 / 60); isl.draw(ctx);
-  assert.ok(!drawn.includes('panelInicio'));
-  assert.equal(images.length, 2);
-  isl.veil = null; drawn.length = 0;
-  isl.set('panelInicio'); for (let i = 0; i < 30; i++) isl.step(1 / 60);
-  isl.draw(ctx);
-  assert.ok(drawn.includes('panelInicio'), 'sin tarjeta, como siempre');
+  assert.match(read('renderer/michi-luces.css'), /:root #stage #island \.michi-tarjeta \.tarjeta-buttons button \{ filter: none; scale: none; box-shadow: none; \}/);
 });
 
 test('sin micrófono habla el recorrido: la tarjeta de error del dictado no sale por delante', () => {

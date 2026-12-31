@@ -126,7 +126,7 @@ describe('el ratón lejos de la isla no la despierta en reposo', () => {
 
   it('la zona cubre la isla cerrada más grande, también con la escala cambiada', () => {
     const M = require('../renderer/vendor/michi-isla.js');
-    const closed = Object.entries(M.SHAPES).filter(([name]) => !name.startsWith('panel')).map(([, s]) => s);
+    const closed = Object.entries(M.SHAPES).filter(([name]) => !name.startsWith('panel') && name !== 'bienvenida').map(([, s]) => s);
     const w = Math.max(...closed.map(s => s.w)), h = Math.max(...closed.map(s => s.h));
     for (const scale of [0.8, 1, 1.4]) {
       const bounds = { x: 0, y: 0, width: 880 * scale, height: 556 * scale };

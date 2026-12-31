@@ -8,14 +8,16 @@
 //    3. dictar  4. hey: «Hey Michi»  5. ia: la IA rápida  6. fin: tus atajos.
 //  Cada prueba usa la función real: al pulsar su atajo la isla se convierte en
 //  ella y, cuando lo logras, vuelve aquí sola con tu estrella. «Luego» la salta.
-//  El dibujo está en recorrido-dibujo.js y las descargas, en main/recorrido.js.
+//  Lo que se ve está en recorrido-dibujo.js, el escenario que comparte con la
+//  bienvenida en michi-tarjeta.js, y las descargas en main/recorrido.js.
 // =============================================================================
 
 import { $ } from './utils.js';
 import { state } from './state.js';
 import { onPanelChange, claimPanelPopover, releasePanelPopover } from './panel.js';
-import { followIsland, veilIsland } from './michi-lienzo.js';
-import { drawTour, drawFarewell, smoothstep, W, H } from './recorrido-dibujo.js';
+import { justChanged, leaveStage, now, repaint, setStage, still, takeStage, town } from './michi-tarjeta.js';
+import { drawFarewell } from './recorrido-dibujo.js';
+import { sm } from './michi-mundo.js';
 
 const ORDER = ['copiar', 'dictar', 'hey', 'ia'];
 const SHORTCUT = { copiar: 'ocrShortcut', dictar: 'voiceShortcut', ia: 'aiShortcut' };
@@ -62,28 +64,30 @@ export function prepCard(info, choice, ia = null, online = true) {
   const failed = !busy && Boolean(voice.error || local.error), net = failed && (!online || voice.net === true || local.net === true);
   const kept = local.total ? Math.floor(local.received / local.total * 100) : 0;
   const voiceRow = { id: 'voice', icon: 'mic', name: 'Dictado' }, localRow = { id: 'local', icon: 'ai', name: 'IA local' };
-  if (voice.ready) Object.assign(voiceRow, { sub: 'Listo · Escribo lo que dices', done: true });
+  voiceRow.sub = 'Escribo lo que dices';
+  if (voice.ready) voiceRow.done = true;
   else if (going.voice != null) Object.assign(voiceRow, { q: going.voice, wait: voice.phase === 'extract' ? 'Preparando' : '' });
-  else Object.assign(voiceRow, { sub: `${sizeText(VOICE_BYTES)} · ${voice.error ? 'Empieza de nuevo' : 'Escribo lo que dices'}`, ...(busy ? { btn: 'Descargar' } : { on: choice.voice }) });
-  if (local.ready) Object.assign(localRow, { sub: 'Lista · Respondo sin internet ni cuenta', done: true });
-  else if (local.missing) Object.assign(localRow, { sub: 'No está disponible en este PC' });
+  else Object.assign(voiceRow, { size: sizeText(VOICE_BYTES), ...(voice.error ? { sub: 'Empieza de nuevo' } : {}), ...(busy ? { btn: 'Descargar' } : { on: choice.voice }) });
+  localRow.sub = 'Respondo sin cuenta';
+  if (local.ready) localRow.done = true;
+  else if (local.missing) localRow.sub = 'No está disponible en este PC';
   else if (going.local != null) Object.assign(localRow, { q: going.local, wait: local.phase === 'verify' ? 'Comprobando' : '' });
   else {
     const slow = info.card === false && !local.error;
     Object.assign(localRow, {
-      sub: `${sizeText(local.total)} · ${local.error ? (kept ? `Sigue desde donde iba, ${kept} %` : 'Empieza de nuevo') : slow ? 'En este PC responderá más lento' : 'Respondo sin internet ni cuenta'}`,
+      size: sizeText(local.total), ...(local.error ? { sub: kept ? `Sigue desde el ${kept} %` : 'Empieza de nuevo' } : slow ? { sub: 'En este PC responderá más lento' } : {}),
       warn: slow, ...(busy ? { btn: 'Descargar' } : { on: choice.local }),
     });
   }
   const want = { voice: !voice.ready && choice.voice, local: !local.ready && !local.missing && choice.local };
   const bytes = (want.voice ? VOICE_BYTES : 0) + (want.local ? local.total : 0);
   const rows = [voiceRow, localRow, geminiRow(ia, { slow: info.card === false && !local.ready, offline: net })];
-  if (busy) return { title: 'Vamos a dejarme listo', sub: 'Sigue bajando mientras probamos.', rows, go: 'Seguir', action: 'next' };
+  if (busy) return { title: 'Ya estoy en eso', sub: 'Sigue bajando mientras probamos lo demás.', rows, go: 'Seguir', action: 'next' };
   if (failed) {
     return { title: net ? 'No hay internet' : 'La descarga se detuvo', sub: net ? 'Cuando vuelva, dale a Reintentar. Lo demás ya funciona.' : voice.error || local.error, warn: true, sad: true, rows, go: bytes ? 'Reintentar' : 'Seguir', skip: bytes ? 'Seguir así' : '', action: bytes ? 'download' : 'next', want };
   }
   if (voice.ready && (local.ready || local.missing)) return { title: 'Ya me tienes listo', sub: 'Todo está en tu PC. Vamos a probarlo.', rows, go: 'Seguir', action: 'next' };
-  return { title: 'Vamos a dejarme listo', sub: 'Elige qué bajo. Después funciona sin internet.', rows, go: bytes ? `Descargar ${sizeText(bytes)}` : 'Seguir', skip: bytes ? 'Ahora no' : '', action: bytes ? 'download' : 'next', want };
+  return { title: 'Vamos a dejarme listo', sub: ['Elige qué bajo, o seguimos así.', 'Bajo una cosa y después funciona sin internet.', 'Bajo dos cosas y después funciono sin internet.'][want.voice + want.local], rows, go: bytes ? `Descargar ${sizeText(bytes)}` : 'Seguir', skip: bytes ? 'Ahora no' : '', action: bytes ? 'download' : 'next', want };
 }
 
 /** Gemini entra por Antigravity, igual que en Ajustes › Chat e IA (renderer/ia-links.js). */
@@ -98,13 +102,34 @@ export function geminiRow(ia, { slow = false, offline = false } = {}) {
   return { ...row, name: slow ? 'Gemini, te conviene' : 'Gemini', sub: 'Lo que preguntes va a Google', btn: 'Conectar' };
 }
 
+const WEEK = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const YEAR = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** «Tarea para el viernes 1 a las 17:00» → qué poner en la tarjeta de lo conseguido y en la hoja del calendario. */
+export function heyResult(card = {}, today = new Date()) {
+  const [, the, day, hour] = /^Tarea para (el )?(.+?)(?: a las? (.+))?$/.exec(card.sub?.[0] || '') || [];
+  if (card.kind !== 'task' || !day) return { icon: 'cat', head: 'Hecho', lines: [card.title, card.sub?.[0]].filter(Boolean) };
+  const name = WEEK.find((w) => day.startsWith(w)), [, date, month, year] = /^(\d+) de (\S+)(?: de (\d+))?$/.exec(day) || [];
+  const plus = { hoy: 0, 'mañana': 1 }[day];
+  let week = WEEK.indexOf(name);
+  if (plus != null) week = new Date(today.getFullYear(), today.getMonth(), today.getDate() + plus).getDay();
+  else if (month) {
+    const at = YEAR.indexOf(month), y = Number(year) || today.getFullYear() + (at < today.getMonth() ? 1 : 0);
+    week = new Date(y, at, Number(date)).getDay();
+  }
+  const weekday = week < 0 ? '' : WEEK[week].slice(0, 3).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return { icon: 'dia', head: `Tarea ${the ? 'del' : 'de'} ${name || day}`, lines: [card.title, hour ? hour.charAt(0).toUpperCase() + hour.slice(1) : 'Todo el día'], day: card.day, weekday };
+}
+
+/** La respuesta de la IA sin sus marcas de formato. */
+export const plainText = (text) => String(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+
 /** Con qué IA se prueba: { provider, local, line }, o null si todavía no hay ninguna. */
 export function pickAi(info, settings, available = {}, mine = false) {
   const can = (name) => ({ gemini: available.gemini || available.agy, both: available.gemini || available.agy, claude: available.claude, chatgpt: available.codex }[name] === true);
   const chosen = settings.chatProvider || 'gemini';
   if (mine && info.local.phase && !can('gemini')) return null; // la que elegiste viene en camino
   // la que bajaste aquí manda; si no, se respeta la que ya usabas
-  if (info.local.ready && (mine || chosen === 'local' || !can(chosen))) return { provider: 'local', local: true, line: 'Contesta la IA de tu PC: lo que escribas no sale de aquí.' };
+  if (info.local.ready && (mine || chosen === 'local' || !can(chosen))) return { provider: 'local', local: true, line: 'Contesta la IA de tu PC: nada sale de aquí.' };
   const name = [chosen, 'gemini', 'claude', 'chatgpt'].find(can);
   if (!name) return null;
   const [who, company] = CLOUD[name];
@@ -128,8 +153,8 @@ export function nextStep(marks, isReady = () => false) {
 /** La línea de abajo: lo que sigue bajando mientras pruebas. */
 export function goingOn(info, watched) {
   const q = progressOf(info);
-  if (q.voice != null) return { q: q.voice, color: '#FF5E8A', text: info.voice.phase === 'extract' ? 'Preparando el dictado' : `Dictado ${Math.floor(q.voice * 100)} %` };
-  if (q.local != null) return { q: q.local, color: '#A67CFF', text: info.local.phase === 'verify' ? 'Comprobando la IA local' : `IA local ${Math.floor(q.local * 100)} %` };
+  if (q.voice != null) return { q: q.voice, color: '#FF8AA8', text: info.voice.phase === 'extract' ? 'Preparando el dictado' : `Dictado ${Math.floor(q.voice * 100)} %` };
+  if (q.local != null) return { q: q.local, color: '#C3A2FF', text: info.local.phase === 'verify' ? 'Comprobando la IA local' : `IA local ${Math.floor(q.local * 100)} %` };
   if (!watched) return null;
   if (info.voice.error || info.local.error) return { q: 1, tone: 'warn', text: 'Descarga en pausa' };
   return { q: 1, tone: 'ok', text: info.local.ready ? 'IA local lista' : 'Dictado listo' };
@@ -139,31 +164,28 @@ export function goingOn(info, watched) {
 //  Lo que pasa en la isla
 // -----------------------------------------------------------------------------
 
-const T0 = typeof performance !== 'undefined' ? performance.now() : 0;
-const now = () => (performance.now() - T0) / 1000;
 const api = () => window.notch;
-const still = () => document.documentElement.dataset.reduceMotion === 'true';
 
-let dialog = null, canvas = null, layer = null, live = null;
+let dialog = null, layer = null, live = null;
+let card = null; // lo que el escenario necesita de aquí (michi-tarjeta.js)
 let info = { voice: {}, local: { total: 0 }, card: null };
 let ia = null, hey = null, available = {};
 let active = false; // el recorrido está en marcha (aunque el panel esté cerrado)
-let view = 'prep', was = null, viewAt = 0, step = '';
-let marks = {}, stars = [null, null, null, null];
+let view = 'prep', step = '';
+let marks = {}, stars = [null, null, null, null], starsAt = 0;
+let lastOk = 'copiar', got = {}; // lo que conseguiste en cada prueba, para enseñártelo
 let choice = { voice: true, local: true }, touched = false;
 let mine = false; // la IA local se bajó desde aquí
-let watched = false, watchedDone = 0;
+let watched = false, watchedDone = 0, busyAt = null;
 let heyWant = false, heyError = '', heyDone = '', noMic = false;
 let micShut = false; // Windows confirma que está cerrado: al abrirlo, el paso sigue solo
 let micAsked = false; // ya abriste el permiso
 let away = null; // probando algo: { step, view, achieved, due, seen, calm }
 let movedAt = 0; // la última vez que usaste la isla: puntero, rueda o teclas
-let raf = 0, timer = 0, idle = 0, autoNext = 0;
+let timer = 0, idle = 0, autoNext = 0;
 let hover = '', pressId = '', pressAt = -9;
-let night = 0, lastT = 0;
 const eased = {}; // interruptores: van suaves de un lado a otro
 const keysDown = {}; // las teclas del paso, según las vas pulsando
-let shown = ''; // los botones que hay puestos encima del dibujo
 
 const save = (key, value) => api().saveSetting(key, value).catch(() => {});
 const nameOf = () => String(state.settings.greetingName || '').trim().split(' ')[0];
@@ -171,11 +193,13 @@ const ai = () => pickAi(info, state.settings, available, mine);
 const context = () => ({ ai: ai(), settings: state.settings, hey });
 const isReady = (name) => ['dictar', 'heyDi', 'hey', 'ia'].includes(viewFor(name, info, context()));
 
+/** Michi pasa a la vista de ahora: caminando, o de una vez si la tarjeta acaba de aparecer. */
+const show = (how) => setStage(view, { ...(['espera', 'falta'].includes(view) ? { step } : {}), ...(how.fresh ? { delay: 0.08 } : {}), ...how });
+
 function setView(next, { fresh = false } = {}) {
   if (view === next && !fresh) return;
-  was = fresh || !dialog.open ? null : view;
   view = next;
-  viewAt = now() + (fresh ? 0.08 : 0);
+  show({ fresh: fresh || !dialog.open });
   pressId = '';
   for (const key of Object.keys(keysDown)) delete keysDown[key];
   clearTimeout(autoNext);
@@ -262,7 +286,11 @@ function onOcr(result) {
   if (away?.step !== 'copiar') return;
   away.scanning = false;
   away.seen = true;
-  if (result?.ok && !result.empty) win(STAY_MS.copiar); else stay(5000);
+  if (result?.ok && !result.empty) {
+    got.copiar = { text: result.text || '', image: null };
+    if (result.capture?.src) { const photo = new Image(), shot = got.copiar; photo.onload = () => { shot.image = photo; }; photo.src = result.capture.src; }
+    win(STAY_MS.copiar);
+  } else stay(5000);
 }
 
 function onVoice(status) {
@@ -279,6 +307,7 @@ function onVoice(status) {
   }
   if (away?.step === 'hey' && now2 === 'answer') {
     if (status.tone === 'warn') { stay(4500); return; }
+    got.hey = heyResult(status.card);
     heyDone = status.card?.kind === 'task' || !status.card?.kind ? 'Anotado' : 'Hecho';
     win(STAY_MS.hey);
   }
@@ -286,6 +315,7 @@ function onVoice(status) {
 
 function onChat({ message, busy } = {}) {
   if (away?.step !== 'ia' || message?.role !== 'assistant' || busy || message.status !== 'done') return;
+  got.ia = { text: plainText(message.text) };
   win(Math.min(9000, STAY_MS.ia + Math.max(0, String(message.text || '').length - 90) * 28)); // una respuesta larga se deja leer
 }
 
@@ -296,7 +326,7 @@ function onInfo(next) {
   info = next;
   if (info.local.error && !info.local.received) info = { ...info, local: { ...info.local, received: before.local.received || 0 } }; // por dónde iba
   if (!touched) choice = firstChoice(info);
-  if (info.voice.phase || info.local.phase) watched = true;
+  if (info.voice.phase || info.local.phase) { watched = true; busyAt ??= now(); } else if (info.voice.error || info.local.error) busyAt = null;
   if (watched && !watchedDone && (info.local.ready || info.voice.ready) && !info.voice.phase && !info.local.phase && !info.voice.error && !info.local.error) watchedDone = now();
   if (before.local.phase && info.local.ready) void refreshAi();
   settle();
@@ -351,6 +381,7 @@ function heyCard() {
 
 // --- Los botones ---------------------------------------------------------------
 function press(id) {
+  if (justChanged()) return; // un doble clic no se salta un paso
   pressId = id;
   pressAt = now();
   wake();
@@ -405,7 +436,7 @@ function finish({ farewell = false } = {}) {
 function ease(id, on) {
   const goal = on ? 1 : 0, now2 = now(), e = eased[id] ||= { v: goal, goal, at: -9, from: goal };
   if (e.goal !== goal) { e.from = e.v; e.goal = goal; e.at = now2; }
-  e.v = still() ? goal : e.from + (goal - e.from) * smoothstep((now2 - e.at) / 0.26);
+  e.v = still() ? goal : e.from + (goal - e.from) * sm((now2 - e.at) / 0.26);
   return e.v;
 }
 
@@ -413,7 +444,7 @@ const pulse = (id) => { const q = now() - pressAt; return still() || id !== pres
 
 function pressedKeys(name) {
   const caps = keyCaps(state.settings[SHORTCUT[name]]);
-  return caps.map((cap) => { const k = keysDown[cap]; if (!k) return 0; const q = now() - k.at; return k.up == null ? smoothstep(q / 0.07) : 1 - smoothstep((now() - k.up) / 0.12); });
+  return caps.map((cap) => { const k = keysDown[cap]; if (!k) return 0; const q = now() - k.at; return k.up == null ? sm(q / 0.07) : 1 - sm((now() - k.up) / 0.12); });
 }
 
 function waitCard() {
@@ -424,76 +455,47 @@ function waitCard() {
 }
 
 const missingCard = () => (step === 'dictar'
-  ? { step, title: 'Habla y yo escribo', line: `Falta bajar el dictado, ${sizeText(VOICE_BYTES)}. Después funciona sin internet y tu voz no sale del PC.`, go: `Descargar ${sizeText(VOICE_BYTES)}` }
-  : { step, title: 'Pregúntame lo que sea', line: 'Me falta una IA. Puede ser la de tu PC, sin internet, o Gemini con tu cuenta de Google.', go: 'Elegir una' });
+  ? { step, icon: 'mic', lines: ['Habla y yo escribo', 'Para eso me falta bajar el dictado.'], title: 'Dictado', sub: `${sizeText(VOICE_BYTES)} · Tu voz no sale del PC`, steps: ['Lo descargas', 'Pulsas el atajo', 'Hablas'], go: `Descargar ${sizeText(VOICE_BYTES)}` }
+  : { step, icon: 'ai', lines: ['Pregúntame lo que sea', 'Me falta una IA para poder responderte.'], title: 'Elige mi IA', sub: 'La de tu PC, sin internet, o Gemini con Google', steps: ['La eliges', 'Pulsas el atajo', 'Preguntas'], go: 'Elegir una' });
+
+/** Lo que se enseña al lograr cada prueba. */
+function gotCard(caps) {
+  if (view.endsWith('Ok')) lastOk = view.slice(0, -2); // mientras se va, la tarjeta sigue ahí
+  const name = lastOk, mine = got[name] || {};
+  if (name === 'hey') return { icon: 'cat', head: 'Hecho', lines: [heyDone], ...mine, keys: ['«Hey Michi»'] };
+  const [icon, head, sample] = { copiar: ['ocr', 'Texto copiado', 'Ya lo tienes copiado'], dictar: ['mic', 'Dictado', 'Ya está escrito'], ia: ['ai', ai()?.local === false ? CLOUD[ai().provider]?.[0] || 'IA' : 'IA local', 'Ya te respondí'] }[name];
+  return { icon, head, text: mine.text || sample, image: mine.image, keys: name === 'copiar' ? ['Ctrl', 'V'] : caps[name] };
+}
 
 function frameData(t) {
   const prep = prepCard(info, choice, ia, navigator.onLine);
   prep.rows = prep.rows.map((row) => (row.on == null ? row : { ...row, on: ease(`on:${row.id}`, row.on) }));
   const going = view === 'prep' || view === 'espera' ? null : goingOn(info, watched);
   const caps = Object.fromEntries(Object.entries(SHORTCUT).map(([name, key]) => [name, keyCaps(state.settings[key])]));
+  const failed = view === 'prep' && prep.sad === true;
   return {
-    view, viewAt, was, stars, still: still(), hover, night, name: nameOf(), noMic, micRetry: noMic || (micAsked && !micShut), heyDone,
-    cur: ORDER.indexOf(step), pressed: pulse, prep, caps, keys: SHORTCUT[view] ? pressedKeys(view) : null,
-    sad: view === 'micro' || (view === 'prep' && prep.sad === true),
-    busy: view === 'espera' || Boolean(info.voice.phase || info.local.phase) || (watched && !prep.sad), allReady: watched && !info.voice.phase && !info.local.phase,
-    hey: view === 'hey' || was === 'hey' ? heyCard() : { on: 1, text: '' }, ai: ai() || { line: '', local: false },
-    wait: waitCard(), missing: missingCard(),
-    going: going && { ...going, alpha: going.tone === 'ok' ? 1 - smoothstep((t - watchedDone - 1.6) / 0.5) : 1 },
-    shortcuts: [['Copiar texto', caps.copiar], ['Dictar', caps.dictar], ['Preguntar', caps.ia], ['Hablarme', null]].filter(([, keys]) => keys === null || keys.length),
+    still: still(), hover, pressed: pulse, who: nameOf(), premium: true, stars, starsAt, cur: Math.max(0, ORDER.indexOf(step)), prep, caps, noMic, heyDone,
+    sad: failed, busyAt: failed ? null : busyAt, allReady: watched && !info.voice.phase && !info.local.phase,
+    micRetry: noMic || (micAsked && !micShut), keys: SHORTCUT[view] ? pressedKeys(view) : null,
+    hey: heyCard(), ai: ai() || { line: '', local: false }, wait: waitCard(), missing: missingCard(), got: gotCard(caps),
+    going: going && { ...going, alpha: going.tone === 'ok' ? 1 - sm((t - watchedDone - 1.6) / 0.5) : 1 },
+    shortcuts: [['Copiar texto', caps.copiar, 'ocr'], ['Dictar', caps.dictar, 'mic'], ['Preguntar', caps.ia, 'ai'], ['Hablarme', ['«Hey Michi»'], 'cat']].filter(([, keys]) => keys.length),
   };
 }
 
-function draw() {
-  raf = 0;
-  if (!dialog.open || document.hidden) return;
-  const ratio = Math.min(3, window.devicePixelRatio || 1), w = Math.round(W * ratio), h = Math.round(H * ratio);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const c = canvas.getContext('2d'), t = now();
-  night += (0.15 + 0.28 * stars.filter((s) => s != null).length - night) * Math.min(1, still() ? 1 : (t - lastT) * 1.5);
-  lastT = t;
-  c.setTransform(ratio, 0, 0, ratio, 0, 0);
-  c.clearRect(0, 0, W, H);
-  c.imageSmoothingQuality = 'high';
-  place(drawTour(c, still() ? 1.2 : t, frameData(t)));
-  if (!still()) raf = requestAnimationFrame(draw);
-}
+function wake() { if (dialog?.open) repaint(); }
 
-function wake() { if (dialog?.open && !raf) raf = requestAnimationFrame(draw); }
-
-/** Pone un botón de verdad, transparente, sobre cada botón dibujado. */
-function place(hits) {
-  const list = info.voice.error || info.local.error ? [...hits, ...pausedHit()] : hits;
-  const key = JSON.stringify(list.map(({ id, label, x, y, w, h, on }) => [id, label, Math.round(x), Math.round(y), Math.round(w), Math.round(h), on]));
-  if (key === shown) return;
-  shown = key;
-  const old = new Map([...layer.children].map((el) => [el.dataset.id, el]));
-  for (const { id, label, x, y, w, h, on, main } of list) {
-    const el = old.get(id) || document.createElement('button');
-    old.delete(id);
-    if (!el.dataset.id) { el.type = 'button'; el.dataset.id = id; }
-    if (main) el.dataset.main = 'true';
-    if (on === undefined) { el.removeAttribute('role'); el.removeAttribute('aria-checked'); } else { el.setAttribute('role', 'switch'); el.setAttribute('aria-checked', String(on)); }
-    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
-    el.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
-    layer.append(el);
-  }
-  const lost = [...old.values()].some((el) => el === document.activeElement);
-  for (const el of old.values()) el.remove();
-  if (lost || document.activeElement === document.body) focusMain();
-}
-const pausedHit = () => (view === 'prep' || view === 'espera' || view === 'fin' ? [] : [{ id: 'going', label: 'Descarga en pausa. Volver a las descargas', x: 340, y: 243, w: 160, h: 30 }]);
 const focusMain = () => (layer.querySelector('[data-main]') || layer.firstElementChild || dialog).focus({ preventScroll: true });
 
 /** Lo que dice cada paso, para el lector de pantalla. */
 function say() {
   const card = view === 'prep' ? prepCard(info, choice, ia, navigator.onLine) : null, keys = keyCaps(state.settings[SHORTCUT[view]]).join(' ');
   const line = {
-    prep: card && `${card.title}. ${card.sub}`, copiar: `Copia texto de donde sea. Pulsa ${keys}.`, copiarOk: '¡Copiado! Pégalo donde quieras.',
+    prep: card && `${card.title}. ${card.sub}`, copiar: `Copio texto de cualquier imagen. Pulsa ${keys}.`, copiarOk: '¡Copiado! Pégalo donde quieras.',
     dictar: `Habla y yo escribo. Pon el cursor donde escribas y pulsa ${keys}.`, dictarOk: 'Así de fácil. Sirve en cualquier app donde escribas.',
     hey: 'Llámame por mi nombre. Dices «Hey Michi» y lo que necesitas. Hasta oír mi nombre no grabo nada.', heyDi: 'Te escucho. Di: Hey Michi, recuérdame comprar boletas el viernes a las 5 de la tarde.', heyOk: heyDone,
     ia: `Pregúntame lo que sea. Pulsa ${keys}. ${ai()?.line || ''}`, iaOk: 'También resumo, traduzco y mejoro tus textos.', micro: 'No puedo oírte.',
-    espera: `${waitCard().name} aún se está descargando.`, falta: missingCard().line, fin: 'Listo. Ya sabes lo principal.',
+    espera: `${waitCard().name} aún se está descargando.`, falta: missingCard().lines.join('. '), fin: 'Listo. Aquí arriba estoy si me necesitas.',
   }[view];
   if (line && live.textContent !== line) live.textContent = line;
 }
@@ -517,33 +519,23 @@ function sayGoodbye() {
 // --- Abrir y cerrar ----------------------------------------------------------------
 function close() {
   if (!dialog.open) return;
-  cancelAnimationFrame(raf);
-  raf = 0;
   clearTimeout(idle);
-  if (!state.isExpanded) veilIsland(canvas, W, H);
   dialog.close();
   releasePanelPopover(close);
+  if (!active) leaveStage(card);
   leave();
   report();
 }
 
-/** `growing`: la isla se está abriendo ahora mismo y la tarjeta crece con ella. `over`: sale encima de la bienvenida. */
-function open({ growing = false, over = null } = {}) {
+/** `walking`: sigue a la bienvenida, y Michi viene caminando desde ella. */
+function open({ walking = false } = {}) {
   if (!active || dialog.open || !state.isExpanded) return;
-  if (!over && document.querySelector('dialog[open]')) return;
-  shown = '';
+  if (document.querySelector('dialog[open]')) return;
   layer.replaceChildren();
-  dialog.dataset.over = String(Boolean(over));
-  delete dialog.dataset.grows;
-  if (!over) claimPanelPopover(close);
+  claimPanelPopover(close);
   dialog.showModal();
-  if (growing) { dialog.dataset.soon = 'true'; followIsland(dialog); veilIsland(); }
-  lastT = now();
-  was = null;
-  // al crecer con la isla, la tarjeta ya se ve desde el primer cuadro; sobre la bienvenida, espera a que se vaya
-  viewAt = growing ? now() - 0.16 : Math.max(viewAt, now() + (over ? 0.12 : 0));
-  // la bienvenida se va por debajo cuando el recorrido ya la tapa
-  if (over) setTimeout(() => { over(); claimPanelPopover(close); }, 260);
+  takeStage(card);
+  if (!walking) show({ fresh: true });
   void refresh();
   void refreshAi();
   void api().ia.getState().then(onIa).catch(() => {});
@@ -551,7 +543,6 @@ function open({ growing = false, over = null } = {}) {
   report();
   say();
   wake();
-  requestAnimationFrame(() => { if (dialog.open) focusMain(); });
 }
 
 function begin() {
@@ -563,16 +554,20 @@ function begin() {
   stars = [null, null, null, null];
   step = 'prep';
   view = 'prep';
-  viewAt = 0;
-  night = 0;
+  starsAt = now() + 0.6;
+  busyAt = null;
+  got = {};
   touched = watched = mine = heyWant = noMic = micShut = micAsked = false;
   heyError = '';
 }
 
-/** Sigue a la bienvenida: `closeWelcome` la quita cuando ya no se ve. */
+/** Sigue a la bienvenida: `closeWelcome` cierra su ventana y el escenario pasa a esta sin cortes. */
 export function startTour({ closeWelcome = null } = {}) {
   begin();
-  if (state.isExpanded) open({ over: closeWelcome });
+  const walking = Boolean(closeWelcome) && state.isExpanded, carry = takeStage(card);
+  if (walking) setStage('prep', { carry });
+  closeWelcome?.();
+  if (state.isExpanded) open({ walking });
 }
 
 /** Pedirlo antes de llegar: saber si hay tarjeta gráfica puede tardar unos segundos. */
@@ -598,13 +593,14 @@ function onKey(event, down) {
 export function initTour() {
   dialog = $('tour');
   if (!dialog || !window.notch?.tour) return;
-  canvas = $('tour-canvas');
   layer = $('tour-buttons');
   live = $('tour-live');
+  card = { dialog, layer, frame: frameData, focusMain };
   layer.addEventListener('click', (event) => { const id = event.target.closest('button')?.dataset.id; if (id) press(id); });
   dialog.addEventListener('pointerdown', () => { delete dialog.dataset.tabbing; });
   layer.addEventListener('pointerover', (event) => { hover = event.target.closest('button')?.dataset.id || ''; wake(); });
   layer.addEventListener('pointerout', () => { hover = ''; wake(); });
+  document.addEventListener('pointerleave', () => { if (hover) { hover = ''; wake(); } });
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(); });
   // la isla no debe leer estas teclas como suyas
   dialog.addEventListener('keydown', (event) => {
@@ -614,12 +610,17 @@ export function initTour() {
     onKey(event, true);
   });
   dialog.addEventListener('keyup', (event) => onKey(event, false));
-  onPanelChange((expanded) => { if (expanded) open({ growing: true }); });
-  document.addEventListener('visibilitychange', wake);
+  onPanelChange((expanded) => { if (expanded) open(); });
   for (const type of ['pointermove', 'pointerdown', 'wheel', 'input']) $('island').addEventListener(type, () => { if (away) movedAt = Date.now(); }, { passive: true });
   const notch = api();
   notch.tour.onState(onInfo);
-  notch.tour.onShow(() => { begin(); if (state.isExpanded) open(); });
+  notch.tour.onShow(() => {
+    if (dialog.open) close();
+    begin();
+    town.at = state.settings.weatherPlace ? -9 : null;
+    takeStage(card);
+    if (state.isExpanded) open();
+  });
   // el avance llega por los mismos avisos que usa Ajustes
   notch.voice.onDownloadProgress((p) => {
     if (p?.kind !== 'precise') return;
@@ -633,7 +634,7 @@ export function initTour() {
   notch.ia.onChange(onIa);
   notch.heyMichi.onState(onHey);
   notch.voice.onStatus(onVoice);
-  notch.voice.onTranscript((r) => { if (away?.step === 'dictar' && String(r?.text || '').trim()) win(0); });
+  notch.voice.onTranscript((r) => { if (away?.step === 'dictar' && String(r?.text || '').trim()) { got.dictar = { text: r.text }; win(0); } });
   notch.ocr.onStatus((s) => { if (away?.step !== 'copiar') return; if (s?.capturing) { away.scanning = true; away.seen = true; } else if (away.scanning) away.scanning = false; });
   notch.ocr.onResult(onOcr);
   notch.chat.onUpdate(onChat);

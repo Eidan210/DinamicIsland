@@ -1638,91 +1638,14 @@ html[data-michi-marco="on"]:root #island .panel.panel .ai .composer-foot { color
 html[data-michi-marco="on"] #island .panel .composer::after { display: none; }
 html[data-michi-marco="on"] #island .panel .composer::before { display: none; }
 
-/* =============================================================================
-   La bienvenida de la primera vez (modules/bienvenida.js): ocupa el panel entero
-   ============================================================================= */
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-welcome[open] {
-  position: fixed;
-  inset: var(--island-gap) auto auto 50%;
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  align-items: center;
-  width: var(--michi-dialog-width);
-  max-width: none;
-  height: var(--michi-dialog-height);
-  max-height: none;
-  margin: 0 0 0 calc(var(--michi-dialog-width) / -2);
-  padding: 26px 38px 24px 26px;
-  overflow: hidden;
-  border-radius: var(--michi-lienzo-r, 46px) !important;
-  background: radial-gradient(260px 240px at 120px 54%, rgba(232, 131, 90, 0.3), rgba(232, 131, 90, 0) 72%), #000 !important;
-  backdrop-filter: none;
-  box-shadow: none !important;
-  animation: welcome-in 420ms cubic-bezier(.2, .8, .2, 1) both;
-}
-/* se abre junto con la isla: michi-lienzo.js (followIsland) dice en cada cuadro cuánto se ve */
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-welcome[data-grows="now"] {
-  background: #000 !important;
-  clip-path: var(--grow-clip);
-  opacity: var(--grow-cover, 1);
-}
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-welcome[data-grows="now"]::backdrop { animation: none; background: transparent; }
-.michi-welcome[data-grows="now"]::before {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(260px 240px at 120px 54%, rgba(232, 131, 90, 0.3), rgba(232, 131, 90, 0) 72%);
-  content: "";
-  opacity: var(--grow-in, 1);
-}
-/* el centro de los dos es el de la bienvenida (320, 150) */
-.michi-welcome[data-grows="now"] > * { opacity: var(--grow-in, 1); transform: translateY(var(--grow-y, 0)) scale(var(--grow-scale, 1)); transform-origin: 104px 124px; }
-.michi-welcome[data-grows="now"] > .welcome-michi { transform-origin: 274px 75px; }
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-welcome[data-grows],
-.michi-welcome[data-grows] .welcome-michi,
-.michi-welcome[data-grows][data-step="0"] .welcome-step { animation: none; }
-@keyframes welcome-in { from { opacity: 0; } to { opacity: 1; } }
-.michi-welcome .welcome-michi { width: 150px; height: 150px; margin: 0 auto; animation: welcome-michi 620ms cubic-bezier(.3, 1.4, .5, 1) 120ms both; }
-@keyframes welcome-michi { from { opacity: 0; scale: 0.6; translate: 0 14px; } to { opacity: 1; scale: 1; translate: 0 0; } }
-.michi-welcome .welcome-form { display: flex; flex-direction: column; height: 100%; min-width: 0; }
-.michi-welcome .welcome-step { display: flex; flex: 1; flex-direction: column; justify-content: center; min-height: 0; animation: welcome-step 380ms cubic-bezier(.2, .8, .2, 1) both; }
-.michi-welcome .welcome-step[hidden] { display: none; }
-@keyframes welcome-step { from { opacity: 0; translate: 18px 0; } to { opacity: 1; translate: 0 0; } }
-.michi-welcome h2 { margin: 0; color: #fff; font: 700 25px/1.2 Inter, "Segoe UI", sans-serif; letter-spacing: -0.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.michi-welcome p { margin: 5px 0 16px; color: rgba(255, 255, 255, 0.62); font: 450 13.5px/1.45 Inter, "Segoe UI", sans-serif; text-wrap: pretty; }
-:root .michi-dialog.michi-welcome input[type="text"] { box-sizing: border-box; width: 100%; height: 42px; padding: 0 16px; border: 0; border-radius: 21px; outline: 0; background: rgba(255, 255, 255, 0.1); box-shadow: none; color: #fff; font: 500 15px/1 Inter, "Segoe UI", sans-serif; transition: background-color 180ms ease, box-shadow 180ms ease; }
-:root .michi-dialog.michi-welcome input[type="text"]:focus { background: rgba(255, 255, 255, 0.13); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.26); }
-.michi-welcome input::placeholder { color: rgba(255, 255, 255, 0.36); }
-.michi-welcome .welcome-places { display: flex; gap: 6px; margin-top: 10px; overflow: hidden; }
-.michi-welcome .welcome-places[hidden] { display: none; }
-.michi-welcome .welcome-places button { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 13px; overflow: hidden; border: 0; border-radius: 15px; background: rgba(255, 255, 255, 0.12); color: #fff; font: 500 12.5px/30px Inter, "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: background-color 160ms ease; }
-.michi-welcome .welcome-places button:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.24); outline: 0; }
-.michi-welcome .welcome-tips { display: grid; gap: 11px; margin: 16px 0 0; padding: 0; list-style: none; }
-.michi-welcome .welcome-tips li { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: rgba(255, 255, 255, 0.78); font: 500 13.5px/1.3 Inter, "Segoe UI", sans-serif; }
-.michi-welcome .welcome-tips li[hidden] { display: none; }
-.michi-welcome .welcome-tips b { display: flex; flex: none; gap: 4px; }
-.michi-welcome kbd { min-width: 25px; height: 25px; padding: 0 7px; box-sizing: border-box; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.13); box-shadow: none; color: #fff; font: 600 12px/25px Inter, "Segoe UI", sans-serif; text-align: center; }
-.michi-welcome footer { display: flex; align-items: center; gap: 8px; }
-.michi-welcome .welcome-dots { display: flex; gap: 6px; margin-right: auto; }
-.michi-welcome .welcome-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.24); transition: width 320ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease; }
-.michi-welcome .welcome-dots i[data-on="true"] { width: 18px; background: #fff; }
-.michi-welcome footer button { height: 36px; padding: 0 18px; border: 0; border-radius: 18px; font: 600 13.5px/1 Inter, "Segoe UI", sans-serif; cursor: pointer; transition: background-color 160ms ease, scale 120ms ease; }
-.michi-welcome footer button:active { scale: 0.96; }
-.michi-welcome footer button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.6); outline-offset: 2px; }
-.michi-welcome .welcome-skip { background: transparent; color: rgba(255, 255, 255, 0.6); }
-.michi-welcome .welcome-skip:hover { color: #fff; }
-.michi-welcome .welcome-next { min-width: 96px; background: #fff; color: #000; }
-.michi-welcome .welcome-next:hover { background: rgba(255, 255, 255, 0.88); }
-.michi-welcome .welcome-next:disabled { cursor: default; opacity: 0.6; }
-:root[data-reduce-motion="true"] .michi-welcome :is(.welcome-michi, .welcome-step) { animation: none; }
-
 /* «Copiar texto»: mientras se escanea la isla no se ve ni recibe el ratón (la pantalla del escaneo pinta su píldora) */
 :root[data-ocr-scan="true"] body { opacity: 0 !important; transition: none !important; pointer-events: none !important; }
 
 /* =============================================================================
-   El recorrido de Premium (modules/recorrido.js): mismo sitio y tamaño que la bienvenida.
-   Lo dibuja el lienzo; los botones de encima son de verdad y transparentes.
+   La bienvenida y el recorrido Premium (modules/michi-tarjeta.js): los pinta la isla.
+   Esta ventana es transparente y solo pone encima los campos y los botones de verdad.
    ============================================================================= */
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[open] {
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tarjeta[open] {
   position: fixed;
   inset: var(--island-gap) auto auto 50%;
   display: block;
@@ -1736,22 +1659,21 @@ html[data-michi-marco="on"] #island .panel .composer::before { display: none; }
   border: 0 !important;
   border-radius: var(--michi-lienzo-r, 46px) !important;
   outline: 0;
-  background: #000 !important;
+  background: transparent !important;
   backdrop-filter: none;
   box-shadow: none !important;
-  animation: welcome-in 220ms ease-out both;
+  animation: none !important;
 }
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-over="true"]::backdrop { animation: none; background: transparent; }
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-grows="now"] { clip-path: var(--grow-clip); opacity: var(--grow-cover, 1); }
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-grows="now"]::backdrop { animation: none; background: transparent; }
-:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tour[data-grows] { animation: none; }
-.michi-tour > :is(.tour-canvas, .tour-buttons) { position: absolute; top: 0; left: 50%; width: 640px; height: 300px; margin-left: -320px; }
-.michi-tour[data-grows="now"] > .tour-canvas { opacity: var(--grow-in, 1); transform: translateY(var(--grow-y, 0)) scale(var(--grow-scale, 1)); }
-.michi-tour .tour-buttons button { position: absolute; padding: 0; border: 0; border-radius: 18px; background: transparent; box-shadow: none; cursor: pointer; }
+:root #stage #island[data-michi-canvas="on"] .michi-dialog.michi-tarjeta::backdrop { animation: none; background: transparent; }
+.michi-tarjeta .tarjeta-buttons button { position: absolute; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer; }
 /* el dibujo ya enciende y hunde sus botones: aquí solo hay sitio donde pulsar */
-:root #stage #island .michi-tour .tour-buttons button { filter: none; scale: none; box-shadow: none; }
-:root #stage #island .michi-tour .tour-buttons button:is(:focus, :focus-visible) { outline: 0 !important; }
-:root #stage #island .michi-tour[data-tabbing="true"] .tour-buttons button:focus { outline: 2px solid rgba(255, 255, 255, 0.6) !important; outline-offset: 2px; }
-.michi-tour .tour-live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root #stage #island .michi-tarjeta .tarjeta-buttons button { filter: none; scale: none; box-shadow: none; }
+:root #stage #island .michi-tarjeta .tarjeta-buttons button:is(:focus, :focus-visible) { outline: 0 !important; }
+:root #stage #island .michi-tarjeta[data-tabbing="true"] .tarjeta-buttons button:focus { outline: 2px solid rgba(255, 255, 255, 0.75) !important; outline-offset: 2px; }
+/* lo que escribes lo pinta la isla, letra a letra; el campo solo pone el teclado, el ratón y el cursor en su sitio */
+:root #stage #island .michi-tarjeta input[type="text"],
+:root #stage #island .michi-tarjeta input[type="text"]:is(:hover, :focus, :focus-visible) { position: absolute; box-sizing: border-box; margin: 0; padding: 0 0 0 2px; border: 0 !important; border-radius: 14px; outline: 0 !important; background: transparent !important; box-shadow: none !important; color: transparent; caret-color: transparent; font-family: Inter, "Segoe UI", sans-serif; transition: none; cursor: text; }
+:root #stage #island .michi-tarjeta input[type="text"]::selection { background: transparent; color: transparent; }
+:root #stage #island .michi-tarjeta input[hidden] { display: none; }
+.michi-tarjeta .tarjeta-live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tour-farewell { position: fixed; inset: 0; z-index: 60; width: 100vw; height: 100vh; pointer-events: none; }
-:root[data-reduce-motion="true"] .michi-dialog.michi-tour { animation: none !important; }

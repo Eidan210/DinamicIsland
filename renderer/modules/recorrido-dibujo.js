@@ -1,485 +1,460 @@
 // =============================================================================
-//  renderer/modules/recorrido-dibujo.js — Las tarjetas del recorrido Premium
+//  renderer/modules/recorrido-dibujo.js — Lo que se ve en cada paso del recorrido Premium
 // -----------------------------------------------------------------------------
-//  Dibuja, en el mismo panel de la bienvenida (640 × 300), cada paso de
-//  recorrido.js: a la izquierda lo que hace Michi, a la derecha el texto y los
-//  botones, y abajo las cuatro estrellas que vas ganando. Al final esas estrellas
-//  son las orejas y los ojos de su constelación.
-//
-//  Los botones se dibujan aquí, pero los que se pulsan son de verdad: drawTour
-//  devuelve dónde quedó cada uno (`hits`) y recorrido.js pone encima un botón
-//  transparente con su nombre, para el ratón, el teclado y el lector de pantalla.
+//  Michi lo explica en su globo (`lines`) y a la derecha se ve: qué se descarga, una
+//  muestra en bucle de lo que hace cada función con las teclas para probarla, y lo que
+//  conseguiste. Cada vista: { lines(d), ok?, draw(c, b, t, p) }.
+//  Los datos los pone recorrido.js; el escenario, michi-tarjeta.js.
 // =============================================================================
 
+import { cl, lerp, sm, eo } from './michi-mundo.js';
+import { ui, SX, SW, T2, AMBER, GREEN, percent, glass, foot, tile, keys, keysW, bigKeys, knob, miniBtn, width, fit, cut, label, pop, ease, hit, rainbow, rainbowAt, wave, mic } from './tarjeta-piezas.js';
+
 const M = typeof window !== 'undefined' ? window.MichiIsla : null;
-const { glowDot, starField, sparkle, dayStar, ambient, wipeText, up, rnd, text, num, rrect, stroke, check, kitten, kittenLaptop, michiHop, voiceRibbons, burst, glasses, aiLogo } = M?.H || {};
+const { glowDot, sparkle, up, rnd, text, num, rrect, stroke, check, wipeText } = M?.H || {};
 
-export const W = 640;
-export const H = 300;
-const B = { x: 0, y: 0, w: W, h: H };
-const FONT = 'Inter, "Segoe UI", sans-serif';
-const T1 = '#fff', T2 = 'rgba(255,255,255,0.62)', T3 = 'rgba(255,255,255,0.4)', SOFT = 'rgba(255,255,255,0.56)';
-const GREEN = '#30D158', AMBER = '#FFB45E';
-const RAINBOW = ['#FF9A3C', '#FF5E8A', '#B36BFF', '#5B8CFF', '#36D1E6'];
-const LX = 116, LY = 150; // el centro de Michi
-const RX = 226, RR = 602, RW = RR - RX, FY = 258; // la columna del texto y la línea de abajo
-const STEP_HUE = { prep: [232, 131, 90], copiar: [84, 140, 255], dictar: [255, 94, 138], hey: [40, 196, 190], ia: [150, 104, 255], fin: [112, 92, 255] };
-
-const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const lerp = (a, b, k) => a + (b - a) * k;
-const sm = (x) => { const q = cl(x); return q * q * (3 - 2 * q); };
-const eo = (x) => 1 - (1 - cl(x)) ** 3;
-export const smoothstep = sm;
-export const percent = (k) => `${Math.floor(cl(k) * 100)} %`;
-
-let hits = [];
-let D = null; // lo que se dibuja en este cuadro (ver drawTour)
-
-const width = (c, s, z, w) => { c.font = `${w} ${z}px ${FONT}`; return c.measureText(s).width; };
-/** El tamaño con el que `s` cabe en `max`: un nombre largo no se sale. */
-const fitSize = (c, s, z, w, max) => Math.min(z, Math.max(11, z * max / Math.max(1, width(c, s, z, w))));
-const hit = (id, label, x, y, w, h, extra) => hits.push({ id, label, x, y, w, h, ...extra });
-const hot = (id) => (D.hover === id ? 1 : 0);
-
-function title(c, s, x, y, z = 25, max = RW) {
+// --- Lo que se descarga ---
+const TINT = { mic: [255, 70, 110], ai: [134, 98, 255] };
+/** Una descarga: se llena de color mientras baja. */
+function download(c, b, o, i, t, p) {
+  const d = ui.d, k = pop(p, 0.3 + i * 0.1, 0.5), w = 208, h = 106, x = SX + i * (w + 12), y = 104, color = TINT[o.icon], v = o.done ? 1 : o.q;
+  if (k <= 0) return;
   c.save();
-  c.letterSpacing = '-0.6px';
-  text(c, s, x, y, fitSize(c, s, z, 700, max), 700, T1, 'left');
-  c.restore();
-}
-
-function para(c, s, x, y, w, z = 13.5, col = T2, lh = 19.5) {
-  c.font = `500 ${z}px ${FONT}`;
-  const lines = [];
-  let line = '';
-  for (const word of s.split(' ')) {
-    const next = line ? `${line} ${word}` : word;
-    if (c.measureText(next).width > w && line) { lines.push(line); line = word; } else line = next;
-  }
-  lines.push(line);
-  lines.forEach((l, i) => text(c, l, x, y + i * lh, z, 500, col, 'left'));
-}
-
-function mainBtn(c, id, s, xr, cy) {
-  const w = Math.max(96, Math.ceil(width(c, s, 13.5, 600)) + 36), k = 1 - 0.05 * (D.pressed(id));
+  c.globalAlpha *= cl(k);
+  c.translate(b.x + x + w / 2, b.y + y + h / 2);
+  c.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
+  c.translate(-w / 2, -h / 2);
+  glass(c, 0, 0, w, h, 22);
   c.save();
-  c.translate(xr - w / 2, cy);
-  c.scale(k, k);
-  c.fillStyle = hot(id) ? 'rgba(255,255,255,0.88)' : '#fff';
-  rrect(c, -w / 2, -18, w, 36, 18); c.fill();
-  text(c, s, 0, 0.5, 13.5, 600, '#000', 'center');
-  c.restore();
-  hit(id, s, xr - w, cy - 18, w, 36, { main: true });
-  return w;
-}
-
-function ghost(c, id, s, xr, cy) {
-  const w = width(c, s, 13.5, 600);
-  text(c, s, xr - 18 - w, cy + 0.5, 13.5, 600, hot(id) ? '#fff' : 'rgba(255,255,255,0.6)', 'left');
-  hit(id, s, xr - 36 - w, cy - 18, w + 36, 36);
-}
-
-function miniBtn(c, id, s, xr, cy, label) {
-  const w = Math.ceil(width(c, s, 12.5, 600)) + 26, k = 1 - 0.05 * D.pressed(id);
-  c.save();
-  c.translate(xr - w / 2, cy);
-  c.scale(k, k);
-  c.fillStyle = hot(id) ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.14)';
-  rrect(c, -w / 2, -14, w, 28, 14); c.fill();
-  text(c, s, 0, 0.5, 12.5, 600, '#fff', 'center');
-  c.restore();
-  hit(id, label || s, xr - w, cy - 14, w, 28);
-}
-
-function toggle(c, id, xr, cy, k, label) {
-  const w = 38, h = 22, x = xr - w;
-  c.fillStyle = 'rgba(255,255,255,0.2)';
-  rrect(c, x, cy - h / 2, w, h, h / 2); c.fill();
-  if (k > 0) { c.save(); c.globalAlpha *= k; c.fillStyle = GREEN; rrect(c, x, cy - h / 2, w, h, h / 2); c.fill(); c.restore(); }
-  c.fillStyle = '#fff';
-  c.beginPath(); c.arc(x + 11 + 16 * k, cy, 9, 0, 7); c.fill();
-  hit(id, label, x - 4, cy - 15, w + 8, 30, { on: k > 0.5 });
-}
-
-function mic(c, x, y, s) {
-  const u = s / 24;
-  c.save();
-  c.translate(x - s / 2, y - s / 2);
-  c.scale(u, u);
-  stroke(c, 2.4, '#fff');
-  c.lineCap = 'round';
-  rrect(c, 9, 3, 6, 11, 3); c.stroke();
-  c.beginPath(); c.arc(12, 11.5, 6.5, 0, Math.PI); c.moveTo(12, 18); c.lineTo(12, 21); c.stroke();
-  c.restore();
-}
-
-const TILES = { mic: ['#FF6482', '#FF2D55'], ai: ['#A67CFF', '#5E5CE6'], gem: ['rgba(91,140,255,0.22)', 'rgba(91,140,255,0.22)'] };
-function tile(c, x, y, s, kind) {
-  const g = c.createLinearGradient(x, y, x + s, y + s), m = x + s / 2, n = y + s / 2;
-  TILES[kind].forEach((col, i) => g.addColorStop(i, col));
+  rrect(c, 0.5, 0.5, w - 1, h - 1, 21.5); c.clip();
+  let g = c.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, `rgba(${color},0.42)`); g.addColorStop(1, `rgba(${color},0.10)`);
   c.fillStyle = g;
-  rrect(c, x, y, s, s, s * 0.29); c.fill();
-  if (kind === 'mic') mic(c, m, n, s * 0.62);
-  else if (kind === 'ai') { sparkle(c, m - 1.5, n + 1, s * 0.3, 0, '#fff'); sparkle(c, m + 6.5, n - 6, s * 0.13, 0, '#fff'); } else aiLogo(c, 'Gemini', m - s * 0.28, n - s * 0.28, s * 0.56);
-}
-
-// Teclas grandes: respiran en orden para invitarte y se llenan de blanco al pulsarlas de verdad
-const capW = (c, s, h) => Math.max(h, Math.ceil(width(c, s, h * 0.36, 600)) + h * 0.62);
-function caps(c, keys, x, cy, h, p, press) {
-  let cx = x;
-  keys.forEach((s, i) => {
-    const w = capW(c, s, h), dn = press?.[i] || 0, q = ((p - 0.9 - i * 0.16) % 2.4 + 2.4) % 2.4;
-    const inv = !D.still && p > 0.9 && dn <= 0 ? Math.sin(cl(q / 0.55) * Math.PI) : 0, a = D.still ? 1 : up(p, 0.18 + i * 0.07, 0.55);
-    c.save();
-    c.translate(cx + w / 2, cy + 2.5 * dn);
-    c.scale(a * (1 - 0.05 * dn), a * (1 - 0.05 * dn));
-    if (dn > 0 || inv > 0) glowDot(c, 0, 0, h * 1.5, [255, 255, 255], 0.2 * dn + 0.07 * inv);
-    c.fillStyle = 'rgba(255,255,255,0.07)';
-    rrect(c, -w / 2, -h / 2 + 3 * (1 - dn), w, h, h * 0.27); c.fill();
-    const tone = Math.round(lerp(42 + 20 * inv, 255, dn));
-    c.fillStyle = `rgb(${tone},${tone},${Math.round(lerp(46 + 20 * inv, 255, dn))})`;
-    rrect(c, -w / 2, -h / 2, w, h, h * 0.27); c.fill();
-    c.strokeStyle = `rgba(255,255,255,${0.1 + 0.1 * inv})`;
-    c.lineWidth = 1;
-    rrect(c, -w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, h * 0.27); c.stroke();
-    text(c, s, 0, 0.5, h * 0.36, 600, dn > 0.5 ? '#000' : '#fff', 'center');
-    c.restore();
-    cx += w + h * 0.2;
-  });
-  return cx - h * 0.2 - x;
-}
-
-const smallW = (c, s) => Math.max(25, width(c, s, 12, 600) + 14);
-const smallCapsW = (c, keys) => keys.reduce((w, s) => w + smallW(c, s) + 4, -4);
-function smallCaps(c, keys, xr, cy) {
-  let x = xr;
-  for (const s of [...keys].reverse()) {
-    const w = smallW(c, s);
-    x -= w;
-    c.fillStyle = 'rgba(255,255,255,0.13)';
-    rrect(c, x, cy - 12.5, w, 25, 7); c.fill();
-    text(c, s, x + w / 2, cy + 0.5, 12, 600, '#fff', 'center');
-    x -= 4;
+  c.fillRect(0, 0, w, h);
+  if (v != null) {
+    c.beginPath();
+    c.moveTo(0, h); c.lineTo(0, 0);
+    for (let yy = 0; yy <= h; yy += 4) c.lineTo(w * v + (d.still || v >= 1 ? 0 : Math.sin(yy * 0.09 + t * 3.2 + i) * 4), yy);
+    c.lineTo(0, h);
+    c.closePath();
+    g = c.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, `rgba(${color},0.55)`); g.addColorStop(1, `rgba(${color.map((u) => Math.min(255, u + 60))},0.85)`);
+    c.fillStyle = g;
+    c.fill();
+  } else if (!o.btn) {
+    c.globalAlpha *= 0.55;
+    if (i === 0) wave(c, 92, 27, 58, 12, t, 16);
+    else for (let j = 0; j < 4; j++) { const an = t * 0.7 + j * 1.57; sparkle(c, 122 + Math.cos(an) * 22, 27 + Math.sin(an) * 9, 4.5 + 2 * Math.sin(t * 2 + j), 0, '#fff'); }
   }
+  c.restore();
+  const at = { x: 0, y: 0 };
+  tile(c, 14, 13, 32, o.icon);
+  text(c, o.name, 15, 66, 16, 700, '#fff', 'left');
+  label(c, o.sub, 15, 86, 12, 500, o.warn ? AMBER : T2, w - 30);
+  if (o.done) check(c, w - 26, 27, 11, '#fff', 1, 2.4);
+  else if (v != null) { if (o.wait) text(c, o.wait, w - 14, 28, 13, 700, '#fff', 'right'); else num(c, percent(v), w - 14, 28, 20, 700, '#fff', 'right'); } else {
+    if (o.size) text(c, o.size, w - 14, 66.5, 12, 600, T2, 'right');
+    if (o.btn) miniBtn(c, at, `btn:${o.id}`, o.btn, w - 12, 27, `${o.btn} ${o.name}`);
+    else if (o.on != null) knob(c, w - 14, 27, o.on);
+  }
+  c.restore();
+  if (o.btn) Object.assign(ui.hits[ui.hits.length - 1], { x: x + ui.hits[ui.hits.length - 1].x, y: y + ui.hits[ui.hits.length - 1].y });
+  else if (o.on != null) hit(`on:${o.id}`, `${o.name}, ${o.size}`, x, y, w, h, { on: o.on > 0.5, radius: 22 }); // toda la tarjeta enciende y apaga
 }
 
-function ring(c, x, y, r, k, col) {
-  stroke(c, 2.4, 'rgba(255,255,255,0.16)');
-  c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
-  c.lineCap = 'round';
-  stroke(c, 2.4, col);
-  c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, k)); c.stroke();
+function prep(c, b, t, p) {
+  const q = ui.d.prep, x = b.x + SX, gem = q.rows[2];
+  q.rows.slice(0, 2).forEach((o, i) => download(c, b, o, i, t, p));
+  const k = ease(p, 0.5, 0.45);
+  c.save();
+  c.globalAlpha *= k;
+  c.translate(0, (1 - k) * 8);
+  glass(c, x, b.y + 220, SW, 42, 21);
+  tile(c, x + 9, b.y + 228, 26, 'gem');
+  text(c, gem.name, x + 45, b.y + 241.5, 13.5, 700, '#fff', 'left');
+  const nx = 45 + width(c, gem.name, 13.5, 700) + 9;
+  let bw = 0;
+  if (gem.done) check(c, x + SW - 22, b.y + 241, 9, GREEN, 1, 2); else if (gem.btn) bw = miniBtn(c, b, `btn:${gem.id}`, gem.btn, SX + SW - 8, 241, `${gem.btn} Gemini`);
+  label(c, gem.sub, x + nx, b.y + 241.5, 12, 500, gem.warn ? AMBER : T2, SW - nx - (bw || 26) - 18);
+  c.restore();
+  foot(p, { main: q.go, ghost: q.skip });
 }
 
-const rainbow = (c, x, w) => { const g = c.createLinearGradient(x, 0, x + w, 0); RAINBOW.forEach((col, i) => g.addColorStop(i / 4, col)); return g; };
-
-// La fila de una descarga: con interruptor, con botón o con su avance
-function row(c, y, o, t, p, i, last) {
-  const a = D.still ? 1 : eo((p - 0.22 - i * 0.08) / 0.4);
-  if (a <= 0) return;
+// --- Una prueba: la muestra a la izquierda y, a la derecha, las teclas para hacerlo tú ---
+function tryIt(c, b, t, p, name, demo, note) {
+  const x = b.x + SX, y = b.y + 106, w = 212, h = 154, k = pop(p, 0.3, 0.5);
+  if (k > 0) {
+    c.save();
+    c.globalAlpha *= cl(k);
+    c.translate(x + w / 2, y + h / 2);
+    c.scale(0.88 + 0.12 * k, 0.88 + 0.12 * k);
+    c.translate(-w / 2, -h / 2);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.4)'; c.shadowBlur = 22; c.shadowOffsetY = 8;
+    c.fillStyle = '#111';
+    rrect(c, 0, 0, w, h, 20); c.fill();
+    c.restore();
+    c.save();
+    rrect(c, 0, 0, w, h, 20); c.clip();
+    demo(c, w, h, t, ui.d.still ? 1.9 : p);
+    c.restore();
+    stroke(c, 1, 'rgba(255,255,255,0.24)');
+    rrect(c, 0.5, 0.5, w - 1, h - 1, 19.5); c.stroke();
+    c.restore();
+  }
+  const kx = x + w + 12, kw = SW - w - 12, mid = kx + kw / 2, a = ease(p, 0.4, 0.45);
   c.save();
   c.globalAlpha *= a;
-  c.translate(0, (1 - a) * 10);
-  const x = RX + 12, xr = RR - 12, cy = y + 21;
-  tile(c, x, cy - 14, 28, o.icon);
-  text(c, o.name, x + 40, cy - 8, 13.5, 600, T1, 'left');
-  if (o.q != null) {
-    const w = xr - x - 40 - (o.wait ? 88 : 54), bx = x + 40;
-    c.fillStyle = 'rgba(255,255,255,0.14)';
-    rrect(c, bx, cy + 6, w, 4, 2); c.fill();
-    c.save();
-    rrect(c, bx, cy + 6, Math.max(4, w * o.q), 4, 2); c.clip();
-    c.fillStyle = rainbow(c, bx, w);
-    c.fillRect(bx, cy + 6, w, 4);
-    if (!D.still) {
-      const sx = bx + ((t * 0.55 + i * 0.3) % 1.5 - 0.25) * w, g = c.createLinearGradient(sx - 26, 0, sx + 26, 0);
-      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = g;
-      c.fillRect(sx - 26, cy + 6, 52, 4);
-    }
-    c.restore();
-    if (o.wait) text(c, o.wait, xr, cy + 8, 12, 600, 'rgba(255,255,255,0.75)', 'right');
-    else num(c, percent(o.q), xr, cy + 8, 12, 600, 'rgba(255,255,255,0.75)', 'right');
-  } else {
-    text(c, o.sub, x + 40, cy + 9.5, 12, 500, o.warn ? AMBER : SOFT, 'left');
-    if (o.done) check(c, xr - 9, cy, 9, GREEN, 1, 2);
-    else if (o.btn) miniBtn(c, `btn:${o.id}`, o.btn, xr, cy, `${o.btn} ${o.name}`);
-    else if (o.on != null) toggle(c, `on:${o.id}`, xr, cy, o.on, o.name);
+  glass(c, kx, y, kw, h, 22);
+  text(c, 'Pruébalo tú', mid, y + 30, 15, 700, '#fff', 'center');
+  note.forEach((s, i) => text(c, s, mid, y + (note.length > 1 ? 116 + i * 17 : 126), 12.5, 500, T2, 'center'));
+  c.restore();
+  bigKeys(c, ui.d.caps[name], mid, y + (note.length > 1 ? 74 : 78), kw - 16, p, ui.d.keys);
+  foot(p, { ghost: 'Luego' });
+}
+
+const PW = 470, PH = 286, PZ = 2;
+let poster = null;
+/** El cartel de muestra (la banda y el sitio son inventados). */
+function samplePoster() {
+  if (poster) return poster;
+  poster = Object.assign(document.createElement('canvas'), { width: PW * PZ, height: PH * PZ });
+  const c = poster.getContext('2d');
+  c.scale(PZ, PZ);
+  let g = c.createLinearGradient(0, 0, 0, PH);
+  [['#1a1446', 0], ['#4b2a86', 0.45], ['#c2527f', 0.8], ['#ff9b63', 1]].forEach(([color, at]) => g.addColorStop(at, color));
+  c.fillStyle = g;
+  c.fillRect(0, 0, PW, PH);
+  for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,255,255,${0.2 + 0.6 * rnd(i, 3)})`; c.beginPath(); c.arc(rnd(i, 1) * PW, rnd(i, 2) * PH * 0.6, 0.5 + rnd(i, 4) * 0.8, 0, 7); c.fill(); }
+  glowDot(c, 376, 92, 150, [255, 214, 170], 0.5);
+  g = c.createLinearGradient(330, 50, 420, 140);
+  g.addColorStop(0, '#FFF3DC'); g.addColorStop(1, '#FFC48A');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(376, 92, 46, 0, 7); c.fill();
+  for (const [y, a, f, ph, color] of [[236, 20, 0.02, 1, '#5b2563'], [256, 14, 0.028, 3, '#2b1240']]) {
+    c.beginPath();
+    c.moveTo(0, PH);
+    for (let x = 0; x <= PW; x += 4) c.lineTo(x, y - Math.sin(x * f + ph) * a);
+    c.lineTo(PW, PH);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
   }
-  if (!last) { c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(x + 40, y + 42, xr - x - 40, 0.7); }
-  c.restore();
-}
-
-const fadeIn = (c, k, draw) => { if (k <= 0) return; c.save(); c.globalAlpha *= D.still ? 1 : eo(k); draw(); c.restore(); };
-const later = (c) => ghost(c, 'later', 'Luego', RR + 18, FY);
-
-/** Título, una frase, las tres teclas y lo que las acompaña. */
-function tryIt(c, p, { head, line, keys, aside, w = RW - 10 }) {
-  title(c, head, RX, 58);
-  para(c, line, RX, 86, w);
-  const kw = caps(c, keys, RX, 164, 48, p, D.keys);
-  const x = RX + kw + 18;
-  if (x + 60 < RR) fadeIn(c, (p - 0.5) / 0.4, () => aside.forEach((s, i) => text(c, s, x, 165 + (aside.length > 1 ? i * 18 - 9 : 0), fitSize(c, s, 13, 500, RR - x), 500, T3, 'left')));
-  later(c);
-}
-
-function done(c, p, head, line, keys) {
-  const a = D.still ? 1 : up(p, 0.05, 0.5);
+  for (const [x, h] of [[318, 64], [352, 44], [404, 56], [438, 40]]) {
+    stroke(c, 2, '#160a24');
+    c.beginPath(); c.moveTo(x, PH); c.lineTo(x, PH - 26 - h); c.stroke();
+    glowDot(c, x, PH - 30 - h, 24, [255, 206, 120], 0.9);
+    c.fillStyle = '#FFE9B8';
+    c.beginPath(); c.arc(x, PH - 30 - h, 5, 0, 7); c.fill();
+  }
   c.save();
-  c.translate(RX + 17, 96);
-  c.scale(a, a);
-  glowDot(c, 0, 0, 34, [48, 209, 88], 0.4);
-  check(c, 0, 0, 15, GREEN, D.still ? 1 : cl((p - 0.18) / 0.4), 3);
+  c.letterSpacing = '-1px';
+  text(c, 'Los Faroles', 26, 62, 46, 800, '#fff', 'left');
   c.restore();
-  title(c, head, RX + 46, 96, 27, RW - 46);
-  para(c, line, RX, 136, RW - 10, 14.5);
-  if (keys?.length) fadeIn(c, (p - 0.3) / 0.4, () => smallCaps(c, keys, RX + smallCapsW(c, keys), 170));
+  text(c, 'En vivo, bajo la luna llena', 28, 98, 15.5, 500, 'rgba(255,255,255,0.85)', 'left');
+  text(c, 'Sábado 9 de enero · 7:00 p. m.', 28, 158, 17, 700, '#FFE3B8', 'left');
+  text(c, 'Parque Central, entrada norte', 28, 194, 14.5, 500, 'rgba(255,255,255,0.85)', 'left');
+  return poster;
+}
+/** Al cerrar se sueltan los lienzos y las fotos. */
+export function dropPictures() { if (poster) poster.width = poster.height = 0; poster = null; }
+
+function copyDemo(c, w, h, t, p) {
+  const z = h / PH, u = (p + 0.4) % 3.2, y = -10 + cl(u / 1.5) * (h + 20);
+  c.drawImage(samplePoster(), 0, 0, w / z * PZ, PH * PZ, 0, 0, w, h);
+  for (const [bx, by, bw, bh] of [[18, 34, 268, 76], [18, 146, 272, 26], [18, 182, 226, 25]]) {
+    const k = sm((y - z * (by + bh * 0.5)) / 10) * (1 - sm((u - 2.6) / 0.4));
+    if (k > 0) { c.fillStyle = `rgba(200,218,255,${0.36 * k})`; rrect(c, z * bx - 3, z * by - 1, z * bw + 4, z * bh + 2, 5); c.fill(); }
+  }
+  if (u >= 1.6 || ui.d.still) return;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  c.globalAlpha *= Math.sin(cl(u / 1.55) * Math.PI);
+  c.fillStyle = rainbow(c, 0, w);
+  c.filter = 'blur(5px)';
+  c.fillRect(0, y - 5, w, 9);
+  c.filter = 'none';
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.fillRect(0, y - 0.7, w, 1.4);
+  c.restore();
 }
 
-// --- El texto y los botones de cada paso ---
-const VIEWS = {
-  prep(c, t, p) {
-    const q = D.prep;
-    title(c, q.title, RX, 46);
-    text(c, q.sub, RX, 72, fitSize(c, q.sub, 13.5, 500, RW), 500, q.warn ? AMBER : T2, 'left');
-    c.fillStyle = 'rgba(255,255,255,0.055)';
-    rrect(c, RX, 92, RW, 128, 14); c.fill();
-    q.rows.forEach((o, i) => row(c, 92 + i * 42.7, o, t, p, i, i === q.rows.length - 1));
-    const w = mainBtn(c, 'go', q.go, RR, FY);
-    if (q.skip) ghost(c, 'later', q.skip, RR - w - 4, FY);
-  },
-  copiar: (c, t, p) => tryIt(c, p, { head: 'Copia texto de donde sea', line: 'De una foto, un video o un PDF. Lo leo en tu PC.', keys: D.caps.copiar, aside: ['Púlsalas ahora'], w: RW }),
-  copiarOk: (c, t, p) => done(c, p, '¡Copiado!', 'Pégalo donde quieras.', ['Ctrl', 'V']),
-  dictar: (c, t, p) => tryIt(c, p, { head: 'Habla y yo escribo', line: 'Pon el cursor donde escribas. Tu voz no sale del PC.', keys: D.caps.dictar, aside: ['El micrófono se abre', 'solo al pulsar'] }),
-  dictarOk: (c, t, p) => done(c, p, 'Así de fácil', 'Sirve en cualquier app donde escribas.', D.caps.dictar),
-  hey(c) {
-    const h = D.hey;
-    title(c, 'Llámame por mi nombre', RX, 58);
-    para(c, 'Dices «Hey Michi» y lo que necesitas. Hasta oír mi nombre no grabo nada.', RX, 86, RW - 10);
-    c.fillStyle = 'rgba(255,255,255,0.055)';
-    rrect(c, RX, 138, RW, 54, 16); c.fill();
-    text(c, 'Escuchar «Hey Michi»', RX + 16, 157, 13.5, 600, T1, 'left');
-    text(c, h.text, RX + 16, 175, fitSize(c, h.text, 12, 500, RW - 80), 500, h.tone === 'ok' ? GREEN : h.tone === 'warn' ? AMBER : SOFT, 'left');
-    toggle(c, 'hey', RX + RW - 16, 165, h.on, 'Escuchar «Hey Michi»');
-    later(c);
-  },
-  heyDi(c, t, p) {
-    title(c, 'Te escucho, dilo así', RX, 58);
-    ['«Hey Michi, recuérdame comprar', 'boletas el viernes a las 5', 'de la tarde»'].forEach((l, i) => wipeText(c, l, RX, 100 + i * 25, 18, 600, [255, 255, 255], 0.92, D.still ? 1 : (p - 0.15 - i * 0.22) / 0.6));
-    later(c);
-  },
-  heyOk: (c, t, p) => done(c, p, D.heyDone || 'Anotado', 'También pongo música y temporizadores.', null),
-  ia: (c, t, p) => tryIt(c, p, { head: 'Pregúntame lo que sea', line: D.ai.line, keys: D.caps.ia, aside: ['Desde cualquier app'] }),
-  iaOk: (c, t, p) => done(c, p, D.ai.local ? 'Y sin internet' : 'Así de rápido', 'También resumo, traduzco y mejoro tus textos.', null),
-  micro(c) {
-    title(c, 'No puedo oírte', RX, 72);
-    para(c, D.noMic ? 'No encuentro un micrófono. Conecta uno y seguimos, o déjalo para luego.' : 'Windows tiene cerrado el micrófono para las apps. Ábrelo y seguimos, o déjalo para luego.', RX, 102, RW - 10);
-    const w = mainBtn(c, 'go', D.micRetry ? 'Reintentar' : 'Abrir el permiso', RR, FY);
-    ghost(c, 'later', 'Luego', RR - w - 4, FY);
-  },
-  espera(c, t, p) {
-    const e = D.wait;
-    title(c, `${e.name} va por el ${percent(e.q)}`, RX, 64);
-    para(c, e.line, RX, 93, RW - 10);
-    c.fillStyle = 'rgba(255,255,255,0.14)';
-    rrect(c, RX, 146, RW, 8, 4); c.fill();
-    c.fillStyle = rainbow(c, RX, RW);
-    rrect(c, RX, 146, Math.max(8, RW * e.q * (D.still ? 1 : eo(p / 0.8))), 8, 4); c.fill();
-    text(c, e.size, RX, 172, 12, 500, T3, 'left');
-    mainBtn(c, 'go', e.go, RR, FY);
-  },
-  falta(c) {
-    const m = D.missing;
-    title(c, m.title, RX, 72);
-    para(c, m.line, RX, 102, RW - 10);
-    const w = mainBtn(c, 'go', m.go, RR, FY);
-    ghost(c, 'later', 'Luego', RR - w - 4, FY);
-  },
-  fin(c, t, p) {
-    const x = 318, w = RR - x;
-    fadeIn(c, (p - 1.5) / 0.5, () => {
-      c.translate(D.still ? 0 : (1 - eo((p - 1.5) / 0.5)) * 14, 0);
-      title(c, D.name ? `Listo, ${D.name}` : 'Listo', x, 48, 25, w);
-      text(c, 'Ya sabes lo principal.', x, 74, 13.5, 500, T2, 'left');
-    });
-    D.shortcuts.forEach(([name, keys], i) => fadeIn(c, (p - 1.75 - i * 0.1) / 0.45, () => {
-      c.translate(D.still ? 0 : (1 - eo((p - 1.75 - i * 0.1) / 0.45)) * 14, 0);
-      const y = 106 + i * 31;
-      text(c, name, x, y, 13.5, 500, 'rgba(255,255,255,0.82)', 'left');
-      if (keys) smallCaps(c, keys, RR, y); else text(c, '«Hey Michi»', RR, y + 0.5, 13, 600, '#fff', 'right');
-    }));
-    fadeIn(c, (p - 2.3) / 0.5, () => {
-      mainBtn(c, 'go', 'Empezar', RR, FY);
-      text(c, 'Repítelo en Ajustes, General', x, FY + 0.5, 11.5, 500, T3, 'left');
-    });
-  },
-};
+/** Unas líneas que se van escribiendo: `n` letras en total. Devuelve dónde quedó el cursor. */
+function typed(c, lines, n, x, y, step, z, color) {
+  let left = n, at = [x, y];
+  lines.forEach((line, i) => {
+    const s = line.slice(0, Math.max(0, left));
+    left -= line.length;
+    if (s) text(c, s, x, y + i * step, z, 500, color, 'left');
+    if (s || i === 0) at = [x + width(c, s, z, 500), y + i * step];
+  });
+  return at;
+}
 
-// --- Lo que hace Michi a la izquierda ---
-const SCENES = {
-  prep(c, x, y, t, p) {
-    if (D.busy) {
-      kittenLaptop(c, x, y + 4, 104, t, [255, 170, 90], D.allReady ? 'listo' : 'trabaja', 1);
-      if (!D.still) {
-        for (let i = 0; i < 9; i++) {
-          const ph = (t * 0.62 + i / 9) % 1, a = Math.sin(ph * Math.PI);
-          glowDot(c, x + (rnd(i, 1) - 0.5) * 120 * (1 - ph * 0.8), y - 104 + ph * 96, 5, i % 2 ? [255, 150, 90] : [150, 130, 255], 0.8 * a);
-        }
-      }
-    } else if (D.sad) kitten(c, 'sentado', x, y + 4, 92, 0, { tilt: 0.12, look: -1 });
-    else kitten(c, p < 2 ? 'saludando' : 'sentado', x, y + 4 + (D.still ? 0 : Math.sin(t * 2.2) * 1.2), 92, 0, p < 2 ? { tilt: !D.still && t % 4 < 1.9 ? Math.sin(t * 8) * 0.06 : 0 } : { look: 1 });
-  },
-  copiar(c, x, y, t) {
-    kitten(c, 'sentado', x, y + 4, 92, 0, { breathe: 0.4, blink: false, look: Math.sin(t * 1.1) > 0 ? 1 : 0 });
-    glasses(c, x, y + 4, 92, '#1c1c1f');
-    if (D.still) return;
-    const q = (t * 0.4) % 1, yy = y - 50 + q * 108, a = Math.sin(q * Math.PI), g = c.createLinearGradient(x - 62, 0, x + 62, 0);
-    [[0, '255,154,60', 0], [0.25, '255,94,138', 1], [0.5, '179,107,255', 1], [0.75, '91,140,255', 1], [1, '54,209,230', 0]].forEach(([o, col, k]) => g.addColorStop(o, `rgba(${col},${k * a})`));
+function dictateDemo(c, w, h, t, p) {
+  const u = (p + 0.2) % 4.2, lines = ['Hola, Ana.', 'Hoy llego tarde,', 'guárdame un puesto.'];
+  c.fillStyle = '#F7F6FB';
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(20,18,38,0.07)';
+  c.fillRect(0, 24, w, 1);
+  text(c, 'Mensaje', 12, 13, 11, 600, '#6d6a80', 'left');
+  const [x, y] = typed(c, lines, Math.floor(cl((u - 0.4) / 2.3) * lines.join('').length), 12, 42, 19, 13, '#1b1930');
+  c.fillStyle = '#FF3E6C';
+  c.fillRect(x + 1.5, y - 8, 1.6, 16);
+  c.fillStyle = 'rgba(255,62,108,0.10)';
+  c.fillRect(0, h - 36, w, 36);
+  wave(c, 38, h - 18, w - 52, 26, t, u > 0.4 && u < 2.9 ? 20 : 4, rainbowAt);
+  c.fillStyle = '#FF3E6C';
+  c.beginPath(); c.arc(20, h - 18, 10, 0, 7); c.fill();
+  mic(c, 20, h - 18, 13);
+}
+
+function askDemo(c, w, h, t, p) {
+  const g = c.createLinearGradient(0, 0, w, h), u = (p + 0.2) % 4.6, k = up(u, 0.3, 0.35), q = '¿Qué ceno hoy?';
+  g.addColorStop(0, '#1a1440'); g.addColorStop(1, '#0d0a24');
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  if (k > 0) {
+    const qw = width(c, q, 12, 600) + 22;
     c.save();
-    c.globalCompositeOperation = 'lighter';
+    c.translate(w - 10, 24);
+    c.scale(k, k);
+    c.fillStyle = '#5E5CE6';
+    rrect(c, -qw, -13, qw, 26, 13); c.fill();
+    text(c, q, -qw / 2, 0.5, 12, 600, '#fff', 'center');
+    c.restore();
+  }
+  if (u > 0.8 && u < 1.5) for (let i = 0; i < 3; i++) { c.fillStyle = `rgba(255,255,255,${0.35 + 0.6 * Math.max(0, Math.sin(t * 8 - i * 0.9))})`; c.beginPath(); c.arc(20 + i * 10, 56, 3, 0, 7); c.fill(); }
+  if (u > 1.5) { sparkle(c, 19, 54, 7, 0, '#C9A6FF'); typed(c, ['Pasta con tomate y', 'ajo: veinte minutos', 'y cuatro cosas.'], Math.floor((u - 1.5) / 1.2 * 50), 33, 54, 18, 12.5, 'rgba(255,255,255,0.92)'); }
+}
+
+// --- Lo conseguiste: lo que copiaste, dictaste, pediste o preguntaste de verdad ---
+/** Hasta dos renglones; lo que no cabe se corta. Si el texto ya viene partido («Sábado 9 · 7:00»), se respeta. */
+function twoLines(c, s, z, max) {
+  const halves = String(s).split(/\s*\n\s*|\s+·\s+/).filter(Boolean);
+  if (halves.length === 2 && halves.every((l) => width(c, l, z, 700) <= max)) return halves;
+  const lines = [''];
+  for (const word of String(s).replace(/\s+/g, ' ').trim().split(' ')) {
+    const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+    if (width(c, next, z, 700) <= max || !lines[lines.length - 1]) lines[lines.length - 1] = next; else lines.push(word);
+  }
+  return lines.length > 2 ? [lines[0], cut(c, lines.slice(1).join(' '), z, 700, max)] : lines.map((l) => cut(c, l, z, 700, max));
+}
+
+function done(c, b, t, p) {
+  const d = ui.d, g = d.got, x = b.x + SX, k = pop(p, 0.32, 0.5), max = SW - 44 - { ocr: 124, mic: 0, dia: 96, ai: 92, cat: 0 }[g.icon];
+  c.save();
+  c.globalAlpha *= cl(k);
+  c.translate(0, (1 - k) * 14);
+  glass(c, x, b.y + 106, SW, 154, 26);
+  tile(c, x + 22, b.y + 126, 34, g.icon);
+  const room = SW - 90 - (g.keys?.length ? keysW(c, g.keys) + 10 : 0);
+  label(c, g.head, x + 68, b.y + 143.5, 14, 600, T2, room);
+  const lines = g.lines || twoLines(c, g.text, 22, max);
+  lines.slice(0, 2).forEach((line, i) => { const z = fit(c, line, 22, 700, max); wipeText(c, cut(c, line, z, 700, max), x + 22, b.y + 186 + i * 28, z, 700, [255, 255, 255], 1, d.still ? 1 : (p - 0.5 - i * 0.15) / 0.55); });
+  keepsake(c, x + SW - 84, b.y + 206, t, p, g);
+  if (g.keys?.length) keys(c, g.keys, x + SW - 22 - keysW(c, g.keys), b.y + 143);
+  c.restore();
+  foot(p, {});
+}
+
+/** El recuerdo de la derecha: la foto, la onda de tu voz, la hoja del calendario o la luz de la IA. */
+function keepsake(c, x, y, t, p, g) {
+  const k = pop(p, 0.6, 0.5);
+  if (k <= 0) return;
+  c.save();
+  c.globalAlpha *= cl(k);
+  c.translate(x, y);
+  c.scale(k, k);
+  if (g.icon === 'ocr') {
+    const im = g.image || samplePoster(), w = 116, h = 72, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, z = Math.max(w / iw, h / ih);
+    c.rotate(0.05);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 14;
+    c.fillStyle = '#000';
+    rrect(c, -w / 2, -h / 2, w, h, 12); c.fill();
+    c.restore();
+    c.save();
+    rrect(c, -w / 2, -h / 2, w, h, 12); c.clip();
+    if (iw && ih) c.drawImage(im, 0, 0, w / z, h / z, -w / 2, -h / 2, w, h);
+    c.restore();
+    stroke(c, 1, 'rgba(255,255,255,0.35)');
+    rrect(c, -w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, 11.5); c.stroke();
+  } else if (g.icon === 'mic') wave(c, -262, 36, 322, 44, t, 18, rainbowAt);
+  else if (g.icon === 'dia') {
+    c.rotate(0.05);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 14;
+    c.fillStyle = '#fff';
+    rrect(c, -36, -38, 72, 76, 16); c.fill();
+    c.restore();
+    c.save();
+    rrect(c, -36, -38, 72, 76, 16); c.clip();
+    c.fillStyle = '#FF453A';
+    c.fillRect(-36, -38, 72, 22);
+    c.restore();
+    text(c, g.weekday, 0, -26.5, 12, 700, '#fff', 'center');
+    text(c, String(g.day), 0, 12, 40, 700, '#17162a', 'center');
+  } else if (g.icon === 'ai') {
+    glowDot(c, 0, 0, 52, [170, 110, 255], 0.7);
+    const cone = c.createConicGradient(t * 0.8, 0, 0), shine = c.createRadialGradient(-9, -11, 2, 0, 0, 31);
+    for (let i = 0; i <= 5; i++) cone.addColorStop(i / 5, rainbowAt((i % 5) / 4));
+    c.fillStyle = cone;
+    c.beginPath(); c.arc(0, 0, 31, 0, 7); c.fill();
+    shine.addColorStop(0, 'rgba(255,255,255,0.75)'); shine.addColorStop(0.5, 'rgba(255,255,255,0.08)'); shine.addColorStop(1, 'rgba(20,0,60,0.35)');
+    c.fillStyle = shine;
+    c.fill();
+    sparkle(c, 0, 0, 14, 0, '#fff');
+  }
+  c.restore();
+}
+
+// --- Hey Michi ---
+const ORDERS = [['Recuérdame el pan', 'day'], ['Pon música tranquila', 'note'], ['Diez minutos de pasta', 'clock'], ['¿Llueve mañana?', 'cloud']];
+function orderIcon(c, kind) {
+  stroke(c, 1.7, '#9FF0DE');
+  c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  if (kind === 'day') { c.roundRect(-7, -6, 14, 13, 3); c.moveTo(-7, -2); c.lineTo(7, -2); c.moveTo(-3.5, -8); c.lineTo(-3.5, -5); c.moveTo(3.5, -8); c.lineTo(3.5, -5); }
+  else if (kind === 'note') { c.moveTo(-3, 5); c.lineTo(-3, -6); c.lineTo(6, -8); c.lineTo(6, 3); c.moveTo(-3, 5); c.arc(-5, 5, 2, 0, 7); c.moveTo(6, 3); c.arc(4, 3, 2, 0, 7); }
+  else if (kind === 'clock') { c.arc(0, 1, 7, 0, 7); c.moveTo(0, 1); c.lineTo(0, -3); c.moveTo(-2, -8); c.lineTo(2, -8); }
+  else { c.arc(-3, 1, 4, 1.6, 5); c.arc(2, -2, 4.5, 3.6, 6); c.arc(5, 2, 3.5, 5, 1.6); c.closePath(); }
+  c.stroke();
+}
+
+function hey(c, b, t, p) {
+  const d = ui.d, h = d.hey, x = b.x + SX, y = b.y + 206;
+  ORDERS.forEach(([s, icon], i) => {
+    const k = pop(p, 0.35 + i * 0.08, 0.45), w = 208, ch = 40;
+    if (k <= 0) return;
+    c.save();
+    c.globalAlpha *= cl(k) * (d.still ? 1 : 0.86 + 0.14 * Math.sin(t * 1.2 - i * 1.5));
+    c.translate(x + (i % 2) * 220 + w / 2, b.y + 106 + (i >> 1) * 48 + ch / 2);
+    c.scale(0.85 + 0.15 * k, 0.85 + 0.15 * k);
+    c.translate(-w / 2, -ch / 2);
+    glass(c, 0, 0, w, ch, 20);
+    c.save(); c.translate(22, 20); orderIcon(c, icon); c.restore();
+    text(c, `«${s}»`, 38, 20.5, 12.5, 600, '#fff', 'left');
+    c.restore();
+  });
+  const k = ease(p, 0.6, 0.45);
+  c.save();
+  c.globalAlpha *= k;
+  c.translate(0, (1 - k) * 8);
+  glass(c, x, y, SW, 54, 22);
+  if (h.on > 0) {
+    c.save();
+    c.globalAlpha *= h.on;
+    c.shadowColor = 'rgba(64,232,205,0.8)'; c.shadowBlur = 14;
+    stroke(c, 1.6, 'rgba(120,240,220,0.9)');
+    rrect(c, x + 0.8, y + 0.8, SW - 1.6, 52.4, 21.5); c.stroke();
+    c.restore();
+  }
+  text(c, 'Escuchar «Hey Michi»', x + 20, y + 19, 14.5, 700, '#fff', 'left');
+  label(c, h.text, x + 20, y + 38, 12, 500, h.tone === 'ok' ? '#6CF09A' : h.tone === 'warn' ? AMBER : T2, SW - 96);
+  knob(c, x + SW - 18, y + 27, h.on);
+  hit('hey', 'Escuchar «Hey Michi»', SX, 206, SW, 54, { on: h.on > 0.5, radius: 22 });
+  c.restore();
+  foot(p, { ghost: 'Luego' });
+}
+
+function heyDi(c, b, t, p) {
+  const x = b.x + SX, k = pop(p, 0.3, 0.5);
+  c.save();
+  c.globalAlpha *= cl(k);
+  c.translate(0, (1 - k) * 12);
+  glass(c, x, b.y + 106, SW, 154, 26);
+  ['«Hey Michi, recuérdame', 'comprar boletas el viernes', 'a las 5 de la tarde»'].forEach((s, i) => wipeText(c, s, x + 24, b.y + 134 + i * 29, 22, 700, [255, 255, 255], 1, ui.d.still ? 1 : (p - 0.4 - i * 0.24) / 0.6));
+  wave(c, x + 24, b.y + 236, SW - 48, 52, t, 26, rainbowAt);
+  c.restore();
+  foot(p, { ghost: 'Luego' });
+}
+
+// --- Cuando algo falta ---
+const card = (c, b, p, draw) => { const k = pop(p, 0.3, 0.5); c.save(); c.globalAlpha *= cl(k); c.translate(b.x + SX, b.y + 106 + (1 - k) * 12); glass(c, 0, 0, SW, 154, 26); draw(); c.restore(); };
+function headline(c, icon, title, sub, warn) {
+  tile(c, 22, 20, 38, icon);
+  text(c, title, 74, 31, 16, 700, '#fff', 'left');
+  label(c, sub, 74, 51, 12.5, 500, warn ? AMBER : T2, SW - 74 - 70);
+  c.fillStyle = 'rgba(255,255,255,0.12)';
+  c.fillRect(22, 78, SW - 44, 1);
+}
+/** Los pasos, repartidos en una fila y numerados. */
+function numbered(c, list) {
+  const free = SW - 44 - list.reduce((w, s) => w + 33 + width(c, s, 13, 600), 0), gap = Math.min(27, free / Math.max(1, list.length - 1));
+  let x = 22;
+  list.forEach((s, i) => {
+    c.fillStyle = 'rgba(255,255,255,0.16)';
+    c.beginPath(); c.arc(x + 13, 116, 13, 0, 7); c.fill();
+    text(c, String(i + 1), x + 13, 116.5, 12.5, 700, '#fff', 'center');
+    text(c, s, x + 33, 116.5, 13, 600, '#fff', 'left');
+    x += 33 + width(c, s, 13, 600) + gap;
+  });
+}
+
+function micro(c, b, t, p) {
+  const d = ui.d;
+  card(c, b, p, () => {
+    headline(c, 'mic', d.noMic ? 'Micrófono' : 'Acceso al micrófono', d.noMic ? 'No hay ninguno conectado' : 'Desactivado en Windows', true);
+    if (!d.noMic) { const q = (p * 0.5) % 1.6; knob(c, SW - 22, 39, d.still ? 1 : sm((q - 0.5) / 0.12) * (1 - sm((q - 1.4) / 0.12))); }
+    numbered(c, d.noMic ? ['Conecta uno', 'Dale a Reintentar'] : ['Abre el permiso', 'Actívalo', 'Vuelve aquí']);
+  });
+  foot(p, { main: d.micRetry ? 'Reintentar' : 'Abrir el permiso', ghost: 'Luego' });
+}
+
+function espera(c, b, t, p) {
+  const e = ui.d.wait, voice = e.step === 'dictar';
+  card(c, b, p, () => {
+    c.save();
+    rrect(c, 0.5, 0.5, SW - 1, 153, 25.5); c.clip();
+    const lx = SW * e.q * (ui.d.still ? 1 : eo(p)), g = c.createLinearGradient(0, 0, SW, 0);
+    c.beginPath();
+    c.moveTo(0, 154); c.lineTo(0, 0);
+    for (let y = 0; y <= 154; y += 4) c.lineTo(lx + (ui.d.still ? 0 : Math.sin(y * 0.07 + t * 3) * 6), y);
+    c.lineTo(lx, 154);
+    c.closePath();
+    g.addColorStop(0, voice ? 'rgba(255,45,85,0.55)' : 'rgba(94,92,230,0.55)'); g.addColorStop(1, voice ? 'rgba(255,150,170,0.95)' : 'rgba(200,150,255,0.95)');
     c.fillStyle = g;
-    c.filter = 'blur(5px)';
-    c.globalAlpha *= 0.8;
-    c.fillRect(x - 62, yy - 4, 124, 8);
-    c.filter = 'none';
-    c.fillRect(x - 62, yy - 0.8, 124, 1.6);
+    c.fill();
     c.restore();
-  },
-  dictar(c, x, y, t) {
-    const l = D.sad || D.still ? 0 : 0.45 + 0.35 * Math.sin(t * 2.3) * Math.sin(t * 1.1 + 1);
-    if (!D.sad) voiceRibbons(c, x - 82, y + 4, 164, t, 0.55 + 0.3 * l);
-    kitten(c, 'sentado', x, y + 4, 88, 0, D.sad ? { tilt: 0.14, look: 1 } : { tilt: -0.05 + (D.still ? 0 : Math.sin(t * 2) * 0.05), look: -1, squash: -0.03 * l });
-  },
-  hey(c, x, y, t) {
-    const on = D.hey.on > 0.5;
-    for (let i = 0; i < 3; i++) {
-      const ph = D.still ? (i + 0.5) / 3 : (t * 0.42 + i / 3) % 1;
-      stroke(c, 1.6, `rgba(90,230,215,${(on ? 0.55 : 0.26) * Math.sin(ph * Math.PI)})`);
-      c.beginPath(); c.arc(x, y, 44 + ph * 42, 0, 7); c.stroke();
-    }
-    kitten(c, 'sentado', x, y + 4, 88, 0, { tilt: D.still ? 0 : Math.sin(t * 1.7) * 0.07, look: on ? 0 : 1 });
-  },
-  ia(c, x, y, t) {
+    tile(c, 22, 20, 36, voice ? 'mic' : 'ai');
+    text(c, voice ? 'Dictado' : 'IA local', 72, 38.5, 17, 700, '#fff', 'left');
     c.save();
-    c.filter = 'blur(16px)';
-    c.globalAlpha *= 0.55;
-    const g = c.createConicGradient(D.still ? 0 : t * 0.9, x, y);
-    [...RAINBOW, RAINBOW[0]].forEach((col, i) => g.addColorStop(i / 5, col));
-    c.strokeStyle = g;
-    c.lineWidth = 13;
-    c.beginPath(); c.arc(x, y, 58, 0, 7); c.stroke();
+    c.letterSpacing = '-2px';
+    text(c, percent(e.q), 22, 100, 52, 800, '#fff', 'left');
     c.restore();
-    kitten(c, 'sentado', x, y + 4, 86, 0, { look: 1, tilt: D.still ? 0 : Math.sin(t * 1.8) * 0.07 });
-    for (let i = 0; i < 3; i++) {
-      const k = D.still ? 1 : Math.max(0, Math.sin(t * 4 - i * 0.8));
-      c.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * k})`;
-      c.beginPath(); c.arc(x + 42 + i * 10, y - 32 - i * 7 - k * 3, 2.6 + i * 1.1, 0, 7); c.fill();
-    }
-  },
-  feliz(c, x, y, t, p) {
-    if (!D.still && p < 0.75) michiHop(c, 'sentado', x, y + 4, 92, p / 0.75);
-    else kitten(c, 'sentado', x, y + 4, 92, 0, { tilt: D.still ? 0 : Math.sin(t * 1.6) * 0.04 });
-    if (!D.still) burst(c, x, y - 8, 74, p - 0.25, '#5BE08A');
-  },
+    text(c, e.size, 22, 137, 13, 600, 'rgba(255,255,255,0.88)', 'left');
+  });
+  foot(p, { main: e.go });
+}
+
+function falta(c, b, t, p) {
+  const m = ui.d.missing;
+  card(c, b, p, () => { headline(c, m.icon, m.title, m.sub); numbered(c, m.steps); });
+  foot(p, { main: m.go, ghost: 'Luego' });
+}
+
+export const TOUR_VIEWS = {
+  prep: { lines: (d) => [d.prep.title, d.prep.sub], draw: prep },
+  copiar: { lines: () => ['Copio texto de cualquier imagen', 'Una foto, un video o un PDF. Lo leo en tu PC.'], draw: (c, b, t, p) => tryIt(c, b, t, p, 'copiar', copyDemo, ['Púlsalas ahora']) },
+  copiarOk: { ok: true, lines: () => ['¡Copiado!', 'Pégalo donde quieras.'], draw: done },
+  dictar: { lines: () => ['Habla y yo escribo', 'Pon el cursor donde escribas. Tu voz no sale del PC.'], draw: (c, b, t, p) => tryIt(c, b, t, p, 'dictar', dictateDemo, ['El micrófono se abre', 'solo al pulsar']) },
+  dictarOk: { ok: true, lines: () => ['Así de fácil', 'Sirve en cualquier app donde escribas.'], draw: done },
+  hey: { lines: () => ['Llámame por mi nombre', 'Hasta oír «Hey Michi» no grabo nada.'], draw: hey },
+  heyDi: { lines: () => ['Te escucho, dilo así', 'En voz alta, como si estuviera a tu lado.'], draw: heyDi },
+  heyOk: { ok: true, lines: (d) => [d.heyDone || 'Anotado', 'También pongo música y temporizadores.'], draw: done },
+  ia: { lines: (d) => ['Pregúntame lo que sea', d.ai.line], draw: (c, b, t, p) => tryIt(c, b, t, p, 'ia', askDemo, ['Desde cualquier app']) },
+  iaOk: { ok: true, lines: (d) => [d.ai.local ? 'Y todo sin internet' : 'Así de rápido', 'También resumo, traduzco y mejoro tus textos.'], draw: done },
+  micro: { lines: (d) => ['No puedo oírte', d.noMic ? 'No encuentro un micrófono. Conecta uno y seguimos.' : 'Windows tiene cerrado el micrófono para las apps.'], draw: micro },
+  espera: { steady: true, lines: (d) => [`${d.wait.name} va por el ${percent(d.wait.q)}`, d.wait.line], draw: espera },
+  falta: { lines: (d) => d.missing.lines, draw: falta },
 };
-const sceneOf = (v) => (v.endsWith('Ok') ? 'feliz' : v === 'heyDi' ? 'hey' : v === 'micro' ? 'dictar' : v === 'espera' ? 'prep' : v === 'falta' ? D.missing.step : v);
-const hueOf = (v) => STEP_HUE[v.replace('Ok', '')] || STEP_HUE[{ heyDi: 'hey', micro: 'dictar', espera: D.wait?.step, falta: D.missing?.step }[v]] || STEP_HUE.prep;
-
-// --- La constelación de Michi: las cuatro estrellas que ganas son las orejas y los ojos ---
-const PT = [[-0.72, -0.95], [-0.32, -0.5], [0.32, -0.5], [0.72, -0.95], [0.9, -0.05], [0.56, 0.56], [0, 0.8], [-0.56, 0.56], [-0.9, -0.05]];
-const GOLD = [PT[0], PT[3], [-0.34, 0.04], [0.34, 0.04]];
-const starX = (i) => RX + 9 + i * 27;
-
-function constellation(c, t, p0) {
-  const p = D.still ? 9 : p0, cx = 154, cy = 122, R = 82, at = ([x, y]) => [cx + x * R, cy + y * R], n = PT.length;
-  ambient(c, B, cx, cy, 250, [112, 92, 255], 0.42 * sm(p / 0.8));
-  c.save();
-  c.shadowColor = 'rgba(180,165,255,0.9)';
-  c.shadowBlur = 8;
-  for (let i = 0; i < n; i++) { // las líneas, una tras otra
-    const k = sm((p - 0.95) * 9 - i);
-    if (k <= 0) continue;
-    const [x0, y0] = at(PT[i]), [x1, y1] = at(PT[(i + 1) % n]);
-    stroke(c, 1.3, 'rgba(214,206,255,0.62)');
-    c.beginPath(); c.moveTo(x0, y0); c.lineTo(lerp(x0, x1, k), lerp(y0, y1, k)); c.stroke();
-  }
-  c.restore();
-  PT.forEach((q, i) => {
-    if (i === 0 || i === 3) return;
-    const k = up(p, 0.9 + i * 0.11, 0.4), [x, y] = at(q);
-    if (k > 0) { glowDot(c, x, y, 9, [200, 190, 255], 0.55 * cl(k)); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 2 * k, 0, 7); c.fill(); }
-  });
-  const nose = up(p, 2, 0.5), [nx, ny] = at([0, 0.34]);
-  if (nose > 0) { glowDot(c, nx, ny, 10, [242, 160, 182], 0.6); c.fillStyle = '#F2A0B6'; c.beginPath(); c.arc(nx, ny, 2.6 * nose, 0, 7); c.fill(); }
-  GOLD.forEach((g, i) => {
-    const q = (p - 0.12 - i * 0.13) / 0.75, k = sm(q), [x1, y1] = at(g), x0 = starX(i), y0 = FY, bend = 46 * (i % 2 ? -1 : 1);
-    const spot = (kk) => [lerp(x0, x1, kk) - Math.sin(kk * Math.PI) * bend, lerp(y0, y1, kk)];
-    const [x, y] = spot(k), won = D.stars[i] != null; // la que dejaste para luego también va a su sitio, sin encender
-    if (won && q > 0 && q < 1) for (let j = 1; j < 9; j++) glowDot(c, ...spot(Math.max(0, k - j * 0.022)), 7 - j * 0.6, [255, 226, 160], 0.42 * (1 - j / 9));
-    if (!won) { dayStar(c, x, y, 6.5 + 1.2 * k, t, 0, D.still); return; }
-    const land = q >= 1 ? Math.exp(-(q - 1) * 5) : 0, s = (6.5 + 2.6 * k) * (D.still ? 1 : 0.9 + 0.1 * Math.sin(t * 2 + i * 1.7)) * (1 + 0.6 * land);
-    glowDot(c, x, y, s * (2.6 + 2 * land), [255, 232, 180], 0.55 + 0.3 * land);
-    sparkle(c, x, y, s, 0, '#FFF6DC');
-  });
-  const kk = up(p, 1.1, 0.6); // Michi la mira desde abajo
-  if (kk > 0) kitten(c, 'sentado', cx, 246 + (1 - kk) * 30, 46 * Math.min(1, kk), 0, { tilt: D.still ? -0.06 : -0.06 + Math.sin(t * 1.3) * 0.03 });
-}
-
-/** Las estrellas, donde la bienvenida tiene sus puntos, y a su lado lo que sigue bajando. */
-function footer(c, t) {
-  D.stars.forEach((s, i) => {
-    const lit = s == null ? 0 : D.still ? 1 : cl((t - s) / 0.9), now = D.cur === i && lit <= 0;
-    c.save();
-    c.globalAlpha *= lit > 0 || now ? 1 : 0.5;
-    const beat = now && !D.still ? 0.5 + 0.5 * Math.sin(t * 3.2) : now ? 0.5 : 0;
-    if (now) glowDot(c, starX(i), FY, 13, [255, 236, 190], 0.16 + 0.16 * beat);
-    dayStar(c, starX(i), FY, 7.4 + 0.5 * beat, t, lit, D.still);
-    c.restore();
-  });
-  const g = D.going;
-  if (!g || g.alpha <= 0) return;
-  const x = starX(4) + 12;
-  c.save();
-  c.globalAlpha *= g.alpha;
-  if (g.tone === 'ok') check(c, x, FY, 8, GREEN, 1, 1.8); else ring(c, x, FY, 7, g.q, g.tone === 'warn' ? AMBER : g.color);
-  text(c, g.text, x + 15, FY + 0.5, 12, 500, g.tone === 'warn' ? AMBER : T3, 'left');
-  c.restore();
-}
-
-/**
- * Pinta un cuadro y devuelve los botones que se ven: [{ id, label, x, y, w, h, main?, on? }].
- * `d`: { view, viewAt, was, stars, cur, still, night, … } y lo que use cada paso (ver recorrido.js).
- */
-export function drawTour(c, t, d) {
-  D = d;
-  hits = [];
-  const v = d.view, p = d.still ? 9 : t - d.viewAt, fin = v === 'fin', was = d.still ? null : d.was;
-  const hue = hueOf(v), from = was ? hueOf(was) : hue, k = was ? sm(p / 0.45) : 1;
-  ambient(c, B, 120, 158, 235, hue.map((x, i) => lerp(from[i], x, k)), 0.36);
-  // el cielo nunca pasa por encima del texto
-  const sx = fin ? 304 : RX - 14, sy = fin ? 28 : 32;
-  c.save();
-  c.beginPath(); c.rect(-9, -9, W + 18, H + 18); c.rect(sx, sy, RR + 10 - sx, FY + 24 - sy); c.clip('evenodd');
-  starField(c, B, t, d.night, d.still, fin ? 90 : 70, RX - 10);
-  c.restore();
-  const view = (name, pp, a, dx) => { if (a <= 0) return; c.save(); c.globalAlpha *= a; c.translate(dx, 0); VIEWS[name](c, t, pp); c.restore(); };
-  const scene = (name, pp, a) => { const s = SCENES[sceneOf(name)]; if (a <= 0 || !s) return; c.save(); c.globalAlpha *= a; s(c, LX, LY, t, pp); c.restore(); };
-  if (was && p < 0.13) { view(was, p + 9, 1 - p / 0.13, -18 * sm(p / 0.13)); hits = []; }
-  const a = d.still ? 1 : eo((p - (was ? 0.12 : 0.05)) / 0.38);
-  view(v, Math.max(0, p - 0.08), a, 18 * (1 - a));
-  if (was && sceneOf(was) !== sceneOf(v)) {
-    if (p < 0.24) scene(was, p + 9, 1 - sm(p / 0.22));
-    scene(v, Math.max(0, p - 0.12), sm((p - 0.12) / 0.26));
-  } else scene(v, p, 1);
-  if (fin) constellation(c, t, p); else footer(c, t);
-  return hits;
-}
 
 /** Al cerrar, la constelación vuelve a la isla como una estrella. `q`: segundos desde que se cerró. False: terminó. */
 export function drawFarewell(c, q, cx, top) {
   const k = (q - 0.02) / 0.85, glow = q - 0.8;
   if (k > 0 && k < 1) {
-    const e = 1 - (1 - k) ** 2, a = Math.sin(k * Math.PI), spot = (j) => [lerp(cx + 470, cx + 30, j), lerp(top + 398, top + 18, j) - Math.sin(j * Math.PI) * 26];
+    const e = 1 - (1 - k) ** 2, a = Math.sin(k * Math.PI), spot = (j) => [lerp(cx - 144, cx + 30, j), lerp(top + 116, top + 18, j) - Math.sin(j * Math.PI) * 26];
     for (let j = 26; j >= 0; j--) glowDot(c, ...spot(Math.max(0, e - j * 0.012)), 13 * (1 - j / 30), [235, 226, 255], 0.5 * a * (1 - j / 27));
     const [x, y] = spot(e);
     glowDot(c, x, y, 34, [210, 196, 255], 0.75 * a);
