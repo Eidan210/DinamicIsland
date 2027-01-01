@@ -35,6 +35,7 @@ import { dragFileOut, getTray, onTrayChange } from './tray.js';
 import { getDragPoint } from './drop-gota.js';
 import { isMotionReduced } from './utils.js';
 import { finishHiddenAnimations } from './hidden-animations.js';
+import { setIslandStill } from './island-canvas.js';
 import { iaScrolling, permScrolling } from './michi-panel.js';
 import { onClipsChange } from './clipboard.js';
 import { setRepaint } from './michi-fotos.js';
@@ -753,6 +754,11 @@ function apply() {
   if (proto === 'iaRapida' && (nextProto !== 'iaRapida' || nextMode !== 'lienzo')) { hideSheet(); closeQuickRow(); M.SHAPES.iaRapida.h = QUICK_BASE; }
   if (nextMode === 'marco') document.documentElement.dataset.michiMarco = 'on';
   else delete document.documentElement.dataset.michiMarco;
+  // Con la isla dibujada en el lienzo, los colores de la portada se leen ya de su valor final y el lienzo hace
+  // su propio fundido: el paso suave de --art-1/2/3 en la raíz solo lo ven las vistas de HTML. Dejarlo en el
+  // lienzo recalculaba toda la página en cada cuadro durante casi 1 s al cambiar de canción (40-60 ms cada uno).
+  if (nextMode === 'lienzo') document.documentElement.dataset.michiLienzo = 'on';
+  else delete document.documentElement.dataset.michiLienzo;
   if (state.shape !== 'expanded') resetPanel();
   mode = nextMode;
   proto = nextProto;
@@ -1020,6 +1026,7 @@ function drawFrame(ms) {
   else if (ghost) { ghost.c.width = 0; ghost = null; }
   drawPrivacy(mode);
 
+  if (mode === 'lienzo') setIslandStill(isl.settled());
   if (showFps) drawFps();
   const keepGoing = showFps || (moving && !reduced) || (mode === 'lienzo' && !isl.settled()) || (mode === 'lienzo' && hoverBusy(reduced)) || (proto === 'panelIA' && iaScrolling()) || (proto === 'panelSesiones' && permScrolling()) || fieldScrolling(proto) || ecoMoving();
   if (keepGoing && !suspended) nextFrame(calm, ms);

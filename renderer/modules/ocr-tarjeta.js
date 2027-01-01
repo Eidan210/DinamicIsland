@@ -608,7 +608,7 @@ function startTimer() {
   stopTimer();
   if (reduce() || view === 'full') { els.pane?.removeAttribute?.('data-auto'); return; }
   closeAt = Date.now() + AUTO_CLOSE_MS;
-  els.pane.dataset.auto = 'on';
+  els.pane.dataset.auto = ringFlip ? 'b' : 'on';
   els.pane.style?.setProperty?.('--ocr-auto', `${AUTO_CLOSE_MS}ms`);
   syncTimer();
 }
@@ -619,6 +619,7 @@ function stopTimer() {
   els.pane?.removeAttribute?.('data-auto');
   els.pane?.removeAttribute?.('data-auto-paused');
 }
+let ringFlip = false;
 function syncTimer() {
   if (!closeAt || !els.pane) return;
   clearTimeout(closeTimer);
@@ -629,10 +630,10 @@ function syncTimer() {
     closeAt = Date.now() + AUTO_CLOSE_MS;
     return;
   }
-  // el aro vuelve a empezar al reanudar
-  els.pane.removeAttribute('data-auto');
-  void els.pane.offsetWidth;
-  els.pane.dataset.auto = 'on';
+  // el aro vuelve a empezar al reanudar: cambia entre dos animaciones iguales (ocr-tarjeta.css). Antes se
+  // quitaba y se leía offsetWidth, que obligaba a recalcular toda la isla en medio de la apertura (~45 ms).
+  ringFlip = !ringFlip;
+  els.pane.dataset.auto = ringFlip ? 'b' : 'on';
   closeTimer = setTimeout(() => {
     closeTimer = null;
     if (!data || view === 'full' || paused || agendaAction) return;

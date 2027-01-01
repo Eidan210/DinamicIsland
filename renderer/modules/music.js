@@ -26,7 +26,7 @@ import { readPalette } from './colors.js';
 import { makeSwipeable } from './swipe.js';
 import { createGlide } from './glide.js';
 import { settleDrift, songPositionAt } from './song-clock.js';
-import { islandOnCanvas, onIslandCanvasChange } from './island-canvas.js';
+import { islandOnCanvas, onIslandCanvasChange, whenIslandStill } from './island-canvas.js';
 import { createWave } from './wave.js';
 import { createProgressWave, WAVE_BACK } from './progress-wave.js';
 import {
@@ -666,8 +666,11 @@ function updateMusicColors() {
       if (art !== mediaArt) return;
       const palette = readPalette(image);
       if (!palette) return;
-      root.style.setProperty('--music-accent', palette.accent);
-      palette.art.forEach((color, index) => root.style.setProperty(`--art-${index + 1}`, color));
+      whenIslandStill(() => {
+        if (art !== mediaArt) return;
+        root.style.setProperty('--music-accent', palette.accent);
+        palette.art.forEach((color, index) => root.style.setProperty(`--art-${index + 1}`, color));
+      });
     };
     if (typeof requestIdleCallback === 'function') {
       requestIdleCallback(compute, { timeout: 180 });

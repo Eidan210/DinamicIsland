@@ -132,12 +132,15 @@
 :root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib[hidden] { display: none; }
 :root #stage #island[data-shape="ai-input"] #ai-ocr-pane[data-card] .ocr-ib:hover { background: #2f2f33; }
 #ai-ocr-pane[data-card] .ocr-ib svg { width: 16px; height: 16px; }
-#ai-ocr-pane[data-card] .ocr-ib svg.ocr-ring { position: absolute; inset: 0; width: 36px; height: 36px; rotate: -90deg; display: none; }
+#ai-ocr-pane[data-card] .ocr-ib svg.ocr-ring { position: absolute; inset: -3px; width: 36px; height: 36px; rotate: -90deg; display: none; }
 #ai-ocr-pane[data-card][data-auto] .ocr-ib svg.ocr-ring { display: block; }
 #ai-ocr-pane[data-card] .ocr-ring circle { fill: none; stroke: #8e8e96; stroke-width: 2; stroke-dasharray: 107; stroke-dashoffset: 0; }
 #ai-ocr-pane[data-card][data-auto] .ocr-ring circle { animation: ocr-ring var(--ocr-auto, 8000ms) linear both; }
 #ai-ocr-pane[data-card][data-auto-paused] .ocr-ring circle { animation-play-state: paused; }
 @keyframes ocr-ring { to { stroke-dashoffset: 107; } }
+/* la misma, con otro nombre: cambiar de una a otra hace que el aro vuelva a empezar sin recalcular la isla */
+#ai-ocr-pane[data-card][data-auto="b"] .ocr-ring circle { animation-name: ocr-ring-b; }
+@keyframes ocr-ring-b { to { stroke-dashoffset: 107; } }
 
 /* ---------- fichas (como las del borrador) ---------- */
 #ai-ocr-pane[data-card] .ocr-chips,

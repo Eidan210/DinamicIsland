@@ -133,6 +133,11 @@
     --art-2 900ms ease,
     --art-3 900ms ease;
 }
+/* La isla dibujada en el lienzo no usa el paso suave de la raíz (hace su propio fundido); sin esto,
+   cada cuadro de ese paso recalcula los estilos de toda la página y la isla se traba al cambiar de canción. */
+:root[data-michi-lienzo="on"] {
+  transition: none;
+}
 
 /* Registrar las variables permite animarlas como colores (si no, cambiarían de golpe) */
 @property --music-accent {
