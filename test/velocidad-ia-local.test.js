@@ -168,7 +168,7 @@ test('Sin tarjeta dedicada, como siempre: el chat abre con sitio para una charla
   other.ai.setSectionOpen(true);
   await other.ai.complete([user('hola')], never(), { section: true });
   assert.deepEqual(other.starts(), [2048], 'si ya cabe, no se reabre');
-  assert.equal(KEEP.open, 10_000, 'la RAM se suelta igual de pronto que antes');
+  assert.ok(KEEP.open <= 30_000, 'a los 30 s sin uso la RAM ya se soltó');
 });
 
 test('Antes de abrir otro motor espera a que el anterior devuelva la tarjeta', posix, async t => {

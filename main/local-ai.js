@@ -166,7 +166,7 @@ function contextFor(messages, { maxTokens = 720, vision = false } = {}) {
 // Cuánto sigue el motor en memoria al terminar. Antes eran 90 s siempre, con más de 1 GB ocupado.
 const KEEP = Object.freeze({
   closed: 1_000, // la sección de IA ya está cerrada
-  open: 10_000, // sigue abierta, por si preguntas otra vez
+  open: 25_000, // sigue abierta, por si preguntas otra vez: lees la respuesta y la siguiente no espera a abrirlo
   typing: 20_000, // estás escribiendo: cuenta desde la última tecla
   other: 30_000, // otras funciones (mejorar un texto, resumir…); las seguidas piden más con keepWarmMs
 });
