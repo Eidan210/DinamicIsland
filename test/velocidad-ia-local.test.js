@@ -19,7 +19,7 @@ const http = require('node:http'), fs = require('node:fs');
 const arg = name => process.argv[process.argv.indexOf(name) + 1];
 if (process.argv.includes('--list-devices')) { console.log('Available devices:\\n  Vulkan0: NVIDIA GeForce RTX 3050 6GB Laptop GPU (6144 MiB, 5700 MiB free)'); process.exit(); }
 const log = line => fs.appendFileSync(__dirname + '/log', JSON.stringify(line) + '\\n');
-log({ start: Number(arg('--ctx-size')) });
+log({ start: Number(arg('--ctx-size')), args: process.argv.slice(2) });
 const cut = text => text.match(/\\s?\\p{L}{1,5}|\\s?\\p{N}|[^\\p{L}\\p{N}]/gu) || [];
 let held = [], copies = [];
 function read(messages) {
@@ -57,18 +57,19 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const until = async check => { const end = Date.now() + 4000; while (!check()) { if (Date.now() > end) throw new Error('no pasó'); await wait(10); } };
 const user = content => ({ role: 'user', content });
 
-function setup(t, pack = model) {
+function setup(t, pack = model, engine = ENGINE) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'michi-velocidad-'));
   const executable = path.join(directory, 'llama-server');
-  fs.writeFileSync(executable, ENGINE, { mode: 0o755 });
+  fs.writeFileSync(executable, engine, { mode: 0o755 });
   fs.writeFileSync(path.join(directory, 'log'), '');
   fs.closeSync(fs.openSync(path.join(directory, pack.file), 'w'));
   fs.truncateSync(path.join(directory, pack.file), pack.bytes); // archivo hueco: solo aparenta el tamaño
   const lines = [];
-  const ai = createLocalAi({ directory, executable, log: line => lines.push(line) });
+  const clock = { shift: 0 };
+  const ai = createLocalAi({ directory, executable, log: line => lines.push(line), now: () => Date.now() + clock.shift });
   t.after(() => { ai.stop(); fs.rmSync(directory, { recursive: true, force: true }); });
   const events = () => fs.readFileSync(path.join(directory, 'log'), 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
-  return { ai, lines, directory, executable, events, asks: () => events().filter(event => event.ask), starts: () => events().filter(event => event.start).map(event => event.start) };
+  return { ai, lines, clock, directory, executable, events, asks: () => events().filter(event => event.ask), starts: () => events().filter(event => event.start).map(event => event.start) };
 }
 const never = () => new AbortController().signal;
 
@@ -116,7 +117,7 @@ test('Mientras escribes lee la charla, y al enviar solo le queda la pregunta', p
   const [ahead, asked] = asks();
   assert.ok(ahead.prompt_n > 600, `${ahead.prompt_n}`);
   assert.ok(asked.prompt_n < 30, `al enviar leyó ${asked.prompt_n}`);
-  assert.deepEqual(starts(), [4096]);
+  assert.deepEqual(starts(), [8192]);
   assert.match(lines.at(-1), new RegExp(`\\(${asked.prompt_n} tokens, ${asked.cache_n} ya leídos\\)`));
   // otro encargo ocupa el sitio: al volver a escribir se lee otra vez
   await ai.complete([user('traduce esto')], never(), {});
@@ -136,22 +137,69 @@ test('Leer por adelantado no estorba: otro encargo lo corta sin cerrar el modelo
   await until(() => events().filter(event => event.cut).length === 2);
 });
 
-test('El chat abre con sitio para una charla solo con Qwen3.5; lo demás, con lo justo', posix, async t => {
-  const now = setup(t);
+const INTEGRATED = ENGINE.replace(/NVIDIA GeForce.*? GPU/, 'Intel(R) UHD Graphics');
+
+test('En la tarjeta Qwen3.5 se abre una sola vez, entero y sin dejar el archivo en la RAM', posix, async t => {
+  const { ai, events, starts, lines } = setup(t);
+  await ai.complete([user('dictado')], never(), {});
+  ai.setSectionOpen(true);
+  const long = [user('cuéntame algo del mar y de los barcos. '.repeat(240)), { role: 'assistant', content: 'x' }, user('sigue')];
+  await ai.complete(long, never(), { section: true });
+  assert.deepEqual(starts(), [8192], 'otra función lo abrió, y una charla larga no lo reabre');
+  const { args } = events()[0];
+  assert.equal(args[args.indexOf('--load-mode') + 1], 'none');
+  assert.match(lines[0], /abierto en \d+,\d s.* · tarjeta gráfica, escritura rápida · contexto 8192/);
+  assert.match(lines.at(-1), /motor ya abierto.*tarjeta gráfica, escritura rápida · contexto 8192/);
+});
+
+test('Sin tarjeta dedicada, como siempre: el chat abre con sitio para una charla solo con Qwen3.5', posix, async t => {
+  const now = setup(t, model, INTEGRATED);
   now.ai.setSectionOpen(true);
   await now.ai.complete([user('hola')], never(), { section: true });
   assert.deepEqual(now.starts(), [4096]);
+  assert.equal(now.events()[0].args.includes('--load-mode'), false);
   const old = setup(t, previousModel);
   old.ai.setSectionOpen(true);
   await old.ai.complete([user('hola')], never(), { section: true });
   assert.deepEqual(old.starts(), [2048], 'en Qwen3 el sitio de más sí cuesta');
-  const other = setup(t);
+  const other = setup(t, model, INTEGRATED);
   await other.ai.complete([user('dictado')], never(), {});
   assert.deepEqual(other.starts(), [2048]);
   other.ai.setSectionOpen(true);
   await other.ai.complete([user('hola')], never(), { section: true });
   assert.deepEqual(other.starts(), [2048], 'si ya cabe, no se reabre');
   assert.equal(KEEP.open, 10_000, 'la RAM se suelta igual de pronto que antes');
+});
+
+test('Antes de abrir otro motor espera a que el anterior devuelva la tarjeta', posix, async t => {
+  // El de mentira tarda 300 ms en morir y, mientras, tiene la tarjeta ocupada: otro con la escritura rápida no cabría.
+  const greedy = ENGINE.replace("log({ start:", "const busy = __dirname + '/ocupada';\nif (process.argv.includes('--spec-type') && fs.existsSync(busy)) process.exit(1);\n"
+    + "fs.writeFileSync(busy, ''); process.on('SIGTERM', () => setTimeout(() => { fs.rmSync(busy, { force: true }); process.exit(); }, 300));\nlog({ start:");
+  const { ai, events, lines } = setup(t, model, greedy);
+  await ai.complete([user('hola')], never(), {});
+  ai.stop();
+  await ai.complete([user('otra')], never(), {});
+  assert.deepEqual(events().filter(event => event.start).map(event => event.args.includes('--spec-type')), [true, true]);
+  assert.match(lines.at(-2), /en cerrar el anterior/);
+  await wait(50);
+});
+
+test('Si la escritura rápida no cupo una vez, se prueba otra más tarde; a la segunda ya no', posix, async t => {
+  const full = ENGINE.replace("log({ start:", "if (process.argv.includes('--spec-type') && fs.existsSync(__dirname + '/llena')) { log({ full: true }); process.exit(1); }\nlog({ start:");
+  const { ai, directory, events, clock, lines } = setup(t, model, full);
+  const mark = path.join(directory, 'llena');
+  const ask = async () => { ai.stop(); await ai.complete([user('hola')], never(), {}); return [events().filter(event => event.full).length, events().filter(event => event.start).at(-1).args.includes('--spec-type')]; };
+  fs.writeFileSync(mark, '');
+  assert.deepEqual(await ask(), [1, false]);
+  assert.ok(lines.some(line => line.includes('abrió sin la escritura rápida')));
+  assert.deepEqual(await ask(), [1, false], 'enseguida no se vuelve a probar');
+  clock.shift += 11 * 60_000;
+  fs.rmSync(mark);
+  assert.deepEqual(await ask(), [1, true], 'ya había sitio');
+  fs.writeFileSync(mark, '');
+  assert.deepEqual(await ask(), [2, false]);
+  clock.shift += 60 * 60_000;
+  assert.deepEqual(await ask(), [2, false], 'dos veces sin sitio: hasta cerrar Michi no se insiste');
 });
 
 test('La charla va turno por turno y cada pregunta solo añade al final', () => {
@@ -293,8 +341,7 @@ test('Si estaba abriendo el de texto y pides mirar la pantalla, no se espera a q
 });
 
 test('El motor se abre sin cargar el modelo una vez de más', posix, async t => {
-  const { ai, directory, executable } = setup(t);
-  fs.writeFileSync(executable, ENGINE.replace("log({ start:", "log({ args: process.argv.slice(2), start:"), { mode: 0o755 });
+  const { ai, directory } = setup(t);
   await ai.complete([user('hola')], never(), {});
   const { args } = JSON.parse(fs.readFileSync(path.join(directory, 'log'), 'utf8').split('\n')[0]);
   assert.equal(args[args.indexOf('--fit') + 1], 'off');
@@ -309,12 +356,13 @@ test('--todo mide cómo abre y cómo escribe, y lo resume', posix, async t => {
   const log = path.join(directory, '..', 'logs');
   fs.mkdirSync(log, { recursive: true });
   t.after(() => fs.rmSync(log, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(log, 'michi.log'), `2026-12-30T05:00:00.000Z [voz] algo privado\n2026-12-30T05:00:01.000Z [ia local] ${timingLine({ asked: 0, ready: 3000, first: 3200, end: 5000, pieces: 90, warm: false, gpu: 'auto', context: 4096 }).slice(11)}\n`);
+  fs.writeFileSync(path.join(log, 'michi.log'), `2026-12-30T05:00:00.000Z [voz] algo privado\n2026-12-30T05:00:01.000Z [ia local] ${timingLine({ asked: 0, ready: 3000, first: 3200, end: 5000, pieces: 90, warm: false, gpu: 'auto', context: 4096 }).slice(11)}\n2026-12-30T05:00:02.000Z [ia local] Qwen3.5 4B abrió sin la escritura rápida\n`);
   const real = speed.realTimes([directory]);
-  assert.equal(real.length, 1);
-  const text = speed.allSummary(result, { pc: 'PC de prueba', model: 'Qwen3.5 4B', real, score: '80 de 88' });
+  assert.equal(real.length, 2, 'un nombre con espacios también cuenta');
+  const text = speed.allSummary(result, { pc: 'PC de prueba', model: 'Qwen3.5 4B', real, score: '80 de 88', missed: [{ task: 'Traducir', name: 'Bonjour', said: 'Hello', why: 'falta hola' }] });
   assert.match(text, /3 si está segura: 37 tokens por segundo/);
   assert.match(text, /abrir el motor 3,0 s/);
+  assert.match(text, /Traducir · Bonjour\n    contestó: Hello\n    falta hola/);
   assert.doesNotMatch(text, /privado/);
 });
 

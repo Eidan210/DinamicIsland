@@ -26,10 +26,16 @@ const model = Object.freeze({
   source: 'https://huggingface.co/unsloth/Qwen3.5-4B-MTP-GGUF/resolve/86835bf9949e4d14d6860f7910b1340ad4f271a9/',
   remote: 'Qwen3.5-4B-Q4_K_M.gguf', // en el servidor se llama como el que no la trae
   fast: Object.freeze(['--spec-type', 'draft-mtp', '--spec-draft-n-max', '2']),
+  // Con la tarjeta, el modelo entero vive en ella: la copia del archivo que quedaba en la RAM sobra. Medido en una
+  // RTX 3050: de 3,29 a 0,98 GB, y abrir tarda lo mismo.
+  onCard: Object.freeze(['--load-mode', 'none']),
   args: Object.freeze(['--reasoning', 'off', '--ctx-checkpoints', '4']),
   // El chat abre ya con sitio para una charla: crecer obliga a cerrar y abrir el modelo a mitad. Aquí cuesta poco,
   // porque solo 8 de sus 32 capas guardan algo por cada palabra (32 KB por token, contra unos 147 de Qwen3).
   chatContext: 4096,
+  // En la tarjeta se abre de una vez con todo el sitio (unos 0,2 GB más allí): así nunca se cierra y se vuelve a abrir
+  // a mitad de una charla, ni cuando el chat llega después de otra función.
+  wholeOnCard: true,
 });
 
 // Los de antes. Quien ya tiene uno sigue con él hasta que quiera cambiar, y solo se borran si lo pide.
@@ -78,12 +84,12 @@ function packBytes(pack) {
 }
 
 /** Dónde se fue el tiempo de una respuesta, para el registro: solo tiempos y tamaños, nunca lo que se escribió. */
-function timingLine({ asked, ready, first, end, pieces, warm, gpu, context, read, reused }) {
+function timingLine({ asked, ready, first, end, pieces, warm, gpu, fast, context, read, reused }) {
   const secs = ms => `${(Math.max(0, ms) / 1000).toFixed(1).replace('.', ',')} s`;
   const speed = pieces > 1 && end > first ? Math.round((pieces - 1) / ((end - first) / 1000)) : 0;
   return `[ia local] ${warm ? 'motor ya abierto' : `abrir el motor ${secs(ready - asked)}`} · leer la pregunta ${secs(first - ready)}`
     + (read === undefined ? '' : ` (${read} tokens, ${reused || 0} ya leídos)`)
-    + ` · escribir ${secs(end - first)}${speed ? ` (${speed} trozos por segundo)` : ''} · ${gpu === 'off' ? 'procesador' : 'tarjeta gráfica'} · contexto ${context}`;
+    + ` · escribir ${secs(end - first)}${speed ? ` (${speed} trozos por segundo)` : ''} · ${gpu === 'off' ? 'procesador' : `tarjeta gráfica${fast ? ', escritura rápida' : ''}`} · contexto ${context}`;
 }
 
 /** ¿Hay una tarjeta dedicada en la lista del motor (--list-devices)? Una integrada comparte la RAM, y ahí no está medido. */
@@ -174,6 +180,12 @@ function portOnLoopback() {
     });
   });
 }
+
+// Un motor que se cierra tarda un poco en devolver la memoria de la tarjeta. Abrir otro antes lo deja sin sitio: se
+// espera a que termine, con un tope por si Windows no avisa.
+const CLOSING_MAX = 3000;
+// Si la escritura rápida no cupo, puede que otra app llenara la tarjeta un momento: se prueba una vez más, pasado un rato.
+const FAST_RETRY = 10 * 60_000;
 
 const yielded = () => Object.assign(new Error('Cedió el paso.'), { name: 'YieldError' });
 
@@ -361,7 +373,9 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
   const installed = () => [model, ...previous].filter(pack => sizeOf(filesOf(pack)[0]) === pack.bytes);
   const broken = new Set(); // los que no abren en este PC: se sigue con uno de antes hasta cerrar Michi o volver a probar
   let card = null; // ¿hay tarjeta dedicada? Se averigua una vez, la primera que hace falta
-  let slow = false; // la escritura rápida no cupo en la tarjeta: se abre sin ella hasta cerrar Michi o volver a probar
+  let slowUntil = 0; // la escritura rápida no cupo en la tarjeta: hasta cuándo se abre sin ella
+  let slowTimes = 0; // a la segunda ya no se prueba más, hasta cerrar Michi o volver a probar
+  let closing = null; // el motor que se está cerrando
   let preparing = null;
   const vision = createDownloader({ directory, pack: visionModel, onChange: () => onVisionState(getVisionState()) });
   let server;
@@ -409,7 +423,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
   async function download() {
     if (engineMissing()) return { ok: false };
     if (text.ready()) { // ya está: es «probar otra vez» con uno que no abrió
-      if (broken.size) { broken.clear(); slow = false; onState(getState()); prepare(); }
+      if (broken.size) { broken.clear(); slowUntil = slowTimes = 0; onState(getState()); prepare(); }
       return { ok: true };
     }
     const result = await text.download();
@@ -452,7 +466,11 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
     until.section = until.other = 0;
     const child = server?.child;
     server = null;
-    child?.kill();
+    if (!child) return;
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      const gone = closing = new Promise(resolve => child.once('exit', resolve)).then(() => { if (closing === gone) closing = null; });
+    }
+    child.kill();
   }
 
   /** Suelta el motor (y su memoria) cuando vence el plazo más largo de los dos. */
@@ -519,7 +537,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
 
   function hasCard() { return card ??= rememberedCard(directory, executable); }
 
-  function serverArgs(pack, port, alias, gpuMode, context, fast) {
+  function serverArgs(pack, port, alias, gpuMode, context, { fast, card: onCard } = {}) {
     const threads = String(Math.max(1, Math.min(6, os.availableParallelism() - 2)));
     return [
       '--model', path.join(directory, pack.file),
@@ -528,21 +546,21 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
       '--ctx-size', String(context), '--parallel', '1', '--threads', threads, '--no-webui', '--jinja',
       '--fit', 'off', // las capas y el contexto ya van puestos: sin esto carga el modelo una vez de más solo para calcularlos, y no cambia nada
       '--cache-ram', '0', // sin copias de las conversaciones anteriores en la RAM (guardaba hasta 8 GB)
-      ...gpuArgs(gpuMode), ...(pack.args || []), ...(fast ? pack.fast : []),
+      ...gpuArgs(gpuMode), ...(pack.args || []), ...(onCard ? pack.onCard || [] : []), ...(fast ? pack.fast : []),
     ];
   }
 
-  async function startServer(pack, gpuMode, context, signal, fast = false) {
+  async function startServer(pack, gpuMode, context, signal, how = {}) {
     const port = await portOnLoopback();
     signal.throwIfAborted();
     const key = randomUUID();
     const alias = `notch-${randomUUID()}`;
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
-    const child = spawn(executable, serverArgs(pack, port, alias, gpuMode, context, fast),
+    const child = spawn(executable, serverArgs(pack, port, alias, gpuMode, context, how),
       { cwd: path.dirname(executable), windowsHide: true, stdio: 'ignore', env: { ...env, LLAMA_API_KEY: key } });
     // En reposo, Michi va con prioridad baja y Windows se la pasa a lo que abre: el motor escribiría más lento hasta cerrarse.
     if (child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_NORMAL); } catch { /* ya se cerró, o ya la tenía */ } }
-    const instance = { child, pack: pack.file, gpu: gpuMode, context, url: `http://127.0.0.1:${port}`, authorization: `Bearer ${key}`, alias };
+    const instance = { child, pack: pack.file, gpu: gpuMode, fast: how.fast === true, context, url: `http://127.0.0.1:${port}`, authorization: `Bearer ${key}`, alias };
     server = instance;
     const lost = () => { if (server === instance) server = null; };
     child.once('error', lost);
@@ -566,23 +584,42 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
   async function ensureServer(pack, context, signal) {
     const mode = gpu() === 'off' ? 'off' : 'auto';
     if (server?.pack === pack.file && server.requested === mode && server.context >= context) return server;
+    const asked = Date.now();
     stopServer();
-    if (mode !== 'off' && pack.fast && !slow && await hasCard()) {
-      signal.throwIfAborted();
-      const quick = await startServer(pack, mode, context, signal, true);
-      if (quick) return Object.assign(quick, { requested: mode });
+    if (closing) await Promise.race([closing, delay(CLOSING_MAX, undefined, { ref: false })]);
+    const closed = Date.now();
+    const card = mode !== 'off' && Boolean(pack.fast) && await hasCard();
+    signal.throwIfAborted();
+    const known = Date.now();
+    const least = context;
+    if (card && pack.wholeOnCard) context = MAX_CONTEXT;
+    // En qué se fue la espera: se apunta siempre, también cuando se abre mientras escribes.
+    const opened = engine => {
+      const secs = ms => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+      const parts = [[closed - asked, 'cerrar el anterior'], [known - closed, 'mirar la tarjeta']].filter(([ms]) => ms >= 50).map(([ms, what]) => `${secs(ms)} en ${what}`);
+      log(`[ia local] abierto en ${secs(Date.now() - asked)}${parts.length ? ` (${parts.join(', ')})` : ''} · ${engine.gpu === 'off' ? 'procesador' : 'tarjeta gráfica'}${engine.fast ? ', escritura rápida' : ''} · contexto ${context}`);
+      return Object.assign(engine, { requested: mode });
+    };
+    const tryFast = card && slowTimes < 2 && now() >= slowUntil;
+    if (tryFast) {
+      const quick = await startServer(pack, mode, context, signal, { fast: true, card });
+      if (quick) return opened(quick);
     }
-    const started = await startServer(pack, mode, context, signal);
+    const started = await startServer(pack, mode, context, signal, { card });
     if (started) {
-      // Sin la pieza rápida sí cabe en la tarjeta: no se vuelve a perder el tiempo probándola.
-      if (mode !== 'off' && pack.fast && !slow && await hasCard()) { slow = true; log(`[ia local] ${pack.name} abrió sin la escritura rápida`); }
-      return Object.assign(started, { requested: mode });
+      if (tryFast) { // sin la pieza rápida sí cabe en la tarjeta
+        slowTimes += 1;
+        slowUntil = now() + FAST_RETRY;
+        log(`[ia local] ${pack.name} abrió sin la escritura rápida`);
+      }
+      return opened(started);
     }
     // Si la tarjeta gráfica no tiene memoria suficiente, el motor se cierra al
     // cargar: se intenta una vez más solo con el procesador.
     if (mode !== 'off') {
+      context = least; // en la RAM sí pesa: lo justo
       const cpu = await startServer(pack, 'off', context, signal);
-      if (cpu) return Object.assign(cpu, { requested: mode });
+      if (cpu) return opened(cpu);
     }
     signal.throwIfAborted();
     throw Object.assign(new Error('No se pudo iniciar el motor local de Michi.'), { pack: pack.file });
@@ -606,7 +643,7 @@ function createLocalAi({ directory, executable, packs: { model, previous } = TEX
         const before = server;
         const engine = await ensureServer(pack, context, signal);
         const { url, authorization, alias } = engine;
-        Object.assign(times, { ready: Date.now(), warm: before === engine, gpu: engine.gpu, context: engine.context });
+        Object.assign(times, { ready: Date.now(), warm: before === engine, gpu: engine.gpu, fast: engine.fast, context: engine.context });
         giveWay?.throwIfAborted(); // el motor ya quedó abierto para quien pidió paso
         engine.read = options.section ? prefixOf(messages) : null; // otro encargo ocupa el sitio de la charla
         const body = {
@@ -756,4 +793,4 @@ function syncLocalAiSection() {
 }
 
 module.exports = { createLocalAi, timingLine, estimateTokens, contextFor, KEEP, createDownloader, getLocalAi, aiSnapshot, stopLocalAi, syncLocalAiSection,
-  localAiPid: () => notchLocalAi?.pid() || null, testFolder, model, plainModel, previousModel, visionModel, findDedicatedCard, dedicatedCard, packFiles, packBytes, gpuArgs };
+  localAiPid: () => notchLocalAi?.pid() || null, testFolder, model, plainModel, previousModel, visionModel, findDedicatedCard, dedicatedCard, packFiles, packBytes, gpuArgs, MAX_CONTEXT };

@@ -128,13 +128,11 @@ function writingSummary(results, pc) {
 
 // --- --todo: qué ajustes la aceleran sin que acierte menos --------------------
 
-const withArgs = (place, extra, fast) => ({ ...place, pack: { ...place.pack, args: [...place.pack.args, ...extra], ...(fast ? { fast } : {}) } });
+const withArgs = (place, extra, fast) => ({ ...place, pack: { ...place.pack, extra, ...(fast ? { fast } : {}) } });
 /** Formas de abrir el mismo modelo. Ninguna cambia lo que contesta: solo cómo llega el archivo a la tarjeta. */
 const OPENINGS = [
-  ['Como la que tienes', ['--fit', 'on']],
-  ['Sin cargarlo una vez de más', []],
-  ['Además, soltando el archivo de la RAM', ['--load-mode', 'none']],
-  ['Además, sin la vuelta de prueba', ['--load-mode', 'none', '--no-warmup']],
+  ['Como la que tienes', []],
+  ['Como antes, con el archivo también en la RAM', ['--load-mode', 'mmap']],
 ];
 /** Cuántas palabras propone, y desde qué confianza: con dudas se calla antes y no pierde la jugada. */
 const DRAFTING = [['2 palabras (hoy)', 2, 0], ['3 si está segura', 3, 0.6], ['4 si está muy segura', 4, 0.8]];
@@ -149,11 +147,11 @@ async function ram(pid) {
 }
 
 /** Los últimos tiempos de verdad que apuntó Michi. El registro no guarda lo que escribes, y aquí solo salen esas líneas. */
-function realTimes(folders, count = 12) {
+function realTimes(folders, count = 20) {
   for (const folder of folders) {
     const file = path.join(folder, '..', 'logs', 'michi.log');
     const lines = [`${file}.old`, file].flatMap(name => { try { return fs.readFileSync(name, 'utf8').split(/\r?\n/); } catch { return []; } })
-      .filter(line => /\[ia local\] (?:motor ya abierto|abrir el motor|\S+ (?:no )?abrió)/.test(line));
+      .filter(line => /\[ia local\] (?:motor ya abierto|abrir el motor|abierto en|.+ (?:no )?abrió)/.test(line));
     if (lines.length) return lines.slice(-count);
   }
   return [];
@@ -169,7 +167,7 @@ async function measureAll(executable, place, { print, note }) {
 
   print('\n1 de 3 · Cómo abre');
   const openings = OPENINGS.map(([name, extra]) => ({ name, place: withArgs(place, extra), loads: [], firsts: [], ram: null }));
-  const warmUp = await compare.open(executable, openings[1].place, 4096); // la primera vez el archivo viene del disco: no cuenta
+  const warmUp = await compare.open(executable, openings[0].place, 4096); // la primera vez el archivo viene del disco: no cuenta
   if (warmUp.loadMs === undefined) throw new Error(`El motor no pudo abrir ${place.pack.name}:\n${warmUp.log.trim().split('\n').slice(-12).join('\n')}`);
   result.coldMs = warmUp.loadMs;
   await compare.close(warmUp);
@@ -212,7 +210,9 @@ async function measureAll(executable, place, { print, note }) {
   return result;
 }
 
-function allSummary(result, { pc, model, real, score }) {
+const short = text => { const line = String(text || '').replace(/\s+/g, ' ').trim(); return line.length > 110 ? `${line.slice(0, 109)}…` : line; };
+
+function allSummary(result, { pc, model, real, score, missed = [] }) {
   const size = bytes => (bytes ? compare.gb(bytes) : 'sin medir');
   const lines = ['----- copia desde aquí -----', `Afinar la IA local · ${pc}`, `Michi responde hoy con: ${model}`,
     `Tarjeta dedicada: ${result.card ? 'sí' : 'no la vio el motor'} (tardó ${secs(result.cardMs)} en decirlo)`, '', `Abrir (la primera vez, ${secs(result.coldMs)})`];
@@ -224,6 +224,7 @@ function allSummary(result, { pc, model, real, score }) {
   const today = result.writing[0];
   if (result.direct && !today.failed) lines.push(`  Respuesta entera: hoy ${secs(today.ms)} y ${Math.round(today.words)} palabras; directa al grano ${secs(result.direct.ms)} y ${Math.round(result.direct.words)}`);
   if (score) lines.push('', `Aciertos: ${score}`);
+  for (const { task, name, said, why } of missed) lines.push(`  ${task} · ${short(name)}`, `    contestó: ${short(said) || 'nada'}`, `    ${short(why)}`);
   lines.push('', real.length ? 'Tus últimas respuestas en Michi' : 'Michi aún no ha apuntado respuestas de la IA local.', ...real.map(line => `  ${line.trim()}`), '----- hasta aquí -----');
   return lines.join('\n');
 }
@@ -277,7 +278,8 @@ async function main(argv) {
     const report = await compare.measure(executable, places[0], compare.changedTasks(), tell);
     const score = report.failed ? 'el motor no pudo abrirlo' : `${report.tasks.reduce((sum, task) => sum + task.ok, 0)} de ${report.tasks.reduce((sum, task) => sum + task.all, 0)} (${report.tasks.map(task => `${task.name} ${task.ok}/${task.all}`).join(' · ')})`;
     const own = [[compare.MODELS[1], 'Qwen3.5 4B, versión rápida'], [compare.PLAIN, 'Qwen3.5 4B, la normal'], [previousModel, 'Qwen3 4B']].find(([pack]) => compare.locate(pack, folder).own);
-    const text = allSummary(result, { pc: card ? card.name : 'sin datos de la tarjeta', model: own ? own[1] : 'ninguno', real: realTimes(memory.folders), score });
+    const text = allSummary(result, { pc: card ? card.name : 'sin datos de la tarjeta', model: own ? own[1] : 'ninguno', real: realTimes(memory.folders), score,
+      missed: (report.tasks || []).flatMap(task => task.failed.map(item => ({ task: task.name, ...item }))) });
     note(`\n${text}\n`);
     console.log(`\n${text}\n\nTodo está en:\n${file}`);
     return;

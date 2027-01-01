@@ -67,7 +67,7 @@ function setup(t, { previous = false, plain = false, current = false, source, ca
   if (current) put(directory, packs.model);
   const states = [];
   const ai = createLocalAi({ directory, executable, packs, reuse: [tests], gpu: () => gpu?.mode, onState: state => states.push(state) });
-  t.after(() => { ai.stop(); fs.rmSync(root, { recursive: true, force: true }); });
+  t.after(() => { ai.stop(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 60 }); });
   const log = () => fs.readFileSync(path.join(root, 'log'), 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
   const ask = text => ai.complete([{ role: 'user', content: text }], AbortSignal.timeout(20_000), {});
   return { ai, packs, root, directory, tests, put, states, log, ask, has: pack => fs.existsSync(path.join(directory, pack.file)) };

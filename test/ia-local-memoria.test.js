@@ -48,11 +48,12 @@ test('El cálculo de tokens nunca se queda corto con los textos medidos en el pr
 
 // ---------------------------------------------------------------------------
 
+// Sin tarjeta dedicada, donde el sitio sale de la RAM. Con ella se abre entero (test/velocidad-ia-local.test.js).
 const ENGINE = `#!/usr/bin/env node
 const http = require('node:http'), fs = require('node:fs');
 const arg = name => process.argv[process.argv.indexOf(name) + 1];
 const log = line => fs.appendFileSync(process.env.MICHI_ENGINE_LOG, JSON.stringify(line) + '\\n');
-if (process.argv.includes('--list-devices')) { console.log('Available devices:\\n  Vulkan0: NVIDIA GeForce RTX 3050 6GB Laptop GPU (6144 MiB, 5700 MiB free)'); process.exit(); }
+if (process.argv.includes('--list-devices')) { console.log('Available devices:\\n  Vulkan0: Intel(R) UHD Graphics (16000 MiB, 15000 MiB free)'); process.exit(); }
 const context = Number(arg('--ctx-size'));
 log({ start: context, cacheRam: arg('--cache-ram'), pid: process.pid });
 http.createServer((req, res) => {

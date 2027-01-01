@@ -153,7 +153,7 @@ test('El motor se abre y se le pregunta igual que en la app', unix, async () => 
   delete myAsk.body.seed; // lo único de más: la semilla, para que repetir la prueba dé lo mismo
   assert.deepEqual({ ...myAsk.body, model: '*' }, { ...appAsk.body, model: '*' });
   assert.equal(myAsk.key, true);
-  assert.deepEqual(compare.engineArgs({ pack: compare.MODELS[1], directory: folder }, { port: 1, alias: 'a', context: 2048, gpu: 'auto', fast: true }).slice(-8), ['--reasoning', 'off', '--ctx-checkpoints', '4', '--spec-type', 'draft-mtp', '--spec-draft-n-max', '2']);
+  assert.deepEqual(compare.engineArgs({ pack: compare.MODELS[1], directory: folder }, { port: 1, alias: 'a', context: 2048, gpu: 'auto', fast: true, card: true }).slice(-10), ['--reasoning', 'off', '--ctx-checkpoints', '4', '--load-mode', 'none', '--spec-type', 'draft-mtp', '--spec-draft-n-max', '2']);
   fs.rmSync(folder, { recursive: true });
 });
 
@@ -164,6 +164,7 @@ test('Mide, cuenta los aciertos y deja un resumen para copiar', unix, async () =
   const tasks = [{ id: 'a', name: 'Eco', cases: [say('uno'), say('dos'), say('tres', () => ({ ok: false, said: 'tres', why: 'por probar' })), { ...say('cuatro'), limitMs: 0.0001 }, { ...say('cinco'), skip: true, judge: raw => ({ ok: raw === null, said: 'nada', why: '' }) }] }];
   const report = await compare.measure(executable, place, tasks, { print: () => {}, note: text => notes.push(text) });
   assert.deepEqual([report.tasks[0].ok, report.tasks[0].all, report.errors, report.gpu], [3, 5, 0, 'auto']);
+  assert.deepEqual(report.tasks[0].failed[0], { name: 'tres', said: 'tres', why: 'por probar' });
   assert.equal(report.times.length, 3, 'la primera va aparte y la que Michi no pregunta no cuenta');
   assert.ok(report.ram > 0);
   assert.match(notes.join(''), /❌ .*tres[\s\S]*por probar/);

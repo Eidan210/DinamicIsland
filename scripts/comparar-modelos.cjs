@@ -22,7 +22,7 @@ const readline = require('node:readline');
 const { randomUUID } = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const { createDownloader, contextFor, gpuArgs, testFolder, findDedicatedCard, model: current, plainModel, previousModel } = require('../main/local-ai');
+const { createDownloader, contextFor, gpuArgs, testFolder, findDedicatedCard, MAX_CONTEXT, model: current, plainModel, previousModel } = require('../main/local-ai');
 const brain = require('../main/plus/know-me-ai-core');
 const memory = require('./probar-memoria.cjs');
 
@@ -117,19 +117,19 @@ function freePort() {
 }
 
 /** Los mismos argumentos que serverArgs en main/local-ai.js (lo comprueba el test), más los de cada modelo. */
-function engineArgs({ pack, directory }, { port, alias, context, gpu, fast }) {
+function engineArgs({ pack, directory }, { port, alias, context, gpu, fast, card }) {
   return ['--model', path.join(directory, pack.file), '--alias', alias, '--host', '127.0.0.1', '--port', String(port),
     '--ctx-size', String(context), '--parallel', '1', '--threads', String(Math.max(1, Math.min(6, os.availableParallelism() - 2))),
-    '--no-webui', '--jinja', '--fit', 'off', '--cache-ram', '0', ...gpuArgs(gpu), ...pack.args, ...(fast ? pack.fast : [])];
+    '--no-webui', '--jinja', '--fit', 'off', '--cache-ram', '0', ...gpuArgs(gpu), ...(pack.args || []), ...(card ? pack.onCard || [] : []), ...(pack.extra || []), ...(fast ? pack.fast : [])];
 }
 
-async function openOnce(executable, place, context, gpu, fast = false) {
+async function openOnce(executable, place, context, gpu, { fast = false, card = false } = {}) {
   const started = Date.now();
   const port = await freePort();
   const key = randomUUID();
   const alias = `prueba-${randomUUID()}`;
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
-  const child = spawn(executable, engineArgs(place, { port, alias, context, gpu, fast }),
+  const child = spawn(executable, engineArgs(place, { port, alias, context, gpu, fast, card }),
     { cwd: path.dirname(executable), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, LLAMA_API_KEY: key } });
   const engine = { child, gpu, fast, alive: true, log: '', url: `http://127.0.0.1:${port}`, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, alias };
   child.stderr.on('data', chunk => { engine.log = (engine.log + chunk).slice(-40_000); });
@@ -151,11 +151,13 @@ async function openOnce(executable, place, context, gpu, fast = false) {
 
 /** Como la app: con la tarjeta gráfica (y la escritura rápida, si la tarjeta es dedicada) y, si no cabe, solo con el procesador. */
 async function open(executable, place, context) {
-  if (place.pack.fast && await findDedicatedCard(executable)) {
-    const quick = await openOnce(executable, place, context, 'auto', true);
+  const card = Boolean(place.pack.fast) && await findDedicatedCard(executable);
+  const room = card && place.pack.wholeOnCard ? MAX_CONTEXT : context;
+  if (card) {
+    const quick = await openOnce(executable, place, room, 'auto', { fast: true, card });
     if (quick.loadMs !== undefined || stopNow.stopping) return quick;
   }
-  const first = await openOnce(executable, place, context, 'auto');
+  const first = await openOnce(executable, place, room, 'auto', { card });
   if (first.loadMs !== undefined || stopNow.stopping) return first;
   const second = await openOnce(executable, place, context, 'off');
   return Object.assign(second, { gpuLog: first.log });
@@ -266,7 +268,7 @@ async function measure(executable, place, tasks, { print, note }) {
   print(`  Abierto en ${secs(engine.loadMs)}${engine.gpu === 'off' ? ', solo con el procesador (en la tarjeta no cupo)' : ''}.`);
   try {
     for (const task of tasks) {
-      const score = { id: task.id, name: task.name, ok: 0, all: task.cases.length, times: [] };
+      const score = { id: task.id, name: task.name, ok: 0, all: task.cases.length, times: [], failed: [] };
       report.tasks.push(score);
       note(`\n--- ${task.name}\n`);
       for (const [index, item] of task.cases.entries()) {
@@ -297,7 +299,7 @@ async function measure(executable, place, tasks, { print, note }) {
           await delay(300); // si el motor se cerró, que dé tiempo a enterarse
           verdict = { ok: false, said: '', why: error instanceof SyntaxError ? 'la respuesta quedó cortada' : error.message };
         }
-        if (verdict.ok) score.ok += 1;
+        if (verdict.ok) score.ok += 1; else score.failed.push({ name: item.name, said: verdict.said, why: verdict.why });
         note(`${verdict.ok ? '✅' : '❌'}${took} ${item.name}\n     → ${verdict.said.replace(/\n/g, '\n       ')}${verdict.ok ? '' : `\n     (${verdict.why})`}${raw ? `\n     = ${raw.replace(/\s+/g, ' ').trim()}` : ''}\n`);
       }
       print(`${process.stdout.isTTY ? '\r' : ''}  ${task.name}: ${score.ok} de ${score.all}${score.times.length ? ` · ${secs(middle(score.times))} cada una` : ''}          `);
